@@ -78,7 +78,8 @@ pub struct Lens {
     /// fn drunk(mut lens: Screen<Lens>, frame: Frame) { lens.bend = 0.3 + 0.2 * frame.seconds().sin(); }
     /// ```
     pub bend: f32,
-    /// How much brighter the picture is, in stops: 1 is twice as bright and −1 half.
+    /// How much brighter the picture is, in stops: 1 is twice as bright and −1 half. It goes to 12
+    /// either way, and at −12 a noon is black.
     ///
     /// ```
     /// use thrum::prelude::*;

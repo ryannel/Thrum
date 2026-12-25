@@ -4806,15 +4806,15 @@ fn grip(at: &Transform3d, tyre: &mut Tyre, level: Level3d) {
 ## Let grass stand on it
 
 Where `SoilAsset::GRASS` lies, grass stands, with nothing to set: blades at your feet that thin out into a green hillside
-of the same colour. It leans in the wind that [your rules read](outdoors.md), parts round whatever walks through it and
-rises again behind, and none stands on rock, on mud or on a steep face. A few words in a soil's line change it:
+of the same colour. It leans in the wind that [your rules read](outdoors.md), parts round whatever stands in it or walks
+through it and rises again behind, and none stands on rock, on mud or on a steep face. A few words in a soil's line change it:
 
 | Call | What stands there |
 |---|---|
 | `.grass(0.9)` | Grass 0.9 m tall, up to 2.5 m. It is 0.4 m until you say, and `.grass(0)` leaves none |
 | `.thick(0.4)` | Four tenths of the blades there might be, with more of the soil showing |
 | `.dry(0.8)` | Mostly dead straw. It is 0.2 until you say, and `.dry(0)` is spring |
-| `.flowers(Color::hex(0xf0_c4_20), 8)` | Eight yellow flowers on a square metre, up to 60 |
+| `.flowers(Color::hex(0xf0_c4_20), 8)` | Eight yellow flowers on a square metre, up to 60. At most one blade in four bears one, and `.thick(0.1)` leaves room for 20 |
 
 A soil of your own grows grass too once you say how tall. Its blades take the soil's colour if that is green.
 
@@ -4838,10 +4838,18 @@ fn land() -> Terrain {
 }
 ```
 
+It keeps clear of the shapes that a rule [adds to the level](levels3d.md): no blade comes up through a floor or a wall,
+and under a low deck it is as short as it must be. A model from a file may be a tree or a house, so grass stands
+where the model does. Under a house, lay a soil that grows none, with a [map](#paint-a-map) of where the house is:
+`.soil(Soil::new(SoilAsset::GRAVEL).painted(art::YARD_MAP))`.
+
 It is what the ground looks like and no more: a rule cannot feel it, hide in it or cut it, and `soil_at` gives the soil
 under it. It stands on the bed of a [lake](outdoors.md#pour-a-lake) too unless the ground has a `.shore`. The blades are
 chosen for each picture, so they cost nothing to load. A device that cannot keep up
 [draws fewer and wider ones](light3d.md#when-a-device-cannot-keep-up).
+
+Blades stand for 110 cells round you and never farther than 105 m. So keep a meadow's cells at a metre: on cells of a
+quarter of a metre the blades end 27 m off, and you can see where.
 
 ## Bring your own soils
 
@@ -9598,8 +9606,15 @@ fn sparks(struck: Events<Struck>, mut draw: Draw3d, mut camera: Screen<Camera3d>
 ```
 
 From the next tick the scene's rules wait, and everything they move stands still, with `frame.in_scene()`
-and every timer. The camera, the particles, the sound and the interface go on. A button pressed meanwhile
-counts when the rules go on. The longest hold asked for wins, and none lasts more than half a second.
+and every timer. The camera, the particles, the sound and the interface go on. The longest hold asked for wins,
+and none lasts more than half a second. A hold ends with its scene, so a last blow that also wins the fight
+leads straight on.
+
+- A button pressed meanwhile counts when the rules go on. Its `presses` go up to 3: a fourth in one hold starts the
+  count again at none.
+- An event shows in the first picture after its tick, and a moving thing is still drawn on its way to where that
+  tick left it. So on a screen of 120 pictures a second the sparks begin two or three pictures before the hammer
+  is seen to land.
 
 | A blow | Hold for |
 |---|---|
@@ -9639,7 +9654,7 @@ fn dazzle(blasts: Events<Blast>, mut lens: Screen<Lens>) {
 | `grain` | Heavy film grain | New in each picture, and still in one shown again |
 | `fringe` | Colours part by a hundredth at the corners | Red and blue edges |
 | `bend` | A door viewer | Straight lines bow outward, and `camera.ray` bends with them |
-| `exposure` | One stop: twice as bright | −1 is half as bright |
+| `exposure` | One stop: twice as bright | −1 is half as bright. It goes to 12 either way: at −4 a blink, at −12 black even at noon |
 
 Each is also a field, as `lens.vignette = 0.8`, so a frame function can darken the edges as the player's
 health falls. `lens.flash(stops, time)` is an exposure that dies away, and flashes add up. A player can turn
@@ -21636,13 +21651,13 @@ Hold the world still for a moment, to make a blow land.
 
 From the next tick the scene's rules wait, and everything they move stands still with every
 timer. The camera, particles, sound and interface go on. A button pressed meanwhile counts when
-the rules go on.
+the rules go on, up to three times.
 
 ```rust
 use thrum::prelude::*;
 #[derive(Component)] struct Hammer { landed: bool }
-fn strike(hammers: Query<&Hammer>, mut stop: HitStop) {
-    if hammers.iter().any(|hammer| hammer.landed) { stop.hold(seconds(0.06)); }
+fn strike(hammer: &mut Hammer, mut stop: HitStop) {
+    if std::mem::take(&mut hammer.landed) { stop.hold(seconds(0.06)); }
 }
 ```
 
@@ -21653,8 +21668,8 @@ pub fn hold(&mut self, time: Seconds)
 ```
 
 Hold the world still for this long, from the next tick on. The longest hold that anybody
-asks for wins, and none lasts more than half a second. A scene that is entered meanwhile
-begins at once.
+asks for wins, and none lasts more than half a second. A scene that is entered meanwhile,
+or in the tick that asks, begins at once.
 
 ```rust
 fn thud(mut stop: thrum::HitStop) { stop.hold(thrum::seconds(0.1)); }

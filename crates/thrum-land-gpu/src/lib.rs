@@ -12,6 +12,7 @@
 //! its surface (`mirrored.wgsl`).
 #![forbid(unsafe_code)]
 
+mod among;
 mod casts;
 mod feed;
 mod gpu;
@@ -21,7 +22,10 @@ mod pages;
 mod rays;
 mod select;
 
-pub use feed::{Air, Feed, GrassLook, MadeSoil, Pictures, Shown, SoilLook, SoilPictures, Walker};
+pub use feed::{
+    Air, Feed, GrassLook, MadeSoil, Pictures, Piece, PieceShape, Shown, SoilLook, SoilPictures,
+    Walker,
+};
 
 use thrum_render::{
     contribution::{
@@ -383,7 +387,7 @@ impl Live {
             start: START,
             floor: self.pages.floor(),
             padding: [0.0; 3],
-            grass: self.store.grass.seen,
+            grass: self.store.seen(),
         };
         let cones = bytemuck::cast_slice(&self.drawn.selection.cones);
         self.store
@@ -402,11 +406,13 @@ impl Live {
         (blades, seconds): (u32, f32),
     ) {
         let grows = |soil: &SoilLook| soil.grass;
-        let mut grown = self.shown.soils.iter().filter_map(grows).peekable();
-        if grown.peek().is_none() {
+        let grown = self.shown.soils.iter().filter_map(grows);
+        let (tallest, flowers) = grown.fold((0.0_f32, 0.0_f32), |(tallest, flowers), grass| {
+            (tallest.max(grass.height), flowers.max(grass.flowers))
+        });
+        if tallest <= 0.0 {
             return;
         }
-        let blooms = grown.any(|grass| grass.flowers > 0.0);
         let land = &self.shown.land;
         let cell = float(land.cell());
         let [x, y, z] = frame.camera;
@@ -416,17 +422,18 @@ impl Live {
             squares: &self.drawn.squares,
             origin: land.origin().map(float),
             cell,
+            size: land.cells().map(|cells| grass::whole(cells) * cell),
             finest: RING * START * cell / eye.lens,
             air: asked.air,
             walkers: &asked.walkers,
+            pieces: &asked.pieces,
+            tallest,
             blades,
             seconds,
             history: self.known && !frame.history_reset,
-            blooms,
+            blooms: flowers > 0.0,
         };
-        if self.store.grass.write(kit, &field) {
-            self.store.rebind(kit, &self.soils);
-        }
+        self.store.grow(kit, &self.soils, &field);
     }
 }
 
@@ -537,7 +544,7 @@ impl SceneContribution for Ground {
 
     fn computes(&self, _: &ContributionFrame) -> bool {
         self.live.as_ref().is_some_and(|live| {
-            live.soils.waits() || !live.painting.is_empty() || live.store.grass.waits()
+            live.soils.waits() || !live.painting.is_empty() || live.store.grass().is_some()
         })
     }
 
@@ -548,7 +555,9 @@ impl SceneContribution for Ground {
             }
             live.store
                 .encode_paint(kit, &live.soils, &live.painting, pass);
-            live.store.grass.encode(kit, pass);
+            if let Some(grass) = live.store.grass() {
+                grass.encode(kit, pass);
+            }
         }
     }
 
@@ -567,10 +576,10 @@ impl SceneContribution for Ground {
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         // Grass first: what it hides of the ground is then never lit.
         if let (Some(programs), Some(live)) = (&self.programs, &self.live)
-            && live.store.grass.waits()
+            && let Some(grass) = live.store.grass()
         {
             pass.set_bind_group(SHADED, &live.store.whole, &[]);
-            live.store.grass.draw(&programs.grass, pass);
+            grass.draw(&programs.grass, pass);
         }
         self.draw_seen(pass, |programs| Some(&programs.forward));
     }
@@ -636,7 +645,7 @@ impl SceneContribution for Ground {
         if let Some(live) = &mut self.live {
             live.pages.submitted();
             live.soils.submitted();
-            live.store.grass.submitted();
+            live.store.submitted();
             self.cast = live.cast.take();
             live.known |= self.cast.is_some();
         }

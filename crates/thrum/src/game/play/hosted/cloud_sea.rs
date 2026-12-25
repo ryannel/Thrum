@@ -73,7 +73,7 @@ impl CloudSea {
     /// Take this picture's sky.
     pub(super) fn show(&self, sky: &Sky, game: &TestGame) {
         #[expect(clippy::cast_precision_loss, reason = "a game of a million years")]
-        let ticks = game.runtime.tick() as f64;
+        let ticks = game.authority.state.tick_number(game.runtime.tick()) as f64;
         let seconds = ticks / f64::from(game.authority.program.rate());
         let sea = match sky.below {
             Below::Clouds(top) if top.is_finite() => Some(Sea {

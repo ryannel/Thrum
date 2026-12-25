@@ -28,30 +28,38 @@ pub(super) struct Chrome {
     page: String,
 }
 
+/// A headless Chrome with this profile and its debugging pipe on the child's own input and output.
+/// Chrome quits when that pipe closes, so it never outlives the tool, not even one that is killed.
+pub(crate) fn headless(profile: &Path) -> Command {
+    let program = if cfg!(target_os = "macos") {
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    } else {
+        "google-chrome"
+    };
+    let mut command = Command::new("/bin/sh");
+    command
+        .args(["-c", r#"exec "$0" "$@" 3<&0 4>&1 </dev/null >/dev/null"#])
+        .arg(program)
+        .arg(format!("--user-data-dir={}", profile.display()))
+        .args([
+            "--headless=new",
+            "--remote-debugging-pipe",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-backgrounding-occluded-windows",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped());
+    command
+}
+
 impl Chrome {
     /// Open a browser with one blank page large enough for a canvas of `extent`.
     pub(super) fn open(profile: &Path, [width, height]: [u32; 2]) -> Result<Self> {
-        let program = if cfg!(target_os = "macos") {
-            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-        } else {
-            "google-chrome"
-        };
-        let mut child = Command::new("/bin/sh")
-            .args(["-c", r#"exec "$0" "$@" 3<&0 4>&1 </dev/null >/dev/null"#])
-            .arg(program)
-            .arg(format!("--user-data-dir={}", profile.display()))
-            .args([
-                "--headless=new",
-                "--remote-debugging-pipe",
-                "--no-first-run",
-                "--no-default-browser-check",
-                "--disable-backgrounding-occluded-windows",
-                "--force-device-scale-factor=1",
-            ])
+        let mut child = headless(profile)
+            .arg("--force-device-scale-factor=1")
             .arg(format!("--window-size={width},{}", height + 200))
             .arg("about:blank")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .start()?;
         let commands = child.stdin.take();
