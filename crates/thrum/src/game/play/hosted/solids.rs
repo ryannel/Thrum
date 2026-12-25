@@ -338,6 +338,13 @@ impl Solids {
         self.retained.borrow().lands.is_some() == Lands::needed(game)
     }
 
+    /// Tell the grass of a picture what blows over it and who walks through it.
+    pub(super) fn show_grass(&self, game: &TestGame, source: SourceTick, alpha: f32) {
+        if let Some(lands) = &mut self.retained.borrow_mut().lands {
+            lands.show_grass(game, source, alpha);
+        }
+    }
+
     /// What draws the hills it stands on, for a game with some.
     pub(super) fn hills(&self) -> Option<thrum_land_gpu::Ground> {
         self.retained.borrow().lands.as_ref().map(Lands::ground)
@@ -575,6 +582,11 @@ impl Solids {
                 if retained.materials[slot] != model.material {
                     retained.materials[slot] = model.material;
                     retained.changed.push(handle.slot);
+                }
+                if ends.from != ends.now
+                    && let Some(lands) = &mut retained.lands
+                {
+                    lands.moved(entity, &model);
                 }
                 if new_tick && jumped.has(entity) {
                     retained.cuts[slot] = retained.cuts[slot].wrapping_add(1);
