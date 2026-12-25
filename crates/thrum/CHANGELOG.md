@@ -7,6 +7,15 @@
 
 ## Unreleased
 
+- A layer says how slippery and how bouncy what is put on it is: `TRACK.friction(0.02)` is ice and `TRACK.bounce(0.8)` rubber,
+  wherever a level, a tileset or the ground takes a layer. A car has less grip on slippery ground. See
+  [ice, rubber and a moving deck](../../docs/sdk/bodies.md#ice-rubber-and-a-moving-deck).
+- A ball on a moving kinematic body rides it as it would roll on a floor that stands still. It was left behind before, and
+  `.rolls_free()` leaves it behind still. Take a hand-written carry out of a rule, or the ball gets it twice.
+  `floor_velocity` reads how fast the floor under a body goes, and `velocity` and `spin` of a body that a rule moves by its
+  transform now tell how it went. A game with such a body has other digests than before.
+- `Sky::open` lets the sky go on below the horizon, and `Sky::over_clouds` hangs a scene over a sea of cloud. See
+  [what is below](../../docs/sdk/light3d.md#what-is-below).
 - A world's digest leaves out each of the engine's own components that no entity holds, so a later version of the
   engine can add to them and a game's kept digests still match. Digests kept from before this version do not.
 - `Draw3d` draws smoke, dust, fire and sparks from `Effect3d` files, flashes of light, tracers, trails, skid marks,

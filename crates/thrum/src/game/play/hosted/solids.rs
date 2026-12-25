@@ -19,6 +19,7 @@ use thrum_render::{
     abi::{InstanceRecord, MaterialRecord},
     atmosphere::{Aerosol, AtmosphereFrame, HARVARD_1908},
     capabilities::DeviceCapabilities,
+    contribution::SceneContribution,
     extract::{Basis, ExtractReport, RenderExtractor, RenderRow, SourceTick},
     look::Look,
     runtime::{FrameError, SceneFrame},
@@ -32,12 +33,13 @@ use thrum_render::{
 use thrum_render::{governor::QualityState, look::ResolvedLook};
 
 use crate::{
-    Entity, Ground, LightLook3d, Model, Pose3d, Sky, TestGame, Transform3d,
+    Below, Entity, Ground, LightLook3d, Model, Pose3d, Sky, TestGame, Transform3d,
     data::Stored,
     frame::model::{Material, Solid},
 };
 
 use super::{
+    cloud_sea::CloudSea,
     lands::Lands,
     level_models::{LevelModels, Soils},
     meshes::Mesh,
@@ -57,6 +59,8 @@ const GLOW: f32 = 1.2;
 const MOON_LUX: f32 = 1.0;
 /// The Moon's grey light, which an eye in the dark sees as blue. Its luminance is one.
 const MOON_COLOUR: [f32; 3] = [0.76, 1.0, 1.707];
+/// How much light a sea of cloud sends back up, seen from far off with its hollows.
+const CLOUD: crate::Color = crate::Color::rgb(0.62, 0.63, 0.65);
 /// The brightest a lamp's own model shines, in candela a square metre.
 const MOST_SHINE: f32 = 400.0;
 /// The darkest light the eye adapts to, in EV at ISO 100.
@@ -82,6 +86,7 @@ pub(super) struct Solids {
     look: Look,
     reconstruction: Reconstruction,
     retained: RefCell<Retained>,
+    clouds_below: CloudSea,
     /// The look last told to `status`.
     #[cfg(feature = "dev")]
     reported: RefCell<Option<ResolvedLook>>,
@@ -346,7 +351,7 @@ impl Solids {
     /// Whether `game` asks for the look this scene was prepared with.
     #[cfg(all(feature = "dev", target_os = "macos"))]
     pub(super) fn draws(&self, game: &TestGame) -> bool {
-        self.asked == game.look
+        self.asked == game.look && self.clouds_below.draws(game)
     }
 
     /// Whether the picture gives way otherwise, or on another display, than at the last call.
@@ -419,6 +424,7 @@ impl Solids {
             },
             look: game.look.drawn(),
             reconstruction,
+            clouds_below: CloudSea::of(game),
             #[cfg(feature = "dev")]
             reported: RefCell::new(None),
             #[cfg(feature = "dev")]
@@ -450,11 +456,18 @@ impl Solids {
         (self.look, self.reconstruction)
     }
 
-    /// What the player should be told of a level or of wheels that cannot all be drawn.
+    /// What draws the sea of cloud below a scene, for a game with one.
+    pub(super) fn cloud_sea(&self) -> Option<Box<dyn SceneContribution>> {
+        self.clouds_below.drawer()
+    }
+
+    /// What the player should be told of a level, of wheels or of a sky that cannot all be drawn.
     pub(super) fn take_notice(&self) -> Option<String> {
         let mut retained = self.retained.borrow_mut();
         let level = retained.level.take_notice();
-        level.or_else(|| retained.wheels.take_notice())
+        level
+            .or_else(|| retained.wheels.take_notice())
+            .or_else(|| self.clouds_below.take_notice())
     }
 
     fn slot(&self, pool: u32, slot: u32) -> u32 {
@@ -840,6 +853,7 @@ impl Solids {
                 .with_celestial_basis(stars(sky))?
                 .with_celestial_epoch(game.screen.view3d_cuts);
         }
+        self.clouds_below.show(&sky, game);
         let mut air = air(sky, start.ground.as_ref(), eye.y)?;
         if game.has_weather() {
             air = air
@@ -887,7 +901,12 @@ fn air(
     } else {
         frame
     };
-    match sky.land.or(ground.map(Ground::colour)) {
+    let (frame, land) = match sky.below {
+        Below::Land => (frame, sky.land.or(ground.map(Ground::colour))),
+        Below::Air => (frame.with_open_sky(), None),
+        Below::Clouds(_) => (frame.with_open_sky(), Some(CLOUD)),
+    };
+    match land {
         Some(land) => {
             let [r, g, b, _] = land.0.map(|channel| channel.float().clamp(0.0, 1.0));
             frame.with_ground_colour([r, g, b])

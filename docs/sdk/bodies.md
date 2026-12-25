@@ -194,7 +194,8 @@ fn pond(scene: &mut Scene) {
 ```
 
 `add_box`, `load`, `add_rect`, `add_segment` and a tileset's `solid` and `one_way` take the same. A question still
-asks for `TRACK`, and finds them all.
+asks for `TRACK`, and finds them all. The value is a `SolidLayer`, so a game with much ice
+names it once, as `fn ice() -> SolidLayer { TRACK.friction(0.02) }`.
 
 Two things that touch share one friction and one bounce, whichever of them is a body:
 
@@ -207,8 +208,9 @@ Two things that touch share one friction and one bounce, whichever of them is a 
 **What stands on a kinematic body goes with it.** Friction takes a crate along. A ball would only be set rolling, and
 a real one is left behind with two sevenths of the speed that its deck gains. A player takes the deck for the ground, so
 here a ball rides: it moves on a deck as it would if the deck stood still, stays where it rests, goes round with a
-turntable, and is damped toward the deck's speed and not toward a standstill. A slippery deck slides away under it, a ball that
-jumps takes the deck's speed along, and a deck that turns about at once leaves a ball as far behind as a crate. `.rolls_free()` gives you the real ball.
+turntable, and is damped toward the deck's speed and not toward a standstill. A slippery deck slides away under it, a
+ball that jumps takes the deck's speed along, and a deck that turns about at once leaves a ball as far behind as a
+crate. `.rolls_free()` gives you the real ball.
 
 ```rust
 use thrum::prelude::*;

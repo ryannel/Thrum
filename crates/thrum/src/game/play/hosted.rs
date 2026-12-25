@@ -33,6 +33,7 @@ use crate::{
     Camera2d, Color, Entity, Key, Player, Shape2d, Sprite, TestGame, Transform2d, data::Stored,
 };
 
+mod cloud_sea;
 pub(in crate::game) mod drawn3d;
 mod keys;
 mod lands;
@@ -640,6 +641,7 @@ impl Hosted {
         #[cfg(not(target_os = "macos"))]
         let still = false;
         let hills = lands::ground(source.solids.as_deref(), still);
+        let sea = source.solids.as_ref().and_then(|solids| solids.cloud_sea());
         let (mut host, parts) = if source.solids.is_some() {
             #[cfg(thrum_flat)]
             return Err(FrameError::InvalidState("this program holds 2D scenes only").into());
@@ -658,7 +660,7 @@ impl Hosted {
             .await?;
             (host, None)
         };
-        outdoors::attach(&mut host, contribution, hills, parts, drawer, over)?;
+        outdoors::attach(&mut host, contribution, hills, parts, [sea, drawer, over])?;
         host.finish_preparation();
         Ok(Prepared::inline(host))
     }

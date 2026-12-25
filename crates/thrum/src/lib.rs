@@ -97,7 +97,7 @@ pub use frame::particle::{DrawnParticle, EmitDraw};
 pub use frame::rendering::{Contact, Edges, GivesWay, Look};
 pub use frame::shader::{ShaderInput, ShaderInputs, ShaderValue};
 pub use frame::shape::{DrawnShape, DrawnShapeKind, LineDraw, RingDraw, ShapeDraw};
-pub use frame::sky::{Ground, Sky};
+pub use frame::sky::{Below, Ground, Sky};
 pub use frame::spot::Spot3d;
 pub use frame::{
     Accessibility, Binding, Bindings, ButtonView, ChoiceView, Device, Frame, Holding, InputContext,
@@ -313,7 +313,7 @@ pub mod prelude {
     pub use crate::rule::Scheduling as _;
     pub use crate::{
         Accessibility, Acoustics, Action, Actions, Aim, Align, Angle, Answer, Asked, Audio, Away,
-        Axis, Binding, Bindings, Body2d, BotInputs, Bundle, Button, Camera2d, Camera3d,
+        Axis, Below, Binding, Bindings, Body2d, BotInputs, Bundle, Button, Camera2d, Camera3d,
         CharacterSpawned, ClipAsset, Collider2d, Color, Command, Commands, Component, Contact2d,
         ContactKind, Content, Cooldown, Data, Delivery, Device, Disabled, Draw2d, Draw3d,
         EffectAsset, Emit, Entities, Entity, Error, Event, Events, Family, Figure, Frame, Game,
