@@ -1288,6 +1288,7 @@ fetch("/review/beside").then(response => response.json()).then(state => {
     showBeside();
     readBeside();
 }).catch(() => {});
-if (new URLSearchParams(location.hash.slice(1)).get("tab") === "review") switchView("review");
+const opened = new URLSearchParams(location.hash.slice(1)).get("tab");
+if (["review", "log"].includes(opened)) switchView(opened);
 setInterval(() => { if (view === "review") readTakes(); }, 1500);
 pump();
