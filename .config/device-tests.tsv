@@ -497,6 +497,7 @@ thrum-render::it	scene_view_equal_gpu::terrain::vertical_displacement_and_texel_
 thrum-render::it	scene_view_frame_gpu::the_first_asked_frame_is_whole_after_discard_capture_cut_resize_and_device_replacement	feature:thrum-render:creation-counters, workspace
 thrum-render::it	scene_view_frame_gpu::worker_resize_preserves_legacy_secondary_slot_admission	feature:thrum-render:creation-counters, workspace
 thrum-render::it	scene_view_independent_gpu::turning_the_main_camera_does_not_change_the_held_view	feature:thrum-render:creation-counters, workspace
+thrum-render::it	scene_view_offscreen_gpu::a_view_shows_the_pattern_laid_on_a_box	feature:thrum-render:creation-counters, workspace
 thrum-render::it	scene_view_offscreen_gpu::views_draw_behind_the_main_camera_and_its_occluding_wall_on_both_routes	feature:thrum-render:creation-counters, workspace
 thrum-render::it	scene_view_optin_gpu::an_unopted_sibling_has_only_its_ordinary_pass	feature:thrum-render:creation-counters, workspace
 thrum-render::it	scene_view_pair_gpu::each_view_matches_its_alone_bytes_in_either_request_order	feature:thrum-render:creation-counters, workspace
