@@ -210,10 +210,11 @@ impl Source {
         {
             game.screen.session.ticket_copy_result = Some(written);
         }
+        // A replay on a page has them from nowhere else, and needs them before it goes on.
+        self.lend_gaits(&mut game);
         if !game.frozen_trace() {
             #[cfg(feature = "dev")]
             let dt = game.picture_dt(dt, extent);
-            self.lend_gaits(&mut game);
             game.draw_sample(dt, Some(alpha), Some(extent))
                 .map_err(|error| error.to_string())?;
         }

@@ -86,6 +86,9 @@ impl Figures {
         gaits: std::sync::Arc<thrum_animation::Locomotion>,
         garments: Vec<std::sync::Arc<thrum_animation::cloth::Garment>>,
     ) {
+        if self.host.is_none() {
+            self.host = host::make();
+        }
         if let Some(host) = &mut self.host {
             host.gaits(model, host::Cooked { gaits, garments });
         }
