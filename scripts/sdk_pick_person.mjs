@@ -134,6 +134,16 @@ try {
     const mouse = (type, [x, y], more = {}) => game.command("Input.dispatchMouseEvent", {type, x, y, ...more});
     let pointer = [40, HEIGHT - 60];
     const card = () => page.read(`document.querySelector("#pointed").hidden ? "" : document.querySelector("#pointed").innerText`);
+    // What the tool reads of the person's pointer.
+    const reading = async () => {
+        const id = 1000 + ++sequence;
+        let events = await poll([{id, request: "pixel"}]);
+        return wait(async () => {
+            const found = events.find(event => event.id === id && !event.event)?.result;
+            events = found ? events : await poll();
+            return found;
+        }, "what the person points at");
+    };
     const detail = () => page.read(`document.querySelector("#entity-detail").innerText`);
     for (const [name, id, up, expected] of [
         ["Walker", walker, 1.0, "walker"], ["Ball", ball, 0, "sphere"], ["Passer", passer, 1.2, "person"],
@@ -152,9 +162,9 @@ try {
         for (; !chosen && tries < 5; tries++) {
             words = await wait(async () => {
                 await follow(1);
-                const now = await card();
-                return now.includes(expected) && now.includes("yard.rs") && now;
-            }, `${name} under the pointer: ${await card()}`);
+                const {things: [front]} = (await reading()).under_pointer ?? {things: []};
+                return front?.entity === id && front;
+            }, `${name} under the pointer`);
             found ??= performance.now();
             await mouse("mousePressed", pointer, {button: "left", clickCount: 1});
             await mouse("mouseReleased", pointer, {button: "left", clickCount: 1});
@@ -172,14 +182,8 @@ try {
         picked.push({name, id, tries, words, chosen, fields: fields.slice(0, 300), ms: Math.round(found - began)});
     }
     // An agent asks what the person means.
-    const asked = 900;
-    let events = await poll([{id: asked, request: "pixel"}]);
-    const answer = await wait(async () => {
-        const found = events.find(event => event.id === asked && !event.event);
-        events = found ? events : await poll();
-        return found;
-    }, "what the person points at");
-    assert.equal(answer.result.chosen.things[0].entity, passer, JSON.stringify(answer));
+    const answer = await reading();
+    assert.equal(answer.chosen.things[0].entity, passer, JSON.stringify(answer));
     await game.command("Input.dispatchKeyEvent", {type: "rawKeyDown", code: "Escape", key: "Escape", windowsVirtualKeyCode: 27});
     await game.command("Input.dispatchKeyEvent", {type: "keyUp", code: "Escape", key: "Escape", windowsVirtualKeyCode: 27});
     await wait(() => page.read(`document.querySelector("#point").getAttribute("aria-pressed") === "false"`), "Esc to end it");

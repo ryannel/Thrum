@@ -410,6 +410,8 @@ $("review-ticks").onclick = () => {
 $("history-tick").onchange = event => detail(review?.get(Number(event.target.value)));
 
 function watch(entity) {
+    // The card of another thing goes with its fields.
+    if (entity !== selection) $("pointed").hidden = true;
     selection = entity;
     stop(entityWatch);
     clearDetail();
@@ -444,8 +446,21 @@ function words(thing) {
     return [thing.kind, name && short(name), thing.soil && `of ${thing.soil}`].filter(Boolean).join(" ");
 }
 function pointed({ chosen, answer }) {
-    // A choice stays until the next one: only the name of what is passed over changes above it.
+    // The card stands over the fields of what is chosen. The game itself names what is passed over
+    // on the way to the next choice.
     const card = $("pointed"), [front, ...behind] = answer.things;
+    if (!chosen && (selection || card.classList.contains("chosen"))) return;
+    const entity = front?.entity ?? front?.on?.entity;
+    if (chosen && entity) {
+        if (view !== "entities") switchView("entities");
+        watch(entity);
+    } else if (chosen) {
+        stop(entityWatch);
+        entityWatch = selection = null;
+        renderWindow();
+        clearDetail();
+        $("entity-detail").textContent = "This is no entity, so it has no fields. Change it where it was made.";
+    }
     card.hidden = false;
     card.classList.toggle("chosen", chosen);
     if (!front) { card.replaceChildren(el("strong", "Nothing is drawn there.")); return; }
@@ -461,11 +476,6 @@ function pointed({ chosen, answer }) {
     const list = el("dl");
     list.append(...lines);
     card.replaceChildren(el("strong", words(front)), el("span", chosen ? "Chosen" : "Under the pointer"), list);
-    const entity = front.entity ?? front.on?.entity;
-    if (chosen && entity) {
-        if (view !== "entities") switchView("entities");
-        watch(entity);
-    }
 }
 function detail(message) {
     if (!message) return;
