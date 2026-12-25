@@ -1,7 +1,7 @@
 //! What brings the engine to a game: `thrum get`, and `thrum new` with an engine that arrives compiled.
 
 use std::{
-    fs, io,
+    io,
     path::{Path, PathBuf},
     process::ExitCode,
     thread,
@@ -15,7 +15,7 @@ use crate::{
     command_table::{CliContext, CliEntry, FORMAT},
     editor,
     engine::{self, Stage, parts},
-    metadata, rules, source,
+    fs, metadata, rules, source,
 };
 
 /// Fetch the engine of a game that was just made, draw the game with it and return the picture. The
@@ -30,7 +30,7 @@ pub(crate) fn first_picture(
     let Some((release, [making, _])) = release.zip(sets) else {
         return Ok(None);
     };
-    let folder = &folder.canonicalize()?;
+    let folder = &fs::canonicalize(folder)?;
     // Without rustup there may be no use for the engine, which the build then says.
     if parts::rustup() {
         thread::scope(|scope| {
@@ -78,13 +78,17 @@ fn get(context: &mut CliContext<'_>) -> Result<ExitCode> {
     let mut folders = Vec::new();
     if metadata::game_folder(context.directory).is_ok() {
         editor::with_game(context.directory, context.environment, |cargo| {
-            for stage in [Stage::Making, Stage::Shipping] {
+            let mut have = |stage| -> Result<()> {
                 let set = cargo.engine_set(None, stage)?;
                 folders.extend(set.map(|set| set.folder));
-            }
+                Ok(())
+            };
+            have(Stage::Making)?;
             // What the game's other crates need an editor to know comes from compiling them. Whether
             // the game itself compiles is not asked here.
-            editor::check(cargo, &mut io::sink()).map(drop)
+            editor::check(cargo, &mut io::sink())?;
+            // A release brings none that ends on a panic, and this then says so and stops.
+            have(Stage::Shipping)
         })?;
     } else if let Some(release) = source::released()
         && let Some(sets) = parts::of_this_computer(release)

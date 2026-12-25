@@ -15,6 +15,7 @@ mod bodies3d_match;
 mod camera_follow;
 mod camera_rig;
 mod camera_zoom;
+mod cars3d;
 mod draw3d;
 mod draw_shapes;
 #[cfg(all(feature = "dev", feature = "play"))]
@@ -78,6 +79,7 @@ mod ownership;
 mod prefabs;
 mod support;
 
+mod capacity;
 mod carried_rider;
 mod content_fields;
 mod followed_moves;

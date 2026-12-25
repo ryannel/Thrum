@@ -9,8 +9,14 @@
     clippy::cast_possible_wrap,
     reason = "fixture cell indices are small and checked by the grid they index"
 )]
-use std::collections::VecDeque;
-use thrum_rain_model::{Canopy, Ground, GroundClass, Profile, Rain, RainState, TickReport, Tree};
+use std::{
+    collections::VecDeque,
+    sync::{Arc, OnceLock},
+};
+use thrum_rain_model::{
+    Canopy, Ground, GroundClass, Profile, Rain, RainState, RingProfile, TickReport, Tree,
+};
+use thrum_water_model::RingTable;
 
 /// Millimetres an hour as kilograms a square metre a second.
 pub fn mm_h(v: f64) -> f64 {
@@ -293,4 +299,10 @@ pub fn many_hollows(n: usize) -> Ground {
             + 0.01 * (x * 9.0).sin() * (y * 7.0).sin()
             + 0.004 * (x * 23.0 + y * 3.0).sin()
     })
+}
+
+/// The default profile's ring tables, which every test here reads and none changes.
+pub fn rings() -> Arc<RingTable> {
+    static TABLE: OnceLock<Arc<RingTable>> = OnceLock::new();
+    Arc::clone(TABLE.get_or_init(|| Arc::new(RingProfile::default().table())))
 }

@@ -29,8 +29,8 @@ bytes, with the id, the length and the values checked on reading. A frame holds 
 
 Everything takes the time as an argument, in microseconds on that machine's own steady clock.
 
-1. **Host.** Make a `session::Host` with a seeded world, your action wire, `Settings::default()`, a new match id that is not
-   zero, a seed and the time. `local: true` gives slot 0 to a player on this machine, whose frames you give to
+1. **Host.** Make a `session::Host` with a seeded world, your action wire, `Settings::at` your tick's length in
+   microseconds, a new match id that is not zero, a seed and the time. `local: true` gives slot 0 to a player on this machine, whose frames you give to
    `stage_local`. `with_player_limit` allows fewer than four.
 2. **Links.** Start a [transport host](TRANSPORT.md#start-a-host-and-hand-out-a-ticket), share its ticket, and pass each
    link it accepts to `Host::connect`.
@@ -49,9 +49,10 @@ There are two ways to send an action. One returned with the controls belongs to 
 arrives late. `Client::command` is for a choice that must count once, like an upgrade, and takes effect at the next tick
 with room. If the link breaks first, its result is `Uncertain`: look at the new world before asking again.
 
-To leave, call `Client::goodbye` and keep advancing until the host closes the link. To return after a lost link, open a new
-one and pass the old `Client::token` to `Client::with_token`. To end the match, call `Host::stop` and keep advancing until
-the links are gone, or players see a lost connection.
+To leave, call `Client::leave`, at any stage of joining or playing. The link closes at once with a code that frees the seat.
+To return after a lost link, open a new one and pass the old `Client::token` to `Client::with_token`. To end the match, call
+`Host::stop` and keep advancing until the links are gone, and every player reaches the last tick. A host that is dropped
+instead closes each link as `Close::Ended`: its players are told, and miss at most the ticks still on their way.
 
 `Client::state` says what to show while joining, falling behind or being refused. `take_stall`, `take_skip` and
 `Host::stream` explain a picture that holds or jumps.

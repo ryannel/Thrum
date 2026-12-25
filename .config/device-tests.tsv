@@ -104,6 +104,7 @@ thrum-engine	game::play::hosted::appearance_tests::retained_sprite_appearance	ig
 thrum-engine	game::play::hosted::attached_tests::parts_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::culling_tests::solids_out_of_sight_are_not_drawn	feature:thrum-engine:multiplayer,dev, workspace
 thrum-engine	game::play::hosted::culling_tests::the_suns_kept_maps_show_what_maps_drawn_whole_do	feature:thrum-engine:multiplayer,dev, workspace
+thrum-engine	game::play::hosted::draw_shapes_tests::a_closing_sky_darkens_the_ground_evenly_on_metal	ignored:workspace
 thrum-engine	game::play::hosted::draw_shapes_tests::a_storm_closes_the_sky_on_metal	ignored:workspace
 thrum-engine	game::play::hosted::draw_shapes_tests::cards_get_the_light_of_the_sky_above_them_on_metal	ignored:workspace
 thrum-engine	game::play::hosted::draw_shapes_tests::draw_scenes_3d_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace

@@ -1,6 +1,5 @@
 use std::{
     cell::RefCell,
-    collections::BTreeMap,
     sync::{Arc, Mutex},
 };
 
@@ -9,7 +8,7 @@ use thrum_core::{
     profile::Vector,
     sim::{ColumnRead, WorldRead},
 };
-use thrum_sim2d::{Circle, CircleIndex};
+use thrum_sim2d::Circle;
 
 use crate::{
     Angle, Component, Data, Entity, Error, Num, Result, Transform2d, Transform3d, Vec2,
@@ -17,9 +16,10 @@ use crate::{
     entity::family::{Climb, Tree},
     rule::{
         access::{Bindings, Parameter},
+        looked::Looked,
         params::{Context, Param, ParameterList, ReadContext, ReadOnly},
     },
-    runtime::{LiveDirectory, Requests},
+    runtime::Requests,
     transform::Transform,
     vec2,
 };
@@ -409,106 +409,41 @@ pub(crate) fn from_planar(point: Vector) -> Vec2 {
 }
 
 #[derive(Default)]
-struct Snapshot {
-    // A failed rebuild can leave earlier layers updated. Retry against each
-    // layer before reusing the aggregate list.
-    needs_sync: bool,
-    bodies: Vec<Body>,
-    layers: BTreeMap<Layer, LayerRows>,
-    builds: u64,
-}
-
-struct LayerRows {
-    bodies: Vec<Body>,
-    next: Vec<Body>,
-    circles: Vec<Circle>,
-    grid: CircleIndex,
-    has_non_circles: bool,
-    builds: u64,
-}
-
-impl Snapshot {
-    fn update(&mut self, bodies: &[Body], cell: CellSize) -> Result {
-        self.needs_sync = true;
-        for rows in self.layers.values_mut() {
-            rows.next.clear();
-        }
-        for &body in bodies {
-            let rows = match self.layers.entry(body.collider.layer) {
-                std::collections::btree_map::Entry::Occupied(rows) => rows.into_mut(),
-                std::collections::btree_map::Entry::Vacant(rows) => rows.insert(LayerRows {
-                    bodies: Vec::new(),
-                    next: Vec::new(),
-                    circles: Vec::new(),
-                    grid: CircleIndex::new(cell.0.0).map_err(spatial_error)?,
-                    has_non_circles: false,
-                    builds: 0,
-                }),
-            };
-            rows.next.push(body);
-        }
-        for rows in self.layers.values_mut() {
-            if rows.bodies == rows.next {
-                continue;
-            }
-            let same_collision = rows.bodies.len() == rows.next.len()
-                && rows.bodies.iter().zip(&rows.next).all(|(a, b)| {
-                    a.entity == b.entity && a.centre == b.centre && a.collider == b.collider
-                });
-            if same_collision {
-                std::mem::swap(&mut rows.bodies, &mut rows.next);
-                continue;
-            }
-            rows.circles.clear();
-            rows.circles.extend(
-                rows.next.iter().enumerate().map(|(slot, body)| {
-                    body.circle(u32::try_from(slot).expect("one row per entity"))
-                }),
-            );
-            rows.grid.build(&rows.circles).map_err(spatial_error)?;
-            rows.has_non_circles = rows
-                .next
-                .iter()
-                .any(|body| !matches!(body.collider.geometry, Geometry::Circle(_)));
-            std::mem::swap(&mut rows.bodies, &mut rows.next);
-            self.builds += 1;
-            rows.builds += 1;
-        }
-        self.bodies.clear();
-        self.bodies.extend_from_slice(bodies);
-        self.needs_sync = false;
-        Ok(())
-    }
-}
-
-#[derive(Default)]
 pub(crate) struct SpaceRows {
-    cell: Option<CellSize>,
     motion: Arc<MotionRows>,
-    current: Arc<Snapshot>,
+    current: Arc<Standing>,
     paths: Arc<path::Paths>,
-    rows: Vec<Body>,
+    /// A tick began, and `current` has not been told.
+    began: bool,
 }
 
+/// What stood where when the tick began, or when it was born in the tick.
 #[derive(Clone, Default)]
 struct MotionRows {
-    start: Vec<Body>,
-    start_layers: BTreeMap<Layer, Vec<usize>>,
+    start: Arc<Standing>,
     births: Vec<Body>,
     level: Arc<crate::level::Built>,
 }
 
 impl MotionRows {
-    fn index_start(&mut self) {
-        for rows in self.start_layers.values_mut() {
-            rows.clear();
-        }
-        for (index, body) in self.start.iter().enumerate() {
-            self.start_layers
-                .entry(body.collider.layer)
-                .or_default()
-                .push(index);
-        }
+    fn born(&self, entity: Entity) -> Option<Body> {
+        self.births
+            .binary_search_by_key(&entity, |body| body.entity)
+            .ok()
+            .map(|index| self.births[index])
+    }
+
+    /// Where the entity in a slot began the tick.
+    fn began(&self, slot: u32, entity: Entity) -> Option<Body> {
+        self.start
+            .at(slot)
+            .filter(|body| body.entity == entity)
+            .copied()
+            .or_else(|| self.born(entity))
+    }
+
+    fn start_of(&self, entity: Entity) -> Option<Body> {
+        self.start.body(entity).or_else(|| self.born(entity))
     }
 }
 
@@ -521,14 +456,7 @@ fn reuse<T: Default>(storage: &mut Arc<T>) -> &mut T {
 
 impl path::Tracked<Vec2> for SpaceRows {
     fn start_position(&self, entity: Entity) -> Option<Vec2> {
-        [&self.motion.start, &self.motion.births]
-            .into_iter()
-            .find_map(|bodies| {
-                bodies
-                    .binary_search_by_key(&entity, |body| body.entity)
-                    .ok()
-                    .map(|index| bodies[index].position)
-            })
+        self.motion.start_of(entity).map(|body| body.position)
     }
 
     fn paths(&mut self) -> &mut Arc<path::Paths> {
@@ -566,15 +494,15 @@ impl SpaceRows {
         &mut self,
         world: &WorldRead<'_>,
         bindings: &Bindings,
-        entities: &LiveDirectory,
         tree: &Tree,
+        cell: CellSize,
         level: &Arc<crate::level::Built>,
     ) {
-        let motion = reuse(&mut self.motion);
-        collect(world, bindings, entities, tree, &mut motion.start);
-        motion.index_start();
+        let motion = Arc::make_mut(&mut self.motion);
+        reuse(&mut motion.start).update(world, bindings, tree, cell, |_, _| None);
         motion.births.clear();
         motion.level.clone_from(level);
+        self.began = true;
     }
 
     pub(crate) fn newborn(
@@ -586,49 +514,31 @@ impl SpaceRows {
         tree: &Tree,
     ) {
         if let Some(body) = SpaceColumns::new(world, bindings, tree).body(entity, handle) {
-            let start = &mut Arc::make_mut(&mut self.motion).births;
-            let index = start.partition_point(|row| row.entity < entity);
-            if start.get(index).is_none_or(|row| row.entity != entity) {
-                start.insert(index, body);
+            let births = &mut Arc::make_mut(&mut self.motion).births;
+            let index = births.partition_point(|row| row.entity < entity);
+            if births.get(index).is_none_or(|row| row.entity != entity) {
+                births.insert(index, body);
             }
         }
     }
 
     fn update(&mut self, context: &ReadContext<'_>) -> Result {
         let cell = context.candidate.state.space_cell.unwrap_or_default();
-        if self.cell != Some(cell) {
-            self.current = Arc::default();
-            self.cell = Some(cell);
-        }
         let world = context.world.expect("space snapshot before rule loans");
-        collect(
-            world,
-            context.bindings,
-            context.entities,
-            &context.candidate.state.tree,
-            &mut self.rows,
-        );
-        if self.current.needs_sync || self.current.bodies != self.rows {
-            reuse(&mut self.current).update(&self.rows, cell)?;
+        debug_assert!(context.candidate.lists_world(world));
+        let tree = &context.candidate.state.tree;
+        if self.began || !self.current.current(world, context.bindings, tree, cell) {
+            let current = reuse(&mut self.current);
+            if std::mem::take(&mut self.began) {
+                current.rest();
+            }
+            let motion = &self.motion;
+            current.update(world, context.bindings, tree, cell, |slot, entity| {
+                motion.began(slot, entity)
+            });
         }
-        Ok(())
+        self.current.check()
     }
-}
-
-fn collect(
-    world: &WorldRead<'_>,
-    bindings: &Bindings,
-    entities: &[(Entity, Handle)],
-    tree: &Tree,
-    out: &mut Vec<Body>,
-) {
-    let columns = SpaceColumns::new(world, bindings, tree);
-    out.clear();
-    out.extend(
-        entities
-            .iter()
-            .filter_map(|&(entity, handle)| columns.body(entity, handle)),
-    );
 }
 
 struct SpaceColumns<'t> {
@@ -730,6 +640,15 @@ pub(crate) fn spatial_error(error: thrum_sim2d::QueryError) -> Error {
     )
 }
 
+fn collider_error(entity: Entity) -> Error {
+    Error::refused(
+        "T0310",
+        format!("Collider2d of {entity:?}"),
+        "its place or its size is outside what Space2d covers",
+        "Use finite numbers up to 16,777,216 units, and no negative size.",
+    )
+}
+
 #[doc(hidden)]
 /// ```
 /// use thrum::prelude::*;
@@ -737,13 +656,17 @@ pub(crate) fn spatial_error(error: thrum_sim2d::QueryError) -> Error {
 /// let _scratch = <Space2d as Param>::State::default();
 /// ```
 pub struct SpaceLoan {
-    current: Arc<Snapshot>,
+    current: Arc<Standing>,
     motion: Arc<MotionRows>,
     paths: Arc<path::Paths>,
+    /// How far any path that this tick recorded goes from where its collider now stands.
+    excursion: std::sync::OnceLock<Num>,
     tick_dt: Num,
     level: Arc<crate::level::Built>,
     level_count: usize,
     requests: Option<Arc<Mutex<Requests>>>,
+    /// The colliders that queries looked at.
+    looked: Looked,
 }
 
 /// Read-only spatial queries at a rule's entry.
@@ -817,7 +740,8 @@ unsafe impl Param for Space2d<'_> {
         }
     }
 
-    fn journal(state: &mut Self::State, _: &mut Context<'_, '_>) -> Result {
+    fn journal(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
+        state.looked.tell(context);
         // Leave the reusable snapshots in the shared store when the rule ends.
         state.current = Arc::clone(&EMPTY_SNAPSHOT);
         state.motion = Arc::clone(&EMPTY_MOTION);
@@ -830,7 +754,7 @@ unsafe impl Param for Space2d<'_> {
 
 static EMPTY_PATHS: std::sync::LazyLock<Arc<path::Paths>> = std::sync::LazyLock::new(Arc::default);
 static EMPTY_MOTION: std::sync::LazyLock<Arc<MotionRows>> = std::sync::LazyLock::new(Arc::default);
-static EMPTY_SNAPSHOT: std::sync::LazyLock<Arc<Snapshot>> = std::sync::LazyLock::new(Arc::default);
+static EMPTY_SNAPSHOT: std::sync::LazyLock<Arc<Standing>> = std::sync::LazyLock::new(Arc::default);
 
 impl Default for SpaceLoan {
     fn default() -> Self {
@@ -838,10 +762,12 @@ impl Default for SpaceLoan {
             current: Arc::clone(&EMPTY_SNAPSHOT),
             motion: Arc::clone(&EMPTY_MOTION),
             paths: Arc::clone(&EMPTY_PATHS),
+            excursion: std::sync::OnceLock::new(),
             tick_dt: Num::ZERO,
             level: Arc::clone(&crate::level::EMPTY_LEVEL),
             level_count: 0,
             requests: None,
+            looked: Looked::default(),
         }
     }
 }
@@ -849,6 +775,8 @@ impl Default for SpaceLoan {
 impl ReadOnly for Space2d<'_> {}
 
 mod movement;
+mod standing;
+use standing::Standing;
 pub(crate) mod path;
 pub use movement::{Move2d, Moved2d, Side};
 mod query;

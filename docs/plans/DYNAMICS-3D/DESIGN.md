@@ -1,4 +1,4 @@
-# 3D rigid bodies: crates that fall, stack, rest and say how hard they hit
+# 3D rigid bodies: crates that fall, stack, rest and say how hard they hit, and cars on four wheels
 
 `thrum-dynamics3d` moves things a game does not move itself. A crate falls, bounces, slides, rolls, stacks and comes to
 rest, and the rules can read what it struck and how hard. Every device that steps the same bodies from the same inputs
@@ -21,8 +21,11 @@ arithmetic from [the rules profile](../SIM-2D/DESIGN.md#the-rules-profile). Path
   sensor overlaps, and a copy of each sleeping, static and kinematic body.
 - **`Joint`** (`joint.rs`) holds a body to another or to the world: a frame on each, which of the three ways to slide and
   three to turn are held, and what stops, drives and breaks the rest. It keeps its last pushes and what it carried.
+- **`Car`** (`car.rs`) puts four wheels under a body. It keeps its settings, what its driver asks in this tick, and its
+  wheels: how far each is let down, how fast it turns, what it stands on and its last pushes.
 - **`BodyStep`** (`step.rs`) is reusable scratch with the calls `step`, for bodies alone, `step_with_level`, over a
-  `FixedLevel`, and `step_joined`, with joints. It holds nothing a later tick depends on.
+  `FixedLevel`, and `step_joined`, with joints and cars. It holds nothing a later tick depends on. `presses` says where
+  bodies pressed in the last step and how hard, for tools that draw it.
 - **`ContactEvent`** says that a pair began, pressed or ended, with the point, normal, speed and impulse.
 
 A rule applies forces, impulses or torques to bodies, calls the step once, and reads the events. A kinematic body pushes
@@ -39,8 +42,8 @@ only by its velocity. Writing its position is a jump, and what it lands in is ea
    struck wakes with its group, and its own pairs are found in a second pass (`step/pairs.rs`).
 5. **Touch.** For each pair, contact points are built, and each is judged against the surfaces around it
    (`step/touch.rs`, `step/seams.rs`).
-6. **Solve.** Four sub-steps of springy contacts and friction, each followed by the joints (`step/joints.rs`), then
-   bounce (`step/solver.rs`).
+6. **Solve.** Four sub-steps of springy contacts and friction, each followed by the wheels of cars (`step/cars.rs`) and
+   the joints (`step/joints.rs`), then bounce (`step/solver.rs`).
 7. **Report and rest.** Joints that carried too much break. Sensors, then events, then sleep. Then everything is
    committed at once.
 
@@ -50,6 +53,7 @@ only by its velocity. Writing its position is a jump, and what it lands in is ea
 |---|---|
 | Pose, velocity, mass, material, sleep | `Body`, in the game's world |
 | A joint's frames, settings, last pushes and readings | `Joint`, in the game's world |
+| A car's settings, wheels and readings | `Car`, in the game's world |
 | Last impulses, sensor overlaps, the copies of resting bodies and joints | `Contacts`, in the game's world |
 | The level's ground and its pieces' identities | the game, passed in as `LevelInput` |
 | A walking character's place | the rule that calls the kinematic move, never this step |
@@ -176,6 +180,48 @@ ribs of the hull take 1.3. What makes it hold, each found by leaving it out:
   pin still slides, or its spring is over a quarter of a degree from rest, a body sleeps only at a tenth of the usual
   speed. At the usual one a hook stops in the air where its swing turns, and a sprung door before it is shut.
 
+### A wheel is a disc
+
+A wheel is no body. The triangles near it are gathered once a tick, along the car's way. Each sub-step finds how far the
+disc drops until it stands: each polygon is clipped to the tread, and on each edge of slope `m` the circle stands over
+`x = m·r / √(1 + m²)`, held to the edge (`step/cars/wheel.rs`). A car of 1.2 tonnes, tried four ways:
+
+| | A 12 cm kerb at 14 m/s | At 40 m/s | A sharp 10° ramp at 83 m/s |
+|---|---|---|---|
+| A ray | 0.7 g: it misses most of the kerb | 0.4 g | 33 g |
+| A ball swept down | 2.6 g; drifts 0.85 m along a pavement | 7.7 g | 39 g, and the body hits the road |
+| A body of its own | 7.5 g and 10 m/s lost | 76 g and a somersault | |
+| **A disc in each sub-step** | 2.6 g; drifts 0.06 m | 1.9 g, nose up 0.7° | 33 g |
+
+On a ramp only a curve helps: at 83 m/s a radius of 100 m gives 12 g and 400 m 3.4. A car costs 12 µs a tick, with rays
+54 and with balls 180.
+
+- **Suspension** is a soft row at 2 swings a second and a ratio of 0.6 that rests half way down. It pushes at most 8 times
+  the wheel's resting load, so a kerb at 300 km/h is 1.3 g and not 19. At 1.6 swings a second a car lands on the end of
+  its travel.
+- **The tyre** is a row ahead and one sideways in one ellipse, each as soft as `speed × peak slip / limit`, with the peak at
+  0.12 ahead and 0.14 sideways. Past the peak by `o`, grip is `keeps + (1 − keeps) / (1 + o²)`. The back grips 1.1 times
+  the front. Pressed past 2.5 times its resting load a tyre holds no better. A landing presses it ten times as hard, and
+  one with the wheel over turned the car by 139° a second, then swung it from side to side.
+- **The push acts over the road,** 0.22 m or higher, and that is what a car leans by: three degrees out of the hardest
+  bend, and a tall van on racing tyres no more. It acts so high that what would roll the car over is 1.3 times what its
+  tyres have. At 0.35 m a car stood flat in a bend and nobody could see its weight go over.
+- **The brake is in the tyre's row.** Try the wheel as held. If that takes more than the brake has, let it turn with the
+  brake at its most. With nothing pressed the car slows by 1 m/s², and below 1 m/s the brakes hold: on 25° it stands
+  still and sleeps within a second.
+- **Steering** turns the wheels up to 35° under 4 m/s. Over 12 it asks for `stick × 0.14` beyond the way the front axle
+  is going, which is what countersteers. Turning is damped by 0.75 a second, and 1 g presses the body down at top speed.
+- **`steady`** does four things. Neither engine nor brake turns a wheel further from rolling than the slide at which its
+  tyre grips best, or 0.7 of its slide to the side. Gas and brake get what the bend leaves of the grip, at least 0.45 and
+  0.35 of it. A slide past 30°, or 10° at 80 m/s, is turned back unless the handbrake is held. And from 20 to 60 m/s,
+  turning against the path's own turn is damped, or a car weaves over waves. In the air it points the nose along the
+  flight. At every setting that [the chapter](../../sdk/cars.md) names, 0.8 s of handbrake slides the car 92° at worst and it
+  comes back.
+- **What the bend leaves is not enough to hold a wheel.** A wheel that spins pushes less to the side, so more seemed left
+  for the engine, and it spun faster: after a slide the back wheels ran at fifteen times the road for as long as the gas
+  was down, and the car swung from side to side down the straight. Hence the limit on the wheel itself, in each sub-step.
+- **The engine** gives `a × (1 − (v / top)²)`, `a` found from the two settings in 32 steps. Gears shape `revs` alone.
+
 ### Spin is kept simple
 
 The term that makes a spinning book tumble is left out, as large game engines do by default. Adding it to a step this
@@ -211,7 +257,7 @@ long makes fast, uneven bodies gain energy.
 
 ## Known limits
 
-- **No ropes, ragdolls or vehicles yet** ([the design](../next/joints.md)), and nothing hands a skeleton to physics.
+- **No ropes, ragdolls or hover craft yet** ([the design](../next/joints.md)), and nothing hands a skeleton to physics.
 - **No body can be locked about one axis alone.** It is upright, which nothing turns, or it turns freely.
 - **Characters and bodies do not know each other.** A kinematic move does not push a crate, and a crate is not a floor
   that carries a character, unless a rule does the work. A character that is a body itself pushes and stands on others.

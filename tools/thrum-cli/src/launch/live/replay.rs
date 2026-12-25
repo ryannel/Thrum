@@ -58,7 +58,7 @@ impl AgentGame {
                 .as_ref()
                 .ok_or("missing replay content")?;
             let path = session.0.join("content.json");
-            std::fs::write(&path, serde_json::to_vec(records)?)?;
+            crate::fs::write(&path, serde_json::to_vec(records)?)?;
             let mut command = command.clone();
             command.game_args.extend([
                 "--thrum-trace-content".into(),
@@ -69,7 +69,7 @@ impl AgentGame {
                 &live.assets,
                 &command,
                 parts,
-                &session.0.join("entry"),
+                (&session.0.join("entry"), None),
                 tools.link.as_ref(),
             )?;
             (None, child)

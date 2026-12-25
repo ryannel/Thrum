@@ -171,3 +171,14 @@ panel, no profiler and no way to change them. What a player should be able
 to change is an option: `Game::options` and `Game::local_options` take the
 same `#[derive(Settings)]`, keep the player's choice on their machine and put
 it in [the options menu](interface.md#offer-the-games-own-options).
+
+## Draw over the game
+
+In a 3D game, **Settings** begins with what can be drawn over its picture:
+
+- **Ground and ways** shows where its [walkers](minds.md) can go, and the way each one means to take.
+- **Joints and wheels** shows what holds what, how near it is to breaking, what presses what and how each wheel of a
+  [car](cars.md) grips. [The joints chapter](joints.md#see-what-holds-what) says what each mark means.
+
+A box is there only if a rule of the game has something for it to show. It changes the picture in the game's own window
+and never the world, so it is in no recording. It goes when you clear the box or the game ends.

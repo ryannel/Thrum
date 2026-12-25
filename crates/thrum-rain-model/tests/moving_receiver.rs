@@ -327,7 +327,7 @@ fn lake_interception_uses_the_pose_at_crossing_even_after_the_launch_has_moved()
 
 #[test]
 fn heave_cannot_move_a_drop_that_landed_before_the_next_tick() {
-    use thrum_rain_model::{ImpactSchedule, RainImpacts, RainWindow, RingProfile};
+    use thrum_rain_model::{ImpactSchedule, RainImpacts, RainWindow};
     use thrum_water_model::{RainBands, RainBandsProfile, RateHistory};
     let mut deck = boat();
     let mut rates = RateHistory::dry(DT, -1, 62);
@@ -337,7 +337,7 @@ fn heave_cannot_move_a_drop_that_landed_before_the_next_tick() {
     }
     let bands = RainBands::new(
         RainBandsProfile::default(),
-        Arc::new(RingProfile::default().table()),
+        crate::support::rings(),
         rates,
         Arc::new(deck.grid().canopy().clone()),
     )
@@ -405,9 +405,7 @@ impl thrum_rain_model::RainReceivers for Reference<'_> {
 
 #[test]
 fn shared_hull_traces_and_deck_bounds_preserve_every_contact_through_a_turn() {
-    use thrum_rain_model::{
-        ImpactSchedule, RainImpacts, RainReceivers, RainWindow, ReceiverField, RingProfile,
-    };
+    use thrum_rain_model::{ImpactSchedule, RainImpacts, RainReceivers, RainWindow, ReceiverField};
     use thrum_water_model::{RainBands, RainBandsProfile, RateHistory};
     let domain = RainRegion {
         origin: [-64.; 2],
@@ -445,7 +443,7 @@ fn shared_hull_traces_and_deck_bounds_preserve_every_contact_through_a_turn() {
         }
         let bands = RainBands::new(
             RainBandsProfile::default(),
-            Arc::new(RingProfile::default().table()),
+            crate::support::rings(),
             rates.clone(),
             Arc::new(open.canopy().clone()),
         )

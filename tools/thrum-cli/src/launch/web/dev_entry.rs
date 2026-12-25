@@ -1,10 +1,10 @@
 //! For the generated launcher the only work in main is game().run().
 //! Build that entry into the development wasm library. Cargo still builds a
 //! custom binary (including its checks and initialisation) without alteration.
+use crate::fs;
 use crate::rules::{Cargo, has_kind};
 use proc_macro2::TokenStream;
 use serde_json::Value;
-use std::fs;
 
 pub(in crate::launch) fn library<'a>(cargo: &Cargo<'a>, bin: &Value) -> Option<&'a Value> {
     let source = fs::read_to_string(bin["src_path"].as_str()?).ok()?;

@@ -20,12 +20,12 @@ fn geometry() -> OverlayGeometry {
 #[test]
 fn the_same_geometry_again_changes_nothing() {
     let feed = OverlayFeed::new(&OverlayStyle::default());
-    assert_eq!(feed.revisions(), [0; 4]);
+    assert_eq!(feed.revisions(), [0; 5]);
     assert!(feed.set(&geometry()));
-    assert_eq!(feed.revisions(), [1, 1, 1, 0]);
+    assert_eq!(feed.revisions(), [1, 1, 1, 0, 0]);
     let before = feed.try_snapshot().expect("uncontended").parts;
     assert!(!feed.set(&geometry()));
-    assert_eq!(feed.revisions(), [1, 1, 1, 0]);
+    assert_eq!(feed.revisions(), [1, 1, 1, 0, 0]);
     let after = feed.try_snapshot().expect("uncontended").parts;
     for part in [MESH, TILES, PATH, SOLIDS] {
         assert!(
@@ -42,13 +42,13 @@ fn only_the_part_that_changed_is_rebuilt() {
     let mut moved = geometry();
     moved.path[1] = v(2.0, 0.0, 1.0);
     assert!(feed.set(&moved));
-    assert_eq!(feed.revisions(), [1, 1, 2, 0]);
+    assert_eq!(feed.revisions(), [1, 1, 2, 0, 0]);
     moved.tiles[0].state = OverlayTileState::Queued;
     assert!(feed.set_tiles(&moved.tiles));
-    assert_eq!(feed.revisions(), [1, 2, 2, 0]);
+    assert_eq!(feed.revisions(), [1, 2, 2, 0, 0]);
     moved.portals.clear();
     assert!(feed.set_mesh(&moved.polygons, &moved.portals));
-    assert_eq!(feed.revisions(), [2, 2, 2, 0]);
+    assert_eq!(feed.revisions(), [2, 2, 2, 0, 0]);
     let capsule = crate::OverlaySolid::Capsule {
         base: v(0.0, 0.0, 0.0),
         height: thrum_core::profile::Number::literal(1.8),
@@ -57,9 +57,16 @@ fn only_the_part_that_changed_is_rebuilt() {
     };
     assert!(feed.set_solids(&[capsule]));
     assert!(!feed.set_solids(&[capsule]));
-    assert_eq!(feed.revisions(), [2, 2, 2, 1]);
+    assert_eq!(feed.revisions(), [2, 2, 2, 1, 0]);
+    let dot = crate::OverlayMark::Dot {
+        at: [0.0; 3],
+        colour: [1.0; 4],
+        half_px: 4.0,
+    };
+    assert!(feed.set_marks(&[dot]) && !feed.set_marks(&[dot]));
+    assert_eq!(feed.revisions(), [2, 2, 2, 1, 1]);
     feed.clear();
-    assert_eq!(feed.revisions(), [3, 3, 3, 2]);
+    assert_eq!(feed.revisions(), [3, 3, 3, 2, 2]);
     let parts = feed.try_snapshot().expect("uncontended").parts;
     assert_eq!(parts[MESH].payload.counts, [0; 4]);
     assert_eq!(parts[PATH].payload.counts, [0; 4]);
@@ -112,7 +119,7 @@ fn visibility_and_layers_reach_the_snapshot_without_a_rebuild() {
     let snapshot = feed.try_snapshot().expect("uncontended");
     assert!(!snapshot.visible);
     assert_eq!(snapshot.layers, layers);
-    assert_eq!(feed.revisions(), [0; 4]);
+    assert_eq!(feed.revisions(), [0; 5]);
     assert!(!feed.visible());
     assert_eq!(feed.layers(), layers);
 }

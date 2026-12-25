@@ -1,10 +1,10 @@
 //! Measurements are over exactly the two image attachments returned by T2.
 use crate::Result;
+use crate::fs;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
-    fs,
     io::{self, Write as _},
     path::{Path, PathBuf},
 };
@@ -77,7 +77,7 @@ fn save(directory: &Path, frame: &Value) -> Result<PathBuf> {
         format!("tick-{tick}-{hash}.png"),
     ] {
         let path = directory.join(name);
-        match fs::File::create_new(&path) {
+        match fs::open_as(&path, fs::File::options().write(true).create_new(true)) {
             Ok(mut file) => {
                 if let Err(why) = file.write_all(&data) {
                     drop(file);

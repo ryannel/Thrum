@@ -60,12 +60,14 @@ game with a crate that brings another, such as `js-sys`, and names that crate.
 
 ## Your editor knows the engine
 
-Open the game's folder in an editor with [rust-analyzer](https://rust-analyzer.github.io).
-It completes, explains and opens Thrum's items as it does those of any crate, and
-shows the compiler's findings at each save. A button beside a test runs it.
+Open the game's folder in an editor with [rust-analyzer](https://rust-analyzer.github.io),
+or the workspace's if your game has several crates. It completes, explains and
+opens Thrum's items as it does those of any crate, and shows the compiler's
+findings at each save, in a crate of yours that does not use Thrum too. A button
+beside a test runs it.
 
 rust-analyzer reads the engine from `rust-project.json`, which `thrum` writes in
-the game's folder. Every `thrum check` and `thrum run`, and every save in the
+that folder. Every `thrum check` and `thrum run`, and every save in the
 editor, keeps the file right, also after `cargo add`. A game you have just cloned
 has none: run `thrum get` there once. The file names folders on your Mac, so keep
 it out of Git. A new game's `.gitignore` lists it.

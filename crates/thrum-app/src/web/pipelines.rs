@@ -27,23 +27,26 @@ class Pipeline {
     get label() { return this.#descriptor.label ?? ''; }
     get made() { return this.#made ??= native[this.#kind].call(this.#device, this.#descriptor); }
     getBindGroupLayout(index) { return this.made.getBindGroupLayout(index); }
-    async compile() {
+    async compile(into) {
         if (this.#made) return;
         try {
             const made = await this.#device[`${this.#kind}Async`](this.#descriptor);
             this.#made ??= made;
         } catch (error) {
-            failures.push(`${this.label || 'a pipeline with no label'}: ${error.message}`);
+            into.push(`${this.label || 'a pipeline with no label'}: ${error.message}`);
         }
     }
 }
 
 function start() {
-    for (const pipeline of asked.splice(0)) compiling.push(pipeline.compile());
+    for (const pipeline of asked.splice(0)) compiling.push(pipeline.compile(failures));
 }
 
 export function beginPipelines() {
     if (open++) return;
+    // A scope before this one may have given up, or still wait. Its failures are not this one's.
+    compiling = [];
+    failures = [];
     for (const kind of KINDS) {
         GPUDevice.prototype[kind] = function (descriptor) {
             const pipeline = new Pipeline(this, kind, descriptor);
@@ -61,8 +64,9 @@ export function endPipelines() {
 }
 
 export async function pipelinesCompiled() {
-    while (compiling.length) await Promise.all(compiling.splice(0));
-    return failures.splice(0);
+    const [waiting, refused] = [compiling, failures];
+    while (waiting.length) await Promise.all(waiting.splice(0));
+    return refused;
 }
 
 for (const encoder of ['GPUComputePassEncoder', 'GPURenderPassEncoder', 'GPURenderBundleEncoder']) {

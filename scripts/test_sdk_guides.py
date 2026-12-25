@@ -4,7 +4,8 @@
 Book: the book is the chapters its contents page lists and stands on its own.
 Coverage: every public name, command, flag, MCP tool and argument, template and feature is
 taught in a chapter or on the reference-only list; each command line parses, each MCP call
-validates and no chapter names an engine crate. `--compile` compiles every Rust block.
+validates and no chapter names an engine crate. `--compile` compiles every Rust block, and
+`--programs` runs each one that has a main, as `./dev slow book` does.
 `--text` runs the checks that only read files, in a moment and with nothing built.
 Llms: llms.txt and llms-full.txt are fresh, and each template's AGENTS.md sends an agent to them.
 """
@@ -492,10 +493,16 @@ class CompileFailure(Exception):
     pass
 
 
-def compile_blocks(chapter_pages=None, run=False):
+PROGRAM = re.compile(r"^fn main\(\)", re.M)
+# Put after a block that is a whole program, inside its module.
+RUNS = "\n#[test]\nfn the_program_runs() -> impl std::process::Termination {\n    main()\n}\n"
+
+
+def compile_blocks(chapter_pages=None, run=False, programs=False):
     """Compile each chapter's Rust blocks against the SDK at HEAD with the book's features.
 
     With `run`, run the blocks' tests instead of only compiling them, and print their output.
+    With `programs`, run each block that has a main, and nothing else.
 
     A block labelled `// src/lib.rs` or `// src/rules.rs` joins its chapter's example crate. A
     failure names the page of each block the compiler refused.
@@ -507,18 +514,23 @@ def compile_blocks(chapter_pages=None, run=False):
         stem = Path(name).stem.replace("-", "_")
         for index, (language, source) in enumerate(BLOCK.findall(text)):
             if language == "rust":
+                if programs and not PROGRAM.search(source):
+                    continue
                 if match := re.match(r"^// src/(lib|rules)\.rs\n", source):
                     projects.setdefault(stem, {})[match[1]] = (name, source)
                 else:
                     if "mod art;" in source:
                         catalog = ROOT / "tests" / "fixtures" / "sdk-guides" / stem / "art.rs"
                         source = source.replace("mod art;", f'#[path = "{catalog}"] mod art;')
+                    source += RUNS if programs else ""
                     module = f"// {name}\nmod {stem}_{index} {{\n{source}\n}}\n"
                     places.append((line, line + module.count("\n"), name))
                     line += module.count("\n") + 1
                     modules.append(module)
             elif language == "toml":
                 tomllib.loads(source)
+    if programs and not modules:
+        raise CompileFailure("no Rust block of the book has a main: is a program written another way now?")
     scratch = ROOT / "tmp" / "sdk-guides"
     scratch.mkdir(parents=True, exist_ok=True)
     features = json.dumps(list(sdk_book.FEATURES))
@@ -538,13 +550,13 @@ def compile_blocks(chapter_pages=None, run=False):
         (work / "Cargo.toml").write_text(manifest)
         (work / "src").mkdir()
         (work / "src" / "lib.rs").write_text("#![allow(dead_code)]\n" + "\n".join(modules))
-        command = (["cargo", "test", "--offline"] if run else
+        command = (["cargo", "test", "--offline"] if run or programs else
                    ["cargo", "check", "--tests", "--offline", "--message-format", "short"])
         target = os.environ.get("CARGO_TARGET_DIR", ROOT / "target")
         result = subprocess.run(
             command + ["--target-dir", target, "--manifest-path", work / "Cargo.toml"],
             cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        if run:
+        if run or programs:
             print(result.stdout)
         if result.returncode:
             errors = []
@@ -556,7 +568,8 @@ def compile_blocks(chapter_pages=None, run=False):
                                  for filename, (name, _) in sources.items()
                                  if file.endswith(f"{stem}/{filename}.rs")), file)
                 errors.append(f"docs/sdk/{page}: {message}")
-            raise CompileFailure("a Rust block in the book does not compile against the SDK:\n"
+            what = "does not compile against the SDK" if errors or not programs else "does not run"
+            raise CompileFailure(f"a Rust block in the book {what}:\n"
                                  + "\n".join(errors or [result.stdout[-4000:]]))
 
 
@@ -566,12 +579,16 @@ if __name__ == "__main__":
     parser.add_argument("--text", action="store_true", help="run only the checks that read files and build nothing")
     parser.add_argument("--page", action="append", default=[],
                         help="compile just this chapter's blocks and list the SDK names no chapter teaches yet")
+    parser.add_argument("--programs", action="store_true", help="run each of the book's blocks that has a main")
     parser.add_argument("--run", action="append", default=[], metavar="PAGE",
                         help="run this chapter's blocks as tests, exactly as the page prints them")
     args = parser.parse_args()
-    if args.run:
+    if args.run or args.programs:
         try:
-            compile_blocks([(name, (BOOK / name).read_text()) for name in args.run], run=True)
+            if args.programs:
+                compile_blocks(programs=True)
+            else:
+                compile_blocks([(name, (BOOK / name).read_text()) for name in args.run], run=True)
         except CompileFailure as failure:
             raise SystemExit(str(failure))
         raise SystemExit(0)

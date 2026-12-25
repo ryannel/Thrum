@@ -20,7 +20,7 @@ wildlife (`examples/v1-game/src/navigation/`, `src/wildlife/`).
 | Where | What it holds |
 |---|---|
 | `crates/thrum-nav` | The rule package: tile building, the mesh, queries, routes, and the overlay's geometry as plain lists |
-| `crates/thrum-nav-overlay` | Draws that geometry over the running game. It is separate because a rule package may not use the GPU |
+| `crates/thrum-nav-overlay` | Draws that geometry over the running game, and the lines and dots a caller gives it, such as [joints and wheels](../../sdk/joints.md#see-what-holds-what). It is separate because a rule package may not use the GPU |
 | `crates/thrum-cook/src/nav.rs` | Builds tiles ahead of time for a shipped level |
 
 - **`NavAgent`** is a body: radius, height, step, slope and the layers it walks on. Its `move_settings` gives the

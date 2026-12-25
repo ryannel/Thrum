@@ -242,7 +242,7 @@ fn steps(
         .iter()
         .copied()
         .filter(|path| Path::new(path).extension().is_some_and(|ext| ext == "rs"))
-        .filter(|path| graph.owner(path).is_some())
+        .filter(|path| graph.owner(path).is_some() || selection::matches(path, "crates/sdk/"))
         .collect();
     if !rust.is_empty() {
         // The files alone: cargo fmt first reads the whole workspace's metadata.

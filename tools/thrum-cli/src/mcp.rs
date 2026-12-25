@@ -619,7 +619,8 @@ impl<'a> Session<'a> {
             let gpu = input["gpu"].as_bool().unwrap_or(true);
             pending.push(json!({"request":"frame_costs","operation":"start","gpu":gpu}));
         }
-        pending.push(json!({"request":"picture","step":step,"minds":input["minds"] == true}));
+        let show = input.get("show").cloned().unwrap_or_else(|| json!([]));
+        pending.push(json!({"request":"picture","step":step,"show":show}));
         let mut replies = self.batch(pending)?;
         let mut picture = replies.pop().expect("a picture reply");
         if let Some(started) = replies.pop()
@@ -1372,7 +1373,7 @@ mod tests {
         third.join().expect("the third page");
         drop(session);
         drop(tools);
-        std::fs::remove_dir_all(folder)?;
+        crate::fs::remove_dir_all(folder)?;
         Ok(())
     }
 

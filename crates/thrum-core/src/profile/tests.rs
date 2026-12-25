@@ -9,7 +9,7 @@ fn encoding_cannot_observe_nan_sign_or_payload() {
         let mut actual = Digest::default();
         value.encode(&mut actual);
         assert_eq!(actual.finish(), canonical.finish());
-        assert!(!actual.1);
+        assert!(!actual.finite);
     }
 }
 

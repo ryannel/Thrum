@@ -125,6 +125,57 @@ fn configured_proxy_counts_the_last_address_only_for_trusted_peers() {
     );
 }
 
+#[test]
+fn a_home_network_counts_as_one_client() {
+    let folder = Folder::new();
+    let mut cfg = fixture::config(&folder, folder.available_ports(5));
+    cfg.creates_per_minute = 1;
+    cfg.unfinished_per_ip = 1;
+    cfg.request_wait = Duration::from_secs(1);
+    cfg.proxy_header = Some("X-Forwarded-For".into());
+    cfg.proxies = vec!["127.0.0.1".parse().expect("trusted peer")];
+    let service = InProcess::start(cfg);
+    let api = service.api;
+    let body = json!({"rule_set": RULE});
+    let from = |address| format!("X-Forwarded-For: {address}\r\n");
+    let create = |address| api.post(false, "/create", &body, &from(address));
+    create("2001:db8:0:1::1").created_port();
+    create("2001:db8:0:1:9:8:7:6").refusal("too_many_requests");
+    create("2001:db8:0:2::1").created_port();
+    // Neighbours on IPv4 share nothing, and are two clients.
+    create("192.0.2.1").created_port();
+    create("192.0.2.2").created_port();
+
+    // The network's one unfinished request may come from any of its machines.
+    let machines = ["2001:db8:0:3::1", "2001:db8:0:3::2"];
+    let (busy, held) = first_answer(
+        machines
+            .map(|address| pending(api, false, &from(address)))
+            .into(),
+    );
+    busy.refusal("busy");
+    service.set_seconds(1);
+    for socket in held {
+        read_answer(socket).refusal("too_slow");
+    }
+}
+
+#[test]
+fn health_answers_from_what_is_known_without_trying_the_ports() {
+    let folder = Folder::new();
+    let service = InProcess::start(fixture::config(&folder, folder.available_ports(3)));
+    let api = service.api;
+    assert_eq!(api.health().body["in_use"], 0);
+    let port = api.create().created_port();
+    assert_eq!(api.health().body["in_use"], 1);
+    // Another program takes a port. No check of health looks for that; the next create does.
+    let next = std::net::UdpSocket::bind(("127.0.0.1", port + 1)).expect("a free port");
+    assert_eq!(api.health().body["in_use"], 1);
+    assert_eq!(api.create().created_port(), port + 2);
+    assert_eq!(api.health().body["in_use"], 3);
+    drop(next);
+}
+
 fn pending(api: Api, v6: bool, extra: &str) -> TcpStream {
     let mut socket = api.socket(v6).expect("pending client");
     if !extra.is_empty() {

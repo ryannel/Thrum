@@ -1,4 +1,4 @@
-use std::{collections::VecDeque, num::NonZeroUsize};
+use std::{collections::VecDeque, num::NonZeroUsize, sync::Arc};
 
 use thrum_transport::{CloseReason, DATAGRAM_LIMIT, Event, Lane, Link, LinkError, RELIABLE_LIMIT};
 
@@ -27,7 +27,7 @@ pub enum HostState {
 enum Phase {
     Hello,
     Baseline {
-        bytes: Vec<u8>,
+        bytes: Arc<[u8]>,
         offset: usize,
         began: bool,
         tick: u64,
@@ -72,7 +72,15 @@ struct Peer<A> {
     reliable_blocked: Option<u64>,
     stale: u64,
     repairs: u8,
+    repaired: u64,
     generation: u64,
+}
+
+/// An authority that goes, whatever became of its match, has ended it for everybody it still serves.
+impl<A> Drop for Peer<A> {
+    fn drop(&mut self) {
+        self.link.close(Close::Ended as u32);
+    }
 }
 
 impl<A> Peer<A> {
@@ -106,7 +114,7 @@ impl<A> Peer<A> {
             }
             Err(LinkError::NotOpen) => false,
             Err(_) => {
-                self.close(wire::PROTOCOL_CLOSE);
+                self.close(Close::Protocol as u32);
                 false
             }
         }
@@ -220,6 +228,8 @@ pub struct Host<W: World, Codec> {
     scratch: Box<[u8]>,
     admitted: [bool; SLOTS],
     step_error: Option<W::Error>,
+    /// The image of this endpoint, for everybody who joins on it.
+    image: Option<Arc<[u8]>>,
 }
 
 impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
@@ -306,6 +316,7 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             scratch: wire::scratch(),
             admitted: [false; SLOTS],
             step_error: None,
+            image: None,
         })
     }
 
@@ -318,6 +329,17 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
     /// Callers must not advance ticks or change confirmed state through this borrow.
     pub fn world_mut(&mut self) -> &mut W {
         &mut self.world
+    }
+
+    /// Say that the caller changed confirmed state between ticks, as a test does. The next player to join
+    /// starts from the world as it is now.
+    pub fn world_changed(&mut self) {
+        self.image = None;
+    }
+
+    /// The bounds this authority keeps.
+    pub fn settings(&self) -> Settings {
+        self.settings
     }
 
     /// Recover the compiled world after the authority has stopped.
@@ -333,6 +355,14 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
     /// Whether the specified slot has finished synchronization.
     pub fn ready(&self, slot: usize) -> bool {
         matches!(self.owners.get(slot), Some(Slot::Present(_) | Slot::Local))
+    }
+
+    /// How many players hold a seat and have not finished joining.
+    pub fn joining(&self) -> usize {
+        self.owners
+            .iter()
+            .filter(|owner| matches!(owner, Slot::Reserved(_)))
+            .count()
     }
 
     /// Roster at the last committed authority endpoint.
@@ -449,17 +479,21 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
         }
     }
 
-    /// Offer a transport connection to the application handshake.
+    /// Offer a transport connection to the application handshake. A connection that comes too late or is one
+    /// too many is closed with a code that tells its player which.
     ///
     /// # Errors
-    /// The pending connection cap was reached or the host has ended.
+    /// The pending connection cap was reached, the host has ended or it already serves this link.
     pub fn connect(&mut self, link: Link, now: u64) -> Result<(), SessionError> {
+        if self.peers.iter().any(|peer| peer.link.id() == link.id()) {
+            return Err(SessionError::Full);
+        }
         if matches!(self.state, HostState::Ended(_)) {
+            link.close(Close::Ended as u32);
             return Err(SessionError::Closed);
         }
-        if self.peers.len() == usize::from(self.settings.link_cap)
-            || self.peers.iter().any(|peer| peer.link.id() == link.id())
-        {
+        if self.peers.len() == usize::from(self.settings.link_cap) {
+            link.close(Close::Full as u32);
             return Err(SessionError::Full);
         }
         self.peers.push(Peer {
@@ -494,6 +528,7 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             reliable_blocked: None,
             stale: 0,
             repairs: 0,
+            repaired: 0,
             generation: 0,
         });
         Ok(())
@@ -604,6 +639,7 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             self.step_error = Some(error);
             return false;
         }
+        self.image = None;
         self.staging
             .commit_tick(tick)
             .expect("complete pre-tick barrier");
@@ -746,8 +782,8 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             if self.release_superseded(peer, now) {
                 continue;
             }
-            if self.observe_close(peer) {
-                self.detach(peer, false);
+            if let Some(reason) = self.observe_close(peer) {
+                self.detach(peer, left(&reason));
                 peer.deadline = now;
                 continue;
             }
@@ -755,7 +791,7 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
                 let reason = if matches!(peer.phase, Phase::Baseline { .. } | Phase::CatchingUp) {
                     Close::Synchronization as u32
                 } else {
-                    wire::TIMEOUT_CLOSE
+                    Close::Silent as u32
                 };
                 peer.close(reason);
                 self.detach(peer, false);
@@ -768,12 +804,12 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
                         break;
                     };
                     if self.message(peer, now, lane, &bytes).is_none() {
-                        peer.close(wire::PROTOCOL_CLOSE);
+                        peer.close(Close::Protocol as u32);
                     }
                     if !peer.link.is_open() {
-                        self.detach(peer, false);
+                        let reason = self.observe_removal(peer);
+                        self.detach(peer, reason.as_ref().is_some_and(left));
                         peer.deadline = now;
-                        self.observe_removal(peer);
                         break 'lanes;
                     }
                 }
@@ -795,29 +831,31 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             return false;
         }
         peer.slot = None;
-        peer.close(wire::TIMEOUT_CLOSE);
+        peer.close(Close::Replaced as u32);
         peer.deadline = now;
         self.observe_removal(peer);
         true
     }
 
-    fn observe_close(&mut self, peer: &Peer<W::Action>) -> bool {
+    fn observe_close(&mut self, peer: &Peer<W::Action>) -> Option<CloseReason> {
         while let Some(event) = peer.link.event() {
             if let Event::Closed(reason) = event {
-                self.record_disconnect(peer, reason);
-                return true;
+                self.record_disconnect(peer, reason.clone());
+                return Some(reason);
             }
         }
-        false
+        None
     }
 
-    fn observe_removal(&mut self, peer: &Peer<W::Action>) {
+    fn observe_removal(&mut self, peer: &Peer<W::Action>) -> Option<CloseReason> {
         if let Some(code) = peer.local_close {
             // A Link clone can still collect the terminal event when the
             // session removes its own handle in this same receive pass.
-            self.record_disconnect(peer, CloseReason::Local(code));
+            let reason = CloseReason::Local(code);
+            self.record_disconnect(peer, reason.clone());
+            Some(reason)
         } else {
-            self.observe_close(peer);
+            self.observe_close(peer)
         }
     }
 
@@ -875,16 +913,6 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             {
                 self.divergence(peer, now, message)
             }
-            (Lane::Reliable, Kind::Close)
-                if header.acknowledged_sequence == 0
-                    && header.server_tick == 0
-                    && header.message_sequence == 0
-                    && message.payload.is_empty() =>
-            {
-                self.detach(peer, true);
-                peer.close(wire::RESPONSE_CLOSE);
-                Some(())
-            }
             _ => None,
         }
     }
@@ -896,7 +924,7 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
         } else if identity != self.world.identity().0 {
             Some(Refusal::RuleSet)
         } else if matches!(self.state, HostState::Ended(_)) {
-            Some(Refusal::Full)
+            Some(Refusal::Ended)
         } else {
             None
         };
@@ -945,7 +973,7 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
         } else {
             let mut entropy = [0; 16];
             if getrandom::fill(&mut entropy).is_err() || entropy == [0; 16] {
-                peer.close(wire::RESPONSE_CLOSE);
+                peer.close(Close::Complete as u32);
                 return Some(());
             }
             self.owners[slot] = Slot::Reserved(PlayerToken(entropy));
@@ -966,15 +994,20 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
         Some(())
     }
 
-    fn baseline(&self, peer: &mut Peer<W::Action>, now: u64) {
-        let limit = self.settings.image_limit as usize;
-        let mut output = super::StateBytes::new(limit);
-        let bytes = self
-            .world
-            .image(&mut output)
-            .ok()
-            .and_then(|()| output.into_bytes());
-        let Some(bytes) = bytes.filter(|bytes| bytes.len() <= limit) else {
+    /// The committed world as bytes, written once for everybody who starts from the same tick.
+    fn image(&mut self) -> Option<Arc<[u8]>> {
+        if self.image.is_none() {
+            let limit = self.settings.image_limit as usize;
+            let mut output = super::StateBytes::new(limit);
+            self.world.image(&mut output).ok()?;
+            let bytes = output.into_bytes()?;
+            self.image = (bytes.len() <= limit).then(|| bytes.into());
+        }
+        self.image.clone()
+    }
+
+    fn baseline(&mut self, peer: &mut Peer<W::Action>, now: u64) {
+        let Some(bytes) = self.image() else {
             peer.close(Close::Synchronization as u32);
             return;
         };
@@ -998,7 +1031,14 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
         };
     }
 
-    fn repair(&self, peer: &mut Peer<W::Action>, now: u64) {
+    fn repair(&mut self, peer: &mut Peer<W::Action>, now: u64) {
+        let tick = self.world.tick();
+        // A machine whose rules go wrong again and again needs each repair soon after the last. One that needed
+        // some, and then played on, did recover.
+        if tick.saturating_sub(peer.repaired) >= u64::from(self.settings.steady) {
+            peer.repairs = 0;
+        }
+        peer.repaired = tick;
         if peer.repairs == self.settings.repairs {
             peer.close(Close::RepairLimit as u32);
         } else {
@@ -1431,6 +1471,11 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             self.world.set_offered(tick);
         }
     }
+}
+
+/// Whether the player at the other end chose to go.
+fn left(reason: &CloseReason) -> bool {
+    matches!(reason, CloseReason::Peer(code) if *code == Close::Left as u32)
 }
 
 fn pending(sets: &VecDeque<StoredSet>, next: u64) -> impl Iterator<Item = &StoredSet> {

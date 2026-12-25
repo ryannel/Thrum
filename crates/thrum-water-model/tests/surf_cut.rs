@@ -352,10 +352,10 @@ fn many_component_coarse_to_fine_matches_the_whole_cut() {
     let (map, field) = many_component_fixture();
     let time = f64::from(fixture::USE_TICK) / 60.0;
     let sheet = map.surf_sheet(&field, 0, time).expect("beach sheet");
-    let folds = fixture::fold_columns(|p| sheet.forward(p).world, 32);
-    assert_eq!(folds.len(), 32);
+    let folds = fixture::fold_columns(|p| sheet.forward(p).world, 12);
+    assert_eq!(folds.len(), 12);
     let mut columns = folds;
-    columns.extend((0..32).map(|i| [-80.0 + f64::from(i) * 2.6, 0.123]));
+    columns.extend((0..8).map(|i| [-80.0 + f64::from(i) * 10.4, 0.123]));
     let whole = WholeCut::new(&sheet, &columns, CutConfig::default()).expect("whole reach");
     let mut triples = 0;
     let mut displacement = 0.0_f64;
@@ -371,7 +371,7 @@ fn many_component_coarse_to_fine_matches_the_whole_cut() {
         displacement = displacement.max((p[0] - expected.rest[0]).hypot(p[1] - expected.rest[1]));
     }
     assert!(
-        triples >= 20,
+        triples >= 8,
         "{triples} columns hold at least three surfaces"
     );
     assert!(

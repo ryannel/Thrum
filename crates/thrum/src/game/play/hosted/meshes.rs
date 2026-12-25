@@ -16,11 +16,21 @@ pub(super) enum Mesh {
     Cone,
     /// The upper half of a ball, for a capsule's ends.
     Dome,
+    /// The two parts of a car's own wheel, with their axle upright.
+    Tyre,
+    Rim,
 }
 
 impl Mesh {
-    pub(super) const ALL: [Self; 5] =
-        [Self::Cuboid, Self::Ball, Self::Tube, Self::Cone, Self::Dome];
+    pub(super) const ALL: [Self; 7] = [
+        Self::Cuboid,
+        Self::Ball,
+        Self::Tube,
+        Self::Cone,
+        Self::Dome,
+        Self::Tyre,
+        Self::Rim,
+    ];
 
     pub(super) fn build(self) -> SyntheticMesh {
         match self {
@@ -50,6 +60,8 @@ impl Mesh {
                 profile.push(ring(0.0, 0.0, [0.0, -1.0]));
                 lathe(&profile)
             }
+            Self::Tyre => super::wheels::tyre(),
+            Self::Rim => super::wheels::rim(),
         }
     }
 }
@@ -125,7 +137,7 @@ fn cuboid() -> SyntheticMesh {
 
 /// Turn a profile, from the top down, about the upright axis.
 #[expect(clippy::cast_precision_loss, reason = "a mesh has a few dozen steps")]
-fn lathe(profile: &[Ring]) -> SyntheticMesh {
+pub(super) fn lathe(profile: &[Ring]) -> SyntheticMesh {
     let (mut vertices, mut indices) = (Vec::new(), Vec::new());
     for (row, &([radius, height], normal)) in profile.iter().enumerate() {
         let normal = Vec2::from_array(normal).normalize();
@@ -206,6 +218,9 @@ pub(super) mod tests {
                 Mesh::Ball => PI / 6.0,
                 Mesh::Tube => PI / 4.0,
                 Mesh::Cone | Mesh::Dome => PI / 12.0,
+                // Half of the disc that the tyre is cut from, and a rim that is mostly air.
+                Mesh::Tyre => 0.346,
+                Mesh::Rim => 0.085,
             };
             assert!(
                 (volume / full - 1.0).abs() < 0.03,

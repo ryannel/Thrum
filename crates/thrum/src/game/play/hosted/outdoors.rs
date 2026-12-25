@@ -22,14 +22,14 @@ pub(super) use missing::{Outdoors, Parts, prepare};
 
 /// Attach what is drawn beside the rows of a scene: the game's model files, the hills it stands on, its
 /// water, the clouds over that, what `Draw3d` drew, which hangs before all of them, and over the whole
-/// picture what its walkers have in mind.
+/// picture what the tools show.
 pub(super) fn attach<W: FrameWorld, V: SceneSource<W::Page>>(
     host: &mut FrameHost<W, V>,
     models: Option<thrum_asset_gpu::CookedAssets>,
     hills: Option<thrum_land_gpu::Ground>,
     parts: Option<Parts>,
     drawn: Option<Box<dyn SceneContribution>>,
-    minds: Option<Box<dyn SceneContribution>>,
+    over: Option<Box<dyn SceneContribution>>,
 ) -> Result<(), GameError> {
     let beside = models.map(member).into_iter().chain(hills.map(member));
     let mut members: Vec<_> = beside.collect();
@@ -37,7 +37,7 @@ pub(super) fn attach<W: FrameWorld, V: SceneSource<W::Page>>(
     if let Some(Parts { water, sky }) = parts {
         let mut list = SceneContributions::new(members);
         list.push_place(water);
-        for part in sky.map(member).into_iter().chain(drawn).chain(minds) {
+        for part in sky.map(member).into_iter().chain(drawn).chain(over) {
             list.push(part);
         }
         return Ok(host.set_scene_contribution(Box::new(list))?);
@@ -46,7 +46,7 @@ pub(super) fn attach<W: FrameWorld, V: SceneSource<W::Page>>(
     if let Some(none) = parts {
         match none {}
     }
-    members.extend(drawn.into_iter().chain(minds));
+    members.extend(drawn.into_iter().chain(over));
     match members.len() {
         0 => {}
         1 => host.set_scene_contribution(members.remove(0))?,
@@ -100,7 +100,7 @@ mod drawn {
         }
 
         /// Whether the parts that stand can draw this game's weather too.
-        #[cfg(feature = "dev")]
+        #[cfg(all(feature = "dev", target_os = "macos"))]
         pub(in super::super) fn draws(&self, game: &TestGame) -> bool {
             self.clouds.is_some() == game.has_weather()
         }
@@ -146,7 +146,7 @@ mod missing {
             match *self {}
         }
 
-        #[cfg(feature = "dev")]
+        #[cfg(all(feature = "dev", target_os = "macos"))]
         pub(in super::super) fn draws(&self, _: &TestGame) -> bool {
             match *self {}
         }
