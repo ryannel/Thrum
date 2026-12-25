@@ -436,6 +436,30 @@ fn old_news_is_not_remembered_anew() -> Result {
     Ok(())
 }
 
+/// One who is blinded has lost whom he saw, and forgets him like anybody else. His sight comes back.
+#[test]
+fn a_blinded_guard_sees_nobody() -> Result {
+    let mut game = started(open);
+    let guard = post(&mut game, Vec3::ZERO, vec3(0, 0, -6), stands());
+    let thief = thief(&mut game, vec3(0, 0, -6), Vec3::ZERO);
+    game.step_ticks(5)?;
+    let sees = senses(&game, guard);
+    assert!(sees.sees().is_some());
+    let cone = Angle::degrees(110);
+    game.set(guard, sees.sight(0, cone))?;
+    game.step_ticks(2)?;
+    let blind = senses(&game, guard);
+    assert_eq!(blind.sees(), None);
+    assert_eq!(blind.lost().and_then(|lost| lost.who), Some(thief));
+    game.step_ticks(190)?;
+    let blind = senses(&game, guard);
+    assert_eq!((blind.sees(), blind.lost()), (None, None));
+    game.set(guard, blind.sight(18, cone))?;
+    game.step_ticks(7)?;
+    assert!(senses(&game, guard).sees().is_some());
+    Ok(())
+}
+
 /// What somebody carries hides neither him nor anybody from him, and does not hold him up. It hides
 /// others, from where it is in the world.
 #[test]

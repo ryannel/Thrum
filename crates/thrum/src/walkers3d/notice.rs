@@ -368,6 +368,10 @@ fn look(
     let tree = family.tree();
     let now = tick.number().0;
     let every = EVERY.ticks(tick.rate).max(1);
+    // Whoever sees 0 metres far needs no look to see nobody.
+    for mind in minds.iter_mut().filter(|mind| mind.senses.reach <= 0) {
+        mind.senses.see(&[], tick);
+    }
     let mut due: Vec<(Option<u64>, usize)> = minds
         .iter()
         .enumerate()
