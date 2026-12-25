@@ -685,6 +685,32 @@ impl<'t> Level2d<'t> {
         self.built.marks.get(&mark).into_iter().flatten().copied()
     }
 
+    /// What is solid here, for a look at the whole level: the box round each shape, on its layer.
+    #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+    pub(crate) fn solids(&self) -> impl Iterator<Item = (Layer, Rect)> + 't {
+        let point = |at: thrum_core::profile::Vector| vec2(Num(at.x), Num(at.y));
+        self.built.solids.iter().map(move |fixed| {
+            let (low, high) = match fixed.shape {
+                Shape::Circle { centre, radius } => {
+                    let reach = vec2(Num(radius), Num(radius));
+                    (point(centre) - reach, point(centre) + reach)
+                }
+                Shape::Box { minimum, maximum } => (point(minimum), point(maximum)),
+                Shape::Capsule { start, end, .. } => {
+                    (min(point(start), point(end)), max(point(start), point(end)))
+                }
+            };
+            (fixed.layer, Rect::new(low, high))
+        })
+    }
+
+    /// Every mark, with the name it was made with.
+    #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+    pub(crate) fn every_mark(&self) -> impl Iterator<Item = (Mark, Vec2)> + 't {
+        let marks = self.built.marks.iter();
+        marks.flat_map(|(mark, places)| places.iter().map(|at| (*mark, *at)))
+    }
+
     /// Bounds of the maps and fixed shapes in world space.
     ///
     /// ```

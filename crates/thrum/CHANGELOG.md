@@ -7,6 +7,10 @@
 
 ## Unreleased
 
+- `thrum playtest --explore` searches a game for what is wrong with it, with no scenario. It tries the declared actions, goes
+  back to every place it reached, and tells what breaks, where a player falls out or is shut in, where it never gets and
+  what an edit put out of reach, each with a recording and a map of the level. See
+  [find out what nobody asked](../../docs/sdk/testing.md#find-out-what-nobody-asked).
 - `thrum describe capabilities <any words>` says whether a game can do something: yes with what to use and a line of code, or
   no with what there is instead, from [How do I](../../docs/sdk/howto.md) and [What is not built](../../docs/sdk/not-built.md).
   The document's `schema_version` is 2: the capabilities have `answer`, `use`, `not_built` and `instead`, and no levels of

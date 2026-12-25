@@ -113,6 +113,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Record a run and play it back | `thrum run --record run.thrum-rec`, then `thrum run --replay run.thrum-rec` | [Save progress and replays](saves.md) |
 | Step a game in a test and press its keys | `game().test()`, `TestGame` and `TestPlayer` | [Test a game with no window](testing.md) |
 | Find out whether a setting makes the game easier, or how often a play breaks | `.playtest(..)`, `Playtest` and `thrum playtest` | [Play it a thousand times](testing.md#play-it-a-thousand-times) |
+| Find holes, dead ends, places nobody can reach and rare crashes without writing a test | `thrum playtest --explore` | [Find out what nobody asked](testing.md#find-out-what-nobody-asked) |
 | Change a value while the game runs | `thrum tools` | [Tune a running game](tools.md) |
 | Let an agent see and drive the game | `thrum mcp` | [Look into a running game with an agent](agent.md) |
 | Let an agent press keys, buttons and a pad, and read the screen | `screen` in `thrum mcp` | [Look into a running game with an agent](agent.md#play-as-a-player-does) |
@@ -276,6 +277,7 @@ shows its section first.
 | simulate lag, lag simulation, test a match, bad connection | `Link::delayed` in a `TestMatch` | [Play the same game alone or together](multiplayer.md#test-a-match) |
 | MCP, MCP server, AI agent, coding agent, AI assistant, automation, control the game from a script | `thrum mcp` | [Look into a running game with an agent](agent.md) |
 | unit test, headless test, continuous integration, bot, automated playtest, monte carlo, test, testing, automated test, test the game, CI, regression test | `TestGame`, `Playtest` | [Test a game with no window](testing.md) |
+| fuzzing, monkey test, exploratory test, softlock, unreachable area, playtest without a person | `thrum playtest --explore` | [Find out what nobody asked](testing.md#find-out-what-nobody-asked) |
 | hot reload, live reload, live coding, play mode | `thrum run` | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | screenshot, promotional picture, gameplay film, trailer | `thrum shot frame.png`, or a folder for a film | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | profiler, performance, frame rate, slow frame, FPS counter, 60 fps, optimization, optimize, frame budget, GPU time, how fast it runs, draw call count, benchmark, memory use, memory usage, memory profiler, show FPS, FPS overlay, FPS display | `thrum tools` | [Tune a running game](tools.md#find-out-what-is-slow) |

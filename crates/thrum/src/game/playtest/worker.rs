@@ -65,9 +65,13 @@ impl Game {
             Some("check") => self.check_candidate(&input),
             Some("offer") => self.offer(&input).map(|offered| say(&offered)),
             Some("play") => self.play_trials(game),
+            Some("explore") => {
+                let (name, rate) = (self.description.name.clone(), self.description.rate);
+                super::explore::explore(name, rate, game, &input)
+            }
             _ => Err(Error::invalid(
                 "playtest worker",
-                "expected check, offer or play",
+                "expected check, offer, play or explore",
             )),
         };
         match done {
@@ -215,7 +219,7 @@ impl Game {
     }
 
     /// Start the world of one play: this scene, seed and these settings, or the recording's start.
-    fn start_play(
+    pub(super) fn start_play(
         mut self,
         test: &mut Playtest,
         settings: &Settings,
@@ -242,7 +246,7 @@ impl Game {
 }
 
 impl Scenario {
-    fn known(&self) -> Result<&'static str> {
+    pub(super) fn known(&self) -> Result<&'static str> {
         match &self.name {
             Ok(name) => Ok(name),
             Err(error) => Err(Error::invalid("playtest", error.why())),
@@ -467,7 +471,7 @@ fn run(
 }
 
 /// Write one marked line. What the game printed before it may have left a line open.
-fn say(value: &impl serde::Serialize) {
+pub(super) fn say(value: &impl serde::Serialize) {
     if let Ok(json) = serde_json::to_string(value) {
         let mut out = io::stdout().lock();
         let _told = out.write_all(format!("\n{MARK}{json}\n").as_bytes());
@@ -475,6 +479,6 @@ fn say(value: &impl serde::Serialize) {
     }
 }
 
-fn unread(why: &serde_json::Error) -> Error {
+pub(super) fn unread(why: &serde_json::Error) -> Error {
     Error::invalid("playtest worker", why.to_string())
 }

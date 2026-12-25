@@ -558,6 +558,8 @@ pub(crate) enum NeedKind {
     Flat,
     /// A parameter that draws in a 3D game alone.
     Deep,
+    /// Where the pointer is.
+    Pointer,
 }
 
 impl Need {
