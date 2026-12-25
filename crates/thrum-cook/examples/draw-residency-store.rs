@@ -4,12 +4,13 @@
 //!
 //! Prints the served `HEAD` generation and, for each name and profile, the product hash, its
 //! format and its mip bytes derived from the authored size and the format's blocks, as JSON.
-use std::{error::Error, fs, io::Write, path::Path};
+use std::{error::Error, io::Write, path::Path};
 
 use thrum_asset::{Ktx2, Profile};
 use thrum_cook::{
     Cas, CookConfig, Cooker, Durability, Quality,
     demo::{self, ManifestEdit},
+    fs,
 };
 
 /// Each texture's name, source file and authored square size. Odd sizes leave partial blocks.

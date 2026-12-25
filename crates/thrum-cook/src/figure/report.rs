@@ -51,7 +51,7 @@ pub struct FigureClip {
 /// What the model at `path` under `root` walks by.
 #[doc(hidden)]
 pub fn sdk_figure(root: &Path, path: &Path) -> Result<FigureReport, CookError> {
-    let bytes = std::fs::read(path)?;
+    let bytes = crate::fs::read(path)?;
     guarded(|| {
         let model = Model::read(root, path.strip_prefix(root).unwrap_or(path), &bytes)?;
         let seconds = crate::mesh::measure(path, &model)?.seconds;

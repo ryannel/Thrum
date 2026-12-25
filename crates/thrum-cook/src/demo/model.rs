@@ -377,7 +377,7 @@ impl ModelWriter {
             glb.extend_from_slice(&u32::to_le_bytes(word));
         }
         glb.extend_from_slice(&bin);
-        std::fs::write(path, glb)
+        crate::fs::write(path, glb)
     }
 
     /// Write `<name>.gltf` with its geometry in `<name>.bin` and each image in a file of its own,
@@ -389,10 +389,10 @@ impl ModelWriter {
         let (mut document, bin) = self.document(Some(name), false);
         document["buffers"] = json!([{"uri": format!("{name}.bin"), "byteLength": bin.len()}]);
         for (index, image) in self.images.iter().enumerate() {
-            std::fs::write(directory.join(format!("{name} {index}.png")), image)?;
+            crate::fs::write(directory.join(format!("{name} {index}.png")), image)?;
         }
-        std::fs::write(directory.join(format!("{name}.bin")), bin)?;
-        std::fs::write(
+        crate::fs::write(directory.join(format!("{name}.bin")), bin)?;
+        crate::fs::write(
             directory.join(format!("{name}.gltf")),
             serde_json::to_vec(&document)?,
         )
@@ -407,10 +407,10 @@ impl ModelWriter {
         let (mut document, bin) = self.document(Some(name), true);
         document["buffers"] = json!([{"uri": format!("{name}.bin"), "byteLength": bin.len()}]);
         for (index, image) in self.images.iter().enumerate() {
-            std::fs::write(directory.join(format!("{name} {index}.png")), image)?;
+            crate::fs::write(directory.join(format!("{name} {index}.png")), image)?;
         }
-        std::fs::write(directory.join(format!("{name}.bin")), bin)?;
-        std::fs::write(
+        crate::fs::write(directory.join(format!("{name}.bin")), bin)?;
+        crate::fs::write(
             directory.join(format!("{name}.face.gltf")),
             serde_json::to_vec(&document)?,
         )

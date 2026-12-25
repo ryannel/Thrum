@@ -22,7 +22,6 @@ mod editor;
 mod engine;
 mod export;
 mod figure;
-mod fs;
 mod get;
 mod inspect;
 mod launch;
@@ -47,6 +46,7 @@ use command_table::{CliContext, CliRun, CommandTable, CommandTableError};
 pub use engine::compile_one;
 use refusal::Refusal;
 use serde_json::{Value, json};
+use thrum_cook::fs;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 #[derive(Default, Debug, PartialEq, Eq)]

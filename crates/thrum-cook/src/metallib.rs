@@ -1,12 +1,14 @@
 //! Offline compilation of the MSL and stage records exported by the Metal backend.
 
 use std::{
-    fs, io,
+    io,
     path::Path,
     process::{Command, Output},
 };
 
 use serde::Deserialize;
+
+use crate::fs::{self, Run};
 
 #[derive(Deserialize)]
 struct CompileOptions {
@@ -58,14 +60,14 @@ pub fn cook_stage(input: &Path, output: &Path) -> io::Result<()> {
         .arg(input.join("source.metal"))
         .arg("-o")
         .arg(&air)
-        .output()?;
+        .run_and_read()?;
     require_success("metal", &compiled)?;
     let linked = Command::new("xcrun")
         .args(["--toolchain", "Metal", "-sdk", "macosx", "metallib"])
         .arg(air)
         .arg("-o")
         .arg(&library)
-        .output()?;
+        .run_and_read()?;
     require_success("metallib", &linked)?;
     let mut bytes = fs::read(input.join("stage.record"))?;
     bytes.extend(fs::read(library)?);
