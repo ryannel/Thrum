@@ -79,6 +79,8 @@ def check_links(root, files, known=None):
         return anchors(dest.read_text(encoding="utf-8"))
 
     for path in files:
+        if path.is_relative_to(root / "vendor"):
+            continue  # the page of somebody's release, whose links lead into their own repository
         for match in LINK.finditer(prose(path.read_text(encoding="utf-8"))):
             value = match[1].strip()
             if value.startswith("<"):

@@ -245,19 +245,21 @@ pub(crate) fn sdr_view(texture: &wgpu::Texture) -> wgpu::TextureView {
     })
 }
 
-struct FloatStage {
-    pipeline: crate::runtime::RenderPipeline,
-    bindings: SpriteBindings,
+pub(super) struct FloatStage {
+    pub(super) pipeline: crate::runtime::RenderPipeline,
+    pub(super) bindings: SpriteBindings,
     extent: Option<[u32; 2]>,
 }
 
 pub(crate) struct PreparedInterface {
-    scene: SpriteScene,
+    pub(super) scene: SpriteScene,
     cooked: Option<InterfaceSheets>,
-    sprites: SpritePass,
-    bindings: SpriteBindings,
-    float: Option<FloatStage>,
-    paint_list: Option<Arc<[SpriteRow]>>,
+    pub(super) sprites: SpritePass,
+    pub(super) bindings: SpriteBindings,
+    pub(super) float: Option<FloatStage>,
+    pub(super) paint_list: Option<Arc<[SpriteRow]>>,
+    /// The size of the last picture it painted over, and whether that was the float one.
+    pub(super) drawn: Option<([u32; 2], bool)>,
     sdr_extent: Option<[u32; 2]>,
     dropped_rows: u32,
     encode_cpu: Cell<Duration>,
@@ -314,6 +316,7 @@ impl PreparedInterface {
                 bindings,
                 float,
                 paint_list: None,
+                drawn: None,
                 sdr_extent: None,
                 dropped_rows: 0,
                 encode_cpu: Cell::new(Duration::ZERO),
@@ -429,6 +432,8 @@ impl PreparedInterface {
             self.dropped_rows = dropped;
             self.paint_list = Some(Arc::clone(&paint.rows));
         }
+        let float = float_extent.map(|extent| (extent, true));
+        self.drawn = float.or(sdr_extent.map(|extent| (extent, false)));
         if self.bindings.count > 0 {
             uploaded_bytes += update_view(queue, &self.bindings, &mut self.sdr_extent, sdr_extent);
             if let Some(float) = &mut self.float {

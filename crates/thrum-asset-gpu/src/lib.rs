@@ -46,7 +46,7 @@ mod lease;
 #[cfg(feature = "fault-probe")]
 pub use fault::{FaultProbe, LoaderDrain};
 pub use instances::{
-    InstanceClip, InstanceClips, InstanceLook, InstancePose, InstanceStats, InstancedModel,
+    COPIES, InstanceClip, InstanceClips, InstanceLook, InstancePose, InstanceStats, InstancedModel,
     ModelInstance, ModelInstances,
 };
 mod load;
@@ -85,6 +85,7 @@ use thrum_render::contribution::{
     QualityKnob, QualitySettings, SceneContribution, SceneSurface, SecondaryShadowCascade,
     ShadowBounds,
 };
+use thrum_render::pick::{PickPass, Thing};
 use thrum_render::solid::Solid;
 
 use ray_mesh::RayDemand;
@@ -2579,6 +2580,32 @@ impl SceneContribution for CookedAssets {
             }
             live.draw_pipelines().end_scene_pass(bound, pass);
         }
+    }
+
+    fn draw_picked(&self, picked: &mut PickPass<'_, '_>) {
+        let Some(live) = &self.live else { return };
+        let Some(bound) = live.drawn() else { return };
+        let view_offset = live.tentative.map_or(0, |record| record.view_offset);
+        let draw = live.draw_pipelines();
+        let placed = Thing::System("cooked models".into());
+        picked.thing(placed, |pass| {
+            let skins = !self.config.isolate_skin_draw;
+            draw.draw(bound, pass, live.mesh_override(), view_offset, skins);
+        });
+        if let Some(copies) = &bound.instances {
+            copies.draw_picked(draw.draws_dry(), picked);
+        }
+        draw.end_scene_pass(bound, picked.pass());
+    }
+
+    fn thing_bounds(&self, thing: &Thing) -> Option<ShadowBounds> {
+        let Thing::Piece { system, key, .. } = thing else {
+            return None;
+        };
+        let copies = self.live.as_ref()?.drawn()?.instances.as_ref()?;
+        (*system == COPIES)
+            .then(|| copies.copy_bounds(*key))
+            .flatten()
     }
 
     fn effect_graph(&self) -> thrum_render::contribution::EffectGraph {

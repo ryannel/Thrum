@@ -701,6 +701,7 @@ shader_catalog! {
         CLUSTER_PROBE_WORKGROUP,
         wgsl!("synthetic/cluster_probe.wgsl")
     );
+    PickDepth => wgsl!("synthetic/pick_depth.wgsl");
     Cluster => wgsl!("synthetic/cluster.wgsl");
     RayBuild => wgsl!("synthetic/raytrace/build_probe.wgsl");
     RayView => wgsl!("synthetic/raytrace/view.wgsl");

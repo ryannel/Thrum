@@ -169,6 +169,16 @@ fn a_ball_rides_a_deck_that_a_rule_moves() -> Result {
     let slipped = off(&game, rides)?;
     assert!(near(slipped, 0, 0.05), "it slipped {slipped:?} m");
     assert!(most > 1, "a real ball rolls {most:?} m at most");
+    // A ball that a rule stops, as one that starts again does, is taken along anew.
+    run(&mut game, 60)?;
+    let mut stopped: Body3d = game.get(rides)?;
+    assert!(stopped.velocity().x < -1, "{:?}", stopped.velocity());
+    stopped.set_velocity(Vec3::ZERO);
+    game.set(rides, stopped)?;
+    run(&mut game, 60)?;
+    let (deck, ball): (Body3d, Body3d) = (game.get(deck)?, game.get(rides)?);
+    let (deck, ball) = (deck.velocity().x, ball.velocity().x);
+    assert!(near(ball, deck, 0.05), "{ball:?} on a deck of {deck:?} m/s");
     Ok(())
 }
 

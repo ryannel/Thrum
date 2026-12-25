@@ -16,12 +16,29 @@ pub(crate) struct RasterCamera {
 
 impl RasterCamera {
     pub(crate) fn of(view: &SyntheticView) -> Self {
-        let position = Vec3::from_array(view.camera_position());
+        Self::looking(view.camera_position(), view.raster_projection())
+    }
+
+    /// The camera at a place, with its world to clip matrix.
+    pub(crate) fn looking(position: [f32; 3], view_proj: Mat4) -> Self {
+        let position = Vec3::from_array(position);
         // Undoing the camera's translation first keeps the inverse precise far from the origin.
-        let relative = view.raster_projection() * Mat4::from_translation(position);
+        let relative = view_proj * Mat4::from_translation(position);
         Self {
             clip_to_offset: relative.as_dmat4().inverse(),
             position: position.as_dvec3(),
+        }
+    }
+
+    /// Where a stored depth lies in the world, and how far from the camera, at a place in
+    /// normalized device coordinates.
+    pub(crate) fn surface(&self, [x, y]: [f64; 2], depth: f32) -> SurfacePoint {
+        let clip = DVec3::new(x, y, f64::from(depth));
+        let offset = self.clip_to_offset.project_point3(clip);
+        SurfacePoint {
+            world: (self.position + offset).to_array(),
+            distance: offset.length(),
+            depth,
         }
     }
 }
@@ -63,17 +80,11 @@ impl DepthPlane {
         }
         let [x, y] = pixel.map(f64::from);
         let [width, height] = self.extent.map(f64::from);
-        let clip = DVec3::new(
+        let clip = [
             (x + 0.5) / width * 2.0 - 1.0,
             1.0 - (y + 0.5) / height * 2.0,
-            f64::from(stored),
-        );
-        let offset = self.camera.clip_to_offset.project_point3(clip);
-        Some(SurfacePoint {
-            world: (self.camera.position + offset).to_array(),
-            distance: offset.length(),
-            depth: stored,
-        })
+        ];
+        Some(self.camera.surface(clip, stored))
     }
 }
 

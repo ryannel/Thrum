@@ -102,8 +102,11 @@ fn cloud_light(at: vec3<f32>, way: vec3<f32>, wide: f32, spin: f32, seen: Seen) 
     // Light goes on a long way inside a cloud, so its shaded sides are never dark, and its edges
     // glow toward the Sun.
     let through = 0.3 + 0.7 * exp(-2.4 * max(shade, 0.0));
+    // No billow shades another under a high Sun, and the cloud would look as flat as snow. What has
+    // come down between them has come through more cloud.
+    let sunk = 1.0 - 0.55 * smoothstep(0.5, 0.9, sun.y) * (1.0 - smoothstep(0.5, 1.0, hollow));
     let glow = 1.0 + 0.9 * pow(clamp(dot(way, sun), 0.0, 1.0), 8.0);
-    let direct = soft_sunlight(at, spin) * (facing * through * glow);
+    let direct = soft_sunlight(at, spin) * (facing * through * sunk * glow);
     let around = mix(seen.below, seen.above, 0.5 + 0.5 * normal.y) * open;
     return WHITE * (direct + around) / 3.14159265;
 }

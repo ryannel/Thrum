@@ -32,6 +32,13 @@ const ROWS: u128 = 1 << 126;
 /// Sets the keys of wheels that an asset draws apart from the entities' and the level's.
 const KEYS: u64 = 1 << 62;
 
+/// The world slot of the car whose wheel an asset draws under a key.
+#[cfg(feature = "dev")]
+pub(super) fn slot_of(key: u64) -> Option<u32> {
+    let place = key.checked_sub(KEYS).filter(|_| key < 1 << 63)?;
+    u32::try_from(place >> 2).ok()
+}
+
 /// The materials of the engine's own wheel, whatever car it is under.
 fn own() -> [Material; OWN as usize] {
     [
@@ -97,6 +104,14 @@ impl Wheels {
         }
         let given = std::iter::repeat_n(Material::matte(Color::WHITE), self.room as usize);
         own().into_iter().chain(given).collect()
+    }
+
+    /// The car that one of these rows is a wheel of.
+    #[cfg(feature = "dev")]
+    pub(super) fn car_of(&self, row: u32) -> Option<Entity> {
+        let wheel = row.checked_sub(self.first[0])? / PARTS;
+        let (entity, _) = self.cars.get((wheel / WHEELS) as usize)?;
+        Some(*entity)
     }
 
     /// Say once that some wheels are not drawn, however long that goes on.

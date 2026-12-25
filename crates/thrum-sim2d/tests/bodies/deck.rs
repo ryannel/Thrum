@@ -77,6 +77,41 @@ fn a_ball_rolls_on_a_moving_deck_as_on_one_that_stands() {
 }
 
 #[test]
+fn a_wall_on_a_ferrys_way_holds_a_ball_as_it_holds_a_box() {
+    for shape in [circle(0.5), square(0.5, 0.5)] {
+        let thing = Body::dynamic(shape, N::ONE).at(v(0.0, 0.5));
+        let deck = Body::kinematic(square(20.0, 0.5)).at(v(0.0, -0.5));
+        let wall = Body::fixed(square(0.5, 0.5)).at(v(6.0, 0.8));
+        let mut scene = Scene::new(vec![entry(DECK, deck), entry(BALL, thing), entry(3, wall)]);
+        // As a rule moves it by `5 - cos * 5` over eight seconds: 3.93 units a second at most.
+        for tick in 0..480_u32 {
+            let round = normalize_turn(N::from_i32(tick.cast_signed()) / n(480.0));
+            let speed = rotate_vector(round, v(1.0, 0.0)).y * n(3.927);
+            drive(&mut scene, 1, |_| speed);
+            assert!(scene.body(BALL).linear.x.abs() < n(4.0), "at {tick}");
+        }
+        // The wall takes five of its ten units of the way there, and none of the way back.
+        let end = scene.body(BALL);
+        assert!((end.position.x + n(5.0)).abs() < n(0.15), "{end:?}");
+        assert!(end.linear.x.abs() < n(0.1), "it goes on: {end:?}");
+    }
+}
+
+#[test]
+fn a_platform_that_slows_under_a_held_ball_leaves_it_there() {
+    let mut scene = on_deck(|ball| ball);
+    let wall = Body::fixed(square(0.5, 0.5)).at(v(1.0, 0.8));
+    scene.bodies.push(entry(3, wall));
+    drive(&mut scene, 300, |tick| {
+        let slowed = n(1.0 / 30.0) * N::from_i32(tick.clamp(120, 180).cast_signed() - 120);
+        n(2.0) - slowed
+    });
+    let ball = scene.body(BALL);
+    assert!(ball.position.x.abs() < n(0.05), "{ball:?}");
+    assert!(ball.linear.x.abs() < n(0.1), "{ball:?}");
+}
+
+#[test]
 fn a_ball_says_how_fast_its_floor_goes_and_is_written_as_before_without_one() {
     let bytes = |body: &Body| {
         let mut bytes = StateBytes::new(1_024);

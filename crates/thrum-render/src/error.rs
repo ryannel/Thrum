@@ -150,6 +150,13 @@ pub enum RenderError {
     GraphPassMismatch,
     /// Readback is already pending or failed.
     Readback,
+    /// A question about a pixel that the picture does not have.
+    NoSuchPixel {
+        /// The pixel asked about.
+        pixel: [u32; 2],
+        /// The size of the picture.
+        extent: [u32; 2],
+    },
 }
 
 impl fmt::Display for RenderError {
@@ -311,6 +318,13 @@ impl fmt::Display for RenderError {
                 f.write_str("Compiled pass does not match its prepared recorder")
             }
             Self::Readback => f.write_str("Readback is already pending or failed"),
+            Self::NoSuchPixel {
+                pixel: [x, y],
+                extent: [width, height],
+            } => write!(
+                f,
+                "the picture is {width} pixels wide and {height} high, so it has no pixel {x}, {y}"
+            ),
         }
     }
 }

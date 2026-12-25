@@ -582,7 +582,7 @@ impl Drawings {
         };
         for (burst, caller) in std::mem::take(&mut self.bursts) {
             match picture.place(burst.spot) {
-                Some(place) => particles.burst3d(&burst, place, &scene),
+                Some(place) => particles.burst3d(&burst, place, caller.into(), &scene),
                 None => self.lost("burst", burst.spot, caller),
             }
         }
@@ -605,6 +605,7 @@ impl Drawings {
                     place,
                     toward: emit.toward,
                     drift: emit.drift,
+                    made: emit.caller.into(),
                 }),
             });
         }
@@ -628,13 +629,17 @@ impl Drawings {
                 place,
                 toward: light.toward,
                 drift: [0.0; 3],
+                made: light.caller.into(),
             }
             .axis();
             let at = place
                 .held
                 .map_or(place.at, |held| held.shrink.lamp(held.at));
-            self.shown_lights
-                .extend(LightLook3d::drawn(&light.light, at, toward));
+            let shown = LightLook3d::drawn(&light.light, at, toward).map(|look| LightLook3d {
+                made: light.caller.into(),
+                ..look
+            });
+            self.shown_lights.extend(shown);
             true
         });
         self.lights = lights;
