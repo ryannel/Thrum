@@ -1,4 +1,4 @@
-            let tolerance = select(0.000002, 0.00025, has_chop);
+            let tolerance = max(select(0.000002, 0.00025, has_chop), settled);
             if error <= tolerance { work.reason=select(1u,2u,has_chop); break; }
             // On a single deep, unjoined sheet, two owned trials of
             // opposite sign enclose a crossing. Keep the existing best

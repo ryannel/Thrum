@@ -17,6 +17,10 @@ strip = "none"
 [profile.release.package."*"]
 strip = "none"
 
+# This repository's own macros and build scripts, which the setting for other people's crates leaves out.
+[profile.release.build-override]
+strip = "none"
+
 # Test programs are compiled far more often than most of their tests need speed. Debug assertions and overflow
 # checks stay on at every level, so no test changes meaning with it.
 [profile.test]
@@ -171,6 +175,7 @@ multiple_unsafe_ops_per_block = "warn"
 mod_module_files = "warn"
 
 [patch.crates-io]
+wgpu = { path = "vendor/wgpu-30.0.1" }
 wgpu-hal = { path = "vendor/wgpu-hal-30.0.1" }
 wgpu-core = { path = "vendor/wgpu-core-30.0.1" }
 raw-window-metal = { path = "vendor/raw-window-metal-1.1.0" }

@@ -1,5 +1,6 @@
 
-fn river_column_level(point: vec2<f32>, spacing: f32, row: SurfaceRow) -> f32 {
+// The level at a fixed column, to within `slack` metres.
+fn river_column_level(point: vec2<f32>, spacing: f32, row: SurfaceRow, slack: f32) -> f32 {
     let motion = river_surface_motion(point, row);
     var height = river_swell(point, spacing, row) + wake_at(point, 0.0).x;
     // The short-wave cascades are sampled at the fixed column, as in the
@@ -7,10 +8,10 @@ fn river_column_level(point: vec2<f32>, spacing: f32, row: SurfaceRow) -> f32 {
     for (var band = 0u; band < 3u; band++) {
         let gain = row.gains[band + 1u];
         if gain * water.heights[band + 1u] > 0.0 {
-            height += gain * transported_field(motion, band).displacement.y;
+            height += gain * transported_height(motion, band, slack);
         }
     }
-    height += surface_flow(0.0, row, motion).x;
+    height += surface_flow_height(row, motion);
     return row.level + height + river_rain_height(point, spacing, row, motion);
 }
 

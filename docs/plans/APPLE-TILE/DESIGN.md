@@ -24,7 +24,10 @@ when the whole renderer would be written in Metal. Paths below are inside `crate
 default. `THRUM_RECIPE=portable` or `apple-tile` names one. Naming a recipe the device cannot run is an error, never a quiet
 change to the other, so a test always measures what it says. A Mac window prefers `AppleTile` when the device has a feature
 the host lists in `prefer_apple_tile_with`, such as ray queries (`thrum-app/src/app/device.rs`). That preference never
-overrides a named recipe and never stops a launch. The Game SDK's host lists none, so its games run `Portable` with TAAU.
+overrides a named recipe and never stops a launch. A look lists ray queries when it asks for rays
+(`Look::prefer_apple_tile_with` in `look.rs`), as the light that bounces in the standard look does. So on a Mac that traces
+rays a 3D game made with the SDK runs `AppleTile` with MetalFX, and `status` in `thrum mcp` says so. Without
+`Look::bounce`, and in 2D, it runs `Portable`.
 
 ### A frame
 

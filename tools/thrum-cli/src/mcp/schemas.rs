@@ -70,7 +70,9 @@ impl WithDefault for Value {
 
 /// The seat actions that `experiment` and `takes` play.
 pub(crate) fn actions(about: &str) -> Value {
-    json!({"type": "array", "maxItems": 32, "description": about, "items": {
+    json!({"type": "array", "maxItems": 32, "description": about,
+    "examples": [[{"map": "Pilot", "field": "steer", "edit": {"kind": "steer", "x": 1}, "at": 0, "ticks": 6}]],
+    "items": {
     "type": "object", "required": ["map", "field", "edit"], "additionalProperties": false,
     "properties": {
         "at": {"type": "integer", "minimum": 0, "maximum": 119,
@@ -85,16 +87,18 @@ pub(crate) fn actions(about: &str) -> Value {
 
 /// What `experiment` and `takes` read beside each picture.
 pub(crate) fn read(about: &str) -> Value {
-    object(
+    let mut shape = object(
         about,
         &json!({
             "resource": text("A resource name. Give this or `entity`."),
-            "entity": text("An entity's ID from `entities`."),
+            "entity": text("An ID from `entities`."),
             "components": texts("With `entity`, which to read."),
             "field": texts(PATH),
         }),
         &[],
-    )
+    );
+    shape["examples"] = json!([{"resource": "Helm"}, {"entity": "7", "components": ["Health"], "field": ["points"]}]);
+    shape
 }
 
 /// As `read`, for a list of them.
@@ -108,7 +112,7 @@ fn edit() -> Value {
         &json!({
             "kind": choice("Press or hold a button, steer by x and y, or release either.",
                 &["press", "hold", "release", "steer"]),
-            "x": {"type": "number", "description": "From -1 to 1, or a heading or yaw in turns."},
+            "x": {"type": "number", "description": "From -1 to 1, a heading or yaw in turns, or the size of a zoom."},
             "y": {"type": "number", "description": "The second axis, or a pitch in turns."},
         }),
         &["kind"],
@@ -118,7 +122,7 @@ fn edit() -> Value {
 const MAP: &str = "An action map from `catalog`.";
 const ACTION: &str = "An action of that map.";
 const PATH: &str = "The field's path, such as [\"position\", \"x\"].";
-const ENTITY: &str = "An entity's ID from `entities`.";
+const ENTITY: &str = "An ID from `entities`.";
 const SMALL: &str = "Half the width and height: a quarter of the tokens.";
 const SIDE: &str = "Which version.";
 const GPU: &str = "Time GPU passes. Default true.";
@@ -152,8 +156,41 @@ pub(crate) fn builtin_tools() -> Vec<(&'static str, McpEntry)> {
         if ONE_SIDED.contains(name) {
             entry.input_schema["properties"]["side"] = choice(SIDE, &["a", "b"]);
         }
+        entry.seldom = SELDOM.contains(name);
     }
+    tools.push(more());
     tools
+}
+
+/// The tools that `more` calls. `takes` is a module's own, which says there that it is one.
+const SELDOM: [&str; 11] = [
+    "inspect",
+    "takes",
+    "minds",
+    "figure",
+    "frame_costs",
+    "profile",
+    "watch_entity",
+    "events",
+    "unsubscribe",
+    "network",
+    "scenes",
+];
+
+fn more() -> (&'static str, McpEntry) {
+    tool(
+        "more",
+        "Call a tool that this list leaves out. takes keeps, replays and compares recorded turns. minds says what 3D characters think and figure how they walk. frame_costs reads a picture's costs again. profile times every rule, watch_entity follows an entity, events drains their rows and unsubscribe ends them. network reads or worsens a match's link. inspect reports on a model's file. scenes lists engine scenes.",
+        vec![
+            ("tool", choice("Which tool.", &SELDOM), true),
+            (
+                "arguments",
+                json!({"type": "object", "additionalProperties": true, "description": "What it takes. Left out: a description of that."}),
+                false,
+            ),
+        ],
+        &[],
+    )
 }
 
 /// The tools that look at, or change, one of two versions of a game.
@@ -167,7 +204,7 @@ fn beside() -> Value {
         &json!({
             "set": {"type": "object", "additionalProperties": true, "description": "Other settings, by key."},
             "source": text("The game at a commit, such as HEAD."),
-            "take": text("A take's ID or label, played by its own rules. This side gets its start and inputs."),
+            "take": text("A take's ID or label, played by its own rules with its start and inputs."),
         }),
         &[],
     )
@@ -206,7 +243,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "scene",
-                    text("A scene to start in, as Rust writes it: `Room` or `Room(number: 3)`."),
+                    text("A scene to start in, as Rust writes it: `Room(number: 3)`."),
                     false,
                 ),
                 (
@@ -229,7 +266,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 (
                     "slots",
                     text(
-                        "The folder for saves, settings and controls. Default: the player's own in a window, else one under target.",
+                        "The folder for saves and settings. Default: the player's own in a window, else one under target.",
                     ),
                     false,
                 ),
@@ -258,15 +295,13 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 ("watch", watch(), false),
                 (
                     "tools_url",
-                    text(
-                        "With attach, the address `thrum run` printed. Default: find this folder's game.",
-                    ),
+                    text("With attach, the address `thrum run` printed."),
                     false,
                 ),
                 (
                     "wait_ms",
                     whole(
-                        "With attach, how long to wait for the game to appear.",
+                        "With attach, how long to wait for the game.",
                         0,
                         Some(120_000),
                     ),
@@ -301,7 +336,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                     "frames",
                     json!({"type": "array", "minItems": 1, "maxItems": 12, "uniqueItems": true,
                     "items": {"type": "integer", "minimum": 0, "maximum": 120},
-                    "description": "Tick offsets to picture, in order. [0] pictures the paused tick."}),
+                    "description": "Tick offsets to picture, in order."}),
                     false,
                 ),
                 ("actions", actions("Input to play on the way."), false),
@@ -362,7 +397,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "describe",
-            "What Thrum offers: capabilities and whether a game can reach them, commands, tools, errors and settings. Default: the index.",
+            "Whether a game can do something: any words as name, such as split screen, get yes with code, or no with what there is instead. With a section, one of its entries. Default: the index.",
             vec![
                 (
                     "section",
@@ -371,7 +406,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "name",
-                    text("With a section, the one entry to read."),
+                    text("A question, or the section's entry to read."),
                     false,
                 ),
             ],
@@ -486,20 +521,12 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "figure",
-            "How the last picture had the people and animals that walk by a Figure: the clip, and how far each planted foot slid or is off the ground. `worst` adds the worst steps of the last eight seconds, each with its tick.",
+            "What the last picture had each Figure doing: its clip, and how far each planted foot slid or hung in the air. worst adds the worst steps of the last eight seconds, each with its tick.",
             vec![
-                (
-                    "entity",
-                    text("One entity's ID. Default: everybody."),
-                    false,
-                ),
+                ("entity", text("An entity's ID. Default: all."), false),
                 (
                     "worst",
-                    whole(
-                        "How many of the worst steps to give, the worst first.",
-                        0,
-                        Some(50),
-                    ),
+                    whole("How many of the worst steps.", 0, Some(50)),
                     false,
                 ),
             ],
@@ -740,17 +767,19 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
             "trace_input",
-            "Explain one committed tick: its input, each rule that ran or why it did not, what it matched and changed, and what was drawn. With ticks, a live game's controls and changes instead.",
+            "Explain one committed tick: its input, each rule that ran or why it did not, what it matched and changed, and what was drawn. With ticks, only a live game's controls and changes.",
             vec![
-                ("tick", whole("The committed tick to explain.", 1, None), true),
-                ("ticks", whole("How many ticks of the live game to return.", 1, Some(120)), false),
+                ("tick", whole("Which tick.", 1, None), true),
+                ("ticks", whole("How many live ticks.", 1, Some(120)), false),
                 ("recording", text("A .thrum-rec file. Default: the running game."), false),
-                ("input", text("Try one input at that tick: key:Space, pad:South, click:420,260 or touch:180,640."), false),
+                ("input", text("Try an input there: key:Space, pad:South, click:420,260 or touch:180,640."), false),
                 ("pictures", flag("Add pictures from before and after the tick."), false),
+                ("x", whole("With y, add what this pixel is.", 0, None), false),
+                ("y", whole("Pixels from the top.", 0, None), false),
                 ("costs", flag("Add the frame's costs."), false),
-                ("width", whole("In pixels. Default 960.", 1, Some(16384)), false),
-                ("height", whole("In pixels. Default 540.", 1, Some(16384)), false),
-                ("target", choice("Where the replay runs. Default: as the running game.",
+                ("width", whole("Pixels. Default 960.", 1, Some(16384)), false),
+                ("height", whole("Pixels. Default 540.", 1, Some(16384)), false),
+                ("target", choice("Default: as the running game.",
                     &["offscreen", "mac-metal", "chrome-webgpu"]), false),
             ],
             &[],
@@ -782,11 +811,13 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "pixel",
-            "Why one pixel of a 3D picture looks as it does: colour, light, exposure, depth, world position, and what it is without shadows and each other part. Can take half a minute.",
+            "What a pixel of the picture is: entity, prefab, asset, mesh, the Rust line that made it, what is behind it, its lamps. Without x and y, what the person points at.",
             vec![
-                ("x", whole("Pixels from the left of the picture.", 0, Some(16_383)), true),
-                ("y", whole("Pixels from its top.", 0, Some(16_383)), true),
-                ("parts", flag("Also draw the scene without one part at a time. Default true."), false),
+                ("x", whole("Pixels from the left.", 0, None), false),
+                ("y", whole("Pixels from the top.", 0, None), false),
+                ("parts", flag("In a paused 3D game off screen: false adds its light, exposure and depth, true what each part of the look does to them, in half a minute."), false),
+                ("show", flag("Mark it in the person's window."), false),
+                ("entity", text("Mark this entity instead."), false),
             ],
             &[],
         ),

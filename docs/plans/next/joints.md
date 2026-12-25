@@ -1,7 +1,8 @@
 # Joints and vehicles
 Doors, chains, cranes, bridges and what breaks are built ([their chapter](../../sdk/joints.md)), and so are
-[cars](../../sdk/cars.md), the picture that draws both, and [people who fall](../../sdk/acting.md#fall-and-get-up-again). [The solver's design](../DYNAMICS-3D/DESIGN.md) says how they
-hold and drive. This page is the rest. Part 1 is a chapter as it reads when the work is done, and Part 2 is for the
+[cars](../../sdk/cars.md), the picture that draws both, and [people who
+fall](../../sdk/acting.md#fall-and-get-up-again). [The solver's design](../DYNAMICS-3D/DESIGN.md) says how they hold
+and drive. This page is the rest. Part 1 is a chapter as it reads when the work is done, and Part 2 is for the
 builder.
 
 # Part 1. Ropes and things to drive
@@ -104,10 +105,11 @@ bodies: they are made for a step and read back after it, and their identities na
 ## Who owns what
 - A joint's component keeps its frames, settings, kept impulses, angle and load, as `Body3d` keeps its body. `Car` and
   `Hover` keep their wheels and plane, and `Ragdoll` its limbs. Rope pieces, about 60 bytes each, are in
-  `PhysicsParts3d` beside `PhysicsContacts3d`, named as limbs are, and their contacts name the rope. All of it is world state, so saves, rewind and late joiners need nothing more. The screen owns a
-  rope's tube, the camera, and wheels between ticks. `step` has seven parameters, the joints'
-  in one `#[derive(Params)]` group: add these to a group too. A component of the engine's that no entity holds is in no
-  digest, so a recorded 3D run without one keeps its own.
+  `PhysicsParts3d` beside `PhysicsContacts3d`, named as limbs are, and their contacts name the rope. All of it is
+  world state, so saves, rewind and late joiners need nothing more. The screen owns a rope's tube, the camera, and
+  wheels between ticks. `step` has seven parameters, the joints' in one `#[derive(Params)]` group: add these to a
+  group too. A component of the engine's that no entity holds is in no digest, so a recorded 3D run without one keeps
+  its own.
 - **Riders.** Adding a deck's shift to a step, as `levels3d.md` teaches, throws a rider out of a turning van. So the
   step moves each `Rider` after the bodies, by the deck's whole move, its turn included. In a van that banks at 80 m/s
   that drifts 0.00 m. In the air a rider keeps its deck until its feet find another floor or it leaves the deck's box.
@@ -125,9 +127,8 @@ These scenes, cars and craft driven with every input, a chain cut over a beam, a
 
 ## Slices
 Slices 1 to 5, fast bodies, a door, chains, cranes and bridges, seeing them, and a car, are built, and so is slice 8,
-falling and getting up. Each of the rest adds its scene to
-`scripts/dynamics3d_conformance.py`: saved, rewound and replayed in the middle of the action, it ends on one digest on the
-Mac, in Chrome and on the simulator.
+falling and getting up. Each of the rest adds its scene to `scripts/dynamics3d_conformance.py`: saved, rewound and
+replayed in the middle of the action, it ends on one digest on the Mac, in Chrome and on the simulator.
 
 6. **A craft,** and the camera's lean. *Proof:* a closed track with a loop, a crest and a banked bend, flown at top
    speed without a scrape, then the same two people.

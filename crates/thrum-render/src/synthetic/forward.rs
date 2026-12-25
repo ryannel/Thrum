@@ -378,3 +378,51 @@ impl OffscreenTarget {
             .map_or(&self.depth, |(_, view)| view)
     }
 }
+
+impl super::SyntheticTargetInputs {
+    /// What the scene's view group holds, over a target's own `aux` record. `visible` is the list
+    /// of rows that a scene which culls or sorts its meshes draws from.
+    pub(super) fn view_entries<'a>(
+        &'a self,
+        aux: &'a wgpu::Buffer,
+        visible: Option<wgpu::BindGroupEntry<'a>>,
+    ) -> Vec<wgpu::BindGroupEntry<'a>> {
+        let mut entries = vec![
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                    buffer: &self.view_buffer,
+                    offset: 0,
+                    size: wgpu::BufferSize::new(super::VIEW_BYTES as u64),
+                }),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: aux.as_entire_binding(),
+            },
+        ];
+        entries.extend(visible);
+        if let Some(sun) = &self.shadow {
+            entries.extend([
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: sun.samples.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(&sun.maps.array_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: super::shadow::FILTER_SAMPLER_BINDING,
+                    resource: wgpu::BindingResource::Sampler(&sun.filter_sampler),
+                },
+            ]);
+        }
+        entries.extend(
+            self.air_shadow
+                .as_ref()
+                .map(super::AirShadowPrepared::view_entry),
+        );
+        entries
+    }
+}

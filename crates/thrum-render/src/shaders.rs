@@ -7,6 +7,9 @@ use crate::{
     synthetic::scene_source::SunShadows,
 };
 
+#[cfg(any(test, target_os = "macos", target_os = "ios"))]
+mod covered_edges;
+
 pub(crate) const CLUSTER_PROBE_WORKGROUP: u32 = 64;
 
 /// A source marker gives reflected declarations a file identity across compositions.
@@ -380,6 +383,7 @@ macro_rules! wgsl {
             "\n// thrum-wgsl-source: synthetic_aerial.wgsl\n",
             $crate::shaders::wgsl!(@bytes "synthetic_aerial.wgsl"),
             $crate::shaders::wgsl!(@bytes "synthetic_aerial_sample.wgsl"),
+            $crate::shaders::wgsl!(@bytes "atmosphere/aerial_beyond.wgsl"),
             $crate::shaders::wgsl!(@bytes $decode),
             "\n// thrum-wgsl-end\n",
         )
@@ -470,6 +474,19 @@ impl CloudVariant {
     }
 
     pub(crate) fn sampling_source_for(self, group: u32, atmosphere: &str) -> String {
+        self.source_with(group, atmosphere, "uniform")
+    }
+
+    /// The light step's own source, which may lend the band's mapping.
+    pub(crate) fn forward_source(
+        self,
+        charts: crate::atmosphere::overlay::ChartBindings,
+    ) -> String {
+        let mapping = charts.space(crate::light_group::GROUND_BAND_MAPPING);
+        self.source_with(1, "aerial_frame", mapping)
+    }
+
+    fn source_with(self, group: u32, atmosphere: &str, mapping_space: &str) -> String {
         let (plane, mapping) = if self.gpu() {
             (
                 crate::atmosphere::GPU_CLOUD_PLANE_SHADER_SOURCE,
@@ -497,7 +514,7 @@ impl CloudVariant {
             writeln!(
                 source,
                 "@group({group}) @binding(22) var ground_band: texture_3d<f32>;
-                 @group({group}) @binding(23) var<uniform> ground_band_mapping: GroundBandMapping;"
+                 @group({group}) @binding(23) var<{mapping_space}> ground_band_mapping: GroundBandMapping;"
             )
             .expect("write ground-band source");
             source.push_str(wgsl!("atmosphere/ground_band.wgsl"));
@@ -685,6 +702,7 @@ shader_catalog! {
         CLUSTER_PROBE_WORKGROUP,
         wgsl!("synthetic/cluster_probe.wgsl")
     );
+    PickDepth => wgsl!("synthetic/pick_depth.wgsl");
     Cluster => wgsl!("synthetic/cluster.wgsl");
     RayBuild => wgsl!("synthetic/raytrace/build_probe.wgsl");
     RayView => wgsl!("synthetic/raytrace/view.wgsl");
@@ -832,6 +850,7 @@ shader_catalog! {
     ProbeRaysInCompute => probe_rays(RayProvider::Compute);
     ProbeVolumeBlend => crate::synthetic::probe_volume::step_wgsl(&[
         wgsl!("synthetic/raytrace/batch_records.wgsl"),
+        wgsl!("synthetic/probe_volume/atlas.wgsl"),
         wgsl!("synthetic/probe_volume/blend.wgsl"),
     ]);
     ProbeVolumeWrite => crate::synthetic::probe_volume::step_wgsl(&[
@@ -1008,12 +1027,48 @@ impl crate::runtime::DeviceSite {
             wgpu::ShaderSource::Wgsl(source) => Some(blake3::hash(source.as_bytes())),
             _ => None,
         });
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        let desc = self.without_masks(desc);
         let shader = wgpu::Device::create_shader_module(self, desc);
         #[cfg(native_pinned_metal)]
         if let (Some(preparation), Some(source)) = (preparation, source) {
             return preparation.shader(shader, source);
         }
         PipelineInput::raw(shader)
+    }
+
+    /// Create a shader module from the text as it is written, whose lines a refusal can name.
+    #[cfg(live_shaders)]
+    pub(crate) fn written_module(
+        &self,
+        desc: wgpu::ShaderModuleDescriptor<'_>,
+    ) -> wgpu::ShaderModule {
+        wgpu::Device::create_shader_module(self, desc)
+    }
+
+    /// On Metal, keep the edges of an opaque shader's triangles by its barycentric coordinates and
+    /// not by a sample mask, so that what lies behind it isn't shaded.
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    fn without_masks<'a>(
+        &self,
+        desc: wgpu::ShaderModuleDescriptor<'a>,
+    ) -> wgpu::ShaderModuleDescriptor<'a> {
+        if !self
+            .features()
+            .contains(wgpu::Features::SHADER_BARYCENTRICS)
+        {
+            return desc;
+        }
+        let wgpu::ShaderSource::Wgsl(source) = &desc.source else {
+            return desc;
+        };
+        let Some(module) = covered_edges::without_masks(source) else {
+            return desc;
+        };
+        wgpu::ShaderModuleDescriptor {
+            label: desc.label,
+            source: wgpu::ShaderSource::Naga(Cow::Owned(module)),
+        }
     }
 }
 

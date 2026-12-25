@@ -10,10 +10,19 @@ struct ProbeCascade {
 
 struct ProbeState {
     offset: vec3<f32>,
+    // Its kind, the samples in its mean and its moves, a byte each, and whether it is in the open air.
     state: u32,
     // [mean, variance, evidence of a change, updates left to follow it] of the light its rays see.
     seen: vec4<f32>,
+    // What the sky gave level ground when the probe was last updated, and how much of the probe's own
+    // light comes from lamps and glowing things instead.
+    sky: f32,
+    lamplit: f32,
+    padding: vec2<f32>,
 }
+
+// No surface near a probe in the open air is close enough to read it.
+const PROBE_OPEN_AIR: u32 = 1u << 24u;
 
 // One step that updates probes.
 struct ProbeVolumeConfig {
@@ -33,14 +42,33 @@ struct ProbeVolumeConfig {
     ray_rot_z: vec4<f32>,
 }
 
-// What a reader of the volume binds: the grids where this picture finds them, and every probe.
+// What a reader of the volume binds: the grids where this picture finds them, and where every probe
+// stands.
 struct ProbeVolume {
     cascades: array<ProbeCascade, 4>,
-    padding: array<vec4<u32>, 8>,
-    states: array<ProbeState, PROBE_COUNT>,
+    // Where the camera is.
+    eye: vec4<f32>,
+    padding: array<vec4<u32>, 7>,
+    places: array<u32, PROBE_COUNT>,
 }
 
-// A probe holds two maps of all directions, the light from each and how far it sees that way. Each
+// A probe's kind, and how far it stands from the middle of its cell in 511ths of half a cell.
+fn probe_place(kind: u32, offset: vec3<f32>, spacing: f32) -> u32 {
+    let steps = vec3<u32>(round(clamp(offset / (0.5 * spacing), vec3<f32>(-1.0), vec3<f32>(1.0)) * 511.0) + 512.0);
+    return kind | (steps.x << 2u) | (steps.y << 12u) | (steps.z << 22u);
+}
+
+fn probe_kind(place: u32) -> u32 {
+    return place & 3u;
+}
+
+fn probe_offset(place: u32, spacing: f32) -> vec3<f32> {
+    let steps = vec3<f32>(vec3<u32>(place >> 2u, place >> 12u, place >> 22u) & vec3<u32>(1023u));
+    return (steps - 512.0) * (0.5 * spacing / 511.0);
+}
+
+// A probe holds two maps of all directions. One has the light from each, as its square root, and beside
+// it how much open space there is round that direction. The other has how far it sees that way. Each
 // is a square tile of one atlas, which has a layer for each cascade, with a border of one texel. The
 // tiles of distances come first and serve four probes, one to a channel: those 32 apart, which every
 // step updates together.

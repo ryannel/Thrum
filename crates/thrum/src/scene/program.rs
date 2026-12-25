@@ -1130,11 +1130,12 @@ impl Program {
             for (_, names) in replaced.iter().filter(|(at, _)| order < *at) {
                 context.changes.skip_glyphs.extend(names);
             }
-            let mut function = tiles
-                .callback(placed.glyph)
-                .invoke
-                .lock()
-                .expect("glyph callback");
+            let callback = tiles.callback(placed.glyph);
+            #[cfg(feature = "dev")]
+            {
+                context.changes.glyph = callback.made;
+            }
+            let mut function = callback.invoke.lock().expect("glyph callback");
             context.candidate.placed = Some(placed);
             let run = if function.signature.random_parameter().is_some() {
                 context.candidate.state.count_random_run(function.name)
@@ -1304,10 +1305,15 @@ impl Program {
             }
             return Ok(());
         }
+        call.candidate.heard_a_hand();
+        let mut answers = false;
         for condition in &rule.conditions {
-            if !condition.evaluate(call.candidate.attempt, |invocation| {
-                self.invoke(invocation, stage, call)
-            })? {
+            let (holds, heard) = condition.evaluate(call.candidate.attempt, |invocation| {
+                let holds = self.invoke(invocation, stage, call)?;
+                Ok((holds, call.candidate.heard_a_hand()))
+            })?;
+            answers |= heard;
+            if !holds {
                 #[cfg(feature = "dev")]
                 if let Some(trace) = &mut call.candidate.trace {
                     trace.skip("condition_false");
@@ -1319,10 +1325,14 @@ impl Program {
         if let Some(trace) = &mut call.candidate.trace {
             trace.ran(call.player.map(|(p, _)| p.seat()));
         }
+        if answers {
+            call.candidate.hear_a_hand();
+        }
         call.marked_reader = rule.even_when_paused;
         #[cfg(feature = "dev")]
         let start = call.profile.map(crate::dev::Profile::clock);
         let result = self.invoke(&mut rule.invoke, stage, call);
+        call.candidate.heard_a_hand();
         #[cfg(feature = "dev")]
         if let (Some(profile), Some(start)) = (call.profile, start) {
             profile.record(call.world.system_id().0 as usize, start);

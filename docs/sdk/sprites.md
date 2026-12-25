@@ -164,8 +164,8 @@ screen's clock for that long.
 
 An effect starts from an event. A rule sends `Swung` when the hero swings, and the frame function
 keeps when it started in a `Screen` value, which lives on the screen between pictures and starts as
-its `Default`. A frame function reads each event once, in the first picture after the tick that sent
-it. This sweep turns to one of eight headings and fades from opaque to see-through over half a
+its `Default`. A frame function reads each event once, in
+[the picture that shows its moment](rules.md#tell-later-rules-what-happened). This sweep turns to one of eight headings and fades from opaque to see-through over half a
 second; the ring goes under the hero and the mark over it:
 
 ```rust

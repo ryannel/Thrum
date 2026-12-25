@@ -209,12 +209,20 @@ pub(super) struct Server {
 }
 
 impl Server {
+    /// Name the files of a game whose tools keep their marker elsewhere, such as a replay's.
+    pub(super) fn of(self, game: &Path) -> Self {
+        self.bridge.0.lock().expect("tools broker").sources =
+            Some(crate::pointed::Sources::new(game));
+        self
+    }
+
     pub(super) fn start(game: &Path, web: bool, browser: &Browser) -> Result<Self> {
         let http = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
         let socket = http.local_addr()?;
         let address = format!("http://{socket}");
         http.set_nonblocking(true)?;
         let bridge = Bridge::default();
+        bridge.0.lock().expect("tools broker").sources = Some(crate::pointed::Sources::new(game));
         let stop = Arc::new(AtomicBool::new(false));
         let marker = game.join(MARKER);
         let mut server = Self {
@@ -573,6 +581,13 @@ fn reply_bytes(socket: &mut TcpStream, status: &str, mime: &str, body: &[u8]) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl Bridge {
+        /// Whether a tool outside this program has asked anything since then.
+        pub(crate) fn asked_since(&self, then: std::time::Instant) -> bool {
+            self.0.lock().expect("tools broker").asked_since(then)
+        }
+    }
 
     #[test]
     fn the_page_of_an_agents_game_builds_with_what_the_tool_was_started_with() {

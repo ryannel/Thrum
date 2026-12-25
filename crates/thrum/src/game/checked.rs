@@ -328,6 +328,33 @@ mod tests {
     #[derive(crate::Scene)]
     struct Paired(u32, u32);
 
+    /// A scene whose own default is not what its fields' types say, in a type that no text writes.
+    #[derive(crate::Scene)]
+    struct Meadow {
+        above: u32,
+        seed: u32,
+        tide: Tide,
+    }
+
+    impl Default for Meadow {
+        fn default() -> Self {
+            Self {
+                above: 5,
+                seed: 7,
+                tide: Tide::Low,
+            }
+        }
+    }
+
+    #[derive(crate::Scene)]
+    struct Pair(u32, u32);
+
+    impl Default for Pair {
+        fn default() -> Self {
+            Self(1, 2)
+        }
+    }
+
     fn refusal(text: &str) -> String {
         described()
             .authored_value(text)
@@ -344,6 +371,26 @@ mod tests {
             .scene(|_: &mut Scene<Sailed>| {})
             .scene(|_: &mut Scene<Landed>| {})
             .scene(|_: &mut Scene<Paired>| {})
+            .scene(|_: &mut Scene<Meadow>| {})
+            .scene(|_: &mut Scene<Pair>| {})
+    }
+
+    #[test]
+    fn a_field_left_out_is_what_the_scenes_own_default_says() {
+        let meadow = |text| {
+            let value = described().authored_value(text).expect(text);
+            let meadow = value.any().downcast_ref::<Meadow>().expect("Meadow");
+            assert_eq!(meadow.tide, Tide::Low);
+            (meadow.above, meadow.seed)
+        };
+        assert_eq!(meadow("Meadow(above: 20)"), (20, 7));
+        assert_eq!(meadow("Meadow()"), (5, 7));
+        assert_eq!(meadow("Meadow"), (5, 7));
+        let said = refusal("Meadow(abov: 20)");
+        assert!(said.contains("left out takes its default"), "{said}");
+        let value = described().authored_value("Pair").expect("its default");
+        let pair = value.any().downcast_ref::<Pair>().expect("Pair");
+        assert_eq!((pair.0, pair.1), (1, 2));
     }
 
     #[test]

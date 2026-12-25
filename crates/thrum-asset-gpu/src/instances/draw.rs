@@ -15,11 +15,12 @@ use thrum_render::contribution::{
     SceneShadowSurface, SceneSurface, SecondaryShadowCascade, SecondaryViewFrame, ShadowBounds,
     SunLayerKey,
 };
+use thrum_render::pick::{PickPass, Thing};
 use thrum_render::runtime::{DeviceSite, PipelineInput, RenderPipeline};
 
 use super::{
-    BoundInstances, Camera, InstanceClip, InstanceClips, InstanceLook, InstancePose, InstanceStats,
-    Lent, ModelInstances, Picture, Shared, Stage,
+    BoundInstances, COPIES, Camera, InstanceClip, InstanceClips, InstanceLook, InstancePose,
+    InstanceStats, Lent, ModelInstances, Picture, Shared, Stage,
 };
 use crate::MeshPlacement;
 use crate::draw::Pipelines;
@@ -361,6 +362,7 @@ struct Wear {
 
 /// One copy that something in the frame can see.
 struct Copied {
+    key: u64,
     /// Its first row.
     row: u32,
     bounds: ShadowBounds,
@@ -515,6 +517,33 @@ struct Bound {
 /// The rows of an affine matrix.
 fn rows(matrix: Mat4) -> [Row; 3] {
     [0, 1, 2].map(|row| matrix.row(row).to_array())
+}
+
+/// The box round a posed copy as it stands, from some of its vertices. It reads all the rows of a
+/// frame, and is for whoever asks about one copy: drawing takes the box that holds every pose.
+fn posed_box(data: &[Row], copy: usize, vertices: &[SkinVertex]) -> Option<ShadowBounds> {
+    const LOOKED_AT: usize = 4096;
+    let matrix = |first: usize| {
+        let rows = data.get(first..first + 3)?;
+        Some([0, 1, 2].map(|row| Vec4::from_array(rows[row])))
+    };
+    let turn = |[x, y, z]: [Vec4; 3], at: Vec4| Vec3::new(x.dot(at), y.dot(at), z.dot(at));
+    let place = matrix(copy)?;
+    let pose = data.get(copy + COPY_ROWS - 1)?[2].to_bits() as usize;
+    let mut low = Vec3::INFINITY;
+    let mut high = Vec3::NEG_INFINITY;
+    for vertex in vertices.iter().step_by(vertices.len() / LOOKED_AT + 1) {
+        let at = Vec3::from_array(vertex.position).extend(1.0);
+        let mut posed = Vec3::ZERO;
+        for (joint, weight) in vertex.joints.into_iter().zip(vertex.weights) {
+            if weight > 0.0 {
+                posed += turn(matrix(pose + joint as usize * JOINT_ROWS)?, at) * weight;
+            }
+        }
+        let there = turn(place, posed.extend(1.0));
+        (low, high) = (low.min(there), high.max(there));
+    }
+    ShadowBounds::new(low.to_array(), high.to_array())
 }
 
 /// The planes of a camera or view, kept for a whole list.
@@ -715,6 +744,7 @@ impl State {
                     old.map_or(0, |old| old.stood.row()),
                 ];
                 wear.copies.push(Copied {
+                    key: copy.key,
                     row: u32::try_from(self.data.len()).unwrap_or(u32::MAX),
                     bounds,
                     main: in_main,
@@ -879,6 +909,39 @@ impl Geometry {
         finite.then_some(joints)
     }
 
+    /// Bind the vertices and indices, with the `rows` of the copies to draw. `own` is whether they
+    /// wear the model's own materials.
+    fn bind(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        view: ModelPass<'_>,
+        own: bool,
+        rows: wgpu::BufferSlice<'_>,
+    ) {
+        match self {
+            Self::Still(mesh) => {
+                let attributes = mesh.attributes_for(own).slice(..);
+                let [second, third] = match view {
+                    ModelPass::Forward(_) => [attributes, rows],
+                    ModelPass::Caster { .. } => [rows, attributes],
+                };
+                pass.set_vertex_buffer(0, mesh.positions.slice(..));
+                pass.set_vertex_buffer(1, second);
+                pass.set_vertex_buffer(2, third);
+                pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
+            }
+            Self::Moving(skin) | Self::Worn(skin) => {
+                let vertices = match self {
+                    Self::Worn(_) => skin.worn_vertices_for(own),
+                    _ => skin.vertices_for(own),
+                };
+                pass.set_vertex_buffer(0, vertices.slice(..));
+                pass.set_vertex_buffer(1, rows);
+                pass.set_index_buffer(skin.indices.slice(..), wgpu::IndexFormat::Uint32);
+            }
+        }
+    }
+
     /// The box a copy fills, whatever its pose, whose cloths' furthest point is at `reach` from the
     /// model's origin.
     fn bounds(&self, transform: Mat4, reach: f32) -> Option<(Vec3, Vec3)> {
@@ -951,30 +1014,9 @@ impl Bound {
             if range.is_empty() {
                 continue;
             }
-            let rows = state.lists.slice(range.clone());
-            let own = !wear.painted;
-            match &shape.geometry {
-                Geometry::Still(mesh) => {
-                    let attributes = mesh.attributes_for(own).slice(..);
-                    let [second, third] = match view {
-                        ModelPass::Forward(_) => [attributes, rows],
-                        ModelPass::Caster { .. } => [rows, attributes],
-                    };
-                    pass.set_vertex_buffer(0, mesh.positions.slice(..));
-                    pass.set_vertex_buffer(1, second);
-                    pass.set_vertex_buffer(2, third);
-                    pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
-                }
-                Geometry::Moving(skin) | Geometry::Worn(skin) => {
-                    let vertices = match &shape.geometry {
-                        Geometry::Worn(_) => skin.worn_vertices_for(own),
-                        _ => skin.vertices_for(own),
-                    };
-                    pass.set_vertex_buffer(0, vertices.slice(..));
-                    pass.set_vertex_buffer(1, rows);
-                    pass.set_index_buffer(skin.indices.slice(..), wgpu::IndexFormat::Uint32);
-                }
-            }
+            shape
+                .geometry
+                .bind(pass, view, !wear.painted, state.lists.slice(range.clone()));
             pass.set_bind_group(rows_group, &state.group, &[]);
             let copies = u32::try_from((range.end - range.start) / 4).unwrap_or(0);
             view.draw(&wear.parts, pass, |pass, piece| {
@@ -1032,6 +1074,62 @@ impl BoundInstances for Bound {
         });
         if matches!(camera, Camera::Main { .. }) {
             self.state.borrow_mut().stats.main_draws += draws;
+        }
+    }
+
+    fn draw_picked(&self, dry: bool, picked: &mut PickPass<'_, '_>) {
+        let state = self.state.borrow();
+        let Some((_, ranges)) = state.ranges.iter().find(|(name, _)| *name == List::Main) else {
+            return;
+        };
+        for ((shape, wear), range) in state.wears().zip(ranges) {
+            // A copy's place in the list is its place among those that the camera sees.
+            let seen = (0_u32..).zip(wear.copies.iter().filter(|copy| copy.main));
+            let near: Vec<_> = seen
+                .filter(|(_, copy)| picked.view().reaches(copy.bounds))
+                .map(|(place, copy)| (place, copy.key))
+                .collect();
+            if near.is_empty() {
+                continue;
+            }
+            let kind = match &shape.geometry {
+                Geometry::Still(_) => &self.opened.still,
+                Geometry::Moving(_) | Geometry::Worn(_) => &self.opened.moving,
+            };
+            let view = kind.models.forward(dry);
+            let rows = state.lists.slice(range.clone());
+            shape
+                .geometry
+                .bind(picked.pass(), view, !wear.painted, rows);
+            picked.pass().set_bind_group(3, &state.group, &[]);
+            for (index, part) in (0_u32..).zip(&wear.parts) {
+                view.bind(part, picked.pass());
+                for &(place, key) in &near {
+                    let thing = Thing::Piece {
+                        system: COPIES,
+                        key,
+                        part: index,
+                    };
+                    picked.thing(thing, |pass| {
+                        pass.draw_indexed(part.indices.clone(), 0, place..place + 1);
+                    });
+                }
+            }
+        }
+    }
+
+    fn copy_bounds(&self, key: u64) -> Option<ShadowBounds> {
+        let state = self.state.borrow();
+        let (shape, copy) = state.wears().find_map(|(shape, wear)| {
+            let copy = wear.copies.iter().find(|copy| copy.key == key)?;
+            Some((shape, copy))
+        })?;
+        match &shape.geometry {
+            Geometry::Still(_) => Some(copy.bounds),
+            Geometry::Moving(skin) | Geometry::Worn(skin) => {
+                let vertices = skin.product.skin().vertices();
+                posed_box(&state.data, copy.row as usize, vertices).or(Some(copy.bounds))
+            }
         }
     }
 

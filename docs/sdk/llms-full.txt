@@ -137,8 +137,8 @@ it, and when Rust itself changes.
 
 It all lives in `~/.thrum`, or in the folder that `THRUM_HOME` names. You can
 delete it when nothing is building. Thrum itself removes engines that no game has
-used for two weeks, and the oldest ones once the others add up to more than
-10 GiB. If you use a compiler cache such as `sccache`, through `RUSTC_WRAPPER` or
+used for two weeks, and says so. When the disk has less than 20 GiB free, those that
+no game has used for a day go too, the oldest first. If you use a compiler cache such as `sccache`, through `RUSTC_WRAPPER` or
 Cargo's configuration, the engine is compiled through it as well.
 
 ## Use Cargo as you always do
@@ -390,8 +390,8 @@ screen's clock for that long.
 
 An effect starts from an event. A rule sends `Swung` when the hero swings, and the frame function
 keeps when it started in a `Screen` value, which lives on the screen between pictures and starts as
-its `Default`. A frame function reads each event once, in the first picture after the tick that sent
-it. This sweep turns to one of eight headings and fades from opaque to see-through over half a
+its `Default`. A frame function reads each event once, in
+[the picture that shows its moment](rules.md#tell-later-rules-what-happened). This sweep turns to one of eight headings and fades from opaque to see-through over half a
 second; the ring goes under the hero and the mark over it:
 
 ```rust
@@ -975,8 +975,11 @@ fn add_points(scored: Events<'_, Scored>, mut score: ResMut<'_, Score>) {
 ```
 
 `Events` sees only what rules before it sent this tick, so the reader must come after the sender.
-A frame function can read the same events to show or play them. It reads each event once, in the
-first picture after the tick that sent it, so a picture between ticks reads none.
+A frame function can read the same events to show or play them, and it reads each event once. A picture
+stands between two ticks, on the way from one to the next, so what a tick did is told as the picture gets
+there: a blow sounds and sparks in the picture where the hammer lands. What a rule sends because of a button,
+a key or a command it read in that tick is told at once, in the first picture after it, so that a press is
+never answered late.
 
 ## See what nothing reads
 
@@ -1304,14 +1307,16 @@ The sources a binding can name:
 | --- | --- | --- |
 | `Key::A` … `Key::Z`, `Key::Space`, `Key::Enter`, `Key::Escape`, `Key::Tab`, `Key::Shift` (either one), `Key::Left` … `Key::Down`, `Key::F1` … `Key::F12` | `Button`, `Pull` | One key. |
 | `Mouse::LEFT`, `Mouse::RIGHT`, `Mouse::MIDDLE` (or `Key::MouseLeft` and its neighbours) | `Button`, `Pull` | A mouse button. |
+| `Mouse::WHEEL_UP`, `Mouse::WHEEL_DOWN` | `Button` | One press for each notch of the wheel. |
 | `Keys::WASD`, `Keys::ARROWS` | `Stick` | Four keys as a stick. |
-| `Keys::A_D`, `Keys::LEFT_RIGHT`, `Keys::W_S`, `Keys::UP_DOWN` | `Axis` | Two keys as an axis; right and up are positive. |
+| `Keys::A_D`, `Keys::LEFT_RIGHT`, `Keys::W_S`, `Keys::UP_DOWN` | `Axis`, `Zoom` | Two keys as an axis; right and up are positive. |
 | `Pad::SOUTH`, `Pad::EAST`, `Pad::WEST`, `Pad::NORTH`, the shoulders, `Pad::START`, `Pad::SELECT`, `Pad::DPAD_UP` … `Pad::DPAD_RIGHT` | `Button`, `Pull` | A pad button, named by position. |
 | `Pad::LEFT_TRIGGER`, `Pad::RIGHT_TRIGGER` | `Pull`, `Axis` or `Button` | A trigger's travel, or a press past half its travel. |
 | `Pad::LEFT_STICK`, `Pad::RIGHT_STICK`, `Pad::DPAD` | `Stick` | A stick, or the D-pad as one. |
-| `Pad::LEFT_STICK_X`, `Pad::LEFT_STICK_Y`, `Pad::RIGHT_STICK_X`, `Pad::RIGHT_STICK_Y`, `Pad::DPAD_X`, `Pad::DPAD_Y` | `Axis` | One axis of a stick or the D-pad. |
+| `Pad::LEFT_STICK_X`, `Pad::LEFT_STICK_Y`, `Pad::RIGHT_STICK_X`, `Pad::RIGHT_STICK_Y`, `Pad::DPAD_X`, `Pad::DPAD_Y` | `Axis`, `Zoom` | One axis of a stick or the D-pad. |
 | `Mouse::look_x()`, `Touch::look_x()`, `Pad::RIGHT_STICK_X` | `Heading` | A turn. See [Aim with the mouse or a stick](#aim-with-the-mouse-or-a-stick). |
 | `Mouse::look()`, `Touch::look()`, `Pad::RIGHT_STICK`, `Pad::LEFT_STICK` | `Aim` | A turn and a lift. See [Look up, down and around](#look-up-down-and-around). |
+| `Mouse::wheel()`, `Touch::pinch()` | `Zoom` | How far in the player has gone. See [Zoom with a wheel, a trackpad or two fingers](#zoom-with-a-wheel-a-trackpad-or-two-fingers). |
 | `Touch::stick()`, `Touch::stick_x()`, `Touch::drag_x()`, `Touch::button("Label")`, `Touch::tap()` | see [Add touch controls](#add-touch-controls) | On-screen touch controls. |
 
 `Key` is a real type, and so is `Pad`. `Keys`, `Mouse` and `Touch` are names only a binding uses.
@@ -1511,6 +1516,60 @@ Notice:
   each turns with the same mouse. A look in another context starts from its own zero.
 - Leave the look's stick out of a map's other actions. A `Stick` bound to it too compiles, and one push
   then moves both.
+
+## Zoom with a wheel, a trackpad or two fingers
+
+A `Zoom` is how many times larger the player wants things: 1 at the start, 2 for twice as large. The player's
+machine keeps it, as it keeps an `Aim`, and it stays where it was left.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(LocalActions)]
+struct View {
+    #[bind(Mouse::wheel(), Touch::pinch(), Keys::UP_DOWN, Pad::DPAD_Y)]
+    #[zoom(0.5..=4.0)]
+    zoom: Zoom,
+}
+
+fn zoom(view: MyInput<'_, View>, mut camera: Screen<'_, Camera2d>) {
+    camera.rig().zoom = view.zoom.times().f32();
+}
+
+fn map(scene: &mut Scene) {
+    scene.camera(Camera2d::fit_height(20.0));
+    scene.each_frame(zoom);
+}
+
+#[test]
+fn the_wheel_comes_nearer() -> Result {
+    let mut game = Game::new("Map").scene(map).test()?;
+    game.screen().wheel(3.0);
+    assert!(game.screen().zoom(View::ZOOM).times() > num(1.3));
+    game.screen().wheel(-100.0);
+    assert_eq!(game.screen().zoom(View::ZOOM).times(), num(0.5));
+    Ok(())
+}
+```
+
+Notice:
+
+- `Mouse::wheel()` is the wheel, two fingers moving over a trackpad and two fingers closing or opening on one.
+  Away from the player is nearer. Seven notches double the size, and a trackpad gets there by degrees.
+- `Touch::pinch()` is two fingers on a touch screen, where neither is on a button or the stick. As the second one
+  lands, a look or a drag of the first one stops, and it goes on when the second is lifted.
+- A pair of keys or an axis of the pad doubles it, or halves it, for each second it is held all the way.
+- `#[zoom(0.5..=4.0)]` stops it at both ends, and a wheel turned past an end comes back at once. Without the
+  attribute it goes from 0.25 to 4. The limits are written as numbers.
+- In 3D, divide the camera's distance by it: `Camera3d::looking_at(eye, target)` with an `eye` that is
+  `away / view.zoom.times().f32()` metres off. For a scope, divide the field of view.
+- A list or a menu under the pointer that is too tall for the picture scrolls first, and then the game's zoom
+  stays. In Chrome, a wheel that no list, zoom or button of the game reads scrolls the page around it.
+- Rules can read a `Zoom` too, from a map with `#[derive(Actions)]`: a scope that steadies the hand, say.
+  `game.steer(Walk::SCOPE, 2)` sets it in a test.
+- To change weapons with the wheel, bind two buttons to `Mouse::WHEEL_UP` and `Mouse::WHEEL_DOWN`. Each notch is
+  one press, and it is never held.
+- The player can't rebind a zoom in the pause menu.
 
 ## Keep menu keys on the screen
 
@@ -4175,7 +4234,7 @@ props/fox: vertex colours are ignored; bake them into the base colour texture
 | Blended transparency | Cuts it out where it is less than half opaque. Glass comes out as a hole or a solid. |
 | Morph targets (shape keys) | Leaves them out, in clips too. Use joints. |
 | Vertex colours | Leaves them out. Bake them into a texture. |
-| Mesh compression (Draco, meshopt) | Refuses the file with T0619. Export it without. |
+| Mesh compression (Draco, meshopt), or numbers cut short by a packer (`KHR_mesh_quantization`) | Refuses the file with T0619. Export it without, or open it in Blender and write a new `.glb`. |
 | Lights and cameras | Leaves them out. Place them in the scene. |
 | Animated materials and other properties | Leaves them out. Animate a node instead. |
 | Extensions Thrum does not know | Leaves them out, and names each. |
@@ -4308,7 +4367,7 @@ thrum view fox.glb --window
 thrum view fox.glb --web
 ```
 
-Drag to turn the model, and press W and S to come nearer and go back. The list at the left sets the hour of the day,
+Drag to turn the model. Turn the wheel, pinch the trackpad or hold W and S to come nearer and go back. The list at the left sets the hour of the day,
 lights a lamp, changes to plain clay, takes the person away and plays each clip at any speed. What was found
 is written at the lower right.
 
@@ -4321,6 +4380,111 @@ model stays.
 runs it with no window.
 
 A model that is part of a running game changes [in that game](models.md#edit-while-the-game-runs) in the same way.
+
+# Get art and sound
+
+A game shows files from its `assets/` folder, and Thrum brings none of its own beyond simple shapes and six soils. This
+chapter says where good ones are to be had for nothing, what fits without work, and how to make your own.
+
+Write down where each file came from, its licence and the day, in a file such as `CREDITS.md` beside the game. It takes
+a minute now and an afternoon the week before you ship.
+
+## What a file must be
+
+| For | Bring | Chapter |
+|---|---|---|
+| A thing or a building | `.glb`, or `.gltf` with its files, in metres, with PNG or JPEG textures and no mesh compression | [Show models from files](models.md#what-a-model-may-have) |
+| A person or an animal that walks | A `.glb` with bones and clips named `Idle`, `Walk` and `Run` | [Make a person walk](figures.md#name-the-clips) |
+| Ground | A folder under `assets/soils/` with a colour picture, and any of its normal, roughness, occlusion and height | [Hills with soils](worlds.md#bring-your-own-soils) |
+| A sprite sheet | A PNG cut into equal cells, with a small text file beside it | [Add your first sprite](sprites.md#describe-a-sheet) |
+| A sound or music | `.wav` or `.ogg` | [Give a game sound](sound.md#add-sounds-and-music) |
+| Words on the screen | A TrueType or OpenType font | [Show a game's interface](interface.md#choose-how-it-all-looks) |
+
+Look a model over before you build on it: `thrum view stump.glb` draws it as a game will and says what is wrong with it
+([look at a model](view.md)). A pack in FBX or OBJ goes through Blender, which writes `.glb`.
+
+## Where to get it for nothing
+
+CC0 means that you may do anything with a file and owe nobody a credit. Read the licence on the file's own page all the
+same, because collections mix them.
+
+| Place | What it has | Licence |
+|---|---|---|
+| [Kenney](https://kenney.nl/assets) | Thousands of small, plain models, sprites, tiles, interface parts and sounds that match one another | CC0 |
+| [KayKit](https://kaylousberg.itch.io) | Rounded people with clips, dungeons, towns and props | CC0 |
+| [Quaternius](https://quaternius.com) | Low-poly people, animals, nature and buildings, and a library of motion | CC0 |
+| [Poly Haven](https://polyhaven.com) | Scanned rocks, plants and furniture, and textures for walls and ground | CC0 |
+| [ambientCG](https://ambientcg.com) | Ground, stone, wood and metal textures, named as `assets/soils/` wants them | CC0 |
+| [BigSoundBank](https://bigsoundbank.com) | Recordings of birds, water, steps, doors and machines | CC0, stated on each sound's page |
+| [The Free Firearm Sound Effects Library](https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media) | Shots and handling of real guns | CC0 |
+| [Freesound](https://freesound.org) | Nearly any sound. Filter the search by licence | Mixed: CC0, credit wanted, and no commerce |
+| [Google Fonts](https://fonts.google.com) | Fonts for most scripts | Mostly the Open Font License, which lets a game carry them |
+
+What is known of these in Thrum: recordings from BigSoundBank and the firearm library play in a game made with it. The
+clip names of KayKit and Quaternius are ones that a [`Figure`](figures.md#name-the-clips) knows, and nobody has written
+down yet how a file of theirs walks. A pack that keeps people and motion in separate files needs
+[one line](figures.md#borrow-motion-from-another-file). The rest is untried here, so view a file first.
+
+Beware of two things. A licence with *share alike* or *no commerce* in it binds your game too. And a site that lets anybody
+upload cannot promise that a file was theirs to give.
+
+## Thrum's own libraries
+
+Three open repositories stand beside the engine. Each works without it.
+
+**[Thrum Assets](https://github.com/ryannel/thrum-assets)** is source material for landscapes under the MIT licence, whose
+notice goes with your game. Woodland and Cinder has 15 families in 32 pictures and a model, made for one another:
+
+| What you want | What to take | How |
+|---|---|---|
+| Forest floor, moss, river gravel, sand bars, rock | `duff`, `moss`, `gravel`, `alluvial`, `shingle`, `gneiss`, `basalt` | Colour pictures 2,048 pixels wide that repeat. Copy one to a folder of its own and name it for a colour, as in `assets/soils/moss/moss_Color.png` |
+| A broken tree stump, 73 cm high, of 25,344 triangles | `windbreak.glb` | Open it in Blender and write a new `.glb` to `assets/`: Thrum refuses the file as it is, for its [short numbers](models.md#what-a-model-may-have) |
+| Leaves, boughs, ferns and flowers on a clear ground | `bough`, `fan`, `maple`, `salal`, `lupine`, `sedge` and others | Pictures to build plants from in Blender or by code. They are no models |
+
+```sh
+git clone https://github.com/ryannel/thrum-assets.git
+cd thrum-assets
+node scripts/catalogue.mjs find evergreen
+node scripts/fetch.mjs
+```
+
+`moss` and the rewritten stump have been cooked into a new game this way. These commands need Node. `find` searches by what a thing does in a landscape, and `fetch` brings the full files.
+
+**[Thrum Environments](https://github.com/ryannel/thrum-environments)** is a set of tools and agent skills that build a
+whole landscape from those sources: ground, drainage, plants in families, collision and levels of detail. Its worlds load
+in a game built on the engine's own crates, and in Godot. It has no way into a game made with this SDK yet. What
+helps you today are its skills for making and reviewing an asset.
+
+**[Valley Showcase](https://github.com/ryannel/valley-showcase)** is a valley built with both, to walk in and to read.
+
+## Make your own
+
+- **By code.** The `3d` template writes its whole person, body, bones and clips, with `assets/person.py`, which needs only
+  Python. An agent does well at props, tiles and simple creatures this way, and each change is a line.
+- **In Blender,** by hand or with `blender --background --python script.py`. It cleans up, unwraps, bakes and writes
+  `.glb`.
+- **From a sentence or a picture.** Tripo, Meshy and Rodin turn one into a textured mesh in minutes. They do props and
+  statues well, and leaves, grass, fences and hands badly. Their meshes are dense, their size is arbitrary and light is
+  often painted into the colour, so remesh, unwrap and set the scale in Blender. Image models paint concept art, sprites
+  and textures, though none promises one that repeats without a seam. Lay it three by three before you accept it.
+- **Sound: record it or take a recording.** Generated effects sound false next to real ones. Several takes of a step or a
+  shot, chosen by [`play_any`](sound.md#play-a-sound-when-something-happens), matter more than their quality.
+
+Prices, models and rights change every few weeks. Read the maker's own page on who owns what comes out, and on what a free
+plan allows, before you ship it.
+
+### Mistakes that give no error
+
+- **Normals the wrong way up.** glTF and a soil want green pointing up. A file whose name says `dx` points down, and a
+  soil turns that round.
+- **Roughness or normals treated as colour,** or saved as a hard JPEG. They are data: keep them as PNG.
+- **An upscaler on a normal or height picture.** It invents bumps. Enlarge the colour and make the others from it.
+- **Fringes on cut-outs.** Spread the colour under the clear pixels.
+- **A thing the wrong size.** `thrum view stump.glb` puts a person of 1.8 metres beside it.
+- **A model with no lighter form.** Every copy is drawn whole at any distance, so a statue of a million triangles is
+  one for the title page.
+
+[Levels and character moves in 3D](levels3d.md)
 
 # Levels and character moves in 3D
 
@@ -4517,7 +4681,7 @@ fn hero(joined: Joined, level: Level3d) -> impl Spawn + use<> {
 ```
 
 `Space3d::move_shape` is the same move, stopped by other entities' colliders too. Name the mover with
-`except`. In a player's own control function, `Entity` is the character it moves. A rule takes six
+`except`. In a player's own control function, `Entity` is the character it moves. A rule takes eight
 parameters at most, so a walk that needs more groups some in a struct that derives
 [`Params`](rules.md#bundle-parameters-a-rule-needs):
 
@@ -5390,7 +5554,7 @@ fn steps(steps: Footsteps, mut audio: Audio, mut draw: Draw3d) {
     for step in steps.read() {
         let stone = step.under.layer == Some(STONE);
         let sound = if stone { sounds::CLICK } else { sounds::THUD };
-        let loud = 0.2 + 0.1 * step.speed.float() + 0.1 * step.fell.float();
+        let loud = 0.2 + 0.1 * step.speed.f32() + 0.1 * step.fell.f32();
         audio.play(sound).at(step.place).volume(loud.min(1.0));
         if step.under.soil == Some(SoilAsset::MUD) {
             let print = draw.decal(marks::SHOE, step.place, step.normal);
@@ -6368,8 +6532,8 @@ fn footsteps(runners: Query<(&Transform3d, &Runner)>, tick: Tick, mut noises: Re
 }
 ```
 
-It is heard within 12 m, and twice as far by one with `.hearing(2)`. Nobody hears a noise made where he stands, so a
-guard may shout. A cry says more: it carries what the caller noticed. Name this rule beside `guard`, and one who sees a
+It is heard within 12 m, and twice as far by one with `.hearing(2)`. That is everybody, so name whoever
+listens and makes a noise himself: `noises.make_by(guard, at.position, 6)` is one that this guard does not hear. A cry says more: it carries what the caller noticed. Name this rule beside `guard`, and one who sees a
 thief brings the others within 30 m:
 
 ```rust
@@ -6653,7 +6817,8 @@ thrum run --scene Results
 thrum run --web --scene 'Results(points: 12)'
 ```
 
-A field the value leaves out takes its default, if it has one. The tool refuses a name no scene has. A
+A field the value leaves out is what the scene's own `Default` says. A scene without one takes the default of
+the field's type, if it has one. The tool refuses a name no scene has. A
 scene named without the values it needs is refused with its fields, their types and an example you can
 copy:
 
@@ -6696,7 +6861,7 @@ or a recording three quarters of a second in. A recording a test saved replays t
 `--record` made, so a test that walks the player somewhere and saves its run sets up the picture:
 `thrum shot frame.png --replay target/walk.run`. Like `thrum run`, it cooks new or changed art first. To picture a later tick of a recording, such as one a
 test saved, use `thrum trace target/survival.run --tick 150 --pictures target/trace`, which
-[Look into a running game with an agent](agent.md) explains.
+[Find out why it did that](why.md) explains.
 
 ```sh
 thrum shot frame.png
@@ -7404,7 +7569,7 @@ tick and the digest the play did:
 thrum trace "target/playtest/rooftops/feel.jump_speed-14-seed-1.thrum-rec" --tick 106
 ```
 
-To see it, and the same seed under the other value beside it, keep both as [takes](agent.md):
+To see it, and the same seed under the other value beside it, keep both as [takes](compare.md#record-a-turn-as-motion):
 
 ```sh
 thrum playtest --compare feel.jump_speed=14,16 --watch 1
@@ -8889,7 +9054,7 @@ lasts until a frame function sets it again, and the scene's colour comes back wh
 again.
 
 A flash of lightning starts from an event a rule sends. A frame function reads each event once, in the
-first picture after the tick that sent it, even when several ticks pass before that picture. One
+[picture that shows its moment](rules.md#tell-later-rules-what-happened), even when several ticks pass before it. One
 picture is far too short to see, so the frame function keeps when the strike began in a `Screen`
 value, which lives on this screen between pictures, and sets the colour every picture for as long as
 the flash lasts: up to its height at once, then back down to the night over about a second. It keeps
@@ -9287,12 +9452,13 @@ and come back when there is room.
 | --- | --- |
 | `Size` | The picture is drawn at 85, 75 and then 67 parts of a hundred of the screen's size in each direction and rebuilt to fit it. It is a little softer in motion. It never goes lower. |
 | `Outdoors` | Grass has fewer and wider blades. The edge of a cloud is a little softer while the camera turns. |
+| `Water` | Foam and the ripples of a current follow in small steps, and the net of light on the bed is softer and ends sooner. |
 | `Air` | The light of the sky and the haze follow a moving Sun in small steps. |
 | `LampShadows` | The shadow of something quick beside a lamp lags. |
 | `BouncedLight` | A room takes longer to fill with light when its door opens. |
 | `Contact` | Shade in corners is coarser. |
 | `Particles` | New bursts and streams throw 60 and then 30 parts of a hundred of their particles. |
-| `Reflections` | A dull floor loses its reflections, then a smooth one too. |
+| `Reflections` | A dull floor loses its reflections, then a smooth one too. A lake then mirrors only what the camera sees. |
 
 That is the order with nothing set. `Look::gives_way` sets another. What it leaves out never gives way,
 and an empty list gives nothing up:
@@ -9609,6 +9775,37 @@ The surface a rule reads is still. The picture draws waves on it, higher as the 
 storm. They are only seen, and a body from [`Body3d`](bodies.md) falls through water as through air. Water is drawn
 through an open hull.
 
+`Look::water` says how much of the water a picture draws, and means the same on every device:
+
+| `WaterDetail` | What is drawn |
+| --- | --- |
+| `Simple` | Waves, colour and foam. The water mirrors what the camera sees of the shore, and the sky. `Look::plain()` has this. |
+| `Standard` | It also mirrors land that the camera does not see, and the Sun draws a net of light on the bed. A game has this with nothing set. |
+| `Fine` | Every ripple, a sharper mirror and a finer net, for water that is looked at from near by. |
+
+In Chrome the net of light takes images that the rest of the scene needs. Beside a lake that the Sun lights, a
+smooth floor there mirrors only the sky, and the `status` tool says so. `WaterDetail::Simple` gives the floor its
+reflections back.
+
+```rust
+use thrum::prelude::*;
+use thrum::WaterDetail;
+
+fn game() -> Game {
+    Game::new("Cove")
+        .look(Look::standard().water(WaterDetail::Fine))
+        .scene(|scene: &mut Scene| {
+            scene.ground(Terrain::flat(128));
+            scene.on_enter(|mut level: LevelMut3d| {
+                level.pour(Water::lake((0, 0)).dug(20, 3));
+            });
+        })
+}
+```
+
+Water that covers little of the picture costs little, and what a hill hides costs almost nothing. A device that cannot
+draw it in time [gives way](light3d.md#when-a-device-cannot-keep-up) in parts of it that nobody looks for.
+
 `examples/valley` in Thrum's repository is this valley with leaves on its river and somebody to wade in.
 
 ## Test it
@@ -9671,7 +9868,7 @@ fn the_pond_is_two_metres_deep() -> Result {
 
 ## When something goes wrong
 
-`trace` in [`thrum mcp`](agent.md) lists each lake with its brim and each river with its level, slope and speed at the
+`trace_input` in [`thrum mcp`](why.md) lists each lake with its brim and each river with its level, slope and speed at the
 points you gave.
 
 | What you see | Why, and what to do |
@@ -9845,9 +10042,8 @@ leads straight on.
 
 - A button pressed meanwhile counts when the rules go on. Its `presses` go up to 3: a fourth in one hold starts the
   count again at none.
-- An event shows in the first picture after its tick, and a moving thing is still drawn on its way to where that
-  tick left it. So on a screen of 120 pictures a second the sparks begin two or three pictures before the hammer
-  is seen to land.
+- The sparks begin in the picture where the hammer is seen to land, at any rate of the screen. An event that
+  [answers a button](rules.md#tell-later-rules-what-happened) shows at once instead.
 
 | A blow | Hold for |
 |---|---|
@@ -10204,7 +10400,7 @@ fn a_shot_lifts_the_view_for_a_moment_and_leaves_a_hole() -> Result {
 }
 ```
 
-In `thrum mcp`, [a trace](agent.md) lists a held model with the place it has in the hand and the box it
+In `thrum mcp`, [a trace](why.md) lists a held model with the place it has in the hand and the box it
 has on the screen, marked `held`, and `effects`, `lines` and `decals` with what `Draw3d` drew and where it
 is on the screen.
 
@@ -10867,6 +11063,26 @@ starting value in `populate` to keep it fixed next run. You can also
 edit a position. It is drawn between committed poses, just like a
 move made by a rule.
 
+## Point at a thing in the game
+
+Often you see the wrong thing before you know its name. Press **Point in the
+game** in the tools page and move the pointer over the running game, in its
+window or its Chrome tab. A frame goes round whatever is under the pointer, with
+its name and the line of your code that made it. The game goes on, and your
+pointer does not play while you point.
+
+Click a thing to choose it. **Entities** then opens on it, with every field open
+to change, and above them what it is: where it was made, the file and the mesh
+behind it, what lies behind it and which lamps light it. A model, a sprite, a
+tile, a shape, the ground, an effect and a line of the interface can all be
+chosen. What is no entity has no fields, and says where it was made.
+
+Press **Esc** in the game, or **Stop pointing** in the page, to play on.
+
+An [agent beside you](why.md#ask-what-the-person-points-at) can read what you
+chose, so you can say "make this one taller". It can also point back: a frame
+with a different colour is the agent's.
+
 ## See what a character has in mind
 
 **Minds** shows when a 3D game has a `Walker3d` or a `Senses3d`. It lists what each one has in mind,
@@ -10922,37 +11138,39 @@ thrum mcp
 Set your MCP client's command to `thrum`, its argument to `mcp`, and its
 working directory to the game. It uses standard input and output, so a client
 starts it directly and talks to it without a port or a browser extension.
-The tools connect to a development game that this server starts, or attach to
-a running game's loopback tools server with `target: "attach"`.
-They are not part of an exported game.
+An exported game has none of this.
+
+A first look takes three calls. `start` with `{}` opens this folder's game with no window and pauses
+it, `picture` with `{"small":true}` shows it, and `screen` with `{}` reads its texts and buttons. Two
+chapters go on from there: [compare two versions of a game](compare.md) and
+[find out why it did that](why.md).
 
 ## Find your way around
 
-Three tools answer without a game running, and so do the commands of the same
+Two tools answer with no game running, and so do the commands of the same
 name. Nothing here needs the engine's source.
 
-- `describe` with `{}` returns one index of what this Thrum offers. Give it a
-  `section` of `capabilities`, `commands`, `tools`, `errors` or `settings`, and
-  then a `name` from it, to read more. Each capability says how a game reaches
-  it: in the SDK, only through an engine crate, or not at all, so you can tell
-  what does not exist before you look for it. The document has a
-  `schema_version`. `thrum describe` prints the same.
-- `docs` looks up one thing by name: a chapter, an SDK item, an error code, a
-  command or a tool. Call `docs` with `{"name":"Query"}`, `{"name":"T0305"}` or
-  `{"name":"rules#draw-random-numbers"}`. An answer stays
-  under 4 KB. A long chapter answers with its opening and its sections, and
-  `"full":true` returns all of it.
-- `docs` also searches. Call `docs` with `{"search":"save slots"}` to rank the
-  book's headings, items, codes, commands and tools.
+- **Can a game do this?** Call `describe` with `{"name":"split screen"}`, in any words. It answers `yes`,
+  with what to use and a line of code, or `no`, with what there is instead. A question can have both: read
+  each row. `partly` is a yes to some of your words, and `not_answered` holds the others: ask for those in
+  another word. `nearest` rows only share words with yours and answer nothing. A `note` says when each row
+  speaks for a part of the question and none for the parts together. `describe` with
+  `{"section":"capabilities"}` lists every task and everything not built by name, and with `{}` returns an
+  index of all there is to ask about. The document has a `schema_version`.
+- **What is this called, and what does it do?** `docs` looks up one thing by name: a chapter, an SDK
+  item, an error code, a command or a tool. Call `docs` with `{"name":"Query"}`, `{"name":"T0305"}` or
+  `{"name":"rules#draw-random-numbers"}`. An answer stays under 4 KB. A long chapter answers with its
+  opening and its sections, and `"full":true` returns all of it.
+- **Where is it explained?** Call `docs` with `{"search":"save slots"}`.
 
-With a game running, start with `catalog`. It returns the game's own names:
+With a game running, `catalog` returns the game's own names:
 
 | Section | What it holds |
 |---|---|
 | `scenes` | Each scene with its phases and the fields that enter it. `scene` beside them is the running one. |
 | `prefabs`, `components` | Each name with how many live entities have it. A component has the type of each field. A prefab with `spawnable` false needs values that only a rule supplies. |
 | `resources` | Each resource with its fields. `read_only` marks the ones an edit cannot change. |
-| `actions` | Each action map with its fields, whether each is a button, axis, stick or heading, the kinds of `edit` it takes and its bindings. |
+| `actions` | Each action map with its fields, whether each is a button, axis, stick, heading, aim or zoom, the kinds of `edit` it takes and its bindings. |
 | `settings` | Each key with its value, `min`, `max` and `step`. A `step` of 0 takes any value between them. |
 
 Call `catalog` with `{"section":"components","name":"Hero"}` to read one entry.
@@ -10960,6 +11178,54 @@ A field's shape is a type name such as `Num`, an object of named fields, or a
 list. An enum's shape has `$variant`, which is how an `edit` names its value.
 Every other tool takes these names, in full or by their last part when that is
 unique. A name the game does not have is answered with the nearest ones it does.
+
+## The tools
+
+Each tool describes its own arguments, and `docs` with `{"name":"tool:picture"}` prints them.
+
+| To | Use |
+|---|---|
+| Open and close a game | `start`, `stop`. The `target` is `offscreen`, `mac-metal` or `chrome-webgpu`, or `attach` for a game that `thrum run` has open. `host` and `join` make it a match |
+| Check the source on disk | `check`, which answers with the file, the line and a fix. `cook` first brings in changed art and sound |
+| Bring a saved edit in | `reload`, or [`experiment`](compare.md#see-what-a-save-changed), which also shows what it changed |
+| See the picture | `picture`. `small` costs a quarter to read. `step` steps a paused game first, `show` draws [minds](minds.md) or [joints](joints.md#see-what-holds-what) over a 3D game, and `costs` adds [what the frame cost](why.md#read-what-a-frame-cost) |
+| Read and press what is on the screen | [`screen`](#play-as-a-player-does) |
+| Drive an action by its name, on any seat | `input` |
+| Pause, step, or go back to a marked tick | `time` |
+| Read the world | `status`, `entities`, `entity`, `resource` |
+| Change the running world, not the source | `edit`, `settings` |
+| Read the game's errors | `log` |
+| Play it a thousand times | [`playtest`](testing.md#play-it-a-thousand-times) |
+| Learn why | [`trace_input`](why.md#trace-a-key-press-or-touch) for a tick, [`pixel`](why.md#ask-what-a-pixel-is) for what a place in the picture is, or what the person points at |
+
+Some answers worth knowing beforehand:
+
+- **`status`** says for a 3D game what each part of its [look](light3d.md#the-look) became on this device and what
+  [gave way](light3d.md#when-a-device-cannot-keep-up) to hold the rate, and which sounds play or were
+  [not heard](sound.md#find-out-why-a-sound-was-not-heard).
+- **A picture** has its `submission` and the `newer_tick` it shows. A running frame can be between two ticks, and then
+  also gives its `older_tick` and `fraction`. It waits up to eight seconds for the scene's models, and then lists the files it
+  lacks under `loading`.
+- **`time` steps 1 to 120 ticks.** In a paused solo game `mark` remembers a tick and `rewind` returns to it. An
+  experiment replaces the mark, and a reload retires it.
+- **A press takes one tick.** While the game is paused, give `input` the `ticks` a hold or a steer lasts, and step them.
+- **A setting** outside its range moves to the range's end, and the reply gives the `value` it stored.
+
+### The tools used less often
+
+A client reads the list of tools into every conversation, so that list leaves some out. Call them through
+`more` with `{"tool":"takes","arguments":{"operation":"list"}}`. Without `arguments` it says what the tool takes.
+
+| Tool | What it is for |
+|---|---|
+| `inspect` | Look a model file over, with `picture` for [a sheet of it](view.md) |
+| `takes` | [Keep, compare, mark and restore turns](compare.md#record-a-turn-as-motion) |
+| `minds` | [What characters have in mind](minds.md#see-what-they-think-and-test-it), in words |
+| `figure` | What the last picture had each `Figure` doing: its clip, and how far each planted foot slid or hung in the air. `worst` adds [the worst steps of the last eight seconds](figures.md#when-a-step-looks-wrong), each with its tick |
+| `frame_costs` | [A picture's cost again](why.md#read-what-a-frame-cost), or costs for every later picture |
+| `profile`, `watch_entity`, `events`, `unsubscribe` | Follow every rule's time, or one entity, tick by tick. `events` drains the rows. Stop with the `id` that began it |
+| `network` | In a match, read the link or make it worse: delay, jitter and loss |
+| `scenes` | The engine's own example scenes, in a checkout of the engine. `start` opens one by its `folder` |
 
 ## When a call is refused
 
@@ -10970,36 +11236,6 @@ on the code: `invalid-arguments` names the `field`, as in `group.by`, with
 `allowed` or `expected` beside it, an unknown name has `nearest`, and a build or
 rules refusal has `findings` or a `file`, `line` and `suggested_fix`. Look a
 code up with `docs`. The [error chapter](errors.md) lists them all.
-
-## The tools
-
-| Tool | What to ask it for |
-|---|---|
-| `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`; [what an off-screen run leaves alone](#leave-no-trace-on-the-player) is the player's), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. `beside` [runs a second version](#play-two-versions-side-by-side) with it. Stop releases the game or detaches. |
-| `check` | Validate the game in this folder. `cook` first cooks new and changed assets and writes their names into `src/art.rs`. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
-| `status` | Read the pause state, committed tick and game tick, and for a 3D game what each part of its [look](light3d.md#the-look) became on this device, and what [gave way](light3d.md#when-a-device-cannot-keep-up) to hold the screen's rate. A paused edit can commit without advancing the game tick. `sound` says whether a device plays the mix (`output` is `muted` in a run without a window), what is sounding, and how many plays were not heard and [why](sound.md#find-out-why-a-sound-was-not-heard). |
-| `catalog` | [The game's own names](#find-your-way-around): scenes, prefabs, components, resources, actions and settings, or one `section` or `name` of them. |
-| `docs`, `describe` | [Look something up](#find-your-way-around) in this book, or list what Thrum offers. |
-| `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. A read's `has` names every component the entity has. |
-| `minds` | [What a 3D game's characters have in mind](minds.md#see-what-they-think-and-test-it), in words: each one's order and the line of your rule that gave it, how it goes, whom it knows, why it does not see the others, and what it did before. Name one `entity`, or leave it out for everybody. |
-| `figure` | How the last picture had the people and animals that walk by a `Figure`: the clip, and how far each planted foot slid or is off the ground. `worst` adds [the worst steps of the last eight seconds](figures.md#when-a-step-looks-wrong), each with its tick. |
-| `watch_entity`, `events`, `unsubscribe` | Subscribe for committed reads by entity ID, drain the recent events, and retire the subscription. Use the ID of the subscription response to stop it. |
-| `settings` | List values, ranges and owners. Set by key with `operation` of `set`. A value outside the range is moved to its end, and the reply gives the `value` it stored. Local values affect one screen. Shared values enter the world at the reply's committed tick. |
-| `screen` | [Play as a player does](#play-as-a-player-does): read the texts and controls on the screen, or click, press keys and a pad, and read the screen that came of it. |
-| `input` | Hold, press, release or steer a registered action on a seat. In a paused game, supply `ticks` and then step the ticks that consume it. A press takes 1. Without `ticks` a paused game refuses the action, and a running one holds it until release. |
-| `time` | Pause, resume or step by 1 through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
-| `experiment` | [See what a save changed](#see-what-a-save-changed): the picture before and after, and the fields that differ. It can [play a turn](#repeat-a-turn-from-the-same-tick) first, with the same timed controls each time. |
-| `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
-| `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
-| `picture` | Read the next ordinary submitted image as a PNG, with its capture `session` and `submission` and the `newer_tick` it shows. A running frame can be between two reads, and then also gives its `older_tick` and `fraction`. `small` halves its width and height, for a quarter of what it costs a model to read. A picture waits up to eight seconds for the scene's models, and then lists the files it lacks under `loading`. `step` steps a paused solo game in the frame the picture captures. `show` draws a list of things over a 3D game: `minds` is what its [characters](minds.md) have in mind, which is their ground, their ways, what each one sees and the places it remembers, `physics` its [joints, contacts and wheels](joints.md#see-what-holds-what), which the reply also lists. `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
-| `pixel` | [Why one pixel of a 3D picture looks as it does](#ask-why-a-pixel-looks-as-it-does): its colour, light, exposure, depth and world position, and what each part of the look does to it. |
-| `frame_costs` | [Read what a frame cost](#read-what-a-frame-cost): rules, host steps, GPU passes, sprite work and sheet memory for one picture's session and submission. Start, stop or read with `operation`. |
-| `scenes` | List the engine's own example scenes, only in a checkout of the engine. `start` opens one by its `folder`, and `options` sets the launch options its README names. |
-| `reload` | Apply saved game code, content, shaders and art in a started solo game. |
-| `trace_input` | [Read a turn's controls](#read-the-controls-for-a-turn) in one request, or follow a single tick through UI, rules and screen changes with optional pictures. `costs` adds the replayed picture's cost report. |
-| `profile` | Start or stop timing rules and frame passes. Start with `operation` of `start`, then drain samples with `events` while the game commits ticks and submits pictures. Stop with the subscription ID. |
-| `network` | In a match, read (`operation: "get"`) or set (`operation: "set"`) one-way `delay_ms`, `jitter_ms`, and `loss_ppm` (optionally for a `seat` on the host) and read live RTT, loss, ticks ahead, and corrections. |
-| `log` | Drain coded dev-link errors since the last log read. For an engine scene, also the saved files it refuses. |
 
 ## Play as a player does
 
@@ -11048,81 +11284,56 @@ and a trace keep their saves in memory.
 
 ## See a save in the running game
 
-Use `thrum run --offscreen` for a watched Mac session without a window. The
-agent can connect to the paused game from a second process using `thrum mcp`.
-Give `start` the arguments `{"target":"attach"}` in the same game folder.
-If the watcher is still starting, call `start` with `{"target":"attach","wait_ms":30000}`
-to wait for a live game link. The limit is 120000 ms. For the first status,
-the client waits for the greater of 15 seconds or the time remaining. The server can
-be ready before the game answers. To choose a specific server, supply its
-loopback `tools_url` in place of `wait_ms`.
-Use `time` to pause or step and `picture` to see the next submission.
-In an offscreen solo session the screen's clock advances one tick at a time.
-Each tick runs the frame functions with one tick's `Frame::dt()`, whether
-you step with `time`, step with `picture`, or resume. A burst can finish
-between pictures. Waiting while paused takes no screen time, so another
-picture at the same tick has zero `dt`. A Mac window and a browser tab do the
-same while you hold the game paused, so a kick or a flash is still there in
-the next picture and `step` moves it on tick by tick. They go back to the
-display's time when you resume. A pause of the player's own, such as an open
-menu, leaves the screen's clock running in a window or a tab.
-`thrum run --mac` watches the windowed game and `thrum run --web` watches
-the browser tab. Each watcher prints a `THRUM_RELOAD` result for each save.
+After each save, send `experiment` with `{}` to [see what it changed](compare.md#see-what-a-save-changed), or call
+`reload` with `{}` and then ask for `picture`. `"auto_reload":true` on `start` checks for saves before each step, screen and
+picture. A refused save returns the error with its file and line, and the last good game stays.
 
-A Mac window needs an active display to receive frame callbacks. If it
-stalls during display sleep, let the pending call finish when the display
-resumes. Check `picture` even if `status` answered. A hidden window can
-answer before its first submission. After an attach timeout, attach again
-to the same watcher.
-An owned Mac window allows 45 seconds for the first status after connection.
-Native code reload waits up to 90 seconds for confirmation. On Mac or Web,
-if a reply reports `unconfirmed: true`, the game may have installed the save. Read
-status and a submitted picture. Reload the intended source or save it
-again under the watcher. Thrum checks the code even if you restored the
-last confirmed files. A confirmed rejection keeps the previous game. Use
-`offscreen` for work that only needs submitted pictures. It works while
-the display sleeps.
-
-For an MCP session that owns its game, call `start` with
-`{"target":"offscreen"}` and step to a useful moment. After each save, send
-`experiment` with `{}` to [see what it changed](#see-what-a-save-changed), or
-[give it a turn](#repeat-a-turn-from-the-same-tick) to play first. To manage
-the steps separately, call `reload` with `{}`, then ask for `picture`.
-The same calls work with `mac-metal` and `chrome-webgpu`.
-Set `"auto_reload":true` on `start` to check for saves before each step,
-screen and picture. A failed save returns an error. Fix it and call `reload` again.
-Keep automatic reload off when you want to inspect the last good picture
-while the file on disk still has an error.
-
-A successful reply lists `reloaded`, `world`, `tick`, `digest`, `compiled_units`,
-`rules_clippy_runs`, and the times in milliseconds under `step_ms`. Check
-`world` before using an entity ID from the previous request.
-
-On the Mac, `compiled_by` is `rustc` when a save changed only the game's own Rust and went straight to
-the compiler, or `cargo` when something else changed too. When the rules changed, `rules_checked_by` is
-`clippy` or `cargo` in the same way. The game places its library in memory itself. If it could not,
-`handoff.loaded_by` says `dlopen` with the `reason` it needed the system's loader. Both ways run the same
-game, but macOS scans a library before `dlopen` returns, which takes seconds beside other builds. A
-`thread_local!` anywhere in the game causes that on every save, so leave it out of a game you are editing.
-`start` also reports `step_ms`. Its parts can overlap.
+A reply to `reload` has `world`. Read it before you use an entity's ID from an earlier call:
 
 | World | What to expect |
 |---|---|
-| `kept` | Read the same entities at the same commit. A `reason` says what of the save was refused, such as a 3D level with too many pieces. A rule change takes effect on the next step. A draw, shader or art edit can be visible immediately. |
-| `reentered_scene` | Read `reason`, then list the new entities. A changed component layout or loaded solid map can require a fresh scene entry. |
-| `restarted_host` | The native engine build changed. Read the new status before continuing. |
+| `kept` | The same entities at the same tick. A look shows at once, and a rule from the next step. A `reason` says what of the save was refused. |
+| `reentered_scene` | A changed component or solid map needed a fresh scene. Read `reason`, then list the new entities. |
+| `restarted_host` | The game's program began anew. Read `status` before you go on. |
 
-On a Mac, a game that runs from a checkout of the engine also shows a saved change to the engine's own `.wgsl`
-files, in a window and with `offscreen`, without a call. `reload` waits for it and lists the files under
-`engine_shaders`. A shader that does not compile returns an error with `place`, which holds the `file`, `line` and
-`column`, and the last good picture stays until a save compiles.
+`step_ms` says where the time went. On the Mac `compiled_by` is `rustc` when only the game's own Rust changed, which is
+the quick way, and `cargo` otherwise. The game places its new code in memory itself. If `handoff.loaded_by` says
+`dlopen`, macOS scanned the library first, which takes seconds beside other builds, and `reason` says what caused it: most
+often a `thread_local!`, so leave that out of a game you are editing.
 
-A kept code or content change starts an image-rooted recording at that tick.
-Step once to trace the first changed rule. A shader or PNG change keeps the
-current recording. In `thrum run` and `thrum run --web`, the watcher applies
-saves automatically and prints a `THRUM_RELOAD=` JSON line on standard error.
-A live match, an attached tools client, an explicit recording or a replay
-cannot initiate a code swap through MCP.
+**To work beside somebody who plays,** let them keep `thrum run` open. Give `start` the arguments `{"target":"attach"}` in
+the same folder, or `{"target":"attach","wait_ms":30000}` while it is still starting. The watcher brings saves in by
+itself, and prints a `THRUM_RELOAD=` line for each. `tools_url` picks one of several games. `thrum run --offscreen` is
+the same with no window.
+
+- **Off the screen the clock follows the ticks.** Each tick runs the frame functions with one tick's `Frame::dt()`, and
+  waiting while paused takes no time, so a burst or a kick is still there in the next picture. A window and a page do the
+  same while you hold them paused.
+- **A Mac window needs a display that is awake.** Use `offscreen` for work that only needs pictures.
+- **`unconfirmed: true` in a reply** means the game may have the save already. Read `status` and a picture, then
+  `reload` again.
+- **A live match, an attached client, a recording and a replay** take no new code through these tools.
+- **From a checkout of the engine,** a saved `.wgsl` file of the engine's shows too. `reload` lists it under
+  `engine_shaders`, or gives the `file`, `line` and `column` of an error under `place`.
+
+[Compare two versions of a game](compare.md)
+
+# Compare two versions of a game
+
+A change is judged by looking at it beside what was there. An agent does that through
+[`thrum mcp`](agent.md): it sees what a save changed, plays the same turn again, keeps turns worth
+showing, and plays two versions at once.
+
+| To see | Use |
+|---|---|
+| What the last save changed | [`experiment` with `{}`](#see-what-a-save-changed) |
+| How the same turn plays under another number | [`experiment` with a turn](#repeat-a-turn-from-the-same-tick) |
+| The frame somebody pointed at | [A marker](#point-at-a-moment) |
+| Movement | [`takes`](#record-a-turn-as-motion) |
+| Where two versions part | [`start` with `beside`](#play-two-versions-side-by-side) |
+| Which number is better over a thousand plays | [`playtest`](testing.md#play-it-a-thousand-times) |
+
+`takes` is one of the tools that [`more`](agent.md#the-tools-used-less-often) calls.
 
 ## See what a save changed
 
@@ -11209,19 +11420,11 @@ chosen value in source. A pin keeps one comparison in this connection
 and never rewrites a file. Verify the winner with `stop`, `start` and the
 same step and plan.
 
-Each completed experiment also writes a content-addressed **take** into the
-project's ignored `.thrum/takes/` store. A pinned experiment (`"pin": true`)
-is protected from storage-budget expiry, while an unpinned experiment stays
-eligible for FIFO expiry. `take` in the reply names what was kept, and
-`take.pinned` says whether this turn is protected. If nothing could be kept,
-the reply still has its pictures, `take_error` says why, and a requested pin
-is reported as `pinned: false`, though the comparison stays held in this
-connection. From a fresh session or the command line, use
-`takes` (MCP) or `thrum takes` to inspect and replay retained turns under
-their recorded rules. A replay installs the world the turn started from, runs
-its inputs and compares each tick's digest and each picture. Screen state
-from before the turn, such as an open menu or a camera still catching up,
-isn't in that world and can make a picture differ:
+Each experiment also writes a **take** into the project's `.thrum/takes/`, which Git ignores. Takes that are not
+pinned go when the folder is full, the oldest first. `take` in the reply names what was kept, and `take_error` says why
+if nothing was. `takes`, or `thrum takes` on the command line, lists and replays them later, under the rules they
+were made with. A replay sets the world to the turn's start, plays its inputs and compares each tick and each picture. An
+open menu or a camera still catching up is not in that world and can make a picture differ:
 
 ```sh
 thrum takes --label stock --message-format json
@@ -11339,35 +11542,12 @@ The designer sees all of this on the tools page's **Review** tab. It plays,
 pauses and scrubs a turn, puts two turns side by side and says whether they are paired, copies markers
 and downloads a turn as a `.zip` of its pictures with a `sequence.json`.
 
-### Find the turn worth looking at
+### Watch a game that somebody plays
 
-One turn shows one play. To find out what a rule or a number does to most of them, ask `playtest`
-`{"compare":{"feel.jump_speed":[14,16]}}` (`thrum playtest`). It plays a scenario from the game's own
-code over a thousand seeds with no window, and answers with `verdict`, each number's spread, every way a
-play broke and `look_at`: recordings to open with `trace_input`, each with the tick it ends at.
-`verdict.better` names the better value, or is null with the reason in `unsettled`. The same call of
-`playtest` with `{"watch":1}` keeps seed 1 as one take for each value of `compare`.
-[Play it a thousand times](testing.md#play-it-a-thousand-times) shows how to write a scenario.
-
-### Watch without a comparison
-
-For a UI, shader or art adjustment, send `experiment` `{}` after each save. With a watched `thrum run`, attach from the game folder, pause
-with `time`, then send it once before the first save too: the watcher brings a save in by itself, so
-only an earlier answer shows how the game was.
-The tool waits up to 120 seconds for its scan and asset publication.
-An owned game checks saves directly. A save during a turn takes effect
-after the turn and rewind. The watcher releases its receipt if the client
-disconnects, stops polling for three seconds or takes more than 15 seconds
-to finish the turn. If that happens, check `status` and try again.
-Look at `reload.world` and `reload.reason`
-when the scene changes. A refused save reports the error, keeps the previous
-plan and, when available, shows the running game under `running`. Fix the
-source and repeat. Mac and Web development builds tune compression for
-frequent pictures. The generated Web launcher optimizes several engine
-packages for size so Rust saves link a smaller module. It also skips
-generating debug data the browser bundle would discard. The first build
-can take longer. Set `THRUM_WEB_DEBUG_NAMES=1` at startup for named Wasm
-stack frames and the project's normal compiler settings.
+With `thrum run` open, attach from the game folder, pause with `time` and send `experiment` `{}` once before the first
+save too: the watcher brings a save in by itself, so only an earlier answer shows how the game was. A save during a turn
+takes effect after it. Look at `reload.world` and `reload.reason` when the scene changes. A refused save reports the
+error, keeps the plan and shows the running game under `running`. Fix the source and send it again.
 
 ### Reading a comparison
 
@@ -11389,14 +11569,9 @@ stack frames and the project's normal compiler settings.
   to replace the reference and hold it, or `pin:false` to resume comparing
   consecutive results. Check `comparison.same_actions` if you varied input.
   From another starting tick or digest a new comparison begins.
-- Movement uses live solo development input and the same committed-world
-  rewind as game tests. Pause and finish other input first. Use one
-  controller at a time. The screen's clock goes back too, so what moves by it
-  looks the same each time. Local UI state, sound, physical input and external
-  effects remain live. Matches, file recordings, replay, save callbacks
-  and live persistent storage cannot run a rewind trial. The trial's
-  speculative ticks leave the live trace when it rewinds. Use an ordinary
-  step to keep a tick for `trace_input`.
+- Pause and finish other input first. A menu that is open, sound, the player's own keys and anything outside the game are
+  not taken back with the world. A match, a recording to a file and a replay cannot run an experiment. Its ticks are not
+  in the live trace, so step in the ordinary way to keep a tick for `trace_input`.
 
 ## Play two versions side by side
 
@@ -11473,99 +11648,29 @@ what the take read. To see two takes, `start` with `{"take":"lighter","beside":{
 On the tools page's **Review** tab, *Play beside* does the same with the turn that is open, and compares what the turn
 read.
 
-## Read the controls for a turn
+[Find out why it did that](why.md)
 
-For a live solo session with `recording.inspect`, call `trace_input` with
-`{"tick":42,"ticks":44}`. This reads ticks 42 through 85 in one replay.
-The live game stays where it is. Use the values the rules received. A
-short key tap can begin and end between ticks.
+# Find out why it did that
 
-- `result.start` is the tick and digest just before the turn. `initial`
-  gives the controls already held then, keyed by seat and full map name.
-- If present, pass `result.experiment` straight to `experiment` after
-  rewinding to that start. It shows the last tick. Replace `frames` to
-  see the turn unfold. The plan covers complete button holds and digital
-  steering from neutral. Check the replay against the live picture before
-  editing. Partial holds, multiple presses, analogue controls and turns
-  beyond the plan limits can return just the trace.
-- Each entry in `changes` has an `at` offset and an `actions` list.
-  Each action gives its map `path`, `before` and `after`. Unchanged maps
-  retain their previous values. `digests[at]` covers every tick, including
-  ticks with no changes.
-- For example, an axis that becomes −1 at offset 3 and returns to zero
-  at 8 is a five-tick steer. Give `experiment` the action `{"at":3,"ticks":5,"map":"Pilot","field":"steer","edit":{"kind":"steer","x":-1}}`
-  in its `actions`, [starting](#repeat-a-turn-from-the-same-tick) at tick 41.
+A rule did nothing, a key was ignored, a picture came late or a corner is too dark. These calls of
+[`thrum mcp`](agent.md) say why, and `thrum trace --live --tick 42` answers the same from the command line.
 
-To try a live turn again, pause and call `time` with `{"operation":"mark"}`.
-Resume, play, then pause within the mark's limit. Request the range **before
-rewinding**. Use the marked tick plus one as `tick`, and the difference
-between the two paused ticks as `ticks`. Check `result.start` against the
-mark, then rewind and use the offsets. Leave out physical keys when
-replaying. Local UI events and side effects stay live.
-
-A range must fit the retained recording, span 1 to 120 ticks and fit a
-256 KiB result. Shorten it on overflow. Omit `ticks` to trace a single
-tick with UI routing, a probe, pictures, another target or a saved file.
+| What is odd | Ask |
+|---|---|
+| A rule did nothing, or a value is wrong | [`trace_input`](#trace-a-key-press-or-touch) for the tick |
+| A key, a click or a touch did nothing | `trace_input` with that `input` |
+| What was held in a turn somebody played | [`trace_input` with `ticks`](#read-the-controls-for-a-turn) |
+| A character stands still | [`minds`](minds.md#see-what-they-think-and-test-it) |
+| The game is slow | [`picture` with `costs`](#read-what-a-frame-cost), [`profile`](#find-a-slow-rule-in-a-crowd) |
+| Something in the picture is wrong, and you want its name and its line | [`pixel`](#ask-what-a-pixel-is) |
+| A place in 3D is too dark, too bright or the wrong colour | [`pixel` with `parts`](#ask-why-it-looks-as-it-does) |
+| A sound was not heard | [`status`](sound.md#find-out-why-a-sound-was-not-heard) |
 
 ## Trace a key press or touch
 
-Use the committed tick from `status` or `time`. A solo development session
-retains recent input automatically. Call `trace_input` with
-`{"tick": 42, "pictures": true}` while the game stays open. From the game
-folder, `thrum trace --live --tick 42` connects to the same loopback server as
-`thrum tools`. It reads the retained recording, detaches when finished and
-leaves the game running. It uses the running game's target by default. Omit `pictures` for the
-fastest answer. When `status` reports `recording.inspect`, the running game
-can reconstruct a second world for the query using its currently loaded code.
-Requesting pictures or another target starts a separate renderer. If this
-MCP connection started the game, a live picture query on the same target
-reuses the accepted program, content and shaders. You can trace the last
-good run while a rejected edit is still on disk. A saved recording, an
-attached client or a different target needs a working game folder for
-picture queries.
-
-Read `recording.first_tick` and `recording.latest_tick` in `status` for the
-inclusive range. It is empty until a tick commits. The session keeps the
-current segment and its predecessor. Each segment ends at 4,096 ticks or
-65,536 screen observations, whichever comes first. A world reload starts
-a new range. The image itself is the starting state, so trace the next
-committed tick. For longer histories, including screen interactions before
-the retained range, use `thrum run --mac --record roof.thrum-rec` from launch.
-You can trace that file on Metal or in Chrome.
-
-To trace a saved run, add `"recording": "roof.thrum-rec"` or use the command line in the game
-folder.
-
-```sh
-thrum trace --live --tick 42 --input key:Space --pictures target/live-trace
-thrum trace roof.thrum-rec --tick 42 --message-format=json
-thrum trace roof.thrum-rec --tick 42 --input key:Space --pictures target/trace
-thrum trace roof.thrum-rec --tick 42 --web --pictures target/web-trace
-```
-
-The optional `input` argument accepts `key:Space`, `pad:South`, `click:420,260`
-and `touch:180,640`. Use `width` and `height` in pixels for a probe
-(`--width 960 --height 540` on the CLI). The requested extent applies to both
-endpoints, including the control layout, and defaults to 960 × 540. To match
-the live view, copy the two numbers in the `picture` result’s `extent` into
-`width` and `height`. For example, a 960 × 553 browser view needs `trace_input`
-with `{"tick": 42, "input": "touch:480,291", "width": 960, "height": 553}`.
-The replay uses the UI scale and safe area recorded with the frame. Probe
-positions and the reported hit and drawn bounds are in pixels. For a
-cross-device comparison use the same extent on both targets.
-
-A matching press selects its recorded contact. The pad witness attributes changes to the button that moved. An
-unmatched press tries a different input on an isolated replay. It replaces
-the displaced frames' commands, offer replies, pause and scene requests while
-keeping independent commands and earlier work in the queue. A trigger
-probe sets its travel to one and keeps the other pad controls in place.
-Check `routing.source` before drawing conclusions. A value of `probe` means the
-digest can differ from `recorded_digest`. A value of `admitted_recording` means
-only admitted actions and commands were available. For example, with a paused
-MCP session, send a timed press (`"ticks": 1`), step once and trace the returned
-tick without an `input` argument. A physical key probe instead tests how that
-screen handles the key, including any pause gate. The trace draws the screen that the
-session drew: the hold of `time` and `start` is not shown to the game's `Pause` there either.
+Take the tick from `status` or `time`, and call `trace_input` with `{"tick": 42, "pictures": true}` while the game stays
+open. Without `pictures` the answer comes sooner. It plays that tick again in a world of its own, so the live game stays
+where it is, and says what each step of the tick did.
 
 Read `routing` for the hit control, suppression reason, frame handlers and
 action transitions. Then follow `rules` in scene order to see which rules ran,
@@ -11606,13 +11711,67 @@ fraction one. Its bounds are inclusive left, top, right and bottom pixel
 coordinates, or null if nothing changed. MCP returns the earlier image first.
 Each frame includes the SHA-256 of the submitted PNG. The CLI returns both paths
 and preserves earlier pictures when another probe changes the same tick.
-Use `target` of `chrome-webgpu` to replay a saved file in Chrome. The default
-follows the owned session, or uses offscreen Metal.
 
-Use the same rules as the recording. `T0901` means the tick is outside the
-recorded interval, `T0902` means the source is missing or incompatible, and
-`T0903` means the probe or arguments are invalid. After reloading, choose a
-commit after the new baseline.
+### Try another input at that tick
+
+`input` asks what a key, a pad's button, a click or a touch would have done: `key:Space`, `pad:South`,
+`click:420,260` or `touch:180,640`. Places are in pixels of the `width` and `height` you give, 960 by 540
+otherwise. To match the live view, give `trace_input` the two numbers of a picture's `extent`, as in
+`{"tick": 42, "input": "touch:480,291", "width": 960, "height": 553}`.
+
+`routing.source` says what you see. `probe` is an input that was not there, tried in place of the frame's own, so its
+digest can differ from `recorded_digest`. A press that was there selects the recorded one. `admitted_recording` means that
+only the actions and commands were kept. To trace an action you sent with `input`, leave `input` out here: a key tests
+how the screen handles the key, menus and pauses included.
+
+### Trace from the command line, or a saved run
+
+```sh
+thrum trace --live --tick 42 --input key:Space --pictures target/live-trace
+thrum trace roof.thrum-rec --tick 42 --message-format=json
+thrum trace roof.thrum-rec --tick 42 --input key:Space --pictures target/trace --width 480 --height 270
+thrum trace roof.thrum-rec --tick 42 --web --pictures target/web-trace
+```
+
+`--live` reads the game that `thrum run` or an agent has open in this folder. A game keeps its last few thousand ticks:
+`recording.first_tick` and `recording.latest_tick` in `status` are the range. A reload of the world begins a new one, whose
+first tick to trace is the one after it. For more, record from the start with `thrum run --mac --record roof.thrum-rec`.
+In `trace_input` give the file as `"recording": "roof.thrum-rec"`, and `"target": "chrome-webgpu"` to replay it in Chrome.
+
+Use the rules the recording was made with. `T0901` means the tick is outside it, `T0902` that the source is missing or
+another, and `T0903` that the input or the arguments are wrong.
+
+## Read the controls for a turn
+
+For a live solo session with `recording.inspect`, call `trace_input` with
+`{"tick":42,"ticks":44}`. This reads ticks 42 through 85 in one replay.
+The live game stays where it is. Use the values the rules received. A
+short key tap can begin and end between ticks.
+
+- `result.start` is the tick and digest just before the turn. `initial`
+  gives the controls already held then, keyed by seat and full map name.
+- If present, pass `result.experiment` straight to `experiment` after
+  rewinding to that start. It shows the last tick. Replace `frames` to
+  see the turn unfold. The plan covers complete button holds and digital
+  steering from neutral. Check the replay against the live picture before
+  editing. Partial holds, multiple presses, analogue controls and turns
+  beyond the plan limits can return just the trace.
+- Each entry in `changes` has an `at` offset and an `actions` list.
+  Each action gives its map `path`, `before` and `after`. Unchanged maps
+  retain their previous values. `digests[at]` covers every tick, including
+  ticks with no changes.
+- For example, an axis that becomes −1 at offset 3 and returns to zero
+  at 8 is a five-tick steer. Give `experiment` the action `{"at":3,"ticks":5,"map":"Pilot","field":"steer","edit":{"kind":"steer","x":-1}}`
+  in its `actions`, [starting](compare.md#repeat-a-turn-from-the-same-tick) at tick 41.
+
+To try a live turn again, pause and call `time` with `{"operation":"mark"}`.
+Resume, play, then pause within the mark's limit. Request the range **before
+rewinding**. Use the marked tick plus one as `tick`, and the difference
+between the two paused ticks as `ticks`. Check `result.start` against the
+mark, then rewind and use the offsets. Leave out physical keys when
+replaying. Local UI events and side effects stay live.
+
+A range spans 1 to 120 ticks of the retained recording. Shorten it if the answer is too long.
 
 ## Find a slow rule in a crowd
 
@@ -11690,109 +11849,85 @@ From a saved recording, `thrum trace run.thrum-rec --tick 40 --costs
 of it, and `trace_input` takes `costs: true` for the same report. A replay's
 picture serves no tick of its own, so its rules read as above.
 
-## Ask why a pixel looks as it does
+## Ask what a pixel is
 
-In a 3D game started with `target` of `offscreen`, pause and call `pixel` with
-the arguments `{"x": 480, "y": 400}`, in pixels of the last picture from its top
-left. `says` answers in a sentence. Beside it are the numbers:
+Take a `picture`, find the thing you mean in it, and call `pixel` with
+`{"x": 480, "y": 400}`, the place in pixels of that picture from its top left.
+The answer names what was drawn there, in 2D and in 3D:
+
+```text
+{"pixel": [480, 400], "extent": [960, 540], "identity": {
+  "says": "model crates/barrel, made at src/rules.rs:41, in front of ground arena of thrum/grass.",
+  "things": [
+    {"kind": "model", "entity": "3f…", "prefab": "crates::BARREL", "asset": "crates/barrel",
+     "file": "assets/crates/barrel.glb", "part": 1, "mesh": "Lid", "material": "Iron",
+     "made": {"file": "src/rules.rs", "line": 41}, "covers": 0.5, "shows": 0.5, "box": [451, 366, 512, 455]},
+    {"kind": "ground", "scene": "arena", "soil": "thrum/grass", "covers": 1.0, "shows": 0.5}],
+  "at": [1.2, 0.4, -3.1], "lit_by": [{"kind": "lamp", "prefab": "crates::LANTERN", "away": 2.6}],
+  "tick": 118}}
+```
+
+- `things` has the front one first, and goes on through what is see-through to
+  the first one that is solid. `covers` is how much a thing hides of what is
+  behind it, and `shows` how much of the pixel is its own.
+- `made` is the line of your own Rust that made it: the `spawn`, the `add` or
+  `place` in a level, the call on `Draw2d` or `Draw3d`, the call on `Ui`, or the
+  `scene.ground`. A thing that somebody added through `edit` has none.
+- `asset` is the name in `src/art.rs`, `file` the source it was cooked from, and
+  `mesh` and `material` what a model's file calls the part you hit.
+- `kind` is `model`, `shape`, `sprite`, `tile` with its `cell`, `wheel` of the car
+  it is under, `ground` with its `soil`, the `grass` that stands on one, `water` that a rule poured, `level`,
+  `particles`, `decal`, `line`, `trail`, `tracer`, `interface` with its `text`,
+  `background`, `sky`, or `scenery` with the `system` that draws it, such as the
+  clouds.
+- `on` is the entity that an effect or a decal was drawn on, and `part_of` the
+  parent of an entity. `box` is the frame of the thing on the picture.
+- `at` is the place in the world. `lit_by` has up to six lamps that reach it, the
+  strongest first: this is how to ask whose glow lies on a wall.
+
+The answer is about the picture as it is drawn when you ask. In a running game
+that is a few ticks later, and `ticks_after_picture` says how many. Pause before
+the picture to ask about exactly what you saw. What a shader moves, what is
+skinned, half dissolved or cut out by its texture is where the picture has it,
+because the pixel is drawn again to answer.
+
+Calling `pixel` with `{"entity": "3f…", "show": true}` puts a frame with its name round an entity in
+the window, for the person at the screen. `show` with `x` and `y` marks what is
+there. `show` alone takes the mark away.
+
+### Ask what the person points at
+
+The person can [point at a thing in the running game](tools.md#point-at-a-thing-in-the-game).
+Call `pixel` with `{}` to read it: `chosen` is what they last clicked, with
+`ticks_ago`, and `under_pointer` what the pointer is over now. Both are answers
+like the one above, so "make this one taller" is one `pixel`, and then an `edit`
+of its `entity` or a change at its `made` line. `gone` says that the entity has
+been despawned since.
+
+### Ask about a moment that has passed
+
+`trace_input` with a `tick`, and an `x` and `y` in the replay's `width` and
+`height`, adds `pixel`: what was drawn there after that tick.
+
+### Ask why it looks as it does
+
+In a 3D game started with `target` of `offscreen`, pause and ask with `"parts": false`.
+Beside `identity`, the answer then has the numbers behind the colour, and a `says`
+of its own that puts them in a sentence:
 
 - `displayed`: the colour on the screen.
 - `light`: the scene's light at the pixel, in cd/m², before exposure.
 - `exposure`: how the picture turned that light into a colour.
 - `surface`: the depth of the nearest opaque surface, how far away it is and its
   `world` position. Sky has none, and water and glass in front are not in it.
-- `parts`: the pixel again with one part of the look left out at a time. `effect`
-  says whether the part `darkens`, `brightens` or does `nothing`, which is any
-  change of 2 percent or less. It is `uncertain` when the change is larger and
-  still too close to `drift`, how far the pixel moves with nothing left out. A
-  part the game does not draw has a `reason`.
-- `identity`: that the frame does not keep which object drew the pixel. Compare
-  `world` with your entities' positions to find it.
+- `parts`, if you ask with `"parts": true` instead: the pixel again with one part
+  of the look left out at a time. `effect` says whether the part `darkens`,
+  `brightens` or does `nothing`, which is any change of 2 percent or less. It is
+  `uncertain` when the change is larger and still too close to `drift`, how far
+  the pixel moves with nothing left out. A part the game does not draw has a
+  `reason`. Every part is drawn until it settles, which can take half a minute.
 
-Every part is drawn until it settles, which can take half a minute. Pass
-`"parts": false` for the rest at once.
-
-## Dev link messages
-
-The dev link is separate from MCP. The tool and the game exchange UTF-8
-JSON lines. The Mac process connects back over loopback. Chrome exchanges
-the same lines through the game server. This protocol is version **1**,
-reported by `status`. Requests have unsigned `id` and string `request`
-fields. Omitted optional fields are shown with `?`. A field path is a
-list of nested field names.
-
-| Request (v1) | Fields after `id` and `request` | Result |
-|---|---|---|
-| `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, `lamps`, with `shown`, `left_out` and `most`, and `rate`, with `governed` and, when it is, `screen_hertz`, `pictures_a_second`, `picture_may_take_ms`, `order`, `gave_way`, `all_given`, `limited_by` and `why`. A game that goes on from a take adds [`turn`](#play-two-versions-side-by-side) |
-| `picture` | `step?`, `show?`, `fresh?`, `starts?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64), and `physics` if it is shown |
-| `show` | `show` | An empty reply, and every picture from then on has those layers over it. `status` lists under `shows` what the game has |
-| `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
-| `pixel` | `x`, `y`, `parts?` | [Why the pixel looks as it does](#ask-why-a-pixel-looks-as-it-does). A long answer sends `progress` messages first. |
-| `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
-| `reload_shader` | `shaders` | Replace WGSL sources by asset name on the kept device. A refusal keeps the prior pipeline. |
-| `reload_engine_shaders` | — | On a Mac, reload the engine's own saved shader files. The reply gives `files` and `outcome`, or null when none changed. An error gives `place`: `file`, `line` and `column`. |
-| `reload_effects` | `effects` | Replace particle effect specs by asset name on the kept device, taking effect in the next picture. |
-| `trace_inspect` | `tick`, `input?`, `viewport` | Replay retained input on an independent world with the loaded game code. Available when status reports `recording.inspect`. |
-| `trace_range` | `tick`, `ticks` | Return the initial controls, changes and verified digests for 1 to 120 consecutive retained ticks when `recording.inspect` is true. |
-| `trace_recording` | `tick`, `offset`, `from?` | A UTF-8 recording fragment and `complete`. Start at byte zero, then advance by the fragment's byte length. With `from`, the recording also holds the world at that tick, which can be a reload's own tick. |
-| `trace_prepare` | `tick`, `input?`, `viewport`, `digests?` | On the private replay, reconstruct the submitted interface and stop one commit before the requested tick. A recording with no commit shows its root. With `digests`, return the digest computed at each tick reached. |
-| `trace_commit` | — | On the prepared replay, observe one commit and return the input, rule and screen report. |
-| `catalog` | — | `scene`, `scenes`, `prefabs`, `unassigned`, `components`, `resources`, `actions`, `settings`, as [the tool](#find-your-way-around) returns them |
-| `world` | — | `digest`, `resources` by name, and `entities` by ID, each with its `prefab` and `components`. After 512 entities `unread` counts the rest. `experiment` compares two of them. |
-| `census` | — | `prefabs` (counts), `unassigned` |
-| `entities` | `group`, `has?`, `components?`, `limit` | List of rows with `entity`, `has` and `components` |
-| `entity` | `entity`, `components?`, `field?` | Entity row with its `has`, or a requested field |
-| `resource` | `name`, `field?` | Resource fields, or a requested field |
-| `minds` | `entity?` | `minds`, each with `entity`, `name` and, as far as it has them, `order`, `going`, `knows`, `looks` and `before`, and `of`, how many there are |
-| `figure` | `entity?`, `worst?` | `figures`, each with `entity`, `name` and `picture`: `clip`, `act`, `speed`, `facing`, `in_air` and `feet`, or null while it is not drawn; `of`, how many there are; and with `worst` as many steps, the worst first, each with `foot`, `clip`, `act`, the ticks it was down `from` and `to`, and its `slide` and `gap` in metres with their `tick` |
-| `watch_minds` | — | Acknowledgement. The game draws what everybody has in mind over its picture until this is stopped |
-| `watch_entity` | `entity`, `components?`, `field?` | Acknowledgement, then entity events |
-| `watch_profile` | — | Acknowledgement, then profile and frame events |
-| `stop` | `subscription` | Acknowledgement of the retired watch |
-| `set_component` | `entity`, `name`, `field`, `value` | Acknowledgement at the admitting tick |
-| `set_resource` | `name`, `field`, `value` | Acknowledgement at the admitting tick |
-| `spawn` | `prefab` | Acknowledgement at the admitting tick |
-| `despawn` | `entity` | Acknowledgement at the admitting tick |
-| `settings` | — | Control declarations and values with `owner` on each control |
-| `set_setting` | `key`, `value` | Acknowledgement at the admitting tick for shared values, immediate for local values |
-| `input` | `seat`, `map`, `field`, `edit`, `ticks?` | Acknowledgement that the input was queued |
-| `screen` | `click?`, `choose?`, `key?`, `pad?`, `with_pad?`, `left_stick?`, `right_stick?`, `triggers?`, `pointer?`, `ticks?` | What the screen says after the act, with what each press did |
-| `pause` | — | Acknowledgement of pause |
-| `resume` | — | Acknowledgement that resume was queued |
-| `step` | `ticks` | Acknowledgement after stepping |
-| `mark` | — | A paused solo cursor, digest and maximum rewind distance in ticks |
-| `rewind` | `mark?` | Digest and distance rewound to the most recent mark |
-| `network` | — | Current link conditions and live RTT, loss, ticks-ahead and corrections |
-| `set_network` | `delay_ms?`, `jitter_ms?`, `loss_ppm?`, `seat?` | Updated link conditions and live metrics |
-| `take_reload_handoff` | — | Serialized solo world image and scene-entry handoff, with the committed pause state, digest and seed |
-| `code_reload` | `library`, `pass` | Validate a checked native game candidate before handing over the world. |
-
-`group` uses `by` of `prefab` or `component` with `name`, or
-`unassigned` without `name`. Input `edit` uses `kind` of `hold`,
-`release`, `press` or `steer`. Steering takes a numeric `x` and optional
-`y`. A steering value for a heading is in turns, and
-an aim takes its yaw as `x` and its pitch as `y`, both in turns. A timed hold or steer
-lasts 1 to 120 eligible game ticks. A press takes one tick, and a release
-has no duration. A paused edit does not consume any of those ticks.
-
-While the game is paused, a hold, press or steer without `ticks` is refused with
-an error that names `ticks`, and nothing of it is kept. A heading's steer is the
-exception: it turns the player at the next tick either way. An action whose map
-belongs to a context that is not open, such as play under a menu, is ignored as
-a key would be. Release a hold or steer that was ignored before you send it
-again.
-
-A success reply has `id`, committed `tick` and `result`, with `null`
-for an acknowledgement. A refusal has `id`, `tick`, `error` and
-`error_code`. A request the game cannot read is refused under its own `id` with
-the code `invalid-request`. Only a line with no `id` gets an unaddressed `error`. Subscription messages reuse the watch ID and add `event`:
-
-| Event (v1) | Fields beyond the reply envelope |
-|---|---|
-| `entity` | A committed entity row or field in `result`, or `null` if gone |
-| `profile` | `result.rules` with `scene`, `phase`, `rule` and `nanos`, and `result.prefabs` with counts |
-| `frame` | `result.frame` with `tick`, `submission` and profiled pass `rows` |
-| `open_tools` | No reply envelope. The game's tools key asks the tool to open its local page. |
+[Play the same game alone or together](multiplayer.md)
 
 # Play the same game alone or together
 
@@ -13256,8 +13391,11 @@ While the page fetches the game it shows the game's name, from `Game::new`, and 
 and accent colours of its [theme](interface.md). When it cannot go on it says why in the same place: the
 browser has no WebGPU, the address is not HTTPS, or a file of the folder is missing.
 
-Serve the folder compressed. The program, `game_bg.wasm`, is several megabytes, six for a 2D game and ten for
-a 3D one, and gzip or brotli make it less than half of that. Many hosts do so by themselves, and the
+Chrome on a Mac is the browser that Thrum's pages are checked in. Edge and Chrome on other computers share its engine and
+should play them. Nobody has tried Safari or Firefox, and a phone's browser neither, so try yours before you promise it.
+
+Serve the folder compressed. The program, `game_bg.wasm`, is large: a 3D game's was 12.6 MB in
+December 2026, and 4.5 MB as gzip sends it. Many hosts do so by themselves, and the
 export's last line says what to ask of one that does not and how to see whether it works.
 
 ## The Xcode project
@@ -13704,6 +13842,8 @@ space, taught in [Levels and character moves in 2D](levels.md).
 # How do I
 
 Short answers by task. Each names what to use and the chapter that teaches it.
+[What is not built](not-built.md) lists what is not there, with what there is instead.
+`thrum describe capabilities` answers from both, in your own words.
 
 ## Start and run
 
@@ -13712,7 +13852,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Read this book offline for my SDK version | `thrum docs`, `thrum docs rules --full`, `thrum docs --full` | [Install Thrum](install.md) |
 | Look up a type, an error code or a command | `thrum docs Query`, `thrum docs T0305`, `thrum docs trace` | [Install Thrum](install.md) |
 | Find where the book explains something | `thrum docs --search save slots` | [Install Thrum](install.md) |
-| See whether Thrum can do something at all | `thrum describe capabilities` | [Look into a running game with an agent](agent.md) |
+| See whether Thrum can do something at all | `thrum describe capabilities split screen`, in any words | [What is not built](not-built.md) |
 | Read a command's flags, or its result in a script | `thrum check --help`, `thrum check --message-format json` | [When something goes wrong](errors.md) |
 | Start a game | `thrum new arena --template 2d`, then `thrum check` and `thrum run` | [Make a game from a template](new.md) |
 | Start from a platformer, a crowd or a match | `--template platformer`, `--template top-down` or `--template multiplayer` | [Make a game from a template](new.md) |
@@ -13727,7 +13867,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | I want to | Do this | Chapter |
 |---|---|---|
 | Draw a sprite | Put a sheet under `assets/`, run the game to cook it, spawn a `Sprite` | [Add your first sprite](sprites.md) |
-| Change the world every tick | Write a rule in `src/rules.rs` and add it to the scene | [Write your first rule](rules.md) |
+| Change the world every tick | `scene.rules(..)`, with the function in `src/rules.rs` | [Write your first rule](rules.md) |
 | Keep game-wide state | A `Resource`, read with `Res` and changed with `ResMut` | [Write your first rule](rules.md) |
 | Run rules only in one part of a round | Declare phases with the `Phase` derive | [Write your first rule](rules.md) |
 | Roll dice the same way on every machine | Take `Random` in a named rule | [Write your first rule](rules.md) |
@@ -13740,7 +13880,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Attach a thing to another | `Attach` and `Detach`; read the hierarchy with `Family` | [Make things from prefabs](prefabs.md) |
 | Build a level from a text map | A `Tilemap` in a content record | [Levels and character moves in 2D](levels.md) |
 | Move a character without passing through walls | `Move2d` and its `Moved2d` result | [Levels and character moves in 2D](levels.md) |
-| Make a small whole 3D game | A level, a walk, a camera, a Sun and a test | [Put a 3D game together](first3d.md) |
+| Make a small whole 3D game | `thrum new dale --template 3d`, or piece by piece: a level, a walk, a camera, a Sun and a test | [Put a 3D game together](first3d.md) |
 | Draw ground, walls and steps that are solid too | `LevelMut3d::add` with a `Model` | [Levels and character moves in 3D](levels3d.md) |
 | Make hills with grass, rock and snow | `Terrain::shaped` and `Soil` in `scene.ground` | [Hills with soils](worlds.md) |
 | Make a meadow: taller or shorter grass, dry grass, flowers, or none | `.grass(0.9)`, `.dry`, `.thick` and `.flowers` on a `Soil` | [Let grass stand on it](worlds.md#let-grass-stand-on-it) |
@@ -13750,10 +13890,10 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Walk the way the player looks | `Aim::walk` with the stick | [Make a 3D scene](scenes3d.md) |
 | Walk, jump and climb stairs in 3D | `Move3d` and its `Moved3d` result | [Levels and character moves in 3D](levels3d.md) |
 | Send a guard or a crowd somewhere, round walls and one another | `Walker3d` and `walkers3d::step` | [Characters with a mind of their own](minds.md) |
-| Have a guard walk a round, see, hear, chase and search | `Senses3d`, `walk_round` and `search` | [A guard who looks and listens](minds.md#a-guard-who-looks-and-listens) |
+| Have a guard walk a round, see, hear, chase and search | `Walker3d::walk_round`, `Senses3d::sees` and `Walker3d::search` | [A guard who looks and listens](minds.md#a-guard-who-looks-and-listens) |
 | Make a noise that guards hear | `Noises3d::make`, and `tell` for a cry that says where somebody is | [A guard who looks and listens](minds.md#a-guard-who-looks-and-listens) |
 | Find out why a character does what it does | F1's Minds, or `thrum mcp`'s `minds` | [See what they think](minds.md#see-what-they-think-and-test-it) |
-| Ask where one can walk, and how far it is | `Walkable3d` | [Characters with a mind of their own](minds.md) |
+| Ask where one can walk, and how far it is | `Walkable3d::way` | [Characters with a mind of their own](minds.md) |
 | Find what is near a point or hit by a shot | `Near`, `Found` and `Swept` | [Levels and character moves in 2D](levels.md) |
 | Use numbers that agree on every machine | `Num`, `Vec2` and `Angle` | [Numbers, time and space](numbers.md) |
 | Wait a number of seconds in a rule | `Timer`, `Cooldown` and `Seconds` | [Numbers, time and space](numbers.md) |
@@ -13764,7 +13904,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 |---|---|---|
 | Make things fall, roll and bump | `Body3d` or `Body2d` beside a collider, and the step among the scene's rules | [Rigid bodies](bodies.md#give-a-prefab-a-body) |
 | Set gravity, or turn it off for one thing | `scene.physics3d(Physics3d::gravity(..))`, `.gravity_scale(0)` | [Rigid bodies](bodies.md#put-the-step-in-a-scene) |
-| Push, kick or spin a thing | `push`, `impulse`, `push_at` and `set_spin` on its body | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
+| Push, kick or spin a thing | `Body3d::push`, `impulse`, `push_at` and `set_spin` | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
 | Move a platform, a lift or a door | A `kinematic()` body whose `Transform3d` a rule writes | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
 | Make a floor of ice or a kerb of rubber | `TRACK.friction(0.02)`, `TRACK.bounce(0.8)` where a piece takes its layer | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
 | Keep a ball on a moving deck | Nothing: it rides. `.rolls_free()` leaves it behind, `floor_velocity()` reads the deck | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
@@ -13772,6 +13912,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Know that something came into a zone | A `.sensor()` collider on a fixed body, or `space.touching(zone)` | [Rigid bodies](bodies.md#bodies-in-3d) |
 | Make a car and drive it | `Car` beside a `Body3d`, and `car.drive(gas, brake, steer)` | [Drive a car](cars.md) |
 | Follow a car with the camera | `Camera3d::chasing_my_character()` | [Drive a car](cars.md#show-it) |
+| Zoom with the wheel, a trackpad or two fingers | A `Zoom` field in the action map | [Read the player's controls](input.md#zoom-with-a-wheel-a-trackpad-or-two-fingers) |
 | Read how far a trigger is pulled | A `Pull` field in the action map | [Read the player's controls](input.md) |
 | Have somebody fall down dead, or fall and get up again | `Ragdoll` beside the `Figure` | [Have people act](acting.md#fall-and-get-up-again) |
 | Hang a door, a chain or a hook on a line | `Hinge3d`, `Ball3d` or `Tether3d` beside the body | [Doors, chains and cranes](joints.md) |
@@ -13782,8 +13923,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | I want to | Do this | Chapter |
 |---|---|---|
 | Show health or a score | A frame function with `Ui` | [Show a game's interface](interface.md) |
-| Pause with a menu | A local action and a modal | [Show a game's interface](interface.md) |
-| Offer the player a choice of cards | An offer | [Show a game's interface](interface.md) |
+| Pause with a menu | `Pause` and `Ui::modal` | [Show a game's interface](interface.md) |
+| Offer the player a choice of cards | An `Offer` in a rule, and `Ui::card` on the screen | [Show a game's interface](interface.md) |
 | Show a burst or a flash where something happened | `Draw2d` and `EffectAsset` | [Add effects](effects.md) |
 | See a model as the game will show it, and what is wrong with it | `thrum view fox.glb` | [Look at a model](view.md) |
 | Show a person who walks, runs and jumps | A `Figure` beside a rigged `Model` | [Make a person walk](figures.md) |
@@ -13791,7 +13932,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Put lamps in a 3D scene | `Light3d` on an entity, and `Shown<Light3d>` for a flicker | [Light a 3D scene](light3d.md) |
 | Set the time of day or the haze in 3D | `scene.sky` with `Sky::dusk()`, `Sky::night()` or `.haze(0.4)` | [Light a 3D scene](light3d.md) |
 | Hang a course or an island in the sky | `Sky::clear().open()`, or `.over_clouds(-40.0)` for a sea of cloud | [Light a 3D scene](light3d.md#what-is-below) |
-| Show smoke, a flash, a tracer or a bullet hole in 3D | `Draw3d` and an `Effect3d` file | [Make a 3D game feel good](feel.md) |
+| Show smoke, a flash, a tracer or a bullet hole in 3D | `Draw3d::burst` with an effect file | [Make a 3D game feel good](feel.md) |
 | Kick the camera for a shot or a landing in 3D | `camera.kick(Kick::up(1.5))` on `Screen<Camera3d>` | [Make a 3D game feel good](feel.md) |
 | Make a person or an animal walk | A `Figure` beside its `Model` | [Make a person walk](figures.md) |
 | Have a person wave, reload, roll or crouch | `figure.play`, `figure.perform` and `figure.stance` | [Have people act](acting.md#wave-crouch-and-roll) |
@@ -13799,15 +13940,17 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Turn a head to who passes, or aim | `figure.look_at`, `figure.aim_at` | [Have people act](acting.md#look-at-who-passes-and-aim) |
 | Show that somebody was hit | `shown.of(who).flinch(push)` | [Have people act](acting.md#take-a-blow) |
 | Sound a footstep and leave a print, by what is under it | `Footsteps` in a frame function | [Have people act](acting.md#hear-every-step) |
-| Give somebody a cloak that swings | A mesh called Cloak in the model's file | [Give somebody a cloak](cloth.md) |
+| Give somebody a cloak that swings | A mesh called Cloak in the model's file, which becomes a `ClothPart` | [Give somebody a cloak](cloth.md) |
 | Stop the world for a moment when a blow lands | `HitStop` in the rule | [Make a 3D game feel good](feel.md) |
 | Darken, grain, bend or dazzle the picture | `scene.lens(..)` and `Screen<Lens>` | [Make a 3D game feel good](feel.md) |
 | Show a gun or a torch in first person | `Shown<Model>` and `hold_at` | [Make a 3D game feel good](feel.md) |
 | Move a number of the screen smoothly | A `Spring` in a `Screen` value | [Make a 3D game feel good](feel.md) |
+| Have clouds, wind and a storm that rules set | `scene.weather(Weather::fair())` and `weather.turn_to(..)` | [Weather, lakes and rivers](outdoors.md) |
+| Have shaded corners, bounced light, reflections and a gentle glow in 3D | Nothing: `Look::standard()` is what every 3D game has | [Light a 3D scene](light3d.md#the-look) |
 | Turn part of a 3D game's look off or up | `Game::look` with a `Look` | [Light a 3D scene](light3d.md) |
 | Play a sound when something happens | `PlaySound` from a frame function | [Give a game sound](sound.md) |
 | Give a cave or a valley its echo | `scene.acoustics(Acoustics::cave())` | [Give a game sound](sound.md) |
-| Make the music follow play | Music layers | [Give a game sound](sound.md) |
+| Make the music follow play | `scene.music(..)` and `Music::layer_volume` | [Give a game sound](sound.md) |
 
 ## Keep, test and inspect
 
@@ -13821,8 +13964,9 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Let an agent see and drive the game | `thrum mcp` | [Look into a running game with an agent](agent.md) |
 | Let an agent press keys, buttons and a pad, and read the screen | `screen` in `thrum mcp` | [Look into a running game with an agent](agent.md#play-as-a-player-does) |
 | Find the names a running game uses | `catalog` in `thrum mcp` | [Look into a running game with an agent](agent.md) |
-| Find out why a rule did nothing | `thrum trace --live --tick 42`, and read what its queries matched | [Look into a running game with an agent](agent.md) |
-| Find out why a key press did nothing | `thrum trace --live --tick 42 --input key:Space` | [Look into a running game with an agent](agent.md) |
+| Ask what a thing in the picture is, and which line made it | `pixel` in `thrum mcp`, or **Point in the game** in `thrum tools` | [Find out why it did that](why.md#ask-what-a-pixel-is) |
+| Find out why a rule did nothing | `thrum trace --live --tick 42`, and read what its queries matched | [Find out why it did that](why.md#trace-a-key-press-or-touch) |
+| Find out why a key press did nothing | `thrum trace --live --tick 42 --input key:Space` | [Find out why it did that](why.md#trace-a-key-press-or-touch) |
 
 ## Play together and ship
 
@@ -13831,48 +13975,333 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Let several players play one match | `Multiplayer::players(1..=4)` on the game | [Play the same game alone or together](multiplayer.md) |
 | Let a second person join with another pad | `.local_players(LocalPlayers::up_to(2))` | [Play together at one screen](together.md) |
 | Host a match on my Mac | `thrum run --host`, then join with `thrum run --join <ticket>` | [Play the same game alone or together](multiplayer.md) |
-| Invite a friend with a code | A match service and its invite codes | [Invite friends to a match](invites.md) |
+| Invite a friend with a code | `Multiplayer::service` names a match service, and `Session::invite` has the code | [Invite friends to a match](invites.md) |
 | Run a match host with no window | `thrum serve --port 47000` | [Ship a game and host its matches](ship.md) |
 | Make an app or a web folder | `thrum export --mac`, `thrum export --web` or `thrum export --ios` | [Ship a game and host its matches](ship.md) |
-| Understand a refusal | Find its code | [When something goes wrong](errors.md) |
+| Understand a refusal | `thrum docs T0305`, with its code | [When something goes wrong](errors.md) |
 
 ## Words from other engines
 
-Searching for one, as in `thrum docs --search raycast`, shows its section first.
+The names that other engines and plain speech have for things. Searching for one, as in `thrum docs --search raycast`,
+shows its section first.
 
 | Elsewhere | In Thrum | Chapter |
 |---|---|---|
-| restitution, bounciness, elasticity | `.bounce(b)` on a body or a layer | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
-| physics material, physic material, surface friction | `LAYER.friction(f).bounce(b)` | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
-| moving platform, animatable body | `Body3d::kinematic()` | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
+| restitution, bounciness, elasticity, bounce, bouncy ball | `.bounce(b)` on a body or a layer | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
+| physics material, physic material, surface friction, friction, slippery floor, ice | `LAYER.friction(f).bounce(b)` | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
+| moving platform, elevator, lift, animatable body | `Body3d::kinematic()` | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
 | skybox, height fog, void | `Sky::open`, `Sky::over_clouds` | [Light a 3D scene](light3d.md#what-is-below) |
-| rigidbody, rigid body, physics body, static body | `Body3d`, `Body2d` | [Rigid bodies](bodies.md#give-a-prefab-a-body) |
-| torque, add force, apply force, angular velocity | `push_at`, `push`, `set_spin` | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
-| collision, collision event, on collision enter, manifold | `Contact3d`, `Contact2d` | [Rigid bodies](bodies.md#read-a-contact) |
-| trigger, trigger zone, overlap event, area3d | `.sensor()` | [Rigid bodies](bodies.md#bodies-in-3d) |
-| raycast, ray cast, linecast, spherecast, shapecast, hitscan | `space.ray`, `space.sweep_sphere` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
-| character controller, character body, move and slide, kinematic character | `move_shape` | [Levels and character moves in 3D](levels3d.md#move-a-character) |
-| hinge, joint, constraint, ball joint, slider joint, slider, fixed joint, distance joint | `Hinge3d`, `Ball3d`, `Slide3d`, `Weld3d`, `Tether3d` | [Doors, chains and cranes](joints.md) |
-| ragdoll | Not built | [Doors, chains and cranes](joints.md#what-is-not-built) |
-| vehicle, wheel collider, suspension, throttle, drift | `Car`, `Pull` | [Drive a car](cars.md) |
-| game object, gameobject, node, actor, instantiate | An entity from a `Prefab`, spawned with `Spawn` | [Make things from prefabs](prefabs.md#declare-a-prefab-and-spawn-it) |
-| parent, child, scene graph | `Attach`, `Family` | [Make things from prefabs](prefabs.md#attach-and-detach-things) |
-| system, script, monobehaviour, fixed update | A rule | [Write your first rule](rules.md) |
-| global, singleton, autoload | A `Resource` | [Write your first rule](rules.md#keep-state-in-components-and-resources) |
-| signal, message bus | An `Event` | [Write your first rule](rules.md#tell-later-rules-what-happened) |
-| state machine, game state | Phases | [Write your first rule](rules.md#split-a-scene-into-phases) |
-| delta time, deltatime, frame time | `tick.dt()` | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
-| quaternion, euler, rotation | `Angle`, `Turn` | [Numbers, time and space](numbers.md#turn-with-angle) |
-| gamepad, controller, joystick | `Pad` | [Read the player's controls](input.md#support-game-pads) |
-| couch co-op, local multiplayer, drop-in, second controller | `LocalPlayers`, `LocalSeats` | [Play together at one screen](together.md) |
-| hud, canvas, widget, menu | `Ui` | [Show a game's interface](interface.md) |
-| pause menu, settings menu, options screen, preferences, key bindings screen, accessibility | `PauseMenu`, `Options` | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
-| checkbox, switch, dropdown, combo box, spinner, volume slider | `ui.toggle`, `ui.choice`, `ui.slider` | [Show a game's interface](interface.md#offer-the-games-own-options) |
-| scroll view, scroll rect, list view | A menu too tall for the picture scrolls by itself | [Show a game's interface](interface.md#say-what-is-there-and-where) |
-| directional light, skybox, ambient | `Sky`, whose Sun lights the scene | [Light a 3D scene](light3d.md#the-sky) |
-| point light, spot light, spotlight | `Light3d` | [Light a 3D scene](light3d.md#lamps) |
-| mesh, material, primitive | `Model` | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
+| rigidbody, rigid body, physics body, static body, physics, physics engine, physics simulation, 2D physics, 3D physics, dynamic body, falling object, PhysX, Box2D, Rapier, Jolt, mass, weight, density, sleeping body, body | `Body3d`, `Body2d` | [Rigid bodies](bodies.md#give-a-prefab-a-body) |
+| torque, add force, apply force, angular velocity, force, impulse, push, knockback, throw an object, explosion force | `Body3d::push_at`, `push`, `set_spin` | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
+| collision, collision event, on collision enter, manifold, collide, hit detection, contact point | `Contact3d`, `Contact2d` | [Rigid bodies](bodies.md#read-a-contact) |
+| collider, box collider, sphere collider, capsule collider, compound collider, hitbox, hurtbox, collision shape, polygon collider, CollisionShape3D | `Collider3d`, `Collider2d` | [Rigid bodies](bodies.md#give-a-prefab-a-body) |
+| gravity, zero gravity, gravity in another direction | `Physics3d::set_gravity`, and `.gravity_scale(share)` for one body | [Rigid bodies](bodies.md) |
+| trigger, sensor, trigger zone, overlap event, area3d, touch zone, pickup, collectible, coin, power up | `.sensor()` | [Rigid bodies](bodies.md#bodies-in-3d) |
+| raycast, ray cast, linecast, spherecast, shapecast, hitscan, line trace, ray query, shape cast | `space.ray`, `space.sweep_sphere` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
+| character controller, character body, move and slide, kinematic character, wall slide, stairs, slopes | `Move3d`, `Space3d::move_shape` | [Levels and character moves in 3D](levels3d.md#move-a-character) |
+| jump, jumping, player movement, movement, move the player, walk, walking, sprint | `Move2d` in 2D and `Move3d` in 3D, from a rule that reads the stick | [Levels and character moves in 3D](levels3d.md#move-a-character) |
+| overlap sphere, overlap circle, nearest enemy, find the nearest, proximity, distance check, interact, interact with an object, press E to use | `space.nearest`, `space.within` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
+| continuous collision detection, CCD, tunnelling, tunneling, fast moving object | `Body3d`: a fast one is swept along its way by itself. In 2D nothing stops two small ones | [Rigid bodies](bodies.md#fast-bodies-in-3d) |
+| hinge, joint, constraint, ball joint, slider joint, fixed joint, distance joint, spring joint, motor, door, swinging door, open a door, chain, crane, drawbridge | `Hinge3d`, `Ball3d`, `Slide3d`, `Weld3d`, `Tether3d` | [Doors, chains and cranes](joints.md) |
+| car, vehicle, drivable car, VehicleBody3D, wheel collider, suspension, throttle, drift, drive, driving, driving game, racing game, racing, race car, kart, truck, traffic, handbrake | `Car`, `Pull` | [Drive a car](cars.md) |
+| tag, tags, find by tag, group of entities, filter entities | `Query` with `With<T>` | [Write your first rule](rules.md#read-entities-with-queries) |
+| game object, gameobject, node, actor, instantiate, spawn, spawning, spawner, spawn point, enemy wave, wave spawner, wave of enemies, create an object, clone | An entity from a `Prefab`, spawned with `Spawn` | [Make things from prefabs](prefabs.md#declare-a-prefab-and-spawn-it) |
+| despawn, destroy, delete an object, remove an entity, queue_free | `Entities::despawn` | [Make things from prefabs](prefabs.md#despawn-things) |
+| many enemies, thousands of enemies, swarm, how many entities, entity limit | `Game::max_entities` | [Characters with a mind of their own](minds.md#what-it-costs) |
+| multithreading, job system, parallel query, threads, Burst, multi core, parallel rules, parallel systems | `Query::par_each` inside a rule. The rules of a scene run one after another | [Write your first rule](rules.md#read-entities-with-queries) |
+| parent, child, scene graph, hierarchy, attach an object, carry an object | `Attach`, `Family` | [Make things from prefabs](prefabs.md#attach-and-detach-things) |
+| system, script, MonoBehaviour, behaviour script, fixed update, update loop, game loop, fixed timestep, gameplay code, system order, run condition, run a rule only sometimes | A rule: `scene.rules(..)` | [Write your first rule](rules.md) |
+| global, singleton, autoload, score, lives, global variable, game manager, GameInstance | A `Resource` | [Write your first rule](rules.md#keep-state-in-components-and-resources) |
+| signal, message bus, event, delegate, callback, observer, message | An `Event` | [Write your first rule](rules.md#tell-later-rules-what-happened) |
+| scene, scenes, change scene, load a scene, switch scenes, load a level, next level, level select, restart the level, SceneManager | `Scenes::go_to`, `Scenes::restart` | [Write your first rule](rules.md#describe-a-game-and-its-scenes) |
+| damage, health, hit points, death, dying, respawn | A `Component` of your own that a rule changes, and `Entities::respawn` | [Write your first rule](rules.md#keep-state-in-components-and-resources) |
+| state machine, game state, round, phase, level flow | `#[derive(Phase)]` | [Write your first rule](rules.md#split-a-scene-into-phases) |
+| delta time, deltatime, frame time, time step, elapsed time, timestep | `tick.dt()` | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
+| vector, Vector2, Vector3, math, maths, trigonometry, sine, fixed point, determinism, deterministic, lockstep, f32, decimal number, floating point | `Num`, `Vec2`, `Vec3` | [Numbers, time and space](numbers.md#count-with-num) |
+| quaternion, euler, rotation, rotate, turn an object, look at, facing | `Angle`, `Rot3` | [Numbers, time and space](numbers.md#turn-with-angle) |
+| mouse wheel, scroll wheel, mouse scroll delta, pinch, magnify gesture | `Zoom`, `Mouse::wheel()`, `Mouse::WHEEL_UP` | [Read the player's controls](input.md#zoom-with-a-wheel-a-trackpad-or-two-fingers) |
+| input, keyboard, keyboard input, key press, key binding, mouse, mouse input, mouse button, input action, input map, InputMap, Enhanced Input, WASD, arrow keys, Shift, shift key, modifier key, function key, arrow key movement, controls | `#[derive(Actions)]`, with `#[bind(Keys::WASD)]` on a field | [Read the player's controls](input.md#bind-keys-to-an-action) |
+| gamepad, controller, joystick, game pad, Xbox controller, PlayStation controller, DualSense, analog stick, analogue stick, dpad | `Pad` | [Read the player's controls](input.md#support-game-pads) |
+| reconnect, disconnect, rejoin, dropped player | `Away`, `PlayerAway`, `PlayerBack` | [Play the same game alone or together](multiplayer.md) |
+| peer to peer, P2P, listen server | `thrum run --host`: one player's machine is the host | [Play the same game alone or together](multiplayer.md) |
+| local player, my character, own player, own character, which player am I | `Me::character`, `Me::player` | [Make a 3D game feel good](feel.md#kick-the-camera) |
+| couch co-op, local multiplayer, drop-in, second controller, same screen, shared screen, two players on one keyboard, hot seat | `LocalPlayers`, `LocalSeats` | [Play together at one screen](together.md) |
+| UI scale, text size, bigger text | `Theme::scale`, and the player's own `Accessibility` | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
+| button, buttons, UI button, menu button, clickable button, menu navigation with a pad, focus | `Ui::button` | [Show a game's interface](interface.md#make-a-menu-of-your-own) |
+| title screen, main menu, start screen, start menu, game over, game over screen, result screen, victory screen | `Ui::page` in a scene of its own | [Show a game's interface](interface.md#make-a-title-page-and-result-page) |
+| button prompt, button glyph, controls hint, input prompt | `Ui::prompt` | [Show a game's interface](interface.md#show-which-button-does-what) |
+| notification, toast, announcement, message on screen | `Ui::banner` | [Show a game's interface](interface.md) |
+| subtitles, closed captions, captions | `Ui::text` on a `Panel`, with a `#[toggle]` to hide them | [Show a game's interface](interface.md#offer-the-games-own-options) |
+| difficulty, easy mode, difficulty setting | `Game::options` with a `#[choice]` | [Show a game's interface](interface.md#offer-the-games-own-options) |
+| aspect ratio, letterbox, black bars, virtual resolution, pixel perfect, pixel perfect camera | `Camera2d::exactly`, `Camera2d::fit` | [Levels and character moves in 2D](levels.md#keep-the-camera-inside-the-level) |
+| hud, canvas, widget, menu, UI, GUI, user interface, interface, text on screen, on-screen text, text, uGUI, UMG, UI Toolkit, popup, modal, confirmation | `Ui` | [Show a game's interface](interface.md) |
+| full screen, window size, resolution, 4K, windowed mode, resize the window, window resizing, resizable window | `PauseMenu` offers full screen, and a picture has as many pixels as its window | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
+| pause menu, settings menu, options screen, preferences, key bindings screen, accessibility, pause, pause the game, pause button, pause screen, options menu, settings, comfort settings | `PauseMenu`, `Options` | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
+| checkbox, switch, dropdown, combo box, spinner, volume slider, slider, toggle, radio button, select box | `ui.toggle`, `ui.choice`, `ui.slider` | [Show a game's interface](interface.md#offer-the-games-own-options) |
+| scroll view, scroll rect, list view | `Ui::page` and `Ui::modal`: one too tall for the picture scrolls by itself | [Show a game's interface](interface.md#say-what-is-there-and-where) |
+| directional light, skybox, ambient, sun, sunlight, sky, sky light, ambient light, sky dome | `Sky`, whose Sun lights the scene | [Light a 3D scene](light3d.md#the-sky) |
+| point light, spot light, spotlight, light, lights, lamp, lighting, torch, flashlight, lantern, candle, flickering light, OmniLight3D, light source, headlight, taillight, street light | `Light3d` | [Light a 3D scene](light3d.md#lamps) |
+| frustum culling, culling, view culling, GPU culling | `Model`: one out of the picture is skipped by itself, on the graphics processor | [Make a 3D scene](scenes3d.md) |
+| instancing, GPU instancing, MultiMesh, batching, draw call batching, static batching, instanced mesh | `Model`: things that show the same one are drawn together by themselves | [Make a 3D scene](scenes3d.md) |
+| physics interpolation, frame interpolation, interpolation between ticks, jitter | `Pose3d`, `Pose2d`: every picture is drawn between two ticks by itself | [Make a 3D scene](scenes3d.md#read-where-a-thing-is-drawn) |
+| mesh, primitive, cube, sphere, shape, box, cylinder, capsule, cone, 3D shape, primitive shape | `Model::cuboid`, `Model::sphere` and the like | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
+| material, emissive, emission, glowing material, metal, color, color of an object, roughness, gold, shiny surface, PBR material, StandardMaterial3D, neon sign | `Material::matte`, `Material::metal`, `Material::glowing` | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
 | playerprefs, persistence, serialize | `#[derive(Save)]` | [Save progress and replays](saves.md#choose-what-a-save-keeps) |
+| particle, particle system, GPUParticles3D, CPUParticles2D, Niagara, VFX, spark, smoke, explosion, fire, emitter, dust, muzzle flash, confetti, embers, visual effect, effects, magic effect, spray | `Draw3d::burst` and `Draw3d::emit`, in 2D `Draw2d::burst` | [Make a 3D game feel good](feel.md#show-a-burst-a-stream-and-a-flash-of-light) |
+| decal, bullet hole, scorch mark, blood splat | `Draw3d::decal` | [Make a 3D game feel good](feel.md#draw-tracers-trails-and-bullet-holes) |
+| shoot, shooting, shooter, gun, weapon, bullet, projectile, missile, ammo | `space.ray` for what hits at once, a `Prefab` with a `Body3d` for what flies, `Draw3d::tracer` to show it | [Make a 3D game feel good](feel.md#draw-tracers-trails-and-bullet-holes) |
+| melee, sword, sword fighting, punch, combat, fighting game | `Model::play` for the swing, `space.within` for whom it reaches, `HitStop` for the blow | [Make a 3D game feel good](feel.md#stop-for-a-blow) |
+| trail renderer, tracer, line renderer, beam, laser, skid mark, tyre track | `Draw3d::trail`, `Draw3d::tracer`, `Draw3d::line` | [Make a 3D game feel good](feel.md#draw-tracers-trails-and-bullet-holes) |
+| ambient occlusion, SSAO, HBAO, contact shade, contact shadow | `Contact`, on in every 3D game | [Light a 3D scene](light3d.md#the-look) |
+| global illumination, GI, Lumen, SDFGI, indirect light, bounced light, radiosity | `Look::bounce`, on in every 3D game | [Light a 3D scene](light3d.md#light-that-bounces) |
+| reflection, screen space reflection, SSR, reflection probe, reflective floor, shiny floor | `Look::reflections`, on in every 3D game | [Light a 3D scene](light3d.md#the-look) |
+| bloom, glow | `Look::bloom`, and `Sprite::glow` in 2D | [Light a 3D scene](light3d.md#the-look) |
+| ray tracing, hardware ray tracing, RTX | `Look::standard()` traces bounced light by itself on a Mac that can | [Light a 3D scene](light3d.md#light-that-bounces) |
+| anti aliasing, antialiasing, TAA, MSAA, FXAA, MetalFX, DLSS, FSR, upscaling, dynamic resolution, resolution scale, render scale, supersampling, graphics settings, quality settings, graphics quality, low end device | `Edges`, and `Look::gives_way` for what gives way when a device is slow | [Light a 3D scene](light3d.md#when-a-device-cannot-keep-up) |
+| tone mapping, auto exposure, eye adaptation, HDR, exposure, brightness | `Look::exposure` | [Light a 3D scene](light3d.md#the-eye) |
+| shadow, shadow map, cascaded shadow, shadow casting light, soft shadow, real time shadow, dynamic shadow, cast shadows | The Sun's and the Moon's by themselves, and `Look::lamp_shadows` for lamps | [Light a 3D scene](light3d.md#lamps) |
+| day night cycle, time of day, sunrise, sunset, dusk, night sky, moon, star, night, night time, sun position | `Sky::sun`, `Sky::dusk()` and `Sky::night()`, changed through `Screen<Sky>` | [Light a 3D scene](light3d.md#the-time-of-day) |
+| fog, haze, mist, atmosphere, aerial perspective, foggy | `Sky::haze` | [Light a 3D scene](light3d.md#the-sky) |
+| volumetric cloud, cloud, weather system, wind zone, weather, dynamic weather, wind, windy, storm, breeze, overcast | `Weather` | [Weather, lakes and rivers](outdoors.md#choose-the-weather) |
+| water, lake, river, swimming, swim, stream, pond, float in water | `Water::lake`, `Water::river`, and `Level3d::water` for a rule | [Weather, lakes and rivers](outdoors.md#pour-a-lake) |
+| water quality, water shader, caustics, mirror in water | `Look::water` with a `WaterDetail` | [Weather, lakes and rivers](outdoors.md) |
+| terrain, landscape, heightmap, height map, heightfield, hill, mountain, island, valley, ground, open landscape, import a heightmap | `Terrain::shaped`, `Terrain::from_heights` | [Hills with soils](worlds.md) |
+| terrain layer, splat map, terrain texture, terrain painting, snow on a mountain, snow on the ground, snowy mountain, snowy ground, sand, mud, gravel, ground texture | `Soil`, by slope, height or a painted map | [Hills with soils](worlds.md) |
+| grass, meadow, flower, lawn, field of grass, wild flowers | `Soil::grass`, `Soil::flowers` | [Hills with soils](worlds.md#let-grass-stand-on-it) |
+| noise, perlin noise, simplex noise, procedural generation, procedural level, procedural, procedural world, random level, random dungeon, dungeon generator, roguelike, maze | `Noise` for a ground, `Random` in a rule that builds with `LevelMut3d` | [Hills with soils](worlds.md#shape-the-ground) |
+| random number, RNG, random seed, seeded random, dice, random, randomness, chance, probability, shuffle | `Random` | [Write your first rule](rules.md#draw-random-numbers) |
+| PBR, normal map, roughness map, metallic, glTF, GLB, textured model, model texture, texture, model, 3D model, import a model, load a model, model from Blender | `Model::new` with a `ModelAsset`, drawn with the file's own materials | [Show models from files](models.md#what-a-model-may-have) |
+| skeletal animation, skinned mesh, animation clip, animation blending, crossfade, animation, animate, animate a model, 3D animation, character animation, play an animation, attack animation, rig, rigged model, skeleton, AnimationClip | `Model::play` with a `ModelClip` | [Show models from files](models.md#play-a-clip) |
+| ladder, climbing, climb a wall, climbing animation | `Figure`, whose `climbing` your rule sets | [Make a person walk](figures.md#jump-ride-and-climb) |
+| HDR display, extended dynamic range, EDR | `Look::standard()`: highlights go above white on a Mac screen that can, and nowhere else | [Light a 3D scene](light3d.md#the-look) |
+| locomotion, walk cycle, foot placement, foot ik, foot planting, feet on slopes, foot sliding, humanoid, animal, quadruped, horse, walking animation, run animation, idle animation | `Figure` | [Make a person walk](figures.md) |
+| animation layer, avatar mask, upper body animation, upper body mask, emote, montage, wave, reload, crouch, crouching, dodge, dodge roll | `Figure::play`, `Figure::perform`, `Figure::stance` | [Have people act](acting.md#wave-crouch-and-roll) |
+| bone attachment, bone socket, hand socket, socket on a model, attach to a bone, equip, weapon in hand, sword in the hand, hold an item, inverse kinematics, IK, two bone IK, hand IK | `person::RIGHT_HAND`, `Figure::right_arm` | [Have people act](acting.md#hold-a-torch) |
+| head tracking, head look, look at the player with the head, aim at a target with the arms, aim offset, aim constraint | `Figure::look_at`, `Figure::aim_at` | [Have people act](acting.md#look-at-who-passes-and-aim) |
+| hit reaction, flinch | `Shown::flinch` | [Have people act](acting.md#take-a-blow) |
+| foot event, animation event, animation notify, footprint, sound of a step | `Footsteps` | [Have people act](acting.md#hear-every-step) |
+| ragdoll, limp body, death animation, knockout, fall over | `Ragdoll` | [Have people act](acting.md#fall-and-get-up-again) |
+| cloth, cloth simulation, cape, cloak | `ClothPart`, a mesh whose name begins with Cloak | [Give somebody a cloak](cloth.md) |
+| navmesh, navigation mesh, NavigationAgent3D, NavMeshAgent, nav agent, pathfinding, crowd, steering, path finding, follow a path, move to a point, follow the player, chase the player, companion, NavigationServer3D, obstacle avoidance, avoidance, navigation obstacle, crowd avoidance | `Walker3d::walk_to`, `Walkable3d::way` | [Characters with a mind of their own](minds.md) |
+| enemy AI, NPC, AI perception, line of sight, vision cone, stealth, patrol, guard, AI, enemy, enemies, monster, boss, hearing, game AI, intelligent enemies, AI partner | `Senses3d::sees` beside a `Walker3d` | [Characters with a mind of their own](minds.md#a-guard-who-looks-and-listens) |
+| recoil, weapon sway, aim down sights, reload, swap weapons | `HeldModel::sway`, `HeldModel::turn`, `camera.kick(Kick::up(1.5))` | [Make a 3D game feel good](feel.md#raise-it-aim-it-and-swap-it) |
+| first person, first person shooter, FPS controller, view model, held weapon, FPS, first person camera | `Camera3d::eyes_of_my_character()`, `ShownModel::hold_at` | [Make a 3D game feel good](feel.md#hold-something-in-first-person) |
+| third person, orbit camera, follow camera, spring arm, SpringArm3D, Cinemachine, camera, 3D camera, camera follow, camera collision, camera arm, top down camera, camera behind the player | `Camera3d::orbiting_my_character()`, `Camera3d::following_my_character()`. Neither goes into a wall | [Make a 3D scene](scenes3d.md) |
+| camera zoom, zoom, zoom in, field of view, FOV | `Camera2d::zoom`, `Camera3d::fov` | [Make a 3D scene](scenes3d.md#cameras) |
+| 2D camera, camera, camera bounds, camera limits, dead zone, look ahead, camera smoothing, confine the camera | `Camera2d::inside_level`, `Camera2d::dead_zone`, `Camera2d::look_ahead`, `Camera2d::damping` | [Levels and character moves in 2D](levels.md#keep-the-camera-inside-the-level) |
+| screen flash, damage flash, fade to black, screen fade, fade out | `Lens::flash`, and `Lens::exposure` for darker and darker. Both in 3D | [Make a 3D game feel good](feel.md#look-through-a-lens) |
+| screen shake, camera shake, shake | `Camera3d::shake`, `Camera2d::shake` | [Make a 3D game feel good](feel.md#kick-the-camera) |
+| hit stop, hit pause, freeze frame | `HitStop` | [Make a 3D game feel good](feel.md#stop-for-a-blow) |
+| vignette, film grain, chromatic aberration, lens distortion | `Lens` | [Make a 3D game feel good](feel.md#look-through-a-lens) |
+| mouse picking, pick an object, click on an object, screen to world, project ray, click on a thing, select an object with the mouse | `Camera3d::ray` with the `Pointer` | [Read the player's controls](input.md#read-the-pointer) |
+| level, levels, room, level design, map of a level | `Tilemap` in 2D, `LevelMut3d` in 3D | [Levels and character moves in 2D](levels.md) |
+| platformer, platform game, 2D platformer, top down shooter, top down game, twin stick, survivors like, bullet hell | `thrum new arena --template platformer`, `--template top-down` | [Make a game from a template](new.md) |
+| grid movement, grid based, square grid, chess, tile based movement | `Level2d::solid_at`, `Tilemap::glyph_at` | [Levels and character moves in 2D](levels.md#ask-the-level-about-a-place) |
+| tilemap, tile map, TileMapLayer, tileset, tiles, tile, tile level, 2D level | `Tilemap`, `Tileset` | [Levels and character moves in 2D](levels.md) |
+| z index, sorting layer, draw order, sprite order | `Sprite::layer` | [Add your first sprite](sprites.md) |
+| one way platform, jump through platform, one way collision | `Tileset::one_way` | [Levels and character moves in 2D](levels.md#give-each-glyph-a-meaning) |
+| background color, clear color | `Scene::background` | [Write your first rule](rules.md) |
+| how many sprite sheets, sprite sheet limit, eight sprite sheets | `SpriteAsset`: as many as you like, which a scene holds in seven groups of one sampling and one `unit` | [Add your first sprite](sprites.md#how-sheets-share-a-scenes-slots) |
+| sprite animation, sprite sheet, atlas, flipbook, AnimatedSprite2D, SpriteRenderer, animation, sprite, sprites, 2D sprite, 2D animation, draw an image, image, spritesheet, frame animation, pixel art | `Sprite` | [Add your first sprite](sprites.md) |
+| transparent sprite, opacity, alpha, sprite alpha, fade a sprite, tint a sprite, flash a sprite, hit flash, transparency in 2D, transparent picture | `ShownSprite::alpha`, `ShownSprite::tint`, `ShownSprite::flash` | [Add your first sprite](sprites.md#how-alpha-blends) |
+| draw a line, draw a circle, draw a shape, rectangle, circle, vector graphics, draw_line | `Draw2d::line`, `Draw2d::rect`, `Draw2d::circle` | [Add effects](effects.md#draw-rectangles-lines-discs-and-rings) |
+| 2D light, 2D lighting, Light2D, PointLight2D, CanvasModulate | `Light2d`, `Lighting2d` | [Light a scene at night](lights.md) |
+| custom shader, fragment shader, sprite shader, WGSL, 2D shader, shader, shaders | In 2D `Scene::shader`, with numbers from `ShaderInputs` | [Add effects](effects.md#shade-a-scenes-sprites) |
+| rumble, force feedback, controller vibration, haptics, haptic feedback, vibration, vibrate | `Rumble` shakes a game pad | [Read the player's controls](input.md#support-game-pads) |
+| touch control, touch screen, virtual joystick, mobile control, touch, touch input, virtual button, tap, multitouch, mobile input | `#[bind(Touch::stick())]` | [Read the player's controls](input.md#add-touch-controls) |
+| rebinding, rebind, remap, key remapping, input remapping | `Bindings` | [Read the player's controls](input.md#let-the-player-remap-controls) |
+| teleport, warp, move at once | `Transform2d::teleport`, `Transform3d::teleport` | [Numbers, time and space](numbers.md#move-turn-and-size-an-entity-with-transform2d) |
+| mouse look, mouse capture, pointer lock, hide the cursor, lock the mouse, aim at the mouse, aiming, twin stick aiming, mouse grab, capture the mouse | `Aim`, `PointerCapture` | [Read the player's controls](input.md#look-up-down-and-around) |
+| sound, sounds, audio, sound effect, SFX, footstep, voice line, play audio, AudioStreamPlayer | `PlaySound`, `Sound` | [Give a game sound](sound.md) |
+| volume, master volume, mute, music volume | `PauseMenu`, whose Sound page has them | [Give a game sound](sound.md#let-the-player-set-the-volume) |
+| pitch, random pitch, sound variation, voice limit | `PlaySound::pitch_between`, `PlaySound::limit` | [Give a game sound](sound.md#play-a-sound-when-something-happens) |
+| spatial sound, spatial audio, 3D sound, positional audio, AudioSource, AudioStreamPlayer3D, AudioListener, 3D audio, pan sound left and right | `Sound` on a thing, `PlaySound::at` | [Give a game sound](sound.md#hear-a-3d-scene) |
+| audio occlusion, sound occlusion, muffled sound, low pass filter | `Acoustics`: walls muffle by themselves, and `.muffled(0.7)` says it by hand | [Give a game sound](sound.md#hear-a-3d-scene) |
+| reverb, reverb zone, echo | `Acoustics` | [Give a game sound](sound.md#give-a-place-its-echo) |
+| music, streamed music, adaptive music, soundtrack, crossfade music, background music, dynamic music, interactive music, loop music, fade music | `Music` with a `MusicAsset` | [Give a game sound](sound.md#add-sounds-and-music) |
+| netcode, rollback, client prediction, lag compensation, online multiplayer, networking, replication, RPC, NetworkVariable, multiplayer, multiplayer game, online, online play, online game, network, networked game, co-op, PvP, versus, latency, lag, state sync, LAN, LAN game, play over the internet, internet play, how many players, number of players, player count, maximum players | `Multiplayer::players(1..=4)`, and the rules as they are | [Play the same game alone or together](multiplayer.md) |
+| headless, headless mode, no window, run without a window, offscreen rendering | `thrum run --offscreen`, `thrum shot frame.png` | [Run on the Mac, in Chrome and on the simulator](run.md#run-with-no-window) |
+| dedicated server, headless server, match host, server, run a server | `thrum serve`, `thrum export --server` | [Ship a game and host its matches](ship.md#try-a-host-with-no-window) |
+| join code, party code, invite link, link to join, join by a link | `Session::invite` | [Invite friends to a match](invites.md) |
+| save version, migrate a save, old saves, save migration | `#[derive(Save)]`, with `#[save(version = 2)]` | [Save progress and replays](saves.md#change-what-a-save-holds) |
+| save game, save slot, autosave, checkpoint, save, saving, save file, load a save, load game, save progress, saving progress | `Slot`, `Saves::save` | [Save progress and replays](saves.md) |
+| replay file, demo recording | `Recording` | [Save progress and replays](saves.md) |
+| simulate lag, lag simulation, test a match, bad connection | `Link::delayed` in a `TestMatch` | [Play the same game alone or together](multiplayer.md#test-a-match) |
+| MCP, MCP server, AI agent, coding agent, AI assistant, automation, control the game from a script | `thrum mcp` | [Look into a running game with an agent](agent.md) |
+| unit test, headless test, continuous integration, bot, automated playtest, monte carlo, test, testing, automated test, test the game, CI, regression test | `TestGame`, `Playtest` | [Test a game with no window](testing.md) |
+| hot reload, live reload, live coding, play mode | `thrum run` | [Run on the Mac, in Chrome and on the simulator](run.md) |
+| screenshot, promotional picture, gameplay film, trailer | `thrum shot frame.png`, or a folder for a film | [Run on the Mac, in Chrome and on the simulator](run.md) |
+| profiler, performance, frame rate, slow frame, FPS counter, 60 fps, optimization, optimize, frame budget, GPU time, how fast it runs, draw call count, benchmark, memory use, memory usage, memory profiler, show FPS, FPS overlay, FPS display | `thrum tools` | [Tune a running game](tools.md#find-out-what-is-slow) |
+| breakpoint, debugger, step through a frame | `thrum trace --live --tick 42`, `thrum mcp` | [Look into a running game with an agent](agent.md) |
+| tuning variable, cvar, tweakable, SerializeField, export variable | `#[derive(Settings)]` | [Tune a running game](tools.md) |
+| coroutine, wait for seconds, invoke later, timer, countdown, delay, wait, stopwatch, alarm, cooldown, after a delay, timed event | `Timer`, `Cooldown` | [Numbers, time and space](numbers.md) |
+| ScriptableObject, data asset, data table, custom resource, config file, data driven, item database, enemy stats, RON | `#[derive(Content)]`, with one RON file a record. JSON is not read | [Write your first rule](rules.md#read-records-from-content-files) |
+| PackedScene, prefab variant, scene inheritance | `Prefab::variant` | [Make things from prefabs](prefabs.md) |
+| set active, object pool, object pooling, disable an entity, pooling | `Entities::disable` | [Write your first rule](rules.md) |
+| rule parameters, too many parameters, more than eight parameters, bundle of parameters, SystemParam | `#[derive(Params)]` | [Write your first rule](rules.md#bundle-parameters-a-rule-needs) |
+| array, list, list in a component, string, string in a component, collection | `List<Num, 8>`, `Text<16>` | [Numbers, time and space](numbers.md#keep-a-list-in-world-data-with-list) |
+| ECS, entity component system, component, entity, query, archetype, DOTS | `Entity`, `Component` and `Query` | [Write your first rule](rules.md) |
+| turn based, card game, vote, quiz, board game, card, choose an upgrade, level up choice | `Offer`, `Offers` | [Read the player's controls](input.md#deal-each-player-a-hand-of-choices) |
+| smooth damp, easing, interpolation, lerp, interpolate, smooth movement, ease | `Spring`, `Num::lerp` | [Make a 3D game feel good](feel.md) |
+| progress bar, health bar, stamina bar, loading bar | `Ui::bar` | [Show a game's interface](interface.md#show-status-over-play) |
+| custom font, TTF, label, font, fonts, typeface, Chinese text, Japanese text, Korean text, UI theme, theme, dark mode, UI style | `Theme::font`, with a font that has your script's letters, and the rest of `Theme` for colours and panels | [Show a game's interface](interface.md#choose-how-it-all-looks) |
+| web build, browser game, HTML5, WASM, WebAssembly, WebGPU, itch.io, browser, web, web game, web page, play in the browser, web export, HTML, embed in a website, iframe | `thrum export --web` | [Ship a game and host its matches](ship.md#the-web-folder) |
+| iPhone, iPad, iOS, App Store, Xcode, mobile export, mobile, mobile game, phone, phone game, tablet, TestFlight | `thrum export --ios` | [Ship a game and host its matches](ship.md#the-xcode-project) |
+| macOS app, Mac build, export, desktop app, desktop game, standalone build, release build, distribute the game, publish the game, macOS | `thrum export --mac` | [Ship a game and host its matches](ship.md#the-mac-app) |
+| vsync, 120 Hz, ProMotion, frame rate cap, high refresh rate, refresh rate, 144 Hz, 120 fps, 120fps, unlock the frame rate, battery, power saving, low power mode | `PauseMenu`, whose Picture page has them | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
+| add-on, addon, plugin, third party library, crate | `cargo add` | [Pin the SDK in your game](manifest.md#use-cargo-as-you-always-do) |
+| free assets, 3D models to download, texture library, sound library, AI generated art, art, assets, where to get art | `thrum view stump.glb` looks a file over, and the chapter names the places | [Get art and sound](art.md) |
+
+[What is not built](not-built.md)
+
+# What is not built
+
+What makers of games look for and Thrum does not have, under the names it has elsewhere, with what there is
+instead. [How do I](howto.md) lists what is there. Ask about both at once, in any words:
+
+```sh
+thrum describe capabilities split screen
+thrum describe capabilities water you can swim in
+```
+
+The answer is *yes*, with what to use and a line of code, or *no*, with a row of this page. A yes *in part* names the
+words that it leaves. A check holds the names here to those of the SDK, so that what has been built comes off this page.
+
+A game may [add any crate](manifest.md#use-cargo-as-you-always-do) for what the engine leaves out. Call it from a frame
+function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file or clock.
+
+## Worlds and pictures
+
+| Not built | What there is instead | Chapter |
+|---|---|---|
+| split screen, a viewport for each player, SubViewport | Everybody shares one picture that keeps them in view: `Split::shared()`, `Camera3d::keeping_us_in_view()` | [Play together at one screen](together.md) |
+| second window, two windows, multiple windows, second monitor, multiple monitors, transparent window, borderless window, always on top | One window with one picture | [Run on the Mac, in Chrome and on the simulator](run.md) |
+| render texture, render to texture, second camera, picture in picture, minimap, security camera, portal, mirror, two cameras, multiple cameras, several cameras, more cameras, another camera, extra camera, map in the corner, rear view mirror, SubViewport camera | One camera a scene. Smooth floors reflect by themselves. Draw a map with `Ui` or, in 2D, `Draw2d` | [Light a 3D scene](light3d.md#the-look) |
+| virtual reality, VR, OpenXR, headset, augmented reality, AR, ARKit, WebXR | Nothing | [Run on the Mac, in Chrome and on the simulator](run.md) |
+| isometric, isometric view, isometric game, isometric camera, orthographic camera, orthographic projection, orthographic, orthographic view | In 3D a high `Camera3d::pitch` from far off with a narrow `Camera3d::fov` comes near it | [Make a 3D scene](scenes3d.md#cameras) |
+| depth of field, bokeh, motion blur, lens flare, anamorphic, blur, blurred background, focus pull | `Lens` darkens, grains, bends and dazzles the picture | [Make a 3D game feel good](feel.md#look-through-a-lens) |
+| colour grading, color grading, LUT, custom post process, post processing shader, fullscreen shader, custom render pass, render graph, render pipeline, URP, HDRP, sepia, black and white picture, heat haze, distortion shader, pixelate, CRT, scanlines, dithering, night vision, thermal vision, deferred rendering, forward rendering | `Look`, `Sky` and `Lens` set how a 3D picture looks | [Light a 3D scene](light3d.md#the-look) |
+| custom shader in 3D, 3D shader, material graph, shader graph, compute shader, vertex shader, surface shader, dissolve effect, hologram, force field | In 3D a `Material` and a model's own textures. In 2D `scene.shader(..)` shades the sprites with WGSL of your own | [Add effects](effects.md#shade-a-scenes-sprites) |
+| animated texture, video texture, scrolling texture, UV scrolling, UV animation, vertex color, vertex animation, flipbook texture | A model keeps the textures of its file. `Shown<Model>` changes its material from picture to picture, and a sprite plays frames from a sheet | [Show models from files](models.md#what-a-model-may-have) |
+| subsurface scattering, skin shader, clear coat, anisotropy, parallax occlusion, hair, fur, strand hair, hair cards | Colour, normal, roughness, metal, occlusion and what glows | [Show models from files](models.md#what-a-model-may-have) |
+| toon shading, cel shading, outline shader, wireframe, outline, selection outline, outline selected object, highlight an object, silhouette, x-ray vision | Matte materials and `Look::plain()`. `ShownModel::tint` and `ShownModel::flash` single a thing out | [Light a 3D scene](light3d.md#the-look) |
+| glass, transparent material, alpha blended model, refraction, transparency, transparency in 3D, transparent object in 3D, translucent, see through, window pane, semi transparent, ghost, fade a model, opacity in 3D | A model's cut-outs are drawn, and what is half transparent comes out solid or as a hole. In 2D `ShownSprite::alpha` lets the world through a sprite | [Show models from files](models.md#what-a-model-may-have) |
+| light shafts, god rays, volumetric light, volumetric fog, fog volume, local fog | `Sky::haze` is the haze of a whole landscape | [Light a 3D scene](light3d.md#the-sky) |
+| path tracing, ray traced shadow, raytraced shadows, area light, rectangular light, IES profile, IES, light cookie, gobo, light function | Shadow maps for the Sun, the Moon and lamps, all on in `Look::standard()` | [Light a 3D scene](light3d.md#the-look) |
+| HDRI, environment map, skybox texture, skybox image, custom skybox, cubemap | `Sky` is worked out from the Sun, the haze and the weather | [Light a 3D scene](light3d.md#the-sky) |
+| light baking, lightmap, light probe placement, irradiance volume | Nothing to bake: light bounces by itself, also when it moves | [Light a 3D scene](light3d.md#light-that-bounces) |
+| occlusion culling, occluder, occlusion portal, hidden object removal | What is out of the picture is skipped. What stands behind a wall is drawn | [Show models from files](models.md) |
+| automatic LOD, level of detail, mesh simplification, Nanite, virtual geometry, impostors, LOD, LODs, detail levels, imposter, mesh shader | Every model is drawn whole at any distance, and what is out of the picture is skipped. Bring models light enough | [Show models from files](models.md) |
+| multiple scenes, several scenes at once, additive scene, open world, world streaming, level streaming, world partition, floating origin, texture streaming, streaming textures | One scene at a time, up to a terrain of 1,024 cells a side. Models are loaded ahead for the scenes that come next | [Hills with soils](worlds.md) |
+| spline, splines, bezier curve, curve, path 3D, PathFollow3D, road, roads, road tool, road network, spline mesh, rail | `LevelMut3d` lays a road from pieces, `Soil::painted` paints one on the ground, and `Walker3d::walk_round` goes from point to point | [Drive a car](cars.md#build-the-road) |
+| planet, round world, spherical planet, planet gravity, walk on walls | Gravity has one direction for a whole scene, and what stands is upright | [Rigid bodies](bodies.md) |
+| voxel, marching cubes, digging terrain, terrain deformation, caves in terrain, deformable terrain, destructible terrain, deform the terrain, block world, Minecraft, footprints in snow, tracks in the ground | A terrain is one height at each point and stands still. Add and remove level pieces while it runs with `LevelMut3d` | [Levels and character moves in 3D](levels3d.md) |
+| trees that sway, foliage, forest, woods, SpeedTree, vegetation painting, tree, trees, bush, shrub, plants | Grass and flowers on a `Soil`. A tree is a `Model` that stands still | [Hills with soils](worlds.md#let-grass-stand-on-it) |
+| rain, snow, falling rain, rain and snow, rain drops, snowfall, falling snow, lightning, thunder, hail, tornado, blizzard, sandstorm, dust storm | `Weather::storm()` brings clouds, wind and a number for the rain, which nothing draws. Throw drops with `Draw3d::emit` | [Weather, lakes and rivers](outdoors.md#choose-the-weather) |
+| ocean, sea, ocean waves, breaking waves, beach, waterfall, underwater, underwater view, wet ground, puddles, wave, waves, water waves, surf, splash, wet asphalt, wet street | Lakes and rivers with `Water::lake` and `Water::river` | [Weather, lakes and rivers](outdoors.md#pour-a-lake) |
+| changing water level, flood, tide, fluid simulation, liquid, pouring liquid, lava, rising water, moving water level, water level that rises, sinking | A lake's brim stands still. Pour another by loading the level again | [Weather, lakes and rivers](outdoors.md) |
+| sprites in 3D, billboard, 2.5D, 3D text, world space text, name plate, floating damage number, text in the world, text over a head, text above a character, text over a character, text above a head, name over a head, name tag, speech bubble, floating text, label above a character, world space UI, world space canvas, damage numbers, health bar over an enemy, health bar above an enemy, objective marker, waypoint marker, quest marker | Particles always face the eye. Text and bars stand in the interface, at the picture's edges and in its middle | [Show a game's interface](interface.md#say-what-is-there-and-where) |
+| mesh from code, procedural mesh, ArrayMesh, mesh builder, CSG, boolean | Shapes such as `Model::cuboid` and a `Terrain::shaped` ground. Write a mesh of your own to a `.glb` in `assets/` | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
+| y sort, depth sorting by foot, shadow in 2D, 2D shadow, LightOccluder2D, sprite mask, stencil, clipping mask, clipping, overflow | `Sprite::layer` sets who is in front. Lamps in 2D pass through everything | [Light a scene at night](lights.md) |
+| parallax, parallax background, tilemap layers that scroll apart, isometric tiles, hexagonal tiles, autotile, hex grid, hexagon, hexagonal grid, hex map, isometric tilemap, rule tile, backdrop, background layers, background image | One plane of square tiles. A frame function may move sprites against the camera | [Levels and character moves in 2D](levels.md) |
+| Spine, skeletal animation in 2D, bones in 2D, cutout animation | Frames from a sheet, with parts attached to one another | [Add your first sprite](sprites.md) |
+
+## People, physics and play
+
+| Not built | What there is instead | Chapter |
+|---|---|---|
+| active ragdoll, keep balance after a push, stagger | `Ragdoll` falls limp and gets up again. A blow that fells nobody is `Shown::flinch` | [Have people act](acting.md#take-a-blow) |
+| flag, curtain, sail, skirt, cloth on a line | `ClothPart`, for a cloak that a person wears | [Give somebody a cloak](cloth.md) |
+| rope, cable, soft body, jelly, squash physics, spring bones, hair physics | `Tether3d` holds a thing within a length, short links with `Ball3d` make a chain, and a cloak swings | [Doors, chains and cranes](joints.md) |
+| destruction, destructible mesh, fracture, breakable walls, shatter | Joints that break, or a rule that puts pieces in the place of the whole | [Doors, chains and cranes](joints.md) |
+| joint in 2D, HingeJoint2D, hinge 2D, PinJoint2D, spring 2D, rope 2D, vehicle in 2D, car 2D, joints 2D, car in 2D | Joints and cars are 3D. In 2D a rule moves the parts | [Rigid bodies](bodies.md#what-is-not-built) |
+| mesh collider, trimesh, convex hull, convex decomposition, collider from mesh | A file's model is solid as the box around it. Build a closer shape with `Collider3d::compound` | [Rigid bodies](bodies.md#bodies-in-3d) |
+| particle collision, particles that collide | Particles pass through everything. A `Body3d` for each piece that must land | [Make a 3D game feel good](feel.md#show-a-burst-a-stream-and-a-flash-of-light) |
+| collision matrix, collision mask, collision layers between bodies, ignore collision, physics layer, collision layer, collision layers and masks | Every body meets every other. A query, a sensor and a character's move pick their layers | [Rigid bodies](bodies.md#what-is-not-built) |
+| buoyancy, floating body, boat, sailing ship | `level.water(point)` gives a rule the height, depth and current to push a body with | [Weather, lakes and rivers](outdoors.md#wade-swim-and-float) |
+| aircraft, airplane, aeroplane, plane physics, aerodynamics, helicopter, hovercraft, drone, flight model | Push a `Body3d` from a rule | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
+| motorbike, bicycle, tank tracks, train | A `Car` has four wheels | [Drive a car](cars.md) |
+| IK chain, look at bone, eyes that follow, eye tracking, procedural animation, a hand on a wall, both hands on different things | A `Figure` plants its feet, turns its head and back to what it looks or aims at, and keeps its left hand on what the right one holds. The eyes and the fingers follow the clip | [Have people act](acting.md#look-at-who-passes-and-aim) |
+| animation graph, blend tree, animation state machine, additive animation, animator controller | A `Figure` blends standing, walking and running by itself, with one stance, one clip over it and a pose for each arm. A rule says which | [Have people act](acting.md#wave-crouch-and-roll) |
+| root motion, motion matching, retargeting editor, animation retargeting | A `Timer` in a rule, which moves the person. A figure borrows clips from another file with the same bones | [Make a person walk](figures.md#borrow-motion-from-another-file) |
+| facial animation, lip sync, blend shape, morph target, shape key | Joints in the head | [Show models from files](models.md#what-a-model-may-have) |
+| character creator, body builder, avatar customisation | Models from files | [Get art and sound](art.md) |
+| machine learning, ML agents, neural network, reinforcement learning, language model, LLM, chatbot | A crate of your own, from a frame function | [Pin the SDK in your game](manifest.md#use-cargo-as-you-always-do) |
+| behaviour tree, behavior tree, GOAP, utility AI, planner, StateTree | `Walker3d` and `Senses3d` for walking and noticing, and an enum in a component for what somebody is doing | [Characters with a mind of their own](minds.md) |
+| navigation in 2D, NavigationAgent2D, pathfinding in 2D, AStarGrid2D, flow field, flocking, boids, nav mesh in 2D, navmesh 2D, NavigationRegion2D, path finding in 2D, pathfinding 2D | Walkers are 3D. In 2D a rule steers with `Space2d` queries | [Levels and character moves in 2D](levels.md#find-things-near-a-point) |
+| nav link, ladder for characters, doors for characters, cover system, formation, squad tactics, cover shooter, take cover, snap to cover | Walkers walk, climb steps and go round. They use no ladder and open no door | [Characters with a mind of their own](minds.md) |
+| slow motion, time scale, bullet time, rewind time, time travel | `HitStop` holds the world for a moment, and rules may scale their own speeds | [Make a 3D game feel good](feel.md#stop-for-a-blow) |
+| fog of war, unit selection, select units, building placement | Components, and rules that ask `Space3d` what is near | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
+| coyote time, jump buffering, double jump, wall jump, dash, prone, crawl, ledge grab, vault, mantle, parkour, wall run, grappling hook, jetpack, glide, aim assist, auto aim, lock onto a target, target lock, combo input, key combo, input buffer, input sequence, fighting game inputs | A rule of your own beside the move, with a `Cooldown` or a count in a component | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
+| inventory, quest system, ability system, crafting, stats system, loot table, skill tree, talent tree, tech tree, experience points, XP, economy, shop, upgrades system, quest, quest log, journal | Components, resources and records in content files, with rules of your own | [Write your first rule](rules.md#read-records-from-content-files) |
+
+## Words, screens and sound
+
+| Not built | What there is instead | Chapter |
+|---|---|---|
+| dialogue system, dialog, conversation, branching story, branching conversation, Yarn Spinner, Ink script, dialogue, dialogues, talking to characters, NPC conversation | Lines in content files, shown with `ui.text`, and choices with an `Offer` | [Show a game's interface](interface.md) |
+| localization, localisation, translated text, translate the game, string table, i18n, multiple languages, language, languages, translation | A `#[choice]` of language in the game's options, and text you pick by it | [Show a game's interface](interface.md#offer-the-games-own-options) |
+| text field, text input, text box, typing a name, chat, text chat, on-screen keyboard | Buttons, cards, sliders, toggles and choices | [Show a game's interface](interface.md#make-a-menu-of-your-own) |
+| right to left text, Arabic, Hebrew, emoji | The font has Latin, Greek and Cyrillic. Bring a font for another script that is read from left to right | [Show a game's interface](interface.md) |
+| icon, icons, icon in the HUD, image in the interface, image in the UI, picture in the UI, UI image, UI sprite, logo, inline icon | Texts, bars, buttons and cards. In 2D a sprite of the world may stand where the camera looks | [Show a game's interface](interface.md#say-what-is-there-and-where) |
+| rich text, bold word, BBCode, Markdown | One `Style` a line | [Show a game's interface](interface.md#style-a-line-and-fade-it-in) |
+| drag and drop, box select, tooltip, tab view, tree view, grid layout, flexbox, custom widget, radial menu, nine slice, nine patch | Texts, bars, buttons and cards in nine places of the screen and in pages | [Show a game's interface](interface.md#say-what-is-there-and-where) |
+| custom cursor, mouse cursor picture | In 2D draw a sprite where the `Pointer` is | [Read the player's controls](input.md#read-the-pointer) |
+| color blind mode, color blindness, color filter, high contrast, high contrast mode, colorblind | `Theme` sets every colour of the interface, and an option of the game's own may choose another | [Show a game's interface](interface.md#choose-how-it-all-looks) |
+| screen reader, text to speech, voice over accessibility | Text size, less shaking and flashing, held buttons that toggle, and remapped controls: `Accessibility` | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
+| cutscene, timeline, sequencer, cinematic, AnimationPlayer, tween, keyframes, cutscenes, tweening, DOTween, animation curve, AnimationCurve, camera path, camera on rails, scripted sequence | A phase with a clock moves the camera and people: `PhaseClock`, `Camera3d::ease_to`, `Spring` | [Write your first rule](rules.md#split-a-scene-into-phases) |
+| video, movie player, cutscene video, GIF, VideoStreamPlayer | Nothing plays a film inside a game | [Run on the Mac, in Chrome and on the simulator](run.md) |
+| photo mode, screenshot by the player, replay camera, kill cam | `thrum shot frame.png` takes pictures and films for the maker | [Run on the Mac, in Chrome and on the simulator](run.md) |
+| change detection, on change, Changed filter, reactive | A rule compares with a value it kept, or an `Event` says so where the change is made | [Write your first rule](rules.md#tell-later-rules-what-happened) |
+| async, await, async function, background task, background thread, async loading, loading screen | Models and sounds load by themselves. A rule waits with a `Timer` | [Numbers, time and space](numbers.md#wait-with-timer-and-cooldown) |
+| synthesizer, generated sound, audio effect bus, equalizer, compressor, sidechain, FMOD, Wwise, AudioMixer, audio mixer, mixer, audio bus, sound bus, delay effect, ducking, procedural sound, rhythm game, beat detection, BPM, doppler, headphones, HRTF, binaural, surround sound, audio buses, sound buses, audio bus with effects | Recorded sounds, layers of music, a volume each for effects and music, muffling and the echo of a place | [Give a game sound](sound.md) |
+| MP3, FLAC, AAC, MIDI | `.wav` and `.ogg` | [Give a game sound](sound.md#add-sounds-and-music) |
+| microphone, voice input, speech recognition, webcam | Nothing | [Read the player's controls](input.md) |
+| gyro, tilt, motion controls, accelerometer, swipe, gesture, stylus, phone haptics, haptics on a phone, double tap, long press, double click, key chord, number keys, digit keys, punctuation keys, gyroscope | Taps, drags, sticks and buttons on a touch screen, and a pad's rumble | [Read the player's controls](input.md#add-touch-controls) |
+
+## Online, shops and players
+
+| Not built | What there is instead | Chapter |
+|---|---|---|
+| matchmaking, ranked, skill rating, server browser, lobby list, public lobby, LAN discovery, find games nearby | Friends join by an invite code, a link or a ticket | [Invite friends to a match](invites.md) |
+| servers hosted for you, game server hosting, cloud hosting, relay as a service | `thrum export --server` makes a host for a machine of yours | [Ship a game and host its matches](ship.md#host-matches-for-your-players) |
+| host migration, spectator, massively multiplayer, MMO, persistent world, battle royale, eight players, sixteen players, more than four players, large match, hundred players, 100 players, 16 players, 32 players, 64 players, twelve players | A match holds four, lasts as long as its host, and everybody in it plays | [Play the same game alone or together](multiplayer.md) |
+| voice chat, VoIP | Nothing | [Invite friends to a match](invites.md) |
+| Steam, Steamworks, achievements, trophies, Game Center, leaderboard, high score table online, cloud save, friends list, rich presence, login, user account, player account, Discord, Twitch, push notification | Progress in a `Slot` on the player's own machine | [Save progress and replays](saves.md) |
+| in-app purchase, microtransaction, advert, ads, analytics, telemetry | Nothing | [Ship a game and host its matches](ship.md) |
+| crash report, crash handler, error reporting from players, crash reporter | The game's error goes to its standard error and is not kept | [When something goes wrong](errors.md) |
+| HTTP request, REST API, web request, WebSocket, UnityWebRequest, fetch a URL, raw socket, open a web page, open a link, download a file, open a URL | A crate of your own, from a frame function. A page refuses crates that bring a `wasm-bindgen` | [Pin the SDK in your game](manifest.md#use-cargo-as-you-always-do) |
+| JSON, load a JSON file, CSV, YAML, XML, spreadsheet | One RON file a record, read with `#[derive(Content)]` | [Write your first rule](rules.md#read-records-from-content-files) |
+| database, SQL, SQLite, write a file, read a file from disk, file system, file picker, clipboard, copy and paste | A `Slot` keeps what `#[derive(Save)]` names | [Save progress and replays](saves.md) |
+| date and time, wall clock, daily reward | Rules know the game's own ticks and nothing of the day | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
+| anti cheat, cheat detection, ban a player, kick a player, moderation, report a player | The host runs the rules, so a player sends only what they press | [Play the same game alone or together](multiplayer.md) |
+| mods, mod support, user scripts, Steam Workshop, DLC, patching, asset bundle | An export is one sealed game | [Ship a game and host its matches](ship.md) |
+
+## Machines and stores
+
+| Not built | What there is instead | Chapter |
+|---|---|---|
+| export to Windows, Windows game, Windows build, Windows support, PC game, exe, DirectX | A page plays in Chrome on Windows: `thrum export --web` | [Ship a game and host its matches](ship.md) |
+| export to Linux, Linux game, Linux build, Linux support, Steam Deck, Proton, Raspberry Pi | A page, or a match host without a window: `thrum export --server` | [Ship a game and host its matches](ship.md) |
+| export to Android, Android, APK, Google Play | A page: `thrum export --web` | [Ship a game and host its matches](ship.md) |
+| console, Nintendo Switch, PlayStation, Xbox, Apple TV, tvOS, visionOS, Vision Pro | Nothing | [Ship a game and host its matches](ship.md) |
+| Intel Mac, making games on Windows, making games on Linux | A Mac with Apple silicon | [Install Thrum](install.md) |
+| Safari, Firefox, mobile browser | Chrome on a Mac is the browser that pages are checked in. Nobody has tried these | [Ship a game and host its matches](ship.md#the-web-folder) |
+| WebGL, browser without WebGPU | The page says that the browser has no WebGPU | [Ship a game and host its matches](ship.md#the-web-folder) |
+| app icon, notarisation, notarize, installer, dmg, store upload, Mac App Store, code signing, sandbox | An ad-hoc signature. Sign and notarise the app with Apple's own tools | [Ship a game and host its matches](ship.md#the-mac-app) |
+
+## Making a game
+
+| Not built | What there is instead | Chapter |
+|---|---|---|
+| visual editor, scene editor, level editor, editor window, inspector window, gizmo, prefab editor, editor, drag and drop editor, GUI editor, particle editor, animation editor, shader editor | Levels are text and Rust, and a saved change shows in the running game. `thrum tools` reads and changes it | [Tune a running game](tools.md) |
+| visual scripting, Blueprint, node graph, Lua, GDScript, Python scripting, JavaScript, C#, C++, scripting language, TypeScript, Python, C# script | Rust, whose saved rules are in the running game about a second later | [Write your first rule](rules.md) |
+| undo, redo | A paused game goes back to a marked tick: `time` with `mark` and `rewind`. Git keeps your files | [Look into a running game with an agent](agent.md) |
+| printing from a rule, println, debug log, console log, log a message, Debug.Log | `thrum trace --live --tick 42` lists every rule of a tick with what it read and changed | [Find out why it did that](why.md) |
+| show colliders, collision debug view, physics debugger, debug draw in a rule | `picture` with `show` draws joints, contacts and wheels, and a trace lists what a rule changed | [Find out why it did that](why.md) |
+| FBX, OBJ, USD, Collada, Blender file, Alembic, OpenVDB, import from Maya, 3ds Max file, STL, gaussian splatting, point cloud, asset loader, custom asset loader, custom importer | `.glb` or `.gltf`. Blender and the other tools write it | [Show models from files](models.md) |
+| Tiled, LDtk, TMX, Aseprite file, Texture Packer, SVG, PSD, vector image | Levels as rows of characters, and PNG sheets with a small text file | [Levels and character moves in 2D](levels.md#write-a-level-as-a-content-record) |
+| asset store, asset library, marketplace, package manager for assets | Files you put in `assets/`. A chapter names where to get them | [Get art and sound](art.md) |
 
 [When something goes wrong](errors.md)
 
@@ -14067,7 +14496,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 
 | Code | Meaning | Remedy |
 |---|---|---|
-| T0901 | The traced tick is outside the recording, or `--tick` is missing or no tick. | Choose a committed tick ([agent](agent.md)). |
+| T0901 | The traced tick is outside the recording, or `--tick` is missing or no tick. | Choose a committed tick ([why](why.md)). |
 | T0902 | The recording belongs to other rules, or a trace named neither a recording nor `--live`. | Trace with the matching build and one source. |
 | T0903 | A trace argument is malformed. | Correct the argument the message names. |
 | T0904 | A recording's last tick was cut off, so it plays up to the one before. | Nothing: every whole tick is kept ([saves](saves.md)). |
@@ -14460,6 +14889,18 @@ each action.
 
 ```rust
 fn add<A: ::thrum::Actions>(sample: &mut A, controls: &A) { sample.combine_controls(controls); }
+```
+
+### `Actions::changed_by_a_press`
+
+```rust
+fn changed_by_a_press(&self) -> bool
+```
+
+Whether one of its buttons went down or up this tick.
+
+```rust
+fn pressed<A: ::thrum::Actions>(value: &A) -> bool { value.changed_by_a_press() }
 ```
 
 ## `thrum::Actions`
@@ -20167,6 +20608,9 @@ pub struct Events<'t, E: Event>(_, _);
 ```
 
 Events sent by rules that finished earlier in this tick.
+
+A frame function reads each one once, in the picture that shows the moment it tells of, and in the first
+one after the tick where a rule sent it because of a button or a command.
 ```rust
 use thrum::{Event, Events};
 #[derive(Event)] struct Scored;
@@ -20557,7 +21001,7 @@ const PRINT: SpriteAsset = SpriteAsset::new("marks/shoe");
 fn steps(steps: Footsteps, mut audio: Audio, mut draw: Draw3d) {
     for step in steps.read() {
         let sounds = if step.under.layer == Some(STONE) { &CLICKS } else { &SOFT };
-        let loud = 0.2 + 0.1 * step.speed.float() + 0.2 * step.fell.float();
+        let loud = 0.2 + 0.1 * step.speed.f32() + 0.2 * step.fell.f32();
         audio.play_any(sounds).at(step.place).volume(loud.min(1.0));
         if step.under.soil == Some(SoilAsset::MUD) {
             draw.decal(PRINT, step.place, step.normal).size(0.12).towards(step.facing);
@@ -21483,6 +21927,7 @@ let _builder = builder.tick_rate(30);
 pub enum GivesWay {
     Size,
     Outdoors,
+    Water,
     Air,
     LampShadows,
     BouncedLight,
@@ -21505,7 +21950,7 @@ Implements `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`, `StructuralPartialEq`, `
 ### `GivesWay::STANDARD`
 
 ```rust
-pub const STANDARD: [Self; 8]
+pub const STANDARD: [Self; 9]
 ```
 
 The order of a look that names none. What a player notices least goes first.
@@ -22462,6 +22907,8 @@ pub enum Key {
     MouseLeft,
     MouseRight,
     MouseMiddle,
+    WheelUp,
+    WheelDown,
     F1,
     F2,
     F3,
@@ -24947,6 +25394,20 @@ least from the camera are left out, and the screen's diagnostics say so.
 let _city = thrum::Look::standard().lamps(200);
 ```
 
+### `Look::water`
+
+```rust
+pub const fn water(self, detail: WaterDetail) -> Self
+```
+
+Choose how much of its [water](crate::Water) the game draws. A scene without water pays
+nothing for it.
+
+```rust
+use thrum::{Look, WaterDetail};
+let _far = Look::standard().water(WaterDetail::Simple);
+```
+
 ### `Look::bloom`
 
 ```rust
@@ -26971,14 +27432,31 @@ Implements `Clone`, `Data`, `Debug`, `Default`, `PartialEq`, `Resource`, `Struct
 pub fn make(&mut self, place: Vec3, carries: impl Into<Num>)
 ```
 
-Make a noise that carries so many metres. Whoever stands where it is made does not hear it, as he
-makes it himself.
+Make a noise that carries so many metres. Everybody within them hears it. For the steps of one who
+listens himself, use [`make_by`](Self::make_by).
 ```rust
 use thrum::prelude::*;
 #[derive(Component)] struct Runs(bool);
 fn footsteps(walkers: Query<(&Transform3d, &Runs)>, tick: Tick, mut noises: ResMut<Noises3d>) {
     for (at, runs) in &walkers {
         if runs.0 && tick.every(seconds(0.3)) { noises.make(at.position, 12); }
+    }
+}
+```
+
+### `Noises3d::make_by`
+
+```rust
+pub fn make_by(&mut self, who: Entity, place: Vec3, carries: impl Into<Num>)
+```
+
+As [`make`](Self::make), for a noise that somebody makes himself and so does not hear.
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Guard;
+fn boots(guards: Query<(Entity, &Transform3d), With<Guard>>, tick: Tick, mut noises: ResMut<Noises3d>) {
+    for (guard, at) in &guards {
+        if tick.every(seconds(0.5)) { noises.make_by(guard, at.position, 6); }
     }
 }
 ```
@@ -38703,6 +39181,58 @@ game.screen().move_pointer(0.0, -100.0);
 assert!(game.screen().look(Walk::LOOK).direction().y > 0);
 ```
 
+### `TestScreen::wheel`
+
+```rust
+pub fn wheel(&mut self, notches: f32)
+```
+
+Turn the wheel of this screen's mouse by so many notches, away from the player for a positive number, or
+move two fingers over its trackpad as far.
+
+```rust
+use thrum::prelude::*;
+#[derive(LocalActions)] struct View { #[bind(Mouse::wheel())] zoom: Zoom }
+fn read(_: MyInput<'_, View>) {}
+let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(read)).test().unwrap();
+game.screen().wheel(3.0);
+assert!(game.screen().zoom(View::ZOOM).times() > num(1.3));
+```
+
+### `TestScreen::pinch`
+
+```rust
+pub fn pinch(&mut self, times: f32)
+```
+
+Move two fingers on this screen's trackpad apart to so many times as far, or together below 1. For the
+fingers on a touch screen, move two with [`Self::touch_move`].
+
+```rust
+use thrum::prelude::*;
+#[derive(LocalActions)] struct View { #[bind(Mouse::wheel())] zoom: Zoom }
+fn read(_: MyInput<'_, View>) {}
+let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(read)).test().unwrap();
+game.screen().pinch(0.5);
+assert_eq!(game.screen().zoom(View::ZOOM).times(), num(0.5));
+```
+
+### `TestScreen::zoom`
+
+```rust
+pub fn zoom<A: ScreenActions>(&self, action: Action<A, Zoom>) -> Zoom
+```
+
+Read how far in this screen's player has gone, ahead of the tick that will admit it.
+
+```rust
+use thrum::prelude::*;
+#[derive(LocalActions)] struct View { #[bind(Mouse::wheel())] zoom: Zoom }
+fn read(_: MyInput<'_, View>) {}
+let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(read)).test().unwrap();
+assert_eq!(game.screen().zoom(View::ZOOM), Zoom::default());
+```
+
 ### `TestScreen::pointer_capture`
 
 ```rust
@@ -42496,6 +43026,24 @@ fn swims(at: Vec3, water: WaterAt) -> bool { water.height - at.y > num(1.2) }
 
 Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
 
+## `thrum::WaterDetail`
+
+```rust
+pub enum WaterDetail {
+    Simple,
+    Standard,
+    Fine,
+}
+```
+
+How much of its [water](crate::Water) a [`Look`] draws. Each means the same on every device.
+
+```rust
+let _lake = thrum::Look::standard().water(thrum::WaterDetail::Fine);
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
 ## `thrum::Weather`
 
 ```rust
@@ -42932,6 +43480,58 @@ fn can_run(query: Query<(), Without<Exhausted>>) -> bool { !query.is_empty() }
 ```
 
 Implements `Filter`.
+
+## `thrum::Zoom`
+
+```rust
+pub struct Zoom(_);
+```
+
+How far in a player has gone, sampled by the player's machine: 1 at the start, 2 for everything twice as large.
+
+The wheel of a mouse, two fingers moving or closing on a trackpad, a pinch on a touch screen, or a key
+or a stick held over all change it, and it stays where it was left. It stops at the limits of the
+field's `#[zoom(..)]`, or at a quarter and at four times without one.
+
+```rust
+use thrum::prelude::*;
+#[derive(LocalActions)]
+struct View {
+    #[bind(Mouse::wheel(), Touch::pinch(), Pad::DPAD_Y)]
+    #[zoom(0.5..=4.0)]
+    zoom: Zoom,
+}
+fn zoom(view: MyInput<View>, mut camera: Screen<Camera2d>) {
+    camera.rig().zoom = view.zoom.times().f32();
+}
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `PartialEq`.
+
+### `Zoom::times`
+
+```rust
+pub fn times(self) -> Num
+```
+
+How many times larger things are to be drawn.
+
+```rust
+assert_eq!(thrum::Zoom::default().times(), thrum::Num::ONE);
+```
+
+### `Zoom::of`
+
+```rust
+pub fn of(times: impl Into<Num>) -> Self
+```
+
+A zoom of so many times, as a test steers it or a bot's map holds it.
+
+```rust
+assert_eq!(thrum::Zoom::of(3).times(), 3);
+assert!(thrum::Zoom::of(-1).times() > 0);
+```
 
 ## `thrum::ids`
 

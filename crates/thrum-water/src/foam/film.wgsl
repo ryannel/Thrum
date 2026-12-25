@@ -107,6 +107,49 @@ fn beach_normal(cell:Cell)->vec3<f32>{
     return normalize(vec3(-dot(dx,cell.weights),2.0*map.origin_spacing_margin.z,-dot(dz,cell.weights)));
 }
 
+// How far the drawn ground may stand off the map's bed.
+const FILM_LIFT: f32 = 0.06;
+// How far the film fades out under the water, as a share of the swash.
+const FILM_SEAWARD: f32 = 0.46;
+// Whether damp ground keeps the film, and measures it from the height of the ground as drawn.
+const FILM_DAMP: bool = false;
+
+// Whether a body stands at its own level here, and none of what it joins has begun to draw it to theirs.
+fn film_unjoined(point: vec2<f32>, body: BodyRecord, level: f32) -> bool {
+    for (var e = 0u; e < body.layers.w; e++) {
+        let join = body.joins[e];
+        let other = map.bodies[u32(join.x)];
+        // The level of another river takes a reading of its own.
+        if join.z > 0.0 && other.layers.x == 2u { return false; }
+        if chart_join_weight(point, body, e, level, other.level.x + other.level.y) > 0.0 { return false; }
+    }
+    return true;
+}
+
+// Whether the film can lie on this ground. The pass covers the picture and the film is a narrow band,
+// so this answers most pixels, from a few texels and before the exact lookup. It never says no to a
+// pixel that the lookup would give a film: it reads the same level and the same swash, and where
+// water joins other water it leaves the answer to the lookup.
+fn film_reaches(cell: Cell, point: vec2<f32>) -> bool {
+    let most = map.origin_spacing_margin.w;
+    let spare = select(0.002, FILM_LIFT, FILM_DAMP);
+    for (var id = 0u; id < map.size_count_sea.z; id++) {
+        if MAP_CANDIDATES && (cell.candidates & (1u << id)) == 0u { continue; }
+        let body = map.bodies[id];
+        if body.layers.x > 2u { return true; }
+        var row = map_own_row(cell, body);
+        if !film_unjoined(point, body, row.water.x) { return true; }
+        if body.layers.x == 2u && !chart_contains(cell, body) { row = continued_chart(cell, body, row); }
+        let above = cell.bed - row.water.x;
+        if above > most + spare || above < -FILM_SEAWARD * most - spare { continue; }
+        if FILM_DAMP { return true; }
+        let swash = own_swash(cell, id, row.gains);
+        if above < select(0.175, 1.0, RUNUP_SURF) * swash + spare
+            && above > -FILM_SEAWARD * swash - spare { return true; }
+    }
+    return false;
+}
+
 @vertex fn film_vertex(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
     let p = vec2(f32((index << 1u) & 2u), f32(index & 2u));
     return vec4(p * 2.0 - 1.0, 0.0, 1.0);
@@ -125,22 +168,22 @@ fn beach_normal(cell:Cell)->vec3<f32>{
         plane_length > 1e-15);
     if depth < 1e-7 { discard; }
     let footprint = length(ground - view.camera_xyz_time.xyz) * view_aux.viewport_inv_viewport.w;
-    let answer = map_sample(ground.xz);
-    if answer.body == NO_BODY || !answer.has_bed { discard; }
     let cell = map_cell(ground.xz);
+    // The depth already on screen must belong to the ground. A hull, a hill
+    // in front of the beach, or the visible sheet above the bed masks the film.
+    let bed_error = abs(ground.y - cell.bed);
+    if !cell.inside || bed_error >= FILM_LIFT || !film_reaches(cell, ground.xz) { discard; }
+    let answer = map_sample(ground.xz);
+    if answer.body == NO_BODY { discard; }
     let row = surface_row(ground.xz, cell, answer.row, answer.body, true);
     let reach = 0.175 * row.swash;
     let above = row.bed - row.level;
     let fade_start = 0.0;
     let residual = RUNUP_SURF;
-    let seaward_fade = -0.46 * row.swash;
+    let seaward_fade = -FILM_SEAWARD * row.swash;
     let limit = select(reach, row.swash, residual);
     if reach <= 0.0 || above >= limit || above <= seaward_fade { discard; }
-    // The depth already on screen must belong to the ground. A hull, a hill
-    // in front of the beach, or the visible sheet above the bed masks the film.
-    let bed_error = abs(ground.y - row.bed);
-    if bed_error >= 0.06 { discard; }
-    let grounded = 1.0 - smoothstep(0.02, 0.06, bed_error);
+    let grounded = 1.0 - smoothstep(0.02, FILM_LIFT, bed_error);
     if residual && cell.inside { bed_normal = beach_normal(cell); }
     let bank_grade = length(bed_normal.xz) / max(bed_normal.y, 1e-5);
     // Surf draws its displaced sheet over the beach film in the next pass.

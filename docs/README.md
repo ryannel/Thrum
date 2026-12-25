@@ -23,6 +23,8 @@ For an engine scene, a tool or a test. A game reaches all of this through the SD
 | Draw an interface with your own font | [The interface](GAME-INTERFACE.md) |
 | Play sound, echoes and layered music | [Sound](SOUND.md) |
 | Write rules that agree on every device | [Portable rules](SIM2D-RULES.md) |
+| Draw a sea, a lake or a river, and rain with its puddles | [Water](WATER.md), [rain](RAIN.md) |
+| Read or drive a running scene as `thrum mcp` does | [The dev link](DEV-LINK.md) |
 | Put rules in an online match | [Sessions](SESSION.md), over [message links](TRANSPORT.md) |
 
 ## Show it, prove it, ship it
@@ -32,7 +34,7 @@ For an engine scene, a tool or a test. A game reaches all of this through the SD
 | Take a picture or a film, or open a window with nobody there | [Capture](CAPTURE.md) |
 | Find out which of two builds draws faster | [Paired timing](PAIRED-TIMING.md) |
 | Know where a file goes and when to delete it | [Where files go](ASSET-LIFECYCLE.md) |
-| Make an asset with AI tools | [What the tools can do](asset-tools/README.md) |
+| Get or make art and sound | [The book's chapter](sdk/art.md), and [what the AI tools can do](asset-tools/README.md) at more length |
 | Put an engine scene on a website | [The release page](RELEASE-PAGE.md) |
 | Run the match service for a game | [Match hosting](MATCH-HOSTING.md) |
 | Change a rule that crates share, or a past decision | [Engine design](design/README.md) |

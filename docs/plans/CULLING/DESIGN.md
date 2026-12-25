@@ -114,7 +114,7 @@ debug assertions, because every record is in range before it reaches the chip: t
 mesh table or from the ranges `MeshUpload::new` lays over a cooked mesh, which refuses a file that doesn't add up. A new
 source of records needs the same check on the processor. Tests keep wgpu's own.
 
-### Opaque surfaces write a full sample mask
+### Opaque surfaces keep their own edges
 
 Metal can merge neighbouring triangles, and a pixel on the shared edge then takes its derivatives from the
 neighbour. Whether that happens depends on what else is drawn, so texture filtering on an edge changed between modes and
@@ -122,15 +122,20 @@ between runs. Every opaque entry therefore writes `sample_mask` with all bits se
 (`synthetic/forward/opaque_output.wgsl`, `synthetic/secondary.wgsl`, `synthetic/raytrace/ambient_receiver.wgsl`). It has
 to be a written output.
 
-This is expensive: it turns off hidden-surface removal on Apple GPUs. In a bare test on an M3 Max (22 December 2026),
-16 opaque layers cost 0.45 ms plain and 6.81 ms with the mask. A fragment entry that reads barycentric coordinates and
-feeds them to its output kept the edges stable for 0.44 ms. It isn't in the engine yet; replacing the mask is on
-[the roadmap](../ROADMAP.md).
+Written as it stands, the mask would turn off hidden-surface removal on Apple GPUs, and every layer behind a surface would
+be shaded. In a bare test on an M3 Max (22 December 2026), 16 opaque layers cost 0.45 ms plain and 6.81 ms with the mask.
+A fragment entry that reads barycentric coordinates and feeds them to its output kept the edges for 0.44 ms. So where the
+device offers barycentric coordinates, `DeviceSite::create_module` takes the mask out of the parsed shader and puts that
+read in (`shaders/covered_edges.rs`). It happens there because WGSL would need the extra input in every opaque entry and
+in every shader a game writes. Other backends keep the mask, and so does a cooked Metal library, which was compiled from
+the WGSL as it stands.
 
 The fault shows only when other work loads the GPU, and not on every run, so a clean run proves nothing. A sure test
-draws one quad as one draw and again as two: without a correction the pixels on the diagonal differ. Metal's shader
-validation hides the fault, and a counter in the fragment shader switches hidden-surface removal off by itself. An
-opaque shader that can discard, as every plant's does, loses hidden-surface removal with or without the mask.
+draws one quad as one draw and again as two: without a correction the pixels on the diagonal differ
+(`a_quad_in_one_draw_equals_it_in_two_at_every_pixel`). The quad has to be a strip or indexed, because Metal merges only
+triangles that share a vertex. Metal's shader validation hides the fault, and a counter in the fragment shader switches
+hidden-surface removal off by itself. An opaque shader that can discard, as every plant's does, loses hidden-surface
+removal with or without the mask.
 
 What failed: passing explicit gradients (it changed thousands of reference pixels and the edge still varied),
 interpolating per sample (still wrong by a pixel), and writing depth (stable, but it makes the depth test late).

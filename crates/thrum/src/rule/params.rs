@@ -148,13 +148,11 @@ impl ReadContext<'_> {
     /// ```
     pub fn control_input<A: crate::Actions>(&self) -> Result<A> {
         let (player, _) = self.player.ok_or_else(|| character_only(self.name))?;
-        Ok(self
-            .candidate
-            .state
-            .input
-            .read::<A>(player.seat())
-            .cloned()
-            .unwrap_or_default())
+        let input = self.candidate.state.input.read::<A>(player.seat());
+        if input.is_some_and(A::changed_by_a_press) {
+            self.candidate.hear_a_hand();
+        }
+        Ok(input.cloned().unwrap_or_default())
     }
 
     pub(crate) fn character_component<T: Data>(&self) -> Result<T> {
@@ -586,6 +584,9 @@ unsafe impl<T: crate::Resource> Param for ResMut<'_, T> {
 }
 
 /// Events sent by rules that finished earlier in this tick.
+///
+/// A frame function reads each one once, in the picture that shows the moment it tells of, and in the first
+/// one after the tick where a rule sent it because of a button or a command.
 /// ```
 /// use thrum::{Event, Events};
 /// #[derive(Event)] struct Scored;
@@ -677,7 +678,7 @@ unsafe impl<E: Event> Param for Emit<'_, E> {
         Emit(state)
     }
     fn write(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
-        context.candidate.events.extend(state.drain(..));
+        context.candidate.send_events(state);
         Ok(())
     }
 }

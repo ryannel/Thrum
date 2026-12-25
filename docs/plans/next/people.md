@@ -183,7 +183,7 @@ No file was downloaded, so the table has not been checked on the real ones. Down
 needs a line in `docs/provenance/ANIMATION.md`.
 
 ## Considered and dropped
-- **A call in the walking rule that passes the move on.** The rule already has six parameters, the most allowed. The floor under it says the same.
+- **A call in the walking rule that passes the move on.** The rule already has six parameters of the eight allowed. The floor under it says the same.
 - **Motion matching now.** It suits a realistic person and is on the roadmap, but needs minutes of capture for one skeleton. It can come later as
   another source of the lower body, and nothing on the page changes.
 - **A state machine or blend tree.** It hides state from an agent, and blending two gaits slides the planted foot.

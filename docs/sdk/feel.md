@@ -156,9 +156,8 @@ leads straight on.
 
 - A button pressed meanwhile counts when the rules go on. Its `presses` go up to 3: a fourth in one hold starts the
   count again at none.
-- An event shows in the first picture after its tick, and a moving thing is still drawn on its way to where that
-  tick left it. So on a screen of 120 pictures a second the sparks begin two or three pictures before the hammer
-  is seen to land.
+- The sparks begin in the picture where the hammer is seen to land, at any rate of the screen. An event that
+  [answers a button](rules.md#tell-later-rules-what-happened) shows at once instead.
 
 | A blow | Hold for |
 |---|---|
@@ -515,6 +514,6 @@ fn a_shot_lifts_the_view_for_a_moment_and_leaves_a_hole() -> Result {
 }
 ```
 
-In `thrum mcp`, [a trace](agent.md) lists a held model with the place it has in the hand and the box it
+In `thrum mcp`, [a trace](why.md) lists a held model with the place it has in the hand and the box it
 has on the screen, marked `held`, and `effects`, `lines` and `decals` with what `Draw3d` drew and where it
 is on the screen.

@@ -117,6 +117,9 @@ const GAMES: [(&str, Option<&str>, &str); 7] = [
         "template-first-person",
     ),
 ];
+/// The gun fires in the tick that begins at three quarters of a second, and the shot is seen as that tick
+/// ends, one picture later than the other shots are taken. Its flash is gone after three.
+const FLASH: (&str, u32) = ("gunsmoke", 46);
 /// The games of these that have assets, the package whose rules they run, and the folder that holds
 /// them.
 const ASSETS: [(&str, &str, &str); 2] = [
@@ -399,7 +402,7 @@ fn takes(
             path = beside_its_assets(root, folder, &path, package, assets)?;
         }
         for by in [By::Mac, By::Portable] {
-            takes.push(game_shot(root, &drawn, &path, *scene, name, by));
+            takes.push(game_shot(root, &drawn, &path, *scene, name, by)?);
         }
     }
     if wanted(ANIMALS) {
@@ -491,7 +494,7 @@ fn game_shot(
     scene: Option<&str>,
     name: &str,
     by: By,
-) -> Take {
+) -> Result<Take, Box<dyn Error>> {
     let take = format!("{name}-{}", by.name());
     let file = drawn.join(format!("{take}.shot.png"));
     let mut command = program(root, game, by);
@@ -502,7 +505,12 @@ fn game_shot(
     if let Some(scene) = scene {
         command.args(["--thrum-scene", scene]);
     }
-    Take {
+    if name == FLASH.0 {
+        let plan = drawn.join(format!("{take}.plan.json"));
+        fs::write(&plan, format!(r#"{{"frames": {}}}"#, FLASH.1))?;
+        command.arg("--thrum-capture-plan").arg(plan);
+    }
+    Ok(Take {
         name: take,
         by,
         command,
@@ -511,7 +519,7 @@ fn game_shot(
             file,
             left: Left::Png,
         }],
-    }
+    })
 }
 
 /// Two animals mid-stride: skinned, posed by the ground under them and lit from behind.

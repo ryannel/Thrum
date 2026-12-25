@@ -77,6 +77,7 @@ mod mesh_arena;
 mod mesh_route;
 pub mod mesh_rows;
 pub(crate) mod native_witness;
+pub(crate) mod pick;
 mod preparation;
 use preparation::material_group;
 pub(crate) mod probe_volume;
@@ -2449,22 +2450,8 @@ impl OffscreenTarget {
             prepass_depth.as_ref().map(|(_, view)| view),
             [width, height],
         );
-        let mut view_entries = vec![
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                    buffer: &prepared.view_buffer,
-                    offset: 0,
-                    size: wgpu::BufferSize::new(VIEW_BYTES as u64),
-                }),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: aux.as_entire_binding(),
-            },
-        ];
-        match (&prepared.bucket_route, &visibility, &prepared.visibility) {
-            (Some(_), Some(target), Some(culling)) => view_entries.push(wgpu::BindGroupEntry {
+        let visible = match (&prepared.bucket_route, &visibility, &prepared.visibility) {
+            (Some(_), Some(target), Some(culling)) => Some(wgpu::BindGroupEntry {
                 binding: camera_culling::VISIBLE_BINDING,
                 resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
                     buffer: target.visible(),
@@ -2472,33 +2459,10 @@ impl OffscreenTarget {
                     size: culling.segment_bytes().and_then(wgpu::BufferSize::new),
                 }),
             }),
-            (Some(route), _, _) => {
-                view_entries.push(route.members_entry(camera_culling::VISIBLE_BINDING));
-            }
-            (None, ..) => view_entries.extend(camera_culling::visible_entry(visibility.as_ref())),
-        }
-        if let Some(sun) = &prepared.shadow {
-            view_entries.extend([
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: sun.samples.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(&sun.maps.array_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: shadow::FILTER_SAMPLER_BINDING,
-                    resource: wgpu::BindingResource::Sampler(&sun.filter_sampler),
-                },
-            ]);
-        }
-        view_entries.extend(
-            prepared
-                .air_shadow
-                .as_ref()
-                .map(AirShadowPrepared::view_entry),
-        );
+            (Some(route), _, _) => Some(route.members_entry(camera_culling::VISIBLE_BINDING)),
+            (None, ..) => camera_culling::visible_entry(visibility.as_ref()),
+        };
+        let view_entries = prepared.view_entries(&aux, visible);
         let secondary = prepared
             .secondary
             .iter()
@@ -2722,6 +2686,8 @@ mod tests {
     #[cfg(all(target_os = "macos", feature = "creation-counters"))]
     pub(crate) mod camera_bloom_gpu;
     mod cloud;
+    #[cfg(all(target_os = "macos", feature = "creation-counters"))]
+    mod even_light_gpu;
     #[cfg(all(target_os = "macos", feature = "creation-counters"))]
     mod forward_observation_gpu;
     mod motion;

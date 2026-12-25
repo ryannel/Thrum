@@ -53,7 +53,8 @@ Run an unjudged tier again when the Mac is quieter.
 - **A game's rules:** `thrum check` in the game's folder.
 - **The SDK:** `python3 scripts/sdk_mcp.py <offscreen|mac-metal|chrome-webgpu>`, the same for a 3D scene with
   [sdk_scene3d.py](scripts/sdk_scene3d.py) and [sdk_models.py](scripts/sdk_models.py) (whose props are
-  `scripts/model_props.py`), `python3 scripts/sdk_match_build_identity.py`,
+  `scripts/model_props.py`), `python3 scripts/sdk_pick.py <offscreen|chrome-webgpu|person>`, which asks what the pixels of
+  two games are, `python3 scripts/sdk_match_build_identity.py`,
   [sdk_recording.py](scripts/sdk_recording.py), and `python3 scripts/sdk_release_name.py` after renaming the package.
 - **Shadows against a finite Sun:** `python3 scripts/atmosphere_finite_disk.py`.
 
@@ -143,7 +144,8 @@ CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true THRUM_REQUIRE_GPU=1 \
 The `./dev` GPU commands, the pictures and paired timing take the GPU by themselves. The capture and weather scripts do
 not: start them, and any script of your own that draws for long, with `python3 scripts/device_lock.py gpu -- <command>`,
 or `chrome`. A few of those draw at the same time, beside one run of GPU tests. Start whatever you measure under `quiet`
-instead: it waits until nothing draws, and holds everybody else off until it ends. Build before you take either.
+instead: it waits until nothing draws, and holds everybody else off until it ends. Build before you take either;
+`thrum view`, `shot` and `run` started through it compile before their turn by themselves.
 
 ## Files and captures
 

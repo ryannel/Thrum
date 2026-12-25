@@ -8,14 +8,18 @@ const AIR_UNSEEN_STEP: f32 = 0.004;
 fn aerial_colour(colour: vec3<f32>, world_position: vec3<f32>, screen_position: vec4<f32>) -> vec3<f32> {
     let camera = aerial_frame.camera_altitude.xyz;
     let offset = world_position - camera;
-    let distance = min(32000.0, length(offset));
-    let direction = offset / max(length(offset), 1e-6);
+    let whole = length(offset);
+    let distance = min(32000.0, whole);
+    let direction = offset / max(whole, 1e-6);
     let uv = aerial_uv(screen_position);
-    let end = aerial_sample(distance, uv);
+    let end = aerial_within(distance, uv);
+    // Shadows reach no further than the volume.
+    let beyond = aerial_beyond(end, whole, uv);
+    let more = beyond.scatter.rgb - end.scatter.rgb;
     let lit = aerial_radiance(end.scatter.rgb) * scene_storage_scale();
     let unseen = max(vec3(AIR_UNSEEN), AIR_UNSEEN_STEP * sqrt(colour * scene_storage_scale()));
     if all(lit <= unseen) {
-        return composite_aerial(end, colour, end.scatter.rgb);
+        return composite_aerial(beyond, colour, beyond.scatter.rgb);
     }
     // Integrate the interval contributions in sqrt-distance, matching the
     // volume's layer spacing, and attenuate each one's single-scattered part.
@@ -25,7 +29,7 @@ fn aerial_colour(colour: vec3<f32>, world_position: vec3<f32>, screen_position: 
     for (var i = 1u; i <= AIR_INTERVALS; i++) {
         let fraction = f32(i) / f32(AIR_INTERVALS);
         let interval_end = distance * fraction * fraction;
-        let current = select(aerial_sample(interval_end, uv).scatter, end.scatter, i == AIR_INTERVALS);
+        let current = select(aerial_within(interval_end, uv).scatter, end.scatter, i == AIR_INTERVALS);
         // Unclamped, so fully lit intervals telescope to the unshadowed result.
         let delta = current - previous;
         let luminance = dot(delta.rgb, REC709_LUMA);
@@ -36,5 +40,5 @@ fn aerial_colour(colour: vec3<f32>, world_position: vec3<f32>, screen_position: 
         previous = current;
         previous_distance = interval_end;
     }
-    return composite_aerial(end, colour, scatter);
+    return composite_aerial(beyond, colour, scatter + more);
 }

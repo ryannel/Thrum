@@ -117,6 +117,9 @@ impl Figures {
         garments: Vec<std::sync::Arc<thrum_animation::cloth::Garment>>,
         clips: &[std::sync::Arc<thrum_asset::animation::Clip>],
     ) {
+        if self.host.is_none() {
+            self.host = host::make();
+        }
         if let Some(host) = &mut self.host {
             let names = self.models.clips.get(&model).map_or(&[][..], Vec::as_slice);
             let able = acting::Able::new(model, &gaits, names, clips);

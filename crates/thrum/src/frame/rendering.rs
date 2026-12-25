@@ -25,6 +25,7 @@ pub struct Look {
     pub(crate) reflections: bool,
     pub(crate) lamp_shadows: bool,
     pub(crate) lamps: u32,
+    pub(crate) water: WaterDetail,
     pub(crate) bloom: f32,
     pub(crate) exposure: f32,
 }
@@ -89,6 +90,36 @@ pub enum Contact {
     Traced,
 }
 
+/// How much of its [water](crate::Water) a [`Look`] draws. Each means the same on every device.
+///
+/// ```
+/// let _lake = thrum::Look::standard().water(thrum::WaterDetail::Fine);
+/// ```
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum WaterDetail {
+    /// Waves, colour and foam. The water mirrors what the camera sees of the shore and the sky.
+    ///
+    /// ```
+    /// let _pond = thrum::Look::standard().water(thrum::WaterDetail::Simple);
+    /// ```
+    Simple,
+    /// It mirrors the land that stands round it, in the picture or not, and the Sun draws its net of
+    /// light on the bed.
+    ///
+    /// ```
+    /// assert_eq!(thrum::WaterDetail::default(), thrum::WaterDetail::Standard);
+    /// ```
+    #[default]
+    Standard,
+    /// Every ripple, a sharper mirror and a finer net of light, for a picture that looks across water
+    /// from near by.
+    ///
+    /// ```
+    /// let _cove = thrum::Look::standard().water(thrum::WaterDetail::Fine);
+    /// ```
+    Fine,
+}
+
 /// A part of the picture that can give way when a device cannot draw it in time: see
 /// [`Look::gives_way`].
 ///
@@ -112,6 +143,14 @@ pub enum GivesWay {
     /// let _drift = thrum::Look::standard().gives_way(&[thrum::GivesWay::Outdoors]);
     /// ```
     Outdoors,
+    /// How finely [water](crate::Water) is worked out where nobody looks for it: the ripples that a
+    /// current raises, the foam, the net of light on the bed and what the water shows of the shore.
+    /// It keeps its waves, its colour and its mirror.
+    ///
+    /// ```
+    /// let _lake = thrum::Look::standard().gives_way(&[thrum::GivesWay::Water]);
+    /// ```
+    Water,
     /// How often the sky's light and the haze are worked out again.
     ///
     /// ```
@@ -145,7 +184,8 @@ pub enum GivesWay {
     /// let _thin = thrum::Look::standard().gives_way(&[thrum::GivesWay::Particles]);
     /// ```
     Particles,
-    /// Reflections of what the camera sees: first those in rough surfaces, then all of them.
+    /// Reflections of what the camera sees: first those in rough surfaces, then all of them. The
+    /// mirror of a lake goes last of all, and the water then shows what the camera sees.
     ///
     /// ```
     /// let _dull = thrum::Look::standard().gives_way(&[thrum::GivesWay::Reflections]);
@@ -160,9 +200,10 @@ impl GivesWay {
     /// use thrum::GivesWay;
     /// assert_eq!(GivesWay::STANDARD.last(), Some(&GivesWay::Reflections));
     /// ```
-    pub const STANDARD: [Self; 8] = [
+    pub const STANDARD: [Self; 9] = [
         Self::Size,
         Self::Outdoors,
+        Self::Water,
         Self::Air,
         Self::LampShadows,
         Self::BouncedLight,
@@ -194,6 +235,7 @@ impl Look {
             reflections: true,
             lamp_shadows: true,
             lamps: Light3d::MOST,
+            water: WaterDetail::Standard,
             bloom: 1.0,
             exposure: 0.0,
         }
@@ -215,6 +257,7 @@ impl Look {
             reflections: false,
             lamp_shadows: false,
             lamps: Light3d::MOST,
+            water: WaterDetail::Simple,
             bloom: 0.0,
             exposure: 0.0,
         }
@@ -315,6 +358,19 @@ impl Look {
     #[must_use]
     pub const fn lamps(mut self, most: u32) -> Self {
         self.lamps = if most > 256 { 256 } else { most };
+        self
+    }
+
+    /// Choose how much of its [water](crate::Water) the game draws. A scene without water pays
+    /// nothing for it.
+    ///
+    /// ```
+    /// use thrum::{Look, WaterDetail};
+    /// let _far = Look::standard().water(WaterDetail::Simple);
+    /// ```
+    #[must_use]
+    pub const fn water(mut self, detail: WaterDetail) -> Self {
+        self.water = detail;
         self
     }
 

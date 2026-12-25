@@ -136,27 +136,34 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     // the local sightline, which is oblique to the view axis at the edges.
     let incidence = dot(normal, normalize(-point));
     let grazing = 1.0 - smoothstep(0.1, 0.5, incidence);
-    let bias_angle = mix(0.13 + 0.16 * grazing, 0.035, undersampled);
-    let bias_metres = mix(0.0325, 0.0125, undersampled) * radius;
+    let bias_angle = mix(0.08 + 0.16 * grazing, 0.035, undersampled);
+    let bias_metres = mix(0.015, 0.0125, undersampled) * radius;
 
     let slices = array(2u, 3u, 4u)[frame.quality];
     let steps = array(4u, 5u, 6u)[frame.quality];
     let seed = fract(f32(id.x) * 0.75487766 + f32(id.y) * 0.56984029 + f32(frame.phase % 32u) * 0.61803399);
     var obscurance = 0.0;
+    var open = 0.0;
     for (var slice = 0u; slice < slices; slice++) {
         let theta = PI * (f32(slice) + seed) / f32(slices);
         let direction = vec2(cos(theta), sin(theta));
         let tangent_step = direction.x * right + direction.y * down;
         let max_step = min(96.0, radius / max(1e-5, length(tangent_step)));
         let tangent = normalize(tangent_step);
+        // What the slice counts for were it all covered: as much of the normal as lies in it.
+        open += mix(length(vec2(dot(normal, tangent), dot(normal, toward_eye))), 1.0, undersampled);
         for (var side = -1; side <= 1; side += 2) {
             let along = tangent * f32(side);
             let plane_normal = clamp(dot(normal, along), -1.0, 1.0);
             let facing = clamp(dot(normal, toward_eye), -1.0, 1.0);
             var covered = 0u;
             var slice_occlusion = 0.0;
+            // The steps take every place between them in turn, or a foot that rises from the ground a
+            // few centimetres past one of them casts no shade there.
+            let start = fract(f32(id.x) * 0.56984029 + f32(id.y) * 0.75487766
+                + f32(frame.phase % 32u) * 0.75487766 + f32(slice) * 0.56984029 + f32(side) * 0.19);
             for (var step = 0u; step < steps; step++) {
-                let offset = (f32(step) + 0.65 + 0.3 * seed) / f32(steps);
+                let offset = (f32(step) + start) / f32(steps);
                 let distance = max(1.0, max_step * offset * offset);
                 let sample_pixel = pixel + direction * (distance * f32(side));
                 if any(sample_pixel < vec2(0.0)) || any(sample_pixel >= vec2<f32>(frame.extent)) { continue; }
@@ -193,7 +200,9 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
                 let front_angle = atan2(elevation, opposite);
                 let back_angle = atan2(back, opposite);
                 let mask = sectors((back_angle + HALF_PI) * (16.0 / PI), (front_angle + HALF_PI) * (16.0 / PI));
-                let slice_cosine = plane_normal * cos(front_angle) + facing * sin(front_angle);
+                // The middle of what the sample covers stands for all of it.
+                let middle = 0.5 * (front_angle + back_angle);
+                let slice_cosine = plane_normal * cos(middle) + facing * sin(middle);
                 let cosine = max(0.0, mix(slice_cosine, height / max(span, 1e-5), undersampled));
                 sample_contact(sample.zw, centre_delta, falloff, cosine, mask & ~covered);
                 slice_occlusion += falloff * cosine * f32(countOneBits(mask & ~covered));
@@ -203,13 +212,14 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
         }
     }
     let edge_distance = min(min(pixel.x, pixel.y), min(f32(frame.extent.x) - pixel.x, f32(frame.extent.y) - pixel.y));
-    let contact_strength = 0.14 * (1.0 + 1.5 * undersampled);
+    // What the rays of a path tracer find by a standing figure, a box and a wall, to a few hundredths.
+    let contact_strength = 0.12 * (1.0 + 1.5 * undersampled);
     // Fade the closest grazing receivers, where a facet crossing at the
     // silhouette can dominate a depth-derived tangent. Distant contacts
     // already account for the receiver's extended raster footprint.
     let reliable_tangent = max(smoothstep(0.09, 0.18, incidence),
         smoothstep(radius / 64.0, radius / 24.0, perspective_size));
-    let visibility = 1.0 - min(0.72, contact_strength * obscurance / f32(slices))
+    let visibility = 1.0 - min(0.92, contact_strength * obscurance / max(open, 1e-3))
         * reliable_tangent * resolved_radius * smoothstep(0.0, 16.0, edge_distance);
     store_contact(texel, vec4(visibility, depth.y, oct_encode(normal)));
 }
