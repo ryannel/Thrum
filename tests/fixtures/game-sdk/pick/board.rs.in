@@ -1,0 +1,50 @@
+//! The board: a 2D scene with a sprite, a tile, shapes, an effect, a light and a line of text.
+use crate::art;
+use thrum::prelude::*;
+
+const FLOOR: Layer = Layer::new("floor");
+
+#[derive(Scene)]
+pub struct Board;
+
+/// Goes round the middle.
+#[derive(Component)]
+pub struct Ship;
+
+prefabs! {
+    const SHIP: Prefab = "ship";
+}
+
+pub fn prefabs(game: Game) -> Game {
+    game.prefab(SHIP, PrefabDef::new((Sprite::new(art::ship::SHIP), Ship)))
+}
+
+pub fn board(scene: &mut Scene<Board>) {
+    scene.background(Color::NIGHT);
+    scene.camera(Camera2d::exactly(24.0, 18.0));
+    scene.tiles(Tileset::new(art::MARKS).tile_size(1).draws('#', art::marks::BLOCK).solid('#', FLOOR));
+    scene.on_enter(build);
+    scene.rules(circle);
+    scene.each_frame(show);
+}
+
+fn build(mut entities: Entities, mut level: LevelMut2d) {
+    level.add_tiles(&Tilemap::from_rows(["####", "...."]), vec2(-2, -7)); // @tiles
+    entities.spawn(SHIP.at(0, 0)); // @ship
+    entities.spawn((Transform2d::at(6, 4), Light2d::point(Color::rgb(1.0, 0.8, 0.5), 3))); // @lamp
+}
+
+fn circle(at: &mut Transform2d, _: With<Ship>, tick: Tick) {
+    let way = Angle::degrees(tick.seconds() * 60);
+    at.position = vec2(way.cos(), way.sin()) * num(3);
+}
+
+fn show(ships: Query<&Pose2d, With<Ship>>, mut draw: Draw2d, mut ui: Ui) {
+    draw.circle(vec2(-7, 3), 1.5).color(Color::RED); // @card
+    draw.circle(vec2(-6, 3), 1.5).color(Color::rgba(0.0, 0.0, 1.0, 0.5)).layer(3); // @pane
+    draw.emit(art::effects::SPARKS, vec2(7, -3)); // @sparks
+    for ship in &ships {
+        draw.ring(vec2(ship.position[0], ship.position[1]), 1.6).width(0.3).color(Color::GREEN); // @ring
+    }
+    ui.top_left(|ui| ui.text("Board 1")); // @title
+}

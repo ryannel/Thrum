@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""Ask a running game what its pixels are, offscreen on Metal or in Chrome, through `thrum mcp`.
+
+`sdk_pick.py <offscreen|chrome-webgpu|person> --output FOLDER [--work FOLDER]` makes the fixture game with this
+checkout's tool, puts one of everything into its two scenes, and asks for a pixel of each: a skinned
+walker, a cut-out leaf and the hole beside it, a turning mill, smoke before a box, the ground's soil, a
+decal, a trail, a line, a lamp's glow, the interface, a tile, a sprite and see-through shapes. The line of
+Rust in each answer must be the one the fixture marks with a name. `person` moves a mouse over the game's
+page instead, picks three moving things, reads the tools page beside it and films both. It opens no window:
+Chrome runs headless. Run it inside `lock gpu` (offscreen) or `lock "gpu chrome"`. `--work` keeps the game.
+"""
+import argparse
+from contextlib import nullcontext
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import signal
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+
+import model_props
+from run_v1_showcase import read_png
+from sdk_outside_game import ROOT
+from sdk_session import serve, started
+
+FIXTURE = ROOT / "tests/fixtures/game-sdk/pick"
+TOOL = ROOT / "target/debug/thrum"
+EYE, TARGET, FOV = (0.0, 2.2, 9.0), (0.0, 1.0, 0.0), math.radians(45.0)
+
+
+def seen(point, extent):
+    """Where the yard's camera shows a world point, in pixels from the top left."""
+    ahead = [t - e for t, e in zip(TARGET, EYE)]
+    length = math.hypot(*ahead)
+    ahead = [a / length for a in ahead]
+    up = (0.0, -ahead[2], ahead[1])
+    away = [p - e for p, e in zip(point, EYE)]
+    scale = extent[1] / 2 / math.tan(FOV / 2) / sum(a * b for a, b in zip(away, ahead))
+    return [int(extent[0] / 2 + away[0] * scale),
+            int(extent[1] / 2 - sum(a * b for a, b in zip(away, up)) * scale)]
+
+
+def laid(x, y, extent):
+    """Where the board's camera, which shows exactly 24 by 18 units, has a place."""
+    scale = min(extent[0] / 24, extent[1] / 18)
+    return [int(extent[0] / 2 + x * scale), int(extent[1] / 2 - y * scale)]
+
+
+def marked(name):
+    """The file and line of the fixture that end in a name."""
+    for stem in ("yard", "board"):
+        for number, line in enumerate((FIXTURE / f"{stem}.rs.in").read_text().splitlines(), 1):
+            if line.endswith(f"// @{name}"):
+                yield {"file": f"src/rules/{stem}.rs", "line": number}
+
+
+class Scene:
+    def __init__(self, mcp, output, label):
+        self.mcp, self.output, self.label = mcp, output, label
+        self.record, self.took = {}, []
+
+    def picture(self, **arguments):
+        reply, png = self.mcp.tool("picture", **arguments)
+        path = self.output / f"{self.label}.png"
+        path.write_bytes(png)
+        self.extent = reply["result"]["extent"]
+        self.colours = read_png(path)
+
+    def colour(self, at):
+        width, _, stride, pixels = self.colours
+        return list(pixels[(at[1] * width + at[0]) * stride:][:3])
+
+    def pixel(self, name, at):
+        started = time.monotonic()
+        answer = self.mcp.tool("pixel", x=at[0], y=at[1])["result"]["identity"]
+        self.took.append(time.monotonic() - started)
+        self.record[name] = {"at": at, "answer": answer}
+        (self.output / f"{self.label}.json").write_text(json.dumps(self.record, indent=1) + "\n")
+        assert answer["known"], (name, answer)
+        return answer
+
+    def expect(self, name, at, line=None, depth=0, **fields):
+        """The thing `depth` places from the front at a pixel, and what must be true of it."""
+        answer = self.pixel(name, at)
+        things = answer["things"]
+        assert len(things) > depth, (name, answer)
+        thing = things[depth]
+        if line:
+            assert thing.get("made") in marked(line), (name, list(marked(line)), answer)
+        for field, value in fields.items():
+            assert thing.get(field) == value, (name, field, value, answer)
+        return answer
+
+
+def position(mcp, component, transform):
+    row, = mcp.tool("entities", group={"by": "component", "name": component},
+                    components=[transform], limit=2)["result"]
+    at = row["components"][transform]["position"]
+    return row["entity"], [at[axis] for axis in "xyz" if axis in at]
+
+
+def the_yard(mcp, output):
+    yard = Scene(mcp, output, "yard")
+    mcp.tool("time", operation="step", ticks=60)
+    yard.picture()
+    extent = yard.extent
+    walker, (x, _, z) = position(mcp, "Walker", "Transform3d")
+    person = {"kind": "model", "entity": walker, "prefab": "walker", "file": "assets/person.glb"}
+    cloak = yard.expect("cloak", seen((x, 1.0, z), extent), "walker", **person)
+    assert "loak" in cloak["things"][0]["mesh"], cloak
+    head = yard.expect("head", seen((x, 1.6, z), extent), "walker", **person)
+    assert head["things"][0]["mesh"] != cloak["things"][0]["mesh"], head
+
+    # A card of leaves is only there where its picture is green, and the wall shows through the rest.
+    left, top = seen((-3.45, 1.25, 0), extent)
+    right, bottom = seen((-2.55, 0.4, 0), extent)
+    found = {"leaf": 0, "wall": 0}
+    for step in range(48):
+        at = [left + (right - left) * (step % 8) // 7, top + (bottom - top) * (step // 8) // 5]
+        near = [yard.colour([at[0] + a, at[1] + b]) for a in (-2, 0, 2) for b in (-2, 0, 2)]
+        green = all(g > r * 1.15 for r, g, _ in near)
+        red = all(r > g * 1.6 for r, g, _ in near)
+        if green or red:
+            name = "leaf" if green else "wall"
+            answer = yard.pixel(f"{name} {step}", at)
+            front = answer["things"][0]
+            expected = ("model", "assets/props/shrub.glb") if green else ("shape", None)
+            assert (front["kind"], front.get("file")) == expected, (name, yard.colour(at), answer)
+            assert front["made"] in marked("shrub" if green else "wall"), (name, answer)
+            found[name] += 1
+    assert min(found.values()) >= 3, found
+
+    yard.expect("mill", seen((-1, 0.8, 0.4), extent), "mill", kind="model", file="assets/props/mill.glb")
+    smoke = yard.pixel("smoke", seen((1, 0.95, 0.65), extent))
+    kinds = [thing["kind"] for thing in smoke["things"]]
+    assert "particles" in kinds and kinds[-1] == "shape", smoke
+    puff = smoke["things"][kinds.index("particles")]
+    assert puff["made"] in marked("smoke") and puff["asset"] == "effects/smoke", smoke
+    assert smoke["things"][-1]["made"] in marked("chimney"), smoke
+    yard.expect("ground", seen((-0.2, 0, 4.4), extent), "ground", kind="ground", soil="Grass")
+    glow = yard.pixel("glow", seen((2.4, 0, 0.6), extent))
+    assert glow["lit_by"][0]["prefab"] == "lantern", glow
+    yard.expect("lantern", seen((3, 1.65, 0), extent), "lantern", kind="model", prefab="lantern")
+    decal = yard.pixel("decal", seen((-3, 1.6, -0.8), extent))
+    ring, = [thing for thing in decal["things"] if thing["kind"] == "decal"]
+    assert ring["made"] in marked("decal") and decal["things"][-1]["made"] in marked("wall"), decal
+    _, at = position(mcp, "Ball", "Transform3d")
+    yard.expect("ball", seen(at, extent), "ball", kind="shape", shape="sphere")
+    yard.expect("line", seen((-2.5, 2.9, 0), extent), "line", kind="line")
+    yard.expect("late", seen((-1, 3, 0.2), extent), "late", kind="shape")
+    title = next(row for row in mcp.tool("screen")["result"]["texts"] if "Yard" in json.dumps(row))
+    yard.record["screen"] = title
+    left, top, width, height = title["area"]
+    words = yard.pixel("title", [int(left + width / 2), int(top + height / 2)])
+    assert words["things"][0]["kind"] == "interface" and words["things"][0]["made"] in marked("title"), words
+
+    # What the agent marks is there for the person, and a moment of the trace answers as the game did.
+    assert mcp.tool("pixel", entity=walker, show=True)["result"]["identity"]["things"][0]["entity"] == walker
+    yard.label = "yard-marked"
+    yard.picture()
+    mcp.tool("pixel", show=True)
+    tick = mcp.tool("status")["tick"]
+    mcp.tool("time", operation="step", ticks=30)
+    then = mcp.tool("trace_input", tick=tick, x=seen((x, 1.0, z), (960, 540))[0], y=seen((x, 1.0, z), (960, 540))[1])
+    (output / "trace.json").write_text(json.dumps(then, indent=1) + "\n")
+    past = then["result"]["pixel"]["identity"]["things"][0]
+    assert past["entity"] == walker and past["mesh"] == cloak["things"][0]["mesh"], past
+    return yard.took
+
+
+def the_board(mcp, output):
+    board = Scene(mcp, output, "board")
+    mcp.tool("time", operation="step", ticks=50)
+    board.picture()
+    extent = board.extent
+    ship, (x, y) = position(mcp, "Ship", "Transform2d")
+    board.expect("ship", laid(x, y, extent), "ship", kind="sprite", entity=ship, prefab="ship",
+                 file="assets/ship/ship.sheet.ron")
+    board.expect("ring", laid(x + 1.6, y, extent), "ring", kind="shape")
+    tile = board.expect("tile", laid(-1.5, -7.5 + 1, extent), "tiles", kind="tile")
+    assert tile["things"][0]["asset"] == "marks/block", tile
+    front = board.expect("pane", laid(-6.5, 3, extent), "pane", kind="shape")
+    assert 0.45 < front["things"][0]["covers"] < 0.55, front
+    assert front["things"][1]["made"] in marked("card"), front
+    glow = board.pixel("lamp", laid(6, 4, extent))
+    assert glow["things"][-1]["kind"] == "background", glow
+    assert glow["lit_by"][0]["made"] in marked("lamp"), glow
+    return board.took
+
+
+def make(work, env):
+    game = work / "pick"
+    if not game.exists():
+        subprocess.run([TOOL, "new", game, "--template", "3d"], env=env, check=True)
+    source, assets = game / "src", game / "assets"
+    for old in source.glob("*.rs"):
+        if old.name not in ("art.rs", "main.rs"):
+            old.unlink()
+    (source / "rules").mkdir(exist_ok=True)
+    for file in FIXTURE.glob("*.rs.in"):
+        home = source / "rules" if file.name.startswith(("yard", "board")) else source
+        shutil.copyfile(file, home / file.stem)
+    for folder in ("props", "effects", "marks", "ship"):
+        (assets / folder).mkdir(exist_ok=True)
+    for prop in (model_props.shrub, model_props.mill, model_props.lamp):
+        prop().write(assets / "props" / f"{prop.__name__}.glb")
+    shutil.copytree(ROOT / "tools/thrum-cli/templates/2d/assets/ship", assets / "ship", dirs_exist_ok=True)
+    (assets / "marks/marks.png").write_bytes(model_props.png(32, lambda x, y: (
+        (240, 220, 90, 255 if y < 16 and 4 < math.hypot(x - 7.5, y - 7.5) < 7.5 else 0) if x < 16
+        else (120, 130, 150, 255 if y < 16 else 0))))
+    (assets / "marks/marks.sheet.ron").write_text(
+        'Sheet(\n    grid: (16, 16),\n    unit: 16.0,\n    origin: Center,\n    frames: ["ring"],\n'
+        '    tiles: {"block": Tile(fill: 1)},\n)\n')
+    (assets / "effects/smoke.effect.ron").write_text(
+        "Effect3d(\n    look: Puff, count: 40, from: Sphere(0.1), life: (1.0, 1.4), speed: (0.4, 0.8), cone: 40.0,\n"
+        "    size: [(0.0, 0.3), (1.0, 0.7)],\n"
+        "    color: [(0.0, (0.7, 0.7, 0.7, 0.4)), (1.0, (0.7, 0.7, 0.7, 0.2))],\n)\n")
+    (assets / "effects/sparks.effect.ron").write_text(
+        "Effect(\n    count: 40, from: Circle(0.15), life: (0.25, 0.45), speed: (1.5, 4.0),\n"
+        "    size: [(0.0, 0.4), (1.0, 0.1)],\n)\n")
+    with (work / "check.log").open("w") as log:
+        checked = subprocess.run([TOOL, "check", "--cook"], cwd=game, env=env, stdout=log, stderr=log)
+    if checked.returncode:
+        sys.exit(f"the fixture game does not pass its check: {work / 'check.log'}")
+    return game
+
+
+def person(game, env, output):
+    """Run the page and the tools beside it, let the driver point, and join its frames into a film."""
+    marker = game / "target/.thrum-tools"
+    marker.unlink(missing_ok=True)
+    env = dict(env, THRUM_BROWSER="/usr/bin/true")
+    log = output / "game.log"
+    with log.open("w") as sink:
+        running = subprocess.Popen([TOOL, "run", "--web"], cwd=game, env=env, stdout=sink, stderr=sink,
+                                   start_new_session=True)
+    try:
+        until, play = time.monotonic() + 1800, None
+        while not (play and marker.is_file()):
+            assert running.poll() is None and time.monotonic() < until, log.read_text()[-3000:]
+            play = next((line.split("=", 1)[1] for line in log.read_text().splitlines()
+                         if line.startswith("THRUM_GAME_URL=")), None)
+            time.sleep(0.2)
+        with tempfile.TemporaryDirectory(prefix="thrum-sdk-pick-chrome-") as profile:
+            subprocess.run(["node", ROOT / "scripts/sdk_pick_person.mjs", marker.read_text() + "/", play, output, profile],
+                           check=True)
+    finally:
+        os.killpg(running.pid, signal.SIGTERM)
+        running.wait(timeout=20)
+    frames = json.loads((output / "person.json").read_text())["frames"]
+    rate = f"{len(frames) / (frames[-1] / 1000):.3f}"
+    sides = [argument for side in (0, 1) for argument in ("-framerate", rate, "-i", output / f"frame-{side}-%04d.jpg")]
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *sides, "-filter_complex", "hstack", "-pix_fmt", "yuv420p",
+                    output / "person.mp4"], check=True)
+    for frame in output.glob("frame-*.jpg"):
+        frame.unlink()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("target", choices=("offscreen", "chrome-webgpu", "person"))
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--work", type=Path)
+    parser.add_argument("--make", action="store_true", help="make the game and stop before it runs")
+    arguments = parser.parse_args()
+    output = arguments.output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ)
+    kept = arguments.work and arguments.work.resolve()
+    if kept:
+        kept.mkdir(parents=True, exist_ok=True)
+    with nullcontext(kept) if kept else tempfile.TemporaryDirectory(prefix="thrum-sdk-pick-") as work:
+        game = make(Path(work), env)
+        if arguments.make:
+            return
+        if arguments.target == "person":
+            return person(game, env, output)
+
+        def drive(mcp):
+            started(mcp, arguments.target)
+            took = the_yard(mcp, output)
+            assert mcp.tool("log")["errors"] == []
+            mcp.tool("stop")
+            mcp.tool("start", target=arguments.target, scene="Board")
+            took += the_board(mcp, output)
+            assert mcp.tool("log")["errors"] == []
+            assert mcp.tool("stop")["stopped"]
+            return took
+        took = serve(TOOL, game, env, output, arguments.target, drive)
+    print(f"{len(took)} pixels named on {arguments.target}; the middle one took "
+          f"{statistics.median(took) * 1000:.0f} ms from question to answer, at a load of {os.getloadavg()[0]:.0f}")
+
+
+if __name__ == "__main__":
+    main()
