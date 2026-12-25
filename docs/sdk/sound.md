@@ -69,15 +69,8 @@ pretend to be: `thrum check` names every sound that is still one, and so does an
 
 ### Bring in a recording
 
-Any `.wav` or `.ogg` will do, at any rate, and the cook brings it to 48 kHz. Read the licence on the page of each sound
-before you ship it. This list is from memory, and terms change:
-
-- **Freesound** has the most, each with a licence of its own. Filter for Creative Commons 0. CC BY needs a credit in your
-  game, and NonCommercial can't be in one that is sold.
-- **Sonniss** gives away a large library from game sound designers each year, for use in games without a credit.
-- **Kenney**, and what is CC0 on **OpenGameArt**, is small, clean and free of conditions.
-- **The BBC's sound effects** are free for personal use and research. A game needs their paid licence.
-- **A phone** in a quiet room does for doors, steps, cloth and switches.
+[Get art and sound](art.md) names the places with free recordings, and their licences. A phone in a quiet room does for
+doors, steps, cloth and switches. Any `.wav` or `.ogg` will do, at any rate, and the cook brings it to 48 kHz.
 
 Before you save one into the game:
 

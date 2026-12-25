@@ -93,7 +93,9 @@ fn answer(
 ) -> Result<(), String> {
     let mut game = game().map_err(|error| error.to_string())?;
     let parameters = params_file().map(Followed::new);
-    apply_params(config.name, &mut game)?;
+    // The scene's own file is for the scene as it opens, and an option may start another view of it
+    // that lacks some of those controls. A window goes on without them too.
+    let _reported = apply_params(config.name, &mut game)?;
     let (device, queue, capabilities) =
         pollster::block_on(headless_device_for(&game)).map_err(|error| error.to_string())?;
     let surface = SurfaceProfile {

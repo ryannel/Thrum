@@ -163,7 +163,9 @@ impl GroundBandPrepared {
         let mapping = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Sun-path ground band mapping"),
             size: size_of::<GroundBandMapping>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            usage: wgpu::BufferUsages::UNIFORM
+                | wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         let result = Self {

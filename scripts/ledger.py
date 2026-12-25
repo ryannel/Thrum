@@ -20,8 +20,8 @@ MAX_TECHNIQUE = 400
 TOP_LEVEL = ("schema_version", "reading", "targets", "state_vocabulary",
              "responsibilities", "capabilities", "techniques")
 LISTS = ("responsibilities", "capabilities", "techniques")
-REQUIRED = ("id", "name", "responsibility", "reach", "modules", "implementation", "correctness",
-            "visuals", "device", "rests_on")
+REQUIRED = ("id", "name", "responsibility", "modules", "implementation", "correctness", "visuals",
+            "device", "rests_on")
 OPTIONAL = ("waits_on", "note")
 STATUSES = ("implementation", "correctness", "visuals")
 VOCABULARY = {
@@ -32,7 +32,9 @@ VOCABULARY = {
 }
 TECHNIQUE = ("technique", "source", "owner", "capability")
 RESPONSIBILITY = {"id", "name", "parent"}
-REACH = "write \"sdk <chapter>\", \"crate <name> ...\" or \"none\", as `thrum describe` tells a game's maker"
+# What a game can use was a field here once, and nothing kept it true.
+GONE = {"reach": "what a game can use is in docs/sdk/howto.md and docs/sdk/not-built.md, which the "
+                 "tool's tests hold to the SDK's public items"}
 
 
 def layout(ledger):
@@ -50,22 +52,7 @@ def layout(ledger):
 FIVE_RULES = (f"a landing edits a capability's row in place and writes nothing else, by the five rules in {RULES}")
 
 
-def check_reach(root, reach):
-    """Why a row's reach is wrong, or None. A game's maker is told what it says, so it must be true."""
-    level, *names = str(reach).split(" ")
-    if level == "none" and not names:
-        return None
-    if level == "sdk" and len(names) == 1:
-        if f"]({names[0]}.md)" in (root / "docs/sdk/llms.txt").read_text(encoding="utf-8"):
-            return None
-        return f"names no chapter {names[0]!r} of docs/sdk/llms.txt"
-    if level == "crate" and names:
-        absent = [name for name in names if not (root / "crates" / name / "Cargo.toml").is_file()]
-        return f"names no crate {', '.join(absent)} under crates/" if absent else None
-    return "is not a reach"
-
-
-def check_rows(root, ledger):
+def check_rows(ledger):
     errors = []
     targets = ledger.get("targets", [])
     vocabulary = ledger.get("state_vocabulary", {})
@@ -81,6 +68,9 @@ def check_rows(root, ledger):
             errors.append(f"{where}: the id is used twice; give one of the rows another id, or merge them")
         seen.add(name)
         for field in sorted(set(row) - set(REQUIRED) - set(OPTIONAL)):
+            if field in GONE:
+                errors.append(f"{where}: field {field} is gone: {GONE[field]}")
+                continue
             errors.append(f"{where}: field {field} is not a row field; use only {', '.join(REQUIRED + OPTIONAL)}, "
                           f"since {FIVE_RULES}")
         for field in REQUIRED:
@@ -93,10 +83,6 @@ def check_rows(root, ledger):
         if "responsibility" in row and row["responsibility"] not in responsibilities:
             errors.append(f"{where}: responsibility {row['responsibility']!r} is not listed; write one id "
                           "from responsibilities")
-        if "reach" in row and (wrong := check_reach(root, row["reach"])):
-            errors.append(f"{where}: reach {row['reach']!r} {wrong}; {REACH}")
-        if row.get("implementation") == "not_started" and row.get("reach", "none") != "none":
-            errors.append(f"{where}: nothing is built, so its reach is none; {REACH}")
         for status in STATUSES:
             if status in row and row[status] not in vocabulary.get(status, []):
                 errors.append(f"{where}: {status} {row[status]!r} is not a state; write one of "
@@ -159,7 +145,7 @@ def check(root, text=None):
     for entry in responsibilities:
         if not isinstance(entry, dict) or not {"id", "name"} <= set(entry) <= RESPONSIBILITY:
             errors.append(f"{LEDGER}: responsibility {entry!r} has fields outside id, name and parent")
-    errors += check_rows(root, ledger)
+    errors += check_rows(ledger)
     rows = {r.get("id") for r in ledger.get("capabilities", []) if isinstance(r, dict)}
     for index, technique in enumerate(ledger.get("techniques", [])):
         name = technique.get("technique", f"techniques[{index}]") if isinstance(technique, dict) else index

@@ -1239,6 +1239,48 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
     /// Clear any tentative per-frame identity code grant before an ordinary draw or after refusal.
     fn clear_forward_identity_grants(&mut self) {}
 
+    /// Draw the forward pass's things again for a [pick](crate::pick), each on its own.
+    ///
+    /// The scene's groups 0, 1 and 3 are bound as for [`Self::draw`], and everything still holds the
+    /// frame that was just submitted. The default gives the whole contribution as one thing.
+    fn draw_picked(&self, picked: &mut crate::pick::PickPass<'_, '_>) {
+        if self.draw_stages().contains(&SceneDrawStage::Opaque) {
+            let system = system_of(
+                &self.pass_owners(crate::timing::ContributedPass::Opaque),
+                self.name(),
+            );
+            picked.thing(crate::pick::Thing::System(system), |pass| self.draw(pass));
+        }
+    }
+
+    /// The things that one after-opaque pass draws and that a [pick](crate::pick) at `view` may
+    /// find, in the order they are drawn. The default gives the pass as one thing.
+    fn late_things(
+        &self,
+        index: usize,
+        _view: &crate::pick::PickView,
+        _frame: &ContributionFrame,
+    ) -> Vec<crate::pick::Thing> {
+        let owners = self.pass_owners(crate::timing::ContributedPass::AfterOpaque(index));
+        vec![crate::pick::Thing::System(system_of(&owners, self.name()))]
+    }
+
+    /// Draw one of [`Self::late_things`] alone, as [`Self::draw_after_opaque`] draws them all.
+    fn draw_late_thing(
+        &self,
+        index: usize,
+        _thing: &crate::pick::Thing,
+        pass: &mut wgpu::RenderPass<'_>,
+        frame: &ContributionFrame,
+    ) {
+        self.draw_after_opaque(index, pass, frame);
+    }
+
+    /// The box in the world that one of this contribution's pieces fills, in the last frame.
+    fn thing_bounds(&self, _thing: &crate::pick::Thing) -> Option<ShadowBounds> {
+        None
+    }
+
     /// Draw opaque geometry into the four-target forward identity continuation pass.
     ///
     /// Groups 0, 1 and 3 are the scene's, matching [`Self::draw`]. Called once in place of
@@ -1441,6 +1483,16 @@ pub(crate) struct SurfaceParts {
     pub(crate) light_layout: crate::runtime::PipelineInput<wgpu::BindGroupLayout>,
     pub(crate) material_layout: crate::runtime::PipelineInput<wgpu::BindGroupLayout>,
     pub(crate) fragment_entry: &'static str,
+}
+
+/// What a tool calls the system behind a pass: its first owner, or the module that draws it.
+fn system_of(owners: &crate::timing::PassOwners, name: &str) -> std::sync::Arc<str> {
+    let module = name.split("::").next().unwrap_or(name);
+    owners
+        .systems()
+        .first()
+        .cloned()
+        .unwrap_or_else(|| module.split('_').collect::<Vec<_>>().join("-").into())
 }
 
 #[cfg(test)]

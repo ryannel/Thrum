@@ -11,6 +11,7 @@ pub(crate) mod command;
 pub(crate) mod frame;
 pub(crate) mod offer;
 pub(crate) mod pull;
+pub(crate) mod zoom;
 
 /// A digital action's state and edges in the current tick.
 ///
@@ -434,6 +435,13 @@ pub trait Actions: Data + crate::frame::input::ScreenActions + Default {
     /// fn add<A: ::thrum::Actions>(sample: &mut A, controls: &A) { sample.combine_controls(controls); }
     /// ```
     fn combine_controls(&mut self, controls: &Self);
+    /// Whether one of its buttons went down or up this tick.
+    #[doc(hidden)]
+    ///
+    /// ```
+    /// fn pressed<A: ::thrum::Actions>(value: &A) -> bool { value.changed_by_a_press() }
+    /// ```
+    fn changed_by_a_press(&self) -> bool;
 }
 
 /// A map of actions available to the local screen.
@@ -505,6 +513,13 @@ pub trait ActionField: Clone + Default {
     /// fn hold<A: ActionField>(value: &mut A) { value.limit(AimLimits::DEFAULT); }
     /// ```
     fn limit(&mut self, _: aim::AimLimits) {}
+    /// Hold an admitted `Zoom` within its field's limits. Other actions have none.
+    ///
+    /// ```
+    /// use thrum::__derive::{ActionField, ZoomLimits};
+    /// fn hold<A: ActionField>(value: &mut A) { value.limit_zoom(ZoomLimits::DEFAULT); }
+    /// ```
+    fn limit_zoom(&mut self, _: zoom::ZoomLimits) {}
     ///
     /// ```
     /// fn release<A: ::thrum::__derive::ActionField>(value: &mut A) { value.finish_sample(); }
@@ -523,6 +538,14 @@ pub trait ActionField: Clone + Default {
     /// fn add<A: ::thrum::__derive::ActionField>(sample: &mut A, controls: &A) { sample.combine_controls(controls); }
     /// ```
     fn combine_controls(&mut self, controls: &Self);
+    /// Whether this button went down or up this tick. What is steered never does.
+    ///
+    /// ```
+    /// fn pressed<A: ::thrum::__derive::ActionField>(value: &A) -> bool { value.changed_by_a_press() }
+    /// ```
+    fn changed_by_a_press(&self) -> bool {
+        false
+    }
 }
 
 impl ActionField for Button {
@@ -550,7 +573,8 @@ impl ActionField for Button {
             }
             crate::dev::ActionEdit::Steer { .. }
             | crate::dev::ActionEdit::Heading { .. }
-            | crate::dev::ActionEdit::Aim { .. } => {
+            | crate::dev::ActionEdit::Aim { .. }
+            | crate::dev::ActionEdit::Zoom { .. } => {
                 return Err(crate::Error::invalid(
                     "dev input",
                     "a button cannot be steered",
@@ -613,6 +637,10 @@ impl ActionField for Button {
         let controls_hold = controls.held && !controls.released;
         self.held |= controls.held;
         self.released = (self.released || controls.released) && !device_held && !controls_hold;
+    }
+
+    fn changed_by_a_press(&self) -> bool {
+        self.pressed || self.released
     }
 }
 
@@ -872,6 +900,9 @@ unsafe impl<A: Actions> Param for Inputs<'_, A> {
                 value.clone_from(&state.idle);
             } else if let Some(input) = context.candidate.state.input.read::<A>(seat) {
                 value.clone_from(input);
+                if input.changed_by_a_press() {
+                    context.candidate.hear_a_hand();
+                }
             }
         }
         Ok(())

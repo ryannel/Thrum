@@ -31,6 +31,7 @@ mod level3d;
 mod library;
 mod list;
 mod logging;
+mod made;
 mod names;
 mod notice;
 mod number;
@@ -97,7 +98,7 @@ pub use frame::look::{
 pub use frame::model::{Material, Model, ModelAsset, ModelClip, ModelLook, Play, ShownModel};
 pub use frame::particle::deep::DrawnParticle3d;
 pub use frame::particle::{DrawnParticle, EmitDraw};
-pub use frame::rendering::{Contact, Edges, GivesWay, Look};
+pub use frame::rendering::{Contact, Edges, GivesWay, Look, WaterDetail};
 pub use frame::shader::{ShaderInput, ShaderInputs, ShaderValue};
 pub use frame::shape::{DrawnShape, DrawnShapeKind, LineDraw, RingDraw, ShapeDraw};
 pub use frame::sky::{Below, Ground, Sky};
@@ -124,6 +125,7 @@ pub use input::offer::{
     Answer, Asked, MyOffer, Offer, OfferId, OfferStatus, Offers, Pending, Tally,
 };
 pub use input::pull::Pull;
+pub use input::zoom::Zoom;
 pub use input::{Action, Actions, Axis, BotInputs, Button, Heading, Inputs, LocalActions, Stick};
 pub use level::{
     Cell, FoundTiles, Level2d, LevelMut2d, LevelPiece, Mark, Placed, Tile, TileLoad, Tilemap,
@@ -336,8 +338,8 @@ pub mod prelude {
         ShaderInput, ShaderInputs, Shape2d, Shown, Side, Single, Size, Sky, SolidLayer, Sound,
         SoundAsset, Space2d, Spawn, Split, Sprite, SpriteAsset, Stick, Style, Tally, Text, Theme,
         Tick, TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d,
-        Ui, Unheard, Vec2, Vec3, Water, WaterAt, Weather, With, WithDisabled, Without, ids, num,
-        physics, prefabs, rules_module, seconds, test_id, vec2, vec3,
+        Ui, Unheard, Vec2, Vec3, Water, WaterAt, Weather, With, WithDisabled, Without, Zoom, ids,
+        num, physics, prefabs, rules_module, seconds, test_id, vec2, vec3,
     };
     pub use crate::{
         Axle, Ball3d, Body3d, Bounds3d, Broke3d, Car, Collider3d, Contact3d, Hinge3d, Hit3d,
@@ -404,6 +406,7 @@ pub mod __derive {
     };
     pub use crate::input::aim::AimLimits;
     pub use crate::input::frame::{Admission as InputAdmission, Cursor as InputCursor};
+    pub use crate::input::zoom::ZoomLimits;
     pub use crate::input::{
         ActionField,
         command::CommandRead,
@@ -417,7 +420,7 @@ pub mod __derive {
         Function, Group, Invocation, ReadFunction, Rule, RuleFunction, RuleOutput,
         ScheduledFunction,
     };
-    pub use crate::scene::authored::{AuthoredField, ReadSceneField, SceneField};
+    pub use crate::scene::authored::{AuthoredField, OwnDefault, ReadSceneField, SceneField};
     pub use crate::scene::{Duration, PhaseDuration, PlayerSpawn, SceneDescription, SpawnCallback};
     pub use crate::scene::{PhaseRequests, SceneRequests, StillRequests};
     pub use crate::settings::{

@@ -1,5 +1,8 @@
 # Making assets with AI tools
 
+[Get art and sound](../sdk/art.md) in the book says where to find free files, what fits a game and which mistakes to avoid.
+This page has the longer notes on the generators.
+
 For an agent that has to make a model, a texture or a material. It says what the tools can do and where they let you down.
 How you make the asset is your choice, and it is judged in the engine: at the game's camera, in its light, moving.
 
@@ -49,17 +52,12 @@ file from the command line.
 A game starts with [stand-ins](../sdk/sound.md#start-before-you-have-recordings) and ends with recordings. Synthesis and
 sound generators do for menus and machines, and are heard at once in a step, a shot, an animal or a voice.
 
-**This was written from memory on 25 December 2026 and no page was read.** Read the licence on the page of each sound.
+[Get art and sound](../sdk/art.md) lists BigSoundBank, the Free Firearm library, Kenney and Freesound with their licences.
+Two more, **written from memory on 25 December 2026, with no page read**:
 
-- **Freesound** has the most. Every sound has its own licence: filter for Creative Commons 0. Attribution (CC BY) needs a
-  credit in the game, and NonCommercial can't ship in anything sold.
 - **Sonniss** gives away a large library from game sound designers each year, for commercial use without credit, under
   its own licence. It doesn't let you pass the files on by themselves, so keep them out of a public repository.
-- **Kenney** and the CC0 part of **OpenGameArt** are small, clean and free of conditions. OpenGameArt also holds
-  share-alike work, which this project doesn't take.
 - **The BBC's sound effects** are free for personal and research use only. Shipping one needs a paid licence.
-- **Your own phone** in a quiet room is enough for doors, steps, cloth and switches. Record close, and more takes than you
-  need.
 
 Take several takes of a thing that repeats, from the same recording, so that they belong together. Then
 `thrum listen <file>` says whether it clips, starts late or leans to one side.

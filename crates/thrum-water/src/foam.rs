@@ -37,7 +37,8 @@ pub(super) fn quality() -> thrum_render::contribution::QualitySettings {
             value: gpu::SIDE,
             range: 128..=gpu::SIDE,
             invalidation: QualityInvalidation::EffectHistory,
-            governor_steps: Some([gpu::SIDE, 192, 128]),
+            // At 128 cells the fine level ends 16 m away, and the coarse one shows straight edges.
+            governor_steps: Some([gpu::SIDE, 192, 192]),
         },
         QualityKnob {
             name: "water.foam_cadence".into(),

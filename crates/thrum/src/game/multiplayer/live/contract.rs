@@ -141,13 +141,15 @@ impl Watch {
     }
 }
 
-/// Ctrl-C, and the signal that asks a process to end.
+/// Ctrl-C, the signal that asks a process to end, and the one it gets when its terminal closes.
 mod asked {
     use std::sync::atomic::{AtomicBool, Ordering};
 
+    const HANGUP: i32 = 1;
     const INTERRUPT: i32 = 2;
     const TERMINATE: i32 = 15;
     const DEFAULT: usize = 0;
+    const IGNORE: usize = 1;
     static ASKED: AtomicBool = AtomicBool::new(false);
 
     #[expect(unsafe_code, reason = "only C's signal hears Ctrl-C")]
@@ -165,6 +167,12 @@ mod asked {
         for number in [INTERRUPT, TERMINATE] {
             // SAFETY: both numbers are the same on macOS and Linux, and `hear` has C's calling convention.
             unsafe { signal(number, hear as usize) };
+        }
+        // SAFETY: as above.
+        if unsafe { signal(HANGUP, hear as usize) } == IGNORE {
+            // `nohup` asked for a host that outlives its terminal.
+            // SAFETY: as above.
+            unsafe { signal(HANGUP, IGNORE) };
         }
     }
 

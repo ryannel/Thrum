@@ -159,7 +159,17 @@ pixel's footprint, because fading by its long side leaves a smooth belt across t
 preparation refuses more. Overturning is the breaker section's job.
 
 **River depth is refined in the pixel** (`map_gpu/river_depth_refine.wgsl`), because a coarse triangle cuts through a steep
-reach. The lens cut calls the same height function, so the views from above and below agree.
+reach. The lens cut calls the same height function, so the views from above and below agree. It
+stops a tenth of a pixel from the place, whatever the lens, because nobody sees less and each step reads every wave again.
+A pass that writes its own depth is tested against the scene only after it is shaded, so the shader leaves out water behind
+the ground itself.
+
+**The wet film looks for the shore first.** It is a pass over the whole picture for a band a few steps wide. `film_reaches`
+in `foam/film.wgsl` answers most pixels from the texels of the bed, with the same level and swash as the lookup it saves. A
+new rule for how far the film goes has to widen that test too.
+
+**Water that nobody sees is not worked out.** The Sun's net is drawn only where the view has water over the ground around the
+eye (`sight.rs`), and a band of waves only when some body has a gain for it (`Raised` in `wave_quality.rs`).
 
 **A quality change keeps the simulation.** The map, surf, ambient waves, interaction waves, foam, query ring and body
 records move into the replacement (`prepare/carried.rs`). New state that is not added there is lost at each change.
@@ -328,8 +338,10 @@ level instead of being deleted. The governor starts at the preset's value and ne
 - Ultra differs from High only in shaft steps, 32 against 16.
 - No preset draws caustics less than every frame, because a net that updates every other frame twinkles.
 - No preset's foam field is under 192 cells. At 128 it ended 16 m from the camera and showed as a slab.
-- **The governor can still go lower than any preset.** Each module's `quality()` lists its steps and `shape` only caps them,
-  so its lowest tier gives 128 foam cells and caustics every fourth frame (`foam.rs`, `caustics/quality.rs`).
+- **The governor takes only what a player does not see go.** Each module's `quality()` lists its steps and `shape` caps
+  them. The net of light gets coarser cells and a smaller window, and never fewer pictures or depths. How far a shore is
+  reflected and how far down the water is clear are not governed, because both change while somebody looks at them. The
+  mirror views go with the scene's other reflections, last of all (`GivesWay` in `thrum-render/src/governor.rs`).
 
 ### Checks
 

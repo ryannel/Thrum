@@ -7,6 +7,8 @@ use std::{
 
 use thrum_core::StableId;
 
+#[cfg(feature = "dev")]
+use crate::made::Made;
 use crate::{
     Data,
     physics::{Rigid, check_edited},
@@ -124,6 +126,7 @@ impl Entities<'_> {
     /// ```
     /// # Panics
     /// Only if the structural edit pool is poisoned or the entity ID space is exhausted.
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn spawn(&mut self, tuple: impl Spawn) -> Entity {
         self.0.spawn(tuple)
     }
@@ -220,6 +223,7 @@ impl Changes {
 }
 
 impl Changes {
+    #[cfg_attr(feature = "dev", track_caller)]
     pub(crate) fn spawn(&mut self, tuple: impl Spawn) -> Entity {
         if tuple
             .prefab()
@@ -230,6 +234,13 @@ impl Changes {
             return Entity(0);
         }
         let entity = self.reserve();
+        #[cfg(feature = "dev")]
+        {
+            let here = Made::here();
+            let made = here.line().map_or(self.glyph, |_| here);
+            let mut pool = self.pool.lock().expect("structural edit pool");
+            pool.makers.spawned(entity, made);
+        }
         if tuple.prefab().is_some() {
             if let Err(error) = self.spawn_prefab(entity, &tuple, None) {
                 self.error.get_or_insert(error);
@@ -313,6 +324,9 @@ pub struct Changes {
     pool: Arc<Mutex<EditPool>>,
     world_capacity: usize,
     prefab_capacity: Option<usize>,
+    /// Where a tile map's glyph said what it spawns, while that spawns it.
+    #[cfg(feature = "dev")]
+    pub(crate) glyph: Made,
 }
 
 impl Changes {
@@ -326,6 +340,8 @@ impl Changes {
             births: Vec::with_capacity(capacity),
             edits: Vec::with_capacity(capacity.saturating_mul(3)),
         });
+        #[cfg(feature = "dev")]
+        pool.makers.make_room(capacity);
         self.spawns = buffers.births;
         self.family_edits = buffers.edits;
         self.prefab_capacity = Some(capacity);
@@ -846,6 +862,10 @@ impl Changes {
                     candidate.departed.extend(place.map(|at| (*entity, at)));
                 }
                 candidate.retired_entities.push(*entity);
+                #[cfg(feature = "dev")]
+                let mut pool = self.pool.lock().expect("structural edit pool");
+                #[cfg(feature = "dev")]
+                pool.makers.retired(*entity);
                 candidate.staged_world_edits = true;
                 edits.push(Edit::despawn(permit, handle));
             }
@@ -1043,6 +1063,8 @@ pub(crate) struct EditPool {
     pub(crate) births: Vec<Box<dyn SpawnValue>>,
     pub(crate) components: Vec<Box<dyn QueuedComponent>>,
     prefab_buffers: Option<PrefabBuffers>,
+    #[cfg(feature = "dev")]
+    pub(crate) makers: crate::made::Makers,
 }
 
 struct PrefabBuffers {

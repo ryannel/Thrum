@@ -117,6 +117,7 @@ impl ControllerRules {
                 crate::game::multiplayer::prediction_ticks(self.rate),
                 candidate.events,
                 candidate.control_emissions.expect("predicted emissions"),
+                candidate.answered,
             );
         }
         result
@@ -146,6 +147,7 @@ impl ControllerRules {
                 continue;
             }
 
+            candidate.heard_a_hand();
             let before = candidate.events.lengths().collect::<Vec<_>>();
             let result = catch_unwind(AssertUnwindSafe(|| {
                 for condition in &rule.conditions {

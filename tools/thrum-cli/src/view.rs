@@ -123,6 +123,12 @@ fn run(context: &mut CliContext<'_>, words: &[String]) -> ExitCode {
         Ok(asked) => asked,
         Err(why) => return context.misread(&why),
     };
+    if context.environment.only_compile && asked.window.is_none() {
+        return match kept::program(&here(context)) {
+            Ok(_) => ExitCode::SUCCESS,
+            Err(error) => context.refuse(error.as_ref()),
+        };
+    }
     let shown = match &asked.window {
         Some(target) => stage(context, &asked.model, target).map(|()| None),
         None => picture(here(context), &asked.model, asked.picture.as_deref()).map(Some),

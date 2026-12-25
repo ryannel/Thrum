@@ -295,12 +295,12 @@ fn ask_commands() -> Vec<(&'static str, CliEntry)> {
             "describe",
             CliEntry::builtin(
                 BuiltinCli::Describe,
-                "List what this Thrum offers: capabilities and whether a game can reach them, commands, tools, errors and settings.",
+                "Say whether a game can do something, in any words, or list this Thrum's capabilities, commands, tools, errors and settings.",
                 &[FORMAT],
                 &[],
                 &[(
                     14,
-                    "thrum describe [capabilities|commands|tools|errors|settings [<name>]]",
+                    "thrum describe [capabilities [<words>]|commands|tools|errors|settings [<name>]]",
                 )],
             ),
         ),

@@ -129,7 +129,7 @@ pub(super) struct Caustics {
     // Published only by an ordinary submission. A rejected upload may
     // have written the mapping, so the next attempt must restore it.
     published: Option<(quality::Values, bool)>,
-    daylight: bool,
+    lit: bool,
     submitted: u64,
     pending: bool,
     columns_only: bool,
@@ -341,7 +341,7 @@ impl Caustics {
             },
             current: None,
             published: None,
-            daylight: false,
+            lit: false,
             submitted: 0,
             pending: false,
             columns_only: false,
@@ -402,7 +402,7 @@ impl Caustics {
         &mut self,
         queue: &wgpu::Queue,
         frame: &ContributionFrame,
-        map: Option<(&thrum_water_model::Map, bool)>,
+        map: Option<(&thrum_water_model::Map, bool, &crate::sight::Sheets)>,
         surface_level: f64,
         tail_variance: f64,
         quality: quality::Values,
@@ -415,29 +415,10 @@ impl Caustics {
         let sun = frame
             .environment
             .map_or([0.0, 1.0, 0.0], |light| light.true_sun.toward_sun);
-        self.daylight = sun[1] > 0.0;
-        // Dawn and dusk publish the whole group once, even off cadence.
-        self.pending = self.pending
-            || self.published != Some((quality, self.daylight))
-            || frame.history_reset
-            || (self.daylight && self.submitted.is_multiple_of(u64::from(quality.cadence)));
-        // A tide or flood can still move a receiver under the surface
-        // while the focusing field sleeps. Refresh only its column map.
-        let level_bits = (surface_level as f32).to_bits();
-        let sleeping = !self.pending && !self.daylight && self.columns.is_some();
-        self.columns_only = sleeping && map.is_some_and(|(_, dirty)| dirty);
-        // A single unbounded body carries its level in the uniform alone.
-        let uniform_only = sleeping && map.is_none() && self.level_bits != level_bits;
-        if !self.pending && !self.columns_only && !uniform_only {
-            return;
-        }
-        self.level_bits = level_bits;
-        let map = map.map(|(map, _)| map);
-        self.current = Some(quality);
         let span = f64::from(quality.window) as f32;
         let eye_xz = [f64::from(frame.camera[0]), f64::from(frame.camera[2])];
         let level = map
-            .and_then(|map| map.sample(eye_xz))
+            .and_then(|(map, ..)| map.sample(eye_xz))
             .map_or(surface_level, |sample| sample.row.level);
         let origin = window_origin(
             Vec3::from_array(frame.camera),
@@ -445,6 +426,27 @@ impl Caustics {
             level as f32,
             span,
         );
+        // The Sun draws a net only on ground under water that this view can see.
+        self.lit =
+            sun[1] > 0.0 && map.is_none_or(|(map, _, sheets)| sheets.reach(map, origin, span));
+        // Dawn, dusk and water coming into sight publish the whole group once, even off cadence.
+        self.pending = self.pending
+            || self.published != Some((quality, self.lit))
+            || frame.history_reset
+            || (self.lit && self.submitted.is_multiple_of(u64::from(quality.cadence)));
+        // A tide or flood can still move a receiver under the surface
+        // while the focusing field sleeps. Refresh only its column map.
+        let level_bits = (surface_level as f32).to_bits();
+        let sleeping = !self.pending && !self.lit && self.columns.is_some();
+        self.columns_only = sleeping && map.is_some_and(|(_, dirty, _)| dirty);
+        // A single unbounded body carries its level in the uniform alone.
+        let uniform_only = sleeping && map.is_none() && self.level_bits != level_bits;
+        if !self.pending && !self.columns_only && !uniform_only {
+            return;
+        }
+        self.level_bits = level_bits;
+        let map = map.map(|(map, ..)| map);
+        self.current = Some(quality);
         let (column_bounds, outside_level) = map.map_or(([0.0; 4], Some(surface_level)), |map| {
             let (origin, spacing, size) = map.bed().lattice();
             let span = size
@@ -461,12 +463,7 @@ impl Caustics {
             )
         });
         let mapping = DrawFrame {
-            window: [
-                origin[0],
-                origin[1],
-                span,
-                f32::from(u8::from(self.daylight)),
-            ],
+            window: [origin[0], origin[1], span, f32::from(u8::from(self.lit))],
             sun: [sun[0], sun[1], sun[2], tail_variance.sqrt() as f32],
             quality: [
                 quality.cell_scale,
@@ -513,7 +510,7 @@ impl Caustics {
     pub(super) fn submitted(&mut self) {
         self.columns_only = false;
         if self.pending {
-            self.published = Some((self.current.expect("caustic values"), self.daylight));
+            self.published = Some((self.current.expect("caustic values"), self.lit));
             self.pending = false;
         }
         self.submitted = self.submitted.wrapping_add(1);

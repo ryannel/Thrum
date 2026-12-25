@@ -1004,18 +1004,21 @@ fn compile(stale: &[Stale]) -> Result<Vec<PipelineInput<wgpu::ShaderModule>>, Re
         .collect();
     let made: Vec<_> = work(&texts, |stale| {
         let site = &stale.module.site;
+        let written = || wgpu::ShaderModuleDescriptor {
+            label: Some(&stale.module.label),
+            source: wgpu::ShaderSource::Wgsl(stale.text.as_ref().into()),
+        };
         let mut module = None;
-        let message = checked(site, || {
-            module = Some(site.create_module(wgpu::ShaderModuleDescriptor {
-                label: Some(&stale.module.label),
-                source: wgpu::ShaderSource::Wgsl(stale.text.as_ref().into()),
-            }));
-        });
+        let message = checked(site, || module = Some(site.create_module(written())));
         let module = module.expect("the shader was made");
-        match message {
-            Ok(()) => Ok(module),
-            Err(message) => Err(refusal(stale, &module, message)),
-        }
+        let Err(message) = message else {
+            return Ok(module);
+        };
+        // What the renderer makes of a shader may have no lines, so ask again about the text.
+        let mut plain = None;
+        let again = checked(site, || plain = Some(site.written_module(written())));
+        let plain = plain.expect("the shader was made");
+        Err(refusal(stale, &plain, again.err().unwrap_or(message)))
     })
     .into_iter()
     .collect::<Result<_, _>>()?;

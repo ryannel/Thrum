@@ -15,7 +15,7 @@ use thrum_core::{
 use thrum_render::{
     abi::MaterialRecord,
     extract::{ExtractReport, RenderExtractor, SourceTick},
-    runtime::{FrameError, FrameHost, FrameWorld, SceneFrame, SceneSource, SpriteSceneRequests},
+    runtime::{FrameError, FrameHost, FrameWorld, SceneFrame, SceneSource},
     solid::Solid,
     sprite::{
         SpriteAppearanceChange, SpriteFrame, SpriteLight, SpritePicture, SpritePose, SpriteRow,
@@ -35,6 +35,7 @@ use crate::{
 
 mod cloud_sea;
 pub(in crate::game) mod drawn3d;
+mod flat;
 mod keys;
 mod lands;
 mod level_models;
@@ -47,9 +48,14 @@ mod overlay;
 #[cfg(not(feature = "dev"))]
 use thrum_nav_overlay as _;
 mod outdoors;
+#[cfg(feature = "ui")]
+mod painted;
+#[cfg(feature = "dev")]
+pub(in crate::game) mod pick;
 mod picture;
 #[cfg(all(feature = "dev", target_os = "macos"))]
 mod pixel;
+mod prepare;
 pub(in crate::game) mod props;
 pub(super) mod scene_state;
 mod shapes;
@@ -61,6 +67,7 @@ mod unseen;
 #[cfg(target_os = "macos")]
 mod watched;
 mod wheels;
+use flat::{camera_view, picture_lights, push_drawn_sprites, rectangle, scene_lighting};
 #[cfg(feature = "ui")]
 use keys::key_code;
 use keys::{key, mouse_key};
@@ -469,210 +476,6 @@ impl Hosted {
         Ok(Box::pin(self.prepare_scene(gpu, |source| source))
             .await?
             .host)
-    }
-
-    async fn prepare_scene<V: SceneSource<Arc<PublicationPage>>>(
-        &mut self,
-        gpu: Gpu<'_>,
-        map_source: impl FnOnce(Source) -> V,
-    ) -> Result<Prepared<World, V>, GameError> {
-        let game = self
-            .game
-            .take()
-            .ok_or_else(|| GameError::Rejected("game was already prepared".into()))?;
-        let capacity = u32::try_from(game.runtime.read().capacity()).unwrap_or(u32::MAX);
-        let clock = clock_of(&game)?;
-        let game = SceneState::new(game);
-        #[cfg(feature = "dev")]
-        if let Some(link) = &mut game.borrow_mut().dev_link {
-            let adapter = gpu.capabilities.adapter();
-            #[cfg(target_os = "macos")]
-            let pid = Some(std::process::id());
-            #[cfg(not(target_os = "macos"))]
-            let pid = None::<u32>;
-            link.adapter = Some(serde_json::json!({
-                "name":adapter.name,
-                "backend":format!("{:?}",adapter.backend),
-                "device_type":format!("{:?}",adapter.device_type),
-                "fallback":adapter.device_type==wgpu::DeviceType::Cpu,
-                "generation":gpu.capabilities.generation(),
-                "pid":pid,
-            }));
-        }
-        #[cfg(feature = "ui")]
-        let interface = self
-            .has_interface
-            .then(|| interface::Display::new(&game.borrow_mut().theme))
-            .transpose()?
-            .map(SceneState::new);
-        let mut world = World {
-            #[cfg(feature = "ui")]
-            interface: interface.clone(),
-            #[cfg(all(feature = "ui", target_os = "macos"))]
-            window_interface: self
-                .interface_script
-                .as_ref()
-                .map(|_| Arc::clone(&self.window_interface)),
-            #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
-            pointer_position: [0.0; 2],
-            #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
-            pointer_buttons: [false; 3],
-            scene_entry: self.scene_entry.take(),
-            #[cfg(target_os = "macos")]
-            proof_input: self.proof_input.take(),
-            #[cfg(target_os = "macos")]
-            window_record: self
-                .window_witness
-                .as_ref()
-                .map(watched::Watched::record)
-                .transpose()
-                .map_err(rejected)?,
-
-            game: game.clone(),
-            input: Arc::clone(&self.input),
-            clock,
-            host_paused: false,
-            #[cfg(feature = "dev")]
-            dev_frames: self.dev_frames.clone(),
-            #[cfg(feature = "dev")]
-            next_dev_frame: None,
-            #[cfg(feature = "dev")]
-            overlay: None,
-            overload: None,
-            pad: self.pad.take(),
-            loading: None,
-            held: false,
-        };
-        if let Some(entry) = &mut world.scene_entry {
-            entry.publish(&game.borrow_mut());
-        }
-        // A game can put a shape and a cooked sprite on the same entity.
-        // Keep their renderer slots distinct without growing shape-only hosts.
-        let sprite_capacity = if self.assets.frames.is_empty() {
-            0
-        } else {
-            capacity
-        };
-        let frame_capacity = capacity
-            .saturating_add(2048)
-            .saturating_add(game.borrow_mut().max_particle_capacity());
-        let tile_capacity = if self.assets.tiles.values().any(|tiles| !tiles.is_empty()) {
-            frame_capacity
-        } else {
-            0
-        };
-        let mut scene = shape_sprite_scene(frame_capacity);
-        scene.set_lighting(scene_lighting(&game.borrow_mut().views));
-        if !self.assets.shaders.is_empty() {
-            let game = game.borrow_mut();
-            self.assets.shaders.retain(|name, _| {
-                game.views
-                    .iter()
-                    .any(|view| view.shader.is_some_and(|asset| asset.0 == name))
-            });
-        }
-        scene.world_capacity = capacity
-            .checked_add(sprite_capacity)
-            .and_then(|total| total.checked_add(tile_capacity))
-            .ok_or_else(|| rejected("too many world sprite slots"))?;
-        let cooked = self.cooked.clone();
-        let (assets, contribution) = AssetReader::prepare(
-            std::mem::take(&mut self.assets),
-            self.cooked.take(),
-            &mut scene,
-            (&game.borrow_mut(), true),
-        )?;
-        world.loading.clone_from(&assets.loading);
-        #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
-        if let Some(link) = &mut game.borrow_mut().dev_link {
-            link.cooked = contribution
-                .as_ref()
-                .map(thrum_asset_gpu::CookedAssets::stats);
-            if let Some(frames) = &self.dev_frames {
-                frames.costs.lock().expect("frame costs").lease = contribution
-                    .as_ref()
-                    .map(thrum_asset_gpu::CookedAssets::lease);
-            }
-        }
-        let (drawn, drawer) = drawn3d::prepare(&game.borrow_mut(), contribution.as_ref()).unzip();
-        #[cfg(feature = "dev")]
-        let over = overlay::over(&game.borrow_mut(), &mut world);
-        #[cfg(not(feature = "dev"))]
-        let over = None;
-        let solids = {
-            let game = game.borrow_mut();
-            game.is_3d().then(|| {
-                Solid::new(solids::Solids::new(
-                    &game,
-                    capacity,
-                    gpu.capabilities,
-                    cooked,
-                ))
-            })
-        };
-        let source = Source {
-            game,
-            solids,
-            drawn3d: drawn,
-            outdoors: None,
-            #[cfg(feature = "dev")]
-            overlay: world.overlay.clone(),
-            clock: Cell::new(Duration::ZERO),
-            drawn: Cell::new(false),
-            picture: None,
-            rows: Vec::with_capacity(capacity as usize + 32),
-            changes: Vec::new(),
-            lights: Vec::new(),
-            shader_values: Vec::new(),
-            prior_submission: Cell::new(None),
-            #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
-            ticket_clipboard: Arc::clone(&self.ticket_clipboard),
-            #[cfg(feature = "ui")]
-            interface,
-            #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
-            interface_output: None,
-            assets,
-            retained: RefCell::new(Retained::new(capacity, sprite_capacity, tile_capacity)),
-            reload_generation: 0,
-            dropped_drawn: 0,
-            #[cfg(target_arch = "wasm32")]
-            last_particles: std::rc::Rc::clone(&self.last_particles),
-        };
-        #[cfg(target_os = "macos")]
-        if let Some(record) = &world.window_record {
-            record.device(gpu.capabilities).map_err(rejected)?;
-        }
-        #[cfg(target_os = "macos")]
-        let governed = !self.offscreen;
-        #[cfg(not(any(target_os = "macos", thrum_flat)))]
-        let governed = true;
-        #[cfg(target_os = "macos")]
-        let still = self.still;
-        #[cfg(not(target_os = "macos"))]
-        let still = false;
-        let hills = lands::ground(source.solids.as_deref(), still);
-        let sea = source.solids.as_ref().and_then(|solids| solids.cloud_sea());
-        let (mut host, parts) = if source.solids.is_some() {
-            #[cfg(thrum_flat)]
-            return Err(FrameError::InvalidState("this program holds 2D scenes only").into());
-            #[cfg(not(thrum_flat))]
-            Box::pin(picture::prepare3d(gpu, world, source, governed, map_source)).await?
-        } else {
-            let host = FrameHost::new_2d_preparing(
-                gpu.capabilities,
-                gpu.queue,
-                picture::config(&gpu),
-                world,
-                map_source(source),
-                scene,
-                SpriteSceneRequests::default(),
-            )
-            .await?;
-            (host, None)
-        };
-        outdoors::attach(&mut host, contribution, hills, parts, [sea, drawer, over])?;
-        host.finish_preparation();
-        Ok(Prepared::inline(host))
     }
 
     #[cfg(all(feature = "ui", target_os = "macos"))]
@@ -1164,7 +967,7 @@ impl Game for Hosted {
             expect(unused_variables, reason = "only the Mac window records submissions")
         )]
         let submitted = source.commit_submission(&mut game, latest);
-        let wants_pointer = game.wants_pointer();
+        let wants_pointer = wants_pointer(&game);
         let raw_pointer = game.wants_raw_pointer();
         #[cfg(feature = "dev")]
         let settings = game
@@ -1201,7 +1004,7 @@ impl Game for Hosted {
         }
         Readback {
             #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
-            has_interface: source.interface.is_some(),
+            has_interface: source.interface.is_some() && !source.bare,
             wants_pointer,
             raw_pointer,
             #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
@@ -1264,6 +1067,15 @@ pub(super) struct Readback {
     window_ask: thrum_app::WindowAsk,
     settings: Option<Controls>,
     reload_generation: u64,
+}
+
+/// Whether the game takes the pointer for itself. A person who points at things has it instead.
+fn wants_pointer(game: &TestGame) -> bool {
+    #[cfg(feature = "dev")]
+    if game.points() {
+        return false;
+    }
+    game.wants_pointer()
 }
 
 fn rejected(error: impl std::fmt::Display) -> GameError {
@@ -1447,7 +1259,7 @@ impl World {
 
     #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
     pub(super) fn wants_pointer(&self) -> bool {
-        self.game.borrow_mut().wants_pointer()
+        wants_pointer(&self.game.borrow_mut())
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -1655,6 +1467,10 @@ impl FrameWorld for World {
         game.screen.observed = now;
         let was_paused = game.presentation_paused();
         for event in self.input.lock().expect("platform input").drain(..) {
+            #[cfg(feature = "dev")]
+            if pick::takes(game, &event) {
+                continue;
+            }
             let input = &mut game.screen.input;
             match event {
                 DeviceEvent::Key(key, pressed) => {
@@ -1766,6 +1582,9 @@ impl FrameWorld for World {
                     }
                     if let Some(interface) = &self.interface {
                         interface.borrow_mut().route(event, now, game);
+                    } else {
+                        // A game that draws no interface still reads the wheel.
+                        interface::forward_wheel(&event, game);
                     }
                 }
                 #[cfg(all(feature = "dev", target_os = "macos"))]
@@ -2058,6 +1877,12 @@ pub(super) struct Source {
     interface_output: Option<thrum_app::OutputMetrics>,
     #[cfg(feature = "ui")]
     interface: Option<SceneState<interface::Display>>,
+    /// The interface is there for the marks of tools alone: the game has none.
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    bare: bool,
+    /// What the picture was drawn from that somebody asked about.
+    #[cfg(feature = "dev")]
+    asked: Option<pick::Names>,
     #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
     ticket_clipboard: TicketClipboard,
     assets: AssetReader,
@@ -2154,56 +1979,38 @@ impl SceneSource<Arc<PublicationPage>> for Source {
     }
 
     #[cfg(feature = "ui")]
-    #[expect(
-        clippy::print_stderr,
-        reason = "report a refused game interface to the platform log"
-    )]
     fn paint_list(&mut self, extent: [u32; 2]) -> Option<thrum_ui::PaintList> {
-        let interface = self.interface.as_ref()?;
-        let mut game = self.game.borrow_mut();
         #[cfg(feature = "dev")]
-        if game.frozen_trace() {
-            // Only the replay's router saw these contacts. Repainting here
-            // would erase focus and pressed feedback, including at T-1.
-            return game.trace_paint().cloned();
-        }
-        let mut interface = interface.borrow_mut();
-        if game.recording.is_some()
-            && let Some(layout) = interface.recorded_layout()
         {
-            game.observe_layout(layout);
+            let paint = if self.bare { None } else { self.paint(extent) };
+            self.paint_marks(paint, extent)
         }
-        let (viewport_pts, insets_pts) = interface.touch_metrics(extent);
-        game.screen
-            .input
-            .touch
-            .set_viewport(viewport_pts, insets_pts);
-        game.sync_touch_bindings();
-        let draft = game.screen.interface.borrow();
-        let cover = self.assets.loading.as_ref();
-        let cover = cover.and_then(|loading| loading.borrow_mut().cover(&game.name));
-        let groups = cover
-            .as_ref()
-            .map_or(&draft.draft[..], std::slice::from_ref);
-        let modal = groups.iter().any(|group| group.place.exclusive());
-        let touch = (!modal)
-            .then(|| game.screen.input.touch.overlay())
-            .flatten();
-        interface.enlarge(&game);
-        match interface.paint(extent, groups, touch, |_| {}) {
-            Ok(paint) => {
-                interface.error = None;
-                Some(paint)
-            }
-            Err(error) => {
-                let error = error.to_string();
-                if interface.error.as_ref() != Some(&error) {
-                    eprintln!("interface layout refused: {error}");
-                    interface.error = Some(error);
-                }
-                None
-            }
-        }
+        #[cfg(not(feature = "dev"))]
+        self.paint(extent)
+    }
+
+    #[cfg(feature = "dev")]
+    fn pick_asked(&mut self) -> Option<thrum_render::pick::PickAsk> {
+        self.next_pick()
+    }
+
+    #[cfg(feature = "dev")]
+    fn picked(
+        &mut self,
+        id: u64,
+        answer: Result<thrum_render::pick::Picked, thrum_render::error::RenderError>,
+    ) -> Option<Result<thrum_render::pick::Picked, thrum_render::error::RenderError>> {
+        self.answer_pick(id, answer)
+    }
+
+    #[cfg(feature = "dev")]
+    fn marked(&mut self) -> Vec<thrum_render::pick::Thing> {
+        self.list_marks()
+    }
+
+    #[cfg(feature = "dev")]
+    fn mark_boxes(&mut self, _: [u32; 2], boxes: Vec<Option<[f32; 4]>>) {
+        self.place_marks(&boxes);
     }
 
     fn extract(&self, into: &mut RenderExtractor, page: &Arc<PublicationPage>) -> ExtractReport {
@@ -2501,102 +2308,6 @@ impl Source {
             clocks: game.screen.shader_clocks,
             shader_values: shader_inputs::fill(&game, &mut self.shader_values),
         })
-    }
-}
-
-/// Append frame rows for drawn sprites and bursts of this picture.
-fn push_drawn_sprites(
-    assets: &AssetReader,
-    looks: &crate::frame::look::Looks,
-    rows: &mut Vec<SpriteRow>,
-) {
-    for drawn in &looks.sprites {
-        let Some(frame) = assets.catalog.frames.get(&drawn.asset.id) else {
-            continue;
-        };
-        let position = [drawn.position.x.float(), drawn.position.y.float()].map(f64::from);
-        if let Some(mut row) = assets.frame(frame, position) {
-            let mirror = |flip: bool| if flip { -1.0 } else { 1.0 };
-            row.rotation = drawn.turn;
-            row.scale = [
-                drawn.scale[0] * mirror(drawn.flip[0]),
-                drawn.scale[1] * mirror(drawn.flip[1]),
-            ];
-            row.tint = drawn.shown_tint().0.map(crate::Num::float);
-            row.layer = drawn.layer;
-            row.unlit = if drawn.unlit { 1.0 } else { 0.0 };
-            row.additive = drawn.glow;
-            rows.push(row);
-        }
-    }
-    for burst in &looks.bursts {
-        let (center, size) = burst.quad();
-        rows.push(SpriteRow {
-            unlit: if burst.unlit { 1.0 } else { 0.0 },
-            ..rectangle(center, size, burst.color, 2)
-        });
-    }
-}
-
-/// The picture's ambient colour and lights as the renderer takes them, or `None` with no
-/// lights when the scene is not lit.
-fn picture_lights(
-    screen: &crate::frame::light::ScreenLights,
-    lights: &mut Vec<SpriteLight>,
-) -> Option<[f32; 3]> {
-    let [r, g, b, _] = screen.ambient?.0.map(crate::Num::float);
-    lights.extend(screen.lights.iter().map(|light| SpriteLight {
-        position: light.at.map(f64::from),
-        colour: light.linear(),
-        radius: light.radius,
-        inner: light.inner,
-        cone: light.cone.map(|cone| thrum_render::sprite::SpriteCone {
-            direction: cone.direction,
-            angle: cone.angle,
-        }),
-    }));
-    Some([r, g, b])
-}
-
-/// The light pass a game's scenes need, prepared once for the game: lit when any scene is
-/// lit, at the view's own extent when any lit scene is sharp, holding the most lights any lit
-/// scene declares. A scene that is not lit gives each picture white ambient light and none.
-fn scene_lighting(
-    views: &[super::super::screen::SceneView],
-) -> Option<thrum_render::sprite::SpriteLighting> {
-    views.iter().filter_map(|view| view.lighting).fold(
-        None,
-        |prepared: Option<thrum_render::sprite::SpriteLighting>, lit| {
-            Some(thrum_render::sprite::SpriteLighting {
-                sharp: prepared.is_some_and(|prepared| prepared.sharp) || lit.sharp,
-                capacity: prepared
-                    .map_or(0, |prepared| prepared.capacity)
-                    .max(lit.lights),
-            })
-        },
-    )
-}
-
-#[expect(clippy::cast_precision_loss, reason = "surface dimensions fit a float")]
-fn camera_view(camera: Camera2d, extent: [u32; 2]) -> SpriteView {
-    SpriteView {
-        centre: camera.shown().map(f64::from),
-        pixels_per_unit: camera.bounds(extent.map(|axis| axis as f32)).0,
-    }
-}
-
-fn rectangle(centre: [f32; 2], size: [f32; 2], color: Color, layer: i32) -> SpriteRow {
-    SpriteRow {
-        layer,
-        scale: size,
-        tint: color.0.map(crate::Num::float),
-        ..SpriteRow::new(
-            0,
-            [
-                f64::from(centre[0] - size[0] / 2.0),
-                f64::from(centre[1] + size[1] / 2.0),
-            ],
-        )
     }
 }
 

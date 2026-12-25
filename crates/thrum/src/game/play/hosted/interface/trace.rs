@@ -239,6 +239,7 @@ impl Display {
             Raw::Cancel(id) => Some(Event::Cancel(contact(id))),
             Raw::Hover(p) => Some(Event::Hover(p)),
             Raw::Scroll(p, by) => Some(Event::Scroll(p, by)),
+            Raw::Pinch(p, times) => Some(Event::Pinch(p, times)),
             Raw::Interrupted => Some(Event::Interrupted),
             Raw::Motion(delta) => {
                 game.screen.input.movement(delta);
@@ -319,7 +320,16 @@ fn sampling(
                 _ => is_touch_call(binding, widget.trim_start_matches("Touch::")),
             }
         } else {
-            matches!(raw, Raw::Motion(_)) && binding.contains("Mouse") && binding.contains("look")
+            let mouse = |names: &[&str]| {
+                let name = binding.rsplit("::").next().unwrap_or_default().trim();
+                binding.contains("Mouse") && names.iter().any(|own| name.starts_with(own))
+            };
+            match raw {
+                Raw::Motion(_) => mouse(&["look"]),
+                Raw::Scroll(..) => mouse(&["wheel", "WHEEL"]),
+                Raw::Pinch(..) => mouse(&["wheel"]) || is_touch_call(binding, "pinch"),
+                _ => false,
+            }
         }
     });
     let pressed =

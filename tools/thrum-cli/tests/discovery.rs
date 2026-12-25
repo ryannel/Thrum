@@ -84,8 +84,28 @@ fn every_tool_argument_is_described_with_its_choices_and_shape() {
     }
     assert_eq!(missing, Vec::<String>::new());
     // A client reads this list into every conversation, so it stays short.
-    let size = json!(tools).to_string().len();
-    assert!(size < 26_600, "tools/list is {size} bytes");
+    let listed = CommandTable::default_table().unwrap().listed_tools();
+    let size = json!(listed).to_string().len();
+    assert!(size < 17_000, "tools/list is {size} bytes");
+    // `more` names each tool that the list leaves out, and says what each is for.
+    let named = |tool: &Value| tool["name"].as_str().unwrap().to_owned();
+    let listed_names: Vec<_> = listed.iter().map(named).collect();
+    let more = &listed[listed_names.iter().position(|name| name == "more").unwrap()];
+    let offered = &more["inputSchema"]["properties"]["tool"]["enum"];
+    for tool in &tools {
+        let name = named(tool);
+        if !listed_names.contains(&name) {
+            assert!(offered.as_array().unwrap().contains(&json!(name)), "{name}");
+            assert!(
+                more["description"].as_str().unwrap().contains(&name),
+                "{name}"
+            );
+        }
+    }
+    assert_eq!(
+        tools.len(),
+        listed.len() + offered.as_array().unwrap().len()
+    );
 }
 
 #[test]
@@ -100,6 +120,11 @@ fn a_refused_tool_call_is_an_error_with_a_code_and_never_waits() {
             "invalid-arguments",
         ),
         ("tiem", json!({}), "unknown-tool"),
+        (
+            "more",
+            json!({"tool": "network", "arguments": {}}),
+            "no-running-game",
+        ),
         ("status", json!({}), "no-running-game"),
         ("catalog", json!({"section": "scenes"}), "no-running-game"),
         ("experiment", json!({}), "no-running-game"),
@@ -166,8 +191,13 @@ fn docs_and_describe_answer_the_same_over_mcp() {
             ("describe", json!({})),
             (
                 "describe",
-                json!({"section": "capabilities", "name": "open_sea"}),
+                json!({"section": "capabilities", "name": "split screen for two players"}),
             ),
+            (
+                "describe",
+                json!({"section": "capabilities", "name": "particles in 3D"}),
+            ),
+            ("more", json!({"tool": "takes"})),
         ],
     );
     for reply in &replies {
@@ -178,8 +208,14 @@ fn docs_and_describe_answer_the_same_over_mcp() {
     let told = |index: usize| &replies[index]["structuredContent"];
     assert!(told(0)["text"].as_str().unwrap().contains("Game::scene"));
     assert!(told(1)["results"].as_array().unwrap().len() > 3);
-    assert!(told(3)["capabilities"]["do_not_exist_yet"].is_array());
-    assert_eq!(told(4)["capabilities"][0]["reach"], "crate");
+    assert!(told(3)["capabilities"]["not_built"].is_array());
+    let no = &told(4)["capabilities"][0];
+    assert_eq!(no["answer"], "no");
+    assert!(no["instead"].as_str().unwrap().contains("Split::shared"));
+    let yes = &told(5)["capabilities"][0];
+    assert_eq!(yes["answer"], "yes");
+    assert!(yes["example"].as_str().unwrap().contains("draw.burst("));
+    assert!(told(6)["input_schema"]["properties"]["marker"].is_object());
     let (_, line, _) = thrum(&["docs", "T0305", "--message-format", "json"]);
     let line: Value = serde_json::from_str(&line).unwrap();
     assert_eq!(line["text"], told(0)["text"]);

@@ -53,6 +53,7 @@ struct Trail {
     lasting: f64,
     color: Color,
     flat: bool,
+    caller: Caller,
     /// It was asked for in this picture.
     asked: bool,
 }
@@ -184,6 +185,7 @@ impl Trail {
             lasting: asked.lasting,
             color: asked.color,
             flat: asked.flat,
+            caller: asked.caller,
             asked: true,
         }
     }
@@ -324,6 +326,7 @@ impl Drawings {
                 trail.width,
                 trail.color,
                 trail.flat,
+                trail.caller,
             );
         }
         self.trails = trails;

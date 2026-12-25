@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use super::{Section, chapter, chapters, codes, items, sections, whole};
 use crate::{
     command_table::CommandTable,
-    describe,
+    describe, reach,
     refusal::{CODES, Refusal, nearest},
 };
 
@@ -22,7 +22,7 @@ pub(crate) struct Answer {
     pub(crate) also: Vec<String>,
 }
 
-/// Look `name` up among the chapters, SDK items, error codes, commands, tools and capabilities.
+/// Look `name` up among the chapters, SDK items, error codes, commands and tools.
 /// Without a name, the book's contents page or with `full` all of it.
 pub(crate) fn find(
     table: &CommandTable,
@@ -74,7 +74,6 @@ const KINDS: &[(&str, Open)] = &[
     ("item", |_, name, _| Ok(open_item(name))),
     ("command", |table, name, _| Ok(open_command(table, name))),
     ("tool", |table, name, _| Ok(open_tool(table, name))),
-    ("capability", |_, name, _| Ok(open_capability(name))),
 ];
 
 fn answer(kind: &'static str, name: impl Into<String>, text: impl Into<String>) -> Answer {
@@ -259,10 +258,6 @@ fn open_tool(table: &CommandTable, name: &str) -> Option<Answer> {
     Some(answer("tool", name, text))
 }
 
-fn open_capability(name: &str) -> Option<Answer> {
-    describe::capability(name).map(|row| answer("capability", row.id, row.explain()))
-}
-
 fn unknown(table: &CommandTable, name: &str) -> Refusal {
     let (paths, codes) = (items(), codes());
     let (types, members): (Vec<&str>, Vec<&str>) = paths
@@ -273,12 +268,25 @@ fn unknown(table: &CommandTable, name: &str) -> Refusal {
         .chain(types)
         .chain(codes.iter().map(|code| code.name))
         .chain(table.entries().iter().map(|entry| entry.name))
-        .chain(describe::CAPABILITIES.iter().map(|row| row.id))
         .chain(members)
         .collect();
     let bare = name.rsplit([':', '.']).next().unwrap_or(name);
     let near = nearest(bare, known, 5);
-    let hint = if near.is_empty() {
+    // Somebody may have named what another engine has: say whether there is such a thing here.
+    let known = reach::named(&super::Search::new(name));
+    let hint = if let Some(row) = known.first() {
+        let (said, want) = (row.said, row.want);
+        let told = if want.built() {
+            "In Thrum it is"
+        } else {
+            "Not built. Instead:"
+        };
+        format!(
+            " {said}: {told} {} (`thrum docs {}`).",
+            want.told.trim_end_matches('.'),
+            want.read
+        )
+    } else if near.is_empty() {
         String::new()
     } else {
         format!(" The nearest are {}.", near.join(", "))
@@ -353,7 +361,6 @@ mod tests {
                 "Scene::each_frame",
                 "pub fn each_frame",
             ),
-            ("game_ui", "capability", "game_ui", "in the SDK"),
         ] {
             let found = open(name);
             assert_eq!((found.kind, found.name.as_str()), (kind, opened));
@@ -387,12 +394,17 @@ mod tests {
         let table = CommandTable::default_table().unwrap();
         let told = find(&table, Some("Sprit"), false).unwrap_err().to_string();
         assert!(told.contains("thrum::Sprite"), "{told}");
-        let told = find(&table, Some("clouds"), false).unwrap_err().to_string();
-        assert!(told.contains("nearest are Weather::cloudy"), "{told}");
-        for (name, near) in [("puddles", "rain_and_puddles"), ("sunset", "sunset_sky")] {
+        let told = find(&table, Some("overcst"), false)
+            .unwrap_err()
+            .to_string();
+        assert!(told.contains("Weather::overcast"), "{told}");
+        for (name, answer) in [
+            ("ragdoll", "Not built. Instead:"),
+            ("clouds", "In Thrum it is `Weather`"),
+            ("rigidbody", "In Thrum it is `Body3d`"),
+        ] {
             let told = find(&table, Some(name), false).unwrap_err().to_string();
-            assert!(told.contains(near), "{told}");
-            assert!(!told.contains("::"), "{told}");
+            assert!(told.contains(answer), "{told}");
         }
         let told = find(&table, Some("combat"), false).unwrap_err().to_string();
         assert!(

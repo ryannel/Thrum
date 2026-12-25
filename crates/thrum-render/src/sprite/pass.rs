@@ -18,6 +18,7 @@ use coverage::coverage_at;
 
 mod cooked;
 mod coverage;
+pub(crate) mod pick;
 mod picture;
 use cooked::{CookedFrames, Missing};
 use picture::PictureRows;
@@ -610,6 +611,21 @@ impl SpritePass {
         queue.write_buffer(&self.order, 0, bytemuck::cast_slice(&order));
     }
 
+    /// The packed row of one row of a paint list, or none for one that cannot be drawn.
+    fn paint_input(&self, scene: &SpriteScene, row: SpriteRow) -> Option<GpuRow> {
+        let typeset = self
+            .glyphs
+            .as_ref()
+            .filter(|_| row.sheet as usize == scene.sheets.len());
+        if let Some(glyphs) = typeset {
+            return glyphs.row(row);
+        }
+        let row = paint_row(row)?;
+        world::describe(scene, row, true, 0)?;
+        let input = self.resolve(scene, row).ok()?;
+        Some(pack(input, row, row.into()))
+    }
+
     pub(super) fn upload_paint_rows(
         &mut self,
         queue: &wgpu::Queue,
@@ -621,26 +637,8 @@ impl SpritePass {
         let mut count = 0;
         let mut changed = None;
         for &row in rows.iter().take(self.row_capacity) {
-            let typeset = self
-                .glyphs
-                .as_ref()
-                .filter(|_| row.sheet as usize == scene.sheets.len());
-            let gpu = if let Some(glyphs) = typeset {
-                let Some(gpu) = glyphs.row(row) else {
-                    continue;
-                };
-                gpu
-            } else {
-                let Some(row) = paint_row(row) else {
-                    continue;
-                };
-                if world::describe(scene, row, true, 0).is_none() {
-                    continue;
-                }
-                let Ok(input) = self.resolve(scene, row) else {
-                    continue;
-                };
-                pack(input, row, row.into())
+            let Some(gpu) = self.paint_input(scene, row) else {
+                continue;
             };
             if bytemuck::bytes_of(&self.cpu_rows[count]) == bytemuck::bytes_of(&gpu) {
                 if let Some(first) = changed.take() {

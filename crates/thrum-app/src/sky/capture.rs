@@ -97,7 +97,9 @@ fn capture(
 ) -> Result<Captured, String> {
     let mut game = game().map_err(|error| error.to_string())?;
     let settle = settle_frames(&mut game)?;
-    apply_params(config.name, &mut game)?;
+    if let Some((path, report)) = apply_params(config.name, &mut game)? {
+        every_value_applied(&path, &report)?;
+    }
     let (device, queue, capabilities) =
         pollster::block_on(headless_device_for(&game)).map_err(|error| error.to_string())?;
     let extent = config.window_size;
@@ -357,15 +359,19 @@ pub(super) fn params_file() -> Option<PathBuf> {
     std::env::var_os("THRUM_PARAMS").map(PathBuf::from)
 }
 
-/// Apply `THRUM_PARAMS` as the window would at start; a capture refuses a file it cannot read.
+/// Apply `THRUM_PARAMS` as the window does at start, and say what it refused. A file that cannot be
+/// read is an error.
 #[cfg(target_os = "macos")]
 #[expect(
     clippy::print_stderr,
     reason = "parameter diagnostics are for the person editing the file"
 )]
-pub(super) fn apply_params(name: &str, game: &mut SkyGame) -> Result<(), String> {
+pub(super) fn apply_params(
+    name: &str,
+    game: &mut SkyGame,
+) -> Result<Option<(PathBuf, thrum_controls::FileReport)>, String> {
     let Some(path) = params_file() else {
-        return Ok(());
+        return Ok(None);
     };
     let text = std::fs::read_to_string(&path)
         .map_err(|error| format!("parameter file {}: {error}", path.display()))?;
@@ -377,7 +383,7 @@ pub(super) fn apply_params(name: &str, game: &mut SkyGame) -> Result<(), String>
     for problem in &report.problems {
         eprintln!("  {problem}");
     }
-    every_value_applied(&path, &report)
+    Ok(Some((path, report)))
 }
 
 /// A capture shows the file's values or none: a refused entry would silently leave its default

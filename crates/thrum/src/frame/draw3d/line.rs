@@ -3,7 +3,7 @@ use std::{cell::RefCell, panic::Location};
 
 use glam::Vec3 as Point;
 
-use crate::{Color, Seconds, Spot3d, frame::sight::Sight};
+use crate::{Color, Seconds, Spot3d, frame::sight::Sight, made::Made};
 
 use super::{Caller, Draw3d, Drawings, Lasting, Looks, Settling, drawings, finite, length};
 
@@ -34,6 +34,15 @@ pub(crate) struct Ribbon {
     /// In times the brightness of white paper. One that lies on the ground has none and is lit.
     pub(crate) glow: f32,
     pub(crate) flat: bool,
+    #[cfg_attr(
+        not(all(
+            feature = "dev",
+            feature = "play",
+            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+        )),
+        expect(dead_code, reason = "only a tool beside a drawn game asks")
+    )]
+    pub(crate) made: Made,
 }
 
 impl Ribbon {
@@ -327,6 +336,7 @@ impl Drawings {
         width: f32,
         color: Color,
         flat: bool,
+        caller: Caller,
     ) {
         let first = self.joints.len();
         self.joints.extend(joints);
@@ -353,6 +363,7 @@ impl Drawings {
                 DrawnLineKind3d::Trail | DrawnLineKind3d::Line => LINE_GLOW,
             },
             flat,
+            made: caller.into(),
         });
     }
 
@@ -392,6 +403,7 @@ impl Drawings {
                 tracer.width,
                 tracer.color,
                 false,
+                tracer.caller,
             );
             true
         });
@@ -415,7 +427,14 @@ impl Drawings {
                 up: None,
                 fade: 1.0,
             });
-            self.add_ribbon(DrawnLineKind3d::Line, joints, line.width, line.color, false);
+            self.add_ribbon(
+                DrawnLineKind3d::Line,
+                joints,
+                line.width,
+                line.color,
+                false,
+                line.caller,
+            );
             true
         });
         self.lines = lines;
