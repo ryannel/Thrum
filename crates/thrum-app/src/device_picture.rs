@@ -18,6 +18,8 @@ use crate::GameError;
 pub const FALLBACK_EXPOSURE: f32 = 1.0 / 16_000.0;
 /// Sunlight above the air, in lux.
 pub const SOLAR_LUX: f32 = 127_000.0;
+/// The most light the meter adapts to, in EV at ISO 100. Full sunlight is about 15.
+const BRIGHTEST_EV: f32 = 18.0;
 /// The far plane of an outdoor view, in metres.
 pub const FAR_M: f32 = 30_000.0;
 
@@ -44,14 +46,16 @@ pub fn govern<W: FrameWorld, V: SceneSource<W::Page>>(
 }
 
 /// Meter a view by the daylight that falls on level ground, and darken it below daylight so that
-/// twilight reads dim. `darkest` is the least light the meter adapts to, in EV at ISO 100.
+/// twilight reads dim. `darkest` is the least light the meter adapts to, in EV at ISO 100. The
+/// compensation comes after the meter's limits, so each stop of it is a stop of the picture.
 /// # Errors
-/// Refuses a compensation or a bound outside −24 to 24 EV.
+/// Refuses a compensation or a `darkest` outside −24 to 24 EV.
 pub fn meter_daylight(
     view: &SyntheticView,
     compensation_ev: f32,
     darkest: f32,
 ) -> Result<SyntheticView, RenderError> {
-    view.with_incident_exposure(compensation_ev, darkest, 18.0)?
+    let [least, most] = [darkest, BRIGHTEST_EV].map(|bound| bound - compensation_ev);
+    view.with_incident_exposure(compensation_ev, least, most)?
         .with_low_light_adaptation()
 }
