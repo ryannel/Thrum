@@ -14,7 +14,7 @@ owns the rules shared between crates, and `.config/architecture.toml` says which
 | The Mac window, the browser page and the iPhone shell | `thrum-app`, `crates/thrum-app/web` | [PLATFORM-RUNTIME-MAC](PLATFORM-RUNTIME-MAC/DESIGN.md), [-WEB](PLATFORM-RUNTIME-WEB/DESIGN.md), [-IOS](PLATFORM-RUNTIME-IOS/DESIGN.md) |
 | What `thrum mcp` asks a running game or engine scene, and how it answers | `thrum-link`, `thrum-app` (`dev-link`), `tools/thrum-cli` | [HOST](HOST/DESIGN.md#the-tools-reach-a-scene-through-one-link), [GAME-SDK](GAME-SDK/DESIGN.md#the-dev-link) |
 | Interface and text | `thrum-ui` | [GAME-UI](GAME-UI/DESIGN.md) |
-| Sound and music | `thrum-audio`, `thrum-audio-format` | [AUDIO](AUDIO/DESIGN.md) |
+| Sound and music | `thrum-audio`, `thrum-audio-format`, `thrum-hearing` | [AUDIO](AUDIO/DESIGN.md) |
 
 ## The world and its rules
 

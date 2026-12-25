@@ -1,0 +1,205 @@
+//! A mix that is kept: what a player would have heard, for `thrum listen`, a test and the tools.
+//!
+//! It runs on the screen's clock and opens no device, so it is the same whether a device plays
+//! beside it or not, and as fast as the game is stepped.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+use thrum_audio::{Mix, SAMPLE_RATE, Source};
+use thrum_hearing::{Fact, Kind, Missed, Recorder, Report, Where, recording::Recording};
+
+use super::{Ear, Unheard};
+
+/// Seconds of a mix that are kept.
+const KEPT: u32 = 120;
+/// The most frames mixed at once: a game that stood still for longer goes on from where it is.
+const MOST: usize = SAMPLE_RATE as usize;
+
+/// The mix and what was heard of it.
+pub(crate) struct Kept {
+    mix: Box<Mix>,
+    recorder: Recorder,
+    /// The screen's second the mix has reached.
+    reached: Option<f64>,
+    /// The part of a frame that is still to be mixed.
+    owed: f64,
+    frames: Vec<[f32; 2]>,
+    /// Plays that the mix has not answered, by their event.
+    asked: BTreeMap<u64, Fact>,
+    /// Every sound that something asked for.
+    known: BTreeSet<String>,
+    /// The cooked sounds, for whoever asks what one is like by itself.
+    cooked: HashMap<String, Box<[u8]>>,
+    looked: HashMap<String, Recording>,
+}
+
+/// Tells the recorder what the mix says of its sources.
+struct Listens<'a>(&'a mut Recorder);
+
+impl thrum_audio::Ear for Listens<'_> {
+    fn source(&mut self, source: Source, frame: [f32; 2]) {
+        self.0.source(source.key(), frame);
+    }
+
+    fn whole(&mut self, frame: [f32; 2]) {
+        self.0.whole(frame);
+    }
+}
+
+impl Kept {
+    /// Keep this mix, which pulls from now on.
+    pub(super) fn new(mut mix: Mix) -> Self {
+        mix.start_pulling();
+        let mut recorder = Recorder::new(KEPT);
+        let echo = fact(Kind::Echo, "the echo of the place".to_owned());
+        recorder.tell(Source::Echo.key(), echo);
+        Self {
+            mix: Box::new(mix),
+            recorder,
+            reached: None,
+            owed: 0.0,
+            frames: Vec::new(),
+            asked: BTreeMap::new(),
+            known: BTreeSet::new(),
+            cooked: HashMap::new(),
+            looked: HashMap::new(),
+        }
+    }
+
+    /// The screen is at this second.
+    pub(super) fn begins(&mut self, seconds: f64) {
+        self.reached = Some(seconds);
+    }
+
+    /// Mix up to the screen's second.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "at most a second of frames"
+    )]
+    pub(super) fn run_to(&mut self, seconds: f64) {
+        let since = seconds - self.reached.replace(seconds).unwrap_or(0.0);
+        self.owed += since.max(0.0) * f64::from(SAMPLE_RATE);
+        let count = (self.owed as usize).min(MOST);
+        self.owed = (self.owed - count as f64).min(1.0);
+        self.mix(count);
+    }
+
+    /// Mix this many frames more, and read them.
+    pub(super) fn mix(&mut self, count: usize) -> &[[f32; 2]] {
+        self.frames.resize(count, [0.0; 2]);
+        let samples = self.frames.as_flattened_mut();
+        self.mix
+            .pull_apart(samples, &mut Listens(&mut self.recorder));
+        self.recorder.output(&self.frames);
+        &self.frames
+    }
+
+    /// A sound was handed to the mix, which will answer whether it is heard.
+    pub(super) fn played(&mut self, source: Source, event: u64, fact: Fact) {
+        self.tell(source, fact.clone());
+        self.asked.insert(event, fact);
+    }
+
+    /// The mix answered.
+    pub(super) fn answered(&mut self, event: u64, why: Option<Unheard>) {
+        if let (Some(fact), Some(why)) = (self.asked.remove(&event), why) {
+            self.miss(fact, why);
+        }
+    }
+
+    /// Something was played that the mix never got, or did not take.
+    pub(super) fn miss(&mut self, fact: Fact, why: Unheard) {
+        self.know(&fact.name);
+        self.recorder.miss(Missed {
+            name: fact.name,
+            why: why.to_string(),
+            line: fact.line,
+            at: fact.at,
+            last: 0.0,
+            times: 1,
+        });
+    }
+
+    /// Say what a loop or a layer of the music is.
+    pub(super) fn tell(&mut self, source: Source, fact: Fact) {
+        self.know(&fact.name);
+        self.recorder.tell(source.key(), fact);
+    }
+
+    fn know(&mut self, name: &str) {
+        if !self.known.contains(name) {
+            self.known.insert(name.to_owned());
+        }
+    }
+
+    /// Keep the recording behind a sound.
+    pub(super) fn cooked(&mut self, name: &str, product: &[u8]) {
+        self.looked.remove(name);
+        self.cooked.insert(name.to_owned(), product.into());
+    }
+
+    /// What a sound's recording is like by itself.
+    fn recording(&mut self, name: &str) -> Option<Recording> {
+        if let Some(looked) = self.looked.get(name) {
+            return Some(*looked);
+        }
+        let frames = thrum_audio::sound_frames(self.cooked.get(name)?).ok()?;
+        let looked = thrum_hearing::recording::look(&frames);
+        self.looked.insert(name.to_owned(), looked);
+        Some(looked)
+    }
+
+    /// What was heard in the last seconds, as a sound and as a report on it. `names` are the game's
+    /// own sounds.
+    pub(super) fn heard<'a>(
+        &mut self,
+        seconds: f64,
+        names: impl Iterator<Item = &'a str>,
+        volumes: [f32; 3],
+    ) -> (Vec<[f32; 2]>, Report) {
+        let mut report = self.recorder.report(seconds);
+        report.never = names
+            // A track is known by its layers, `music/night: calm`.
+            .filter(|name| {
+                let of = |known: &String| known.split(": ").next() == Some(*name);
+                !self.known.iter().any(of)
+            })
+            .map(str::to_owned)
+            .collect();
+        report.volumes = Some(volumes);
+        for sound in &mut report.sounds {
+            sound.recording = self.recording(&sound.name);
+        }
+        (self.recorder.last(seconds), report)
+    }
+}
+
+/// Where a place is for the listener.
+pub(super) fn place(ear: Ear, place: [f32; 3], radius: f32) -> Where {
+    let [x, y, z]: [f32; 3] = std::array::from_fn(|axis| place[axis] - ear.at[axis]);
+    let [a, b, c] = ear.right;
+    let deep = ear.air > 0.0;
+    Where {
+        place,
+        right: x * a + y * b + z * c,
+        up: y,
+        // What is ahead is square to what is right and what is up.
+        ahead: deep.then(|| (x * c - z * a) / a.hypot(c).max(1e-6)),
+        radius: radius.is_finite().then_some(radius),
+    }
+}
+
+/// A fact about a sound that nothing is known of but its name.
+pub(super) fn fact(kind: Kind, name: String) -> Fact {
+    Fact {
+        kind,
+        name,
+        line: None,
+        on: None,
+        at: None,
+        tick: None,
+        volume: 1.0,
+        muffle: 0.0,
+    }
+}

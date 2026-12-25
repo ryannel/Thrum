@@ -1,9 +1,7 @@
 //! A tool's hands on the laid-out interface: the same routes and hit test as a player's own.
 use serde_json::{Value, json};
 
-use thrum_ui::Box2;
-
-use super::{Display, Duration, Identity, TestGame};
+use super::{Display, Duration, TestGame};
 use crate::{
     Result,
     frame::pad::PadIntent,
@@ -36,29 +34,10 @@ impl Fingers for Reach<'_> {
 
     fn place(&self, spot: Spot) -> Option<[f64; 4]> {
         let display = &*self.display;
-        let [low, high] = match spot {
-            Spot::Control(id) => {
-                let (node, _) = display.submitted_keys.iter().find(|(_, key)| **key == id)?;
-                corners(display.router.bounds(*node)?)
-            }
-            Spot::Element(group, element) => {
-                let tree = display.tree.as_ref()?;
-                let part = |part| {
-                    display
-                        .identities
-                        .get(&Identity::Element(group, element, part))
-                };
-                let parts = (0..).map_while(part).filter_map(|node| tree.bounds(*node));
-                parts.map(corners).reduce(|[low, high], [from, to]| {
-                    [
-                        [low[0].min(from[0]), low[1].min(from[1])],
-                        [high[0].max(to[0]), high[1].max(to[1])],
-                    ]
-                })?
-            }
-        };
-        let place = [low[0], low[1], high[0] - low[0], high[1] - low[1]];
-        Some(place.map(|points| points * f64::from(display.scale)))
+        match spot {
+            Spot::Control(id) => display.place_of_control(id),
+            Spot::Element(group, element) => display.place_of_element(group, element),
+        }
     }
 
     fn focus(&self, _: &TestGame) -> Option<u64> {
@@ -69,11 +48,6 @@ impl Fingers for Reach<'_> {
     fn extent(&self) -> Option<[u32; 2]> {
         self.display.last_viewport.map(|viewport| viewport.extent)
     }
-}
-
-/// The first and last corner of a box.
-fn corners(Box2 { origin, size }: Box2) -> [[f64; 2]; 2] {
-    [origin, [origin[0] + size[0], origin[1] + size[1]]]
 }
 
 /// What one press did, in the few words a tool needs. The interface can handle it in several

@@ -175,6 +175,15 @@ pub(crate) enum Request {
         #[serde(default)]
         entity: Option<String>,
     },
+    /// What a player would have heard in the last seconds, as a WAV file with the report in it.
+    #[cfg(all(feature = "sound", feature = "play"))]
+    Listen {
+        #[serde(default)]
+        seconds: Option<f64>,
+        /// The ticks that were stepped for it, which it tells of when no seconds are named.
+        #[serde(default)]
+        ticks: u32,
+    },
     WatchProfile,
     /// Draw what they have in mind over the running game until this is stopped.
     WatchMinds,

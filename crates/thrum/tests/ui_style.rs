@@ -299,7 +299,7 @@ fn a_text_with_no_style_and_the_controls_report_what_they_did() -> Result {
     assert!(
         styled_elements
             .iter()
-            .any(|element| element.contains("TopLeft Bar(0.8)"))
+            .any(|element| element.contains("TopLeft Bar(Bar { fraction: 0.8,"))
     );
     assert!(
         styled_elements

@@ -38,8 +38,9 @@ pub use pose::{Pose2d, Pose3d};
 pub use request::{Request, SceneRequest};
 pub use seats::{LocalPlayer, LocalSeats};
 pub use ui::{
-    Align, ButtonView, ChoiceView, Modal, Panel, PromptView, ShownText, Size, SliderView, Style,
-    TextView, Theme, ToggleView, Ui,
+    Align, Anchor, BarView, BoxView, ButtonView, ChoiceView, FieldView, ImageView, Map, MapPlace,
+    MapView, MarkView, Modal, OverView, Panel, PromptView, ShownText, Size, Skin, SliderView,
+    SlotView, Style, TextView, Theme, ToggleView, Ui, Words,
 };
 
 use std::{
@@ -1383,7 +1384,8 @@ impl ScreenState {
         self.looks.get_mut().flashes = look::Flashes(comfort.flashes);
         self.looks.get_mut().begin(frame.seconds());
         self.speaker.get_mut().begin();
-        self.interface.get_mut().begin();
+        let device = self.input.device;
+        self.interface.get_mut().begin(frame.dt(), device);
         self.seats.own.set(false);
         let (kind, initialize) = input::context_value();
         self.values.entry(kind).or_insert_with(initialize);
@@ -1477,6 +1479,7 @@ impl ScreenState {
                 looks: &self.looks,
                 speaker: &self.speaker,
             };
+            context.speaker.borrow_mut().speaking = callback.name;
             (callback.call)(&context, &mut callback.cursor)?;
             if let Some(fault) = self.interface.get_mut().fault.take() {
                 return Err(fault);

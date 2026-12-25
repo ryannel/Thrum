@@ -336,6 +336,8 @@ struct Shell<G: MobileGame> {
     input: Option<G::Input>,
     #[cfg(feature = "interface")]
     interface_scale: f64,
+    #[cfg(feature = "interface")]
+    voice: interface::Voice,
     pending_scene: Option<SceneRequest>,
     replacing_scene: bool,
     witness: Witness,
@@ -385,6 +387,8 @@ impl<G: MobileGame> Shell<G> {
             input: None,
             #[cfg(feature = "interface")]
             interface_scale: 1.0,
+            #[cfg(feature = "interface")]
+            voice: interface::Voice::default(),
             pending_scene: None,
             replacing_scene: false,
             witness: Witness::new(),
@@ -412,6 +416,8 @@ impl<G: MobileGame> Shell<G> {
             if fit_layer(&window)? != 1 {
                 return Err("iOS surface did not add one Metal layer".into());
             }
+            #[cfg(feature = "interface")]
+            self.listen(&window);
             (window, surface)
         };
         let epoch = match self.lease.try_install(surface) {
@@ -824,6 +830,7 @@ impl<G: MobileGame> Shell<G> {
         #[cfg(feature = "interface")]
         if let Some(input) = &mut self.input {
             G::tick(input, self.origin.elapsed());
+            self.speak()?;
             self.interface_input()?;
         }
         // A stall request stays until a frame reaches the section and holds it.
@@ -1292,6 +1299,8 @@ impl<G: MobileGame> ApplicationHandler<ShellEvent> for Shell<G> {
                 [touch.location.x, touch.location.y],
                 true,
             ),
+            #[cfg(feature = "interface")]
+            WindowEvent::KeyboardInput { event, .. } => shell.keyboard(&event),
             WindowEvent::Resized(_) => {
                 // winit also queues `Resized` at window creation and layout
                 // with sizes that can lag the layer; read the one source.
