@@ -153,7 +153,7 @@ fn guard_room(mut entities: Entities) {
 
 ## Play two versions side by side
 
-An agent has this now: `start` with `beside`, in [the agent chapter](../../sdk/agent.md#play-two-versions-side-by-side),
+An agent has this now: `start` with `beside`, in [the agent chapter](../../sdk/compare.md#play-two-versions-side-by-side),
 and *Play beside* on the tools page's **Review** tab. A person at a window has this to come:
 
 `thrum run --beside 'feel.jump_speed=16'` gives a person one window with both games, and every key works both. **Tab**

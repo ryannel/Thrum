@@ -395,11 +395,22 @@ in flight, and drops a silent page after 3 seconds.
 ### What the tool says about itself
 
 Everything an agent asks the tool about itself comes from one table of commands (`command_table.rs`): `thrum <command>
---help`, `thrum describe`, the names `thrum docs` looks up, MCP's `tools/list`, and the check that a call fits its schema
+--help`, `thrum describe`, the names `thrum docs` looks up, MCP's tools, and the check that a call fits its schema
 before it runs. So an entry gives each flag and argument a description, its choices and its shape, and the tool's tests
-refuse one that does not. A name taken twice is refused when the tool starts. `thrum describe` adds the capabilities of
-[the maturity ledger](../../design/MATURITY.md), whose `reach` says how a game gets to each one. A refusal has one shape
+refuse one that does not. A name taken twice is refused when the tool starts. A refusal has one shape
 and a code from one list (`refusal.rs`), whether a command or an MCP tool gives it.
+
+**Whether a game can do something** is answered from the book, in anybody's words (`reach.rs`). The tables of
+[How do I](../../sdk/howto.md) say what to use for a task and for a word from another engine, and
+[What is not built](../../sdk/not-built.md) says what is missing and what there is instead. The line of code beside a yes
+is the example in the item's own documentation, which the SDK's tests compile. The tests in `reach/` fail when a row names
+something the SDK lacks, and when it calls something missing that has a public item, a command or a flag. So whoever builds
+split screen moves its row. What each capability has proved is [another page](../../design/MATURITY.md), for the engine's
+own people.
+
+**A client reads `tools/list` into every conversation,** so it is kept short: the tools used most, without what the server
+checks anyway, and with an example in place of a deep shape (`CommandTable::listed_tools`). The tool `more` names the rest
+and calls them.
 
 ### The agent link
 

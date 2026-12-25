@@ -277,15 +277,19 @@ impl<'a> Session<'a> {
                        "capabilities": {"tools": {}}})
             }
             "ping" => json!({}),
-            "tools/list" => json!({"tools": self.table.mcp_tool_schemas()}),
+            "tools/list" => json!({"tools": self.table.listed_tools()}),
             "tools/call" => {
                 let name = params["name"].as_str().unwrap_or_default();
                 let arguments = params
                     .get("arguments")
                     .cloned()
                     .unwrap_or_else(|| json!({}));
+                // An answer that came through `more` is the answer of the tool it called.
+                let through =
+                    (name == "more").then(|| arguments["tool"].as_str().map(str::to_owned));
+                let through = through.flatten();
                 let result = self.guarded_call(name, arguments);
-                tool_result(name, result)
+                tool_result(through.as_deref().unwrap_or(name), result)
             }
             _ => return Some(rpc_error(id, -32601, "Method not found")),
         };
@@ -345,6 +349,15 @@ impl<'a> Session<'a> {
         }
         arguments::settle(&tool.input_schema, &mut arguments);
         arguments::check(name, tool, &arguments)?;
+        if name == "more" {
+            let name = arguments["tool"].take();
+            let name = name.as_str().unwrap_or_default();
+            if arguments["arguments"].is_object() {
+                return self.checked_call(name, arguments["arguments"].take());
+            }
+            let about = crate::describe::document(self.table, Some("tools"), Some(name))?;
+            return Ok(about["tools"][0].clone());
+        }
         match tool.run {
             McpRun::Builtin => self.call_sides(name, arguments),
             McpRun::Module(handler) => {

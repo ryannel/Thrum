@@ -26,8 +26,8 @@ cd starboard
 thrum run
 ```
 
-**An agent** needs only the installed tool. `thrum describe` lists what Thrum has, `thrum docs <word>` answers about one
-thing or prints a chapter of the book, and `thrum mcp` plays and inspects the running game.
+**An agent** needs only the installed tool. `thrum describe capabilities split screen` says whether a game can do something,
+in any words, `thrum docs <word>` answers about one thing or prints a chapter of the book, and `thrum mcp` plays and inspects the running game.
 
 ## Work on the engine
 
