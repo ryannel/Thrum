@@ -269,6 +269,10 @@ impl Shape {
         matches!(self.asked.form, Form::Turned | Form::Capsule)
     }
 
+    pub(crate) fn is_capsule(&self) -> bool {
+        matches!(self.asked.form, Form::Capsule)
+    }
+
     /// Whether it is a box, whatever its edges are like.
     pub(crate) fn is_block(&self) -> bool {
         matches!(self.asked.form, Form::Block)

@@ -16,7 +16,7 @@ fn evenly(value: f32, wide: f32) -> f32 { return smoothstep(-wide, wide, value);
 // A flat-sawn board, lying along x: 2 m of it by a quarter of one. So everything here is eight times
 // as long as it is drawn.
 fn wood(uv: vec2<f32>) -> Raised {
-    var at = uv + vec2(0.0, 0.055 * fbm(uv, 2, 3, 0.45, 501u));
+    var at = uv + vec2(0.0, 0.050 * fbm(uv, 2, 2, 0.35, 501u));
     var knotted = 0.0;
     var heart = 0.0;
     // The rings give way to a few knots.
@@ -31,13 +31,13 @@ fn wood(uv: vec2<f32>) -> Raised {
         heart = max(heart, (1.0 - smoothstep(0.0, 1.0, far)) * (0.6 + 0.4 * sin(far * 21.0)));
     }
     // Pale early wood darkens slowly to the hard line of the late, in rings of uneven width.
-    let ring = fract(9.0 * at.y + 0.55 * noise(vec2(uv.x, at.y), 5, 511u));
+    let ring = fract(9.0 * at.y + 0.9 * noise(vec2(0.0, at.y), 4, 511u) + 0.25 * noise(vec2(uv.x, at.y), 5, 513u));
     let late = smoothstep(0.10, 0.86, ring) * (1.0 - smoothstep(0.93, 1.0, ring));
     let fibre = fbm(vec2(uv.x * 2.0, uv.y * 11.0), 12, 3, 0.62, 521u);
     let long = fbm(vec2(uv.x, uv.y * 5.0), 6, 3, 0.55, 531u);
     // Pores, as short dark strokes.
     let pore = smoothstep(0.34, 0.62, noise(vec2(uv.x * 4.0, uv.y * 9.0), 17, 541u)) * (0.45 + 0.55 * late);
-    var tone = 0.62 - 0.30 * late + 0.17 * fibre + 0.20 * long - 0.20 * pore;
+    var tone = 0.60 - 0.23 * late + 0.17 * fibre + 0.26 * long - 0.18 * pore;
     tone = mix(tone, 0.16 + 0.25 * (1.0 - heart), knotted);
     let height = 0.00012 * late - 0.00022 * pore + 0.00008 * fibre - 0.0002 * knotted;
     return Raised(height, tone, evenly(long + 0.4 * fibre, 0.55), 0.5 + 0.22 * pore - 0.12 * late + 0.12 * fibre);
@@ -52,7 +52,8 @@ fn stone(uv: vec2<f32>) -> Raised {
     let flakes = fbm(bent, 11, 3, 0.5, 641u) * 3.0;
     let ledge = (floor(flakes) + smoothstep(0.62, 0.95, fract(flakes))) / 3.0;
     let pits = stones(uv + 0.004 * small, 46, 651u);
-    let pit = (1.0 - smoothstep(0.10, 0.34, pits.near)) * step(0.62, unit(pits.id >> 5u));
+    let wide = unit(pits.id >> 5u) - 0.62;
+    let pit = (1.0 - smoothstep(0.05, 0.12 + 0.6 * wide, pits.near + 0.25 * small)) * step(0.0, wide) * (0.3 + 1.6 * wide);
     let speck = noise(uv, 151, 661u);
     let height = 0.0042 * large + 0.0032 * ledge + 0.0011 * small - 0.0016 * pit;
     let tone = 0.5 + 0.20 * large + 0.16 * small + 0.10 * ledge - 0.22 * pit + 0.10 * speck;

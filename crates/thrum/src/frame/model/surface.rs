@@ -215,14 +215,15 @@ impl Material {
         Self::matte(color).lay(Pattern::Stone, mortar, Num::ratio(1, 2))
     }
 
-    /// Plaster as a trowel left it. As it ages it cracks and comes away from what the second colour is.
+    /// Plaster as a trowel left it. As it ages it cracks and comes away from bricks of the
+    /// second colour.
     ///
     /// ```
     /// use thrum::prelude::*;
-    /// let _ceiling = Material::plaster(Color::hex(0xd8cfbf)).and(Color::hex(0x7d5a44)).aged(0.5);
+    /// let _ceiling = Material::plaster(Color::hex(0xd8cfbf)).aged(0.5);
     /// ```
     pub fn plaster(color: Color) -> Self {
-        let under = Color::hex(0x6b_5f_52);
+        let under = Color::hex(0x8a_5a_48);
         Self::matte(color).lay(Pattern::Plaster, under, Num::ratio(8, 5))
     }
 
@@ -246,7 +247,7 @@ impl Material {
     /// let _pipe = Material::rust(Color::GREY).aged(0.3);
     /// ```
     pub fn rust(metal: Color) -> Self {
-        let rust = Color::hex(0x8f_4f_2b);
+        let rust = Color::hex(0x74_42_28);
         let bare = Self::metal(metal).roughness(Num::ratio(2, 5));
         bare.lay(Pattern::Rust, rust, Num::ONE)
             .aged(Num::ratio(1, 2))

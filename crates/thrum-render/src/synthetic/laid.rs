@@ -308,38 +308,35 @@ const GROUND: [&str; 2] = [
 ",
 ];
 
-/// Have a forward shader ask what is laid on a surface before it lights it, in the picture or in a view
-/// beside it.
+/// A forward shader with entries of its own beside the plain ones, which ask what is laid on a surface
+/// before they light it, in the picture or in a view beside it.
 pub(crate) fn compose(source: &str, beside: bool) -> String {
-    const SHADE: &str = "fn shade(input: VertexOutput, receiver: ShadowReceiver, front_facing: bool, shadowed: bool) -> vec4<f32> {\n    if scene_plant_dissolve && plant_dissolved(input.position.xy, input.plant_cover) { discard; }\n    return shade_material(input, receiver, front_facing, shadowed,\n        read_surface_material(input), normalize(input.normal));\n}\n";
-    const FIELDS: &str = "    @location(8) @interpolate(flat) plant_cover: vec2<f32>,\n";
-    const VERTEX: &str = "    output.uv = vertex.b.zw;\n";
-    let mut out = source.to_owned();
-    let mut swap = |part: &str, with: &str| {
-        assert_eq!(
-            out.matches(part).count(),
-            1,
-            "the forward shader has one {part:?}"
-        );
-        out = out.replacen(part, with, 1);
-    };
-    swap(
-        FIELDS,
-        &format!(
-            "{FIELDS}    // Where the pixel is in its mesh, and which way that side of the mesh faces.\n    @location(9) place: vec3<f32>,\n    @location(10) facing: vec3<f32>,\n"
-        ),
-    );
-    swap(
-        VERTEX,
-        &format!("{VERTEX}    output.place = local;\n    output.facing = n;\n"),
-    );
-    swap(SHADE, "");
+    let beside = usize::from(beside);
+    let entries = [
+        wgsl!(@file "synthetic/laid/entries.wgsl"),
+        wgsl!(@file "synthetic/laid/beside.wgsl"),
+    ];
     format!(
-        "{out}\n{}{}{}",
+        "{source}\n{}{}{}{}",
         constants(),
-        GROUND[usize::from(beside)],
-        wgsl!(@file "synthetic/laid/laid.wgsl")
+        GROUND[beside],
+        wgsl!(@file "synthetic/laid/laid.wgsl"),
+        entries[beside],
     )
+}
+
+/// The entry that does what `plain` does, and asks what is laid on a surface where the scene has any.
+pub(super) fn entry(plain: &'static str, laid: bool) -> &'static str {
+    match plain {
+        _ if !laid => plain,
+        "vertex" => "laid_vertex",
+        "compacted_vertex" => "laid_compacted_vertex",
+        "fragment" => "laid_fragment",
+        "shadowed_fragment" => "laid_shadowed_fragment",
+        "secondary_fragment" => "laid_secondary_fragment",
+        "secondary_shadowed_fragment" => "laid_secondary_shadowed_fragment",
+        _ => plain,
+    }
 }
 
 /// The grains on a device, and the pictures shown beside them.

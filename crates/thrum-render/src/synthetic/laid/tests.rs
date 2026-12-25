@@ -42,12 +42,24 @@ fn every_scene_can_ask_what_is_laid_on_a_surface() {
             laid: true,
             ..variant
         };
-        for (name, shader) in [
-            ("main", Shader::Scene(variant)),
-            ("secondary", Shader::SecondaryScene(variant)),
+        for (name, shader, fragments) in [
+            (
+                "main",
+                Shader::Scene(variant),
+                ["fragment", "shadowed_fragment"],
+            ),
+            (
+                "secondary",
+                Shader::SecondaryScene(variant),
+                ["secondary_fragment", "secondary_shadowed_fragment"],
+            ),
         ] {
             let source = shader.source();
-            assert!(source.contains("fn laid_surface("));
+            for plain in ["vertex", "compacted_vertex"].into_iter().chain(fragments) {
+                assert_eq!(entry(plain, false), plain);
+                let own = entry(plain, true);
+                assert!(own != plain && source.contains(&format!("fn {own}(")));
+            }
             sound_shader(name, &source);
         }
         let plain = variant.contributed(Shader::Scene, String::new());

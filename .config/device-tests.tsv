@@ -119,6 +119,7 @@ thrum-engine	game::play::hosted::particle_effects_tests::particle_effects_on_met
 thrum-engine	game::play::hosted::pick::tests::a_pixel_names_what_drew_it_in_2d	feature:thrum-engine:multiplayer,dev
 thrum-engine	game::play::hosted::pick::tests::a_pixel_names_what_drew_it_in_3d	feature:thrum-engine:multiplayer,dev
 thrum-engine	game::play::hosted::sprite_looks_tests::sprite_looks_on_metal	feature:thrum-engine:multiplayer,dev, workspace
+thrum-engine	game::play::hosted::surfaces::tests::a_wall_has_its_pattern_near_and_its_mean_far_off	feature:thrum-engine:multiplayer,dev, workspace
 thrum-land-gpu	among::tests::a_blade_ends_where_a_piece_of_the_level_begins	workspace
 thrum-land-gpu	grass::tests::a_blade_leans_in_the_gust_that_a_rule_reads_there	workspace
 thrum-land-gpu::it	drawn_gpu::a_change_of_level_does_not_show	workspace

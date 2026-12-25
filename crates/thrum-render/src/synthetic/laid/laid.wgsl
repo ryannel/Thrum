@@ -100,7 +100,25 @@ fn laid_grain(layer: u32, side: LaidSide, shift: vec2<f32>, across: vec2<f32>) -
     return LaidGrain(tones.r, tones.g, tones.b, tones.a, -lean / up);
 }
 
-struct LaidJoint { share: f32, rise: f32, near: f32 }
+// A grain that doesn't come again: every few squares it goes on from another place of the same one.
+fn laid_grain_free(layer: u32, side: LaidSide, across: f32) -> LaidGrain {
+    let where_ = laid_grain(GRAIN_WEAR, side, vec2(1.7, 0.6), vec2(across * 0.13)).spots * 9.0;
+    let one = i32(floor(where_));
+    let first = laid_grain(layer, side, laid_dice(vec2(one, 7), 31u).xy * 5.0, vec2(across));
+    let second = laid_grain(layer, side, laid_dice(vec2(one + 1, 7), 31u).xy * 5.0, vec2(across));
+    let share = smoothstep(0.3, 0.7, fract(where_) + 0.15 * (second.spots - first.spots));
+    return LaidGrain(mix(first.tone, second.tone, share), mix(first.spots, second.spots, share),
+        mix(first.rough, second.rough, share), mix(first.open, second.open, share), mix(first.rise, second.rise, share));
+}
+
+// How rough a glaze looks from so far that its slopes lie within one pixel.
+fn laid_dulled(rough: f32, spread: f32) -> f32 {
+    let glance = rough * rough;
+    return pow(min(glance * glance + 2.0 * spread, 1.0), 0.25);
+}
+
+// `spread` is how far its slopes vary within the pixel.
+struct LaidJoint { share: f32, rise: f32, near: f32, spread: f32 }
 
 // Joints every `apart` metres, each `gap` wide and `deep`, with edges that round over within `bevel`.
 fn laid_joint(at: f32, apart: f32, gap: f32, bevel: f32, deep: f32, wide: f32) -> LaidJoint {
@@ -114,7 +132,8 @@ fn laid_joint(at: f32, apart: f32, gap: f32, bevel: f32, deep: f32, wide: f32) -
     let bottom = smoothstep(vec2(half), vec2(half + bevel), abs(vec2(low, high)));
     return LaidJoint(mix(saturate(covered), gap / apart, blur),
         deep * (bottom.y - bottom.x) / (2.0 * reach) * (1.0 - blur),
-        (1.0 - smoothstep(half, half + 4.0 * bevel, max(abs(off) - reach, 0.0))) * (1.0 - blur));
+        (1.0 - smoothstep(half, half + 4.0 * bevel, max(abs(off) - reach, 0.0))) * (1.0 - blur),
+        deep * deep / bevel * saturate(wide / bevel - 0.5) * step(abs(off) - reach, half + bevel) / max(wide, 2.0 * bevel));
 }
 
 // The mean over a pixel of a wave that is 1 for `apart` metres and then -1 for as many.
@@ -122,7 +141,8 @@ fn laid_wave(at: f32, apart: f32, wide: f32) -> f32 {
     let reach = max(wide / apart, 1e-4) * 0.5;
     let ends = vec2(at / apart - reach, at / apart + reach) * 0.5;
     let climbed = abs(fract(ends) - 0.5) * 2.0;
-    return (climbed.x - climbed.y) / (2.0 * reach);
+    // What a box lets through of so fine a wave comes and goes as it meets the pixels.
+    return (climbed.x - climbed.y) / (2.0 * reach) * (1.0 - smoothstep(0.8, 1.6, wide / apart));
 }
 
 // A colour made lighter or darker by a tone about a half.
@@ -183,13 +203,14 @@ fn laid_paper(laid: LaidRecord, side: LaidSide) -> LaidLook {
 }
 
 fn laid_wood(laid: LaidRecord, side: LaidSide) -> LaidLook {
-    let dice = laid_dice(vec2(3, 5), laid.seed);
-    var across = vec2(0.5, 4.0);
-    if side.end { across = vec2(1.6, 4.0); }
-    let grain = laid_grain(GRAIN_WOOD, side, dice.xy * vec2(2.0, 0.25), across);
-    var colour = laid_toned(laid.first, grain.tone + 0.03, 0.62) * laid_warmth(0.35 + 0.3 * dice.z);
-    colour = mix(colour, laid.second, 0.35 * smoothstep(0.55, 0.05, grain.tone));
-    if side.end { colour *= 0.62; }
+    // What is wider than a tree is glued from boards side by side.
+    let board = select(floor(side.at.y / 0.21), 0.0, side.end);
+    let dice = laid_dice(vec2(3, i32(board)), laid.seed);
+    let grain = laid_grain(GRAIN_WOOD, side, dice.xy * vec2(2.0, 0.25), vec2(0.5, 4.0));
+    var colour = laid_toned(laid.first, grain.tone + 0.03, 0.55)
+        * mix(vec3(1.0), laid_warmth(0.3 + 0.4 * dice.z) * (0.93 + 0.14 * dice.w), laid_apart(side.wide, vec2(1.0, 0.21)));
+    colour = mix(colour, laid.second, 0.30 * smoothstep(0.50, 0.05, grain.tone));
+    if side.end { colour *= 0.74; }
     return LaidLook(colour, laid.rough + 0.35 * (grain.rough - 0.5), laid.metal, 1.0, grain.rise * 0.8);
 }
 
@@ -231,6 +252,7 @@ fn laid_tiles(laid: LaidRecord, side: LaidSide, checked: bool) -> LaidLook {
     let up = laid_joint(side.at.y, size, gap, bevel, 0.0022, side.wide.y);
     let over = laid_joint(side.at.x, size, gap, bevel, 0.0022, side.wide.x);
     let joint = 1.0 - (1.0 - up.share) * (1.0 - over.share);
+    let spread = up.spread + over.spread;
     let glaze = laid_grain(GRAIN_PLASTER, side, dice.xy, vec2(2.2));
     var face = laid.first;
     var fill = laid.second;
@@ -247,7 +269,7 @@ fn laid_tiles(laid: LaidRecord, side: LaidSide, checked: bool) -> LaidLook {
     colour *= (1.0 - 0.22 * laid.age * near) * (1.0 - 0.7 * cracked);
     fill *= 1.0 - 0.55 * laid.age;
     colour = mix(colour, fill, joint);
-    rough = mix(rough, 0.92, joint);
+    rough = laid_dulled(mix(rough, 0.92, joint), spread);
     let tilt = (dice.xy - 0.5) * 0.010 * apart;
     return LaidLook(colour, rough, laid.metal * (1.0 - joint), 1.0 - 0.35 * joint,
         glaze.rise * 0.25 + tilt * (1.0 - joint) + vec2(over.rise, up.rise));
@@ -343,46 +365,65 @@ fn laid_plaster(laid: LaidRecord, side: LaidSide) -> LaidLook {
     let scale = 1.0 / laid.size;
     let grain = laid_grain(GRAIN_PLASTER, side, vec2(0.0), vec2(scale));
     let fine = laid_grain(GRAIN_STONE, side, vec2(0.0), vec2(3.7));
-    var colour = laid_toned(laid.first, 0.8 * grain.tone + 0.2 * fine.tone, 0.26);
+    let broad = laid_grain(GRAIN_WEAR, side, vec2(0.4), vec2(0.23)).tone;
+    var colour = laid_toned(laid.first, 0.6 * grain.tone + 0.2 * fine.tone + 0.2 * broad, 0.32);
     var rough = laid.rough + 0.25 * (grain.rough - 0.5);
-    var rise = grain.rise * 1.5 + fine.rise * 0.10;
+    var rise = grain.rise * 1.7 + fine.rise * 0.12;
     var open = 1.0;
     if laid.age > 0.0 {
         // First it cracks, and then it comes away in pieces.
         let crack = (1.0 - smoothstep(0.0, 0.016 + 0.03 * laid.age, grain.spots)) * smoothstep(0.05, 0.35, laid.age);
         colour *= 1.0 - 0.60 * crack;
-        let coat = laid_grain(GRAIN_WEAR, side, vec2(0.0), vec2(0.42)).spots + 0.10 * (fine.tone - 0.5);
-        let lost = laid.age * laid.age * 0.62;
+        let coat = laid_grain_free(GRAIN_WEAR, side, 0.42).spots + 0.10 * (fine.tone - 0.5);
+        let lost = laid.age * laid.age * 0.55;
         let gone = smoothstep(0.012, -0.012, coat - lost);
         let rim = smoothstep(0.05, 0.0, abs(coat - lost)) * step(0.001, lost);
-        let under = laid_toned(laid.second, fine.tone, 0.5);
-        colour = mix(colour * (1.0 - 0.10 * rim), under * (1.0 - 0.30 * rim), gone);
-        rough = mix(rough, 0.95, gone);
-        rise = mix(rise, fine.rise * 0.8, gone);
-        open = 1.0 - 0.25 * gone * rim - 0.2 * crack;
+        open = 1.0 - 0.2 * crack;
+        if gone > 0.0 {
+            // The bricks that it was laid on, dull with its dust.
+            var wall = laid;
+            wall.first = laid.second;
+            wall.second = mix(laid.first, laid.second, 0.45) * 0.75;
+            wall.size = 0.22;
+            wall.rough = 0.9;
+            let under = laid_brick(wall, side);
+            colour = mix(colour, under.colour * (1.0 - 0.45 * rim), gone);
+            rough = mix(rough, under.rough, gone);
+            rise = mix(rise, under.rise, gone);
+            open = mix(open, under.open * (1.0 - 0.35 * rim), gone);
+        }
+        colour *= 1.0 + 0.10 * rim * (1.0 - gone);
     }
     return LaidLook(colour, rough, 0.0, open, rise);
 }
 
 fn laid_cloth(laid: LaidRecord, side: LaidSide) -> LaidLook {
     // Sixty-four threads of two and a half millimetres.
-    let weave = laid_grain(GRAIN_CLOTH, side, vec2(0.0), vec2(6.25));
+    var weave = laid_grain(GRAIN_CLOTH, side, vec2(0.0), vec2(6.25));
+    // They run together while each still has two pixels, before they beat against them.
+    let threads = 1.0 - smoothstep(0.22, 0.5, max(side.wide.x, side.wide.y) * 400.0);
+    weave = LaidGrain(mix(0.38, weave.tone, threads), 0.5, 0.5, mix(0.8, weave.open, threads), weave.rise * threads);
     let soft = laid_grain(GRAIN_PLASTER, side, vec2(0.3), vec2(1.1));
+    // Thick and thin places of its yarn, which are seen from farther off than its threads.
+    var turned = side;
+    turned.at = side.at.yx; turned.dx = side.dx.yx; turned.dy = side.dy.yx;
+    let yarn = laid_grain(GRAIN_WOOD, side, vec2(0.1), vec2(2.1, 8.3)).tone
+        + laid_grain(GRAIN_WOOD, turned, vec2(0.6), vec2(2.3, 7.1)).tone - 1.0;
     // Threads one way are of one colour and those the other way of the second.
     let share = 0.5 - 0.5 * laid_wave(side.at.x, laid.size, side.wide.x) * laid_wave(side.at.y, laid.size, side.wide.y);
     var colour = mix(laid.first, laid.second, share);
-    colour = laid_toned(colour, weave.tone + 0.12, 0.55) * (1.0 + 0.16 * (soft.tone - 0.5));
+    colour = laid_toned(colour, weave.tone + 0.12, 0.55) * (1.0 + 0.16 * (soft.tone - 0.5) + 0.34 * yarn);
     return LaidLook(colour, laid.rough, laid.metal, mix(1.0, weave.open, 0.7), weave.rise * 0.8 + soft.rise * 1.2);
 }
 
 fn laid_rust(laid: LaidRecord, side: LaidSide, edge: f32) -> LaidLook {
     let scale = vec2(1.0 / laid.size);
-    let grain = laid_grain(GRAIN_RUST, side, vec2(f32(laid.seed & 255u) * 0.37), scale);
+    let grain = laid_grain_free(GRAIN_RUST, side, scale.x);
     let brushed = laid_grain(GRAIN_WOOD, side, vec2(0.0), vec2(0.6, 9.0));
     let left = 1.0 - laid.age - 0.55 * edge;
     let eaten = smoothstep(left - 0.05, left + 0.05, grain.spots) * step(0.002, laid.age);
     let stained = smoothstep(left - 0.30, left, grain.spots) * step(0.002, laid.age);
-    let old = mix(laid.second * vec3(0.45, 0.36, 0.33), laid.second * vec3(1.45, 1.15, 0.80), saturate(grain.tone * 1.4 - 0.2));
+    let old = mix(laid.second * vec3(0.45, 0.36, 0.33), laid.second * vec3(1.30, 1.10, 0.88), saturate(grain.tone * 1.4 - 0.2));
     var colour = laid_toned(laid.first, brushed.tone, 0.14);
     colour = mix(colour, colour * mix(vec3(1.0), laid.second * 2.2, 0.55), stained);
     colour = mix(colour, old, eaten);
@@ -436,9 +477,9 @@ fn laid_look(laid: LaidRecord, side: LaidSide, edge: f32) -> LaidLook {
 // What the years do to any of them: stains, and scratches that a low light finds.
 fn laid_aged(laid: LaidRecord, side: LaidSide, look: LaidLook) -> LaidLook {
     var aged = look;
-    let wear = laid_grain(GRAIN_WEAR, side, vec2(0.0), vec2(0.42));
-    let stain = smoothstep(0.42, 0.95, wear.tone) * laid.age;
-    aged.colour *= mix(vec3(1.0), vec3(0.52, 0.47, 0.40), stain);
+    let wear = laid_grain_free(GRAIN_WEAR, side, 0.42);
+    let stain = smoothstep(0.30, 1.05, wear.tone) * laid.age;
+    aged.colour *= mix(vec3(1.0), vec3(0.68, 0.62, 0.54), stain);
     let scratch = wear.rough * laid.age * 0.5;
     aged.colour = mix(aged.colour, aged.colour * 1.35 + 0.012, scratch);
     aged.rough = saturate(aged.rough + 0.14 * laid.age + 0.18 * stain + 0.15 * scratch);
@@ -452,7 +493,7 @@ fn laid_surface(input: VertexOutput, material: MaterialRecord, normal: vec3<f32>
     // Every slope is read before the branch, for the reason `faces_sun` gives.
     let across = dpdx(input.world_position);
     let down = dpdy(input.world_position);
-    var local = input.place;
+    var local = laid_place;
     // Level ground goes on for tens of kilometres, too far for its own corners to say where in it a pixel is.
     if (material.flags.x & LAID) != 0u && ((material.texture_layers.w >> 8u) & LAID_LEVEL) != 0u {
         local = laid_ground(input);
@@ -472,11 +513,11 @@ fn laid_surface(input: VertexOutput, material: MaterialRecord, normal: vec3<f32>
     let over_x = cross(down, normal) * steep;
     let over_y = cross(normal, across) * steep;
 
-    let own = normalize(input.facing / laid.scale);
+    let own = normalize(laid_facing / laid.scale);
     var shares = vec3(1.0, 0.0, 0.0);
     // The flat ends of a column are laid as any other flat side is.
     let whole = (laid.ways & LAID_OWN) != 0u;
-    let wrapped = laid.wrap.x > 0.0 && (whole || abs(own.y) < 0.9);
+    let wrapped = laid.wrap.x > 0.0 && (whole || laid.wrap.y == 0.0 || abs(own.y) < 0.9);
     if !wrapped {
         let near = pow(abs(own), vec3(7.0));
         shares = max(near / (near.x + near.y + near.z) - 0.10, vec3(0.0));
@@ -541,11 +582,24 @@ fn laid_surface(input: VertexOutput, material: MaterialRecord, normal: vec3<f32>
             swapped = along[1u] && axis != 1u || along[2u] && axis == 1u;
             side.end = along[axis];
         }
+        // The end of a trunk or a beam shows its rings, about a heart that a beam was cut beside.
+        if laid.kind == LAID_WOOD && laid.wrap.x > 0.0 && !wrapped && axis == 1u { side.end = true; }
+        if side.end {
+            let heart = select(vec2(0.0), vec2(0.4, 1.3) * ends + 0.02, (laid.ways & LAID_BOX) != 0u);
+            let off = vec2(dot(placed, u), dot(placed, v)) + heart;
+            let out = off / max(length(off), 1e-5);
+            side.at = vec2(0.4, length(off));
+            side.dx = vec2(0.0, dot(out, side.dx));
+            side.dy = vec2(0.0, dot(out, side.dy));
+            up_u = vec3(0.0);
+            up_v = rise_u * out.x + rise_v * out.y;
+            swapped = false;
+        }
         if swapped {
             side.at = side.at.yx; side.dx = side.dx.yx; side.dy = side.dy.yx;
             up_u = rise_v; up_v = rise_u;
         }
-        if laid.turn != 0.0 {
+        if laid.turn != 0.0 && !side.end {
             let way = vec2(cos(laid.turn), sin(laid.turn));
             let turned = mat2x2(way.x, -way.y, way.y, way.x);
             side.at = turned * side.at; side.dx = turned * side.dx; side.dy = turned * side.dy;
@@ -569,7 +623,6 @@ fn laid_surface(input: VertexOutput, material: MaterialRecord, normal: vec3<f32>
     }
 
     var made = material;
-    // How fast the relief turns within a pixel is roughness that the pixel can't show.
     made.base = vec4(clamp(found.colour, vec3(0.0), vec3(1.0)), 1.0);
     made.surface = vec4(saturate(found.open), clamp(found.rough, 0.04, 1.0), saturate(found.metal), 1.0);
     made.flags = vec4(0u);
@@ -578,7 +631,44 @@ fn laid_surface(input: VertexOutput, material: MaterialRecord, normal: vec3<f32>
     return LaidSurface(made, normalize(normal + bend));
 }
 
-fn shade(input: VertexOutput, receiver: ShadowReceiver, front_facing: bool, shadowed: bool) -> vec4<f32> {
+// What `LaidVertexOutput` has over `VertexOutput`, for the pixel an entry shades: where it is in its mesh,
+// and which way that side of the mesh faces.
+var<private> laid_place: vec3<f32>;
+var<private> laid_facing: vec3<f32>;
+
+struct LaidVertexOutput {
+    @builtin(position) @invariant position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) @interpolate(flat) material: u32,
+    @location(2) normal: vec3<f32>,
+    @location(3) world_position: vec3<f32>,
+    @location(4) clip_delta: vec4<f32>,
+    @location(5) @interpolate(flat) history_valid: u32,
+    @location(6) current_clip: vec4<f32>,
+    @location(8) @interpolate(flat) plant_cover: vec2<f32>,
+    @location(9) place: vec3<f32>,
+    @location(10) facing: vec3<f32>,
+}
+
+fn laid_vertex_at(vertex_index: u32, slot: u32) -> LaidVertexOutput {
+    let plain = vertex_at(vertex_index, slot);
+    let vertex = mesh_vertices[vertex_index];
+    return LaidVertexOutput(plain.position, plain.uv, plain.material, plain.normal, plain.world_position,
+        plain.clip_delta, plain.history_valid, plain.current_clip, plain.plant_cover,
+        vertex.a.xyz, vec3(vertex.a.w, vertex.b.xy));
+}
+
+@vertex fn laid_vertex(@builtin(vertex_index) vertex_index: u32,
+    @builtin(instance_index) instance_index: u32) -> LaidVertexOutput {
+    return laid_vertex_at(vertex_index, instance_index);
+}
+
+@vertex fn laid_compacted_vertex(@builtin(vertex_index) vertex_index: u32,
+    @builtin(instance_index) instance_index: u32) -> LaidVertexOutput {
+    return laid_vertex_at(vertex_index, visible[instance_index]);
+}
+
+fn laid_shade(input: VertexOutput, receiver: ShadowReceiver, front_facing: bool, shadowed: bool) -> vec4<f32> {
     if scene_plant_dissolve && plant_dissolved(input.position.xy, input.plant_cover) { discard; }
     let laid = laid_surface(input, read_surface_material(input), normalize(input.normal));
     // No row of the table has pictures of its own here: the arrays hold the grains.

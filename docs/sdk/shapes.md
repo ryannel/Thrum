@@ -108,7 +108,7 @@ takes the light.
 | `Material::tiles(color)` | Glazed tiles | the joints |
 | `Material::brick(color)` | Bricks | the mortar |
 | `Material::stone(color)` | Hewn stones of many sizes | the mortar |
-| `Material::plaster(color)` | Plaster as a trowel left it | what shows where it came away |
+| `Material::plaster(color)` | Plaster as a trowel left it | the bricks where it came away |
 | `Material::cloth(color)` | A weave, and checked with a second colour | the other squares |
 | `Material::rust(color)` | Metal that rusts | the rust |
 

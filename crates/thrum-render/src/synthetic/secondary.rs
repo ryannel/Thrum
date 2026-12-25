@@ -431,13 +431,14 @@ impl SecondaryPrepared {
                 layout: Some(&pipeline_layout),
                 vertex: wgpu::VertexState {
                     module: &shader,
-                    entry_point: Some(
+                    entry_point: Some(super::laid::entry(
                         if prepared.bucket_route.is_some() || prepared.visibility.is_some() {
                             "compacted_vertex"
                         } else {
                             "vertex"
                         },
-                    ),
+                        variant.laid,
+                    )),
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                     buffers: &[],
                 },
@@ -452,11 +453,14 @@ impl SecondaryPrepared {
                 multisample: wgpu::MultisampleState::default(),
                 fragment: Some(wgpu::FragmentState {
                     module: &shader,
-                    entry_point: Some(if prepared.shadow.is_some() {
-                        "secondary_shadowed_fragment"
-                    } else {
-                        "secondary_fragment"
-                    }),
+                    entry_point: Some(super::laid::entry(
+                        if prepared.shadow.is_some() {
+                            "secondary_shadowed_fragment"
+                        } else {
+                            "secondary_fragment"
+                        },
+                        variant.laid,
+                    )),
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                     targets: &[Some(wgpu::ColorTargetState {
                         format: SCENE_FORMAT,

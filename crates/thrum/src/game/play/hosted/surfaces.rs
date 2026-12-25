@@ -17,7 +17,7 @@ use super::{
 use crate::{
     Model, Num, Pose3d, SoilAsset,
     data::names,
-    frame::model::{Cover, Laid, Material, Pattern, Solid},
+    frame::model::{Cover, Laid, Material, Pattern, Shape, Solid},
 };
 
 /// How much brighter than sunlit white a surface with a glow of one is. Much brighter and the
@@ -192,7 +192,10 @@ fn lie(laid: &Laid, model: &Model, scale: [f32; 3], stands: Stands) -> Lie {
     let wrap = if drawn {
         [mean; 2]
     } else if round {
-        [whole(std::f32::consts::PI * size[0].max(size[2])), 1.0]
+        // Stripes run on over a round end and meet at its pole. Anything else lies flat on it.
+        let ends = laid.pattern != Pattern::Stripes || !made.is_some_and(Shape::is_capsule);
+        let around = whole(std::f32::consts::PI * size[0].max(size[2]));
+        [around, f32::from(u8::from(ends))]
     } else {
         [0.0; 2]
     };
@@ -208,7 +211,6 @@ fn lie(laid: &Laid, model: &Model, scale: [f32; 3], stands: Stands) -> Lie {
             (turn.map(|axis| axis.dot(at).float()), seed)
         }
     };
-    let furniture = matches!(laid.pattern, Pattern::Wood | Pattern::Coat);
     Lie {
         scale: size,
         shift,
@@ -216,7 +218,7 @@ fn lie(laid: &Laid, model: &Model, scale: [f32; 3], stands: Stands) -> Lie {
         own: drawn,
         boxed,
         // The pieces of a wall are one wall, and show no edges where they meet.
-        edged: sharp && !hung && (furniture || matches!(stands, Stands::Free { .. })),
+        edged: sharp && !hung && (laid.pattern == Pattern::Wood || matches!(stands, Stands::Free { .. })),
         level: false,
         seed,
     }

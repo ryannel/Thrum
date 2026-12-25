@@ -823,7 +823,7 @@ impl PreparedSynthetic {
                 }),
                 vertex: wgpu::VertexState {
                     module,
-                    entry_point: Some(vertex_entry),
+                    entry_point: Some(super::laid::entry(vertex_entry, scene.laid.is_some())),
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                     buffers: &[],
                 },

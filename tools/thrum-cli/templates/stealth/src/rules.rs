@@ -62,16 +62,18 @@ pub const GATE: Vec3 = Vec3::lit(-10.5, 0.0, 14.0);
 pub const BELL: Vec3 = Vec3::lit(13.4, 0.95, -10.6);
 const START: Vec3 = Vec3::lit(-10.5, 0.0, 19.0);
 
-const WALL: Color = Color::hex(0xa39a94);
-const HOUSE_WALL: Color = Color::hex(0xc9b8a0);
-const TILE: Color = Color::hex(0x8a4a3a);
-const WOOD: Color = Color::hex(0x6b4a33);
-const LEAF: Color = Color::hex(0x2f5a46);
+/// What a thing is made of, and its colour.
+type Made = (fn(Color) -> Material, Color);
+const WALL: Made = (Material::stone, Color::hex(0xa39a94));
+const HOUSE_WALL: Made = (Material::plaster, Color::hex(0xc9b8a0));
+const TILE: Made = (Material::tiles, Color::hex(0x8a4a3a));
+const WOOD: Made = (Material::planks, Color::hex(0x6b4a33));
+const LEAF: Made = (Material::matte, Color::hex(0x2f5a46));
 const WARM: Color = Color::hex(0xffb765);
 
 /// Walls and what stands in the court: the middle of the foot, how wide, high and deep each is, and
-/// its colour. Everything here is solid and drawn, so it hides whoever is behind it.
-const BLOCKS: [([f32; 3], [f32; 3], Color); 34] = [
+/// what it is made of. Everything here is solid and drawn, so it hides whoever is behind it.
+const BLOCKS: [([f32; 3], [f32; 3], Made); 34] = [
     // The court's walls, and the gate in the south one.
     ([0.0, 0.0, -14.0], [36.5, 3.0, 0.5], WALL),
     ([-18.0, 0.0, 0.0], [0.5, 3.0, 28.0], WALL),
@@ -255,33 +257,25 @@ pub fn court(scene: &mut Scene) {
     scene.rules((guard, glare, walkers3d::step, catch, away, again));
 }
 
-/// What a thing of the court is made of, by its colour.
-fn surface(color: Color) -> Material {
-    match color {
-        WOOD => Material::planks(color).aged(0.5),
-        TILE => Material::tiles(color).aged(0.6),
-        WALL => Material::stone(color).aged(0.5),
-        HOUSE_WALL => Material::plaster(color).aged(0.5),
-        _ => color.into(),
-    }
-}
-
 /// The level. What is added here is solid and drawn.
 fn build(mut level: LevelMut3d) {
-    for ([x, y, z], [width, height, depth], color) in BLOCKS {
+    for ([x, y, z], [width, height, depth], (made, color)) in BLOCKS {
         let block = Model::cuboid(width, height, depth)
             .standing()
-            .material(surface(color));
+            .material(made(color).aged(0.5));
         level.add(block, vec3(x, y, z), STONE);
     }
     for ([x, z], height) in TREES {
         let tree = Model::cone(num(height) / 6, height)
             .standing()
-            .material(LEAF);
+            .material(LEAF.1);
         level.add(tree, vec3(x, 0, z), STONE);
     }
-    let well = Model::cylinder(1.1, 0.9).hollow(0.25).standing();
-    let well = well.material(surface(WALL));
+    let stones = Material::stone(WALL.1).aged(0.5);
+    let well = Model::cylinder(1.1, 0.9)
+        .hollow(0.25)
+        .standing()
+        .material(stones);
     level.add(well, vec3(-9.5, 0, 5), STONE);
     for (mark, [x, y, z]) in ROUNDS {
         level.set_mark(mark, vec3(x, y, z));
@@ -384,7 +378,7 @@ fn throw(
                 lies: None,
             };
             let hand = at.position + Vec3::UP * num(1.4) + ahead * num(0.4);
-            let stone = Model::sphere(0.06).material(WALL);
+            let stone = Model::sphere(0.06).material(WALL.1);
             entities.spawn((Transform3d::from(hand), stone, pebble));
             heard.send(Heard::Throw);
         }

@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Angle, Color, Rot3, SpriteAsset, Transform3d, Vec3};
+use crate::{Angle, Color, Rot3, SpriteAsset, Transform3d, Vec3, vec3};
 
 const LAID: u32 = MaterialRecord::LAID;
 
@@ -90,4 +90,64 @@ fn only_so_many_pictures_are_shown_and_the_rest_are_said() {
         Covered::from(poster).record(0.0, &mut shown);
         assert_eq!(shown.take_notice().is_some(), at == MOST_PICTURES);
     }
+}
+
+/// A wall seen from its front and along its length, and the same in plain colours: from near it has its
+/// two colours, and far along it each pixel has their mean, as steady as a plain wall.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_wall_has_its_pattern_near_and_its_mean_far_off() -> Result<(), Box<dyn std::error::Error>> {
+    use std::time::Duration;
+
+    use thrum_app::offscreen::Offscreen;
+    use thrum_render::capabilities::DeviceRecipe;
+
+    use super::super::{Hosted, sprite_looks_tests::readback};
+    use crate::{Camera3d, Game, LevelMut3d, Look, Scene, Sky};
+
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = wgpu::Backends::METAL;
+    let instance = wgpu::Instance::new(descriptor);
+    let device = pollster::block_on(DeviceRecipe::default().open(&instance, None))?;
+    let picture = |along: bool| -> Result<Vec<[u8; 4]>, Box<dyn std::error::Error>> {
+        let game =
+            Game::new("Wall")
+                .look(Look::plain().gives_way(&[]))
+                .scene(move |scene: &mut Scene| {
+                    scene.sky(Sky::clear().sun(40.0, 180.0));
+                    let ([x, away], fov) = if along {
+                        ([900.0, 0.6], 2.0)
+                    } else {
+                        ([0.0, 2.0], 40.0)
+                    };
+                    scene.camera(Camera3d::looking_at([0.0, 1.5, away], [x, 1.5, 0.0]).fov(fov));
+                    scene.on_enter(|mut level: LevelMut3d<'_>| {
+                        let checked = Material::checks(Color::WHITE, Color::BLACK).sized(0.25);
+                        let wall = Model::cuboid(2_000, 100, 1).material(checked);
+                        level.place(wall, vec3(0, 0, -0.5));
+                    });
+                });
+        let hosted = Hosted::new(game.test()?, Assets::default(), None)?;
+        let extent = [96, 54];
+        let (gpu, capabilities) = (&device.device, &device.capabilities);
+        let mut host = Offscreen::new(hosted, gpu, capabilities, &device.queue, extent)?;
+        host.enable_capture(1)?;
+        for frame in 0..12 {
+            assert!(host.step_at(Duration::from_millis(16 * frame))?.submitted);
+            while host.pending_frames() != 0 && host.completed()?.is_none() {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+        Ok(readback(&mut host)?.rgba.as_chunks::<4>().0.to_vec())
+    };
+    let spread = |pixels: &[[u8; 4]]| {
+        let greens = pixels.iter().map(|pixel| pixel[1]);
+        let (low, high) = (greens.clone().min(), greens.max());
+        high.zip(low).map_or(0, |(high, low)| high - low)
+    };
+    let near = spread(&picture(false)?);
+    assert!(near > 120, "white beside black: {near}");
+    let far = spread(&picture(true)?);
+    assert!(far < 12, "one grey: {far}");
+    Ok(())
 }
