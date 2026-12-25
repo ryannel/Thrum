@@ -46,7 +46,7 @@ impl Heard {
         self.report.peak
     }
 
-    /// For how long the mix was louder than can be played, so that its limiter squashed it.
+    /// For how long the mix went over the loudest that can be played, so that its limiter squashed it.
     ///
     /// ```
     /// use thrum::seconds;
