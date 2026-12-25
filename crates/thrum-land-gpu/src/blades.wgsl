@@ -65,9 +65,11 @@ fn grass_out(row: GrassRow, world: vec4<f32>, was: vec3<f32>) -> GrassOutput {
     across = normalize(across + seen * select(-1.0, 1.0, shows >= 0.0) * (1.0 - abs(shows)) * 1.2);
     // Broad below and pointed above. One of a single stretch is a triangle of the same area.
     let tapers = select(sqrt(1.0 - along) * (0.72 + 0.28 * min(along * 4.0, 1.0)), 1.36, parts == 1u);
-    // No part of it is much thinner than a pixel, or it would break into dots.
-    let least = 0.7 * ground.grass_pixel * distance(view.camera_xyz_time.xyz, middle);
-    let half = 0.5 * max(row.size.y * tapers, least * step(along, 0.99)) * side;
+    // No part of it is much thinner than a pixel, or it would break into dots. A picture drawn smaller
+    // than it is shown has fewer pixels to put together again, so there it is as much broader.
+    let fewer = clamp(exp2(-1.0 - view.mip_bias), 1.0, 1.6);
+    let least = fewer * ground.grass_pixel * distance(view.camera_xyz_time.xyz, middle);
+    let half = 0.5 * max(max(row.size.y, least) * tapers, 0.7 * least * step(along, 0.99)) * side;
     let world = vec4(middle + across * half, 1.0);
     var output = grass_out(row, world, grass_curve(row.leant, row.size.x, along).at - curve.at);
     // Round across, so that it is not lit as one flat strip.
@@ -124,6 +126,12 @@ fn grass_radiance(input: GrassOutput, colour: vec3<f32>, rough: f32, normal: vec
     return vec4(clamp(seen * scene_storage_scale(), vec3(0.0), vec3(MAX_FINITE_HALF)), 1.0);
 }
 
+// One that leans to a Sun ahead may turn from the eye, and nothing would light it. It is brought just
+// round, as the scene does with every surface.
+fn grass_faced(normal: vec3<f32>, v: vec3<f32>) -> vec3<f32> {
+    return normalize(normal + v * max(0.02 - dot(normal, v), 0.0));
+}
+
 fn grass_shade(input: GrassOutput, shadowed: bool) -> FragmentOutput {
     var plain: VertexOutput;
     plain.position = input.position;
@@ -145,29 +153,34 @@ fn grass_shade(input: GrassOutput, shadowed: bool) -> FragmentOutput {
     let reached = exp(-0.9 * deep * deep / (0.25 + high)) * smoothstep(-0.06, 0.03, dot(slope, sun));
     let open = mix(0.42, 1.0, along * (2.0 - along));
     let canopy = grass_canopy(input.colour, slope, v, sun);
-    let rough = mix(mix(0.42, 0.62, input.ground.w), 0.92, far);
+    let rough = mix(0.42, 0.62, input.ground.w);
     // A blade is lighter towards its tip. A petal is one colour, and gives back less than falls on it.
     let bright = select(0.80 + 0.55 * along, 0.72, input.place.x > 1.5);
-    let colour = mix(input.colour * bright, canopy.colour, far);
-    var normal = normalize(mix(normalize(n + slope * 0.25), canopy.normal, far));
-    // One that leans to a Sun ahead may turn from the eye, which is lit by nothing.
-    normal = normalize(normal + v * max(0.02 - dot(normal, v), 0.0));
+    let colour = input.colour * bright;
+    let normal = grass_faced(normalize(n + slope * 0.25), v);
+    let level = grass_faced(canopy.normal, v);
     var arrives = vec3(0.0);
     if high > 0.0 || far < 1.0 {
         var seen = 1.0;
         if shadowed { seen = grass_sun(input.world_position, slope); }
         arrives = sun_irradiance(input.world_position) * grass_clouds(input.world_position) * seen;
     }
-    let hv = sun + v;
-    let h = normalize(hv + n * 1e-4);
-    let fresnel = pow(clamp(1.0 - dot(v, h), 0.0, 1.0), 5.0) * 0.5 * reached * (1.0 - far);
-    var lit = direct_brdf(colour, 0.0, rough, normal, sun, v, arrives * mix(reached, 1.0, far), h, fresnel);
+    let h = normalize(sun + v + n * 1e-4);
+    let fresnel = pow(clamp(1.0 - dot(v, h), 0.0, 1.0), 5.0) * 0.5;
+    var lit = direct_brdf(colour, 0.0, rough, normal, sun, v, arrives, h, fresnel);
+    // Edge on, a small mirror would throw back the whole Sun, which no soft blade does.
+    lit = min(lit, (colour / 3.14159265 + 0.05) * arrives);
     // What comes through a blade from the Sun on its other side is yellower than what it throws back.
     // Petals lie over one another and let less of it through.
-    let through = max(-dot(n, sun), 0.0) * (1.0 - far) * mix(1.0, 0.6, input.ground.w)
+    let through = max(-dot(n, sun), 0.0) * mix(1.0, 0.6, input.ground.w)
         * select(1.0, 0.35, input.place.x > 1.5);
-    lit += input.colour * vec3(1.9, 1.75, 0.45) * through * arrives * reached / 3.14159265;
-    let radiance = grass_radiance(input, colour, rough, normal, v, mix(open, canopy.occlusion, far), lit);
+    lit += input.colour * vec3(1.9, 1.75, 0.45) * through * arrives / 3.14159265;
+    // As a part of a whole meadow it is lit as the ground there is. Each is worked out by itself,
+    // because a normal half way between the two may face no light at all.
+    let whole = direct_brdf(canopy.colour, 0.0, 0.92, level, sun, v, arrives, h, 0.0);
+    lit = mix(lit * reached, whole, far);
+    let radiance = grass_radiance(input, mix(colour, canopy.colour, far), mix(rough, 0.92, far),
+        normalize(mix(normal, level, far)), v, mix(open, canopy.occlusion, far), lit);
     return FragmentOutput(radiance, motion_vector(plain), select(0.0, 1.0, plain.history_valid == 0u));
 }
 

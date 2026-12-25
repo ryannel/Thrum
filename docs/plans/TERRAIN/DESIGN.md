@@ -74,6 +74,11 @@ kept: the device picks the blades afresh for each picture, in the frame's comput
   fifth.
 - **Drawing** (`blades.wgsl`) is five indirect draws of strips, of five stretches down to one, before the ground that they
   hide.
+- **Light** on a blade is its own near by and that of a whole meadow far off, and each is worked out by itself: a normal half
+  way between the two may face no light and turn the blade black. The fewer blades a slower machine draws, the more of theirs
+  is the meadow's, as it is on the ground between them.
+- **Width** is a pixel at the least. A picture drawn smaller than it is shown has fewer pixels to put together again, so there
+  a blade is as much broader, or it would break into beads.
 
 The wind is the one that rules read: `Air::gust` and `grass_gust` are the same three waves, and tests hold both to
 `Weather::wind_at`. Waves a few metres long and each blade's own swing ride on it, which rules do not know of. Whoever moves

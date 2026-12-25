@@ -257,8 +257,9 @@ fn grass_keep(tall: f32, blade: GrassBlade) {
         + trodden.xy;
     let before = grass_bound(still + grass_blown(root.xz, grass.before, own, limp)) * (1.0 - trodden.z)
         + trodden.xy;
-    // Never thinner than a pixel. The fewer there are, the wider each is.
-    let far = grass_far(away, grass.reach);
+    // Never thinner than a pixel. The fewer there are, the wider each is, and the more of its light is
+    // that of the whole meadow, as it is on the ground which shows between them (`forward.wgsl`).
+    let far = 1.0 - (1.0 - grass_far(away, grass.reach)) * pow(max(grass.wider, 1.0), -0.67);
     let covers = away * grass.pixel;
     var wide = max(0.0062 * grass.wider * (0.75 + 0.5 * own.w) * sqrt(kind.grows.x / 0.35), covers * mix(1.0, 1.35, far));
     // Some have died, more of them where it is dry, and each tuft has a green of its own.

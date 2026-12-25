@@ -84,14 +84,17 @@ fn mean(picture: &[u8]) -> [f32; 3] {
     sum.map(|sum| sum / count)
 }
 
+/// How light each pixel is, as a screen's codes.
+fn light(picture: &[u8]) -> Vec<f32> {
+    let pixels = picture.as_chunks::<4>().0.iter();
+    pixels
+        .map(|&[r, g, b, _]| 0.3 * f32::from(r) + 0.6 * f32::from(g) + 0.1 * f32::from(b))
+        .collect()
+}
+
 /// How light each piece of a picture is, of sixteen by sixteen pixels.
 fn pieces(picture: &[u8], wide: usize) -> Vec<f32> {
-    let light: Vec<f32> = picture
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|&[r, g, b, _]| 0.3 * f32::from(r) + 0.6 * f32::from(g) + 0.1 * f32::from(b))
-        .collect();
+    let light = light(picture);
     let mut pieces = Vec::new();
     for rows in light.chunks_exact(16 * wide) {
         for across in (0..wide).step_by(16) {
@@ -222,6 +225,33 @@ fn a_meadow_has_one_colour_from_near_and_from_far() {
             assert!(
                 apart[..2].iter().all(|apart| apart.abs() < 0.25),
                 "Sun {high} high {round} round, down {falls}: {near:.3?} near by, {afar:.3?} from afar"
+            );
+        }
+    }
+}
+
+#[test]
+fn few_blades_stand_no_darker_than_the_meadow_round_them() {
+    const WIDE: usize = 640;
+    let Some(mut stage) = Stage::of("few blades from above", [640, 368], meadow()) else {
+        return;
+    };
+    stage.feed.wait(true);
+    stage.blades(35);
+    for (high, round) in [(50.0, 0.0), (20.0, 20.0), (9.0, 180.0)] {
+        stage.light(sun(high, round));
+        for up in [6.0, 14.0] {
+            let picture = stage.picture([0.0, up, 0.0], [0.0, up - 3.75, -10.0]);
+            let (light, pieces) = (light(&picture), pieces(&picture, WIDE));
+            // The first rows show the sky.
+            let dark = light.iter().enumerate().filter(|&(at, light)| {
+                let (x, y) = (at % WIDE, at / WIDE);
+                y >= 128 && *light < 0.6 * pieces[y / 16 * (WIDE / 16) + x / 16]
+            });
+            let dark = dark.count();
+            assert!(
+                dark < 10,
+                "{dark} dark pixels from {up} m, Sun {high} high {round} round"
             );
         }
     }
