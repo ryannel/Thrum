@@ -95,7 +95,7 @@ impl Quad {
             let texel = along[axis] / scale - self.first[axis];
             // A plate is one texel, whatever its size, and nothing is drawn round it.
             let round = 2.0 / scale.abs();
-            let margin = if self.size == [1.0; 2] {
+            let margin = if self.size.iter().all(|side| (side - 1.0).abs() < 1e-6) {
                 round
             } else {
                 f64::from(SHEET_GUTTER).max(round)
