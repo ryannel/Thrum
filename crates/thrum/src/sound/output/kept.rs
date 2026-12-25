@@ -6,7 +6,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use thrum_audio::{Mix, SAMPLE_RATE, Source};
-use thrum_hearing::{Fact, Kind, Missed, Recorder, Report, Soundless, Where, recording::Recording};
+use thrum_hearing::{
+    Fact, Kind, Missed, Recorder, Report, Soundless, Where,
+    recording::{self, Join, Recording},
+};
 
 use super::{Ear, Unheard};
 
@@ -31,6 +34,9 @@ pub(crate) struct Kept {
     /// The cooked sounds, for whoever asks what one is like by itself.
     cooked: HashMap<String, Box<[u8]>>,
     looked: HashMap<String, Recording>,
+    /// How the end of what goes round leads on: a layer of the music as the report names it, and a
+    /// sound that a thing makes for as long as it is there.
+    joins: HashMap<String, Join>,
 }
 
 /// Tells the recorder what the mix says of its sources.
@@ -63,6 +69,7 @@ impl Kept {
             known: BTreeSet::new(),
             cooked: HashMap::new(),
             looked: HashMap::new(),
+            joins: HashMap::new(),
         }
     }
 
@@ -143,14 +150,26 @@ impl Kept {
         self.cooked.insert(name.to_owned(), product.into());
     }
 
+    /// Look at how a track goes round, layer by layer.
+    pub(super) fn cooked_music(&mut self, name: &str, layers: &[String], product: &[u8]) {
+        for (layer, own) in layers.iter().enumerate() {
+            if let Ok(Some([end, again])) = thrum_audio::music_join(product, layer) {
+                let join = recording::join(&end, &again);
+                self.joins.insert(layer_name(name, own), join);
+            }
+        }
+    }
+
     /// What a sound's recording is like by itself.
     fn recording(&mut self, name: &str) -> Option<Recording> {
         if let Some(looked) = self.looked.get(name) {
             return Some(*looked);
         }
         let frames = thrum_audio::sound_frames(self.cooked.get(name)?).ok()?;
-        let looked = thrum_hearing::recording::look(&frames);
+        let looked = recording::look(&frames);
         self.looked.insert(name.to_owned(), looked);
+        self.joins
+            .insert(name.to_owned(), recording::join(&frames, &frames));
         Some(looked)
     }
 
@@ -210,8 +229,20 @@ impl Kept {
         report.volumes = Some(volumes);
         for sound in &mut report.sounds {
             sound.recording = self.recording(&sound.name);
+            if matches!(sound.kind, Kind::Loop | Kind::Music) {
+                sound.join = self.joins.get(&sound.name).copied();
+            }
         }
         (self.recorder.last(seconds), report)
+    }
+}
+
+/// What a report calls a layer of a track: `music/night: calm`, or the track's own name when it has one layer without a name.
+pub(super) fn layer_name(track: &str, layer: &str) -> String {
+    if layer.is_empty() {
+        track.to_owned()
+    } else {
+        format!("{track}: {layer}")
     }
 }
 

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use super::{Drawn, Flooded, Held, Solid};
+use super::{Drawn, Flooded, Held, Solid, Wood};
 use crate::LevelPiece;
 
 impl Held {
@@ -19,10 +19,17 @@ impl Held {
             let drawn = match &piece.solid {
                 Solid::Terrain(terrain, _) => Drawn::Terrain(cut.unwrap_or(terrain)),
                 Solid::Model(model, pose, _) => Drawn::Model(model, *pose),
-                Solid::Box(..) | Solid::Water(_) => return None,
+                Solid::Box(..) | Solid::Water(_) | Solid::Plants(_) => return None,
             };
             Some((piece.id, drawn))
         })
+    }
+
+    /// The plants of each planting, where they stand. Water that comes makes another wood of it.
+    pub(crate) fn woods(&self) -> impl Iterator<Item = (LevelPiece, &Arc<Wood>)> {
+        let pieces = &self.recipe.pieces;
+        let woods = self.built.woods.iter();
+        woods.map(|(planting, wood)| (pieces[*planting].id, wood))
     }
 
     /// Every shape that the level shows, solid or not. A model from a file is none of them: what fills
@@ -49,6 +56,7 @@ impl Held {
             .iter()
             .flat_map(|flooded| flooded.reports())
             .map(super::survey::Report::read);
+        let mut woods = self.woods().map(|(_, wood)| wood.report());
         let recipe = &*self.recipe;
         recipe
             .pieces
@@ -67,6 +75,7 @@ impl Held {
                         "box": centre.dev_read(), "size": size.dev_read(), "layer": layer.dev_read(),
                     }),
                     Solid::Water(_) => waters.next().unwrap_or_default(),
+                    Solid::Plants(_) => woods.next().unwrap_or_default(),
                 };
                 if piece.solid.layer().is_some() {
                     value["friction"] = piece.feel.friction.dev_read();

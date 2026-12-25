@@ -150,9 +150,13 @@ pub(crate) struct Shared {
     lent: Mutex<Vec<Lent>>,
 }
 
-/// The gaits and the cloths of one model, admitted for its skeleton and its skin.
+/// A model without its skeleton as the device holds it, and the materials of its parts.
+pub(crate) type Still = (Arc<crate::load::GpuMesh>, crate::load::ResidentModel);
+
+/// One resident model, and its gaits and cloths, admitted for its skeleton and its skin.
 #[derive(Clone, Default)]
 struct Lent {
+    still: Option<Still>,
     gaits: Option<Arc<thrum_animation::Locomotion>>,
     garments: Vec<Arc<thrum_animation::cloth::Garment>>,
     clips: Vec<Arc<thrum_asset::animation::Clip>>,
@@ -310,6 +314,17 @@ impl ModelInstances {
     #[must_use]
     pub fn garments(&self, model: usize) -> Vec<Arc<thrum_animation::cloth::Garment>> {
         self.lent(model).map_or_default(|lent| lent.garments)
+    }
+
+    /// `model` as it stands at rest, once it is resident. One saved again is another.
+    pub(crate) fn still(&self, model: usize) -> Option<Still> {
+        self.lent(model)?.still
+    }
+
+    /// Whether these are clones of one list.
+    #[must_use]
+    pub fn is(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.shared, &other.shared)
     }
 
     /// The clips of `model` in the order of [`InstancedModel::clips`], as [`Self::gaits`] gives its

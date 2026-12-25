@@ -215,8 +215,12 @@ fn docs_and_describe_answer_the_same_over_mcp() {
     for (index, reply) in replies.iter().enumerate() {
         assert_eq!(reply["isError"], false, "{reply}");
         let size = reply["structuredContent"].to_string().len();
-        // The book's contents have a line for every chapter.
-        let most = if index == 2 { 8000 } else { 6500 };
+        // The book's contents have a line for every chapter, and the list of tasks one for each.
+        let most = match index {
+            2 => 8000,
+            8 => 7000,
+            _ => 6500,
+        };
         assert!(size < most, "{size}");
     }
     let told = |index: usize| &replies[index]["structuredContent"];
