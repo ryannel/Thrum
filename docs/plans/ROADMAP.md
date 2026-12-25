@@ -129,15 +129,15 @@ Known by: through `thrum mcp` alone, an agent names the pass that holds the most
 
 ### 7. Give back frame time that buys nothing
 
-*Ambition 4. Measured on 23 December 2026 with paired runs at 1280 by 720 on an M3 Max. A walk by the river costs 50 to
-60 ms of GPU time, looking up at its sky about 135 ms, and the forest walk about 29 ms. A new 3D game with everything on
+*Ambition 4. Measured on 23 and 25 December 2026 with paired runs at 1280 by 720 on an M3 Max. A walk by the river costs
+34 to 38 ms of GPU time, looking up at its sky about 105 ms, and the forest walk 29 to 35 ms. A lake and a river add 9.5 ms
+to a 3D game's picture at 1920 by 1080, and about 5 in Chrome in a small window. A new 3D game with everything on
 takes 19 ms outdoors by day and 28 to 30 ms among lamps on the Mac's own full screen, drawn at two thirds of its size,
 where 120 pictures a second leave 8.3.*
 
 | Change | What it gives back |
 |---|---|
-| Opaque Metal surfaces stop writing a sample mask, which switches off hidden-surface removal | 3.8 ms on the river |
-| The shore film is drawn only where there can be a shore | Up to 5 ms on the river |
+| A lake's surface is found without a search in each pixel, which takes a third of its time | 2 ms where a lake fills half the picture at 1920 by 1080 |
 | The cloud trace keeps its refresh stride when there is ground mist | About 70 ms when the river looks up |
 | Plant shadows use cheaper distant shapes and solid trunks, and skip surfaces facing away | 5 ms or more in the forest |
 | Cloud shapes are kept between frames instead of rebuilt | About half the river's processor time |

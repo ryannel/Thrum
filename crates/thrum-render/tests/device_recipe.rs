@@ -118,8 +118,11 @@ fn texture_compression_option_on_metal_and_one_clean_retry(gpu: &thrum_test_supp
                 adjust: &dyn Fn(&mut wgpu::DeviceDescriptor<'static>)| {
         gpu.open_recipe(recipe, adjust)
     };
-    let always =
-        offered & (F::TIMESTAMP_QUERY | F::MAPPABLE_PRIMARY_BUFFERS | F::DEPTH_CLIP_CONTROL);
+    let always = offered
+        & (F::TIMESTAMP_QUERY
+            | F::MAPPABLE_PRIMARY_BUFFERS
+            | F::DEPTH_CLIP_CONTROL
+            | F::SHADER_BARYCENTRICS);
     for (compressed_textures, restriction, expected) in [
         (false, DeviceRestriction::default(), always),
         (
