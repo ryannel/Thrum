@@ -29,6 +29,13 @@ struct Written {
     cues: BTreeMap<u32, Vec<Cue>>,
     #[serde(default)]
     skipped_fixed_intervals: BTreeMap<u32, u32>,
+    /// Keep the last of every so many pictures, and draw each at its best.
+    #[serde(default = "one")]
+    every: u32,
+}
+
+fn one() -> u32 {
+    1
 }
 
 fn sixty() -> u32 {
@@ -92,6 +99,8 @@ pub(super) struct CapturePlan {
     pub(super) frames: u32,
     pub(super) cues: BTreeMap<u32, Vec<Cue>>,
     pub(super) skipped_fixed_intervals: BTreeMap<u32, u32>,
+    /// One picture is kept of this many: the last.
+    pub(super) every: u32,
     acts: Vec<Act>,
 }
 
@@ -141,6 +150,12 @@ impl CapturePlan {
                 plan.rate
             ));
         }
+        if !(1..=frames).contains(&plan.every) {
+            return Err(format!(
+                "every is {}, and of a film of {frames} pictures one is kept of 1 to {frames}",
+                plan.every
+            ));
+        }
         let skipped = plan.skipped_fixed_intervals.range(..frames - 1);
         let before = frames - 1 + skipped.map(|(_, intervals)| intervals).sum::<u32>();
         let last = f64::from(before) / f64::from(plan.rate);
@@ -161,6 +176,7 @@ impl CapturePlan {
             frames,
             cues: plan.cues,
             skipped_fixed_intervals: plan.skipped_fixed_intervals,
+            every: plan.every,
             acts,
         })
     }
@@ -410,6 +426,8 @@ mod tests {
             (r#"{"rate": 0}"#, "1 to 240 pictures a second"),
             (r#"{"rate": 30, "frames": 1801}"#, "which is a minute"),
             (r#"{"seconds": 2, "frames": 10}"#, "not both"),
+            (r#"{"frames": 10, "every": 0}"#, "every is 0"),
+            (r#"{"frames": 10, "every": 11}"#, "one is kept of 1 to 10"),
             (
                 r#"{"script": [{"at": 1, "key": "w"}]}"#,
                 "nearest name is \"W\"",
