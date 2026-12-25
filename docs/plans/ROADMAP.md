@@ -90,7 +90,6 @@ designer, and as a player's machine. Their findings set this order.
 | Village | A model as solid as it looks, and a whole place from one Blender file | A guard walks through a modelled gate; a house moved in the file moves in the running game |
 | Online | Play that answers at once for a car, a ball or a shot, and room for more than four | A car shown within two pictures of the key at 100 ms there and back |
 | People | Waving, holding, looking, aiming, flinching and falling ([design](next/people.md)) | A person takes a torch, looks at who passes, is hit and falls down a stair, in one take |
-| Doors | A door in one line. People and guards open it, it hides and muffles, and nobody is stuck in one | Six guards walk a house of fourteen doors for ten minutes, and none waits longer than a door takes |
 | Made in code | Rings, tapers, shapes turned and swept, and brick, boards, tiles and paper on any shape, with no file | The second newcomer's house again, in fewer lines, looking papered and boarded |
 | Outdoors | Woods, rain that falls and wets, boats and crates that float ([design](next/world.md)) | A shed in a storm: dry floor, wet yard; a boat on a lake that climbs two metres |
 | Surfaces | A maker's own surface and picture shaders in 3D, textures on built-in shapes, and glass | A dissolve, an outline and a window at dusk, each in under thirty lines |
@@ -212,8 +211,9 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **Craft, ropes and falls** ([design](next/joints.md)): ropes and a hover craft that is good to fly, as steady in a replay as
   the bodies are. [Doors, chains and cranes](../sdk/joints.md) and [cars](../sdk/cars.md) are built. Nobody who did not
   build the car has driven it yet.
-- **Characters with a mind** ([design](next/minds.md)): a herd that weighs what it wants, cover, doors and ladders, in 2D
-  too. In 3D hundreds already [find their own way](../sdk/minds.md), and guards look, listen, remember and search.
+- **Characters with a mind** ([design](next/minds.md)): a herd that weighs what it wants, cover and ladders, in 2D
+  too. In 3D hundreds already [find their own way](../sdk/minds.md), open [doors](../sdk/doors.md), and guards look,
+  listen, remember and search.
 - **Water, clouds and wet ground worth travelling for:** breaking waves, falls, storms that arrive. What a look review of River
   Bend and the starter asks for comes first.
 - **More cloth, and soft bodies** ([design](next/cloth.md)): anybody's skirt, hair and straps, many wearers at once, then flags,

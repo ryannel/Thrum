@@ -1089,12 +1089,13 @@ fn register_picture_columns(
         Column::of::<crate::Sound>(),
         Column::of::<crate::Light2d>(),
     ];
-    // Only a game that steps bodies has a place for cars.
-    let cars = Some(Column::of::<crate::Car>()).filter(|cars| deep && registry.holds(cars.key));
+    // Only a game that steps them has a place for cars and for doors, which are heard shut.
+    let stepped = [Column::of::<crate::Car>(), Column::of::<crate::Door3d>()];
+    let stepped = stepped.map(|column| (deep && registry.holds(column.key)).then_some(column));
     let own = frame_columns
         .into_iter()
         .chain(model_columns(deep))
-        .chain(cars);
+        .chain(stepped.into_iter().flatten());
     for column in own.chain(flat) {
         if !selected.contains(&column.key) {
             // A picture shows both between the last two ticks.

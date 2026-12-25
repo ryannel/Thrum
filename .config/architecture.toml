@@ -304,8 +304,9 @@ allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.walkers3d-sdk.conformance]
 runner = "walkers3d-sdk-run"
-# One visitor in the house for half an hour, 200 people in the square for ten minutes and 1,000 in the town.
-sizes = [[1, 108000], [200, 36000], [1000, 600]]
+# One visitor in the house for half an hour, six guards behind fourteen doors and 200 people in the square for ten
+# minutes, and 1,000 in the town.
+sizes = [[1, 108000], [6, 36000], [200, 36000], [1000, 600]]
 wire = false
 witnesses = ["replays", "rewinds"]
 traces = [

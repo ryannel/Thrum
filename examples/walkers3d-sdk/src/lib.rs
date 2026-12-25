@@ -2,7 +2,8 @@
 //!
 //! In the house one walker visits two hundred places while walls are raised across his way. In the
 //! square two hundred people go from stall to stall, a player walks through them and stands in a
-//! door. The town is what a cost is measured on. A run is the same on every machine, whatever is
+//! door. In the manor six guards walk rounds through nine rooms and fourteen doors. The town is what
+//! a cost is measured on. A run is the same on every machine, whatever is
 //! rewound, saved or replayed on the way.
 #![expect(
     clippy::needless_pass_by_value,
@@ -28,6 +29,13 @@ pub fn house() -> Game {
         .add(rules_module!(crate::rules))
         .resource(rules::Tour::default())
         .scene(rules::house)
+}
+
+/// Describe the manor and its six guards.
+pub fn manor() -> Game {
+    Game::new("Manor")
+        .add(rules_module!(crate::rules))
+        .scene(rules::manor)
 }
 
 /// Describe the square with the requested number of people.
