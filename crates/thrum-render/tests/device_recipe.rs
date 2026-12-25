@@ -47,7 +47,8 @@ fn native_portable_and_restricted_devices_on_metal() {
         assert_eq!(
             browser_request.capabilities.features(),
             DeviceCapabilities::requested_timing_features(&browser_request.adapter)
-                | (browser_request.adapter.features() & wgpu::Features::DEPTH_CLIP_CONTROL)
+                | (browser_request.adapter.features()
+                    & (DeviceCapabilities::SUN_MAP_FEATURES | DeviceCapabilities::EDGE_FEATURES))
         );
 
         let limits = wgpu::Limits {
