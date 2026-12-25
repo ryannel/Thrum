@@ -7,6 +7,17 @@
 
 ## Unreleased
 
+- In a match everything answers its player's hand at once. A guest's machine plays the whole world ahead of the host while a
+  tick of it is cheap, so a car, a thrown box or a shot shows in the next picture or the one after. Nothing jumps when a
+  guess about another player was wrong, and an event is heard once. A frame function reads what must never be taken back,
+  a goal or the score, with `Events::confirmed` and `Res::confirmed`. A control line that takes a `Body2d`, a `Body3d`
+  or a query needs no `.unpredicted()` any more, and T0241 is gone. See
+  [what answers at once](../../docs/sdk/multiplayer.md#what-answers-at-once).
+- A match seats up to sixteen: `Multiplayer::players(1..=16)`. A `PerPlayer` value, a save and a kept digest of a match with
+  four stay as they were. A guest and a host need the same version, as always.
+- In a test, `Link::shaken` and `Link::losing` make a line as rough as one at home, and `TestMatchSetup::tick_cost` lets the
+  peers choose as a machine would on which a tick takes that long. A peer in a `TestMatch` plays ahead, so read what the host
+  has confirmed on `table.host()`.
 - A layer says how slippery and how bouncy what is put on it is: `TRACK.friction(0.02)` is ice and `TRACK.bounce(0.8)` rubber,
   wherever a level, a tileset or the ground takes a layer. A car has less grip on slippery ground. See
   [ice, rubber and a moving deck](../../docs/sdk/bodies.md#ice-rubber-and-a-moving-deck).

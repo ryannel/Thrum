@@ -272,7 +272,7 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
         Self::with_player_limit(world, codec, settings, id, seed, local, now, SLOTS)
     }
 
-    /// Build an authority with an immutable player limit of one to four.
+    /// Build an authority with an immutable player limit, from one to every slot.
     ///
     /// Only the first `player_limit` slots are eligible. On a listen host, the
     /// local player occupies slot zero and counts toward the limit. The limit

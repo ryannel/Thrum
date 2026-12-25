@@ -267,6 +267,15 @@ fn two_cars_that_touch_are_smooth_on_both_screens_and_each_crash_is_heard_once()
         game.screen().picture(true)?;
         heard.push(self::heard(game));
     }
+    // What was put right is over, and the guest sees every car where it is.
+    for car in cars {
+        let host = table.host().shown::<Pose3d>(car)?.position;
+        let guest = table.peer(peer).shown::<Pose3d>(car)?.position;
+        assert_eq!(
+            host.map(|at| (at * 100.0).round()),
+            guest.map(|at| (at * 100.0).round())
+        );
+    }
     println!(
         "Two cars: {replays} replays; the most a speed changed from one picture to the next: {changes:?} m/s; the host's car {gap:.2} m from where the guest has it at most; heard {heard:?}"
     );

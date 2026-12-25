@@ -53,13 +53,18 @@ first seated player presses **Start**. [Ship a game and host its matches](ship.m
 For friends who are not on your network, name a match service and share an invite code instead, as
 [Invite friends to a match](invites.md) shows.
 
-## One controller
+## What answers at once
 
-The host commits the admitted input. After the initial world arrives, each peer steps the same
-registered rules from that admitted input. Do not send a crowd of moving bodies each frame. Keep the
-controller separate from crowd queries. Only the local character needs an immediate response, while
-the crowd and other players are shown at a confirmed tick. A controller that reads the rest of the
-crowd must be explicitly `.unpredicted()` and will show confirmed movement instead.
+Every machine in a match holds the whole world and steps the same registered rules from the same input, which the host
+admits. So only what the players' hands do crosses the line, and there is nothing for you to send or to keep in step. A
+line takes time, though. What a guest does is with the host after one trip and back after another, a tenth of a second
+or more.
+
+Nobody has to wait for that. A guest's machine plays the world ahead of the host. It steps your rules on what its own
+player does now, and on the others going on as they were last seen to. When the host's word says otherwise, it goes back
+to the last tick the host confirmed and plays up to the present again before the next picture. A car, a kicked ball, a
+thrown box, a door or a shot answers its player's hand in the next picture or the one after, over a slow line as over a
+fast one. A rule does nothing for it and need not know.
 
 ```rust
 use thrum::prelude::*;
@@ -75,7 +80,7 @@ struct Walk {
 
 fn describe() -> Game {
     Game::new("Swarm")
-        .multiplayer(Multiplayer::players(1..=4))
+        .multiplayer(Multiplayer::players(1..=16))
         .lobby(Lobby::standard().starts(Arena))
         .scene(arena)
 }
@@ -113,9 +118,73 @@ fn join_late(game: fn() -> Game) -> Result {
 }
 ```
 
+### What a wrong guess looks like
+
+What somebody else does next can only be guessed, and a turn of theirs is news that comes late. When a guess was wrong
+the world is right again at once, and the picture makes little of it:
+
+- **Nothing jumps.** A thing that turns out to stand elsewhere keeps its place and its speed on the screen, and glides
+  to where it belongs in about a third of a second. A thing your rule puts somewhere else at once goes there at once.
+- **You hear of an event once.** A frame function reads an event as soon as it happens here. When the tick is played
+  again it is not told a second time, even if the bounce now comes a little sooner or further on, so a sound plays once
+  and a burst bursts once.
+- **Another scene and a save wait for the host.** Neither can be taken back.
+
+Now and then a screen has heard a bounce that never came. That is no loss for a bounce, and it is for a goal. What must
+not be taken back once it is shown, a frame function reads with `confirmed()`, on an event or on a resource. It comes
+the length of two trips later and is always true.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Resource, Default)]
+struct Score(u32);
+
+#[derive(Event)]
+struct Goal;
+
+const CHEER: SoundAsset = SoundAsset::new("sounds/cheer");
+
+fn pitch(scene: &mut Scene) {
+    scene.each_frame(board);
+}
+
+fn board(mut ui: Ui<'_>, score: Res<'_, Score>, goals: Events<'_, Goal>, mut audio: Audio<'_>) {
+    ui.top_center(|ui| ui.text(format!("{}", score.confirmed().0)));
+    for _ in goals.confirmed() {
+        audio.play(CHEER);
+    }
+}
+```
+
+On the host, alone and in a rule, `confirmed()` reads what `read()` and the value itself do.
+
+### A crowd is too much to play ahead
+
+To mend a wrong guess, a machine steps the last ticks again, some ten of them at 100 ms there and back. A small world
+has time for that many times over: a yard with two cars takes 0.04 ms a tick on a Mac, and one with sixteen cars, their
+balls and their boxes 0.14 ms. A crowd of thousands has not. So each guest's machine measures what a tick costs it, and
+plays the whole world ahead only while mending takes a small part of a tick's time. When it takes more for half a
+second, only the player's own character runs ahead, by its control function alone. The crowd and the other players are
+then shown at a tick the host has confirmed. You choose nothing. Making a tick cheaper is what gets a large world back.
+
+A control function can be run alone when it reads its own character, its player's actions, events, resources and the
+level. One that queries the crowd or takes a `Body2d` or a `Body3d` needs the rest of the world, and in a crowd its
+character answers when the host has confirmed it. So in a game with a crowd, keep the control function apart from the
+rules that ask about the crowd. `.unpredicted()` on a control line says that its character should not be run alone even
+when it could be.
+
+`thrum run` says in the terminal when a guest's machine plays less than the whole world ahead, with the cost and the
+reason, and the [`network` tool](agent.md#the-tools) has the same under `ahead`:
+
+```text
+Only this player's character is played ahead of the host: a tick of the whole world costs 1.90 ms here, and a wrong
+guess would cost 19.00 ms for its 10 ticks, where 2.50 ms are allowed.
+```
+
 ## Seats and players
 
-A match has up to four seats, numbered from zero, and the seat limit comes from `Multiplayer::players`.
+A match has up to sixteen seats, numbered from zero, and the seat limit comes from `Multiplayer::players`.
 A `Player` is one stay in a seat: when someone leaves and another person sits down, the newcomer is a new
 `Player`, even in the same seat, so nothing meant for the first person reaches the second.
 `player.index()` is the seat's number. Solo play is a match of one, with `Player::FIRST` in seat zero.
@@ -239,7 +308,7 @@ Notice:
 - `when_away` says what happens to the character of a player whose connection dropped: `Away::Idle`
   (the default) keeps it standing with no input, `Away::Remove` takes it out until the player is back,
   and `Away::Bot` lets a rule drive it through `BotInputs`.
-- `unpredicted` (taught above) shows a control function's result only once it is confirmed.
+- `unpredicted` keeps a character from being run alone in [a crowd](#a-crowd-is-too-much-to-play-ahead).
 
 ## React when players come and go
 
@@ -294,6 +363,38 @@ ticks a second, and `thrum check` refuses a longer one.
 
 A player who chooses to leave gives the seat back at once. When the host leaves or quits, the match ends, and
 the lobby of every other player says so.
+
+## Room for sixteen
+
+A match costs the line by what its players do and not by what is in the world. These are the bytes each second at 60
+ticks, while everybody's stick moves all the time, and a player who holds still costs next to nothing:
+
+| Players | Each guest sends | Each guest gets | The host sends |
+|---|---|---|---|
+| 2 | 8 kB | 13 kB | 13 kB |
+| 4 | 8 kB | 19 kB | 57 kB |
+| 8 | 8 kB | 27 kB | 190 kB |
+| 16 | 8 kB | 26 kB | 390 kB |
+
+Sixteen take a little over 3 megabits a second from the machine that hosts them, which is more than some homes can send.
+[A host with no window](ship.md) can run elsewhere. Sixteen people sit at sixteen machines, because
+[one screen](together.md) has room for four.
+
+## What every guest can see
+
+Each machine holds the whole world, and a player can look into their own machine. With a changed game a guest can read
+everything in it: the cards in another player's hand, who stands behind the wall, what the next chest holds, and the
+seed of the draws to come. They can change none of it. The host admits only what a player's own controls and choices
+could have said, and a machine whose world differs is put right.
+
+Between friends, in a race or in a game played together that is no matter. Where hiding is the game, and a stranger wins
+something by looking, it is. The picture can only be honest: draw what this player may know, and leave the rest out. It
+stops nobody who changes the game.
+
+Keeping a secret takes a host that sends each guest only what that guest may know. A guest's machine could then no
+longer step the whole world, because its rules would lack what it is not told. It would have to be sent where each
+visible thing is, many times a second, at a cost that grows with what is in view, and could play ahead only what it can
+see. Thrum does not do this, so don't build a game for stakes on a hidden hand.
 
 ## Keep a value for each player
 
@@ -535,6 +636,12 @@ fn drop_and_return(game: fn() -> Game) -> Result {
 `digests_agree` compares every connected world. `table.set`, `table.spawn`, `table.set_resource` and
 `table.run` change every machine between the same two ticks.
 
+`Link::delayed` takes the time one way. `shaken` lets each message come up to that much sooner or later, and `losing`
+drops a share of them, so a rough line at home is
+`Link::delayed(seconds(0.05)).shaken(seconds(0.03)).losing(0.05)`. A peer in a test plays the whole world ahead. For a
+test of your crowd, say what a tick costs with `TestMatch::setup(game).tick_cost(seconds(0.005))`, and the peers choose
+as a machine would that takes so long.
+
 Rules that only need a roster are quicker to test in a solo game, whose `join`, `add_bot`, `away`,
 `back` and `leave` change the roster at the next tick:
 
@@ -555,10 +662,9 @@ fn roster_events(game: fn() -> Game) -> Result {
 
 ### Check what each screen shows
 
-A peer shows its own character where its player's input has already taken it, before the host confirms
-the move, and everyone else where the host last confirmed them. `TestGame::shown` reads the pose a screen
-would draw, as a `Pose2d`, the `MatchPose` for 2D games, with `position`, `turn` and `scale` in drawing
-units.
+A peer shows everything where the players' input has already taken it, before the host confirms it. `TestGame::shown`
+reads the pose a screen would draw, as a `Pose2d`, the `MatchPose` for 2D games, with `position`, `turn` and `scale` in
+drawing units.
 
 ```rust
 use thrum::prelude::*;

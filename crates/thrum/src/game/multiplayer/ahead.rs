@@ -367,7 +367,7 @@ impl TestGame {
                 };
                 let entry = self.authority.state.scene_entry;
                 let rate = self.authority.program.rate();
-                self.screen.prediction.whole.arrive(entry, rate, &now);
+                self.screen.prediction.whole.arrive(entry, rate, now);
             }
         }
         if self.screen.prediction.whole.reaches(tick) {

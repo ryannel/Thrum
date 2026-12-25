@@ -480,7 +480,7 @@ impl<'t, T: Data> Res<'t, T> {
     /// use thrum::{Res, Resource, Ui};
     /// #[derive(Resource)] struct Score(u32);
     /// fn board(mut ui: Ui<'_>, score: Res<'_, Score>) {
-    ///     ui.top(|ui| ui.text(format!("{}", score.confirmed().0)));
+    ///     ui.top_center(|ui| ui.text(format!("{}", score.confirmed().0)));
     /// }
     /// ```
     pub fn confirmed(&self) -> &T {

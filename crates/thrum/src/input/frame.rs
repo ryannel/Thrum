@@ -497,6 +497,7 @@ impl Maps {
             .maps
             .iter_mut()
             .find_map(|(_, values)| values.any_mut().downcast_mut::<Values<A>>())?;
+        values.uses(seat);
         Some(&mut values.admitted[seat])
     }
 
@@ -585,6 +586,7 @@ impl Maps {
             .find_map(|(_, values)| values.any_mut().downcast_mut::<Values<A>>())
         {
             let seat = player.seat();
+            values.uses(seat);
             let mut last = values.bot_entry[seat].clone();
             values.admitted[seat].admit(input, &mut last, Admission::Bot);
             values.last[seat] = last;
@@ -696,11 +698,13 @@ const fn seats(wide: bool) -> usize {
     if wide { SEAT_COUNT } else { FIRST_SEATS }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Debug)]
 struct Values<A> {
     admitted: [A; SEAT_COUNT],
     last: [A; SEAT_COUNT],
     bot_entry: [A; SEAT_COUNT],
+    /// Every seat from this one on is as it was made, so that a tick copies no seats that nobody has.
+    used: usize,
 }
 
 impl<A: Actions> Default for Values<A> {
@@ -709,7 +713,15 @@ impl<A: Actions> Default for Values<A> {
             admitted: std::array::from_fn(|_| A::default()),
             last: std::array::from_fn(|_| A::default()),
             bot_entry: std::array::from_fn(|_| A::default()),
+            used: FIRST_SEATS,
         }
+    }
+}
+
+impl<A> Values<A> {
+    /// Somebody has this seat.
+    fn uses(&mut self, seat: usize) {
+        self.used = self.used.max(seat + 1);
     }
 }
 
@@ -782,6 +794,7 @@ impl<A: Actions> MapValues for Values<A> {
             ));
         }
         let device = sampled.map(DeviceInput::tick::<A>);
+        self.uses(seat);
         self.admitted[seat].dev_control(field, edit, device.as_ref())
     }
 
@@ -790,6 +803,7 @@ impl<A: Actions> MapValues for Values<A> {
     }
 
     fn poll_devices(&mut self, seat: usize, input: &ScreenInput, controls: Option<&dyn MapValues>) {
+        self.uses(seat);
         self.admitted[seat].sample(&DeviceInput::tick::<A>(input));
         if let Some(controls) = controls.and_then(|controls| controls.any().downcast_ref::<Self>())
         {
@@ -804,18 +818,20 @@ impl<A: Actions> MapValues for Values<A> {
         self
     }
     fn copy_from(&mut self, source: &dyn MapValues) {
-        self.clone_from(
-            source
-                .any()
-                .downcast_ref::<Self>()
-                .expect("same action map"),
-        );
+        let source = source.any().downcast_ref::<Self>();
+        let source = source.expect("same action map");
+        let used = self.used.max(source.used);
+        self.admitted[..used].clone_from_slice(&source.admitted[..used]);
+        self.last[..used].clone_from_slice(&source.last[..used]);
+        self.bot_entry[..used].clone_from_slice(&source.bot_entry[..used]);
+        self.used = source.used;
     }
     fn equals(&self, other: &dyn MapValues) -> bool {
-        other
-            .any()
-            .downcast_ref::<Self>()
-            .is_some_and(|other| self == other)
+        other.any().downcast_ref::<Self>().is_some_and(|other| {
+            self.admitted == other.admitted
+                && self.last == other.last
+                && self.bot_entry == other.bot_entry
+        })
     }
     #[cfg(feature = "multiplayer")]
     fn seat_matches(&self, other: &dyn MapValues, seat: usize) -> bool {
@@ -837,6 +853,7 @@ impl<A: Actions> MapValues for Values<A> {
     }
     #[cfg(feature = "dev")]
     fn unpack(&mut self, seat: usize, cursor: &mut Cursor<'_>) {
+        self.uses(seat);
         self.admitted[seat] = A::default();
         self.admitted[seat].unpack(cursor);
     }
@@ -845,13 +862,14 @@ impl<A: Actions> MapValues for Values<A> {
         if matches!(admission, Admission::Sample) {
             sample.unpack(cursor);
         }
+        self.uses(seat);
         if bot {
             self.bot_entry[seat].clone_from(&self.last[seat]);
         }
         self.admitted[seat].admit(&sample, &mut self.last[seat], admission);
     }
     fn finish_sample(&mut self) {
-        for map in &mut self.admitted {
+        for map in &mut self.admitted[..self.used] {
             map.finish_sample();
         }
     }
@@ -860,8 +878,8 @@ impl<A: Actions> MapValues for Values<A> {
             .any()
             .downcast_ref::<Self>()
             .expect("same action map");
-        for (value, (admitted, last)) in self
-            .admitted
+        self.used = self.used.max(authority.used);
+        for (value, (admitted, last)) in self.admitted[..self.used]
             .iter_mut()
             .zip(authority.admitted.iter().zip(&authority.last))
         {
@@ -869,6 +887,9 @@ impl<A: Actions> MapValues for Values<A> {
         }
     }
     fn clear(&mut self, seat: usize) {
+        if seat >= self.used {
+            return;
+        }
         self.admitted[seat] = A::default();
         self.last[seat] = A::default();
         self.bot_entry[seat] = A::default();
@@ -883,6 +904,7 @@ impl<A: Actions> MapValues for Values<A> {
                 *value = Data::read(reader)?;
             }
         }
+        self.used = seats(wide);
         Ok(())
     }
 

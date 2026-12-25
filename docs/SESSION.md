@@ -14,8 +14,9 @@ Implement `World` (`crates/thrum-network/src/session.rs`) for your running rules
 - **`identity`** is a hash of everything that decides how the rules behave: their sources and constants, the crates under
   them, the compiler, the action bytes, and any setting read from outside the world. Make it at build time, as
   `examples/match-proof/build.rs` does. The host refuses a client with another one.
-- **`step`** takes a frame for each of the four slots, and who joined, went away, came back or left on this tick. It must
-  commit for every input. Ignore an action that makes no sense: a step that fails on the host ends everyone's match.
+- **`step`** takes a frame for each of the sixteen slots, and who joined, went away, came back or left on this tick. It
+  must commit for every input. Ignore an action that makes no sense: a step that fails on the host ends everyone's
+  match.
 - **`digest`, `image` and `restore`** read and write the whole authority state. Restore into a fresh world, check it, and
   replace the old one only when everything is right.
 
@@ -30,8 +31,8 @@ bytes, with the id, the length and the values checked on reading. A frame holds 
 Everything takes the time as an argument, in microseconds on that machine's own steady clock.
 
 1. **Host.** Make a `session::Host` with a seeded world, your action wire, `Settings::at` your tick's length in
-   microseconds, a new match id that is not zero, a seed and the time. `local: true` gives slot 0 to a player on this machine, whose frames you give to
-   `stage_local`. `with_player_limit` allows fewer than four.
+   microseconds, a new match id that is not zero, a seed and the time. `local: true` gives slot 0 to a player on this
+   machine, whose frames you give to `stage_local`. `with_player_limit` allows fewer than sixteen.
 2. **Links.** Start a [transport host](TRANSPORT.md#start-a-host-and-hand-out-a-ticket), share its ticket, and pass each
    link it accepts to `Host::connect`.
 3. **Client.** Connect with the ticket, and give the link and an unseeded world to `Client::adaptive`, or to
@@ -59,8 +60,13 @@ instead closes each link as `Close::Ended`: its players are told, and miss at mo
 
 ## Draw it
 
-Draw the world at `Client::playout(now)`, which lies between the last two committed ticks. Draw the player's own character
-at `Client::controller(now)`.
+Draw the world at `Client::playout(now)`, which lies between the last two ticks it has stepped. Draw the player's own
+character at `Client::controller(now)`.
+
+For everything a player does to answer at once, let the client play the whole world ahead. A `World` that also says what
+a tick costs (`step_cost`) and can take its last ticks back (`take_back`) is then stepped on guesses, and mended when a
+set says otherwise. `Client::played_ahead` tells you whether it is and why. In a world too dear for that, or one that
+does not say, only the predicted character is ahead.
 
 The predicted character needs a `PredictedController`: an owned snapshot of everything its rule reads, an exact comparison,
 and a step that the host's rule calls too. One changing value left out of the snapshot shows up as constant small

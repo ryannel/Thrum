@@ -80,7 +80,7 @@ impl Multiplayer {
         *self.players.end()
     }
 
-    /// Declare the range of players for a match, between one and four.
+    /// Declare the range of players for a match, between one and sixteen.
     ///
     /// ```
     /// let _two_players = thrum::Multiplayer::players(2..=2);

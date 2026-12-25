@@ -626,7 +626,7 @@ impl TestMatch {
             self.host.advance(self.now, tick);
             for guest in self.peers.iter_mut().filter(|guest| guest.connected) {
                 guest.carrier.advance(millis);
-                guest.advance(self.now)?;
+                guest.advance(self.now, self.period)?;
             }
         }
         Ok(())
@@ -746,7 +746,7 @@ impl TestMatch {
         for guest in &mut self.peers {
             guest.carrier.advance(millis);
             if guest.connected {
-                guest.advance(self.now)?;
+                guest.advance(self.now, self.period)?;
             }
         }
         Ok(())
@@ -754,12 +754,19 @@ impl TestMatch {
 }
 
 impl Guest {
-    fn advance(&mut self, now: u64) -> Result {
+    /// Take the guest's machine to `now`, a tick of `period` after it last was there.
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a tick is a few thousand microseconds"
+    )]
+    fn advance(&mut self, now: u64, period: u64) -> Result {
         self.observations.clear();
         self.authored =
             drive::advance_replica(&mut self.replica, &mut self.ordered, now, 1, |event| {
                 self.observations.push(event);
             })?;
+        let screen = &mut self.replica.world_mut().game.screen;
+        screen.prediction.pass(period as f32 / 1_000_000.0);
         Ok(())
     }
 }

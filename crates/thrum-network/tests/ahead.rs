@@ -255,7 +255,7 @@ fn a_world_that_gets_dear_is_played_ahead_no_more_and_is_tried_again_later() {
 /// What each guest gets and sends in a second, with everybody's stick moving all the time.
 #[test]
 fn sixteen_players_who_all_steer_fit_the_datagrams_of_a_rough_line() {
-    for guests in [1, 4, SLOTS] {
+    for guests in [2, 4, 8, SLOTS] {
         let mut table = Table::new(guests, rough(), Some(10.0));
         // The bytes the host has sent each guest and had from them.
         let bytes = |table: &Table| {

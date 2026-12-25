@@ -587,16 +587,17 @@ that only flies past the corner of a crate is not touched by it. Four limits rem
 
 ## A character among bodies, in a match
 
-In a match, bodies are confirmed state, as a crowd is: every machine steps them alike and no dynamic body is
-run ahead. A character can live among bodies in two ways.
+In a match every machine steps the bodies alike, and [what a player does to them shows at
+once](multiplayer.md#what-answers-at-once): the car they drive, the crate they push, the ball they throw. A character
+can live among bodies in two ways, and both answer at once.
 
 - **As a kinematic body.** Its control function moves it with the level's `move_shape` and `follow`, as in
-  [the levels chapter](levels.md), and takes no `Body2d`. It runs ahead on the player's own screen as any
-  character does, and on every machine the step carries its body to the confirmed place, where it pushes
+  [the levels chapter](levels.md), and takes no `Body2d`. The step carries its body to that place, where it pushes
   crates and is not pushed.
-- **As an upright dynamic body**, steered through its `Body2d` as above. Such a control function cannot run
-  ahead, so with multiplayer on its line says `.unpredicted()`, and the character answers at the confirmed
-  tick. Alone, the same game needs no such mark.
+- **As an upright dynamic body**, steered through its `Body2d` as above. It pushes and is pushed.
+
+The choice matters in a crowd that is [too much to play ahead](multiplayer.md#a-crowd-is-too-much-to-play-ahead). A
+kinematic character still runs ahead alone there, and a dynamic one answers when the host has confirmed it.
 
 ```rust
 use thrum::prelude::*;
@@ -629,13 +630,13 @@ fn drive(body: &mut Body2d, input: &Walk) {
     body.set_velocity(vec2(*input.x * 4, fall));
 }
 
-fn ahead(scene: &mut Scene) {
+fn on_foot(scene: &mut Scene) {
     scene.players().spawn(walker).control(walk);
     scene.rules(physics::step);
 }
 
-fn confirmed(scene: &mut Scene) {
-    scene.players().spawn(rider).control(drive).unpredicted();
+fn riding(scene: &mut Scene) {
+    scene.players().spawn(rider).control(drive);
     scene.rules(physics::step);
 }
 ```

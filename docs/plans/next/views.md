@@ -165,7 +165,7 @@ gives the controls to one side and back.
 
 | Fact | Where |
 | --- | --- |
-| The rules have four seats. A `ScreenState` is one person's | `thrum/src/game.rs:1640`, `thrum/src/frame.rs:991` |
+| One machine seats four people of a match's sixteen. A `ScreenState` is one person's | `thrum/src/game.rs:1640`, `thrum/src/frame.rs:991` |
 | Every pad is read, and each person has their own. All of them share one `ScreenState` | `thrum/src/game/seating.rs`, `thrum/src/game/seating/hands.rs` |
 | A link is a seat, and a machine predicts one stay | `thrum-network/src/session/client.rs:349` |
 | `PreparedSynthetic` mixes scene and camera. Every texture but the Sun's maps exists twice, for two frames | `synthetic.rs:523`, `:2224` |

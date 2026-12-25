@@ -97,6 +97,14 @@ pub(crate) struct Before {
     jumped: BTreeSet<Entity>,
 }
 
+/// The world as it was guessed and as it turned out to be, at one tick.
+struct Arrival {
+    before: Stood,
+    now: Stood,
+    jumped: BTreeSet<Entity>,
+    rate: u32,
+}
+
 #[derive(Default)]
 pub(crate) struct Whole {
     on: bool,
@@ -111,6 +119,8 @@ pub(crate) struct Whole {
     before: Option<Before>,
     jumped: BTreeSet<Entity>,
     eased: BTreeMap<Entity, Eased>,
+    /// What was put right since the last picture, which no time has passed for.
+    arrivals: Vec<Arrival>,
     /// How often each thing was put right, for what walks by its own steps.
     corrections: BTreeMap<Entity, u64>,
     /// The furthest anything was put right since this was last read, in metres.
@@ -195,20 +205,30 @@ impl Whole {
 
     /// The world is back at the tick it went back from. Everything that stands elsewhere now goes there from
     /// where the screen has it.
-    pub(crate) fn arrive(&mut self, scene_entry: u64, rate: u32, now: &Stood) {
-        let Some(before) = self.before.take() else {
+    pub(crate) fn arrive(&mut self, scene_entry: u64, rate: u32, now: Stood) {
+        let Some(mut before) = self.before.take() else {
             return;
         };
         if before.scene_entry != scene_entry {
             self.eased.clear();
+            self.arrivals.clear();
             return;
         }
+        before.jumped.extend(&self.jumped);
+        self.arrivals.push(Arrival {
+            before: before.stood,
+            now,
+            jumped: before.jumped,
+            rate,
+        });
+    }
+
+    fn put_right(&mut self, arrival: &Arrival) {
+        let Arrival { before, now, .. } = arrival;
         #[expect(clippy::cast_precision_loss, reason = "a rate is a small number")]
-        let rate = rate as f32;
-        let jumped =
-            |entity: &Entity| before.jumped.contains(entity) || self.jumped.contains(entity);
-        for (entity, [last, at], [new_last, new]) in both(&before.stood.two, &now.two) {
-            if jumped(&entity) {
+        let rate = arrival.rate as f32;
+        for (entity, [last, at], [new_last, new]) in both(&before.two, &now.two) {
+            if arrival.jumped.contains(&entity) {
                 self.eased.remove(&entity);
                 continue;
             }
@@ -230,8 +250,8 @@ impl Whole {
             *self.corrections.entry(entity).or_default() += 1;
             self.furthest = self.furthest.max(off.length());
         }
-        for (entity, [last, at], [new_last, new]) in both(&before.stood.three, &now.three) {
-            if jumped(&entity) {
+        for (entity, [last, at], [new_last, new]) in both(&before.three, &now.three) {
+            if arrival.jumped.contains(&entity) {
                 self.eased.remove(&entity);
                 continue;
             }
@@ -254,7 +274,7 @@ impl Whole {
         }
     }
 
-    /// Time goes by on the screen.
+    /// Time goes by on the screen, for what it has seen.
     pub(crate) fn draw(&mut self, dt: f32) {
         self.eased.retain(|_, eased| {
             eased.flat.pass(dt);
@@ -263,6 +283,9 @@ impl Whole {
             eased.turning.pass(dt);
             !eased.rests()
         });
+        for arrival in std::mem::take(&mut self.arrivals) {
+            self.put_right(&arrival);
+        }
     }
 
     /// What the screen shows elsewhere than the world has it.
@@ -345,7 +368,8 @@ mod tests {
             ..Stood::default()
         };
         whole.go_back(20, 0, stood(2.9, 3.0), 1);
-        whole.arrive(0, 60, &stood(2.1, 2.1));
+        whole.arrive(0, 60, stood(2.1, 2.1));
+        whole.draw(1.0 / 60.0);
         let world = Pose3d {
             position: [2.1, 0.0, 0.0],
             ..Pose3d::default()
