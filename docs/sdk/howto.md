@@ -281,7 +281,7 @@ shows its section first.
 | hot reload, live reload, live coding, play mode | `thrum run` | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | screenshot, promotional picture, gameplay film, trailer | `thrum shot frame.png`, or a folder for a film | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | profiler, performance, frame rate, slow frame, FPS counter, 60 fps, optimization, optimize, frame budget, GPU time, how fast it runs, draw call count, benchmark, memory use, memory usage, memory profiler, show FPS, FPS overlay, FPS display | `thrum tools` | [Tune a running game](tools.md#find-out-what-is-slow) |
-| print, printf, println, debug log, Debug.Log, console log, logging, trace a value | `log!` | [Write your first rule](rules.md#say-something-from-a-rule) |
+| print, printf, printing from a rule, println, debug log, Debug.Log, console log, log a message, logging | `log!` | [Write your first rule](rules.md#say-something-from-a-rule) |
 | crash, panic, exception, stack trace, infinite loop, freeze, stack overflow | `thrum run`, which names the rule and the line and waits for a correction | [When something goes wrong](errors.md#when-a-rule-fails-hangs-or-crashes) |
 | breakpoint, debugger, step through a frame | `thrum trace --live --tick 42`, `thrum mcp` | [Look into a running game with an agent](agent.md) |
 | tuning variable, cvar, tweakable, SerializeField, export variable | `#[derive(Settings)]` | [Tune a running game](tools.md) |
