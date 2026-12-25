@@ -212,10 +212,12 @@ fn docs_and_describe_answer_the_same_over_mcp() {
             ("describe", json!({"name": "rain"})),
         ],
     );
-    for reply in &replies {
+    for (index, reply) in replies.iter().enumerate() {
         assert_eq!(reply["isError"], false, "{reply}");
         let size = reply["structuredContent"].to_string().len();
-        assert!(size < 6500, "{size}");
+        // The book's contents have a line for every chapter.
+        let most = if index == 2 { 8000 } else { 6500 };
+        assert!(size < most, "{size}");
     }
     let told = |index: usize| &replies[index]["structuredContent"];
     assert!(told(0)["text"].as_str().unwrap().contains("Game::scene"));
