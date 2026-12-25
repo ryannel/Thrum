@@ -101,7 +101,7 @@ fn across(z: vec3<f32>) -> mat3x3<f32> {
     return mat3x3<f32>(vec3<f32>(1.0 + s * z.x * z.x * a, s * b, -s * z.x), vec3<f32>(b, s + z.y * z.y * a, -z.y), z);
 }
 
-// The bright places at which a hurried probe aims: its own, and of those that the probes beside it found the
+// The bright places at which a probe aims: its own, and of those that the probes beside it found the
 // one that would give it the most light and is not the same.
 struct Aims {
     count: u32,
@@ -203,7 +203,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // probes while it works out others, so none may ask it then.
     let nearby = beside_a_change(idx);
     var aims_at: Aims;
-    if hurried {
+    if hurried || st.seen.w > 0.0 && rays == PROBE_RAYS {
         aims_at = aims(idx, origin, spacing);
     }
     let says = array<u32, 4>(

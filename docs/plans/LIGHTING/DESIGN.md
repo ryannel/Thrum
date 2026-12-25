@@ -121,8 +121,9 @@ samples, so it costs no second search. It runs alone when occlusion is off or tr
 
 Four nested grids of 20 × 10 × 20 probes follow the camera, spaced 1, 2, 4 and 8 m. Each probe holds the light arriving
 from every direction and how far it sees. One probe in eight updates each frame with 64 rays, and up to 128 more where
-something moves or the light changes: 128,000 to 136,000 rays, whatever the resolution, and about 24 MB. The sizes are in `probe_volume/math.rs`, and its shaders get them from there. The method is
-Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocation and scrolling grids.
+something moves or the light changes: 128,000 to 136,000 rays, whatever the resolution, and about 24 MB. The sizes are
+in `probe_volume/math.rs`, and its shaders get them from there. The method is Majercik and others' dynamic diffuse
+probes, with the 2021 paper's probe relocation and scrolling grids.
 
 - **One storage buffer and one image hold all that is read**, because a browser's pass reads no more than sixteen images
   and twelve uniform buffers. A probe's place takes four bytes there. What only its own updates need, 48 bytes, is in a
@@ -180,13 +181,13 @@ Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocat
   a room brightens with its door in one soft fall. When it took most of a sample every eighth picture, the few rays that
   met the patch of Sun by the door showed one by one as bright and green blobs on the ceiling. A picture serves 128, one
   for each place in a box of 8 by 6 probes two high, the finest grid first and there those that follow a change. The
-  others wait for their own turn and take up to half of it.
-- **A hurried probe aims at small bright places.** Through a door that stands open a hand's width come a strip of Sun on
-  the floor and a strip of lawn, and one ray in some hundreds finds them. A probe keeps the brightest place it found, where
-  that is eight times as bright as what it sees on the whole, and at its next update sends twelve of its 64 rays there,
-  and twelve to the place that a probe beside it found (`aims` in `probe_volume/generate.wgsl`). Each ray counts for less
-  the more there are in its direction, so the light is the same, only far more even. The rays of each hurried probe are
-  also turned a way of their own, so that the errors of neighbours differ and even out.
+  others wait for their own turn and take up to three tenths of it.
+- **A probe that follows a change aims at small bright places.** Through a door that stands open a hand's width come a
+  strip of Sun on the floor and a strip of lawn, and one ray in some hundreds finds them. A probe keeps the brightest
+  place it found, where that is eight times as bright as what it sees on the whole, and at its next update sends twelve
+  of its 64 rays there, and twelve to the place that a probe beside it found (`aims` in `probe_volume/generate.wgsl`).
+  Each ray counts for less the more there are in its direction, so the light is the same, only far more even. The rays
+  of each hurried probe are also turned a way of their own, so that the errors of neighbours differ and even out.
 - **What passes by leaves nothing behind.** A thing that crosses three quarters of a cell between two turns of a probe,
   5.6 metres a second for the finest grid, has gone when the light its rays found is read, and a red car drew a warm
   streak on the road behind it. Rays that meet such a thing bring no light, a probe close beside it keeps the light it

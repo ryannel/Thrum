@@ -27,8 +27,8 @@ const FOLLOWING_GROWS: f32 = 64.0;
 const FOLLOWING_SHARE: vec2<f32> = vec2<f32>(0.05, 0.15);
 const FOLLOWING_EVENS: f32 = 0.5;
 // Where too many follow at once a probe has only its own turns, takes more from each and has fewer samples
-// in its mean at the end.
-const FOLLOWING_MOST: f32 = 0.5;
+// in its mean at the end. More than this of one sample shows as a flicker.
+const FOLLOWING_MOST: f32 = 0.3;
 const FOLLOWING_AGE: u32 = 3u;
 const HURRIED_AGE: u32 = 16u;
 // How much of the difference between a probe and those beside it, that see it and that it sees, goes
@@ -79,7 +79,8 @@ const PASSES: u32 = 4u;
 // when the light comes in.
 const STIRRED: u32 = 2u;
 // A place so many times as bright as what a probe sees on the whole is found by few rays, and each that finds
-// it brings much. It is kept, and the probe aims at it when it is hurried (AIMED_RAYS), as do those beside it.
+// it brings much. So it is kept, and the probe aims at it while it follows a change (AIMED_RAYS), as do those
+// beside it.
 const BRIGHT: f32 = 8.0;
 const BRIGHT_REACH: f32 = 64.0;
 const LIGHT_TEXELS: u32 = PROBE_LIGHT_SIDE * PROBE_LIGHT_SIDE;
@@ -164,7 +165,7 @@ fn rays_see(direction: vec3<f32>, rays: u32, furthest: f32) -> f32 {
         w *= w;
         w *= w;
         w *= w;
-        w = select(w * w, w, few);
+        w = select(w * w, w, few) * shared_weight[r];
         let cube = d * d * d;
         nearness += w / select(cube, cube * d * d, few);
         weight += w;
@@ -250,7 +251,7 @@ fn main(
     let spacing = probe_config.cascades[cascade_idx].spacing;
 
     // Where rays aim at bright places there are more of them, and each counts for less.
-    let aimed = select(0u, ray_requests[base_ray + 3u].flags, hurried);
+    let aimed = select(0u, ray_requests[base_ray + 3u].flags, rays == PROBE_RAYS);
     let all_round = rays - AIMED_RAYS * aimed;
     if tid < rays {
         let req = ray_requests[base_ray + tid];
@@ -452,7 +453,7 @@ fn main(
         if brightest > BRIGHT * all / max(lit_rays, 1.0) {
             let way = shared_dir[brightest_ray] * min(shared_dist[brightest_ray], BRIGHT_REACH);
             st.bright = vec4<f32>(req0.origin + way, brightest);
-        } else if hurried {
+        } else if aimed > 0u {
             st.bright = vec4<f32>(0.0);
         }
         if stirs != 0u {

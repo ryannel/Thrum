@@ -57,8 +57,9 @@ fn probes_hurried(config: ProbeVolumeConfig) -> u32 {
     return select(0u, PROBES_HURRIED * PROBE_TURN / config.schedule.y, config.filling == 0u);
 }
 
-// A hurried probe aims so many rays at a small bright place, in a cone round the first of them whose edge has this
-// cosine. It aims at two at most: the place that it found itself, and one that a probe beside it found.
+// A probe that follows a change or sees something move aims so many rays at a small bright place, in a cone round
+// the first of them whose edge has this cosine. It aims at two at most: the place that it found itself, and one
+// that a probe beside it found.
 const AIMED_RAYS: u32 = 12u;
 const AIMED_COS: f32 = 0.975;
 const AIMED_MOST: u32 = 2u;
