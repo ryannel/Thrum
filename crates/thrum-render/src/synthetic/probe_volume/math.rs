@@ -5,7 +5,7 @@
 //! and the WGSL shaders mirror the exact same equations.
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat3, Vec2, Vec3};
+use glam::{Mat3, Quat, Vec2, Vec3};
 
 /// Number of nested camera-centred probe grids.
 pub(crate) const CASCADE_COUNT: usize = 4;
@@ -26,8 +26,12 @@ pub(crate) const RAYS_PER_PROBE: u32 = 64;
 pub(crate) const UPDATE_STRIDE: u32 = 8;
 /// Probes updated in one frame.
 pub(crate) const PROBES_PER_FRAME: u32 = TOTAL_PROBES / UPDATE_STRIDE;
-/// Rays traced in one frame.
-pub(crate) const RAYS_PER_FRAME: u32 = PROBES_PER_FRAME * RAYS_PER_PROBE;
+/// Probes that a picture may update besides, out of their turn, because the light they see is changing.
+/// A power of two (`choose` in generate.wgsl).
+pub(crate) const HURRIED: u32 = 128;
+/// The most probes and rays of one step.
+pub(crate) const PROBES_PER_STEP: u32 = PROBES_PER_FRAME + HURRIED;
+pub(crate) const RAYS_PER_STEP: u32 = PROBES_PER_STEP * RAYS_PER_PROBE;
 /// Interior octahedral resolution for irradiance (6×6 + 1px border = 8×8).
 pub(crate) const IRRADIANCE_INTERIOR: u32 = 6;
 /// Tile size (including 1px wrap border) for irradiance.
@@ -177,6 +181,26 @@ pub(crate) struct ProbeVolumeConfig {
     pub ray_rot_x: [f32; 4],
     pub ray_rot_y: [f32; 4],
     pub ray_rot_z: [f32; 4],
+    /// The turn of the rays of the probes that are hurried, as a quaternion.
+    pub hurried_turn: [f32; 4],
+}
+
+impl ProbeVolumeConfig {
+    /// The probes that this step may update out of their turn (`probes_hurried` in records.wgsl). A
+    /// fill updates all of them soon by itself.
+    pub(crate) fn hurried(&self) -> u32 {
+        let [_, stride, ..] = self.schedule;
+        if self.filling == 0 {
+            HURRIED * UPDATE_STRIDE / stride
+        } else {
+            0
+        }
+    }
+
+    /// The probes that this step may update, those out of their turn included.
+    pub(crate) fn probes(&self) -> u32 {
+        self.schedule[2] + self.hurried()
+    }
 }
 
 /// What the steps that fill the volume know of a probe (48 bytes).
@@ -187,13 +211,18 @@ pub(crate) struct ProbeState {
     pub state: u32,
     /// `[mean, variance, evidence, following]` of the light its rays see, in the atlas's encoding.
     /// The evidence sums how far the samples keep to one side of the mean, below nothing where they
-    /// are darker. The last counts the updates for which the probe still follows a change.
+    /// are darker. The last counts the pictures for which the probe still follows a change.
     pub seen: [f32; 4],
     /// What the sky gave level ground when the probe was last updated, and how much of the probe's
     /// own light comes from lamps and glowing things instead.
     pub sky: f32,
     pub lamplit: f32,
-    pub padding: [f32; 2],
+    /// The step that updated it last.
+    pub last: u32,
+    /// The step until which it is hurried, because something moves in its sight.
+    pub hurry: u32,
+    /// A small bright place that its rays found, and the luminance there: 0 for none.
+    pub bright: [f32; 4],
 }
 
 /// What a reader of the volume binds: the grids where this picture finds them, and every probe.
@@ -481,6 +510,7 @@ impl VolumeSchedule {
                 ray_rot_x: rot.x_axis.extend(0.0).to_array(),
                 ray_rot_y: rot.y_axis.extend(0.0).to_array(),
                 ray_rot_z: rot.z_axis.extend(0.0).to_array(),
+                hurried_turn: hurried_turn(frame).to_array(),
             }
         };
         self.pending = Some(PendingStep {
@@ -564,6 +594,14 @@ pub(crate) fn ray_rotation(sweep: u32) -> Mat3 {
         2.0 * v.z * v - Vec3::Z,
     );
     h * rz
+}
+
+/// The turn of the rays that hurried probes ask for in one picture. These are places of the same even
+/// sequence that no sweep comes to, and another one for each picture, so that a probe that has an update
+/// in each looks another way every time.
+fn hurried_turn(picture: u32) -> Quat {
+    const PAST_ALL_SWEEPS: u32 = 1 << 30;
+    Quat::from_mat3(&ray_rotation(PAST_ALL_SWEEPS.wrapping_add(picture)))
 }
 
 #[cfg(test)]
@@ -996,7 +1034,7 @@ mod tests {
                         reached[probe as usize] += 1;
                     }
                     assert_eq!((step.filling, step.anew_from), (1, sweep.anew_from));
-                    assert!(probes * step.rays <= RAYS_PER_FRAME);
+                    assert!(step.probes() * step.rays <= RAYS_PER_STEP);
                 }
                 let (near, far) = reached.split_at((sweep.grids * PROBES_PER_CASCADE) as usize);
                 assert!(

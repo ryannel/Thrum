@@ -120,14 +120,15 @@ samples, so it costs no second search. It runs alone when occlusion is off or tr
 ### The probe volume
 
 Four nested grids of 20 × 10 × 20 probes follow the camera, spaced 1, 2, 4 and 8 m. Each probe holds the light arriving
-from every direction and how far it sees. One probe in eight updates each frame with 64 rays: 128,000 rays, whatever the
-resolution, and about 24 MB. The sizes are in `probe_volume/math.rs`, and its shaders get them from there. The method is
-Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocation and scrolling grids.
+from every direction and how far it sees. One probe in eight updates each frame with 64 rays, and up to 128 more where
+something moves or the light changes: 128,000 to 136,000 rays, whatever the resolution, and about 24 MB. The sizes are
+in `probe_volume/math.rs`, and its shaders get them from there. The method is Majercik and others' dynamic diffuse
+probes, with the 2021 paper's probe relocation and scrolling grids.
 
 - **One storage buffer and one image hold all that is read**, because a browser's pass reads no more than sixteen images
   and twelve uniform buffers. A probe's place takes four bytes there. What only its own updates need, 48 bytes, is in a
-  buffer that no drawing pass binds. The distances of four probes share a tile, one to a channel (`probe_volume/records.wgsl`). A step
-  updates the four together, so none is written without the others.
+  buffer that no drawing pass binds. The distances of four probes share a tile, one to a channel
+  (`probe_volume/records.wgsl`). A step updates the four together, so none is written without the others.
 - **Grids move by whole cells**, so a probe stays where it is in the world. Light that slid with the camera would swim.
   Probes that enter are skipped until their first update. Readers use their neighbours, or the next grid out.
 - **One rule weighs the eight probes round a place** (`probe_gather` in `probe_volume/read.wgsl`), and each part of it
@@ -135,7 +136,7 @@ Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocat
   - by how near it is;
   - by whether it stands in front of the surface, in full from 15% of the spacing outwards;
   - by whether the place lies within the distance it sees in that direction, or it would shine through a wall. The place
-    is looked for a little nearer to the eye, which is on the lit side of whatever it sees;
+    is looked for half a metre nearer to the eye, because the eye is on the lit side of whatever it sees;
   - by how much open space it has on the side it speaks for. A probe close to a red box holds the light of the box, and
     painted a stain of it on the wall behind.
 - **What is behind or out of sight keeps a share of a thousandth**, so a tight corner that no probe sees takes the light
@@ -144,6 +145,11 @@ Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocat
   In the corner of a room that stands at 45 degrees to the grid all eight may be outside, in the daylight. Nothing
   stands between a place and the eye, so that step stays in the room. One straight out from the surface did not: it
   found daylight past the next wall.
+- **Beyond the finest grid a place is looked for twice**, the second time three quarters of the spacing nearer to the
+  eye. A probe 2 or 4 m outside the corner of a hall sees metres past the edge of the building, and shone into the
+  corner. It does not see the further place. But that place alone will not do either: whatever stands beside the way to
+  the eye then draws a hard edge on the wall behind. So the further place decides only where the first one's light is
+  several times as bright, as daylight is in a room (`PROBE_LEAKS`).
 - **Neighbours share what each has more or less than the other** (`share_with` in `probe_volume/blend.wgsl`). 64 rays
   seldom meet a small patch of Sun by a door, so every probe had an error of its own, and the ceiling showed each. A new
   sample takes in the difference between the probe and up to six beside it that it sees and that see it. All probes of a
@@ -168,11 +174,31 @@ Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocat
   first rays, and the walls passed it on for a thousand pictures.
 - **Rest is steady, and a change hurries it.** A probe averages its first 32 updates and then keeps 97% of the old
   value. Each probe also keeps the mean and the spread of the light its rays see. When it and the four beside it have
-  together stayed far enough to one side of their means, it takes most of each new sample for some updates. One stray
-  sample is never enough: a ray that chances on a small bright spot looks like a change to its own probe. Those beside a
-  probe that follows a change follow it too, for one update less each, or patches of the old light stay behind when a
-  door shuts. A room brightens with the door that opens it. When the Sun's direction or strength changes enough, or the
-  cloud in the sky (`AtmosphereFrame::with_overlay_state`), every probe keeps less for some frames.
+  together stayed far enough to one side of their means, it follows the change for 96 pictures. One stray sample is
+  never enough: a ray that chances on a small bright spot looks like a change to its own probe. Those of the six beside
+  a probe that see it follow the change too, for eight pictures less each, or patches of the old light stay behind when
+  a door shuts. When the Sun's direction or strength changes enough, or the cloud in the sky
+  (`AtmosphereFrame::with_overlay_state`), every probe keeps less for some frames.
+- **A probe that follows a change is hurried**, and so is one that sees something move, before the door it sees lets any
+  light in. It updates in every picture and not in one of eight (`choose` in `probe_volume/generate.wgsl`), a
+  twentieth to a tenth of the way to each sample, and evens out half the difference with its neighbours each time. So a
+  room brightens with its door in one soft fall. When it took most of a sample every eighth picture, the few rays that
+  met the patch of Sun by the door showed one by one as bright and green blobs on the ceiling. A picture serves 128, one
+  for each place in a box of 8 by 6 probes two high, the finest grid first and there those that follow a change. The
+  others wait for their own turn and take up to three tenths of it.
+- **A probe that follows a change aims at small bright places.** Through a door that stands open a hand's width come a
+  strip of Sun on the floor and a strip of lawn, and one ray in some hundreds finds them. A probe keeps the brightest
+  place it found, where that is eight times as bright as what it sees on the whole, and at its next update sends twelve
+  of its 64 rays there, and twelve to the place that a probe beside it found (`aims` in `probe_volume/generate.wgsl`).
+  Each ray counts for less the more there are in its direction, so the light is the same, only far more even. The rays
+  of each hurried probe are also turned a way of their own, so that the errors of neighbours differ and even out.
+- **What passes by leaves nothing behind.** A thing that crosses three quarters of a cell between two turns of a probe,
+  5.6 metres a second for the finest grid, has gone when the light its rays found is read, and a red car drew a warm
+  streak on the road behind it. Rays that meet such a thing bring no light, a probe close beside it keeps the light it
+  holds, and one inside it gives none until the thing is gone. The colour that a car throws on the road beside it is the
+  screen-space bounce's. A probe that has more of such things round it than of all else rides in a train with the
+  camera, and takes its light like any other. Each thing in the rays' scene tells how it moves (`RayMotion` in
+  `raytrace/motion.rs`).
 - **A mean goes with the sky.** At dusk the light halves in the time a mean takes to turn over, and probes that each
   found it out by themselves left a lawn in bright and dark patches. So what a probe holds is scaled by what the sky
   gives now over what it gave at the last update, but for the part that lamps and glowing things give, which each probe
@@ -184,8 +210,9 @@ Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocat
 - **A new place is lit in its first picture, and settles in the next few.** A new volume, a cut, a live mesh or shader
   edit and a jump start a fill (`FILL` in `probe_volume/math.rs`): six sweeps of the probes, each carrying light one
   bounce further. The first picture takes four of them, three that only pass light on with half the rays and one that
-  starts the means, and comes within a quarter of the light that follows in a room as white as they get. Six more pictures take the rest. In Chrome on an
-  M3 Max the first picture's four take 7 ms and all six took 12, where a step takes 0.4. A resize keeps the light it has.
+  starts the means, and comes within a quarter of the light that follows in a room as white as they get. Six more
+  pictures take the rest. In Chrome on an M3 Max the first picture's four take 7 ms and all six took 12, where a step
+  takes 0.4. A resize keeps the light it has.
 - **A probe in the open air takes one turn in four.** A place on a surface reads the eight probes round it, so one with
   nothing near it is read by nobody, and out of doors most are such (`PROBE_OPEN_AIR`). It still finds what comes near it
   within half a second.
@@ -288,6 +315,9 @@ moving block. It names each feature itself on top of the reference look.
 - **Some contributions turn probes off for the whole scene**, the navigation overlay among them
   ([why](../RAY-TRACING/DESIGN.md#scene-preparation-and-fallback)). Read the resolved look when a scene suddenly looks
   flat.
+- **The first picture after a cut into a shut hall of 20 m can hold a few pixels of daylight** in a corner far from the
+  camera, where probes stand 4 m apart: at most 11 of a picture of 128², at 45 degrees to the grid, and none by the
+  ninth picture (December 2026). Rooms of 10 m have none.
 - **Indoors, with probes on and reflections off, contact occlusion is too weak.** The loss compares a dimmed sky
   reflection with one that was not dimmed (`raytrace/ambient_environment_result.wgsl`).
 - **A reflection shows only what is on screen**, and falls back to the sky. Rays give no surface its reflections.

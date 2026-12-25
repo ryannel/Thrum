@@ -27,6 +27,7 @@ use crate::visibility::casters::{CasterCulling, CasterInputs};
 use crate::visibility::{VisibilityPrepared, VisibilityTarget};
 pub use camera_culling::{CountedFrame, CullMode, CullingCounts, CullingReason, CullingSelection};
 use glam::Vec3;
+pub(crate) use raytrace::RayMotion;
 pub use raytrace::{HitRadianceProducts, RayNormals, RayShape};
 use std::sync::Arc;
 use wgpu::util::DeviceExt;

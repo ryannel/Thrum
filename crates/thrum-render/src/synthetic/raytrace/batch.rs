@@ -42,6 +42,7 @@ pub(crate) struct RayBatchResult {
     pub radiance: [f32; 3],
     pub distance: f32,
     /// `0` = miss, `1` = front face, `2` = back face, `3` = the back of a mesh that closes no volume.
+    /// Above the lowest eight bits, how what it met moves ([`super::RayMotion`], `RAY_STIRS`).
     pub hit_kind: u32,
     /// The luminance of what lamps and glowing things give, and of what has bounced before.
     pub lamps: f32,
@@ -192,9 +193,9 @@ mod layout_tests {
     fn ray_batch_wgsl_records_match_rust_layout() {
         let source = format!(
             "const RAY_HIT_INV_PI: f32 = 0.31830988618;\n\
-             struct RayHitRaw {{ hit: bool, front_face: bool, sheet: bool, distance: f32, radiance: vec3<f32>, lamps: f32, bounced: f32 }}\n\
+             struct RayHitRaw {{ hit: bool, front_face: bool, sheet: bool, distance: f32, radiance: vec3<f32>, lamps: f32, bounced: f32, motion: u32 }}\n\
              fn environment_diffuse(_n: vec3<f32>) -> vec3<f32> {{ return vec3(0.1); }}\n\
-             fn ray_hit_radiance_raw(_o: vec3<f32>, _d: vec3<f32>, _r: f32, _l: bool) -> RayHitRaw {{ return RayHitRaw(false, true, false, 1.0, vec3(0.0), 0.0, 0.0); }}\n\
+             fn ray_hit_radiance_raw(_o: vec3<f32>, _d: vec3<f32>, _r: f32, _l: bool) -> RayHitRaw {{ return RayHitRaw(false, true, false, 1.0, vec3(0.0), 0.0, 0.0, 0u); }}\n\
              struct EnvironmentReflection {{ radiance: vec3<f32>, split_sum: vec2<f32>, light: vec3<f32> }}\n\
              fn environment_reflection(_d: vec3<f32>, _r: f32, _c: f32) -> EnvironmentReflection {{ return EnvironmentReflection(vec3(0.1), vec2(0.0), vec3(0.1)); }}\n{}\n{}",
             wgsl!("synthetic/raytrace/batch_records.wgsl"),
