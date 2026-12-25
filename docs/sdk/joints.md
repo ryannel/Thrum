@@ -244,6 +244,6 @@ the wrong way round, and a strength or a friction below zero in the same way.
 
 ## What is not built
 
-Ropes, ragdolls and craft that fly are not built. [Cars](cars.md) are. In 2D there are no joints.
+Ropes and craft that fly are not built. [Cars](cars.md) are, and [people who fall](acting.md#fall-and-get-up-again). In 2D there are no joints.
 
 [Run on the Mac, in Chrome and on the simulator](run.md)

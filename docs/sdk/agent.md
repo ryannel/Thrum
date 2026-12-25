@@ -69,6 +69,7 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `docs`, `describe` | [Look something up](#find-your-way-around) in this book, or list what Thrum offers. |
 | `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. A read's `has` names every component the entity has. |
 | `minds` | [What a 3D game's characters have in mind](minds.md#see-what-they-think-and-test-it), in words: each one's order and the line of your rule that gave it, how it goes, whom it knows, why it does not see the others, and what it did before. Name one `entity`, or leave it out for everybody. |
+| `figure` | How the last picture had the people and animals that walk by a `Figure`: the clip, and how far each planted foot slid or is off the ground. `worst` adds [the worst steps of the last eight seconds](figures.md#when-a-step-looks-wrong), each with its tick. |
 | `watch_entity`, `events`, `unsubscribe` | Subscribe for committed reads by entity ID, drain the recent events, and retire the subscription. Use the ID of the subscription response to stop it. |
 | `settings` | List values, ranges and owners. Set by key with `operation` of `set`. A value outside the range is moved to its end, and the reply gives the `value` it stored. Local values affect one screen. Shared values enter the world at the reply's committed tick. |
 | `screen` | [Play as a player does](#play-as-a-player-does): read the texts and controls on the screen, or click, press keys and a pad, and read the screen that came of it. |
@@ -830,6 +831,7 @@ list of nested field names.
 | `entity` | `entity`, `components?`, `field?` | Entity row with its `has`, or a requested field |
 | `resource` | `name`, `field?` | Resource fields, or a requested field |
 | `minds` | `entity?` | `minds`, each with `entity`, `name` and, as far as it has them, `order`, `going`, `knows`, `looks` and `before`, and `of`, how many there are |
+| `figure` | `entity?`, `worst?` | `figures`, each with `entity`, `name` and `picture`: `clip`, `act`, `speed`, `facing`, `in_air` and `feet`, or null while it is not drawn; `of`, how many there are; and with `worst` as many steps, the worst first, each with `foot`, `clip`, `act`, the ticks it was down `from` and `to`, and its `slide` and `gap` in metres with their `tick` |
 | `watch_minds` | — | Acknowledgement. The game draws what everybody has in mind over its picture until this is stopped |
 | `watch_entity` | `entity`, `components?`, `field?` | Acknowledgement, then entity events |
 | `watch_profile` | — | Acknowledgement, then profile and frame events |

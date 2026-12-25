@@ -70,6 +70,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Make a car and drive it | `Car` beside a `Body3d`, and `car.drive(gas, brake, steer)` | [Drive a car](cars.md) |
 | Follow a car with the camera | `Camera3d::chasing_my_character()` | [Drive a car](cars.md#show-it) |
 | Read how far a trigger is pulled | A `Pull` field in the action map | [Read the player's controls](input.md) |
+| Have somebody fall down dead, or fall and get up again | `Ragdoll` beside the `Figure` | [Have people act](acting.md#fall-and-get-up-again) |
 | Hang a door, a chain or a hook on a line | `Hinge3d`, `Ball3d` or `Tether3d` beside the body | [Doors, chains and cranes](joints.md) |
 | Find what a ray or a line of sight meets | `space.ray(from, to).first_hit()` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
 
@@ -90,6 +91,11 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Show smoke, a flash, a tracer or a bullet hole in 3D | `Draw3d` and an `Effect3d` file | [Make a 3D game feel good](feel.md) |
 | Kick the camera for a shot or a landing in 3D | `camera.kick(Kick::up(1.5))` on `Screen<Camera3d>` | [Make a 3D game feel good](feel.md) |
 | Make a person or an animal walk | A `Figure` beside its `Model` | [Make a person walk](figures.md) |
+| Have a person wave, reload, roll or crouch | `figure.play`, `figure.perform` and `figure.stance` | [Have people act](acting.md#wave-crouch-and-roll) |
+| Put a torch, a sword or a rifle in somebody's hand | `person::RIGHT_HAND` on a prefab's part, and `figure.right_arm` | [Have people act](acting.md#hold-a-torch) |
+| Turn a head to who passes, or aim | `figure.look_at`, `figure.aim_at` | [Have people act](acting.md#look-at-who-passes-and-aim) |
+| Show that somebody was hit | `shown.of(who).flinch(push)` | [Have people act](acting.md#take-a-blow) |
+| Sound a footstep and leave a print, by what is under it | `Footsteps` in a frame function | [Have people act](acting.md#hear-every-step) |
 | Give somebody a cloak that swings | A mesh called Cloak in the model's file | [Give somebody a cloak](cloth.md) |
 | Stop the world for a moment when a blow lands | `HitStop` in the rule | [Make a 3D game feel good](feel.md) |
 | Darken, grain, bend or dazzle the picture | `scene.lens(..)` and `Screen<Lens>` | [Make a 3D game feel good](feel.md) |
@@ -144,7 +150,12 @@ Searching for one, as in `thrum docs --search raycast`, shows its section first.
 | raycast, ray cast, linecast, spherecast, shapecast, hitscan | `space.ray`, `space.sweep_sphere` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
 | character controller, character body, move and slide, kinematic character | `move_shape` | [Levels and character moves in 3D](levels3d.md#move-a-character) |
 | hinge, joint, constraint, ball joint, slider joint, slider, fixed joint, distance joint | `Hinge3d`, `Ball3d`, `Slide3d`, `Weld3d`, `Tether3d` | [Doors, chains and cranes](joints.md) |
-| ragdoll | Not built | [Doors, chains and cranes](joints.md#what-is-not-built) |
+| ragdoll, death animation, knockout | `Ragdoll` | [Have people act](acting.md#fall-and-get-up-again) |
+| animation layer, avatar mask, upper body animation, additive animation, emote, montage | `figure.play` | [Have people act](acting.md#wave-crouch-and-roll) |
+| bone attachment, hand socket, equip, weapon in hand, inverse kinematics, ik | `person::RIGHT_HAND`, `figure.right_arm` | [Have people act](acting.md#hold-a-torch) |
+| look at, head tracking, aim offset, aim constraint | `figure.look_at`, `figure.aim_at` | [Have people act](acting.md#look-at-who-passes-and-aim) |
+| hit reaction | `shown.of(who).flinch(push)` | [Have people act](acting.md#take-a-blow) |
+| footstep, foot event, animation event | `Footsteps` | [Have people act](acting.md#hear-every-step) |
 | vehicle, wheel collider, suspension, throttle, drift | `Car`, `Pull` | [Drive a car](cars.md) |
 | game object, gameobject, node, actor, instantiate | An entity from a `Prefab`, spawned with `Spawn` | [Make things from prefabs](prefabs.md#declare-a-prefab-and-spawn-it) |
 | parent, child, scene graph | `Attach`, `Family` | [Make things from prefabs](prefabs.md#attach-and-detach-things) |

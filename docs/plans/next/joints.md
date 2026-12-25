@@ -1,10 +1,10 @@
 # Joints and vehicles
 Doors, chains, cranes, bridges and what breaks are built ([their chapter](../../sdk/joints.md)), and so are
-[cars](../../sdk/cars.md) and the picture that draws both. [The solver's design](../DYNAMICS-3D/DESIGN.md) says how they
+[cars](../../sdk/cars.md), the picture that draws both, and [people who fall](../../sdk/acting.md#fall-and-get-up-again). [The solver's design](../DYNAMICS-3D/DESIGN.md) says how they
 hold and drive. This page is the rest. Part 1 is a chapter as it reads when the work is done, and Part 2 is for the
 builder.
 
-# Part 1. Ropes, falls and things to drive
+# Part 1. Ropes and things to drive
 Everything here moves with the [rigid bodies](../../sdk/bodies.md) of a 3D scene, in the one rule `physics3d::step`. It
 is saved, rewound and replayed, and it sleeps when nothing moves.
 
@@ -12,35 +12,6 @@ is saved, rewound and replayed, and it sleeps when nothing moves.
 **A rope** is one entity: `Rope3d::new(length)` hangs from its `Transform3d`, falls over things, piles up and is drawn as
 a rope. `.from(entity, point)` and `.to(entity, point)` tie its ends, `.thick(0.03)`, `.mass(4)` and `.material(..)` say
 what it is, and `rope.cut(metres)` parts it.
-
-## Fall down and get up
-`Ragdoll::new()` beside a rigged `Model` lets a character go limp. `thrum check` names a skeleton it cannot read.
-```rust
-use thrum::prelude::*;
-mod art;
-#[derive(Component)] struct Guard { up_again: Timer }
-#[derive(Event)] struct Blow { who: Entity, at: Vec3, impulse: Vec3 }
-fn knock_down(blows: Events<Blow>, mut guards: Query<(&mut Ragdoll, &mut Guard)>, tick: Tick) {
-    for blow in blows.read() {
-        let Some((ragdoll, guard)) = guards.get_mut(blow.who) else { continue };
-        ragdoll.fall(tick);
-        ragdoll.hit(blow.at, blow.impulse);
-        guard.up_again.start(tick, seconds(4));
-    }
-}
-fn get_up(mut guards: Query<(&mut Ragdoll, &mut Model, &Guard)>, tick: Tick) {
-    for (ragdoll, model, guard) in &mut guards {
-        if !ragdoll.still() || guard.up_again.running(tick) { continue }
-        let clip = if ragdoll.on_its_back() { art::person::RISE_BACK } else { art::person::RISE_FRONT };
-        ragdoll.rise();
-        model.play(clip.once(), tick);
-    }
-}
-```
-- It falls out of the pose it was in, at the speed it had. The muscles let go over 0.4 seconds, so a person crumples and
-  lies still within eight. `.stiff(seconds(0))` just drops them. Plan for at most twenty falling at once.
-- While `limp()`, the entity goes where the hips go and its own body steps aside, so let the walking rule skip it.
-  `rise` stands it up facing the way it lay, and the picture eases from the heap into the clip.
 
 ## Fly a craft
 `Hover` holds a body over a track and lets it slide on it, up walls and round a loop:
@@ -112,14 +83,13 @@ a character does. All else here is confirmed state.
 
 # Part 2. Build notes
 The numbers here were measured on a copy of `thrum-dynamics3d` with all of this in it, in release on an M3 Max at a load
-of 11 to 61. A body on an entity with a parent is wrong, and nothing refuses it. `thrum-animation` poses a ragdoll's
-shapes in floats, and nothing drives them.
+of 11 to 61. A body on an entity with a parent is wrong, and nothing refuses it.
 
 ## What the joints already give
-`thrum-dynamics3d` holds joints ([how](../DYNAMICS-3D/DESIGN.md#what-is-joined-is-solved-together)), and a ragdoll and a
-rope are many balls of them: a frame on each body, X the line that a ball leans from and twists about, and all that is
-joined solved as one. In a heap a limb goes 10° past its stop, and joint by joint 80. A muscle is missing: a spring in all
-three turns of a ball, with the most it has. Solve it one by one just before the held rows, as pin friction is.
+`thrum-dynamics3d` holds joints ([how](../DYNAMICS-3D/DESIGN.md#what-is-joined-is-solved-together)), and a rope is many
+balls of them: a frame on each body, X the line that a ball leans from and twists about, and all that is joined solved as
+one. [Limbs](../DYNAMICS-3D/DESIGN.md#somebody-who-falls-is-twelve-limbs-on-eleven-joints) show how one entity has many
+bodies: they are made for a step and read back after it, and their identities name their owner.
 
 ## Craft and its camera
 - Four rays find four points, and the craft is held to the **one plane** through them: height at 3 Hz, stiffer as the
@@ -131,24 +101,10 @@ three turns of a ball, with the most it has. Solve it one by one just before the
   eased by 0.25 s. In loops of 40 m at 60 m/s and 90 m at 160 it stays within 34° of the craft's.
 - A craft needs 41 of the 48 axis bits that an action map has. A `Pull` takes eight.
 
-## People who fall
-- **The rules own the fall, and they know no drawn pose.** So the cook adds to each rigged model a `#ragdoll` product:
-  12 shapes, 11 joints, and where the shapes stand 15 times a second in each clip, in portable numbers, about 5 KB a
-  second. `fall` reads the clip in play at its tick, or for a `Figure` the gait nearest its speed. Each screen eases
-  from what it drew into the shapes over 0.2 s, and out in 0.3.
-- **Twelve and round:** a ball for the head, and capsules for hips, belly, chest, upper arms, forearms with hands,
-  thighs, shins with feet. Sixteen with boxes cost three times as much and may never rest.
-- Limbs come from the bones that [the people chapter's](people.md) cook finds, and a `.ragdoll.ron` beside the model
-  corrects them. One that cannot be read is T0627, or the next free code. A muscle has 8 Hz and 150 N·m.
-- **A heap always ends.** A limb 2 cm out of its socket for a quarter of a second touches no other body until it is
-  back. From four seconds after the last blow a person's sleep speeds grow, by twice themselves a second. Of 288 falls
-  of 1 to 20 people, on a floor and on stairs, the last lay still after 5.3 s.
-
 ## Who owns what
 - A joint's component keeps its frames, settings, kept impulses, angle and load, as `Body3d` keeps its body. `Car` and
-  `Hover` keep their wheels and plane. Limbs and rope pieces, about 60 bytes each, are in `PhysicsParts3d` beside
-  `PhysicsContacts3d`; limb `n` has its entity's `StableId` with `n + 1` above bit 64, and its contacts name the entity.
-  All of it is world state, so saves, rewind and late joiners need nothing more. The screen owns the easing of a heap, a
+  `Hover` keep their wheels and plane, and `Ragdoll` its limbs. Rope pieces, about 60 bytes each, are in
+  `PhysicsParts3d` beside `PhysicsContacts3d`, named as limbs are, and their contacts name the rope. All of it is world state, so saves, rewind and late joiners need nothing more. The screen owns a
   rope's tube, the camera, and wheels between ticks. `step` has seven parameters, the joints'
   in one `#[derive(Params)]` group: add these to a group too. A component of the engine's that no entity holds is in no
   digest, so a recorded 3D run without one keeps its own.
@@ -163,22 +119,19 @@ three turns of a ball, with the most it has. Solve it one by one just before the
 | Each tick: median, worst | Mac | Headless Chromium |
 | --- | --- | --- |
 | 16 cars at 200 km/h; 8 craft in a loop | 0.4, 0.5 ms at worst | 0.4, 0.5 ms |
-| 20 people in one heap: 240 bodies, 220 joints | 1.2, 4.2 ms | 1.6, 5.0 ms |
-| That heap, the 16 cars and the 8 chains | 2.2, 5.4 ms | 2.9, 6.5 ms |
 
 These scenes, cars and craft driven with every input, a chain cut over a beam, a sprung door and an arm of motors end
 300 ticks on one digest natively, in Chromium and on the iOS simulator, also when saved at tick 107 and rewound.
 
 ## Slices
-Slices 1 to 5, fast bodies, a door, chains, cranes and bridges, seeing them, and a car, are built. Each of the rest adds its scene to
+Slices 1 to 5, fast bodies, a door, chains, cranes and bridges, seeing them, and a car, are built, and so is slice 8,
+falling and getting up. Each of the rest adds its scene to
 `scripts/dynamics3d_conformance.py`: saved, rewound and replayed in the middle of the action, it ends on one digest on the
 Mac, in Chrome and on the simulator.
 
 6. **A craft,** and the camera's lean. *Proof:* a closed track with a loop, a crest and a banked bend, flown at top
    speed without a scrape, then the same two people.
 7. **Riders and seats.** *Proof:* a person walks and jumps in a turning van, takes the wheel, and gets out as it rolls.
-8. **Falling and getting up.** After the people chapter's first slice. *Proof:* from each of 24 starts, twenty people
-   knocked down stairs lie still within eight seconds, with no tick over 8 ms in Chrome. Somebody else judges the film.
 9. **Your vehicle runs ahead.** *Proof:* at 150 ms a car answers at once, and two that touch do not jump.
 10. **A rope.** *Proof:* tied at one end and dropped over a beam onto stairs, it is cut, and both halves lie still.
 

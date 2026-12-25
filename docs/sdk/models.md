@@ -86,7 +86,8 @@ little more to draw than its triangles.
 
 Each clip in the file is a constant in the model's own module: `Run` in `fox.glb` is
 `art::fox::RUN`. A model stands still until something names a clip. A person or an animal that walks
-needs no clip named: give it a [`Figure`](figures.md), which chooses its gait and plants its feet.
+needs no clip named: give it a [`Figure`](figures.md), which chooses its gait and plants its feet, and
+[plays clips over its walk](acting.md).
 
 For a thing that always moves, name the clip where you make it:
 

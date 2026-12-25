@@ -2,9 +2,13 @@
 # The book guard (scripts/test_sdk_guides.py) refuses an entry that names nothing.
 
 [names]
+Footstep = "one foot as Footsteps gives it; the chapter on what people do teaches its fields"
 KickParts = "the calls that add a part to a Kick; the prelude brings it, and the chapter on game feel teaches the calls"
+Limbs = "what a model falls with; the asset catalog writes it and Ragdoll::new takes it, so nobody names the type"
+LookTarget = "what `look_at` and `aim_at` take: an entity, a point or an Option of one, which a game passes as it is"
 Scheduling = "the words .during, .every and .when on a rule, which the prelude brings; a file without the prelude imports it"
 SoundSpot = "a place in either kind of scene, as a sound's `at` takes it; a game passes a Vec2, a Vec3 or three numbers"
+Underfoot = "what a Footstep came down on; the chapter on what people do teaches its fields"
 
 [commands]
 "thrum editor" = "what an editor runs at each save, from the rust-project.json that thrum writes; nobody types it"
