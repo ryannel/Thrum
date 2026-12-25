@@ -1,9 +1,11 @@
 //! Browser WebTransport, with mandatory certificate hash pinning and bounded game queues.
 use crate::{
     CloseReason, HELLO, Lane, Link, LinkError, Profile, Ticket,
+    link::Change,
     wire::{Decoder, Frame},
 };
 use js_sys::{Object, Promise, Reflect, Uint8Array};
+use std::{pin::pin, task::Poll};
 use wasm_bindgen::{JsCast, prelude::*};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
@@ -61,11 +63,21 @@ fn set(value: &JsValue, name: &str, data: &JsValue) -> Result<(), JsValue> {
 pub fn now() -> u64 {
     performance_now() as u64
 }
-async fn pause() {
-    let promise = Promise::new(&mut |resolve, _| {
-        set_timeout(&resolve, 1);
-    });
-    drop(JsFuture::from(promise).await);
+/// Wait until the link closes, for `ms` at most.
+async fn closed_within(link: &Link, ms: u64) {
+    let ms = i32::try_from(ms).unwrap_or(i32::MAX);
+    let mut closed = pin!(link.closed());
+    let mut timer = pin!(JsFuture::from(Promise::new(&mut |resolve, _| {
+        set_timeout(&resolve, ms);
+    })));
+    std::future::poll_fn(|context| {
+        if closed.as_mut().poll(context).is_ready() || timer.as_mut().poll(context).is_ready() {
+            Poll::Ready(())
+        } else {
+            Poll::Pending
+        }
+    })
+    .await;
 }
 /// Open a pinned WebTransport link. Startup and all I/O are detached from the game.
 /// # Errors
@@ -95,38 +107,31 @@ pub fn connect(ticket: &Ticket, profile: Profile) -> Result<Link, LinkError> {
     let startup_ms = profile.startup_ms;
     let link = Link::new(profile);
     link.state.lock().expect("link state poisoned").clock_fn = Some(now);
-    let io = link.clone();
+    let io = link.io();
     let transport = std::rc::Rc::new(transport);
     let control = std::rc::Rc::clone(&transport);
-    let timer = link.clone();
     let started = now();
+    let timer = link.io();
     spawn_local(async move {
-        loop {
-            {
-                let mut state = timer.state.lock().expect("link state poisoned");
-                state.expire(now());
-                if !state.open
-                    && state.closed.is_none()
-                    && now().saturating_sub(started) >= startup_ms
-                {
-                    state.close(CloseReason::TimedOut);
-                }
-                if let Some(reason) = state.closed.clone() {
-                    let info = Object::new();
-                    let code = if let CloseReason::Local(code) = reason {
-                        code
-                    } else {
-                        0
-                    };
-                    drop(set(&info, "closeCode", &code.into()));
-                    control.close_transport(&info);
-                    break;
-                }
-            }
-            pause().await;
+        closed_within(&timer, startup_ms).await;
+        let mut state = timer.state.lock().expect("link state poisoned");
+        if !state.open {
+            state.close(CloseReason::TimedOut);
         }
     });
-    let closed = link.clone();
+    let game = link.io();
+    spawn_local(async move {
+        let reason = game.closed().await;
+        let info = Object::new();
+        let code = if let CloseReason::Local(code) = reason {
+            code
+        } else {
+            0
+        };
+        drop(set(&info, "closeCode", &code.into()));
+        control.close_transport(&info);
+    });
+    let closed = link.io();
     let closing = std::rc::Rc::clone(&transport);
     spawn_local(async move {
         let reason = match JsFuture::from(closing.closed()).await {
@@ -191,10 +196,7 @@ async fn failed(link: &Link, reason: CloseReason) {
     // Stream failures can arrive before the CONNECT close capsule. Let `closed` own the
     // peer's code; a broken stream on an otherwise live session still terminates the link.
     if reason == CloseReason::Transport {
-        let deadline = now().saturating_add(1_000);
-        while link.is_open() && now() < deadline {
-            pause().await;
-        }
+        closed_within(link, 1_000).await;
     }
     link.state
         .lock()
@@ -242,13 +244,13 @@ async fn setup(link: Link, transport: &Transport) -> Result<(), JsValue> {
         return Err("invalid hello".into());
     }
     link.state.lock().expect("link state poisoned").opened();
-    let outbound = link.clone();
+    let outbound = link.io();
     spawn_local(async move {
         if reliable_out(&outbound, &writer).await.is_err() {
             failed(&outbound, CloseReason::Transport).await;
         }
     });
-    let inbound = link.clone();
+    let inbound = link.io();
     spawn_local(async move {
         if let Err(reason) = reliable_in(&inbound, &reader, stream).await {
             failed(&inbound, reason).await;
@@ -260,21 +262,15 @@ async fn setup(link: Link, transport: &Transport) -> Result<(), JsValue> {
     let reader = field(&datagrams, "readable")?
         .unchecked_into::<Readable>()
         .reader();
-    let outbound = link.clone();
+    let outbound = link.io();
     spawn_local(async move {
         let result = async {
             while outbound.is_open() {
                 JsFuture::from(writer.writer_ready()).await?;
-                let bytes = {
-                    let mut state = outbound.state.lock().expect("link state poisoned");
-                    state.expire(now());
-                    state.pop(Lane::Datagram)
+                let Some(bytes) = next(&outbound, Lane::Datagram).await else {
+                    break;
                 };
-                if let Some(bytes) = bytes {
-                    JsFuture::from(writer.write(&Uint8Array::from(bytes.as_slice()))).await?;
-                } else {
-                    pause().await;
-                }
+                JsFuture::from(writer.write(&Uint8Array::from(bytes.as_slice()))).await?;
             }
             Ok::<(), JsValue>(())
         }
@@ -306,22 +302,27 @@ async fn setup(link: Link, transport: &Transport) -> Result<(), JsValue> {
     });
     Ok(())
 }
+/// The next message the game queues, or nothing once the link has closed.
+async fn next(link: &Link, lane: Lane) -> Option<Vec<u8>> {
+    link.when(Change::Sent, |state| {
+        state.expire(now());
+        if state.closed.is_some() {
+            return Some(None);
+        }
+        state.pop(lane).map(Some)
+    })
+    .await
+}
 async fn reliable_out(link: &Link, writer: &Writer) -> Result<(), JsValue> {
     while link.is_open() {
         JsFuture::from(writer.writer_ready()).await?;
-        let bytes = link
-            .state
-            .lock()
-            .expect("link state poisoned")
-            .pop(Lane::Reliable);
-        if let Some(bytes) = bytes {
-            let mut frame = Vec::with_capacity(crate::wire::PREFIX_BYTES + bytes.len());
-            frame.extend_from_slice(&crate::wire::encode_prefix(bytes.len()));
-            frame.extend(bytes);
-            JsFuture::from(writer.write(&Uint8Array::from(frame.as_slice()))).await?;
-        } else {
-            pause().await;
-        }
+        let Some(bytes) = next(link, Lane::Reliable).await else {
+            break;
+        };
+        let mut frame = Vec::with_capacity(crate::wire::PREFIX_BYTES + bytes.len());
+        frame.extend_from_slice(&crate::wire::encode_prefix(bytes.len()));
+        frame.extend(bytes);
+        JsFuture::from(writer.write(&Uint8Array::from(frame.as_slice()))).await?;
     }
     Ok(())
 }
@@ -357,16 +358,12 @@ async fn reliable_in(link: &Link, reader: &Reader, mut stream: Stream) -> Result
         let Frame::Message(bytes) = stream.frame(reader).await? else {
             return Err(CloseReason::Protocol);
         };
-        loop {
-            let room = {
-                let state = link.state.lock().expect("link state poisoned");
-                state.inbound_bytes[0] + bytes.len() <= state.profile.reliable_bytes
-            };
-            if room {
-                break;
-            }
-            pause().await;
-        }
+        link.when(Change::Room, |state| {
+            (state.closed.is_some()
+                || state.inbound_bytes[0] + bytes.len() <= state.profile.reliable_bytes)
+                .then_some(())
+        })
+        .await;
         link.state
             .lock()
             .expect("link state poisoned")

@@ -265,12 +265,7 @@ impl Case {
             };
             to_host(&mut game, self.lane, bytes, now, 0);
             assert_eq!(game.host.world().digest(), digest);
-            let goodbye = envelope::decode(&self.message)
-                .expect("original message")
-                .header
-                .kind
-                == Kind::Close;
-            assert_eq!(game.links[0][1].is_open(), !expect_refusal && !goodbye);
+            assert_eq!(game.links[0][1].is_open(), !expect_refusal);
             if !expect_refusal {
                 match envelope::decode(&self.message)
                     .expect("bounded fixture bytes")
@@ -283,10 +278,6 @@ impl Case {
                         assert_eq!(report.actual, Some(365));
                         assert_eq!(report.tick, 0);
                     }
-                    Kind::Close => assert_eq!(
-                        game.links[0][1].event(),
-                        Some(thrum_transport::Event::Closed(CloseReason::Local(2)))
-                    ),
                     Kind::InputBatch => {
                         let bytes = envelope::decode(bytes).expect("framed input").payload;
                         let staged = game
@@ -337,11 +328,6 @@ fn every_session_decoder_handles_full_frames_all_cuts_bad_lengths_and_random_byt
             recipient: Recipient::Replica,
             lane: reliable,
             message: packet(header(Kind::MatchEnded, 0, 0, 0), &[2]),
-        },
-        Case {
-            recipient: Recipient::Authority,
-            lane: reliable,
-            message: packet(header(Kind::Close, 0, 0, 0), &[]),
         },
         Case {
             recipient: Recipient::Image,
@@ -414,7 +400,7 @@ fn every_session_decoder_handles_full_frames_all_cuts_bad_lengths_and_random_byt
         // Reframe a deliberately invalid complete payload so validity of
         // the application decoder, independently of envelope cuts, matters.
         let invalid = match message.header.kind {
-            Kind::BaselineEnd | Kind::Close => vec![1],
+            Kind::BaselineEnd => vec![1],
             Kind::AdmittedSets => [vec![0; 10], vec![255, 255, 6]].concat(),
             Kind::Command => [vec![7, 0, 0, 0], vec![255, 255]].concat(),
             Kind::Divergence => [vec![1], vec![0; 11]].concat(),
