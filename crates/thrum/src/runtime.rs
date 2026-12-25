@@ -825,6 +825,16 @@ impl State {
             .map_or(committed, |pause| pause.game_tick)
     }
 
+    /// The game's clock as a picture of this committed tick shows it.
+    pub(crate) fn shown_tick(&self, committed: u64, rate: u32) -> Tick {
+        Tick {
+            number: crate::TickNumber(self.tick_number(committed)),
+            rate,
+            scene_entered: crate::TickNumber(self.scene_entered),
+            phase_time: self.phase_clock.time(rate),
+        }
+    }
+
     pub(crate) fn resource<T: Data>(&self) -> Option<&T> {
         self.scene_value
             .as_ref()
@@ -1111,6 +1121,13 @@ impl Candidate {
     pub(crate) fn discard_levels_before(&mut self, oldest: u64) {
         self.level_cache.discard_before(oldest);
         self.level3d_cache.discard_before(oldest);
+    }
+
+    /// Say what made the things of a world that was read from an image.
+    #[cfg(feature = "dev")]
+    pub(crate) fn give_makers(&self, state: &mut State, made: &crate::made::Carried) {
+        let mut pool = self.edit_pool.lock().expect("structural edit pool");
+        made.give(state, &mut pool.makers);
     }
 
     /// A rule reads what a player did in this tick: what it sends is an answer that a hand waits for.

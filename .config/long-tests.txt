@@ -29,6 +29,7 @@ thrum-water-model it::shore_blend release
 # ambient_gpu native early time: a displacement or slope error confined to one texel of a
 # production long-wave cache level can escape sampled checks.
 thrum-sea it release # forward_cache_gpu portable light and high wind: base-texel addressing, edge-block averaging and high/low carry faults in production-size filtered fields through the last mip, early and a day in
+walkers3d-sdk it release # the_guards_of_the_manor_walk_for_ten_minutes: guards who hold one another up at a door only when their rounds meet there in one of many ways, minutes in
 thrum-sim2d it release # piles::sleep::two_thousand_*: a pile of 2,000 poured circles that never sleeps as one island, keeps solving contacts once asleep, or steps differently after a rewind; only a pile that size shows it, and the 200- and 120-circle piles in ./dev check prove the behaviour
 
 # A feature line is

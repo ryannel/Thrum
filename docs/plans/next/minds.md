@@ -23,8 +23,8 @@ These join `walk_to`, `run_to`, `walk_round`, `search`, `stop`, `face` and `push
 `walker.running()` before the order. After `walker.crouching()` it goes at half its pace with its collider at 0.6 of the
 height, and a wall of 1 m hides it. Lower a player's collider when he crouches and it hides him too.
 
-`walker.going()` can also be `Door(entity)`, `Climbing`, `Jumping` or `Riding`. What it can do goes in the spawn:
-`Walker3d::new().climbs().jumps().opens(DOORS)`. `.keeps_with(DEER)` moves with others on that layer as a herd does.
+`walker.going()` can also be `Climbing`, `Jumping` or `Riding`. What it can do goes in the spawn:
+`Walker3d::new().climbs().jumps()`. `.keeps_with(DEER)` moves with others on that layer as a herd does.
 
 ## A herd that weighs what it wants
 
@@ -81,12 +81,10 @@ A friend is one line, `walker.follow(*hero, 2.5)`, and with `.climbs().jumps()` 
 is a swarm in 2D, `bug.run_to(hero.position)` on a `Walker2d`. There the words have `2d` for `3d`, the rule is
 `walkers::step`, solid tiles are walls and the ground is seen from above. A side-on platformer has none.
 
-## Lifts, doors and ladders
+## Lifts and ladders
 
 - **A lift** is a box with a `Body3d`, ground while it lies still as a crate is, and it carries whoever is on it.
 - **A ladder or a gap** is something you add: `level.ladder(foot, top, GROUND)`, `level.leap(from, to, GROUND)`.
-- **A door** is an entity on a layer a walker `opens`. The walker stops with `Going::Door(door)`, your rule opens it,
-  and the walker goes on once it is out of the way.
 
 ## See what it thinks
 
@@ -97,7 +95,7 @@ is a swarm in 2D, `bug.run_to(hero.position)` on a `Walker2d`. There the words h
 Timings are from an M3 Max, one worker unless said, at a load average of 15 to 60: medians, or the best of four. "V8" is
 the same code as WebAssembly without SIMD in Node 24, and gave the same digests. **The step is built, all four parts of
 it** ([the chapter](../../sdk/minds.md)). No phone has run it. The rest of the page's code compiles and ran over a
-throwaway step. Not tried: `crouching`, doors, lifts, ladders, 2D.
+throwaway step. Not tried: `crouching`, lifts, ladders, 2D.
 
 ## What exists, and what becomes of it
 
@@ -222,14 +220,16 @@ What only `minds` shows, such as an order's line (`#[track_caller]`), is kept in
 
 Slices 1, "Somebody finds the way", and 2, "A square of two hundred", are built. `examples/walkers3d-sdk` is their proof:
 a house whose one visitor is barred again and again, the square, and the town that costs are measured on. So are 3, "A
-guard who looks and listens", and 4, `thrum new night --template stealth`, whose door and ladder wait for slice 7. Their
-proof is the chapter's own guard, which the engine's tests play in the cloister, and the template's tests.
+guard who looks and listens", and 4, `thrum new night --template stealth`, whose ladder waits for slice 7. Their
+proof is the chapter's own guard, which the engine's tests play in the cloister, and the template's tests. [Doors](../../sdk/doors.md) of slice 7 are built too. A doorway is a gate whose number its ground
+keeps, a door that somebody found shut is walled up for him alone, and his way is then found on that ground. Six guards
+in the example's manor are their proof.
 
 5. **A herd.** `Choice`, `take_place`, `wander`, `flee`, `keeps_with`. *Proof:* twenty deer and three marks for ten
    minutes: each grazes three quarters of the time and drinks, never two at a mark, and they are together again within a
    minute of each fright. In the yard of decision 12 none that has a way out runs past the danger.
 6. **2D.** *Proof:* 2,000 in `top-down` go round two walls at the 3D cost, and so does a copy of the outside swarm game.
-7. **Cover, `crouching`, doors, lifts, ladders, leaps, `follow`.** *Proof:* a friend follows through a door, round a
+7. **Cover, `crouching`, lifts, ladders, leaps, `follow`.** *Proof:* a friend follows through a door, round a
    pushed crate, up a ladder, over a gap and onto a lift. Five soldiers, two of them behind walls of 1 m, show a player
    who walks neither eyes nor middle from cover, and each takes his turns. Finish `stealth`.
 8. **One set of parts.** Move `examples/v1-game`'s wildlife over, delete what decisions 7 and 14 replaced, and rewrite

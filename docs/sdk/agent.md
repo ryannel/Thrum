@@ -68,6 +68,7 @@ Each tool describes its own arguments, and `docs` with `{"name":"tool:picture"}`
 | Change the running world, not the source | `edit`, `settings` |
 | Read the game's errors | `log` |
 | Play it a thousand times | [`playtest`](testing.md#play-it-a-thousand-times) |
+| Find what nobody thought to ask about | [`playtest`](testing.md#find-out-what-nobody-asked) with `{"explore":true}` |
 | Learn why | [`trace_input`](why.md#trace-a-key-press-or-touch) for a tick, [`pixel`](why.md#ask-what-a-pixel-is) for what a place in the picture is, or what the person points at |
 
 Some answers worth knowing beforehand:
@@ -81,6 +82,10 @@ Some answers worth knowing beforehand:
 - **`time` steps 1 to 120 ticks.** In a paused solo game `mark` remembers a tick and `rewind` returns to it. An
   experiment replaces the mark, and a reload retires it.
 - **A press takes one tick.** While the game is paused, give `input` the `ticks` a hold or a steer lasts, and step them.
+- **`playtest` with `{"explore":true}`** needs no scenario and takes about a minute after an edit of a rule or a level. `findings`
+  holds what broke and where a player falls out or is shut in, each with a recording and a tick for `trace_input`. `levels`
+  holds the parts nobody got to and a map to look at, and `since` what your edit put out of reach. It does not know what
+  you meant ([what it cannot do](testing.md#what-it-cannot-do)).
 - **A setting** outside its range moves to the range's end, and the reply gives the `value` it stored.
 
 ### The tools used less often

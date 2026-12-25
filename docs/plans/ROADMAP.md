@@ -57,6 +57,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   a pad, with no window, no sound and none of the player's own saves.
 - **A game can be played a thousand times in seconds.** `thrum playtest` compares two values of a setting over seeds with no
   window, and any play of it opens in the trace, in an agent's session and on the review page.
+- **A game is searched for what is wrong with it.** `thrum playtest --explore` needs no scenario. It finishes the 2D and the 3D
+  template by itself, says where a player gets to, where it falls out or is shut in, what breaks and what an edit put out of
+  reach, each with a recording and a map ([find out what nobody asked](../sdk/testing.md#find-out-what-nobody-asked)).
 - **Checks follow the change.** `./dev quick` checks an edit while you work, `./dev check` runs once before a push, and
   `./dev slow` runs the rest.
 - **A game's window keeps its rate beside a build.** With the Mac at a load of 100, the slowest twentieth of frames took
@@ -90,7 +93,6 @@ designer, and as a player's machine. Their findings set this order.
 | Village | A model as solid as it looks, and a whole place from one Blender file | A guard walks through a modelled gate; a house moved in the file moves in the running game |
 | Online | Play that answers at once for a car, a ball or a shot, and room for more than four | A car shown within two pictures of the key at 100 ms there and back |
 | People | Waving, holding, looking, aiming, flinching and falling ([design](next/people.md)) | A person takes a torch, looks at who passes, is hit and falls down a stair, in one take |
-| Doors | A door in one line. People and guards open it, it hides and muffles, and nobody is stuck in one | Six guards walk a house of fourteen doors for ten minutes, and none waits longer than a door takes |
 | Made in code | Rings, tapers, shapes turned and swept, and brick, boards, tiles and paper on any shape, with no file | The second newcomer's house again, in fewer lines, looking papered and boarded |
 | Outdoors | Woods, rain that falls and wets, boats and crates that float ([design](next/world.md)) | A shed in a storm: dry floor, wet yard; a boat on a lake that climbs two metres |
 | Surfaces | A maker's own surface and picture shaders in 3D, textures on built-in shapes, and glass | A dissolve, an outline and a window at dusk, each in under thirty lines |
@@ -166,10 +168,10 @@ Known by: `scripts/iteration_bench.py` and `scripts/agent_bench.py` on a quiet a
 
 *Ambitions 1, 6 and 8.* `thrum playtest` plays a scenario from the game's own code over seeds and settings, names the better
 setting with its interval, and keeps the seeds worth opening ([play it a thousand times](../sdk/testing.md#play-it-a-thousand-times)).
-Still to come: a player that needs no scenario and explores by itself, and a scenario with several players.
+`--explore` needs no scenario and looks for what is wrong. Still to come: a scenario and a search with several players.
 
-Known by: with nothing written for it, it finishes two templates and finds a hole cut in a level. A third newcomer makes
-another game and meets none of the faults that the first two wrote down.
+Known by: a match of two is searched as one player's game is. A third newcomer makes another game and meets none of the
+faults that the first two wrote down.
 
 ### 7. Good to look at with nothing set
 
@@ -212,8 +214,9 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **Craft, ropes and falls** ([design](next/joints.md)): ropes and a hover craft that is good to fly, as steady in a replay as
   the bodies are. [Doors, chains and cranes](../sdk/joints.md) and [cars](../sdk/cars.md) are built. Nobody who did not
   build the car has driven it yet.
-- **Characters with a mind** ([design](next/minds.md)): a herd that weighs what it wants, cover, doors and ladders, in 2D
-  too. In 3D hundreds already [find their own way](../sdk/minds.md), and guards look, listen, remember and search.
+- **Characters with a mind** ([design](next/minds.md)): a herd that weighs what it wants, cover and ladders, in 2D
+  too. In 3D hundreds already [find their own way](../sdk/minds.md), open [doors](../sdk/doors.md), and guards look,
+  listen, remember and search.
 - **Water, clouds and wet ground worth travelling for:** breaking waves, falls, storms that arrive. What a look review of River
   Bend and the starter asks for comes first.
 - **More cloth, and soft bodies** ([design](next/cloth.md)): anybody's skirt, hair and straps, many wearers at once, then flags,

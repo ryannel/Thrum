@@ -324,6 +324,10 @@ pub(crate) struct ReloadImage {
     /// The input in the image, which rules with other actions read past. An older image has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) input: Option<crate::input::frame::carry::Part>,
+    /// The lines that made what is in the image, which the world itself does not hold.
+    #[cfg(feature = "dev")]
+    #[serde(default, skip_serializing_if = "crate::made::Carried::is_empty")]
+    pub(crate) made: crate::made::Carried,
     pub(crate) bytes: Vec<u8>,
 }
 
@@ -377,7 +381,8 @@ impl ReloadHandoff {
 
     /// The world a recorded turn starts from, for rules that may not be the recording's.
     #[cfg(feature = "dev")]
-    pub(super) fn of_turn(image: ReloadImage, restart: Option<restart::Restart>) -> Self {
+    pub(super) fn of_turn(mut image: ReloadImage, restart: Option<restart::Restart>) -> Self {
+        image.made.before_reload();
         Self {
             image,
             restart: restart.map(restart::Restart::with_first_counts),
@@ -564,6 +569,14 @@ impl TestGame {
     /// The handoff for other code of the same game, which the level that stands is brought up to.
     #[cfg(feature = "dev")]
     pub(crate) fn take_code_handoff(&mut self) -> Result<ReloadHandoff> {
+        let mut handoff = self.take_content_handoff()?;
+        handoff.image.made.before_reload();
+        Ok(handoff)
+    }
+
+    /// The same for the code that runs now, after an edit of the game's data alone.
+    #[cfg(feature = "dev")]
+    pub(crate) fn take_content_handoff(&mut self) -> Result<ReloadHandoff> {
         let mut handoff = self.take_reload_handoff()?;
         let entry = self.authority.state.scene_entry;
         let behind = self.level_behind.clone().filter(|(at, _)| *at == entry);
@@ -661,6 +674,13 @@ impl TestGame {
             input: Some(crate::input::frame::carry::Part::of(
                 &self.authority.state.input,
             )),
+            #[cfg(feature = "dev")]
+            made: {
+                let pool = self.candidate.edit_pool.lock();
+                let makers = &pool.expect("structural edit pool").makers;
+                let lives = |entity: crate::Entity| self.runtime.handle(entity.stable()).is_some();
+                crate::made::Carried::of(&self.authority.state, makers, lives)
+            },
             bytes,
         })
     }
@@ -884,6 +904,9 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(all(test, feature = "dev"))]
+mod known_tests;
 
 #[cfg(all(test, feature = "dev"))]
 mod level_tests {

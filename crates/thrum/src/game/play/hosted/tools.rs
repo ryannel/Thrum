@@ -37,6 +37,10 @@ pub(super) fn hear(
         if link.settling > 2 || link.walking && link.picture_steps > 2 {
             return None;
         }
+        // The frame of a new mark is where the last picture had the thing.
+        if link.pointing.unplaced() {
+            return None;
+        }
         link.picture
     });
     pictures.ask(request, missing.map(|loading| loading.missing()));

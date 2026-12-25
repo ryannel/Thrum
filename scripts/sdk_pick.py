@@ -101,6 +101,27 @@ class Scene:
         return answer
 
 
+    def carried(self, game, names, edit):
+        """Save an edit of the scene's rules, and find again what these pixels had, with its line and its files."""
+        rules = game / f"src/rules/{self.label}.rs"
+        before = {name: self.record[name] for name in names}
+        written = rules.read_text()
+        assert written.count(edit[0]) == 1, edit
+        rules.write_text("//! Three lines more\n//! stand above all\n//! that was there.\n" + written.replace(*edit))
+        try:
+            reply = self.mcp.tool("reload")
+            self.check(reply["world"] == "kept" and "code" in reply["reloaded"], "reload", reply)
+            self.picture()
+            for name, then in before.items():
+                was = then["answer"]["things"][0]
+                now = self.pixel(f"{name} after a reload", then["at"])["things"][0]
+                for field in ("kind", "entity", "prefab", "asset", "file", "mesh", "material", "piece"):
+                    self.check(now.get(field) == was.get(field), name, "lost its", field, now)
+                self.check(now["made"] == dict(was["made"], before_reload=True), name, "was of", was["made"], now)
+        finally:
+            rules.write_text(written)
+
+
 def position(mcp, component, transform):
     row, = mcp.tool("entities", group={"by": "component", "name": component},
                     components=[transform], limit=2)["result"]
@@ -108,7 +129,7 @@ def position(mcp, component, transform):
     return row["entity"], [at[axis] for axis in "xyz" if axis in at]
 
 
-def the_yard(mcp, output):
+def the_yard(mcp, output, game):
     yard = Scene(mcp, output, "yard")
     # Smoke rises, and a trail grows, from one picture to the next.
     for _ in range(4):
@@ -122,15 +143,24 @@ def the_yard(mcp, output):
     yard.check(head["things"][0].get("mesh") != cloak["things"][0].get("mesh"), head)
 
     # The box round somebody who walks is as they stand, for whoever points to see.
-    left, top, right, bottom = head["things"][0]["box"]
+    frame = left, top, right, bottom = head["things"][0]["box"]
     tall = seen((x, 0, z), extent)[1] - seen((x, 1.8, z), extent)[1]
     yard.check(right - left < bottom - top < tall * 1.3, tall, head)
+    # The cloak flies behind, and the box is round it too.
+    worn = 0
+    for step in range(40):
+        at = seen((x - 0.7 + step % 10 * 0.155, 0.6 + step // 10 * 0.2, z), extent)
+        front = yard.pixel(f"round {step}", at)["things"][0]
+        if front.get("entity") == walker:
+            worn += "loak" in front["mesh"]
+            yard.check(left <= at[0] <= right and top <= at[1] <= bottom, at, "is outside", head["things"][0], front)
+    yard.check(worn > 3, worn, "pixels of the cloak")
 
     # A card of leaves is only there where its picture is green, and the wall shows through the rest.
     left, top = seen((-3.45, 1.25, 0), extent)
     # Above the blades.
     right, bottom = seen((-2.55, 0.65, 0), extent)
-    found = {"leaf": 0, "wall": 0}
+    found, leaf = {"leaf": 0, "wall": 0}, None
     for step in range(48):
         at = [left + (right - left) * (step % 8) // 7, top + (bottom - top) * (step // 8) // 5]
         near = [yard.colour([at[0] + a, at[1] + b]) for a in (-2, 0, 2) for b in (-2, 0, 2)]
@@ -144,6 +174,7 @@ def the_yard(mcp, output):
             yard.check((front["kind"], front.get("file")) == expected, name, yard.colour(at), answer)
             yard.check(front["made"] in marked("shrub" if green else "wall"), name, answer)
             found[name] += 1
+            leaf = f"leaf {step}" if green else leaf
     yard.check(min(found.values()) >= 3, found)
 
     yard.expect("mill", seen((-1, 0.8, 0.4), extent), "mill", kind="model", file="assets/props/mill.glb")
@@ -164,8 +195,10 @@ def the_yard(mcp, output):
             break
     yard.check(found == {"grass", "ground"}, found)
     # Behind the blades on its near bank.
-    ponds = [yard.pixel(f"pond {row}", seen((4.6, -0.1, 1.9 - row * 0.15), extent)) for row in range(8)]
-    ponds = [answer["things"][0] for answer in ponds if answer["things"][0]["kind"] == "water"]
+    ponds = {row: yard.pixel(f"pond {row}", seen((4.6, -0.1, 1.9 - row * 0.15), extent)) for row in range(8)}
+    ponds = {row: answer["things"][0] for row, answer in ponds.items() if answer["things"][0]["kind"] == "water"}
+    pond = f"pond {next(iter(ponds), 0)}"
+    ponds = list(ponds.values())
     yard.check(ponds and ponds[0]["water"] == "lake" and ponds[0]["made"] in marked("pond"), "pond", ponds)
     glow = yard.pixel("glow", seen((2.4, 0, 0.6), extent))
     yard.check(glow["lit_by"][0]["prefab"] == "lantern", glow)
@@ -185,18 +218,52 @@ def the_yard(mcp, output):
     # What the agent marks is there for the person, and a moment of the trace answers as the game did.
     yard.check(mcp.tool("pixel", entity=walker, show=True)["result"]["identity"]["things"][0]["entity"] == walker)
     yard.label = "yard-marked"
+    # The first picture after it has the frame, in the agent's colour, and its letters are looked through.
+    orange = lambda: sum(r > 200 and 90 < g < 200 and b < 110 for r, g, b in (
+        yard.colour([column, row]) for row in range(extent[1]) for column in range(extent[0])))
     yard.picture()
+    marked_pixels = orange()
+    left, top, right, bottom = frame
+    places = [[int(left) + 6 + step * 9, int(top) - 14] for step in range(12)]
+    places += [[int(left) - 2, int(top + bottom) // 2], [int(right) + 1, int(top + bottom) // 2]]
+    painted = [yard.colour(at) for at in places]
+    under = [yard.pixel(f"mark {index}", at)["things"] for index, at in enumerate(places)]
     mcp.tool("pixel", show=True)
+    yard.label = "yard-unmarked"
+    yard.picture()
+    yard.check(marked_pixels > orange() + 200, marked_pixels, "pixels in the colour of a mark")
+    changed = sum(max(abs(a - b) for a, b in zip(was, yard.colour(at))) > 20 for was, at in zip(painted, places))
+    yard.check(changed > 8, "only", changed, "of", places, "were under the mark")
+    bare = 0
+    for index, at in enumerate(places):
+        both = [under[index], yard.pixel(f"mark {index}", at)["things"]]
+        # A page under load thins its meadow from one picture to the next, so a blade may be gone.
+        blades = any(thing["kind"] == "grass" for things in both for thing in things)
+        yard.check(blades or both[0] == both[1], at, "is another thing under a mark", *both)
+        yard.check(all(thing["kind"] != "interface" for thing in both[0]), at, "found the mark", both[0])
+        bare += not blades
+    yard.check(bare > 2, "only", bare, "of", places, "were clear of the grass")
+    yard.label = "yard"
     tick = mcp.tool("status")["tick"]
     mcp.tool("time", operation="step", ticks=30)
     then = mcp.tool("trace_input", tick=tick, x=seen((x, 1.0, z), (960, 540))[0], y=seen((x, 1.0, z), (960, 540))[1])
     (output / "trace.json").write_text(json.dumps(then, indent=1) + "\n")
     past = then["result"]["pixel"]["identity"]["things"][0]
     yard.check(past["entity"] == walker and past.get("mesh") == cloak["things"][0].get("mesh"), past)
+
+    # A save keeps the world, and what stands in it is known as before.
+    yard.picture()
+    _, at = position(mcp, "Ball", "Transform3d")
+    kept = {"cloak": seen((position(mcp, "Walker", "Transform3d")[1][0], 1.0, z), extent), "ball": seen(at, extent)}
+    kept |= {name: yard.record[name]["at"] for name in ("mill", "hole", "lantern")}
+    kept |= {"shrub": yard.record[leaf]["at"], "pond": yard.record[pond]["at"]}
+    for name, at in kept.items():
+        yard.pixel(name, at)
+    yard.carried(game, kept, ("num(2.5));", "num(2.4));"))
     return yard
 
 
-def the_board(mcp, output):
+def the_board(mcp, output, game):
     board = Scene(mcp, output, "board")
     for _ in range(5):
         board.picture(step=10)
@@ -213,6 +280,7 @@ def the_board(mcp, output):
     glow = board.pixel("lamp", laid(6, 4, extent))
     board.check(glow["things"][-1]["kind"] == "background", glow)
     board.check(glow["lit_by"][0]["made"] in marked("lamp"), glow)
+    board.carried(game, ("ship", "tile"), ("* num(3.0)", "* num(2.9)"))
     return board
 
 
@@ -309,9 +377,9 @@ def main():
             return person(games["yard"], env, output)
         took, wrong = [], []
         for scene, game in games.items():
-            def drive(mcp, ask={"yard": the_yard, "board": the_board}[scene]):
+            def drive(mcp, game=game, ask={"yard": the_yard, "board": the_board}[scene]):
                 started(mcp, arguments.target)
-                asked = ask(mcp, output)
+                asked = ask(mcp, output, game)
                 took.extend(asked.took)
                 wrong.extend(asked.wrong)
                 assert mcp.tool("log")["errors"] == []

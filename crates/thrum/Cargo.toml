@@ -187,6 +187,15 @@ test = false
 bench = false
 doc = false
 
+# And search this one, as `thrum playtest --explore` does.
+[[bin]]
+name = "sdk-fixture-explore"
+path = "test-fixtures/explore.rs"
+required-features = ["dev"]
+test = false
+bench = false
+doc = false
+
 # thrum-cli's launch contract tests host this game as `thrum serve` builds it.
 [[bin]]
 name = "sdk-fixture-serve-contract"

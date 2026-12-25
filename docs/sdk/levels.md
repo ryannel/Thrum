@@ -314,8 +314,9 @@ Rigid bodies slide and bounce on a piece as its layer says: `WALLS.friction(0.02
 here and in a tileset's `solid` ([the rules](bodies.md#ice-rubber-and-a-moving-deck)).
 
 `add_rect` and `add_segment` give a `LevelPiece`, and `remove` takes it away once. `add_tiles(map, origin)`
-places another map beside the first, and `clear` empties the level. A scene holds 256 pieces unless
-`scene.level_shapes` sets another limit.
+places another map beside the first, and `clear` empties the level. `level.redraw(piece, sheet)` draws a map that
+stands with another sheet, at dusk or in winter: its walls and what it spawned stay, where loading it again would spawn
+its coins once more. A scene holds 256 pieces unless `scene.level_shapes` sets another limit.
 
 ## Move a character through the level
 

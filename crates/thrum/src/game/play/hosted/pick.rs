@@ -97,22 +97,20 @@ fn at_row<T>(runs: &[(usize, T)], row: u32) -> Option<&T> {
 }
 
 impl Names {
-    /// Look through the marks that tools have in the window, which are the last of its interface.
-    fn leave_marks_out(&self, picked: &mut Picked) {
-        #[cfg(feature = "ui")]
-        let own: usize = self.interface.iter().map(|(rows, _)| rows).sum();
-        #[cfg(not(feature = "ui"))]
-        let own = 0;
-        let all = picked.things.len();
-        let mark = |thing: &Thing| matches!(thing, Thing::Interface(row) if *row as usize >= own);
-        picked.things.retain(|thing| !mark(&thing.thing));
-        if picked.things.len() < all {
-            let mut left = 1.0;
-            for thing in &mut picked.things {
-                thing.shows = thing.covers * left;
-                left *= 1.0 - thing.covers;
-            }
-        }
+    /// The rows of the interface that are the game's. After them come the marks that tools have in
+    /// the window, which a question looks through.
+    #[cfg(feature = "ui")]
+    fn interface_rows(&self) -> Option<u32> {
+        u32::try_from(self.interface.iter().map(|(rows, _)| rows).sum::<usize>()).ok()
+    }
+
+    #[cfg(not(feature = "ui"))]
+    #[expect(
+        clippy::unused_self,
+        reason = "a game with an interface counts its rows"
+    )]
+    fn interface_rows(&self) -> Option<u32> {
+        None
     }
 }
 
@@ -291,8 +289,9 @@ impl Source {
         let mut game = self.game.borrow_mut();
         let pointing = &mut game.dev_link.as_mut()?.pointing;
         let loading = self.assets.loading.as_ref();
-        let ask = pointing.next(loading.is_none_or(|loading| !loading.borrow_mut().waits()))?;
+        let mut ask = pointing.next(loading.is_none_or(|loading| !loading.borrow_mut().waits()))?;
         self.asked = self.names(&game);
+        ask.interface = self.asked.as_ref().and_then(Names::interface_rows);
         Some(ask)
     }
 
@@ -312,8 +311,7 @@ impl Source {
             return Some(answer);
         };
         let told = match (answer, names) {
-            (Ok(mut picked), Some(names)) => {
-                names.leave_marks_out(&mut picked);
+            (Ok(picked), Some(names)) => {
                 let answer = self.told(&game, &names, &picked);
                 let mark = self.mark_of(&game, &names, &picked, &answer);
                 Ok((answer, mark))
@@ -518,6 +516,7 @@ impl Source {
             by: By::Hover,
             at: Some(picked.ask.pixel),
             bounds: front.bounds.filter(|_| !whole),
+            placed: true,
         })
     }
 
@@ -580,6 +579,7 @@ impl Source {
             if let Some(entity) = mark.entity.filter(|_| mark.by == By::Agent) {
                 mark.things = self.things_of(&game, entity);
             }
+            mark.placed = true;
             things.extend(mark.things.iter().cloned());
         }
         if let Some(link) = &mut game.dev_link {
