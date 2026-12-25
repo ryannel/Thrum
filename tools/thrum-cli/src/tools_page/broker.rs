@@ -213,7 +213,7 @@ impl Broker {
                 | "trace_commit" | "trace_inspect" | "trace_range" | "trace_recording" | "input"
                 | "pause" | "resume" | "step" | "mark" | "rewind" | "set_resource" | "spawn"
                 | "despawn" | "network" | "set_network" | "frame_costs" | "pixel" | "saves"
-                | "screen",
+                | "screen" | "show",
             ) => false,
             // An experiment keeps the world its turn starts from. Reading it changes nothing.
             Some("take_reload_handoff")
@@ -585,5 +585,49 @@ mod tests {
             told,
             [(2, "no-answer".to_owned()), (3, "not-attached".to_owned())]
         );
+    }
+
+    #[test]
+    fn whatever_the_page_asks_is_let_through() {
+        let page = include_str!("../../support/tools.js");
+        let asked: Vec<_> = page
+            .split("send(\"")
+            .skip(1)
+            .filter_map(|rest| rest.split_once('"').map(|(request, _)| request))
+            .collect();
+        assert!(asked.contains(&"show") && asked.contains(&"watch_minds"));
+        for request in asked {
+            let mut broker = Broker::default();
+            broker.heard();
+            let poll = json!({"client":"page","requests":[{"id":1,"request":request}]});
+            for event in broker.poll(&poll, false).unwrap() {
+                assert_ne!(event["error_code"], "unknown-request", "{request}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_page_that_closes_or_goes_silent_takes_its_drawing_with_it() {
+        let watch = json!({"client":"page","requests":[{"id":1,"request":"watch_minds"}]});
+        let stops = |broker: &mut Broker| {
+            let said = broker.outgoing();
+            said.len() == 1 && said[0].contains("\"stop\"")
+        };
+        let mut broker = Broker::default();
+        broker.heard();
+        broker.poll(&watch, false).unwrap();
+        broker.outgoing();
+        broker
+            .poll(&json!({"client":"page","requests":[],"close":true}), false)
+            .unwrap();
+        assert!(stops(&mut broker));
+
+        broker.poll(&watch, false).unwrap();
+        broker.outgoing();
+        broker.expire();
+        assert!(broker.outgoing().is_empty(), "it is still there");
+        broker.clients.get_mut("page").unwrap().seen = Instant::now().checked_sub(LEASE).unwrap();
+        broker.expire();
+        assert!(stops(&mut broker));
     }
 }
