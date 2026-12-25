@@ -212,11 +212,7 @@ fn build_level(
     clippy::needless_pass_by_value,
     reason = "SDK rule parameters are passed by value"
 )]
-fn relight(
-    input: Inputs<'_, Controls>,
-    mut tiles: LevelMut2d<'_>,
-    mut run: ResMut<'_, Run>,
-) {
+fn relight(input: Inputs<'_, Controls>, mut tiles: LevelMut2d<'_>, mut run: ResMut<'_, Run>) {
     if input.of(Player::FIRST).relight.pressed {
         run.dusk = !run.dusk;
         let sheet = if run.dusk { art::DUSK } else { art::ROOFS };
