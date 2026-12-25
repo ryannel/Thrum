@@ -38884,7 +38884,6 @@ The recordings are the game's own, as `thrum check --cook` or any run last cooke
 ```rust
 use thrum::prelude::*;
 const VOICE: SoundAsset = SoundAsset::new("sounds/voice");
-#[test]
 fn the_voice_is_heard_through_the_music() -> thrum::Result {
     let mut game = game().test()?;
     game.listen()?;

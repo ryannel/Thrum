@@ -1402,9 +1402,12 @@ impl TestSetup {
 }
 
 #[doc = harness_example!("The headless game harness, stepped by a test without a window.", "let _: &mut thrum::TestGame = &mut game;", "game.step().unwrap();")]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "facts that do not depend on each other"
+#[cfg_attr(
+    feature = "sound",
+    expect(
+        clippy::struct_excessive_bools,
+        reason = "facts that do not depend on each other"
+    )
 )]
 pub struct TestGame {
     /// What a loading screen and a match's messages call the game.
