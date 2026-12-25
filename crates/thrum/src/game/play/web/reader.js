@@ -106,9 +106,11 @@ function tell(element, part, scale) {
         if (element.textContent !== words) element.textContent = words;
         return;
     }
-    set(element, "aria-label", part.words);
+    // How many of a thing a slot has belongs to its name: a reader may leave a description out.
+    const count = part.role === "button" && /^\d+$/.test(part.value ?? "");
+    set(element, "aria-label", count ? `${part.words}, ${part.value}` : part.words);
     set(element, "aria-valuetext", part.role === "button" ? undefined : part.value);
-    set(element, "aria-description", part.role === "button" ? part.value : undefined);
+    set(element, "aria-description", part.role === "button" && !count ? part.value : undefined);
     set(element, "aria-disabled", part.enabled ? undefined : true);
     set(element, "aria-pressed", part.role === "button" && part.chosen ? true : undefined);
     set(element, "aria-checked", part.role === "switch" ? part.now === 1 : undefined);
