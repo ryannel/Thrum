@@ -113,6 +113,7 @@ thrum-engine	game::play::hosted::lights_tests::lights_on_metal	ignored:feature:t
 thrum-engine	game::play::hosted::particle_effects_tests::particle_effects_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::sprite_looks_tests::sprite_looks_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-land-gpu::it	drawn_gpu::a_change_of_level_does_not_show	workspace
+thrum-land-gpu::it	drawn_gpu::a_walk_that_only_captures_saw_leaves_no_shade_behind	workspace
 thrum-land-gpu::it	drawn_gpu::ground_that_comes_late_has_no_hole	workspace
 thrum-land-gpu::it	drawn_gpu::the_ground_keeps_no_shade_from_where_it_lay_before	workspace
 thrum-render	atmosphere::gpu::tests::aerial::aerial_storage_matches_float32_transport_and_consumer_units	feature:thrum-render:creation-counters, workspace

@@ -502,8 +502,6 @@ struct State {
     global: Vec<Mat4>,
     palette: Vec<Mat4>,
     bounds: Option<ShadowBounds>,
-    /// The last submitted frame was not kept as `before`.
-    astray: bool,
     stats: InstanceStats,
 }
 
@@ -571,7 +569,6 @@ impl State {
             global: Vec::new(),
             palette: Vec::new(),
             bounds: None,
-            astray: false,
             stats: InstanceStats::default(),
         }
     }
@@ -1087,7 +1084,6 @@ impl BoundInstances for Bound {
     fn submitted(&self, history_advanced: bool) {
         let mut state = self.state.borrow_mut();
         let state = &mut *state;
-        state.astray = !history_advanced;
         *self
             .shared
             .stats

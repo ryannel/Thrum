@@ -295,14 +295,13 @@ fn a_change_of_level_does_not_show() {
     assert!(changed(&before, &stage.picture(eye, target), 12) > 1_000);
 }
 
-#[test]
-fn the_ground_keeps_no_shade_from_where_it_lay_before() {
-    let grass = soil(Pictures::Made(MadeSoil::Grass), [1.0; 3]);
-    let rock = soil(Pictures::Made(MadeSoil::Rock), [1.0; 3]);
+/// Two stages of the same ground under a Sun eleven degrees up, so that the hills shade one another
+/// and their own far sides: one to live, and one to open where the first ends up.
+fn low_sun(test: &str) -> Option<[Stage; 2]> {
+    let soils = [MadeSoil::Grass, MadeSoil::Rock].map(|made| soil(Pictures::Made(made), [1.0; 3]));
     let open = || {
-        let stage = Stage::new("ground shade", [640, 360], [grass.clone(), rock.clone()])?;
+        let stage = Stage::new(test, [640, 360], soils.clone())?;
         stage.feed.wait(true);
-        // Eleven degrees up, so the hills shade one another and their own far sides.
         let low = PhotometricEnvironment {
             toward_sun: [0.8, 0.2, 0.55],
             sun_lux: 60_000.0,
@@ -313,11 +312,18 @@ fn the_ground_keeps_no_shade_from_where_it_lay_before() {
         stage.camera.lock().expect("camera").1 = FrameLighting::Photometric(low);
         Some(stage)
     };
-    let (Some(mut lived), Some(mut fresh)) = (open(), open()) else {
+    Some([open()?, open()?])
+}
+
+/// The camera stays, so its maps stay too while the ends of the ground's rings go by under them.
+const STAYS: ([f32; 3], [f32; 3]) = ([0.0, 70.0, 0.0], [0.0, 10.0, -140.0]);
+
+#[test]
+fn the_ground_keeps_no_shade_from_where_it_lay_before() {
+    let Some([mut lived, mut fresh]) = low_sun("ground shade") else {
         return;
     };
-    // The camera stays, so its maps stay too while the ends of the rings go by under them.
-    let (eye, target) = ([0.0, 70.0, 0.0], [0.0, 10.0, -140.0]);
+    let (eye, target) = STAYS;
     lived.look(eye, target);
     for step in 0_u8..40 {
         lived.feed.stand(Some([0.0, 30.0 - 2.0 * f32::from(step)]));
@@ -326,4 +332,27 @@ fn the_ground_keeps_no_shade_from_where_it_lay_before() {
     fresh.feed.stand(Some([0.0, -48.0]));
     let old = changed(&lived.picture(eye, target), &fresh.picture(eye, target), 12);
     assert!(old <= 40, "{old} pixels of 230,400 after a walk");
+}
+
+/// A capture draws into the Sun's maps too, and the ground then takes itself for drawn. Each of
+/// these steps is too short for a far map to be drawn again, but together they are a long walk.
+#[test]
+fn a_walk_that_only_captures_saw_leaves_no_shade_behind() {
+    const STEPS: u8 = 100;
+    let Some([mut lived, mut fresh]) = low_sun("captured ground shade") else {
+        return;
+    };
+    let (eye, target) = STAYS;
+    lived.look(eye, target);
+    for _ in 0..4 {
+        lived.feed.stand(Some([0.0, 30.0]));
+        lived.frame();
+    }
+    for step in 1..=STEPS {
+        lived.feed.stand(Some([0.0, 30.0 - 0.5 * f32::from(step)]));
+        lived.host.render_once().expect("capture");
+    }
+    fresh.feed.stand(Some([0.0, 30.0 - 0.5 * f32::from(STEPS)]));
+    let old = changed(&lived.picture(eye, target), &fresh.picture(eye, target), 12);
+    assert!(old <= 20, "{old} pixels of 230,400 after a walk");
 }

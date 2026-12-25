@@ -170,6 +170,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         if let Some(contribution) = self.contribution.as_mut() {
             contribution.submitted(false);
         }
+        // The contribution may take its casters for the last ones drawn now, and the maps' own
+        // account is only for frames. So nobody knows any more what a kept map lacks.
+        self.prepared.forget_sun_maps();
         Ok((pixels, submitted))
     }
 }
