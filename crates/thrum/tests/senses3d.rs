@@ -14,7 +14,7 @@ struct Guard;
 /// Somebody whom a guard looks for, who goes this fast.
 #[derive(Component, Default)]
 struct Thief(Vec3);
-/// What a guard asks first, and how he looks into noises.
+/// What a guard does that the page's does not: stand where he is, and cry out at every tick what he knows.
 #[derive(Component, Default)]
 struct Orders {
     stands: bool,
@@ -27,10 +27,11 @@ fn guard(
     mut noises: ResMut<'_, Noises3d>,
 ) {
     for (at, walker, senses, orders) in &mut guards {
+        let knows = senses.sees().or(senses.lost()).or(senses.heard());
         if orders.cries
-            && let Some(thief) = senses.sees()
+            && let Some(what) = knows
         {
-            noises.tell(at.position, 30, thief);
+            noises.tell(at.position, 30, what);
         }
         if orders.stands {
         } else if let Some(thief) = senses.sees() {
@@ -114,6 +115,13 @@ fn stands() -> Orders {
     Orders {
         stands: true,
         ..Orders::default()
+    }
+}
+
+fn cries() -> Orders {
+    Orders {
+        stands: true,
+        cries: true,
     }
 }
 
@@ -309,11 +317,7 @@ fn a_round_goes_from_mark_to_mark_and_on_where_it_left_off() -> Result {
 #[test]
 fn a_cry_says_where_somebody_is() -> Result {
     let mut game = started(yard);
-    let cries = Orders {
-        stands: true,
-        cries: true,
-    };
-    let caller = post(&mut game, vec3(-6, 0, -6), vec3(4, 0, -6), cries);
+    let caller = post(&mut game, vec3(-6, 0, -6), vec3(4, 0, -6), cries());
     let friend = post(&mut game, vec3(-6, 0, 6), vec3(-20, 0, 6), stands());
     let hound = Senses3d::of(CRATES);
     let hound = posted(&mut game, vec3(-8, 0, 6), Vec3::ZERO, stands(), &hound);
@@ -325,6 +329,110 @@ fn a_cry_says_where_somebody_is() -> Result {
     let heard = senses(&game, hound).heard().expect("a cry");
     assert_eq!((heard.who, heard.place), (None, at(&game, caller)));
     assert_eq!(senses(&game, caller).heard(), None);
+    Ok(())
+}
+
+/// Two who cry out all they know, also what they were told, know the same of a thief whom one of them saw.
+/// They forget him as soon as each would alone, and go back to their rounds.
+#[test]
+fn a_cry_that_goes_round_grows_old() -> Result {
+    let mut game = started(yard);
+    let goes = || Orders {
+        stands: false,
+        ..cries()
+    };
+    let one = post(&mut game, vec3(-6, 0, -6), vec3(-6, 0, 6), goes());
+    let other = post(&mut game, vec3(-10, 0, 0), vec3(-20, 0, 0), goes());
+    let thief = thief(&mut game, vec3(-1, 0, 0), vec3(0.4, 0, 0));
+    game.step_ticks(20)?;
+    assert!(senses(&game, one).sees().is_some());
+    // Behind the wall, and once nobody follows him any more, far away.
+    game.set(thief, Transform3d::at(1, 0, 0))?;
+    game.step_ticks(40)?;
+    game.set(thief, Transform3d::at(200, 0, 200))?;
+    let lost = |game: &TestGame| {
+        [one, other].map(|who| {
+            senses(game, who)
+                .lost()
+                .map(|lost| (lost.place, lost.since))
+        })
+    };
+    let [saw, heard] = lost(&game);
+    assert_eq!(saw, heard);
+    assert!(saw.is_some_and(|(place, _)| place.x > 1.1), "{saw:?}");
+    game.step_until(seconds(12), |game| Ok(lost(game) == [None; 2]))?;
+    for _ in 0..600 {
+        game.step()?;
+        assert_eq!(lost(&game), [None; 2]);
+    }
+    for who in [one, other] {
+        assert!(at(&game, who).x < -5, "{:?}", at(&game, who));
+    }
+    Ok(())
+}
+
+/// A noise that is passed on is forgotten as soon as it would be, and does not take the place of a later one.
+#[test]
+fn a_noise_that_is_passed_on_grows_old() -> Result {
+    let mut game = started(open);
+    let far = post(&mut game, vec3(-8, 0, 0), vec3(-20, 0, 0), cries());
+    let near = post(&mut game, vec3(8, 0, 0), vec3(20, 0, 0), cries());
+    game.step()?;
+    let (bell, step) = (vec3(0, 0, 6), vec3(10, 0, 0));
+    let heard =
+        |game: &TestGame| [far, near].map(|who| senses(game, who).heard().map(|noise| noise.place));
+    game.run(move |mut noises: ResMut<'_, Noises3d>| noises.make(bell, 30))?;
+    game.step_ticks(60)?;
+    assert_eq!(heard(&game), [Some(bell); 2]);
+    game.run(move |mut noises: ResMut<'_, Noises3d>| noises.make(step, 5))?;
+    game.step_ticks(2)?;
+    assert_eq!(heard(&game), [Some(step); 2]);
+    game.step_ticks(170)?;
+    assert_eq!(heard(&game), [Some(step); 2]);
+    for _ in 0..60 {
+        game.step()?;
+        assert!(!heard(&game).contains(&Some(bell)));
+    }
+    assert_eq!(heard(&game), [None; 2]);
+    Ok(())
+}
+
+/// Whoever hears of something late forgets it with the others, and one who has forgotten it is not told again.
+#[test]
+fn old_news_is_not_remembered_anew() -> Result {
+    for seen in [true, false] {
+        let mut game = started(open);
+        let caller = post(&mut game, vec3(-8, 0, 0), Vec3::ZERO, cries());
+        let brief = Senses3d::of(PEOPLE).remembers(seconds(1));
+        let away = vec3(-20, 0, 4);
+        let brief = posted(&mut game, vec3(-8, 0, 4), away, stands(), &brief);
+        let late = post(&mut game, vec3(100, 0, 0), vec3(200, 0, 0), stands());
+        if seen {
+            let thief = thief(&mut game, Vec3::ZERO, Vec3::ZERO);
+            game.step_ticks(5)?;
+            game.set(thief, Transform3d::at(200, 0, 200))?;
+        } else {
+            game.step()?;
+            game.run(|mut noises: ResMut<'_, Noises3d>| noises.make(Vec3::ZERO, 20))?;
+        }
+        let since = |game: &TestGame, who: Entity| {
+            let senses = senses(game, who);
+            let knows = senses.lost().or(senses.heard());
+            knows.map(|knows| knows.since)
+        };
+        game.step_ticks(30)?;
+        assert!(since(&game, brief).is_some());
+        game.step_ticks(90)?;
+        assert_eq!([brief, late].map(|who| since(&game, who)), [None; 2]);
+        let here = Transform3d::at(-8, 0, -4).facing(-Vec3::X);
+        game.set(late, here)?;
+        game.step_ticks(2)?;
+        assert!(since(&game, late).is_some_and(|since| since > seconds(1.9)));
+        assert_eq!(since(&game, late), since(&game, caller));
+        game.step_ticks(65)?;
+        let all = [caller, brief, late];
+        assert_eq!(all.map(|who| since(&game, who)), [None; 3]);
+    }
     Ok(())
 }
 

@@ -349,7 +349,8 @@ impl Noises3d {
     }
 
     /// Cry out what somebody noticed. Whoever hears it and watches for such people has then lost that one
-    /// where the caller last knew him to be, unless he knows better. To others it is a noise.
+    /// where and when the caller did, or just now if the caller sees him, unless he knows better. To others it
+    /// is a noise. News that is passed on grows old, so those who tell what they were told forget it in time.
     /// ```
     /// use thrum::prelude::*;
     /// fn alarm(guards: Query<(&Transform3d, &Senses3d)>, tick: Tick, mut noises: ResMut<Noises3d>) {
