@@ -83,12 +83,8 @@ fn a_dark_window_sleeps_and_the_first_sunlit_submission_refreshes_it() {
         if rungs == 0 {
             assert!(names.is_empty(), "{names:?}");
         } else {
-            for stage in [
-                "caustic rays",
-                "sum caustic",
-                "blur water caustics",
-                "caustic mip",
-            ] {
+            // The blurs and the smaller levels follow the sum inside its pass, under its name.
+            for stage in ["caustic rays", "sum caustic"] {
                 assert!(
                     names.iter().any(|name| name.contains(stage)),
                     "{stage} in {names:?}"
