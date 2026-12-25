@@ -1,4 +1,5 @@
-fn aerial_sample(distance_metres: f32, uv: vec2<f32>) -> AerialSample {
+// The air to a place no further than the volume's end.
+fn aerial_within(distance_metres: f32, uv: vec2<f32>) -> AerialSample {
     let distance = min(32000.0, distance_metres);
     let coordinate = sqrt(distance / 32000.0) * f32(AERIAL_INTERVALS);
     let low = min(AERIAL_INTERVALS - 1u, u32(floor(coordinate)));
@@ -14,8 +15,11 @@ fn aerial_sample(distance_metres: f32, uv: vec2<f32>) -> AerialSample {
         textureSampleLevel(aerial_transmittance, aerial_sampler, uv, i32(low), 0.0),
         textureSampleLevel(aerial_transmittance, aerial_sampler, uv, i32(high), 0.0),
         blend);
-    let sample = AerialSample(scatter, transmission.rgb, transmission.a / NIGHT_LUT_GAIN);
-    return aerial_beyond(sample, distance_metres, uv);
+    return AerialSample(scatter, transmission.rgb, transmission.a / NIGHT_LUT_GAIN);
+}
+
+fn aerial_sample(distance_metres: f32, uv: vec2<f32>) -> AerialSample {
+    return aerial_beyond(aerial_within(distance_metres, uv), distance_metres, uv);
 }
 
 fn aerial_beyond(edge: AerialSample, distance: f32, uv: vec2<f32>) -> AerialSample {

@@ -52,7 +52,7 @@ fn aerial_colour(colour: vec3<f32>, world_position: vec3<f32>, screen_position: 
     let raw_distance = length(offset);
     let distance = min(32000.0, raw_distance);
     let uv = aerial_uv(screen_position);
-    let edge = aerial_sample(distance, uv);
+    let edge = aerial_within(distance, uv);
     // Shadows reach no further than the volume.
     let end = aerial_beyond(edge, raw_distance, uv);
     let more = end.scatter.rgb - edge.scatter.rgb;

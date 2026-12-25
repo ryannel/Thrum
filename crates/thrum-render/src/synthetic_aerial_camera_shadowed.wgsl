@@ -12,7 +12,7 @@ fn aerial_colour(colour: vec3<f32>, world_position: vec3<f32>, screen_position: 
     let distance = min(32000.0, whole);
     let direction = offset / max(whole, 1e-6);
     let uv = aerial_uv(screen_position);
-    let end = aerial_sample(distance, uv);
+    let end = aerial_within(distance, uv);
     // Shadows reach no further than the volume.
     let beyond = aerial_beyond(end, whole, uv);
     let more = beyond.scatter.rgb - end.scatter.rgb;
@@ -29,7 +29,7 @@ fn aerial_colour(colour: vec3<f32>, world_position: vec3<f32>, screen_position: 
     for (var i = 1u; i <= AIR_INTERVALS; i++) {
         let fraction = f32(i) / f32(AIR_INTERVALS);
         let interval_end = distance * fraction * fraction;
-        let current = select(aerial_sample(interval_end, uv).scatter, end.scatter, i == AIR_INTERVALS);
+        let current = select(aerial_within(interval_end, uv).scatter, end.scatter, i == AIR_INTERVALS);
         // Unclamped, so fully lit intervals telescope to the unshadowed result.
         let delta = current - previous;
         let luminance = dot(delta.rgb, REC709_LUMA);
