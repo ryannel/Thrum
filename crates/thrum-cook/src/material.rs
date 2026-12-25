@@ -181,7 +181,7 @@ impl Image {
     /// The encoded bytes, for the model at `path`.
     fn read(&self, root: &Path, path: &Path) -> Result<Vec<u8>, CookError> {
         let (bytes, hash) = match &self.encoded {
-            Encoded::File(file) => return Ok(std::fs::read(root.join(file))?),
+            Encoded::File(file) => return Ok(crate::fs::read(root.join(file))?),
             Encoded::Buffer(file, range) => return read_range(&root.join(file), *range),
             Encoded::Embedded(hash, range) => (read_range(path, *range)?, hash),
             Encoded::Inline(hash) => {
@@ -204,10 +204,13 @@ impl Image {
 
 /// `length` bytes of `file` from `offset`.
 fn read_range(file: &Path, [offset, length]: [u64; 2]) -> Result<Vec<u8>, CookError> {
-    let mut source = std::fs::File::open(file)?;
+    let mut source = crate::fs::open(file)?;
     source.seek(SeekFrom::Start(offset))?;
     let mut bytes = Vec::new();
-    source.take(length).read_to_end(&mut bytes)?;
+    source
+        .take(length)
+        .read_to_end(&mut bytes)
+        .map_err(|error| crate::fs::named(&error, format_args!("read {}", file.display())))?;
     if bytes.len() as u64 == length {
         Ok(bytes)
     } else {

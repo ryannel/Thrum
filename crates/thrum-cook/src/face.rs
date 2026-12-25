@@ -84,7 +84,7 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Cooked, CookError> {
     };
     let mut document = crate::document::open(path)?;
     let blob = document.blob.take();
-    let buffers = gltf::import_buffers(&document, path.parent(), blob).map_err(import)?;
+    let buffers = crate::document::buffers(&document, blob, path).map_err(import)?;
     let nodes = scene_nodes(&document)?;
 
     let mut meshes = nodes.iter().filter(|(node, _)| node.mesh().is_some());

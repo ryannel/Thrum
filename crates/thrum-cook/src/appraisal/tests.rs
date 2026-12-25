@@ -15,9 +15,9 @@ fn told(
     make(&mut writer);
     writer.write_gltf(root.path(), "it").expect("write");
     let path = root.join("it.gltf");
-    let mut file = serde_json::from_slice(&std::fs::read(&path).expect("read")).expect("JSON");
+    let mut file = serde_json::from_slice(&crate::fs::read(&path).expect("read")).expect("JSON");
     edit(&mut file);
-    std::fs::write(&path, file.to_string()).expect("write");
+    crate::fs::write(&path, file.to_string()).expect("write");
     appraise(root.path(), &path).expect("a model")
 }
 
@@ -431,13 +431,13 @@ fn painted(root: &Path, folder: &str, uri: &str) -> PathBuf {
     let paint = writer.material(&paint).expect("material");
     writer.part(Part::cuboid([0.0, 0.5, 0.0], [0.5; 3]), Some(paint));
     let folder = root.join(folder);
-    std::fs::create_dir_all(&folder).expect("a folder");
+    crate::fs::create_dir_all(&folder).expect("a folder");
     writer.write_gltf(&folder, "crate").expect("write");
     let path = folder.join("crate.gltf");
     let mut file: Value =
-        serde_json::from_slice(&std::fs::read(&path).expect("read")).expect("JSON");
+        serde_json::from_slice(&crate::fs::read(&path).expect("read")).expect("JSON");
     file["images"] = serde_json::json!([{ "uri": uri }]);
-    std::fs::write(&path, file.to_string()).expect("write");
+    crate::fs::write(&path, file.to_string()).expect("write");
     path
 }
 
@@ -450,7 +450,7 @@ fn a_model_is_read_with_the_files_that_a_game_finds_for_it() {
         })
     };
     let png = |path: PathBuf| {
-        std::fs::create_dir_all(path.parent().expect("a folder")).expect("a folder");
+        crate::fs::create_dir_all(path.parent().expect("a folder")).expect("a folder");
         let red = image::RgbImage::from_pixel(4, 4, image::Rgb([200, 80, 40]));
         red.save(path).expect("a picture");
     };
@@ -471,7 +471,7 @@ fn a_model_is_read_with_the_files_that_a_game_finds_for_it() {
     // A game reads its `assets` and nothing beside them.
     let game = Scratch::new("appraisal-game");
     let root = std::path::absolute(game.path()).expect("a path");
-    std::fs::write(root.join("Cargo.toml"), "").expect("write");
+    crate::fs::write(root.join("Cargo.toml"), "").expect("write");
     png(root.join("source/wood.png"));
     let asked = painted(&root, "assets/props", "../../source/wood.png");
     let own = read(&asked).expect("a model");

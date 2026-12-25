@@ -117,7 +117,7 @@ pub(crate) fn borrow(
 ) -> Result<(), CookError> {
     let of = file::path(path);
     let place = root.join(&of);
-    let text = match std::fs::read_to_string(&place) {
+    let text = match crate::fs::read_to_string(&place) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
         Err(error) => return Err(error.into()),

@@ -197,7 +197,7 @@ pub(crate) fn open(path: &Path) -> Result<(gltf::Gltf, Vec<gltf::buffer::Data>),
     };
     let document = crate::document::open(path)?;
     let buffers =
-        gltf::import_buffers(&document, path.parent(), document.blob.clone()).map_err(import)?;
+        crate::document::buffers(&document, document.blob.clone(), path).map_err(import)?;
     Ok((document, buffers))
 }
 
@@ -264,7 +264,7 @@ pub(crate) fn inspect(
     }
 
     let buffers =
-        gltf::import_buffers(&document, path.parent(), document.blob.clone()).map_err(|error| {
+        crate::document::buffers(&document, document.blob.clone(), path).map_err(|error| {
             InspectError::InvalidSource {
                 path: path.to_path_buf(),
                 reason: error.to_string(),
@@ -275,7 +275,7 @@ pub(crate) fn inspect(
         path: path.to_path_buf(),
         reason,
     };
-    let bytes = std::fs::read(path).map_err(|error| invalid(error.to_string()))?;
+    let bytes = crate::fs::read(path).map_err(|error| invalid(error.to_string()))?;
     // A game reads what lies in its `assets`. Outside one, whatever the model names is read.
     let game = game_assets(path);
     let within = game.unwrap_or(Path::new(""));

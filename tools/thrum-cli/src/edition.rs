@@ -287,8 +287,7 @@ impl Copy {
                 .arg("-C")
                 .arg(now)
                 .args(arguments)
-                .run_and_read()
-                .map_err(|why| format!("cannot run git: {why}"))?;
+                .run_and_read()?;
             if !output.status.success() {
                 let why = String::from_utf8_lossy(&output.stderr);
                 return Err(format!("git has no `{revision}` of this game: {}", why.trim()).into());
@@ -434,9 +433,7 @@ fn sweep(root: &Path) -> Result<()> {
 }
 
 fn finish(command: &mut Command, name: &str) -> Result<()> {
-    let output = command
-        .run_and_read()
-        .map_err(|why| format!("cannot run {name}: {why}"))?;
+    let output = command.run_and_read()?;
     if output.status.success() {
         return Ok(());
     }

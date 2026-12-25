@@ -9,8 +9,17 @@
 //! new manifest is published by atomically replacing `HEAD`. [`watch`] drives cycles from
 //! filesystem events, and [`DevServer`] serves the store to browsers and remote devices.
 
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_methods,
+        reason = "a failed test names its own line"
+    )
+)]
+
 mod error;
 pub use error::{OriginError, TextureEncodeError, TripwireError};
+#[expect(clippy::disallowed_methods, reason = "`InspectError` has the path")]
 mod animation;
 mod appraisal;
 mod audio;
@@ -23,6 +32,9 @@ mod document;
 mod face;
 mod figure;
 mod font;
+#[doc(hidden)]
+pub mod fs;
+#[expect(clippy::disallowed_methods, reason = "`InspectError` has the path")]
 pub mod inspect;
 pub mod lightmap;
 mod locomotion;
@@ -32,6 +44,7 @@ mod mesh;
 pub mod metallib;
 mod nav;
 mod ragdoll;
+#[expect(clippy::disallowed_methods, reason = "`ReleaseError` has the path")]
 mod release;
 mod rig;
 mod server;
@@ -155,7 +168,10 @@ impl fmt::Display for CookError {
                 file.display()
             ),
             Self::MeshImport { path, source } => {
-                if let Some(path) = path {
+                // An error of a file names the file itself.
+                if let Some(path) = path
+                    && !matches!(source, gltf::Error::Io(_))
+                {
                     write!(f, "source import failed: {}: {source}", path.display())
                 } else {
                     write!(f, "source import failed: {source}")

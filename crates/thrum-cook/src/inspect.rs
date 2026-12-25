@@ -514,7 +514,7 @@ pub(crate) fn from_the_top(path: &Path) -> std::io::Result<PathBuf> {
     let whole = std::path::absolute(path)?;
     let steps_up = whole.components().any(|part| part == Component::ParentDir);
     if steps_up {
-        whole.canonicalize()
+        crate::fs::canonicalize(whole)
     } else {
         Ok(whole)
     }

@@ -5,6 +5,8 @@
 //! not budgets. `cargo bench -p thrum-cook --bench edit_to_visible`; set `THRUM_TRIPWIRES_REPORT` to also
 //! write the report to a file.
 
+#![expect(clippy::disallowed_methods, reason = "a failed run names its own line")]
+
 use std::fmt::Write as _;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};

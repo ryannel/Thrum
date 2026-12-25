@@ -321,7 +321,7 @@ fn handle(
         return send_head(&mut stream, store);
     }
     if let Some(hash) = target.strip_prefix("/cas/").and_then(ContentHash::from_hex) {
-        return match std::fs::read(store.product_path(&hash)) {
+        return match crate::fs::read(store.product_path(&hash)) {
             Ok(bytes) => stream.send("200 OK", "application/octet-stream", &bytes, true),
             Err(_) => stream.send("404 Not Found", "text/plain", &[], false),
         };
