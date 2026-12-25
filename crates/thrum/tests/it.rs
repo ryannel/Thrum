@@ -102,14 +102,16 @@ mod refused_glyph;
 mod tiled_geometry;
 mod water3d;
 
-fn fixture(binary: &str, args: &[&str]) -> Output {
-    let output = Command::new(binary)
+/// Plays a game of `test-fixtures/`, which declares prefabs and so has a program apart from the tests.
+fn fixture(game: &str, args: &[&str]) -> Output {
+    let output = Command::new(env!("CARGO_BIN_EXE_sdk-fixtures"))
+        .arg(game)
         .args(args)
         .output()
         .expect("run the Cargo-built game fixture");
     assert!(
         output.status.success(),
-        "{binary} {args:?} exited with {}\n{}\n{}",
+        "{game} {args:?} exited with {}\n{}\n{}",
         output.status,
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)

@@ -15,6 +15,12 @@ debug = "line-tables-only"
 # Optimising across each crate's parts costs a quarter more to compile, and no test ran faster for it.
 lto = "off"
 
+# What macros and build scripts are compiled with anyway. Said here, it keeps them apart from what goes into a program.
+# Otherwise a library that both use, such as `unicode-ident`, takes the program's `lto`, and then every macro is compiled
+# for the lint and again for the tests: 97 processor-seconds in a new build folder (25 December 2026).
+[profile.dev.build-override]
+codegen-units = 16
+
 # `cargo test` uses this one. Nothing may be set here, or its crates are compiled apart from those of `cargo build`.
 [profile.test]
 
@@ -58,6 +64,7 @@ overflow-checks = true
 # game is being made it is optimised, so that only the game's own code runs slowly, and it still checks itself.
 # At level 2 a crate does not hand on the generic code it compiled. Then a new game compiles 8,000 functions at each
 # save where it compiles 3,400 with "s", which costs a saved rule 0.2 s (M3 Max, 24 December 2026).
+# It takes nothing from `dev`, whose levels are chosen for the engine's own tests.
 [profile.game-dev]
 inherits = "release"
 opt-level = "s"
