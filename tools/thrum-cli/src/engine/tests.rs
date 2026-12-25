@@ -297,6 +297,11 @@ impl Released {
     }
 
     fn arrive(&self, compiler: &str) -> Result<Set, String> {
+        self.arrive_or(false, compiler)
+    }
+
+    /// `here` is what `THRUM_BUILD=source` asks for.
+    fn arrive_or(&self, here: bool, compiler: &str) -> Result<Set, String> {
         let fit = Fit {
             target: "computer".to_owned(),
             stage: Stage::Making,
@@ -307,7 +312,7 @@ impl Released {
             wrapper: None,
             home: self.folder.0.join("home"),
             shows: false,
-            here: false,
+            here,
         };
         let checkout = Checkout::around(&self.folder.0.join("crate"), &fit.home)?;
         parts::arrive(&checkout, &fit).map_err(|why| why.to_string())?;
@@ -352,6 +357,8 @@ fn a_released_engine_arrives_whole_or_not_at_all() {
     // The next build needs no download.
     fs::remove_file(release.folder.0.join("engine.tar.zst")).unwrap();
     assert_eq!(release.arrive("a").unwrap(), set);
+    // Nor is it compiled for somebody who needs another one compiled.
+    assert_eq!(release.arrive_or(true, "a").unwrap(), set);
     // The same number from another maker is another compiler.
     let why = release.arrive("b").unwrap_err();
     assert!(why.contains("0.2.0 needs Rust 1.0.0"), "{why}");
