@@ -1,12 +1,12 @@
 //! Deterministic 48 kHz stereo audio mixing with no device required.
 mod buses;
+mod echo;
+pub use echo::Echo;
 mod handle;
 mod lease;
 mod mix;
 pub mod output;
 mod record;
-mod rooms;
-pub use rooms::{RoomConfig, RoomPath, RoomScene};
 mod samples;
 mod spatial;
 mod tracks;

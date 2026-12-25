@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use super::{Ear, EntityVoice, Said, Unheard};
+use super::{Ear, EntityVoice, Said, Unheard, acoustics::Echo};
 use crate::{Entity, data::schema_id};
 
 /// The most loops that sound together in a scene without depth, and in a 3D one, where a level
@@ -164,6 +164,8 @@ pub(crate) trait Backend: Shared {
     fn end_emitter(&mut self, emitter: usize);
     fn loop_limit(&mut self, limit: usize);
     fn listener(&mut self, ear: Ear);
+    /// What the place gives back of the placed sounds in it.
+    fn echo(&mut self, echo: Option<Echo>);
     fn music(&mut self, track: Option<usize>, gains: &[f32], fade: f32) -> Result<(), String>;
     fn volumes(&mut self, volumes: [f32; 3]);
     fn update(&mut self);
@@ -208,6 +210,7 @@ pub(crate) struct Output {
     emitters: BTreeMap<Entity, (Option<usize>, EntityVoice)>,
     said_music: Option<(u128, Vec<f32>)>,
     ear: Option<Ear>,
+    echo: Option<Echo>,
     volumes: Option<[f32; 3]>,
     waiting: Vec<Product>,
     /// Tracks saved with other layers than the running game was built with, for the rebuilt one.
@@ -352,6 +355,7 @@ impl Output {
             emitters: BTreeMap::new(),
             said_music: None,
             ear: None,
+            echo: None,
             volumes: None,
             waiting: Vec::new(),
             refused: HashMap::new(),
@@ -506,6 +510,10 @@ impl Output {
         if said.ear.is_finite() && self.ear.is_none_or(|before| !before.same_bits(said.ear)) {
             self.backend.listener(said.ear);
             self.ear = Some(said.ear);
+        }
+        if self.echo != said.echo {
+            self.echo = said.echo;
+            self.backend.echo(said.echo);
         }
         self.volumes = Some(said.volumes);
         for (event, play) in said.plays {
@@ -868,6 +876,7 @@ mod mixer {
     pub(super) fn config() -> Config {
         Config {
             emitters: LOOPS[1],
+            echo: true,
             ..Config::default()
         }
     }
@@ -1007,6 +1016,17 @@ mod mixer {
                 near: ear.near,
                 air: ear.air,
             });
+        }
+
+        fn echo(&mut self, echo: Option<super::Echo>) {
+            self.handle.set_echo(echo.map(|echo| thrum_audio::Echo {
+                size: echo.size,
+                answers: echo.answers,
+                wash: echo.wash,
+                tail: echo.tail,
+                treble: echo.treble,
+                ragged: echo.ragged,
+            }));
         }
 
         fn music(&mut self, track: Option<usize>, gains: &[f32], fade: f32) -> Result<(), String> {

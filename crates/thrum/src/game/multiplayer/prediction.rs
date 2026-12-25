@@ -172,7 +172,12 @@ impl PredictedController<MatchWorld> for Controller {
     ) -> Snapshot {
         snapshot.tick += 1;
         snapshot.state.cuts.clear();
-        if !snapshot.state.paused() {
+        if !snapshot.state.paused()
+            && let Some(pause) = &mut snapshot.state.pause
+        {
+            pause.begin_tick();
+        }
+        if !snapshot.state.rules_wait() {
             if let Some(pause) = &mut snapshot.state.pause {
                 pause.game_tick += 1;
             }

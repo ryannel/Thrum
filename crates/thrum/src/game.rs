@@ -595,6 +595,7 @@ impl Game {
                 sky: scene.sky.unwrap_or_default(),
                 ground: scene.ground.clone(),
                 acoustics: scene.acoustics.clone().unwrap_or_default(),
+                lens: scene.lens,
                 music: scene.music,
                 background: scene.background.unwrap_or(crate::Color::NIGHT),
                 context: scene.context.unwrap_or_default(),

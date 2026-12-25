@@ -159,6 +159,25 @@ impl super::TestScreen<'_> {
     pub fn camera3d(&self) -> crate::Camera3d {
         self.0.screen.value().unwrap_or_default()
     }
+
+    /// Read the lens the last picture was seen through, with the flashes in it.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Alley")
+    ///     .scene(|scene: &mut Scene| {
+    ///         scene.camera(Camera3d::looking_at([0.0, 2.0, 6.0], [0.0, 0.0, 0.0]));
+    ///         scene.lens(Lens::clean().exposure(1.0));
+    ///         scene.each_frame(|mut lens: Screen<Lens>| lens.flash(2.0, seconds(0.0)));
+    ///     })
+    ///     .test()
+    ///     .unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// assert_eq!(game.screen().lens().stops(), 3.0);
+    /// ```
+    pub fn lens(&self) -> crate::Lens {
+        self.0.screen.value().unwrap_or_default()
+    }
 }
 
 #[cfg(test)]

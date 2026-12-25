@@ -90,6 +90,7 @@ pub struct SyntheticView {
     camera_effects: crate::capabilities::CameraEffects,
     picture_seconds: f32,
     hand: f32,
+    lens: super::LensPicture,
     #[cfg(feature = "creation-counters")]
     sun_shadow_readback: SunShadowReadback,
 }
@@ -130,6 +131,7 @@ impl Default for SyntheticView {
             camera_effects: crate::capabilities::CameraEffects::default(),
             picture_seconds: PICTURE_SECONDS,
             hand: 0.0,
+            lens: super::LensPicture::default(),
             #[cfg(feature = "creation-counters")]
             sun_shadow_readback: SunShadowReadback::Disabled,
         }
@@ -155,6 +157,23 @@ impl SyntheticView {
     pub const fn camera_effects(&self) -> crate::capabilities::CameraEffects {
         self.camera_effects
     }
+
+    /// Look at the picture through a lens. A scene prepared without its text stays clean.
+    ///
+    /// # Errors
+    /// Refuses a part that is not from 0 to 1.
+    pub fn with_lens(mut self, lens: super::LensPicture) -> Result<Self, RenderError> {
+        if !lens.valid() {
+            return Err(RenderError::InvalidView);
+        }
+        self.lens = lens;
+        Ok(self)
+    }
+
+    pub(super) const fn lens(&self) -> super::LensPicture {
+        self.lens
+    }
+
     pub(crate) fn is_perspective(&self) -> bool {
         matches!(self.projection, Projection::Perspective { .. })
     }
@@ -298,6 +317,7 @@ impl SyntheticView {
             camera_effects: crate::capabilities::CameraEffects::default(),
             picture_seconds: PICTURE_SECONDS,
             hand: 0.0,
+            lens: super::LensPicture::default(),
             #[cfg(feature = "creation-counters")]
             sun_shadow_readback: SunShadowReadback::Disabled,
         })

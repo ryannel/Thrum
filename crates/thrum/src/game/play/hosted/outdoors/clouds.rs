@@ -173,7 +173,7 @@ impl Clouds {
         let Some(weather) = state.resources.get::<Weather>() else {
             return Ok(());
         };
-        let shown = weather.shown(state.paused());
+        let shown = weather.shown(state.rules_wait());
         let state = State::at(
             tick,
             Parameters {

@@ -313,8 +313,8 @@ One tick, in the order it happens:
 - **An interruption does not replay the past.** Each stretch of output is an epoch. A one-shot that had not started when
   its epoch ended is reported as `Interrupted` and is not played late. Emitters and music resume from the current state.
   Every play reports a `Fate`, so a silent sound has a reason.
-- **Unknown geometry is not a clear path.** A room query that has incomplete coverage says so, and the mix falls back to
-  distance alone ([sound](../SOUND.md)).
+- **A place's echo is said, not measured.** The game describes it, no scene geometry enters the mix, and a mix without
+  one gives the same bits as before ([sound](../SOUND.md)).
 
 ## C12 Budgets, evidence and acceptance — T2 with all owners
 

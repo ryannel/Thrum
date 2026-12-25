@@ -11,6 +11,7 @@ use crate::diagnostics::{ReferenceRun, TurningRun};
 struct Module {
     reference: Option<ReferenceRun>,
     turning: Option<TurningRun>,
+    echoing: Option<TurningRun>,
     output: [f32; 8192],
     products: [u8; 16_384],
     lengths: [usize; 4],
@@ -18,7 +19,7 @@ struct Module {
 
 thread_local! {
     static MODULE: RefCell<Module> = const { RefCell::new(Module {
-        reference: None, turning: None, output: [0.0; 8192],
+        reference: None, turning: None, echoing: None, output: [0.0; 8192],
         products: [0; 16_384], lengths: [0; 4],
     }) };
 }
@@ -86,6 +87,23 @@ extern "C" fn audio_turning_pull(requested: usize) -> usize {
         m.turning
             .as_mut()
             .map_or(0, |turning| turning.pull(&mut m.output[..samples]))
+    })
+}
+
+// SAFETY: Each export has an audio-specific name unique to this module.
+#[unsafe(no_mangle)]
+extern "C" fn audio_echoing_prepare() {
+    MODULE.with_borrow_mut(|m| m.echoing = Some(TurningRun::echoing().expect("a valid run")));
+}
+
+// SAFETY: Each export has an audio-specific name unique to this module.
+#[unsafe(no_mangle)]
+extern "C" fn audio_echoing_pull(requested: usize) -> usize {
+    MODULE.with_borrow_mut(|m| {
+        let samples = requested.saturating_mul(2).min(m.output.len());
+        m.echoing
+            .as_mut()
+            .map_or(0, |echoing| echoing.pull(&mut m.output[..samples]))
     })
 }
 

@@ -12,7 +12,6 @@ use crate::{
             checkpoint::{MusicCheckpoint, StreamCheckpoint},
         },
     },
-    rooms::Path,
     samples::Lease,
 };
 
@@ -26,6 +25,7 @@ const LISTENER: u64 = 3;
 const VOLUMES: u64 = 4;
 const MUSIC: u64 = 5;
 const EMITTER: u64 = 6;
+const ECHO: u64 = 7;
 
 fn index(word: u64) -> usize {
     usize::try_from(word).expect("word originated as an index")
@@ -144,6 +144,23 @@ pub(super) fn state(revision: u64, change: &StateChange) -> Row {
             row[0] = VOLUMES;
             row[2..5].copy_from_slice(&[volumes.master, volumes.music, volumes.effects].map(float));
         }
+        StateChange::Echo(echo) => {
+            row[0] = ECHO;
+            if let Some(echo) = echo {
+                row[2] = 1;
+                row[3..9].copy_from_slice(
+                    &[
+                        echo.size,
+                        echo.answers,
+                        echo.wash,
+                        echo.tail,
+                        echo.treble,
+                        echo.ragged,
+                    ]
+                    .map(float),
+                );
+            }
+        }
         StateChange::Music(change) => {
             row[0] = MUSIC;
             if let Some(selection) = &change.request.selection {
@@ -177,12 +194,6 @@ pub(super) fn snapshot_emitter(row: &mut Row, revision: u64, slot: usize, voice:
         u64::from(voice.held),
     ]);
     row[9..16].copy_from_slice(&settings(voice.settings));
-    row[16] = match voice.path {
-        Path::Dry => 0,
-        Path::Direct => 1,
-        Path::Wall => 2,
-        Path::Opening(delay) => 3 + u64::from(delay),
-    };
     if let Some(phase) = voice.start_phase {
         row[17] = 1;
         row[18] = phase.to_bits();
@@ -236,6 +247,14 @@ pub(super) fn read_command(
             },
             read_buses(row),
         ),
+        ECHO => StateChange::Echo((row[2] != 0).then(|| crate::Echo {
+            size: f32_from(row[3]),
+            answers: f32_from(row[4]),
+            wash: f32_from(row[5]),
+            tail: f32_from(row[6]),
+            treble: f32_from(row[7]),
+            ragged: f32_from(row[8]),
+        })),
         MUSIC => StateChange::Music(MusicChange {
             request: Request {
                 selection: (row[2] != 0).then(|| music(key(row[2]), MusicId(index(row[9] - 1)))),
@@ -252,12 +271,6 @@ pub(super) fn read_command(
                 sound: SoundId(row[6]),
                 settings: read_settings(&row[9..]),
                 held: row[8] != 0,
-                path: match row[16] {
-                    0 => Path::Dry,
-                    1 => Path::Direct,
-                    2 => Path::Wall,
-                    n => Path::Opening(u32::try_from(n - 3).unwrap_or_default()),
-                },
                 start_phase: (row[17] != 0).then(|| f64::from_bits(row[18])),
                 samples: lease(index(row[7])),
             }),

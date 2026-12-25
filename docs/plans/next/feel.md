@@ -1,8 +1,8 @@
 # Game feel in 3D
-Kicks, springs, `Me`, `Spot3d`, things held in first person, particles, drawn lights, tracers, trails and decals are built and taught in [the book](../../sdk/feel.md). This page is the rest. Part 1 is the book as it will read when this is built. Part 2 is for the builder. Paths and line numbers are those of commit `777a587cc`, under `crates/` unless they start with `docs/`. `kit3d`, `models3d`, `bodies3d` and `light3d` are the branches `vision/kit3d` and so on, which were being built when this was written.
+Kicks, springs, `Me`, `Spot3d`, things held in first person, particles, drawn lights, tracers, trails, decals, the lens and the hit stop are built and taught in [the book](../../sdk/feel.md), and so is [the echo of a place](../../sdk/sound.md#give-a-place-its-echo). This page is the rest. Part 1 is the book as it will read when this is built. Part 2 is for the builder. Paths and line numbers are those of commit `777a587cc`, under `crates/` unless they start with `docs/`. `kit3d`, `models3d`, `bodies3d` and `light3d` are the branches `vision/kit3d` and so on, which were being built when this was written.
 
-# Part 1. The book: more of `docs/sdk/feel.md`, and a section for `sound.md`
-Only the [hit stop](#stop-for-a-blow) is a rule's; all the rest belongs to one screen. [The last example](#a-whole-range) is a whole game, and the ones between use its names, such as `Walk`, `Gun`, `Shot` and `MUZZLE`.
+# Part 1. The book: more of `docs/sdk/feel.md`
+[The last example](#a-whole-range) is a whole game, and the ones between use its names, such as `Walk`, `Gun`, `Shot` and `MUZZLE`.
 
 ## Throw empty cases
 ```rust
@@ -14,42 +14,6 @@ fn eject(shots: Events<Shot>, mut draw: Draw3d) {
 }
 ```
 `draw.model(model, at)` draws a model that is no entity, for this picture; it takes `lasting`, `scale` and `material`. `.thrown([right, up, back])` tumbles it from its spot at that many metres a second, and it stays where it first meets the level. A screen keeps 64 of them, and the oldest gives way.
-
-## Stop for a blow
-A few still moments make a blow land. The rule that knows it landed asks for them:
-```rust
-#[derive(Component)] struct Hammer { landed: bool }
-fn strike(hammer: &mut Hammer, mut stop: HitStop) {
-    if std::mem::take(&mut hammer.landed) { stop.hold(seconds(0.06)); }
-}
-```
-From the next tick the scene's rules wait, and everything they move stands still, with `frame.in_scene()` and every timer. The camera, particles, sound and interface go on. A button pressed meanwhile counts when the rules go on. The longest hold asked for wins, and none lasts more than half a second.
-
-It is part of the world, so it stops everybody. That suits one player, or several at one machine. In an online match the others would get it a round trip late, as a jerk: there, use `flash` and `kick` on the two who fight. The game says so in the terminal if a match holds.
-
-## Look through a lens
-```rust
-#[derive(Event)] struct Blast;
-fn alley(scene: &mut Scene) {
-    scene.lens(Lens::clean().vignette(0.4).grain(0.4).fringe(0.3).bend(0.4));
-    scene.each_frame(dazzle);
-}
-fn dazzle(blasts: Events<Blast>, mut lens: Screen<Lens>) {
-    for _ in blasts.read() { lens.flash(2.0, seconds(0.4)); }
-}
-```
-| Part | At 1 | What it does |
-| --- | --- | --- |
-| `vignette` | The corners are black | Darkens toward the edges |
-| `grain` | Heavy film grain | New in each picture |
-| `fringe` | Colours part by 1% at the corners | Red and blue edges |
-| `bend` | A door viewer | Straight lines bow outward, and `camera.ray` bends with them |
-| `exposure` | One stop: twice as bright | −1 is half as bright |
-
-Each is also a field, as `lens.vignette = 0.8`. `lens.flash(stops, time)` is an exposure that dies away, and flashes add up. The interface stays straight and clean. A scene without `scene.lens` pays nothing, and a frame function that takes `Screen<Lens>` in one is refused at startup with T0218: *`dazzle` changes the lens, and this scene has none. Add `scene.lens(Lens::clean())`.*
-
-## Check it in a test
-`screen().lens()` answers as `camera3d()` and `decals()` do.
 
 ## A whole range
 ```rust
@@ -117,35 +81,6 @@ fn fire(shots: Events<Shot>, me: Me, mut camera: Screen<Camera3d>, mut shown: Sh
 }
 ```
 
-# For `sound.md`: Hear a 3D scene
-The book has this section without the echo, which slice 7 adds: `valley()`, `room()`, `hall()`, `cave()`, `.echo` and `.size`.
-```rust
-use thrum::prelude::*;
-const CLIFF: SoundAsset = SoundAsset::new("sounds/shot_far");
-const STEPS: [SoundAsset; 2] = [SoundAsset::new("sounds/step_1"), SoundAsset::new("sounds/step_2")];
-const ROCK: Layer = Layer::new("rock");
-#[derive(Event)] struct Step { at: Vec3 }
-#[derive(Event)] struct Bang;
-#[derive(Component)] struct Door { open: bool }
-fn quarry(scene: &mut Scene) {
-    scene.acoustics(Acoustics::valley().walls(ROCK));
-    scene.each_frame(noises);
-}
-fn noises(steps: Events<Step>, bangs: Events<Bang>, doors: Query<(Entity, &Door)>, mut shown: Shown<Sound>, mut audio: Audio) {
-    for step in steps.read() { audio.play_any(&STEPS).at(step.at).radius(15.0).pitch_between(0.95, 1.05); }
-    // A cliff 120 metres off answers as if from twice as far, 0.7 seconds later.
-    for _ in bangs.read() { audio.play(CLIFF).at([90.0, 10.0, -222.0]).radius(900.0).muffled(0.0).travels(); }
-    // Each door has the `Sound` of the machine behind it.
-    for (entity, door) in &doors { shown.of(entity).muffled(if door.open { 0.0 } else { 0.7 }); }
-}
-```
-In a 3D scene `at` takes a `Spot3d`, and a `Sound` on an entity follows its `Transform3d`. The camera hears. Without a word from you a sound falls off with distance, comes from its side, loses treble as it gets farther away, and is muffled while the level stands in between.
-- Every layer of the level muffles. `.walls(ROCK)` names the ones that do, so glass and hedges let sound through.
-- `.muffled(0.7)`, on a play or a `Shown<Sound>`, takes the place of what the level says; 0 is clear. Use it for a door, a crate or anything else that is an entity, which the level does not know.
-- `.travels()` makes a sound arrive late, as thunder does: 343 metres take a second. At most 128 wait at once.
-- `play_any(&TAKES)` picks one of several recordings and never the same twice running.
-- `Acoustics::valley()`, `room()`, `hall()` and `cave()` give the place its echo, and `open()` has none. `.echo(0.5)` makes it half as loud and `.size(metres)` moves the walls, up to 170. `Screen<Acoustics>` changes it as the player walks indoors. A scene that does not say `scene.acoustics` is open. For one known cliff, play its answer yourself, as above.
-
 # Part 2. Build notes
 ## What exists
 | Need | Today | Where |
@@ -153,13 +88,13 @@ In a 3D scene `at` takes a `Spot3d`, and a `Sound` on an entity follows its `Tra
 | Camera roll, near plane, `pitch`, `offset`, `shake` | Built. A shake is laid on after the frame functions; `ray` and `eye` come before it | `thrum/src/frame/camera3d.rs:69-130`, `:494`, `:578`, `:777`; `thrum/src/game/camera3d.rs:98-126` |
 | A model moved for one picture | A placed row is not blended between ticks, and its motion runs from the last submitted picture of the same slot and generation | `thrum/src/frame/model.rs:229-287`; `thrum/src/game/play/hosted/solids.rs:355-420`; `thrum-render/src/synthetic/scene_apply.rs:258-314` |
 | Children under their parent; glTF models and clips; lamps | Being built: `stood`; `ModelInstances`; `Light3d`, `ScreenLights3d::gather`, 64 shown unless `Look::lamps` says | `kit3d` `thrum/src/game/models.rs`; `models3d` `hosted/props.rs`; `light3d` `frame/light3d.rs` |
-| Exposure in stops | `meter_daylight(view, compensation_ev, darkest)`; the SDK passes 0 | `thrum-app/src/device_picture.rs`; `solids.rs:462` |
+| Exposure in stops | `meter_daylight(view, compensation_ev, darkest)`, to which the SDK gives the look's, the player's and the lens's | `thrum-app/src/device_picture.rs`; `solids.rs:462` |
 | Placed sound | The mixer has 3D places and an oriented listener | `thrum-audio/src/spatial.rs`, `handle.rs:590-740` |
 | Pause | Rules skip and `game_tick` stands still | `thrum/src/runtime.rs:567-583`; `thrum/src/scene/program.rs:1762-1865` |
 | A spot, and a held thing | `Showing::spot` answers a `Spot3d` once the view is final, with the way a held thing is squeezed towards the eye | `thrum/src/frame/spot.rs`, `held.rs` |
 | `Draw3d` | Settled on the CPU once the view is final, and drawn by one contribution, the last in the list | `thrum/src/frame/draw3d.rs`, `frame/particle/deep.rs`; `thrum/src/game/play/hosted/drawn3d.rs` |
 
-Missing: drawn models, a lens, hit stop and echo.
+Missing: drawn models.
 
 **Pages.** `errors.md` gets T0218, free today, or the next free code. The compile check gives every block a module of its own (`scripts/test_sdk_guides.py:492`). Nest a block that has no `use thrum::prelude::*;` inside the module of its page's last whole block, with `use super::*;`: then it sees `Gun`, `Shot` and the rest, and may define its own `hold`.
 
@@ -187,23 +122,22 @@ They are instances in the list `models3d` writes each picture, or, for built-in 
 ## Wide puffs at half resolution
 4,096 wide puffs cost 24 ms of the GPU at 1920 by 1080 on an M3 Max, all of it in the pixels they cover. Draw what is wide on the screen at half the size in each direction, against the depth of the scene brought down with it, and lay it over the picture by its depth. Sparks and what is small stay at full size.
 ## Lens
-`Lens` is a screen value like `Sky`. `scene.lens` puts it in the definition with a function that lends the shader text, which is why `Screen<Lens>` alone is refused. `Screen<Acoustics>` without `scene.acoustics` is refused in the same way, by the same code.
+`Lens` is a screen value like `Sky` (`thrum/src/frame/lens.rs`). `scene.lens` puts it in the definition with a function that lends the shader text, which is why `Screen<Lens>` alone is refused. `Screen<Acoustics>` without `scene.acoustics` is refused in the same way, by the same code.
 - `exposure` and `flash` go to `meter_daylight`'s compensation. A flash falls straight to 0 in stops. Neither needs the lens shader.
-- `vignette`, `fringe`, `bend` and `grain` go into the display pass that already runs. Both texts at `thrum-render/src/synthetic/display.rs:78-90` call one function for the scene's colour in place of their `textureLoad`, in `sdr_pixel` and `edr_fragment`. With no lens it is today's load, and a test holds the composed text to today's bytes. The lens variant adds a filtering sampler and a 32-byte uniform.
-- The bend is River Gun's `(1 + b·r²)/(1 + b)` about the middle, with `r` 1 at a corner, so corners stay corners and no black shows; `b` is a quarter of `bend`. Fringe scales red and blue by ±1% times `fringe`. Light is multiplied by `1 − vignette · smoothstep(0.16, 1.05, r²)` before the tone curve. Grain adds up to ±10% times `grain` after it, on cells of 1.25 pixels, seeded by the picture's number, so a held or replayed picture repeats.
-- `View` carries the bend its picture began with. `Camera3d::ray` applies it, and `View::pixel` (`camera3d.rs:183`), which tells the tool where a thing is on the screen, applies its inverse by four Newton steps. They land together, and a test sends a grid of points through both.
+- `vignette`, `fringe`, `bend` and `grain` go into the display pass that already runs. The display text asks two functions for the scene at a point and for the film its colour lands on. `display/plain.wgsl` says them for a picture without a lens and `display/lens.wgsl` for one with. The lens has a pipeline of its own beside the plain one, with a filtering sampler and a 32-byte uniform. A picture whose four parts are 0 is drawn by the plain one.
+- The bend is River Gun's `(1 + b·r²)/(1 + b)` about the middle, with `r` 1 at a corner, so corners stay corners and no black shows; `b` is a quarter of `bend`. Fringe scales red and blue by ±1% times `fringe`; blue past the edge is read back from inside it. Light is multiplied by `1 − vignette · smoothstep(0.16, 1.05, r²)` before the tone curve. Grain comes after it, up to ±0.1 times `grain` on the square root of the light, so it is even to the eye and black stays black. Its cells are 1.25 pixels at 1,080 lines and grow with the picture. The screen's clock in milliseconds chooses the pattern, so a held or replayed picture repeats.
+- `View` carries the bend its picture began with, and the picture is drawn with that one. `Camera3d::ray` applies it, and `View::pixel`, which tells the tool where a thing is on the screen, applies its inverse by four Newton steps. A test sends a grid of points through both, and another finds five lamps of a submitted picture by their rays.
 ## Hit stop
-`PauseState` gains `still: u16`, the ticks left. `HitStop::hold` is a request, as a scene change is. The end of the tick makes the record if there is none and keeps the longest, at most half a second. Today's one question splits in two:
-- `paused()` stays the switch and the modals. The tick clock, sounds on entities, menus and device sampling read it, `drive.rs:269` included.
-- `rules_wait()` is `paused() || still > 0`. The places that skip rules read it: `scene/program.rs:1602`, `:1794`, `:1939`, `:2142`, `:2157`, `:2323`; `scene/program/prediction.rs:92`; `game/multiplayer/prediction.rs:178`, which counts `still` down too. So does `game/screen.rs:425`, where `adjacent` decides whether `Frame` counts part of a tick: left on `paused()`, `in_scene`, timers and the shaders' scene time would run on and jump back at every tick of the hold. The world's clips in `models3d` sample the tick and `alpha`, and must hold in the same way.
+`PauseState` holds `still`, the ticks left, and `stood`, whether this tick is one of them. `HitStop::hold` is a request, as a scene change is (`thrum/src/scene/hit_stop.rs`). The end of the tick makes the record if there is none and keeps the longest, at most half a second. One question became two:
+- `paused()` stays the switch and the modals. The tick clock, sounds on entities, menus and device sampling read it.
+- `rules_wait()` is `paused() || stood`. The places that skip rules read it, prediction included, and so does the clock of a picture: left on `paused()`, `in_scene`, timers and the shaders' scene time would run on and jump back at every tick of the hold. In a held tick a picture is drawn at the tick's end (`way_through`), so clips, figures and moving pieces of the level hold too.
 
-So ticks go on, and each one that is not paused counts `still` down before the early return at `scene/program.rs:1804`. A waiting tick samples the devices and does not call `state.input.admit`. `presses` is a running count of two bits (`input.rs:567`), so the first running tick sees the presses of the whole hold; only four in half a second would read as none. Commands already wait for the next running tick (`scene/program.rs:1909`). `still` goes into the state image as tags 3 and 4 of the pause record (`runtime/image.rs:172`, `:355`), so older saves read as before, and digest, save, rewind, replay and late joiners have it. `even_when_paused` rules wait too. A screen in an online match prints the notice once when it first sees `still`.
+So ticks go on, and each one that is not paused counts `still` down. A waiting tick samples the devices and does not admit them. `presses` is a running count of two bits, so the first running tick sees the presses of the whole hold; only four in half a second would read as none. Commands wait for the next running tick. The state image has it as tags 3 and 4 of the pause record, so older saves read as before, and digest, save, rewind, replay and late joiners have it. `even_when_paused` rules wait too. A screen in an online match prints the notice once when it first sees a hold.
 ## Sound
 - **Places.** `PlaySound::at` takes `impl Into<SoundSpot>`: `Vec2`, `Vec3`, `[f32; 3]` or `Spot3d`. `EntityVoice.place` and `Surroundings.listener` become `[f32; 3]`; 2D fills z with zero and keeps its gains. `PlayedSound` and `SoundingEntity` gain `at3d` and `muffle`. The 3D listener is the view's eye, right and forward before kicks and shakes.
 - **One filter for each voice**, plays and loops: a one-pole low-pass and a gain, glided as gains are. First values: the corner is `20 kHz · 40/(40 + d)`, so 10 kHz at 40 m and 3.3 kHz at 200 m; a muffle `m` multiplies the gain by `1 − 0.78·m` and moves the corner toward 800 Hz. A voice with neither skips it, so 2D and the reference digest do not change.
 - **Walls.** `finish_sound` casts `Level3d::ray` (`thrum/src/level3d.rs:593`), on the layers of `.walls`, from the eye to 0.3 m short of the place, and sets `m` to 0 or 1, softened over 0.15 s. It stops short because a ray also counts a surface up to 1/64 m past its end (`thrum-sim3d/src/ray.rs:31`), and a footstep or a ricochet lies on a surface. A hit on a model or box that contains the place is passed by; a terrain is not, since a hill does hide what stands behind it. Within 0.3 m, or for a held thing, `m` is 0. At most 8 rays a picture for new plays, beyond which one starts clear, and 8 for loops, in turn. Once rules leave the frame thread these rays read the published level, as `kit3d`'s orbiting camera does.
-- **Echo.** One stereo line of a second gives six early returns, and a four-line feedback network the tail. Every placed voice feeds it, so a menu click stays dry. The send falls as the square root of the direct gain, so a far shot is mostly echo. A preset is a size, a loudness, a tail and a treble loss; the first return comes at `2·size/343` seconds. A change fades over half a second.
-- **Delete** `thrum-audio/src/rooms.rs`, `mix/rooms.rs` and `RoomConfig` in the same change. They muffle loops only and have four fixed taps, and only the crate's own tests, web module and listening-room example use them.
+- **Echo.** Built as [the audio design](../AUDIO/DESIGN.md) has it: one line of 2.7 seconds, six answers with bearings in the world and eight delays for the tail. A stereo line of one second, as planned here, would have ended before the second slope of a valley answered.
 - **The rest.** `travels` waits in the speaker on the screen clock and dies with the scene. `play_any` keeps the last take of each call site. The mixer's default of 16 loops (`thrum-audio/src/types.rs:41`) becomes 48 in 3D: River Gun places over 40. The SDK leaves the mixer's Doppler off.
 ## Who owns what
 | State | Owner | Lives |
@@ -217,8 +151,8 @@ Nothing was measured for this design. Where there is no record, the builder take
 
 | Part | Time | Memory |
 | --- | --- | --- |
-| Lens | No record. One filtered read in a pass that already runs, three with fringe | 32 B |
-| Sound | No record. The budget is a pull: 128 frames, 2.7 ms, in Chrome; 512, 10.7 ms, on the Mac (`evidence/AUDIO/planning-probe.md`) | Echo about 0.5 MB, only with acoustics |
+| Lens | One filtered read in a pass that already runs, three with fringe: on an M3 Max at 2560×1440, 0.02 to 0.04 ms, and 0.09 ms with grain | 32 B |
+| Sound | Echo: on an M3 Max 9 µs in 128 frames, a third of a hundredth of one core, and 0.1 µs under an open sky. The budget is a pull: 128 frames, 2.7 ms, in Chrome; 512, 10.7 ms, on the Mac (`evidence/AUDIO/planning-probe.md`) | Echo 0.7 MB |
 
 All of it works on the Mac and in Chrome alike, on portable WebGPU. Chrome has the smaller pull and no EDR. Headless tests see every value. iPhone runs the same Metal path, unproved.
 ## What must not break
@@ -232,10 +166,10 @@ Each lands alone with its pages, compiled examples, tests and one proof, looked 
 2. **Kicks.** Built, and taught in [the book](../../sdk/feel.md#kick-the-camera).
 3. **Particles and drawn lights.** Built, and taught in [the book](../../sdk/feel.md#show-a-burst-a-stream-and-a-flash-of-light).
 4. **Ribbons and decals.** Built, and taught in [the book](../../sdk/feel.md#draw-tracers-trails-and-bullet-holes).
-5. **Placed 3D sound.** Built, and taught in [the book](../../sdk/sound.md#hear-a-3d-scene) without the echo.
-6. **Lens.** *Proof:* a brick wall and a horizon with each part at 0.4; a click under a bent crosshair hits what it covers.
-7. **Echo**, and `rooms` deleted. *Proof:* one shot in the open, a valley, a room and a cave, four plots side by side; the valley's first return is when `size` says.
-8. **Hit stop.** *Proof:* a hammer blow filmed at 120 pictures a second: the world holds, the sparks fly. Tests: `in_scene` is the same in every picture of a hold; a jump pressed during one is one jump; a save, a rewind, a replay and a late joiner in the middle of one agree.
+5. **Placed 3D sound.** Built, and taught in [the book](../../sdk/sound.md#hear-a-3d-scene).
+6. **Lens.** Built, and taught in [the book](../../sdk/feel.md#look-through-a-lens).
+7. **Echo.** Built, and taught in [the book](../../sdk/sound.md#give-a-place-its-echo).
+8. **Hit stop.** Built, and taught in [the book](../../sdk/feel.md#stop-for-a-blow).
 9. **Drawn models.** *Proof:* thirty cases thrown over a step and a slope lie on them, and the digest is that of a run without them.
 10. **The range.** The last example grown into a first-person range in its own folder, from the public crate: a glTF gun with a reload clip, sights, a second weapon, recoil, smoke, holes, cases, valley echo, lens. *Proof:* its film beside River Gun's, and River Gun's table above ticked row by row with no engine patch.
 ## Considered and dropped
