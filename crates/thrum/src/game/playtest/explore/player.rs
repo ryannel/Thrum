@@ -844,12 +844,13 @@ fn broke(kind: FailureKind, what: String, line: Option<String>, run: &Run) -> Tr
     }
 }
 
+fn is_nowhere(at: [f32; 3]) -> bool {
+    at.iter()
+        .any(|axis| !axis.is_finite() || axis.abs() > NOWHERE)
+}
+
 /// Refuse a world in which something stands nowhere.
 fn nowhere(game: &TestGame, run: &Run) -> std::result::Result<(), Trouble> {
-    let is_nowhere = |at: [f32; 3]| {
-        at.iter()
-            .any(|axis| !axis.is_finite() || axis.abs() > NOWHERE)
-    };
     // Every one of a crowd would cost as much as the tick. The player is looked at each time.
     let checked = run.played.ticks.is_multiple_of(LOOK * 8);
     let found = run
@@ -924,7 +925,8 @@ impl Bounds {
 
     /// Whether the player left the level, by falling out of it or over its edge.
     fn left(&self, run: &mut Run, known: &Known) -> Option<Trouble> {
-        let at = run.at.filter(|_| self.known)?;
+        // Whoever is nowhere did not leave by an edge, and the next look tells of it.
+        let at = run.at.filter(|at| self.known && !is_nowhere(*at))?;
         let under = at[1] < self.low[1] - known.height;
         run.falling = if under && at[1] < run.last_y {
             run.falling + 1

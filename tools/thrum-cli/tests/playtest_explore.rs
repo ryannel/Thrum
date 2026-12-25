@@ -190,6 +190,24 @@ fn a_rule_that_seldom_slips_is_found() {
 }
 
 #[test]
+fn a_world_that_does_not_repeat_and_a_body_thrown_out_of_it_are_told() {
+    let folder = Folder::new("stray");
+    let mut asked = ask(Some("leak"), &folder);
+    asked.ticks = 6_000;
+    let leaks = search(asked.clone());
+    assert!(
+        leaks
+            .findings
+            .iter()
+            .any(|finding| finding.fault == Fault::Differs),
+        "{:?}",
+        leaks.findings
+    );
+    asked.settings = [("cellar.fling".to_owned(), true.into())].into();
+    assert_eq!(only(&search(asked)).fault, Fault::Infinite);
+}
+
+#[test]
 fn a_tick_that_ends_the_program_or_never_ends_is_got_past() {
     let folder = Folder::new("ends");
     let mut asked = ask(Some("crash"), &folder);

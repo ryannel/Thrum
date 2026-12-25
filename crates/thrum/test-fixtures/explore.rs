@@ -9,6 +9,8 @@ use thrum::{Playtest, prelude::*};
     reason = "SDK rule parameters are passed by value"
 )]
 mod rules {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
     use thrum::prelude::*;
 
     #[derive(Actions)]
@@ -47,6 +49,12 @@ mod rules {
         /// A rule ends the program in the pantry.
         #[toggle]
         pub(super) crash: bool,
+        /// A rule keeps count outside the world.
+        #[toggle]
+        pub(super) leak: bool,
+        /// A rule throws the cook out of the pantry and out of the world.
+        #[toggle]
+        pub(super) fling: bool,
     }
 
     #[derive(Component, Default)]
@@ -173,7 +181,7 @@ mod rules {
         scene.phase(Evening::Fed);
         scene.on_enter(build);
         scene.players().spawn(cook).control(walk);
-        scene.rules((light, shut, slip, eat));
+        scene.rules((light, shut, slip, stray, eat));
     }
 
     fn cook() -> impl Spawn {
@@ -268,6 +276,18 @@ mod rules {
         }
         if inside && cellar.crash {
             std::process::abort();
+        }
+    }
+
+    fn stray(cellar: Res<'_, Cellar>, mut cooks: Query<'_, (&mut Cook, &mut Transform2d)>) {
+        static TICKS: AtomicU32 = AtomicU32::new(0);
+        for (cook, at) in &mut cooks {
+            if cellar.leak && TICKS.fetch_add(1, Ordering::Relaxed).is_multiple_of(97) {
+                cook.fall += 1;
+            }
+            if cellar.fling && at.position.x < 2 {
+                at.teleport(vec2(3_000_000, 0));
+            }
         }
     }
 

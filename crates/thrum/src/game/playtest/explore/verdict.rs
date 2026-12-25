@@ -44,7 +44,9 @@ struct Shut {
     held: BTreeSet<u32>,
     /// Whether only being put back to a start leads out.
     over: bool,
-    /// Where a player first came to stand in it, in any state of the game that shuts it.
+    /// Where a player first came to stand in it, and first of all in any state of the game that
+    /// seems to shut it.
+    own: usize,
     first: usize,
 }
 
@@ -555,6 +557,7 @@ impl Search<'_> {
                 continue;
             }
             let shut = Shut {
+                own: cell as usize,
                 first: cell as usize,
                 cells: group,
                 held,
@@ -586,15 +589,45 @@ impl Search<'_> {
         shut.into_iter().map(|(_, shut)| shut).collect()
     }
 
+    /// The earliest play that ends in there, if it holds as well as the ones that were tried most.
+    /// In its state of the game hardly anybody may have tried to leave.
+    fn where_it_shuts(&mut self, shut: &Shut) -> Result<usize> {
+        if shut.first == shut.own || self.over() {
+            return Ok(shut.own);
+        }
+        let first = shut.first;
+        self.round(move |table, number, _| {
+            let temper = if number % 2 == 0 {
+                Temper::Careful
+            } else {
+                Temper::Reckless
+            };
+            Some((table.archive.begin(number, first, temper), None))
+        })?;
+        let table = self.crew.look();
+        let archive = &table.archive;
+        let cells = archive.cells();
+        let after = regions::after(cells.len(), &archive.steps());
+        let inside =
+            u32::try_from(first).map_or_else(|_| Vec::new(), |at| regions::from(at, &after));
+        let places: BTreeSet<_> = inside
+            .iter()
+            .map(|&cell| cells[cell as usize].spot.place)
+            .collect();
+        let holds = places.len() <= 2 * shut.held.len();
+        Ok(if holds { first } else { shut.own })
+    }
+
     /// Make sure that nothing takes the player out of there by itself, and say how it got in.
     fn see_shut(&mut self, shut: &Shut, index: usize) -> Result<Option<Finding>> {
+        let start = self.where_it_shuts(shut)?;
         let (first, careful, tries, states) = {
             let table = self.crew.look();
             let cells = shut
                 .cells
                 .iter()
                 .map(|&cell| &table.archive.cells()[cell as usize]);
-            let first = &table.archive.cells()[shut.first];
+            let first = &table.archive.cells()[start];
             let careful = cells.clone().any(|cell| cell.careful.is_some());
             let tries: u32 = cells.clone().map(|cell| cell.tries).sum();
             // Where the game ended is told by what it says there last.

@@ -77,22 +77,22 @@ fn schema() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "scenario": text("The scenario to play. Leave it out to play the only one, or to list them."),
-            "seeds": whole("How many seeds to play. Default 1000.", 1, Some(1_000_000)),
-            "first_seed": whole("The first seed, or the one to explore. Default 0.", 0, None),
+            "scenario": text("The scenario. Leave it out for the only one, or to list them."),
+            "seeds": whole("How many seeds. Default 1000.", 1, Some(1_000_000)),
+            "first_seed": whole("The first seed, or the search's. Default 0.", 0, None),
             "settings": {"type": "object", "additionalProperties": true,
-                "description": "Settings of the game for every play, by the keys in `catalog`."},
+                "description": "Settings by their keys in `catalog`."},
             "compare": {"type": "object", "additionalProperties": true,
-                "description": "Setting keys, each with the values to compare, such as {\"feel.jump_speed\": [14, 18]}. One value is compared with the game's own."},
+                "description": "Values to compare, such as {\"feel.jump_speed\": [14, 18]}. One is compared with the game's own."},
             "explore": {"type": "boolean",
-                "description": "Search the game with no scenario: what breaks, where a player is stuck, falls out or never gets, and what an edit changed."},
-            "ticks": whole("With explore, ticks in all. Default 3000000.", 10_000, Some(1_000_000_000)),
-            "goal": text("With explore, the game's end, such as `phase=Cleared` or `Run.key`."),
+                "description": "With no scenario, find what breaks, where a player is stuck, falls out or never gets, and what an edit changed."},
+            "ticks": whole("With explore, ticks in all. Default 3000000.", 10_000, None),
+            "goal": text("With explore, the game's end, such as `phase=Cleared`."),
             "jobs": whole("Plays at once. Default: every core.", 1, Some(512)),
-            "watch": whole("Play this one seed and keep four seconds as a take under each variant, for `takes`.", 0, None),
-            "watch_from": whole("With watch, the tick to start from. Default: around the end of the shorter play.", 1, None),
+            "watch": whole("One seed to keep four seconds of under each variant, for `takes`.", 0, None),
+            "watch_from": whole("With watch, the first tick. Default: around the shorter play's end.", 1, None),
             "stuck_after": {"type": "number", "minimum": SHORTEST_WAIT.as_secs_f64(), "maximum": 3600,
-                "description": "Seconds a tick may take before its play is stopped. Default 10."},
+                "description": "Seconds one tick may take. Default 10."},
         },
         "additionalProperties": false
     })
@@ -118,7 +118,7 @@ pub(crate) fn entries() -> Vec<CommandEntry> {
 
 fn tool() -> McpEntry {
     McpEntry::new(
-        "Play a scenario over many seeds with no window. Gives each number's spread, which setting is better and how surely, every way a play broke, and recordings for `trace_input`. With `explore`, a player that needs no scenario searches the game for what is wrong.",
+        "Play a scenario over many seeds with no window: each number's spread, which setting is better, how plays broke, and recordings for `trace_input`. `explore` needs no scenario.",
         schema(),
         run_mcp,
     )
@@ -135,9 +135,8 @@ fn answer(
     crate::metadata::game_folder(directory)?;
     let request = Request::read(given)?;
     if let Some(search) = explore::Search::read(given)? {
-        let started = Instant::now();
-        let explored = explore::search(directory, environment, &request, &search, json, told)?;
-        let took = started.elapsed().as_secs_f64();
+        let (explored, took) =
+            explore::search(directory, environment, &request, &search, json, told)?;
         let mut document = explore::document(&explored, directory)?;
         document["seconds"] = took.into();
         shorten(&mut document);

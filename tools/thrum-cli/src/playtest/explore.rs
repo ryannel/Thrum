@@ -18,8 +18,9 @@ use crate::{
 
 /// Ticks a search plays when nobody says how many.
 pub(super) const TICKS: u64 = 3_000_000;
-/// Seconds after which a search stops, however few ticks it played.
-const SECONDS: f64 = 45.0;
+/// Seconds after which a search stops, however few ticks it played. A report that the clock cut
+/// short does not repeat, so this is far more than a computer needs that does nothing else.
+const SECONDS: f64 = 120.0;
 /// What a search is asked for beside what every playtest is.
 pub(super) struct Search {
     pub(super) seed: u64,
@@ -54,7 +55,7 @@ impl Search {
     }
 }
 
-/// Build the game, search it and draw what was found.
+/// Build the game, search it and draw what was found. Says how many seconds the search took.
 pub(super) fn search(
     directory: &Path,
     environment: &ProcessEnvironment,
@@ -62,7 +63,7 @@ pub(super) fn search(
     search: &Search,
     json: bool,
     told: &dyn Fn(&str),
-) -> Result<Explored> {
+) -> Result<(Explored, f64)> {
     let command = GameCommand {
         mode: Mode::Check,
         mcp: true,
@@ -115,6 +116,7 @@ pub(super) fn search(
                 told(&format!("{ticks} ticks, {places} places, {took:.0} s"));
             }
         })?;
+        let took = started.elapsed().as_secs_f64();
         for index in 0..explored.levels.len() {
             let file = folder.join(format!("map-{}.png", index + 1));
             map::draw(&explored, index)
@@ -123,7 +125,7 @@ pub(super) fn search(
             explored.levels[index].map = Some(file);
         }
         fs::write(folder.join("report.json"), serde_json::to_vec(&explored)?)?;
-        Ok(explored)
+        Ok((explored, took))
     })
 }
 
