@@ -126,8 +126,9 @@ three turns of a ball, with the most it has. Solve it one by one just before the
   gap closes (`× height / gap`), tilt at 4 Hz, with at most 400 m/s² of push and `holds` of pull. In a loop of 40 m
   radius at 110 m/s it keeps 0.75 m of its 1.2. Side slip dies as `slides`, the nose follows the stick in 0.1 s, one
   airbrake doubles the slide, and both brake at 1.5 times the thrust. Test boxes before rays: it is six times faster.
-- `chasing_my_character` keeps its place in the frame of what it follows, with the world's up. Behind a `Hover` its up is
-  the craft's, eased by 0.25 s. In loops of 40 m at 60 m/s and 90 m at 160 it stays within 34° of the craft's.
+- `chasing_my_character` keeps its place in the frame of what it follows, with the world's up. It goes on by the world's
+  time, so a pause holds it, and a tool that steps sees what a driver would. Behind a `Hover` its up is the craft's,
+  eased by 0.25 s. In loops of 40 m at 60 m/s and 90 m at 160 it stays within 34° of the craft's.
 - A craft needs 41 of the 48 axis bits that an action map has. A `Pull` takes eight.
 
 ## People who fall
@@ -149,8 +150,8 @@ three turns of a ball, with the most it has. Solve it one by one just before the
   `PhysicsContacts3d`; limb `n` has its entity's `StableId` with `n + 1` above bit 64, and its contacts name the entity.
   All of it is world state, so saves, rewind and late joiners need nothing more. The screen owns the easing of a heap, a
   rope's tube, the camera, and wheels between ticks. `step` has seven parameters, the joints'
-  in one `#[derive(Params)]` group: add these to a group too. Mark a component that few games use `SELDOM`, or every
-  recorded 3D run gets a new digest.
+  in one `#[derive(Params)]` group: add these to a group too. A component of the engine's that no entity holds is in no
+  digest, so a recorded 3D run without one keeps its own.
 - **Riders.** Adding a deck's shift to a step, as `levels3d.md` teaches, throws a rider out of a turning van. So the
   step moves each `Rider` after the bodies, by the deck's whole move, its turn included. In a van that banks at 80 m/s
   that drifts 0.00 m. In the air a rider keeps its deck until its feet find another floor or it leaves the deck's box.

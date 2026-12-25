@@ -52,12 +52,12 @@ fn ground_plain(input: GroundOutput) -> VertexOutput {
     output.position = input.position;
     output.uv = input.uv;
     output.material = input.material;
-    output.normal = input.normal;
     output.world_position = input.world_position;
     output.clip_delta = input.clip_delta;
     output.history_valid = input.history_valid;
     output.current_clip = input.current_clip;
     output.plant_cover = input.plant_cover;
+    output.normal = normalize(input.normal);
     return ground_receives(output, input.surface);
 }
 
@@ -190,28 +190,15 @@ fn ground_lit(normal: vec3<f32>, slope: vec3<f32>) -> vec3<f32> {
     return normalize(normal - sun * max(dot(normal, sun) - most, 0.0));
 }
 
-fn ground_shade(input: GroundOutput, front_facing: bool, shadowed: bool) -> OpaqueFragmentOutput {
+fn ground_shade(input: GroundOutput, plain: VertexOutput, front_facing: bool, shadowed: bool) -> vec4<f32> {
     let surface = ground_surface(input);
-    var plain = ground_plain(input);
-    plain.normal = normalize(input.normal);
     var receiver = unshadowed_receiver(plain);
     if shadowed { receiver = forward_shadow_receiver(plain); }
     var material: MaterialRecord;
     material.base = vec4(1.0);
     material.surface = vec4(1.0);
-    let colour = shade_texels(plain, receiver, front_facing, shadowed, material,
+    return shade_texels(plain, receiver, front_facing, shadowed, material,
         ground_lit(surface.normal, plain.normal),
         vec4(surface.colour, 1.0), vec4(surface.occlusion, surface.roughness, surface.metal, 1.0),
         vec4(0.0));
-    return opaque_fragment_output(plain, colour);
-}
-
-@fragment fn ground_fragment(input: GroundOutput, @builtin(front_facing) front_facing: bool)
-    -> OpaqueFragmentOutput {
-    return ground_shade(input, front_facing, false);
-}
-
-@fragment fn ground_shadowed_fragment(input: GroundOutput, @builtin(front_facing) front_facing: bool)
-    -> OpaqueFragmentOutput {
-    return ground_shade(input, front_facing, true);
 }

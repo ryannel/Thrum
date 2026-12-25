@@ -1229,6 +1229,8 @@ pub(crate) struct ScreenState {
     pub(crate) shader_clocks: [f32; 2],
     pub(crate) last_page: Option<(thrum_core::sim::SnapshotId, u64)>,
     pub(crate) since_tick: f32,
+    /// The world that the last picture showed: its branch, and its time in ticks.
+    shown_world: Option<(u64, f64)>,
     #[cfg(feature = "multiplayer")]
     pub(crate) predicted_events: crate::game::multiplayer::prediction::ScreenEmissions,
     #[cfg(feature = "multiplayer")]
@@ -1297,6 +1299,28 @@ impl ScreenState {
             camera.still();
             self.set_value(camera);
         }
+    }
+
+    /// The screen's own clocks go on by a picture's time.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "screen clock exposed as f32"
+    )]
+    pub(crate) fn clocks_go_on(&mut self, dt: f32) {
+        self.since_tick += dt;
+        self.seconds_f64 += f64::from(dt);
+        self.seconds = self.seconds_f64 as f32;
+    }
+
+    /// How many seconds the world went on from the last picture to this one, which is none while it
+    /// stands still, or `None` when what the last one showed does not lead up to this.
+    pub(crate) fn world_went(&mut self, frame: Frame, timeline: u64) -> Option<f32> {
+        #[expect(clippy::cast_precision_loss, reason = "ticks of months are exact")]
+        let now = frame.tick.number.0 as f64 - f64::from(frame.behind);
+        let (branch, last) = self.shown_world.replace((timeline, now))?;
+        #[expect(clippy::cast_possible_truncation, reason = "a few ticks")]
+        let ticks = (now - last).max(0.0) as f32;
+        (branch == timeline).then(|| ticks * frame.tick.dt().float())
     }
 
     pub(crate) fn reset_pose_cuts(&mut self) {
