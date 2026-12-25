@@ -99,10 +99,6 @@ impl Flooded {
     }
 
     /// The name of the ground with this water on it.
-    #[cfg_attr(
-        not(feature = "outdoors"),
-        expect(dead_code, reason = "only what draws the water asks for it")
-    )]
     pub(crate) const fn id(&self) -> u128 {
         self.key
     }

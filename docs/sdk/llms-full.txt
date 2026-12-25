@@ -5033,6 +5033,83 @@ chosen for each picture, so they cost nothing to load. A device that cannot keep
 Blades stand for 110 cells round you and never farther than 105 m. So keep a meadow's cells at a metre: on cells of a
 quarter of a metre the blades end 27 m off, and you can see where.
 
+## Plant a wood
+
+`level.plant` scatters one sort of tree over the ground, and a wood of two sorts is two calls:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+const TREES: Layer = Layer::new("trees");
+
+fn oak() -> Plants {
+    Plants::of(Model::cylinder(0.4, 4).material(Color::hex(0x5b_4a_38)))
+        .with(Model::sphere(2.7).material(Color::hex(0x4a_6b_2a)), vec3(0, 5.6, 0))
+}
+
+fn grow(mut level: LevelMut3d) {
+    level.plant(Plants::of(Model::new(art::SPRUCE)).apart(8).solid(0.3, TREES).keep_clear((0, 30), 12));
+    level.plant(oak().apart(11).solid(0.4, TREES).seed(4));
+}
+```
+
+Run it as the scene opens, `scene.on_enter(grow)`, and after whatever they must keep off. A tree is [a glTF
+model](models.md) of your own, foot at its origin, or shapes put together with `.with`. Each is turned its own way, is from
+0.78 to 1.24 times its size, and is a little lighter or darker than the next.
+
+| Setting | Unless said | What it does |
+|---|---|---|
+| `.apart(metres)` | 6 | The least distance between two of them |
+| `.keep_clear(place, radius)` | nowhere | None here. Say it again for each clearing |
+| `.solid(radius, layer)` | not solid | An upright trunk, as tall as the plant and flat on top, that stops moves and rays |
+| `.seed(number)` | 0 | Another scatter of the same wood |
+
+- **None stands** in water or on its bank, on a face over 30 degrees, or in anything solid that the level holds when you
+  plant. So plant after the river and the cabin. Nothing added or taken away later moves a tree, and neither does a new
+  look: a model saved again, another colour or another crown stands where the last did. Water poured over some takes them
+  away, and they are back when it goes.
+- **A solid one is like any other solid piece.** Whoever lands on a planted stone stands on it, and `ground_height` over
+  a trunk is the height of its top. For the ground under it, send
+  [a ray](levels3d.md#ask-what-is-near-in-sight-and-underfoot) down `.on(GROUND)`.
+- **The second sort** fills the gaps that the first left, and grows where that stood if it goes. Grass stays under both as
+  the soil says.
+- **They lean in the wind** that `weather.wind_at` reads, so the gust that lifts a kite crosses the trees under it.
+- **Any detail will do.** The engine makes a picture of your model from every side as the game starts, and shows a tree far
+  off by it. There is no simpler model to make, and none is ever left out: a wooded hill is wooded from the next one.
+  So what costs is the leaves close to you, not how far the wood goes on. The pictures of one sort take 25 MB of
+  graphics memory, so ten sorts take a quarter of a gigabyte.
+- **The Sun throws their shadows, and a lamp may not.** Where the hardware traces rays, as on a Mac, the light of a
+  lamp or a campfire goes through a planted tree. Elsewhere it is stopped, but not by a model of more than 24,000
+  triangles. [Light that bounces](light3d.md#light-that-bounces) goes through one everywhere. Where a tree's shadow by
+  firelight matters, spawn those round the fire as entities, as below.
+- **At most 20,000** stand in one planting. `plant` returns one `LevelPiece`, and `level.remove` takes the whole wood away.
+
+A planted tree is scenery: no rule can name it. For trees that can be felled, ask where they would stand and spawn them:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Tree { wood: u8 }
+
+fn pine() -> Model {
+    Model::cone(1.6, 7).standing().material(Color::hex(0x2f_5d_3a))
+}
+
+fn fellable(level: Level3d, mut entities: Entities) {
+    for place in level.scatter(Plants::of(pine()).apart(12)) {
+        entities.spawn((place, pine(), Tree { wood: 3 }));
+    }
+}
+```
+
+`trace` in [`thrum mcp`](agent.md) lists for each planting how many stand, and how many places it left out for water, a
+slope, a clearing, a solid piece or another planting. If trees lean over a path, keep a wider strip of it
+clear: `apart` and `keep_clear` measure from trunk to trunk, not from leaf to leaf. In a model's leaves, a material with
+`alphaMode` `MASK` that is `doubleSided` is lit as a leaf is, with the Sun coming through it from behind.
+
 ## Bring your own soils
 
 Put a folder with a soil's pictures in a folder named `soils`, with the names the free libraries give them: a colour, and
@@ -5604,11 +5681,17 @@ fn yard(scene: &mut Scene) {
 - **While it is not up, leave its walking be.** The step puts the entity on the ground under its hips. A `Walker3d`
   waits by itself, sees nothing and hears nothing, and goes on with its order once it is up.
 - **It falls on what is there:** the level, crates, doors and other people, whom it pushes. A contact names the entity
-  and not the limb.
-- **What it held, it still holds.** Detach it in the tick of the fall and give it a `Body3d`, and it drops.
+  and not the limb. A `Body3d` of its own is out of the world until it is up, and comes back where it stands.
+- **Its `Collider3d` stays upright over it.** So a shot that passes above it hits, and a guard sees it as if it stood.
+  Put it on another layer meanwhile: `*shape = shape.on(if body.is_up() { PEOPLE } else { FALLEN })`.
+- **What it held, it still holds.** Detach it in the tick of the fall and give it a `Body3d`, and it drops. A shield that
+  has a `Body3d` on the arm stays at the height of the arm, and its owner falls over it: detach it, or take its `Body3d`
+  off until its owner is up.
+- **Somebody less than half a metre tall may twitch on and on.** Ask for `body.is_still() || body.seconds() > 5` where
+  you wait for one of those.
 - It is saved, rewound and replayed with everything else.
 - **Forty can fall at once.** They cost the step 3 to 4 milliseconds of an M3 Max while they move, 7 in the worst tick
-  when they fall in one tight heap, and nothing once they lie still.
+  when they fall in one tight heap, and nothing once they lie still. In a browser this has not been measured.
 
 ## Hear every step
 
@@ -10287,7 +10370,7 @@ and come back when there is room.
 | `GivesWay` | What a player sees |
 | --- | --- |
 | `Size` | The picture is drawn at 85, 75 and then 67 parts of a hundred of the screen's size in each direction and rebuilt to fit it. It is a little softer in motion. It never goes lower. |
-| `Outdoors` | Grass has fewer and wider blades. The edge of a cloud is a little softer while the camera turns. |
+| `Outdoors` | Grass has fewer and wider blades. A tree shows by its picture a little nearer. The edge of a cloud is a little softer while the camera turns. |
 | `Water` | Foam and the ripples of a current follow in small steps, and the net of light on the bed is softer and ends sooner. |
 | `Air` | The light of the sky and the haze follow a moving Sun in small steps. |
 | `LampShadows` | The shadow of something quick beside a lamp lags. |
@@ -12814,7 +12897,8 @@ The answer names what was drawn there, in 2D and in 3D:
 - `asset` is the name in `src/art.rs`, `file` the source it was cooked from, and
   `mesh` and `material` what a model's file calls the part you hit.
 - `kind` is `model`, `shape`, `sprite`, `tile` with its `cell`, `wheel` of the car
-  it is under, `ground` with its `soil`, the `grass` that stands on one, `water` that a rule poured, `level`,
+  it is under, `ground` with its `soil`, the `grass` that stands on one, a
+  `plant` of a [wood](worlds.md#plant-a-wood), `water` that a rule poured, `level`,
   `particles`, `decal`, `line`, `trail`, `tracer`, `interface` with its `text`,
   `background`, `sky`, or `scenery` with the `system` that draws it, such as the
   clouds.
@@ -14316,6 +14400,7 @@ Heard, the loudest first (LUFS):
   -17.3  music/night: calm all the time, in the middle: clear
   -25.4  sounds/heavy_2 x6 from 2.5 to 15.7 s, a little right: clear  [creature_sounds, src/view.rs:254]
   -35.2  sounds/breath for 4.7 s, in the middle (14 off, ahead) on thing: HIDDEN by music/night, 5 % comes through, 9 dB under it
+         its recording is -20.1 LUFS: its volume takes 6 dB, the way here takes 9 dB
 
 Played and not heard:
   sounds/bell: it was out of range. It was 40 off, ahead, and it carries 12  [bells, src/view.rs:31]
@@ -14330,6 +14415,10 @@ Nothing has asked for these since the game started: sounds/growl, sounds/key
 - **What comes through** is the share of a sound that an ear can still tell from the rest, pitch by pitch, each ear by
   itself. Under half is `mostly hidden`, and the sound that hides most of it is named. A sound may be under another and
   still be `clear`, if its pitch is one the other leaves free.
+- **What takes it** is told of a sound that comes through badly: how loud its recording is, and what its volume, the
+  player's own and the way to the listener take of that. Mend the part that takes the most.
+- **A loop that clicks** or falls still each time it goes round is told of, music and a thing's own sound alike, however
+  short the run was: the end of its recording doesn't lead to its beginning.
 - **Where** is what the ears got, and in brackets where the thing was for the camera. A sound that is played at a place
   with nothing near it says so: often that place was worked out wrong.
 - The line in brackets is the one that played it.
@@ -14355,11 +14444,13 @@ Somebody says that the steps are too quiet under the rain. Listen, change a numb
 ```text
   -24.6  sounds/rain all the time, in the middle: clear
   -41.0  sounds/step x8 from 0.5 to 9.1 s, in the middle: HIDDEN by sounds/rain, 9 % comes through, 14 dB under it
+         its recording is -31.2 LUFS: its volume takes 10 dB
 ```
 
-The step's own `.volume(..)` is the first number to try. Doubling it adds 6 dB. When the step is loud enough and still
-hidden, both live at the same pitch, and the rain is what to turn down while someone walks: `shown.of(rain).volume(0.5)`,
-or `music.layer(..)` for a layer of the music.
+Its volume takes the most here, so the step's own `.volume(..)` is the number to try: doubling it adds 6 dB. A recording
+that is quiet by itself is made louder in its file. When the step is loud enough and still hidden, both live at the same
+pitch, and the rain is what to turn down while someone walks: `shown.of(rain).volume(0.5)`, or `music.layer(..)` for a
+layer of the music.
 
 ## Find out why a sound was not heard
 
@@ -15084,6 +15175,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Draw ground, walls and steps that are solid too | `LevelMut3d::add` with a `Model` | [Levels and character moves in 3D](levels3d.md) |
 | Make hills with grass, rock and snow | `Terrain::shaped` and `Soil` in `scene.ground` | [Hills with soils](worlds.md) |
 | Make a meadow: taller or shorter grass, dry grass, flowers, or none | `.grass(0.9)`, `.dry`, `.thick` and `.flowers` on a `Soil` | [Let grass stand on it](worlds.md#let-grass-stand-on-it) |
+| Plant a wood, of your own models or of shapes | `level.plant(Plants::of(model).apart(7))` | [Plant a wood](worlds.md#plant-a-wood) |
+| Put trees where a rule can fell them | `level.scatter(plants)` and `spawn` | [Plant a wood](worlds.md#plant-a-wood) |
 | Put a lake or a river in the ground | `level.pour(Water::lake((0, 60)))`, `Water::river([..])` | [Weather, lakes and rivers](outdoors.md#pour-a-lake) |
 | Wade, swim or drift | `level.water(point)`: its height, depth and current | [Weather, lakes and rivers](outdoors.md#wade-swim-and-float) |
 | Know what a foot or a wheel stands on | `level.soil_at(point)` | [Hills with soils](worlds.md) |
@@ -15291,6 +15384,7 @@ shows its section first.
 | water quality, water shader, caustics, mirror in water | `Look::water` with a `WaterDetail` | [Weather, lakes and rivers](outdoors.md) |
 | terrain, landscape, heightmap, height map, heightfield, hill, mountain, island, valley, ground, open landscape, import a heightmap | `Terrain::shaped`, `Terrain::from_heights` | [Hills with soils](worlds.md) |
 | terrain layer, splat map, terrain texture, terrain painting, snow on a mountain, snow on the ground, snowy mountain, snowy ground, sand, mud, gravel, ground texture | `Soil`, by slope, height or a painted map | [Hills with soils](worlds.md) |
+| trees that sway, foliage, vegetation, forest, woods, tree, trees, bush, shrub, plants, tree impostors, tree LOD | `Plants`, `LevelMut3d::plant` | [Plant a wood](worlds.md#plant-a-wood) |
 | grass, meadow, flower, lawn, field of grass, wild flowers | `Soil::grass`, `Soil::flowers` | [Hills with soils](worlds.md#let-grass-stand-on-it) |
 | noise, perlin noise, simplex noise, procedural generation, procedural level, procedural, procedural world, random level, random dungeon, dungeon generator, roguelike, maze | `Noise` for a ground, `Random` in a rule that builds with `LevelMut3d` | [Hills with soils](worlds.md#shape-the-ground) |
 | random number, RNG, random seed, seeded random, dice, random, randomness, chance, probability, shuffle | `Random` | [Write your first rule](rules.md#draw-random-numbers) |
@@ -15425,7 +15519,7 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 | spline, splines, bezier curve, curve, path 3D, PathFollow3D, road, roads, road tool, road network, spline mesh, rail | `LevelMut3d` lays a road from pieces, `Soil::painted` paints one on the ground, and `Walker3d::walk_round` goes from point to point | [Drive a car](cars.md#build-the-road) |
 | planet, round world, spherical planet, planet gravity, walk on walls | Gravity has one direction for a whole scene, and what stands is upright | [Rigid bodies](bodies.md) |
 | voxel, marching cubes, digging terrain, terrain deformation, caves in terrain, deformable terrain, destructible terrain, deform the terrain, block world, Minecraft, footprints in snow, tracks in the ground | A terrain is one height at each point and stands still. Add and remove level pieces while it runs with `LevelMut3d` | [Levels and character moves in 3D](levels3d.md) |
-| trees that sway, foliage, forest, woods, SpeedTree, vegetation painting, tree, trees, bush, shrub, plants | Grass and flowers on a `Soil`. A tree is a `Model` that stands still | [Hills with soils](worlds.md#let-grass-stand-on-it) |
+| vegetation painting, foliage brush, SpeedTree | `level.plant` scatters trees and bushes of your own models by a rule, and grass stands on a `Soil` | [Plant a wood](worlds.md#plant-a-wood) |
 | rain, snow, falling rain, rain and snow, rain drops, snowfall, falling snow, lightning, thunder, hail, tornado, blizzard, sandstorm, dust storm | `Weather::storm()` brings clouds, wind and a number for the rain, which nothing draws. Throw drops with `Draw3d::emit` | [Weather, lakes and rivers](outdoors.md#choose-the-weather) |
 | ocean, sea, ocean waves, breaking waves, beach, waterfall, underwater, underwater view, wet ground, puddles, wave, waves, water waves, surf, splash, wet asphalt, wet street | Lakes and rivers with `Water::lake` and `Water::river` | [Weather, lakes and rivers](outdoors.md#pour-a-lake) |
 | changing water level, flood, tide, fluid simulation, liquid, pouring liquid, lava, rising water, moving water level, water level that rises, sinking | A lake's brim stands still. Pour another by loading the level again | [Weather, lakes and rivers](outdoors.md) |
@@ -15719,8 +15813,8 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0619 | A model under `assets/` cannot be read, or two files share one name. | Do what the message says: most often, export it again as a `.glb` with triangles, PNG or JPEG images and no mesh compression, or rename one ([models](models.md)). |
 | T0620 | A lake has no hollow to fill, would run over, or lies on another lake. | Use the highest `.height` the message gives, or dig a hollow with `.dug(radius, depth)`, deeper than 0.3 m ([lakes](outdoors.md#pour-a-lake)). |
 | T0621 | A river is less than four terrain cells wide, falls more than 1 m in 8, must cut more than 6 m into a hill, or goes on past other water that it meets. | The message names the place. Move that point, widen the river, use smaller cells or pour a second river from there ([rivers](outdoors.md#run-a-river)). |
-| T0622 | A level has water and no `Terrain` for it to lie on, one of over 1,024 cells a side, or flat ground across it. Or a rule loads the level after it poured. | Do what the message says: `scene.ground(Terrain::flat(128).on(GROUND))` is a terrain, and the load comes first. |
-| T0623 | A 3D scene has weather or water, and the program compiles the engine's own crate without the part that draws it. | Depend on the one crate `thrum`, which has every part ([the manifest](manifest.md)), or turn on the `outdoors` feature of `thrum-engine`. |
+| T0622 | A level has water or plants and no `Terrain` for them, a rule loads the level after it poured or planted, water lies on a terrain of over 1,024 cells a side or on flat ground across it, or a planting has more than 20,000 plants. | Do what the message says: `scene.ground(Terrain::flat(128).on(GROUND))` is a terrain, the load comes first, and for too many plants it gives the least `.apart` that fits ([a wood](worlds.md#plant-a-wood)). |
+| T0623 | A 3D scene has weather, water or plants, and the program compiles the engine's own crate without the part that draws them. | Depend on the one crate `thrum`, which has every part ([the manifest](manifest.md)), or turn on the `outdoors` feature of `thrum-engine`. |
 | T0624 | An entity has a `Figure` and a model that cannot walk. The model stands still. | Give it a rigged glTF with legs, a clip named `Idle` and one named `Walk` or `Run` ([figures](figures.md)). |
 | T0625 | A `.figure.ron` says something that cannot be followed: a field it does not have, a clip that no file has, a file of motion for another skeleton, or the model's own file as one of motion. | Correct the line it names. `thrum figure` lists the clips, and [borrowed motion](figures.md#borrow-motion-from-another-file) needs the same bones in the same pose. |
 | T0626 | A `Figure` is told to play, hold or stand by something of another model, a `Socket` or a `Ragdoll` is of another model than the figure it is on, or a `Ragdoll` has no `Figure` beside it. The figure does without. | Use the constants in its own model's module of `src/art.rs` ([people who act](acting.md)). |
@@ -25912,6 +26006,27 @@ fn walk(level: Level3d, mover: Single<(&mut Transform3d, &Collider3d)>, tick: Ti
 
 Implements `Clone`, `Copy`, `TrivialClone`.
 
+### `Level3d::scatter`
+
+```rust
+pub fn scatter(&self, plants: Plants) -> impl Iterator<Item = Transform3d> + use<>
+```
+
+Where such plants would stand if they were planted now, each turned and sized as it would be.
+Nothing is planted: spawn a tree at each, and a rule can fell it.
+
+```rust
+use thrum::prelude::*;
+#[derive(Component)]
+struct Tree { wood: u8 }
+fn pine() -> Model { Model::cone(1.6, 7).standing().material(Color::hex(0x2f5d3a)) }
+fn fellable(level: Level3d, mut entities: Entities) {
+    for place in level.scatter(Plants::of(pine()).apart(12)) {
+        entities.spawn((place, pine(), Tree { wood: 3 }));
+    }
+}
+```
+
 ### `Level3d::water`
 
 ```rust
@@ -26248,6 +26363,25 @@ fn build(mut level: LevelMut3d) {
 }
 ```
 
+### `LevelMut3d::plant`
+
+```rust
+pub fn plant(&mut self, plants: Plants) -> LevelPiece
+```
+
+Scatter plants over the terrain, all as one piece. They keep off every other solid piece that
+stands by now, so plant after the cabin. Nothing added or removed later moves one, but water
+poured over them takes them away. A level needs a [`Terrain`] for them to stand on.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn grow(mut level: LevelMut3d) {
+    let pine = Model::cone(1.6, 7).standing().material(Color::hex(0x2f5d3a));
+    level.plant(Plants::of(pine).apart(7).solid(0.3, GROUND));
+}
+```
+
 ### `LevelMut3d::pour`
 
 ```rust
@@ -26322,7 +26456,7 @@ fn fence(mut level: LevelMut3d) -> LevelPiece {
 pub fn load(&mut self, terrain: &Terrain, layer: impl Into<SolidLayer>) -> LevelPiece
 ```
 
-Replace the level with a terrain, drawn and solid. Pour water after it.
+Replace the level with a terrain, drawn and solid. Pour water and plant after it.
 
 ```rust
 use thrum::prelude::*;
@@ -32144,6 +32278,116 @@ fn coin(placed: Placed) -> impl Spawn { (Transform2d::at(placed.at.x, placed.at.
 
 Implements `Clone`, `Copy`, `Debug`, `TrivialClone`.
 
+## `thrum::Plants`
+
+```rust
+pub struct Plants {
+    /* private fields */
+}
+```
+
+One plant to [scatter](LevelMut3d::plant) over a level's [`Terrain`]: a tree, a bush or a stone.
+
+They vary in size and in the way they face. They stay out of water and a metre from it, off slopes
+over 30 degrees, and off every solid piece that stands when they are planted. Those of a second
+planting stand in the gaps of the first.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn grow(mut level: LevelMut3d) {
+    level.load(&Terrain::flat(256), GROUND);
+    let pine = Model::cone(1.6, 7).standing().material(Color::hex(0x2f5d3a));
+    level.plant(Plants::of(pine).apart(7).solid(0.3, GROUND).keep_clear((0, 30), 12));
+}
+```
+
+Implements `Clone`, `Debug`, `PartialEq`, `StructuralPartialEq`.
+
+### `Plants::of`
+
+```rust
+pub fn of(model: Model) -> Self
+```
+
+Plants that look like this model, 6 m apart. A shape stands on its foot, and a model of a file
+on its own origin unless it is [`standing`](Model::standing).
+
+```rust
+use thrum::prelude::*;
+let _pines = Plants::of(Model::new(PINE));
+```
+
+### `Plants::with`
+
+```rust
+pub fn with(self, shape: Model, at: impl Into<Transform3d>) -> Self
+```
+
+Add another shape to each, such as a crown to a trunk. Its place is measured from the plant's foot.
+A model of a file holds all of its own parts and takes no more.
+
+```rust
+use thrum::prelude::*;
+let trunk = Model::cylinder(0.5, 3).material(Color::hex(0x5b4330));
+let crown = Model::sphere(2).material(Color::hex(0x3f6b2f));
+let _oaks = Plants::of(trunk).with(crown, vec3(0, 4, 0)).apart(9);
+```
+
+### `Plants::apart`
+
+```rust
+pub fn apart(self, metres: impl Into<Num>) -> Self
+```
+
+The least distance between two of them, in metres, 6 unless said.
+
+```rust
+use thrum::prelude::*;
+let _thicket = Plants::of(Model::sphere(0.8)).apart(2);
+```
+
+### `Plants::keep_clear`
+
+```rust
+pub fn keep_clear(self, place: impl Into<GroundPoint>, radius: impl Into<Num>) -> Self
+```
+
+Leave none within so many metres of a place. Say it again for each clearing.
+
+```rust
+use thrum::prelude::*;
+let _wood = Plants::of(Model::cone(1.6, 7)).keep_clear((0, 30), 12).keep_clear((40, 0), 8);
+```
+
+### `Plants::solid`
+
+```rust
+pub fn solid(self, radius: impl Into<Num>, layer: impl Into<SolidLayer>) -> Self
+```
+
+Give each an upright trunk, so thick from its middle to its side, that stops moves and rays on
+a layer. A larger plant has a thicker one.
+
+```rust
+use thrum::prelude::*;
+const TREES: Layer = Layer::new("trees");
+let _wood = Plants::of(Model::cone(1.6, 7)).solid(0.3, TREES);
+```
+
+### `Plants::seed`
+
+```rust
+pub const fn seed(self, number: u64) -> Self
+```
+
+Scatter them another way, 0 unless said.
+
+```rust
+use thrum::prelude::*;
+let _birches = Plants::of(Model::cone(1.2, 9)).seed(7);
+```
+
 ## `thrum::Play`
 
 ```rust
@@ -33850,7 +34094,7 @@ the asset catalog. [`fall`](Self::fall) lets it go at the speed it had, [`push`]
 strikes it, and [`rise`](Self::rise) has it get up from however it lies. From one to the other
 its picture never jumps. While it is not [up](Self::is_up) the entity's `Transform3d` is the
 ground under its hips, which `physics3d::step` writes, so leave its walking be. A `Body3d` that
-it has is out of the world until then.
+it has is out of the world meanwhile, and comes back at rest where it stands once it is up.
 
 ```rust
 use thrum::prelude::*;

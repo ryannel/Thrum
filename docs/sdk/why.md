@@ -227,7 +227,8 @@ The answer names what was drawn there, in 2D and in 3D:
 - `asset` is the name in `src/art.rs`, `file` the source it was cooked from, and
   `mesh` and `material` what a model's file calls the part you hit.
 - `kind` is `model`, `shape`, `sprite`, `tile` with its `cell`, `wheel` of the car
-  it is under, `ground` with its `soil`, the `grass` that stands on one, `water` that a rule poured, `level`,
+  it is under, `ground` with its `soil`, the `grass` that stands on one, a
+  `plant` of a [wood](worlds.md#plant-a-wood), `water` that a rule poured, `level`,
   `particles`, `decal`, `line`, `trail`, `tracer`, `interface` with its `text`,
   `background`, `sky`, or `scenery` with the `system` that draws it, such as the
   clouds.

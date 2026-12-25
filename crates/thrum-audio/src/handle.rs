@@ -8,7 +8,7 @@ use std::{
 };
 
 use rtrb::{Producer, RingBuffer};
-use thrum_audio_format::{MAX_MUSIC_LAYERS, MusicLayout, MusicProduct, SoundProduct};
+use thrum_audio_format::{MAX_MUSIC_LAYERS, MusicLayout, MusicProduct, SoundProduct, qoa::Cursor};
 
 use crate::{
     BlockFeed, Config, DEFAULT_FORWARD, EmitterId, Error, Fate, HeadphoneFallback, Listener, Mix,
@@ -50,6 +50,28 @@ pub fn sound_frames(product: &[u8]) -> Result<Vec<[f32; 2]>, Error> {
         .collect();
     let frames = samples.chunks_exact(sides);
     Ok(frames.map(|frame| [frame[0], frame[sides - 1]]).collect())
+}
+
+/// Half a second of a layer of cooked music on both sides of where it goes round: its last frames, and
+/// those from the place it plays again from. None for a track that plays once.
+///
+/// # Errors
+/// Returns a product format error.
+pub fn music_join(product: &[u8], layer: usize) -> Result<Option<[Vec<[f32; 2]>; 2]>, Error> {
+    const BESIDE: u32 = crate::SAMPLE_RATE / 2;
+    let layout = MusicProduct::open(product)?.layout();
+    let Some(again) = layout.loop_point() else {
+        return Ok(None);
+    };
+    let read = |from: u32| {
+        let mut cursor = Cursor::seek_layer(layout, product, layer, from);
+        std::iter::from_fn(|| cursor.as_mut()?.next_layer(layout, product, layer))
+            .take(BESIDE as usize)
+            .map(|frame| frame.map(|sample| f32::from(sample) / 32_768.0))
+            .collect()
+    };
+    let end = layout.frames().saturating_sub(BESIDE).max(again);
+    Ok(Some([read(end), read(again)]))
 }
 
 /// Game-side state and the single writer of audio commands.
