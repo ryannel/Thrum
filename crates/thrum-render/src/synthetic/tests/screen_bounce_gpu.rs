@@ -4,7 +4,7 @@ use super::*;
 use crate::capabilities::{
     AmbientOcclusionMethod::{ScreenSpace, Traced},
     AmbientOcclusionRequest, DeviceProfile, GlobalIlluminationFallback, GlobalIlluminationMethod,
-    GlobalIlluminationRequest, RayStructureSelection,
+    GlobalIlluminationRequest,
 };
 use glam::{Mat4, Vec3};
 
@@ -433,12 +433,7 @@ fn screen_bounce_gpu_serves_alone_without_occlusion_and_beside_traced_occlusion(
     let draw = Draw::new(&portable, probes);
     let selection = draw.prepared.global_illumination_selection();
     assert_eq!(selection.method, Some(GlobalIlluminationMethod::Screen));
-    assert_eq!(
-        selection.fallback,
-        Some(GlobalIlluminationFallback::RayStructure(
-            RayStructureSelection::MissingRayQuery
-        ))
-    );
+    assert_eq!(selection.fallback, Some(GlobalIlluminationFallback::NoSky));
     drop(draw);
     let alone_on = Draw::new(&portable, with_bounce(alone)).settled();
     let [off, on] = [&alone_off, &alone_on].map(|bytes| rgb(&view, bytes, beside()));
