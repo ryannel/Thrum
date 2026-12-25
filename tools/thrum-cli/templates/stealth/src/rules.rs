@@ -242,10 +242,9 @@ pub fn prefabs(game: Game) -> Game {
             .remembers(seconds(10)),
     );
     let [wide, high] = DOOR;
+    let planks = Material::planks(WOOD.1);
     let leaf = (
-        Model::cuboid(wide, high, 0.06)
-            .standing()
-            .material(Material::planks(WOOD.1)),
+        Model::cuboid(wide, high, 0.06).standing().material(planks),
         Collider3d::cuboid(wide, high, 0.06).standing().on(STONE),
     );
     let lantern = (
@@ -259,14 +258,12 @@ pub fn prefabs(game: Game) -> Game {
     );
     let gold = Material::metal(Color::GOLD);
     let bell = Model::lathe([[0.21, 0.0], [0.15, 0.08], [0.12, 0.25], [0.03, 0.34]]).smooth();
+    let bell = (bell.standing().material(gold),);
     let ring = Model::ring(0.05, 0.02).lying().material(gold);
+    let ring = (Transform3d::at(0, 0.37, 0), ring);
     game.prefab(GUARD, PrefabDef::new(guard).child(lantern).child(flame))
         .prefab(LEAF_OF_A_DOOR, PrefabDef::new(leaf))
-        .prefab(
-            BELL_ON_ITS_PLINTH,
-            PrefabDef::new((bell.standing().material(gold),))
-                .child((Transform3d::at(0, 0.37, 0), ring)),
-        )
+        .prefab(BELL_ON_ITS_PLINTH, PrefabDef::new(bell).child(ring))
 }
 
 /// The rules of the court.
@@ -294,11 +291,8 @@ fn build(mut level: LevelMut3d) {
         level.add(tree, vec3(x, 0, z), STONE);
     }
     let well = Model::cylinder(1.1, 0.9).hollow(0.25).standing();
-    level.add(
-        well.material(Material::stone(WALL.1)),
-        vec3(-9.5, 0, 5),
-        STONE,
-    );
+    let stones = Material::stone(WALL.1);
+    level.add(well.material(stones), vec3(-9.5, 0, 5), STONE);
     for (mark, [x, y, z]) in ROUNDS {
         level.set_mark(mark, vec3(x, y, z));
     }
