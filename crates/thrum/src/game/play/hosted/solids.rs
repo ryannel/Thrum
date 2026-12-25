@@ -269,7 +269,11 @@ pub(super) fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterato
         .axes()
         .map(|axis| Vec3::from_array(axis.f32()));
     let size = model.size.f32();
-    let foot = if model.standing { size[1] / 2.0 } else { 0.0 };
+    let foot = if model.standing.on_foot {
+        size[1] / 2.0
+    } else {
+        0.0
+    };
     let piece = |pool: u32, lift: f32, size: [f32; 3]| {
         let columns: [Vec3; 3] =
             std::array::from_fn(|column| axes[column] * (size[column] * scale[column]));

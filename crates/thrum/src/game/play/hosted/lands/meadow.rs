@@ -100,7 +100,7 @@ pub(super) fn piece(placed: Placed) -> Piece {
 fn under(model: &Model) -> f32 {
     match model.solid {
         Solid::Asset(_) => 0.0,
-        _ if model.standing => 0.0,
+        _ if model.standing.on_foot => 0.0,
         _ => 0.5 * model.size.y.float(),
     }
 }

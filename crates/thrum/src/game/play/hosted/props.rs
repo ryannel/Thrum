@@ -172,7 +172,7 @@ fn transform(shown: &Shown<'_>, file: &CatalogModel, own: crate::ModelAsset) -> 
     let axes = [axes.x_axis, axes.y_axis, axes.z_axis];
     let by = Vec3::from_array(shown.model.stretch(own).f32()) * Vec3::from_array(shown.scale);
     let mut origin = Vec3::from_array(shown.pose.position);
-    if shown.model.standing {
+    if shown.model.standing.on_foot {
         // The box is the file's as it was last cooked, so an edited model still stands.
         let [low, high] = [file.low, file.high].map(Vec3::from_array);
         let foot = ((low + high) * 0.5).with_y(low.y) * by;

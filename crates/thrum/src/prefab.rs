@@ -286,6 +286,16 @@ impl<N> Prefab<N> {
         N::SCHEMA
     }
 
+    /// What a spawn of it is, with nothing of its spawner's.
+    pub(crate) fn spec(self) -> SpawnSpec {
+        SpawnSpec {
+            declaration: self.declaration,
+            pending: PlacementEdits::default(),
+            parent: None,
+            disabled: false,
+        }
+    }
+
     pub(crate) const fn kept_name(self) -> &'static str {
         self.declaration.name
     }
@@ -314,12 +324,7 @@ impl<N> Prefab<N> {
     /// ```
     pub fn with<I>(self, components: I) -> PrefabSpawn<N, I> {
         PrefabSpawn {
-            spec: SpawnSpec {
-                declaration: self.declaration,
-                pending: PlacementEdits::default(),
-                parent: None,
-                disabled: false,
-            },
+            spec: self.spec(),
             input: components,
             additions: (),
             need: PhantomData,
@@ -1062,6 +1067,16 @@ impl<T: Component, F: Fn(&mut T) + Send + Sync + 'static> Decorations for Tweak<
         builder.tweak(self)
     }
 }
+/// A change of one component, for a spawn that is put together while the game runs.
+pub(crate) fn tweak<T: WritableComponent>(
+    apply: impl Fn(&mut T) + Send + Sync + 'static,
+) -> impl FieldTweak + Send + Sync + 'static {
+    Tweak {
+        apply,
+        component: PhantomData::<fn() -> T>,
+    }
+}
+
 impl<T: Component, F: Fn(&mut T)> FieldTweak for Tweak<T, F> {
     fn column(&self) -> Column {
         Column::of::<T>()

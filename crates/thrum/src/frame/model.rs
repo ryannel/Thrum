@@ -14,10 +14,12 @@ use super::{
 };
 
 mod asset;
+mod stand;
 
 pub(crate) use asset::Name;
 pub use asset::{ModelAsset, ModelClip, Play};
 pub(crate) use asset::{Played, PlayedPose, Playing};
+pub(crate) use stand::Stand;
 
 #[derive(Data, Copy)]
 pub(crate) enum Solid {
@@ -49,7 +51,7 @@ pub(crate) enum Solid {
 pub struct Model {
     pub(crate) solid: Solid,
     pub(crate) size: Vec3,
-    pub(crate) standing: bool,
+    pub(crate) standing: Stand,
     /// How far the shape is turned from its own ahead to its entity's.
     pub(crate) turn: Angle,
     /// What the shape is made of. A rule can change it at any tick.
@@ -68,7 +70,7 @@ impl Model {
         Self {
             solid,
             size,
-            standing: false,
+            standing: Stand::default(),
             turn: Angle::ZERO,
             material: Material::matte(Color::WHITE),
             played: None,
@@ -152,7 +154,23 @@ impl Model {
     /// ```
     #[must_use]
     pub const fn standing(mut self) -> Self {
-        self.standing = true;
+        self.standing.on_foot = true;
+        self
+    }
+
+    /// Make it only as solid as the box around it, where a level holds it and in its
+    /// [`collider`](Self::collider). A model from a file is as solid as it looks without this.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const SHELF: ModelAsset = ModelAsset::new("shelf", [-1.0, 0.0, -0.2], [1.0, 2.0, 0.2]);
+    /// // Nothing is to fall between its boards.
+    /// let shelf = Model::new(SHELF).as_box();
+    /// assert_eq!(shelf.collider(), Collider3d::cuboid(2, 2, 0.4).standing());
+    /// ```
+    #[must_use]
+    pub const fn as_box(mut self) -> Self {
+        self.standing.boxed = true;
         self
     }
 
@@ -312,7 +330,7 @@ impl Model {
     /// The middle of the model's box from its transform, on its entity's axes.
     pub(crate) fn centre(&self) -> Vec3 {
         match self.solid {
-            _ if self.standing => Vec3::UP * (self.size.y / 2),
+            _ if self.standing.on_foot => Vec3::UP * (self.size.y / 2),
             Solid::Asset(asset) => {
                 let (middle, by) = (asset.middle(), self.stretch(asset));
                 self.facing()

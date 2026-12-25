@@ -1,0 +1,252 @@
+//! What the rules know of the game's model files: how solid each is, and what stands in each level.
+//!
+//! The asset catalog holds this in `src/art.world`, whose bytes the program carries. A development
+//! run reads the file instead, so that a save in a modelling program reaches the running game with
+//! no Rust to compile.
+//!
+//! One table serves the program. A model is asked for by its identity from places that hold no
+//! game, such as [`Model::collider`](crate::Model::collider) and a component that is read from an
+//! image, so the table is not a part of any world. Two worlds with the same rules and the same table
+//! run alike: a match compares [`print`] when a player joins.
+
+use std::{
+    collections::HashMap,
+    sync::{Arc, LazyLock, OnceLock, PoisonError, RwLock},
+};
+
+use thrum_scenery::{Level, Scenery, Solids};
+use thrum_sim3d::{MeshShape, MeshSource};
+
+use crate::{Error, ModelAsset, Result, Vec3, data::schema_id, space3d::point, vec3};
+
+/// Where the asset catalog writes it, from a game's folder.
+pub(crate) const FILE: &str = "src/art.world";
+
+/// How solid one model is.
+pub(crate) struct Solid {
+    pub(crate) from: Solids,
+    surface: OnceLock<Option<Arc<MeshShape>>>,
+}
+
+impl Solid {
+    fn new(from: Solids) -> Self {
+        Self {
+            from,
+            surface: OnceLock::new(),
+        }
+    }
+
+    /// The surface that a copy standing still takes, or none for a model of which nothing is solid.
+    pub(crate) fn surface(&self) -> Option<&Arc<MeshShape>> {
+        let build = || {
+            let surface = self.from.surface.as_ref()?;
+            let corners = surface.corners.iter().map(|&corner| point(place(corner)));
+            let source = MeshSource::new(corners.collect(), surface.triangles.clone());
+            match source {
+                Ok(source) => Some(Arc::new(MeshShape::new(source))),
+                Err(error) => {
+                    log::warn!("the solid shape of {}: {error}", self.from.model);
+                    None
+                }
+            }
+        };
+        self.surface.get_or_init(build).as_ref()
+    }
+}
+
+pub(crate) fn place([x, y, z]: [f32; 3]) -> Vec3 {
+    vec3(x, y, z)
+}
+
+#[derive(Default)]
+struct Table {
+    /// How many files the program's libraries had registered when it was last filled.
+    read: usize,
+    solids: HashMap<u128, &'static Solid>,
+    levels: HashMap<u128, Arc<Level>>,
+    /// One number for the file that was read last.
+    print: Option<u64>,
+}
+
+static TABLE: LazyLock<RwLock<Table>> = LazyLock::new(RwLock::default);
+static CARRIED: RwLock<Vec<&'static [u8]>> = RwLock::new(Vec::new());
+
+/// Carry the bytes of `src/art.world` in the program. The generated asset catalog says this.
+///
+/// ```standalone_crate
+/// thrum::__scenery!(&thrum::__derive::NO_SCENERY);
+/// ```
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __scenery {
+    ($bytes:expr) => {
+        const _: () = {
+            #[cfg_attr(
+                        target_family = "wasm",
+                        unsafe(export_name = concat!("thrum scenery of ", module_path!()))
+                    )]
+            extern "C" fn register() {
+                static BYTES: &[u8] = $bytes;
+                $crate::__derive::carry_scenery(BYTES);
+            }
+            $crate::__at_startup!(register);
+        };
+    };
+}
+
+/// A file of no models, for an example.
+///
+/// ```
+/// assert!(!thrum::__derive::NO_SCENERY.is_empty());
+/// ```
+#[doc(hidden)]
+pub static NO_SCENERY: [u8; 16] = *b"THRW\x01\0\0\0\0\0\0\0\0\0\0\0";
+
+/// Take the bytes of a program's scenery before its `main`.
+///
+/// ```
+/// thrum::__derive::carry_scenery(&thrum::__derive::NO_SCENERY);
+/// ```
+#[doc(hidden)]
+pub fn carry_scenery(bytes: &'static [u8]) {
+    let mut carried = CARRIED.write().unwrap_or_else(PoisonError::into_inner);
+    carried.push(bytes);
+}
+
+impl Table {
+    fn take(&mut self, bytes: &[u8]) -> Result {
+        let mut print = thrum_core::profile::Digest::default();
+        print.bytes(bytes);
+        let Scenery { models, levels } = Scenery::from_bytes(bytes).map_err(|error| {
+            Error::refused(
+                "T0612",
+                FILE,
+                error.to_string(),
+                "Run thrum assets, which writes it again from the files in assets/.",
+            )
+        })?;
+        for model in models {
+            let id = schema_id(&model.model, &[]);
+            // What did not change keeps its shape, and with it the tree that searches it.
+            if self.solids.get(&id).is_none_or(|held| held.from != model) {
+                self.solids
+                    .insert(id, Box::leak(Box::new(Solid::new(model))));
+            }
+        }
+        for level in levels {
+            let id = schema_id(&level.name, &[]);
+            if self.levels.get(&id).is_none_or(|held| **held != level) {
+                self.levels.insert(id, Arc::new(level));
+            }
+        }
+        self.print = Some(print.finish());
+        Ok(())
+    }
+}
+
+/// The table with everything in it that the program carries.
+fn table<R>(ask: impl FnOnce(&Table) -> R) -> R {
+    let carried = CARRIED.read().unwrap_or_else(PoisonError::into_inner);
+    let table = TABLE.read().unwrap_or_else(PoisonError::into_inner);
+    if table.read == carried.len() {
+        return ask(&table);
+    }
+    drop(table);
+    let mut table = TABLE.write().unwrap_or_else(PoisonError::into_inner);
+    for bytes in &carried[table.read..] {
+        if let Err(error) = table.take(bytes) {
+            log::warn!("{error}");
+        }
+    }
+    table.read = carried.len();
+    #[cfg(feature = "dev")]
+    if let Some(error) = saved().and_then(|bytes| table.take(&bytes).err()) {
+        log::warn!("{error}");
+    }
+    ask(&table)
+}
+
+/// Take what `src/art.world` says now, in a development run that goes on through a save.
+#[cfg(feature = "dev")]
+pub(crate) fn refresh() -> Result {
+    table(|_| ());
+    let mut table = TABLE.write().unwrap_or_else(PoisonError::into_inner);
+    saved().map_or(Ok(()), |bytes| table.take(&bytes))
+}
+
+/// The bytes of `src/art.world` in a development run, which may be newer than the program. A page
+/// of a browser has them beside the game's content.
+#[cfg(feature = "dev")]
+fn saved() -> Option<Vec<u8>> {
+    #[cfg(target_arch = "wasm32")]
+    let bytes = {
+        #[cfg(feature = "play")]
+        let files = crate::game::play::web::dev_string("thrumContent");
+        #[cfg(not(feature = "play"))]
+        let files = None::<String>;
+        let files = files.and_then(|text| {
+            serde_json::from_str::<std::collections::BTreeMap<String, String>>(&text).ok()
+        });
+        files.and_then(|files| unpacked(files.get(FILE)?))
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    let bytes = std::fs::read(FILE).ok();
+    bytes
+}
+
+/// What the table holds, to be put back when a game that read a newer file is refused.
+#[cfg(feature = "dev")]
+pub(crate) struct Held(
+    HashMap<u128, &'static Solid>,
+    HashMap<u128, Arc<Level>>,
+    Option<u64>,
+);
+
+#[cfg(feature = "dev")]
+impl Held {
+    pub(crate) fn now() -> Self {
+        table(|table| Self(table.solids.clone(), table.levels.clone(), table.print))
+    }
+
+    pub(crate) fn put_back(self) {
+        let mut table = TABLE.write().unwrap_or_else(PoisonError::into_inner);
+        (table.solids, table.levels, table.print) = (self.0, self.1, self.2);
+    }
+}
+
+/// The bytes that hexadecimal digits write.
+#[cfg(all(feature = "dev", any(target_arch = "wasm32", test)))]
+fn unpacked(text: &str) -> Option<Vec<u8>> {
+    let pairs = text.as_bytes().as_chunks::<2>().0.iter();
+    pairs
+        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok())
+        .collect()
+}
+
+/// How solid a model is, if the catalog says.
+pub(crate) fn solid(asset: ModelAsset) -> Option<&'static Solid> {
+    let id = asset.name.id;
+    table(|table| table.solids.get(&id).copied())
+}
+
+/// What stands in a level.
+pub(crate) fn level(id: u128) -> Option<Arc<Level>> {
+    table(|table| table.levels.get(&id).cloned())
+}
+
+/// One number for everything in the table, which two copies of a game compare before they play
+/// together. None for a game without models.
+#[cfg(feature = "multiplayer")]
+pub(crate) fn print() -> Option<u64> {
+    table(|table| table.print)
+}
+
+/// Say how solid a model is, for a test that has no catalog.
+#[cfg(test)]
+pub(crate) fn told(solids: Solids) {
+    let mut table = TABLE.write().unwrap_or_else(PoisonError::into_inner);
+    let id = schema_id(&solids.model, &[]);
+    table
+        .solids
+        .insert(id, Box::leak(Box::new(Solid::new(solids))));
+}

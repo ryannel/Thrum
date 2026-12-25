@@ -131,6 +131,12 @@ impl Entities<'_> {
         self.0.spawn(tuple)
     }
 
+    /// Whether a prefab gives what is spawned from it this component.
+    pub(crate) fn gives<T: Component>(&self, spec: &crate::prefab::SpawnSpec) -> bool {
+        let prepared = self.0.prefabs.spawn(spec);
+        prepared.is_ok_and(|prefab| prefab.get::<T>().is_some())
+    }
+
     /// Rebuild every kept field of a run save, replacing earlier spawns of those prefabs.
     ///
     /// ```

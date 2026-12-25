@@ -515,6 +515,10 @@ impl Game {
             .iter()
             .try_for_each(|(_, scene)| crate::scene::check::kind::characters(scene));
         let prefabs = Catalog::compile(prefabs, library_set)?;
+        for file in scenes.iter().flat_map(|(_, scene)| &scene.files) {
+            let told = file.check(&prefabs)?;
+            told.iter().for_each(|line| log::warn!("{line}"));
+        }
         let initial_values = std::iter::once(value.as_ref()).chain(
             resources
                 .iter()

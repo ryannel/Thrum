@@ -11,6 +11,7 @@ use thrum::prelude::*;
 mod body_prefabs;
 mod disabled_ancestor_overlap;
 mod family_directory;
+mod level_file;
 mod missing_part;
 mod ownership_game;
 mod placed_glyphs;
@@ -70,6 +71,7 @@ fn main() -> Result {
             "body_prefabs" => body_prefabs::play(),
             "disabled_ancestor_overlap" => disabled_ancestor_overlap::play(),
             "family_directory" => family_directory::play()?,
+            "level_file" => level_file::play()?,
             "missing_part" => missing_part::play()?,
             "ownership_game" => ownership_game::play()?,
             "placed_glyphs" => placed_glyphs::play()?,

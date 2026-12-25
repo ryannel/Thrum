@@ -62,7 +62,8 @@ impl Mark {
 
 impl fmt::Debug for Mark {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(label) = self.label {
+        // One of a level file is told by the name that the file has.
+        if let Some(label) = self.label.or_else(|| crate::data::names::of(self.id)) {
             write!(out, "{label:?}")
         } else {
             write!(out, "{:032x}", self.id)

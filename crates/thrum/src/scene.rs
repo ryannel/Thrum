@@ -90,6 +90,8 @@ pub(crate) struct Definition {
     pub(crate) space_cell: Option<crate::CellSize>,
     pub(crate) tiles: Arc<crate::Tileset>,
     pub(crate) level_limit: Option<usize>,
+    /// The level files it brings in.
+    pub(crate) files: Vec<&'static crate::level3d::Plan>,
     pub(crate) phase_values: Vec<ValueRef>,
     pub(crate) first_phase: Option<usize>,
     pub(crate) known_phases: check::Phases,
@@ -124,6 +126,38 @@ pub(crate) struct Definition {
 }
 
 impl Definition {
+    /// Bring in a level file before any rule of the scene, as it is entered and whenever the world
+    /// holds something else than the file does.
+    fn bring_in(
+        &mut self,
+        level: crate::LevelAsset,
+        layer: crate::SolidLayer,
+        made: crate::made::Made,
+    ) -> crate::LevelFile<'_> {
+        use crate::{Entities, Entity, Level3d, LevelMut3d, Model, Query, level3d};
+        // A rule is copied, and a scene is made again only when its maker saves.
+        let plan: &'static level3d::Plan =
+            Box::leak(Box::new(level3d::Plan::new(level, layer, made)));
+        self.models.extend(plan.models());
+        let at = self.files.len();
+        let bring = move |mut level: LevelMut3d<'_>,
+                          mut entities: Entities<'_>,
+                          standing: Query<'_, (Entity, &level3d::Standing)>,
+                          _: Query<'_, &Model>| {
+            level3d::bring_in(plan, &mut level, &mut entities, &standing);
+        };
+        let changed = move |level: Level3d<'_>| !level3d::stands(plan, &level);
+        let mut entering = self.authored_rules(bring);
+        let mut keeping = self.authored_rules(bring.when(changed));
+        self.enter.insert(at, entering.remove(0));
+        self.main.insert(at, (None, keeping.remove(0)));
+        self.files.push(plan);
+        crate::LevelFile {
+            plan,
+            scene: PhantomData,
+        }
+    }
+
     /// Whether the scene says it has a level: tiles, or a count of level shapes.
     pub(crate) fn has_level(&self) -> bool {
         !self.tiles.is_empty() || self.level_limit.is_some()
@@ -676,6 +710,29 @@ impl<S: SceneType> Scene<S> {
     pub fn tiles(&mut self, tiles: crate::Tileset) {
         self.definition.tiles = Arc::new(tiles);
         self.definition.space_cell.get_or_insert_default();
+    }
+
+    /// Bring in a level that a modelling program saved: its models, solid on this layer, its lamps
+    /// and its empties as marks. It is there before the scene's first rule runs. Say of the objects
+    /// that are something else what they are, by their names in the program.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const VILLAGE: LevelAsset = LevelAsset::new("village");
+    /// const WALLS: Layer = Layer::new("walls");
+    /// const GROUND: Layer = Layer::new("ground");
+    /// fn village(scene: &mut Scene) {
+    ///     scene.level(VILLAGE, WALLS).layer("Street*", GROUND).look_only("Ivy*");
+    /// }
+    /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
+    pub fn level(
+        &mut self,
+        level: crate::LevelAsset,
+        layer: impl Into<crate::SolidLayer>,
+    ) -> crate::LevelFile<'_> {
+        let made = crate::made::Made::here();
+        self.definition.bring_in(level, layer.into(), made)
     }
 
     /// Set the number of map and shape pieces the scene can hold. The default is 256.
