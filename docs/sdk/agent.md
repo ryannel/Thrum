@@ -234,11 +234,19 @@ was, brings the save in, pictures the same tick again and says what differs:
 - `previous_image` and `image` count the pictures that come with the answer.
   The earlier one is only the part inside `box`. Send `"pairs":true` for all
   of it, or `"pairs":false` for none. A picture you were given before that has
-  not changed is not sent again.
+  not changed is not sent again. With `"slightly":true` the two are not alike, but by so
+  little that it counts as nothing.
 - `world` lists the resource and component fields that differ, with the value
-  `before` and `after`. When a field changed on several entities of a prefab, one
-  row names the first and counts the `entities`. Past 512 entities the rest are
-  not compared.
+  `before` and `after`. What a save added has no `before`, and what it removed no
+  `after`. When a field changed on several entities of a prefab, one row names the
+  first and counts the `entities`. Other rows count the entities that `came` or `went`.
+  In a world of more than 512 entities the last row says how many were `not_compared`.
+
+```text
+{"what": "hero Poisoned", "entity": "0000000000000000000000000000000c", "before": {"left": 3}},
+{"what": "gull", "went": 1},
+{"what": "entities", "not_compared": 94}
+```
 
 A look, a shader or a colour shows at the paused tick. A rule shows after it has
 run, so give `experiment` the ticks to play, `{"frames":[30]}`, or
@@ -247,8 +255,12 @@ the paused tick afterwards. The next `experiment` `{}` plays the same turn and
 compares with this one. If you have stepped on since, it begins again from
 where the game is.
 
-Nothing but the save makes the two differ: played again with nothing saved, the
-same turn gives the same picture, and `changed` is 0.
+Played again with nothing saved, the same turn gives the same picture. `changed` is
+then 0, and at most `slightly` stands beside it. A save leaves a person in the middle of a stride, and a cloak in its folds. In
+Chrome new code comes with a new page, where people begin again from standing, so there
+an experiment stands them up before both pictures. Smoke, sparks and marks that your frame
+functions drew belong to the screen and not to the turn. New code begins without those
+that were there, so they can show as a difference.
 
 A picture costs a model about its area: some 690 tokens at 960 by 540, and a
 quarter of that with `"small":true`. Offscreen, the first 3D picture after a
@@ -854,7 +866,7 @@ list of nested field names.
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
 | `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, `lamps`, with `shown`, `left_out` and `most`, and `rate`, with `governed` and, when it is, `screen_hertz`, `pictures_a_second`, `picture_may_take_ms`, `order`, `gave_way`, `all_given`, `limited_by` and `why`. A game that goes on from a take adds [`turn`](#play-two-versions-side-by-side) |
-| `picture` | `step?`, `show?`, `fresh?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64), and `physics` if it is shown |
+| `picture` | `step?`, `show?`, `fresh?`, `starts?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64), and `physics` if it is shown |
 | `show` | `show` | An empty reply, and every picture from then on has those layers over it. `status` lists under `shows` what the game has |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `pixel` | `x?`, `y?`, `entity?`, `show?`, `parts?` | [What the pixel is](#ask-what-a-pixel-is), or without a place what the person points at. `parts` adds [why it looks as it does](#ask-why-it-looks-as-it-does). A long answer sends `progress` messages first. |

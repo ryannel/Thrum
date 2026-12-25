@@ -54,6 +54,9 @@ pub(crate) enum Request {
         /// it and can be compared with another.
         #[serde(default)]
         fresh: bool,
+        /// It is the first of a turn that is compared with the same one after a save.
+        #[serde(default)]
+        starts: bool,
     },
     /// Draw these over the running game from now on, for the player to see.
     Show {

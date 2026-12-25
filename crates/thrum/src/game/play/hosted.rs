@@ -33,6 +33,7 @@ use crate::{
     Camera2d, Color, Entity, Key, Player, Shape2d, Sprite, TestGame, Transform2d, data::Stored,
 };
 
+mod cloud_sea;
 pub(in crate::game) mod drawn3d;
 mod flat;
 mod keys;

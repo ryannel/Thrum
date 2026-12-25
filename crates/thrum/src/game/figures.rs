@@ -139,7 +139,63 @@ impl Figures {
     }
 }
 
+/// The bodies of a screen's figures at one tick, to go back to. A tool asks for them, and so do
+/// tests. An exported game holds none of this.
+#[cfg(any(feature = "dev", debug_assertions))]
+#[cfg_attr(not(feature = "play"), derive(Default))]
+pub(super) struct Bodies(#[cfg(feature = "play")] Option<Box<dyn host::Host>>);
+
 impl TestGame {
+    /// A copy of the figures' bodies.
+    #[cfg(any(feature = "dev", debug_assertions))]
+    pub(super) fn copy_bodies(&self) -> Bodies {
+        #[cfg(feature = "play")]
+        return Bodies(self.screen.figures.host.as_ref().map(|host| host.copy()));
+        #[cfg(not(feature = "play"))]
+        Bodies::default()
+    }
+
+    /// Give the figures bodies that were copied at the tick this world stands at, so that each goes
+    /// on in the same stride and what it wears in the same folds.
+    #[cfg(any(feature = "dev", debug_assertions))]
+    pub(super) fn take_bodies(&mut self, bodies: &Bodies) {
+        #[cfg(feature = "play")]
+        {
+            self.screen.figures.host = bodies.0.as_ref().map(|host| host.copy());
+        }
+        #[cfg(not(feature = "play"))]
+        let _ = bodies;
+        self.sample_figures();
+    }
+
+    /// Go on with the bodies of the game that runs, whose world this build of it has taken over.
+    /// Its window calls this at a save.
+    ///
+    /// ```
+    /// let room = || thrum::Game::new("Room").scene(|_: &mut thrum::Scene| {});
+    /// let running = room().test().unwrap();
+    /// let handoff = running.__take_reload_handoff().unwrap();
+    /// let (mut next, ..) = room().__start_for_reload(&handoff).unwrap();
+    /// next.__walk_on_from(&running);
+    /// ```
+    #[doc(hidden)]
+    #[cfg(any(feature = "dev", debug_assertions))]
+    pub fn __walk_on_from(&mut self, running: &Self) {
+        let taken = self.initial_image.is_some() && self.runtime.tick() == running.runtime.tick();
+        if taken && self.authority.program.rate() == running.authority.program.rate() {
+            self.take_bodies(&running.copy_bodies());
+        }
+    }
+
+    /// A turn starts here that will be compared with the same one after a save. In a browser new
+    /// code comes with a new page, where every body begins anew, so there each begins anew now too.
+    #[cfg(feature = "dev")]
+    pub(super) fn start_bodies(&mut self) {
+        if cfg!(target_arch = "wasm32") {
+            self.sample_figures();
+        }
+    }
+
     /// Note what every figure did at the tick just committed.
     pub(super) fn sample_figures(&mut self) {
         self.screen.figures.sampled = Some(self.runtime.tick());

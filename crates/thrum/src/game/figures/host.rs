@@ -47,6 +47,10 @@ type Matrix = [[f32; 4]; 4];
 /// What a screen asks of its figures. Only [`install`] names the type behind it, so a game whose
 /// catalog has no model with gaits holds none of its code.
 pub(super) trait Host: Send {
+    /// The same bodies, for a game whose committed world is the one these stand in. Its next
+    /// [`sample`](Self::sample) at the same tick finds them there, and they go on from it.
+    #[cfg(any(feature = "dev", debug_assertions))]
+    fn copy(&self) -> Box<dyn Host>;
     /// Note where the figures are at a tick just committed, and what there is to stand on.
     fn sample(
         &mut self,
@@ -160,6 +164,7 @@ struct Build {
     figure: Figure,
 }
 
+#[derive(Clone)]
 struct Sample {
     tick: u64,
     /// Counts the ticks in which the world moved.
@@ -184,6 +189,7 @@ struct Print {
 }
 
 /// The body of one figure and what it stands with.
+#[derive(Clone)]
 struct Walker {
     body: Body,
     rig: Arc<Locomotion>,
@@ -222,7 +228,7 @@ struct Walker {
     corrections: Option<u64>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Person {
     samples: VecDeque<Sample>,
     /// The last place that was sampled, for telling a jump from a step.
@@ -231,7 +237,7 @@ struct Person {
     alpha: f32,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct People {
     stage: Arc<Stage>,
     bodies: BTreeMap<Entity, Person>,
@@ -242,6 +248,8 @@ struct People {
     read: bool,
     tick: Option<u64>,
     clock: Option<u64>,
+    /// The bodies come from another game, which stood where this one does.
+    copied: bool,
 }
 
 /// `angle` between minus and plus half a turn.
@@ -672,6 +680,18 @@ impl Walker {
 }
 
 impl Person {
+    /// Stand in the same place of another game, with what that one has there to stand on.
+    fn stand_in(&mut self, build: Build, stage: &Arc<Stage>) {
+        let builds = self.samples.iter_mut().map(|sample| &mut sample.build);
+        for known in builds.chain(self.walker.as_mut().map(|walker| &mut walker.build)) {
+            known.handle = build.handle;
+        }
+        if let Some(sample) = self.samples.back_mut() {
+            sample.build = build;
+            sample.stage = Arc::clone(stage);
+        }
+    }
+
     /// Walk through every sample up to `tick`.
     fn advance(
         &mut self,
@@ -738,6 +758,14 @@ impl Person {
 }
 
 impl Host for People {
+    #[cfg(any(feature = "dev", debug_assertions))]
+    fn copy(&self) -> Box<dyn Host> {
+        Box::new(Self {
+            copied: true,
+            ..self.clone()
+        })
+    }
+
     fn sample(
         &mut self,
         standing: Standing<'_>,
@@ -747,17 +775,19 @@ impl Host for People {
     ) {
         let state = standing.state();
         let tick = standing.tick();
-        if self.tick.is_some_and(|last| tick <= last) {
+        let copied = std::mem::take(&mut self.copied) && self.tick == Some(tick);
+        if !copied && self.tick.is_some_and(|last| tick <= last) {
             // The world went back, and what the bodies remember is still to come.
             self.bodies.clear();
         }
         self.tick = Some(tick);
         // A pause commits ticks in which the game's own clock stands still.
         let clock = state.tick_number(tick);
-        if self.clock.replace(clock) == Some(clock) && !self.bodies.is_empty() {
+        if self.clock.replace(clock) == Some(clock) && !self.bodies.is_empty() && !copied {
             return;
         }
-        let stage = Arc::new(Stage::new(&self.stage, standing, colliders, found));
+        let stage = Stage::new(&self.stage, standing, colliders, found, copied);
+        let stage = Arc::new(stage);
         let before = std::mem::replace(&mut self.stage, Arc::clone(&stage));
         let found: Vec<_> = found
             .iter()
@@ -779,6 +809,10 @@ impl Host for People {
                 placed,
                 figure: figure.at_rest(),
             };
+            if copied && !person.samples.is_empty() {
+                person.stand_in(build, &stage);
+                continue;
+            }
             let place = if climbs || standing.parent(entity).is_some() {
                 Place::new(&ends.now, Support::Held, 0, climbs)
             } else {
@@ -801,7 +835,10 @@ impl Host for People {
             });
         }
         // One that is gone, or whose model is no longer a rigged one, leaves no body behind.
-        let noted = |person: &Person| person.samples.back().is_some_and(|last| last.tick == tick);
+        let noted = |person: &Person| {
+            let last = person.samples.back();
+            last.is_some_and(|last| Arc::ptr_eq(&last.stage, &stage))
+        };
         self.bodies.retain(|_, person| noted(person));
     }
 

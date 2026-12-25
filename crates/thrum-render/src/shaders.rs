@@ -109,6 +109,7 @@ macro_rules! wgsl {
             $crate::shaders::wgsl!(@bytes "atmosphere/lut.wgsl"),
             $crate::shaders::wgsl!(@bytes $multiple),
             $crate::shaders::wgsl!(@bytes "atmosphere/lut_sky_transport.wgsl"),
+            $crate::shaders::wgsl!(@bytes "atmosphere/lut_open_sky.wgsl"),
             $crate::shaders::wgsl!(@bytes $sky_view),
         )
     };

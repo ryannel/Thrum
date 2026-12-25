@@ -5,8 +5,8 @@ use thrum_core::profile::{StateDecodeError, StateReader};
 use thrum_land::Map;
 
 use super::{
-    BOX, Floor, Held, MADE_TERRAIN, MODEL, Piece, Recipe, SOIL_TERRAIN, Soil, SoilAsset, Solid,
-    TERRAIN, Terrain, WATER, Water,
+    BOX, FEEL, Feel, Floor, Held, MADE_TERRAIN, MODEL, Piece, Recipe, SOIL_TERRAIN, Soil,
+    SoilAsset, Solid, TERRAIN, Terrain, WATER, Water,
 };
 use crate::{
     Data, LevelPiece, Num,
@@ -21,8 +21,7 @@ impl Recipe {
         self.next.write(writer);
         (self.pieces.len() as u64).write(writer);
         for piece in &self.pieces {
-            piece.id.write(writer);
-            piece.solid.write(writer);
+            piece.write(writer);
             if let Solid::Terrain(terrain, _) = &piece.solid {
                 terrain.cell().write(writer);
                 (terrain.size().0 as u64).write(writer);
@@ -54,9 +53,23 @@ impl Recipe {
                 return Err(StateDecodeError::Invalid);
             }
             last = id.0;
-            let solid = Solid::read(&mut input)?;
             let made = crate::made::Made::default();
-            pieces.push(Piece { id, solid, made });
+            let mut kind = value(&mut input)?;
+            let mut feel = Feel::default();
+            if kind == FEEL {
+                feel = value(&mut input)?;
+                if feel.is_plain() || feel.fault().is_some() {
+                    return Err(StateDecodeError::Invalid);
+                }
+                kind = value(&mut input)?;
+            }
+            let solid = Solid::read(kind, &mut input)?;
+            pieces.push(Piece {
+                id,
+                solid,
+                made,
+                feel,
+            });
         }
         let held = count::<(crate::Mark, crate::Vec3)>(&mut input, limit)?;
         let mut marks = Vec::with_capacity(held);
@@ -82,9 +95,9 @@ impl Recipe {
 }
 
 impl Solid {
-    fn read(input: &mut DataReader<'_, '_>) -> Result<Self, StateDecodeError> {
-        Ok(match value::<u8>(input)? {
-            kind @ (TERRAIN | MADE_TERRAIN | SOIL_TERRAIN) => {
+    fn read(kind: u8, input: &mut DataReader<'_, '_>) -> Result<Self, StateDecodeError> {
+        Ok(match kind {
+            TERRAIN | MADE_TERRAIN | SOIL_TERRAIN => {
                 let id: u128 = value(input)?;
                 let material = if kind == MADE_TERRAIN {
                     value(input)?
@@ -214,6 +227,10 @@ mod tests {
                     id: LevelPiece(id),
                     solid,
                     made: crate::made::Made::default(),
+                    feel: Feel {
+                        friction: Num::from(id.min(1)) / 2,
+                        bounce: Num::ZERO,
+                    },
                 })
                 .collect(),
             marks: vec![(Mark::new("start"), vec3(4, 0, 1))],
@@ -288,6 +305,7 @@ mod tests {
                     made: crate::made::Made::default(),
                     id: LevelPiece(1),
                     solid: Solid::Water(Water::river([(Num::ZERO, Num::ZERO), (far, far)])),
+                    feel: Feel::default(),
                 }],
                 marks: Vec::new(),
             };
@@ -327,6 +345,7 @@ mod tests {
                 id: LevelPiece(1),
                 solid: Solid::Terrain(hill, Layer::new("rock")),
                 made: crate::made::Made::default(),
+                feel: Feel::default(),
             }],
             marks: Vec::new(),
         };

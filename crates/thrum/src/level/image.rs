@@ -2,7 +2,7 @@ use std::{mem::size_of, sync::Arc};
 
 use thrum_core::profile::{StateDecodeError, StateReader};
 
-use super::{Catalog, LevelPiece, Piece, Recipe, SolidPiece};
+use super::{Catalog, FEEL, Feel, LevelPiece, Piece, Recipe, SolidPiece};
 use crate::{Data, data::DataReader};
 
 impl Recipe {
@@ -25,11 +25,14 @@ impl Recipe {
                 let mut digest = thrum_core::profile::Digest::default();
                 let mut sink = crate::data::DataWriter::new(&mut digest);
                 for (cell, glyph) in map.cells() {
-                    if let Some((layer, one_way)) = tiles.glyphs.get(&glyph).and_then(|g| g.solid) {
+                    if let Some((solid, one_way)) = tiles.glyphs.get(&glyph).and_then(|g| g.solid) {
                         (map.centre(cell) * tiles.size).write(&mut sink);
                         tiles.size.write(&mut sink);
-                        layer.write(&mut sink);
+                        solid.layer.write(&mut sink);
                         one_way.write(&mut sink);
+                        if !solid.feel.is_plain() {
+                            solid.feel.write(&mut sink);
+                        }
                     }
                 }
                 digest.finish()
@@ -78,7 +81,11 @@ impl Recipe {
             }
             last_id = id.0;
             let solid = SolidPiece::read(&mut input).map_err(invalid)?;
-            let has_sheet = bool::read(&mut input).map_err(invalid)?;
+            let marks = u8::read(&mut input).map_err(invalid)?;
+            if marks > 1 | FEEL {
+                return Err(StateDecodeError::Invalid);
+            }
+            let has_sheet = marks & 1 != 0;
             let sheet = match solid {
                 SolidPiece::Map(key, _) if has_sheet && content.tiles.contains_key(&key) => {
                     Some(read_sheet(&mut input)?)
@@ -97,11 +104,19 @@ impl Recipe {
                 _ => None,
             };
             let made = crate::made::Made::default();
+            let mut feel = Feel::default();
+            if marks & FEEL != 0 {
+                feel = Feel::read(&mut input).map_err(invalid)?;
+                if feel.is_plain() || feel.fault().is_some() {
+                    return Err(StateDecodeError::Invalid);
+                }
+            }
             pieces.push(Piece {
                 id,
                 solid,
                 sheet,
                 made,
+                feel,
             });
         }
         Ok(Self { next, pieces })
@@ -142,12 +157,17 @@ mod tests {
                     ),
                     sheet: None,
                     made: crate::made::Made::default(),
+                    feel: Feel {
+                        friction: crate::num(0.02),
+                        bounce: crate::num(0.8),
+                    },
                 },
                 Piece {
                     id: LevelPiece(4),
                     solid: SolidPiece::Map(2, vec2(1, 0)),
                     sheet: Some(Arc::from("snow")),
                     made: crate::made::Made::default(),
+                    feel: Feel::default(),
                 },
             ],
         }

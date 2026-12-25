@@ -219,7 +219,8 @@ pub(super) fn install_program(
     }
     let over = super::overlay::over(&new_test_game, host.world_mut());
     let hills = super::lands::ground(solids.as_deref(), still);
-    outdoors::attach(host, contribution, hills, parts, drawer, over)?;
+    let sea = solids.as_ref().and_then(|solids| solids.cloud_sea());
+    outdoors::attach(host, contribution, hills, parts, [sea, drawer, over])?;
     {
         let overlay = host.world_mut().overlay.clone();
         let source = host.source_mut();

@@ -41,7 +41,7 @@ impl Held {
             .pieces
             .iter()
             .map(|piece| {
-                let value = match &piece.solid {
+                let mut value = match &piece.solid {
                     Solid::Terrain(terrain, layer) => json!({
                         "terrain": format!("{terrain:?}"),
                         "soils": terrain.soils().iter().map(|soil| format!("{soil:?}")).collect::<Vec<_>>(),
@@ -55,6 +55,10 @@ impl Held {
                     }),
                     Solid::Water(_) => waters.next().unwrap_or_default(),
                 };
+                if piece.solid.layer().is_some() {
+                    value["friction"] = piece.feel.friction.dev_read();
+                    value["bounce"] = piece.feel.bounce.dev_read();
+                }
                 (piece.id.0.to_string(), value)
             })
             .chain(recipe.marks.iter().enumerate().map(|(index, (mark, at))| {

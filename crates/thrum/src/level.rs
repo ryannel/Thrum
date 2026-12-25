@@ -10,7 +10,8 @@ use smallvec::SmallVec;
 use thrum_sim2d::{FixedCollision, Shape};
 
 use crate::{
-    Collider2d, Data, Error, Hit, Layer, Layers, Move2d, Num, Rect, Result, Swept, Vec2,
+    Collider2d, Data, Error, Hit, Layer, Layers, Move2d, Num, Rect, Result, SolidLayer, Swept,
+    Vec2,
     content::Catalog,
     data::DataWriter,
     made::Made,
@@ -19,6 +20,7 @@ use crate::{
         params::{Context, Param, ParameterList, ReadContext, ReadOnly},
     },
     runtime::Requests,
+    solid_layer::Feel,
     space::{BodyPath, Filter, Geometry, planar},
     vec2,
 };
@@ -37,6 +39,10 @@ pub use tiles::{Cell, GlyphSpawn, Mark, Placed, TileSpawn, Tilemap, Tileset};
 #[derive(Data, Copy, Eq, PartialOrd, Ord)]
 pub struct LevelPiece(pub(crate) u64);
 
+/// What a piece is to a body follows the piece, where it is not what every piece is. It is a bit of
+/// the byte that says whether a sheet follows.
+const FEEL: u8 = 2;
+
 #[derive(Data, Copy)]
 enum SolidPiece {
     Map(u128, Vec2),
@@ -50,6 +56,7 @@ struct Piece {
     solid: SolidPiece,
     sheet: Option<Arc<str>>,
     made: Made,
+    feel: Feel,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -77,7 +84,7 @@ impl Recipe {
             .map(|p| {
                 (
                     p.id.0.to_string(),
-                    serde_json::json!({"solid":p.solid.dev_read(),"sheet":p.sheet.as_deref()}),
+                    serde_json::json!({"solid":p.solid.dev_read(),"sheet":p.sheet.as_deref(),"feel":p.feel.dev_read()}),
                 )
             })
             .collect()
@@ -163,6 +170,7 @@ impl Recipe {
                 left.id == right.id
                     && left.sheet == right.sheet
                     && left.solid.same_encoding(&right.solid)
+                    && left.feel.same_encoding(&right.feel)
             })
     }
 
@@ -172,10 +180,14 @@ impl Recipe {
         for piece in &self.pieces {
             piece.id.write(writer);
             piece.solid.write(writer);
-            piece.sheet.is_some().write(writer);
+            let (sheet, felt) = (piece.sheet.is_some(), !piece.feel.is_plain());
+            (u8::from(sheet) | (u8::from(felt) * FEEL)).write(writer);
             if let Some(sheet) = &piece.sheet {
                 (sheet.len() as u64).write(writer);
                 writer.digest.bytes(sheet.as_bytes());
+            }
+            if felt {
+                piece.feel.write(writer);
             }
         }
     }
@@ -213,12 +225,14 @@ impl Recipe {
 }
 
 type PointKey = (u32, u32);
+/// A friction and a bounce, as their bits.
+type FeelKey = (u32, u32);
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum SolidKey {
     Map(u128, PointKey),
-    Rect(PointKey, PointKey, Layer),
-    Segment(PointKey, PointKey, Layer),
+    Rect(PointKey, PointKey, Layer, FeelKey),
+    Segment(PointKey, PointKey, Layer, FeelKey),
 }
 
 // History retains this reference beside the recipe. Equality and state
@@ -269,6 +283,7 @@ impl Cache {
         content: &Catalog,
     ) -> Result<Arc<Built>> {
         let point = |p: Vec2| (p.x.0.to_bits(), p.y.0.to_bits());
+        let felt = |feel: Feel| (feel.friction.0.to_bits(), feel.bounce.0.to_bits());
         let key = (
             scene,
             recipe
@@ -277,10 +292,10 @@ impl Cache {
                 .map(|piece| match piece.solid {
                     SolidPiece::Map(id, origin) => SolidKey::Map(id, point(origin)),
                     SolidPiece::Rect(rect, layer) => {
-                        SolidKey::Rect(point(rect.min), point(rect.max), layer)
+                        SolidKey::Rect(point(rect.min), point(rect.max), layer, felt(piece.feel))
                     }
                     SolidPiece::Segment(from, to, layer) => {
-                        SolidKey::Segment(point(from), point(to), layer)
+                        SolidKey::Segment(point(from), point(to), layer, felt(piece.feel))
                     }
                 })
                 .collect(),
@@ -300,6 +315,7 @@ impl Cache {
 struct Fixed {
     shape: Shape,
     layer: Layer,
+    feel: Feel,
     one_way: bool,
     tiles: Option<TileSpan>,
 }
@@ -358,7 +374,8 @@ impl Built {
             let first = out.solids.len();
             match piece.solid {
                 SolidPiece::Rect(rect, layer) => {
-                    out.rectangle(rect, layer, false, None);
+                    let feel = piece.feel;
+                    out.rectangle(rect, SolidLayer { layer, feel }, false, None);
                     cover(rect);
                 }
                 SolidPiece::Segment(from, to, layer) => {
@@ -369,6 +386,7 @@ impl Built {
                             radius: Num::ZERO.0,
                         },
                         layer,
+                        feel: piece.feel,
                         one_way: false,
                         tiles: None,
                     });
@@ -400,7 +418,13 @@ impl Built {
         Ok(out)
     }
 
-    fn rectangle(&mut self, rect: Rect, layer: Layer, one_way: bool, tiles: Option<TileSpan>) {
+    fn rectangle(
+        &mut self,
+        rect: Rect,
+        SolidLayer { layer, feel }: SolidLayer,
+        one_way: bool,
+        tiles: Option<TileSpan>,
+    ) {
         let fixed = Fixed {
             shape: Shape::Box {
                 minimum: planar(if one_way {
@@ -411,6 +435,7 @@ impl Built {
                 maximum: planar(rect.max),
             },
             layer,
+            feel,
             one_way,
             tiles,
         };
@@ -428,23 +453,24 @@ impl Built {
     fn map(&mut self, map: &Tilemap, origin: Vec2, tiles: &Tileset) {
         // Coalesce a contiguous horizontal face for the solver. Exact tile
         // overlap results can still map the span back to its original cells.
-        let mut run: Option<(Cell, Cell, Layer, bool)> = None;
-        let finish = |out: &mut Self, (first, last, layer, one_way): (Cell, Cell, Layer, bool)| {
-            let top = map.size().1 - first.1;
-            let lower = origin + vec2(first.0, top - 1) * tiles.size;
-            let upper = origin + vec2(last.0 + 1, top) * tiles.size;
-            out.rectangle(
-                Rect::new(lower, upper),
-                layer,
-                one_way,
-                Some(TileSpan {
-                    first,
-                    count: last.0 - first.0 + 1,
-                    size: tiles.size,
-                    origin_x: origin.x,
-                }),
-            );
-        };
+        let mut run: Option<(Cell, Cell, SolidLayer, bool)> = None;
+        let finish =
+            |out: &mut Self, (first, last, layer, one_way): (Cell, Cell, SolidLayer, bool)| {
+                let top = map.size().1 - first.1;
+                let lower = origin + vec2(first.0, top - 1) * tiles.size;
+                let upper = origin + vec2(last.0 + 1, top) * tiles.size;
+                out.rectangle(
+                    Rect::new(lower, upper),
+                    layer,
+                    one_way,
+                    Some(TileSpan {
+                        first,
+                        count: last.0 - first.0 + 1,
+                        size: tiles.size,
+                        origin_x: origin.x,
+                    }),
+                );
+            };
         for (cell, glyph) in map.cells() {
             let meaning = tiles.glyphs.get(&glyph);
             if let Some(mark) = meaning.and_then(|glyph| glyph.mark) {
@@ -507,7 +533,7 @@ impl<'t> Level2d<'t> {
     /// one-way: what the rigid-body step meets as static shapes. Each span's identity
     /// combines its authoritative `LevelPiece` ID from the world's recipe with its local
     /// span ordinal.
-    pub(crate) fn fixed_shapes(&self) -> impl Iterator<Item = (u128, Shape, bool)> + 't {
+    pub(crate) fn fixed_shapes(&self) -> impl Iterator<Item = (u128, Shape, Feel, bool)> + 't {
         let ids = self
             .piece_ids
             .iter()
@@ -519,7 +545,7 @@ impl<'t> Level2d<'t> {
             .solids
             .iter()
             .zip(ids)
-            .map(|(fixed, id)| (id, fixed.shape, fixed.one_way))
+            .map(|(fixed, id)| (id, fixed.shape, fixed.feel, fixed.one_way))
     }
 
     /// What [`fixed_shapes`](Self::fixed_shapes) answers follows from these.
@@ -971,7 +997,11 @@ impl LevelMut2d<'_> {
     }
 
     #[cfg_attr(feature = "dev", track_caller)]
-    fn add(&mut self, solid: SolidPiece, sheet: Option<Arc<str>>) -> LevelPiece {
+    fn add(&mut self, solid: SolidPiece, sheet: Option<Arc<str>>, feel: Feel) -> LevelPiece {
+        if let Some(why) = feel.fault() {
+            self.refuse(Error::refused("T0609", "level piece", why, Feel::FIX));
+            return LevelPiece(0);
+        }
         let limit = self.limit;
         let recipe = self.recipe();
         if recipe.pieces.len() >= limit {
@@ -995,6 +1025,7 @@ impl LevelMut2d<'_> {
             solid,
             sheet,
             made,
+            feel,
         });
         id
     }
@@ -1051,7 +1082,7 @@ impl LevelMut2d<'_> {
                 }
             }
             let sheet = Arc::from(self.tiles.sheet.as_str());
-            piece = self.add(SolidPiece::Map(key, origin), Some(sheet));
+            piece = self.add(SolidPiece::Map(key, origin), Some(sheet), Feel::default());
             if piece.0 != 0 {
                 let mut requests = self.requests.lock().expect("level edits");
                 let order = requests.level_order;
@@ -1079,7 +1110,8 @@ impl LevelMut2d<'_> {
         }
     }
 
-    /// Add a solid rectangle.
+    /// Add a solid rectangle. The layer says how slippery and how bouncy it is, as
+    /// `WALLS.bounce(0.8)`.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -1087,8 +1119,10 @@ impl LevelMut2d<'_> {
     ///     level.add_rect(Rect::centered(vec2(2, 2), 1, 2), Layer::new("walls"))
     /// }
     /// ```
-    pub fn add_rect(&mut self, rect: Rect, layer: Layer) -> LevelPiece {
-        self.add(SolidPiece::Rect(rect, layer), None)
+    #[cfg_attr(feature = "dev", track_caller)]
+    pub fn add_rect(&mut self, rect: Rect, layer: impl Into<SolidLayer>) -> LevelPiece {
+        let SolidLayer { layer, feel } = layer.into();
+        self.add(SolidPiece::Rect(rect, layer), None, feel)
     }
 
     /// Add a solid segment.
@@ -1099,8 +1133,15 @@ impl LevelMut2d<'_> {
     ///     level.add_segment(vec2(0, 0), vec2(4, 2), Layer::new("ramps"))
     /// }
     /// ```
-    pub fn add_segment(&mut self, from: Vec2, to: Vec2, layer: Layer) -> LevelPiece {
-        self.add(SolidPiece::Segment(from, to, layer), None)
+    #[cfg_attr(feature = "dev", track_caller)]
+    pub fn add_segment(
+        &mut self,
+        from: Vec2,
+        to: Vec2,
+        layer: impl Into<SolidLayer>,
+    ) -> LevelPiece {
+        let SolidLayer { layer, feel } = layer.into();
+        self.add(SolidPiece::Segment(from, to, layer), None, feel)
     }
 
     /// Remove a live piece once. The recipe slot is immediately reusable.

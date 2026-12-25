@@ -217,7 +217,12 @@ pub(crate) fn measure(path: &Path, model: &Model) -> Result<Measure, CookError> 
                          it, or take it out of `assets/`",
             });
         }
-        return Err(CookError::Source("no triangle primitives".into()));
+        let reason = if primitives.iter().any(|part| !part.indices.is_empty()) {
+            "a corner of it lies endlessly far away; move or delete that vertex"
+        } else {
+            "no triangle primitives"
+        };
+        return Err(CookError::Source(reason.into()));
     }
     Ok(Measure {
         low: low.to_array(),
@@ -243,8 +248,14 @@ pub(crate) fn inspect(
     path: &Path,
 ) -> Result<crate::inspect::MeshInspection, crate::inspect::InspectError> {
     use crate::inspect::{
-        Bounds3, InspectError, MaterialSummary, MeshInspection, MissingInput, check_relative_input,
+        Bounds3, InspectError, MaterialSummary, MeshInspection, MissingInput, from_the_top,
+        game_assets, shared_folder,
     };
+
+    let path: &Path = &from_the_top(path).map_err(|source| InspectError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
 
     let document = crate::document::open(path).map_err(|error| InspectError::InvalidSource {
         path: path.to_path_buf(),
@@ -252,12 +263,15 @@ pub(crate) fn inspect(
     })?;
 
     let base_dir = path.parent().unwrap_or_else(|| Path::new(""));
+    // One that lies outside the source tree is there, and is told when the model is read.
+    let is_missing =
+        |uri: &str| crate::material::beside(base_dir, uri).is_some_and(|file| !file.is_file());
     let mut missing = Vec::new();
 
     for buffer in document.buffers() {
         if let gltf::buffer::Source::Uri(uri) = buffer.source()
             && !uri.starts_with("data:")
-            && !check_relative_input(base_dir, uri)
+            && is_missing(uri)
         {
             let entry = MissingInput {
                 kind: "buffer".into(),
@@ -272,7 +286,7 @@ pub(crate) fn inspect(
     for image in document.images() {
         if let gltf::image::Source::Uri { uri, .. } = image.source()
             && !uri.starts_with("data:")
-            && !check_relative_input(base_dir, uri)
+            && is_missing(uri)
         {
             let entry = MissingInput {
                 kind: "texture".into(),
@@ -304,8 +318,12 @@ pub(crate) fn inspect(
         reason,
     };
     let bytes = crate::fs::read(path).map_err(|error| invalid(error.to_string()))?;
-    let model =
-        Model::read(Path::new(""), path, &bytes).map_err(|error| invalid(error.to_string()))?;
+    // A game reads what lies in its `assets`. Outside one, whatever the model names is read.
+    let game = game_assets(path);
+    let within = game.unwrap_or(Path::new(""));
+    let model = Model::read(within, path.strip_prefix(within).unwrap_or(path), &bytes)
+        .map_err(|error| invalid(error.to_string()))?;
+    let root = game.map_or_else(|| shared_folder(path, &model.files()), Path::to_owned);
 
     let scene = document
         .default_scene()
@@ -389,7 +407,7 @@ pub(crate) fn inspect(
         material_count: materials.len(),
         materials,
         notes: model.notes,
-        model: crate::appraise(Path::new(""), path).map_err(|error| invalid(error.to_string()))?,
+        model: crate::appraise(&root, path).map_err(|error| invalid(error.to_string()))?,
     })
 }
 

@@ -13,7 +13,9 @@ use surface::Surface;
 mod body;
 mod findings;
 mod maps;
+mod rays;
 mod surface;
+mod winding;
 
 /// What a model is, in metres and seconds.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -40,9 +42,23 @@ pub struct Appraisal {
     pub cannot_walk: Option<String>,
     /// What will look wrong or needs a look, the gravest first.
     pub findings: Vec<Finding>,
+    /// The folder that holds the model and every file it is read from, as a game's `assets` does.
+    #[serde(skip)]
+    pub root: PathBuf,
+    /// The model itself, in that folder.
+    #[serde(skip)]
+    pub path: PathBuf,
     /// The files it is read from besides its own.
     #[serde(skip)]
     pub files: Vec<PathBuf>,
+}
+
+impl Appraisal {
+    /// The box it fills as it stands: in its idle, or else in its file.
+    fn stood(&self) -> ([f32; 3], [f32; 3]) {
+        let idle = self.clips.iter().find(|clip| clip.used_as == "idle");
+        idle.map_or((self.low, self.high), |idle| (idle.low, idle.high))
+    }
 }
 
 /// The way a model faces, as an axis of its file.
@@ -195,6 +211,8 @@ impl Seen<'_> {
             clips,
             cannot_walk: gaits.and_then(|gaits| gaits.missing.clone()),
             findings: Vec::new(),
+            root: self.root.to_owned(),
+            path: self.path.to_owned(),
             files: self.files(),
         };
         appraisal.findings = self.findings(&appraisal, &materials);
@@ -202,10 +220,7 @@ impl Seen<'_> {
     }
 
     fn files(&self) -> Vec<PathBuf> {
-        let images = self.model.maps.iter().flat_map(crate::material::Map::files);
-        let mut files: Vec<_> = self.model.buffers.iter().chain(images).cloned().collect();
-        files.sort_unstable();
-        files.dedup();
+        let files = self.model.files();
         files.iter().map(|file| self.root.join(file)).collect()
     }
 

@@ -156,6 +156,7 @@ impl Levels {
             friction: n(0.6),
             restitution: N::ZERO,
             piece_ids: Some(ids),
+            materials: None,
         }
     }
 }
@@ -339,6 +340,7 @@ fn measure(rough: bool, sleeps: bool) -> Value {
         friction: n(0.6),
         restitution: N::ZERO,
         piece_ids: None,
+        materials: None,
     };
     let mut settings = Settings::default();
     if !sleeps {

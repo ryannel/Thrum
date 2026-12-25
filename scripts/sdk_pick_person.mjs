@@ -147,24 +147,29 @@ try {
             await mouse("mouseMoved", pointer);
         };
         for (let step = 0; step < 14; step++) { await follow(0.25); await sleep(30); }
-        const words = await wait(async () => {
-            await follow(1);
-            const now = await card();
-            return now.includes(expected) && now.includes("yard.rs") && now;
-        }, `${name} under the pointer: ${await card()}`);
-        const found = performance.now();
-        await mouse("mousePressed", pointer, {button: "left", clickCount: 1});
-        await mouse("mouseReleased", pointer, {button: "left", clickCount: 1});
-        const chosen = await wait(async () => {
-            const now = await card();
-            return now.includes("Chosen") && now.includes(expected) && now;
-        }, `${name} chosen`);
+        let words, found, chosen, tries = 0;
+        // It can walk behind something just as the person clicks, who then tries again.
+        for (; !chosen && tries < 5; tries++) {
+            words = await wait(async () => {
+                await follow(1);
+                const now = await card();
+                return now.includes(expected) && now.includes("yard.rs") && now;
+            }, `${name} under the pointer: ${await card()}`);
+            found ??= performance.now();
+            await mouse("mousePressed", pointer, {button: "left", clickCount: 1});
+            await mouse("mouseReleased", pointer, {button: "left", clickCount: 1});
+            for (const until = performance.now() + 1500; !chosen && performance.now() < until; await sleep(30)) {
+                const now = await card();
+                chosen = now.includes("Chosen") && now.includes(expected) && now;
+            }
+        }
+        assert(chosen, `${name} is not chosen: ${await card()}`);
         const fields = await wait(async () => {
             const now = await detail();
             return now.includes(name) && now.includes("Transform3d") && now;
         }, `${name}'s fields`);
         await sleep(900);
-        picked.push({name, id, words, chosen, fields: fields.slice(0, 300), ms: Math.round(found - began)});
+        picked.push({name, id, tries, words, chosen, fields: fields.slice(0, 300), ms: Math.round(found - began)});
     }
     // An agent asks what the person means.
     const asked = 900;

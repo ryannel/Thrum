@@ -45,6 +45,8 @@ fn somebody(clips: usize) -> Appraisal {
             mend: "Close it.".into(),
             at: Some([0.1, 1.7, 0.0]),
         }],
+        root: "/models".into(),
+        path: "/models/people/one.glb".into(),
         files: Vec::new(),
     }
 }
@@ -144,6 +146,7 @@ fn a_command_line_names_a_model_and_a_picture_or_a_window() {
     assert!(
         asked("fox.glb fox.png --message-format json").is_ok_and(|asked| asked.picture.is_some())
     );
+    assert!(asked("fox.glb FOX.PNG").is_ok());
     assert!(asked("fox.glb --web").is_ok_and(|asked| asked.window.is_some()));
     for wrong in [
         "",
@@ -152,6 +155,10 @@ fn a_command_line_names_a_model_and_a_picture_or_a_window() {
         "fox.glb --windows",
         "fox.glb a.png --window",
         "a --web --window",
+        // A shell gives two models for `*.glb`, and the second is no place for a picture.
+        "a.glb b.glb",
+        "a.glb a",
+        "a.glb a.jpg",
     ] {
         assert!(asked(wrong).is_err(), "{wrong}");
     }
@@ -203,9 +210,11 @@ fn a_model_brings_its_own_files_and_the_last_ones_go() {
     for name in ["fox.gltf", "fox.bin", "maps/coat.png", "wolf.glb"] {
         crate::fs::write(assets.join(name), name).expect("write");
     }
-    let model = kept::Model::new(&assets.join("fox.gltf")).expect("a model");
-    assert_eq!(model.name(), "people/fox");
     let mut own = somebody(0);
+    own.root = game.join("assets");
+    own.path = assets.join("fox.gltf");
+    let model = kept::Model::new(&own);
+    assert_eq!(model.name(), "people/fox");
     own.files = ["fox.bin", "maps/coat.png"]
         .map(|file| assets.join(file))
         .into();
@@ -236,6 +245,22 @@ fn a_model_brings_its_own_files_and_the_last_ones_go() {
     assert_eq!(there(), ["people/fox.bin", "people/fox.gltf"]);
     let bytes = crate::fs::read_to_string(to.join("people/fox.bin")).expect("read");
     assert_eq!(bytes, "longer than before");
+}
+
+#[test]
+fn a_window_has_the_model_over_the_middle_and_one_line_for_a_name() {
+    let mut own = somebody(1);
+    (own.low, own.high) = ([2.6, 0.0, -2.2], [3.4, 1.8, -1.8]);
+    own.clips[0].name = "Idle\npanel 0 0 0".into();
+    let told = panels::stage("one", &own).expect("words");
+    // Its middle is at (3, -2), and at (-3, 2) once it is turned to its front.
+    let stand = told
+        .lines()
+        .find_map(|line| line.strip_prefix("stand 180 "));
+    let at = stand.expect("where it stands").split(' ');
+    let at: Vec<f32> = at.map(|axis| axis.parse().expect("a number")).collect();
+    assert!((at[0] - 3.0).abs() < 1e-3 && at[1] == 0.0 && (at[2] + 2.0).abs() < 1e-3);
+    assert!(told.contains("\nclip 1 Idle\\npanel 0 0 0\n"), "{told}");
 }
 
 #[test]

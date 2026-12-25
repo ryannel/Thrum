@@ -2747,6 +2747,9 @@ fn open_gate(mut level: LevelMut2d<'_>, mut gate: ResMut<'_, Gate>) {
 }
 ```
 
+Rigid bodies slide and bounce on a piece as its layer says: `WALLS.friction(0.02)` is ice and `WALLS.bounce(0.8)` rubber,
+here and in a tileset's `solid` ([the rules](bodies.md#ice-rubber-and-a-moving-deck)).
+
 `add_rect` and `add_segment` give a `LevelPiece`, and `remove` takes it away once. `add_tiles(map, origin)`
 places another map beside the first, and `clear` empties the level. A scene holds 256 pieces unless
 `scene.level_shapes` sets another limit.
@@ -3081,7 +3084,8 @@ otherwise. `.mass(m)` sets the density that gives that mass instead. `mass_now()
 right in the tick the body is spawned, before any step. `.bounce(b)` keeps that share of the speed of
 approach, from 0 to 1, and `.friction(f)` is how much a sliding contact resists. `.damping(linear, angular)`
 slows a body down a little every tick, as air would, and a ball on level ground rolls for ever without it.
-`.moving(velocity)` and `.spinning(turns_per_second)` start a body in motion.
+`.moving(velocity)` and `.spinning(turns_per_second)` start a body in motion. A piece of the level has a
+friction and a bounce [on its layer](#ice-rubber-and-a-moving-deck), which says too how two of them meet.
 
 The game refuses a body it cannot make, at startup by the prefab's name and in the tick by the rule's name:
 a body with no collider, a body whose collider has an offset, a polygon of more than eight points or one
@@ -3174,7 +3178,8 @@ fn kick(mut balls: Query<'_, (&mut Body2d, &Transform2d), With<Ball>>, tick: Tic
 ```
 
 - `set_velocity(v)` and `set_spin(turns_per_second)` set the motion outright. `velocity()` and `spin()`
-  read it; a spin is in turns a second, counterclockwise.
+  read it; a spin is in turns a second, counterclockwise. For a kinematic body that a rule moves by its
+  `Transform2d` they tell how it went in the last step.
 - `push(force)` applies a force at the body's centre for this tick, and `push_at(force, point)` at a point
   in the world, which also turns the body.
 - `impulse(i)` and `impulse_at(i, point)` change the velocity at once, by the impulse over the mass.
@@ -3190,6 +3195,97 @@ A rule's write to a body's `Transform2d` means a different thing for each kind:
 
 After the step, every body's entity holds the body's place and turn in its `Transform2d`, so its sprite
 is drawn where the body is, and a rolling ball turns as it rolls.
+
+## Ice, rubber and a moving deck
+
+A piece of the level is as slippery and as bouncy as the layer you put it on says, and one that says nothing has
+a friction of 0.6 and no bounce:
+
+```rust
+use thrum::prelude::*;
+
+const TRACK: Layer = Layer::new("track");
+
+fn course(mut level: LevelMut3d) {
+    let slab = Model::cuboid(8, 0.5, 20);
+    level.add(slab.material(Color::hex(0xcfe3ee)), vec3(0, 0, 0), TRACK.friction(0.02));
+    level.add(Model::cuboid(0.4, 0.6, 20).material(Color::RED), vec3(4, 0.4, 0), TRACK.bounce(0.8));
+}
+
+fn pond(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(TRACK.friction(0.02)));
+}
+```
+
+`add_box`, `load`, `add_rect`, `add_segment` and a tileset's `solid` and `one_way` take the same. A question still
+asks for `TRACK`, and finds them all. The value is a `SolidLayer`, so a game with much ice
+names it once, as `fn ice() -> SolidLayer { TRACK.friction(0.02) }`.
+
+Two things that touch share one friction and one bounce, whichever of them is a body:
+
+- **The friction** is the square root of the product of the two, so ice is slippery under everything. A crate of 0.6
+  on ice of 0.02 slides as on 0.11: from 3 metres a second it goes 4.2 m, and on a floor of 0.6 it goes 0.8 m.
+- **The bounce** is that of the bouncier of the two. A dead ball comes back from a kerb of 0.8 at eight tenths of the
+  speed it came with, and from a drop to 0.64 of the height, which is the square. Under a metre a second nothing
+  bounces, so that a ball comes to rest.
+
+**What stands on a kinematic body goes with it.** Friction takes a crate along. A ball would only be set rolling, and
+a real one is left behind with two sevenths of the speed that its deck gains. A player takes the deck for the ground, so
+here a ball rides: it moves on a deck as it would if the deck stood still, stays where it rests, goes round with a
+turntable, and is damped toward the deck's speed and not toward a standstill. A slippery deck slides away under it, a
+ball that jumps takes the deck's speed along, and a deck that turns about at once leaves a ball as far behind as a
+crate. `.rolls_free()` gives you the real ball.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Ferry;
+
+fn dock(mut entities: Entities) {
+    entities.spawn((
+        Transform3d::at(0, 0, 0),
+        Body3d::kinematic(),
+        Collider3d::cuboid(4, 0.4, 4),
+        Model::cuboid(4, 0.4, 4),
+        Ferry,
+    ));
+    entities.spawn((
+        Transform3d::at(1, 0.7, 0),
+        Body3d::dynamic(),
+        Collider3d::sphere(0.5),
+        Model::sphere(0.5),
+    ));
+}
+
+fn sail(mut ferries: Query<&mut Transform3d, With<Ferry>>, tick: Tick) {
+    for at in &mut ferries {
+        at.position.x = 5 - Angle::turns(tick.in_scene() / seconds(8)).cos() * 5;
+    }
+}
+
+fn harbour(scene: &mut Scene) {
+    scene.on_enter(dock);
+    scene.rules((sail, physics3d::step));
+}
+
+#[test]
+fn the_ball_stays_on_the_ferry() -> Result {
+    let mut game = Game::new("Harbour").component::<Ferry>().scene(harbour).test()?;
+    game.step_for(seconds(8))?;
+    let ferry = game.single::<With<Ferry>>()?;
+    let ball = game.single::<(With<Body3d>, Without<Ferry>)>()?;
+    let along = game.get::<Transform3d>(ball)?.position.x - game.get::<Transform3d>(ferry)?.position.x;
+    assert!((along - 1).abs() < 0.1, "it is still a metre from the middle, not {along:?}");
+    Ok(())
+}
+```
+
+A rule that steers a ball reads how fast it goes over its floor as `ball.velocity() - ball.floor_velocity()`. The second
+is zero on a floor that stands still and in the air.
+
+A character moved by `move_shape` has no friction and slides on nothing. Its own rule reads the layer it stands on.
+[How it rides a deck](levels3d.md#move-a-character) is in that rule too.
 
 ## An upright body for a character
 
@@ -3425,8 +3521,8 @@ What differs in 3D:
   in it: they begin and end like any other, with `contact.sensor` true and no impulse. Give a doorway that never
   moves `Body3d::fixed()`. A sensor does not report the level.
 - **The level** is every solid piece of it: terrain, solid models, boxes and the scene's ground, which is solid once
-  it is on a layer, as in `Ground::flat().on(GROUND)`. All of it has a friction of 0.6 and no bounce. A body can
-  roll over the seams of a terrain or a row of boxes without tripping on them.
+  it is on a layer, as in `Ground::flat().on(GROUND)`. The layer says how slippery and how bouncy a piece
+  [is](#ice-rubber-and-a-moving-deck). A body can roll over the seams of a terrain or a row of boxes without tripping on them.
 
 ```rust
 use thrum::prelude::*;
@@ -4171,13 +4267,15 @@ where a place can be named the clay has its number.
 | It finds | What a player would see |
 | --- | --- |
 | `scale` | A model in centimetres, a hundred times too large or too small |
-| `inside-out` | The inside of its far side, through its front |
+| `inside-out` | The inside of its far side, through its front, for all of it or for faces that were turned over |
 | `no-normals`, `normals-turned` | Every edge round, or the light on the wrong side |
 | `seam` | A line in the light where the surface goes on and its normals do not |
 | `crack` | Sky through a gap between edges that were never joined |
 | `hole` | Nothing behind an opening, and a shadow thinner than the model |
+| `no-number`, `flat` | Triangles that are not there, or a model without a thickness |
 | `sheet` | A leaf or a cloth that is gone from behind, and casts no shadow while the Sun is behind it |
-| `off-the-ground` | Feet that hover or sink, or an origin that is not where the model stands |
+| `off-the-ground` | Feet that hover or sink, or an origin over or under the model |
+| `beside-its-origin` | A model that stands beside where the game puts it, and swings round that place when it turns |
 | `coarse-picture`, `large-picture` | Square texels close to, or memory spent on what no screen shows |
 | `no-uv`, `metal` | One colour where a picture should be, or a mirror where cloth should be |
 | `does-not-loop` | A walk or an idle that jumps each time round |
@@ -4185,6 +4283,13 @@ where a place can be named the clay has its number.
 
 An opening is left alone where nobody can see into it: under a model that stands on it, or inside another part, as a
 wrist is in its sleeve. The inner wall of a bowl is not inside out.
+
+`scale` is found for what is over 30 metres or under 2 centimetres. A crate of 20 centimetres that was made in
+centimetres is 20 metres wide and may be a house, so judge anything between by the picture beside somebody.
+
+The files that a model names are found as a game finds them, in other folders too. In a game they lie in its `assets`,
+and what lies outside is left out and told. A picture's name ends in `.png`, and `thrum view` never writes over the
+model or a file that it is read from.
 
 `--message-format json` gives all of it as one document, with the path of the picture as `picture`.
 `thrum inspect fox.glb` gives the words alone, at once, and reports on pictures and sounds as well. In
@@ -4252,6 +4357,10 @@ fn yard(scene: &mut Scene) {
 
 Only a scene with a `Camera3d` shows its level. Without one, or in a 2D game, the level is solid and not
 drawn, and `thrum check` and the log say so.
+
+Bodies slide and bounce on a piece as its layer says: `GROUND.friction(0.02)` is ice and `GROUND.bounce(0.8)` rubber,
+in the place of `GROUND` in any of these calls. [Ice, rubber and a moving deck](bodies.md#ice-rubber-and-a-moving-deck)
+gives the rules.
 
 A box is solid exactly. A sphere, a capsule and a cylinder are solid by a mesh of flat sides whose
 corners lie on the round, from 12 sides for a small one to 64 for a large one. A ramp is a box that
@@ -5639,6 +5748,9 @@ The wheels stand 1.5 metres apart and 2.6 from front to back, and have a radius 
 | `.travel(0.25)` | How far a wheel moves up and down. Twice as much takes a jump softly |
 | `.clearance(0.2)` | The gap under the body |
 | `.driven(Axle::REAR)`, `.gears(6)` | Which wheels pull. What `gear()` and `revs()` count |
+
+A road that is slippery itself, as `ROAD.friction(0.02)` where the level takes its layer, takes grip from every car on it:
+of all it had at 0.6, that leaves a fifth.
 
 Start with `grip` and `to_hundred`, then `steady`: a player on keys wants 1, and one who likes a slide wants 0.5. A rule
 may change a setting as the car goes. This one lets it slip on the grass and slows it there:
@@ -8657,7 +8769,7 @@ you put in the world, and which parts of the look are drawn.
 over. `.haze(amount)` fills the air: 0 is clear to 100 km, 0.15 a fair day and 1 all but hides a hill
 5 km away. It is the haze of a whole landscape, not a fog that fills a street. `.land(color)` gives the
 land out to the horizon a colour, which lights the scene from below; left out, it takes the colour of
-the scene's `Ground`.
+the scene's `Ground`. A place that hangs in the air has no land: [what is below](#what-is-below) says what it has.
 
 ```rust
 use thrum::prelude::*;
@@ -8673,6 +8785,42 @@ fn moonless(scene: &mut Scene) {
 
 With `moon: 0.0` the sky is full of stars and the land under it is black wherever no lamp shines.
 Clouds and wind are the scene's [weather](outdoors.md).
+
+### What is below
+
+A course in the sky, a floating island or a summit needs something to hang over. One word on the sky gives it:
+
+| Sky | What is below the horizon |
+| --- | --- |
+| `Sky::clear()` | Land, out to the horizon. |
+| `Sky::clear().open()` | Nothing but air. The sky goes on below: pale by day, dark at dusk, and with stars at night. |
+| `Sky::clear().over_clouds(-40.0)` | A sea of cloud whose highest billows stand 40 m below zero. |
+
+```rust
+use thrum::prelude::*;
+
+const TRACK: Layer = Layer::new("track");
+
+fn course(scene: &mut Scene) {
+    scene.sky(Sky::clear().over_clouds(-40.0));
+    scene.on_enter(|mut level: LevelMut3d| {
+        level.add(Model::cuboid(8, 0.5, 30), vec3(0, 0, 0), TRACK);
+    });
+    scene.camera(Camera3d::looking_at([12.0, 14.0, 20.0], [0.0, 0.0, 0.0]));
+}
+```
+
+Both hold for every Sun, haze and weather, from straight above to the horizon, and light the scene from below with what
+is seen there. The clouds take the Sun's colour and the shadows of what stands over them, drift with the wind, and
+swallow what goes into them: a pillar that runs down to -80 has no end to hide, and a marble that falls off is gone before
+its fall is over. Leave 20 m or more between the lowest thing a player looks at and the clouds, or their billows look
+small. They are for the eye alone, so a rule that catches a fall asks for a height. A scene with a flat `Ground` hides
+what is below it.
+
+`Screen<Sky>` changes all this too, as `sky.below = Below::Clouds(-60.0)`. A game draws the clouds if one of its scenes
+starts over them.
+
+### The time of day
 
 `Screen<Sky>` changes the light from a frame function. Keep the time of day in a resource, so every
 player sees the same one:
@@ -10711,11 +10859,19 @@ was, brings the save in, pictures the same tick again and says what differs:
 - `previous_image` and `image` count the pictures that come with the answer.
   The earlier one is only the part inside `box`. Send `"pairs":true` for all
   of it, or `"pairs":false` for none. A picture you were given before that has
-  not changed is not sent again.
+  not changed is not sent again. With `"slightly":true` the two are not alike, but by so
+  little that it counts as nothing.
 - `world` lists the resource and component fields that differ, with the value
-  `before` and `after`. When a field changed on several entities of a prefab, one
-  row names the first and counts the `entities`. Past 512 entities the rest are
-  not compared.
+  `before` and `after`. What a save added has no `before`, and what it removed no
+  `after`. When a field changed on several entities of a prefab, one row names the
+  first and counts the `entities`. Other rows count the entities that `came` or `went`.
+  In a world of more than 512 entities the last row says how many were `not_compared`.
+
+```text
+{"what": "hero Poisoned", "entity": "0000000000000000000000000000000c", "before": {"left": 3}},
+{"what": "gull", "went": 1},
+{"what": "entities", "not_compared": 94}
+```
 
 A look, a shader or a colour shows at the paused tick. A rule shows after it has
 run, so give `experiment` the ticks to play, `{"frames":[30]}`, or
@@ -10724,8 +10880,12 @@ the paused tick afterwards. The next `experiment` `{}` plays the same turn and
 compares with this one. If you have stepped on since, it begins again from
 where the game is.
 
-Nothing but the save makes the two differ: played again with nothing saved, the
-same turn gives the same picture, and `changed` is 0.
+Played again with nothing saved, the same turn gives the same picture. `changed` is
+then 0, and at most `slightly` stands beside it. A save leaves a person in the middle of a stride, and a cloak in its folds. In
+Chrome new code comes with a new page, where people begin again from standing, so there
+an experiment stands them up before both pictures. Smoke, sparks and marks that your frame
+functions drew belong to the screen and not to the turn. New code begins without those
+that were there, so they can show as a difference.
 
 A picture costs a model about its area: some 690 tokens at 960 by 540, and a
 quarter of that with `"small":true`. Offscreen, the first 3D picture after a
@@ -11331,7 +11491,7 @@ list of nested field names.
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
 | `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, `lamps`, with `shown`, `left_out` and `most`, and `rate`, with `governed` and, when it is, `screen_hertz`, `pictures_a_second`, `picture_may_take_ms`, `order`, `gave_way`, `all_given`, `limited_by` and `why`. A game that goes on from a take adds [`turn`](#play-two-versions-side-by-side) |
-| `picture` | `step?`, `show?`, `fresh?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64), and `physics` if it is shown |
+| `picture` | `step?`, `show?`, `fresh?`, `starts?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64), and `physics` if it is shown |
 | `show` | `show` | An empty reply, and every picture from then on has those layers over it. `status` lists under `shows` what the game has |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `pixel` | `x?`, `y?`, `entity?`, `show?`, `parts?` | [What the pixel is](#ask-what-a-pixel-is), or without a place what the person points at. `parts` adds [why it looks as it does](#ask-why-it-looks-as-it-does). A long answer sends `progress` messages first. |
@@ -13373,6 +13533,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Set gravity, or turn it off for one thing | `scene.physics3d(Physics3d::gravity(..))`, `.gravity_scale(0)` | [Rigid bodies](bodies.md#put-the-step-in-a-scene) |
 | Push, kick or spin a thing | `push`, `impulse`, `push_at` and `set_spin` on its body | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
 | Move a platform, a lift or a door | A `kinematic()` body whose `Transform3d` a rule writes | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
+| Make a floor of ice or a kerb of rubber | `TRACK.friction(0.02)`, `TRACK.bounce(0.8)` where a piece takes its layer | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
+| Keep a ball on a moving deck | Nothing: it rides. `.rolls_free()` leaves it behind, `floor_velocity()` reads the deck | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
 | Know what hit what and how hard | `Events<Contact3d>` in a rule after the step | [Rigid bodies](bodies.md#read-a-contact) |
 | Know that something came into a zone | A `.sensor()` collider on a fixed body, or `space.touching(zone)` | [Rigid bodies](bodies.md#bodies-in-3d) |
 | Make a car and drive it | `Car` beside a `Body3d`, and `car.drive(gas, brake, steer)` | [Drive a car](cars.md) |
@@ -13394,6 +13556,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Give the interface a font and colours | `Game::theme` with a `Theme` | [Show a game's interface](interface.md) |
 | Put lamps in a 3D scene | `Light3d` on an entity, and `Shown<Light3d>` for a flicker | [Light a 3D scene](light3d.md) |
 | Set the time of day or the haze in 3D | `scene.sky` with `Sky::dusk()`, `Sky::night()` or `.haze(0.4)` | [Light a 3D scene](light3d.md) |
+| Hang a course or an island in the sky | `Sky::clear().open()`, or `.over_clouds(-40.0)` for a sea of cloud | [Light a 3D scene](light3d.md#what-is-below) |
 | Show smoke, a flash, a tracer or a bullet hole in 3D | `Draw3d` and an `Effect3d` file | [Make a 3D game feel good](feel.md) |
 | Kick the camera for a shot or a landing in 3D | `camera.kick(Kick::up(1.5))` on `Screen<Camera3d>` | [Make a 3D game feel good](feel.md) |
 | Make a person or an animal walk | A `Figure` beside its `Model` | [Make a person walk](figures.md) |
@@ -13440,7 +13603,10 @@ Searching for one, as in `thrum docs --search raycast`, shows its section first.
 
 | Elsewhere | In Thrum | Chapter |
 |---|---|---|
-| restitution, bounciness, elasticity | `.bounce(b)` | [Rigid bodies](bodies.md#give-a-prefab-a-body) |
+| restitution, bounciness, elasticity | `.bounce(b)` on a body or a layer | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
+| physics material, physic material, surface friction | `LAYER.friction(f).bounce(b)` | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
+| moving platform, animatable body | `Body3d::kinematic()` | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
+| skybox, height fog, void | `Sky::open`, `Sky::over_clouds` | [Light a 3D scene](light3d.md#what-is-below) |
 | rigidbody, rigid body, physics body, static body | `Body3d`, `Body2d` | [Rigid bodies](bodies.md#give-a-prefab-a-body) |
 | torque, add force, apply force, angular velocity | `push_at`, `push`, `set_spin` | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
 | collision, collision event, on collision enter, manifold | `Contact3d`, `Contact2d` | [Rigid bodies](bodies.md#read-a-contact) |
@@ -14735,6 +14901,27 @@ use thrum::prelude::*;
 let _ = Ball3d::new(Vec3::ZERO).twists(Angle::degrees(20));
 ```
 
+## `thrum::Below`
+
+```rust
+pub enum Below {
+    Land,
+    Air,
+    Clouds(f32),
+}
+```
+
+What a [`Sky`] has below the horizon.
+
+```rust
+use thrum::prelude::*;
+let floating = Sky::clear().over_clouds(-40.0);
+assert_eq!(floating.below, Below::Clouds(-40.0));
+assert_eq!(Sky::clear().open().below, Below::Air);
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Default`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
 ## `thrum::Binding`
 
 ```rust
@@ -15021,7 +15208,8 @@ let _ = thrum::Body2d::dynamic().mass(70);
 pub fn bounce(self, bounce: impl Into<Num>) -> Self
 ```
 
-Set the bounce: 0 keeps none of the speed of approach, 1 keeps all of it.
+Set the bounce: 0 keeps none of the speed of approach, 1 keeps all of it. What it touches
+has a bounce too, and the bouncier of the two decides.
 ```rust
 let _ = thrum::Body2d::dynamic().bounce(0.5);
 ```
@@ -15032,7 +15220,8 @@ let _ = thrum::Body2d::dynamic().bounce(0.5);
 pub fn friction(self, friction: impl Into<Num>) -> Self
 ```
 
-Set the friction; a pair uses the square root of the two products. 0.6 unless said.
+Set the friction, which is 0.6 unless said. A pair uses the square root of the product of
+the two, so one of zero slides on everything.
 ```rust
 let _ = thrum::Body2d::dynamic().friction(0.9);
 ```
@@ -15071,6 +15260,20 @@ do not tip it, and it keeps the turn it was given.
 let _ = thrum::Body2d::dynamic().mass(70).upright();
 ```
 
+### `Body2d::rolls_free`
+
+```rust
+pub fn rolls_free(self) -> Self
+```
+
+Leave a ball to friction alone on a moving floor. Without this, what is round rides a
+kinematic body as it would roll on a floor that stands still: it stays where it rests on a
+platform that swings. A real ball is left behind, with a third of the speed that its
+floor gains.
+```rust
+let _ = thrum::Body2d::dynamic().rolls_free();
+```
+
 ### `Body2d::moving`
 
 ```rust
@@ -15099,9 +15302,27 @@ let _ = thrum::Body2d::dynamic().spinning(0.5);
 pub fn velocity(&self) -> Vec2
 ```
 
-The velocity, in units a second.
+The velocity, in units a second. That of a kinematic body which a rule moves by writing its
+`Transform2d` is how fast it went in the last step.
 ```rust
 assert_eq!(thrum::Body2d::dynamic().velocity(), thrum::Vec2::ZERO);
+```
+
+### `Body2d::floor_velocity`
+
+```rust
+pub fn floor_velocity(&self) -> Vec2
+```
+
+The velocity of the moving floor that a dynamic body stood on in the last step, where it
+stood: zero on a floor that stands still, and in the air. The body's own speed over its floor
+is its velocity less this.
+```rust
+use thrum::prelude::*;
+fn steer(ball: &mut Body2d, want: Vec2) {
+    let rolls = ball.velocity() - ball.floor_velocity();
+    ball.accelerate((want - rolls) * 4);
+}
 ```
 
 ### `Body2d::spin`
@@ -15344,7 +15565,8 @@ let _ = thrum::Body3d::dynamic().mass(70);
 pub fn bounce(self, bounce: impl Into<Num>) -> Self
 ```
 
-Set the bounce: 0 keeps none of the speed of approach, 1 keeps all of it.
+Set the bounce: 0 keeps none of the speed of approach, 1 keeps all of it. What it touches
+has a bounce too, and the bouncier of the two decides.
 ```rust
 let _ = thrum::Body3d::dynamic().bounce(0.5);
 ```
@@ -15355,7 +15577,8 @@ let _ = thrum::Body3d::dynamic().bounce(0.5);
 pub fn friction(self, friction: impl Into<Num>) -> Self
 ```
 
-Set the friction; a pair uses the square root of the two products. 0.6 unless said.
+Set the friction, which is 0.6 unless said. A pair uses the square root of the product of
+the two, so one of zero slides on everything.
 ```rust
 let _ = thrum::Body3d::dynamic().friction(0.9);
 ```
@@ -15394,6 +15617,20 @@ do not tip it, and it keeps the rotation it was given.
 let _ = thrum::Body3d::dynamic().mass(70).upright();
 ```
 
+### `Body3d::rolls_free`
+
+```rust
+pub fn rolls_free(self) -> Self
+```
+
+Leave a ball to friction alone on a moving floor. Without this, what is round rides a
+kinematic body as it would roll on a floor that stands still: it stays where it rests on a
+deck that swings and goes round with a turntable. A real ball is left behind, with two
+sevenths of the speed that its floor gains.
+```rust
+let _ = thrum::Body3d::dynamic().rolls_free();
+```
+
 ### `Body3d::moving`
 
 ```rust
@@ -15422,9 +15659,27 @@ let _top = thrum::Body3d::dynamic().spinning(thrum::vec3(0, 0.5, 0));
 pub fn velocity(&self) -> Vec3
 ```
 
-The velocity of the body's centre of mass, in metres a second.
+The velocity of the body's centre of mass, in metres a second. That of a kinematic body
+which a rule moves by writing its `Transform3d` is how fast it went in the last step.
 ```rust
 assert_eq!(thrum::Body3d::dynamic().velocity(), thrum::Vec3::ZERO);
+```
+
+### `Body3d::floor_velocity`
+
+```rust
+pub fn floor_velocity(&self) -> Vec3
+```
+
+The velocity of the moving floor that a dynamic body stood on in the last step, where it
+stood: zero on a floor that stands still, and in the air. The body's own speed over its floor
+is its velocity less this.
+```rust
+use thrum::prelude::*;
+fn steer(ball: &mut Body3d, want: Vec3) {
+    let rolls = ball.velocity() - ball.floor_velocity();
+    ball.accelerate((want - rolls) * 4);
+}
 ```
 
 ### `Body3d::spin`
@@ -20900,10 +21155,11 @@ let _ice = Ground::flat().material(Material::matte(Color::hex(0xcfe3ee)).roughne
 ### `Ground::on`
 
 ```rust
-pub fn on(self, layer: Layer) -> Self
+pub fn on(self, layer: impl Into<SolidLayer>) -> Self
 ```
 
-Make the ground solid on this layer. Without a layer it is only drawn.
+Make the ground solid on this layer. Without a layer it is only drawn. The layer says how
+slippery it is, as `LAND.friction(0.02)`.
 
 ```rust
 use thrum::prelude::*;
@@ -22037,6 +22293,36 @@ assert_eq!(WALLS, Layer::new("walls"));
 
 Implements `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `From<Layer>`, `Ord`, `PartialEq`, `PartialOrd`.
 
+### `Layer::friction`
+
+```rust
+pub fn friction(self, friction: impl Into<Num>) -> SolidLayer
+```
+
+Put something on this layer with another friction than 0.6. 0 has none, ice about 0.02 and
+rubber about 1.
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn pond(scene: &mut Scene) { scene.ground(Ground::flat().on(GROUND.friction(0.02))); }
+```
+
+### `Layer::bounce`
+
+```rust
+pub fn bounce(self, bounce: impl Into<Num>) -> SolidLayer
+```
+
+Put something that bounces on this layer: 0 keeps none of the speed of approach, 1 keeps all
+of it.
+```rust
+use thrum::prelude::*;
+const WALLS: Layer = Layer::new("walls");
+fn cushion(mut level: LevelMut2d) {
+    level.add_rect(Rect::centered(vec2(0, 0), 8, 0.4), WALLS.bounce(0.8));
+}
+```
+
 ### `Layer::new`
 
 ```rust
@@ -22642,10 +22928,11 @@ fn extend(mut level: LevelMut2d, map: &Tilemap) -> LevelPiece {
 ### `LevelMut2d::add_rect`
 
 ```rust
-pub fn add_rect(&mut self, rect: Rect, layer: Layer) -> LevelPiece
+pub fn add_rect(&mut self, rect: Rect, layer: impl Into<SolidLayer>) -> LevelPiece
 ```
 
-Add a solid rectangle.
+Add a solid rectangle. The layer says how slippery and how bouncy it is, as
+`WALLS.bounce(0.8)`.
 
 ```rust
 use thrum::prelude::*;
@@ -22657,7 +22944,7 @@ fn gate(mut level: LevelMut2d) -> LevelPiece {
 ### `LevelMut2d::add_segment`
 
 ```rust
-pub fn add_segment(&mut self, from: Vec2, to: Vec2, layer: Layer) -> LevelPiece
+pub fn add_segment(&mut self, from: Vec2, to: Vec2, layer: impl Into<SolidLayer>) -> LevelPiece
 ```
 
 Add a solid segment.
@@ -22737,10 +23024,11 @@ fn build(mut level: LevelMut3d) {
 ### `LevelMut3d::add`
 
 ```rust
-pub fn add(&mut self, model: Model, pose: impl Into<Transform3d>, layer: Layer) -> LevelPiece
+pub fn add(&mut self, model: Model, pose: impl Into<Transform3d>, layer: impl Into<SolidLayer>) -> LevelPiece
 ```
 
-Add a model that is drawn and solid, by its real shape.
+Add a model that is drawn and solid, by its real shape. The layer says how slippery and how
+bouncy it is, as `TRACK.friction(0.02)`.
 
 ```rust
 use thrum::prelude::*;
@@ -22769,7 +23057,7 @@ fn bush(mut level: LevelMut3d) -> LevelPiece {
 ### `LevelMut3d::add_box`
 
 ```rust
-pub fn add_box(&mut self, center: Vec3, size: Vec3, layer: Layer) -> LevelPiece
+pub fn add_box(&mut self, center: Vec3, size: Vec3, layer: impl Into<SolidLayer>) -> LevelPiece
 ```
 
 Add a box that is solid and not drawn, by its centre and full size.
@@ -22785,7 +23073,7 @@ fn fence(mut level: LevelMut3d) -> LevelPiece {
 ### `LevelMut3d::load`
 
 ```rust
-pub fn load(&mut self, terrain: &Terrain, layer: Layer) -> LevelPiece
+pub fn load(&mut self, terrain: &Terrain, layer: impl Into<SolidLayer>) -> LevelPiece
 ```
 
 Replace the level with a terrain, drawn and solid. Pour water after it.
@@ -33051,6 +33339,7 @@ pub struct Sky {
     pub haze: f32,
     pub moon: f32,
     pub land: Option<Color>,
+    pub below: Below,
 }
 ```
 
@@ -33147,6 +33436,32 @@ Give the land out to the horizon a colour.
 ```rust
 use thrum::{Color, Sky};
 let _desert = Sky::clear().land(Color::hex(0xc9a26b));
+```
+
+### `Sky::open`
+
+```rust
+pub const fn open(self) -> Self
+```
+
+Let the sky go on below the horizon, with no land in it, for a place that hangs in the air. It
+pales toward the depth, and lights the scene from below as it looks.
+
+```rust
+fn islands(scene: &mut thrum::Scene) { scene.sky(thrum::Sky::clear().open()); }
+```
+
+### `Sky::over_clouds`
+
+```rust
+pub const fn over_clouds(self, height: f32) -> Self
+```
+
+Hang the scene over a sea of cloud whose highest billows stand at this height in metres. What
+falls into it is lost to sight, and what stands over it lays its shadow on it.
+
+```rust
+fn summit(scene: &mut thrum::Scene) { scene.sky(thrum::Sky::dusk().over_clouds(-40.0)); }
 ```
 
 ## `thrum::Slide3d`
@@ -33805,6 +34120,56 @@ Name a soil of the asset catalog. The catalog writes this.
 
 ```rust
 const MOSS: thrum::SoilAsset = thrum::SoilAsset::new("soils/moss");
+```
+
+## `thrum::SolidLayer`
+
+```rust
+pub struct SolidLayer {
+    /* private fields */
+}
+```
+
+A layer, and how slippery and how bouncy what is put on it is. Whatever takes one takes a plain
+[`Layer`] too, whose friction is 0.6 and which does not bounce. A question asks for the layer.
+
+Two bodies that touch, or a body and a piece of the level, share one friction and one bounce: the
+friction is the square root of the product of the two, and the bounce is that of the bouncier.
+```rust
+use thrum::prelude::*;
+const TRACK: Layer = Layer::new("track");
+fn rink(mut level: LevelMut3d) {
+    let ice = Model::cuboid(8, 0.5, 20).material(Color::hex(0xcfe3ee));
+    level.add(ice, vec3(0, 0, 0), TRACK.friction(0.02));
+    let kerb = Model::cuboid(0.4, 0.6, 20).material(Color::RED);
+    level.add(kerb, vec3(4, 0.4, 0), TRACK.bounce(0.8));
+}
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `From<Layer>`, `PartialEq`.
+
+### `SolidLayer::friction`
+
+```rust
+pub fn friction(self, friction: impl Into<Num>) -> Self
+```
+
+Set the friction: 0 has none, ice about 0.02 and rubber about 1.
+```rust
+use thrum::prelude::*;
+let _glass = Layer::new("table").bounce(0.4).friction(0.1);
+```
+
+### `SolidLayer::bounce`
+
+```rust
+pub fn bounce(self, bounce: impl Into<Num>) -> Self
+```
+
+Set the bounce: 0 keeps none of the speed of approach, 1 keeps all of it.
+```rust
+use thrum::prelude::*;
+let _trampoline = Layer::new("cloth").friction(0.9).bounce(0.95);
 ```
 
 ## `thrum::Sound`
@@ -35355,7 +35720,7 @@ let _beach = Terrain::flat(128).material(SoilAsset::GRASS).shore(SoilAsset::SAND
 ### `Terrain::on`
 
 ```rust
-pub fn on(self, layer: Layer) -> Ground
+pub fn on(self, layer: impl Into<SolidLayer>) -> Ground
 ```
 
 Make this a scene's ground, solid on a layer.
@@ -39309,10 +39674,11 @@ let _set = Tileset::new("stone").tile_size(2);
 ### `Tileset::solid`
 
 ```rust
-pub fn solid(self, glyph: char, layer: Layer) -> Self
+pub fn solid(self, glyph: char, layer: impl Into<SolidLayer>) -> Self
 ```
 
-Put a solid tile on the given layer.
+Put a solid tile on the given layer, which says how slippery and how bouncy it is, as
+`WALLS.friction(0.02)`.
 
 ```rust
 use thrum::prelude::*;
@@ -39322,7 +39688,7 @@ let _set = Tileset::new("stone").solid('#', Layer::new("walls"));
 ### `Tileset::one_way`
 
 ```rust
-pub fn one_way(self, glyph: char, layer: Layer) -> Self
+pub fn one_way(self, glyph: char, layer: impl Into<SolidLayer>) -> Self
 ```
 
 Put a platform on the given layer that only blocks from above.

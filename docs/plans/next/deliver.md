@@ -349,8 +349,8 @@ Until 1.0 the middle number is the one that may break a game.
 - **The owner-only cloud volumes.** They are the 50 files in `examples/v1-game/assets/clouds/`, under
   `LicenseRef-Broadsides-Original`. Nothing under `crates/` holds or reads them: `plume-profiles.bin` in
   `thrum-cloud-model` is Thrum's own. Without a library `thrum-clouds` draws its own field, and `PlacedLibrary` waits
-  for shapes a game brings. The files stay in this repository's history, so opening the repository would publish them.
-  Publishing the crates does not.
+  for shapes a game brings. This repository is public and holds them, so anybody can read them today. Their note gives
+  nobody but the owner a right to use them. No release and no commit of the clean repository carries them.
 - **Games, examples, tests, evidence and captures.** The allowed list is `crates/` that the SDK and the tool reach,
   `vendor/wgpu-*`, `tools/thrum-cli`, `docs/sdk` and the lock file. `thrum-audio` compiles four sounds out of its own
   `tests/` folder into every game (`src/diagnostics.rs`). Move that behind a test feature.
@@ -426,9 +426,12 @@ which a plain `cargo test` cannot give it. `curl ... | sh` adds a server and a s
    --registry crates-io thrum` and the same for `thrum-cli` say so with `could not find`. A name is for ever.
 2. **The licence.** Recommended: MIT or Apache-2.0, as the user chooses, which is what Rust, wgpu and most crates use.
    It adds a patent grant to today's MIT. What is released under it stays so for ever.
-3. **The home.** Recommended: crates.io, and GitHub Releases in a new public repository that holds only releases and
-   their issues. Both are free. This repository can stay as it is, and should not be opened while the volumes are in
-   its history. The engine's source is public all the same, inside the crate.
+3. **The home.** Recommended: crates.io, and a new public repository `thrum` in a free GitHub organisation, for example
+   `thrum-engine`. It holds one commit for each release, which the release command writes: the engine's source, the tool,
+   the templates and the book, with the downloads and the issues beside them. This repository, 870 MB with its history,
+   takes the name `thrum-dev` and stays the place of work. An organisation, because GitHub does not tell `thrum` from
+   `Thrum`: in the owner's own account the new repository would take the old one's address, GitHub would stop sending
+   old links on, and the three games that name it by Git would stop building.
 4. **The keys.** Recommended: the owner's own accounts with a second factor, and one more person who owns both crates.
    The first release takes [a token](https://rust-lang.github.io/rfcs/2947-crates-io-token-scopes.html) with
    `publish-new`, limited to the two names and revoked that day. Later ones take `publish-update`, for a few days.
