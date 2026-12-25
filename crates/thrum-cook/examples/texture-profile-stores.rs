@@ -1,12 +1,13 @@
 //! Write the cooked stores CONTENT-LOOP WP24's browser check serves: `full` holds a mesh and a
 //! base colour in every profile, `astc` and `bc` hold that base colour in one compressed profile
 //! only. Prints each store's `HEAD` generation and the base colour's hash per profile as JSON.
-use std::{error::Error, fs, io::Write, path::Path};
+use std::{error::Error, io::Write, path::Path};
 
 use thrum_asset::Profile;
 use thrum_cook::{
     Cas, CookConfig, Cooker, Durability, Quality,
     demo::{self, ManifestEdit},
+    fs,
 };
 
 const BASE: &str = "textures/base";

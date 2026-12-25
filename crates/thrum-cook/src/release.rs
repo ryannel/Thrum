@@ -458,9 +458,9 @@ impl StoreFiles {
         let (name, bytes) = if let Some(hex) = path.strip_prefix("/cas/") {
             let shard = hex.get(..2).unwrap_or_default();
             let file = self.store.root().join("cas").join(shard).join(hex);
-            (format!("store/cas/{hex}"), fs::read(file)?)
+            (format!("store/cas/{hex}"), crate::fs::read(file)?)
         } else {
-            let head = fs::read(self.store.head_path())?;
+            let head = crate::fs::read(self.store.head_path())?;
             (format!("store/head-{}", short_name(&head)), head)
         };
         self.asked.borrow_mut().insert(name, bytes.clone());

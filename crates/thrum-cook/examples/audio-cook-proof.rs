@@ -10,7 +10,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             writeln!(
                 std::io::stdout().lock(),
                 "{}",
-                blake3::hash(&std::fs::read(pcm)?).to_hex()
+                blake3::hash(&thrum_cook::fs::read(pcm)?).to_hex()
             )?;
             Ok(())
         }
@@ -29,9 +29,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 }
 
 fn cook(source: &str, output: &str, kind: AudioKind) -> Result<(), Box<dyn Error>> {
-    std::fs::write(
+    thrum_cook::fs::write(
         output,
-        cook_audio(Path::new(source), &std::fs::read(source)?, kind)?,
+        cook_audio(Path::new(source), &thrum_cook::fs::read(source)?, kind)?,
     )?;
     Ok(())
 }

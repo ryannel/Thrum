@@ -1,11 +1,12 @@
 //! Single-writer content-addressed product store and atomic `HEAD` publication.
 
-use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use thrum_asset::{AssetStore, ContentHash, Head};
+
+use crate::fs;
 
 /// How strongly a write must survive failure.
 ///
@@ -44,17 +45,16 @@ impl Cas {
         let store = AssetStore::new(root);
         fs::create_dir_all(store.root().join("cas").join("tmp"))?;
         // One writer per store: two publishers would both claim the next generation.
-        let lock = fs::File::options()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(store.root().join("LOCK"))?;
+        let lock = fs::open_as(
+            store.root().join("LOCK"),
+            fs::File::options().create(true).truncate(false).write(true),
+        )?;
         lock.try_lock().map_err(|error| match error {
-            fs::TryLockError::WouldBlock => std::io::Error::new(
+            std::fs::TryLockError::WouldBlock => std::io::Error::new(
                 std::io::ErrorKind::WouldBlock,
                 "store is locked by another cooker",
             ),
-            fs::TryLockError::Error(error) => error,
+            std::fs::TryLockError::Error(error) => error,
         })?;
         let epoch = Self::epoch_of(&store)?;
         Ok(Self {
@@ -142,7 +142,7 @@ impl Cas {
             .join("tmp")
             .join(format!("{}-{serial}", std::process::id()));
         let result = (|| {
-            let mut file = fs::File::create(&temporary)?;
+            let mut file = fs::create(&temporary)?;
             file.write_all(bytes)?;
             if self.durability == Durability::Power {
                 file.sync_all()?;
@@ -157,7 +157,7 @@ impl Cas {
             if self.durability == Durability::Power
                 && let Some(parent) = path.parent()
             {
-                fs::File::open(parent)?.sync_all()?;
+                fs::open(parent)?.sync_all()?;
             }
             Ok(())
         })();

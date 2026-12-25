@@ -122,8 +122,8 @@ fn write_grid(
         max1 = max[1],
         max2 = max[2],
     );
-    std::fs::write(directory.join(format!("{name}.bin")), bin)?;
-    std::fs::write(directory.join(format!("{name}.gltf")), json)
+    crate::fs::write(directory.join(format!("{name}.bin")), bin)?;
+    crate::fs::write(directory.join(format!("{name}.gltf")), json)
 }
 
 /// Area-weighted vertex normals of counter-clockwise triangles.
@@ -247,7 +247,7 @@ pub fn write_cloud_volume(path: &Path, size: u32, seed: u32) -> std::io::Result<
             }
         }
     }
-    std::fs::write(path, encode_volume(size, size, size, &voxels))
+    crate::fs::write(path, encode_volume(size, size, size, &voxels))
 }
 
 fn lattice(x: i32, y: i32, z: i32, seed: u32) -> f32 {

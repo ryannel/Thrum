@@ -1,5 +1,7 @@
 //! Record the resolved versions that contribute to the cooker's product bytes.
 
+#![expect(clippy::disallowed_methods, reason = "what fails here stops the build")]
+
 use std::{env, fs, path::PathBuf};
 
 const LIBRARIES: &[&str] = &[

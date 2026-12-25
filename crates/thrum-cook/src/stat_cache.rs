@@ -168,7 +168,7 @@ impl StatCache {
             .par_iter()
             .map(|relative| {
                 let absolute = root.join(relative);
-                let Ok(meta) = std::fs::metadata(&absolute) else {
+                let Ok(meta) = crate::fs::metadata(&absolute) else {
                     return (relative.clone(), None, false);
                 };
                 if settle.is_some_and(|(now, age)| {
@@ -230,7 +230,7 @@ impl StatCache {
     /// Load a persisted cache; an absent or unreadable file yields an empty cache.
     pub fn load(path: &Path) -> Self {
         let mut bytes = Vec::new();
-        let read = std::fs::File::open(path).and_then(|mut file| file.read_to_end(&mut bytes));
+        let read = crate::fs::open(path).and_then(|mut file| file.read_to_end(&mut bytes));
         read.ok().and_then(|_| decode(&bytes)).unwrap_or_default()
     }
 
@@ -280,8 +280,8 @@ impl StatCache {
             out.extend_from_slice(entry.hash.as_bytes());
         }
         let temporary = path.with_extension("tmp");
-        std::fs::File::create(&temporary)?.write_all(&out)?;
-        std::fs::rename(temporary, path)
+        crate::fs::create(&temporary)?.write_all(&out)?;
+        crate::fs::rename(temporary, path)
     }
 }
 
@@ -342,21 +342,21 @@ impl<'a> Cursor<'a> {
 
 /// Hash a file and confirm its stamp did not change while it was read.
 fn hash_stable(path: &Path, before: Stamp) -> Option<ContentHash> {
-    let bytes = std::fs::read(path).ok()?;
+    let bytes = crate::fs::read(path).ok()?;
     let mut hasher = blake3::Hasher::new();
     if bytes.len() >= 1 << 20 {
         hasher.update_rayon(&bytes);
     } else {
         hasher.update(&bytes);
     }
-    let after = std::fs::metadata(path).ok().map(|meta| stamp(&meta))?;
+    let after = crate::fs::metadata(path).ok().map(|meta| stamp(&meta))?;
     (after == before && bytes.len() as u64 == before.len)
         .then(|| ContentHash::from_bytes(*hasher.finalize().as_bytes()))
 }
 
 fn walk(directory: &Path, relative: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     let start = out.len();
-    for item in std::fs::read_dir(directory)? {
+    for item in crate::fs::read_dir(directory)? {
         let item = item?;
         let name = item.file_name();
         if name.to_string_lossy().starts_with('.') {

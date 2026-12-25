@@ -47,7 +47,7 @@ impl AssetStore {
         match std::fs::read(self.head_path()) {
             Ok(bytes) => Head::decode(&bytes).map(Some),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error.into()),
+            Err(error) => Err(unread(&self.head_path(), &error)),
         }
     }
 
@@ -57,8 +57,10 @@ impl AssetStore {
     /// I/O failure, including a missing product.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn map(&self, hash: &ContentHash) -> Result<ProductBytes, AssetError> {
-        let file = std::fs::File::open(self.product_path(hash))?;
-        Ok(ProductBytes::map_immutable(&file)?)
+        let path = self.product_path(hash);
+        std::fs::File::open(&path)
+            .and_then(|file| ProductBytes::map_immutable(&file))
+            .map_err(|error| unread(&path, &error))
     }
 
     /// Map and validate the manifest a publication selects.
@@ -76,6 +78,12 @@ impl AssetStore {
             ))
         }
     }
+}
+
+/// `error` with the file it is about, which it does not say itself.
+fn unread(path: &Path, error: &std::io::Error) -> AssetError {
+    let told = format!("could not read {}: {error}", path.display());
+    std::io::Error::new(error.kind(), told).into()
 }
 
 /// Cheap change detector for a running game: one 64-byte read per poll.

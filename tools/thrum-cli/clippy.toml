@@ -6,7 +6,7 @@ allow-dbg-in-tests = false
 pass-by-value-size-limit = 256
 too-many-lines-threshold = 200
 
-# Their errors do not say which file or which program: src/fs.rs has each of them with a name in its error.
+# Their errors do not say which file or which program: thrum-cook's src/fs.rs has each of them with a name in its error.
 disallowed-methods = [
     { path = "std::fs::read", reason = "its error names no file: use crate::fs" },
     { path = "std::fs::read_to_string", reason = "its error names no file: use crate::fs" },
