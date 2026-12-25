@@ -140,7 +140,7 @@ async fn stops_asked_for_under_cloud_show_at_once(gpu: &thrum_test_support::Open
         source.view = source
             .view
             .with_incident_exposure(asked, -12.0 - asked, 18.0 - asked)
-            .and_then(|view| view.with_overcast_adaptation())
+            .and_then(thrum_render::synthetic::SyntheticView::with_overcast_adaptation)
             .expect("overcast meter");
         let time = Duration::from_millis(step * 16);
         let view = SurfaceOutput {
