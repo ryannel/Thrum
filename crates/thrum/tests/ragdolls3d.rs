@@ -145,10 +145,10 @@ fn somebody_falls_knocks_a_crate_over_the_floor_and_gets_up() -> Result {
 
 /// He falls from the origin with a body of his own and gets up metres away, with a crate asleep half
 /// way and another a step from where he lies.
-fn gets_up_among_crates(own: Body3d) -> Result {
+fn gets_up_among_crates(own: &Body3d) -> Result {
     let mut game = game().test()?;
     let shape = Collider3d::capsule(0.3, 1.7).standing().on(PEOPLE);
-    let who = game.spawn((Transform3d::ORIGIN, shape, Ragdoll::new(LIMBS), own, Heard))?;
+    let who = game.spawn((Transform3d::ORIGIN, shape, Ragdoll::new(LIMBS), *own, Heard))?;
     game.step_ticks(10)?;
     tell(&mut game, who, |doll| {
         doll.fall(vec3(0, 0, -5));
@@ -194,12 +194,12 @@ fn gets_up_among_crates(own: Body3d) -> Result {
 
 #[test]
 fn a_kinematic_body_comes_back_where_he_stands_and_sweeps_nothing_on_the_way() -> Result {
-    gets_up_among_crates(Body3d::kinematic())
+    gets_up_among_crates(&Body3d::kinematic())
 }
 
 #[test]
 fn a_dynamic_body_comes_back_where_he_stands_and_sweeps_nothing_on_the_way() -> Result {
-    gets_up_among_crates(Body3d::dynamic().upright().mass(70))
+    gets_up_among_crates(&Body3d::dynamic().upright().mass(70))
 }
 
 #[test]

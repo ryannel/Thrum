@@ -252,6 +252,8 @@ body's identity, and limbs of one person never touch each other.
 - **A joint resists a little for each newton it carries,** so a heap lies still. The same fall from any of the directions
   tried ends in 2 to 5 seconds.
 - **Getting up is no physics.** `thrum-animation` poses it, and the step only asks the level which way there is room.
+  A `Body3d` of its owner's own is out of the step until then and goes along with the entity. One that stayed where the
+  fall began would sweep all the way back in one tick, and threw a crate off at 309 m/s.
 
 ### Spin is kept simple
 
