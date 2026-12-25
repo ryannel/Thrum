@@ -25,12 +25,12 @@ const PROBE_CLEAR: f32 = 0.15;
 // The spread of the test for what a probe sees, to the spacing squared. It allows for the blur of a
 // 10x10 map in a corner of a room, and in the finest grid stays below the thickness of a wall.
 const PROBE_SEEN_SPREAD: f32 = 0.004;
-// A probe out of sight or behind the surface has a share of its weight that is far below that of any
-// other, and still a weight. In a tight corner a place may be out of every probe's sight. The one that
-// comes nearest to seeing it then lights it.
+// A place whose probes weigh less than this together, to the spacing, is all but out of their sight, and
+// is looked for once more. In the corner of a room turned to the grid all eight may stand outside, in the
+// daylight. There a probe out of sight or behind the surface has a share of its weight that is far below
+// that of any other, and still a weight: in a tight corner the one that comes nearest to seeing the
+// place lights it.
 const PROBE_UNSEEN_SHARE: f32 = 0.001;
-// A place whose probes weigh less than this together, to the spacing, is all but out of their sight. In
-// the corner of a room turned to the grid all eight may stand outside, in the daylight.
 const PROBE_HARDLY_SEEN: f32 = 0.004;
 // How many metres towards the eye a place is looked for. The eye is on the lit side of whatever it
 // sees, and so is a place a little nearer to it, however thin the wall behind.
@@ -70,13 +70,15 @@ fn probes_around(cascade_idx: u32, place: vec3<f32>) -> ProbesAround {
 // surface's normal. Each probe counts by how near it is, by how well it sees `seen_at`, and by how much
 // open space it has on the side it speaks for: one close to a thing holds the light of that thing. The
 // light is in the atlas's encoding and times the sum of the weights, which is in `w`. That is below 0
-// where a probe of a new volume has no light yet.
+// where a probe of a new volume has no light yet. `unseen` is what a probe out of sight or behind the
+// surface keeps of its weight. At 0 it costs little, and most places have some that are.
 fn probe_gather(
     cascade_idx: u32,
     world_position: vec3<f32>,
     normal: vec3<f32>,
     place: vec3<f32>,
     seen_at: vec3<f32>,
+    unseen: f32,
 ) -> vec4<f32> {
     let around = probes_around(cascade_idx, place);
     let spacing = probe_volume.cascades[cascade_idx].spacing;
@@ -99,7 +101,10 @@ fn probe_gather(
         }
         let probe = (vec3<f32>(around.cell + off) + vec3<f32>(0.5)) * spacing + probe_offset(stands, spacing);
         let near = mix(vec3<f32>(1.0) - around.alpha, around.alpha, vec3<f32>(off));
-        let ahead = clamp(dot(probe - world_position, normal) / (PROBE_CLEAR * spacing), PROBE_UNSEEN_SHARE, 1.0);
+        let ahead = clamp(dot(probe - world_position, normal) / (PROBE_CLEAR * spacing), unseen, 1.0);
+        if ahead <= 0.0 {
+            continue;
+        }
 
         let from_probe = seen_at - probe;
         let distance = max(length(from_probe), 1e-4);
@@ -107,11 +112,14 @@ fn probe_gather(
         let chance = spread / (spread + past * past);
         let seen = chance * chance * chance;
         // Majercik 2019 crush threshold: what is mostly out of sight counts for next to nothing.
-        let counts = select(max(seen * 25.0, PROBE_UNSEEN_SHARE) * seen * seen, seen, seen >= 0.2);
+        let counts = select(max(seen * 25.0, unseen) * seen * seen, seen, seen >= 0.2);
+        let weight = near.x * near.y * near.z * ahead * counts;
+        if unseen == 0.0 && weight < 1e-6 {
+            continue;
+        }
 
         let held = probe_held(cascade_idx, probe_light_tile(number), PROBE_LIGHT_SIDE, facing);
-        let weight = near.x * near.y * near.z * ahead * counts * max(held.a, 0.0);
-        sum += vec4<f32>(max(held.rgb, vec3<f32>(0.0)), 1.0) * weight;
+        sum += vec4<f32>(max(held.rgb, vec3<f32>(0.0)), 1.0) * (weight * max(held.a, 0.0));
     }
     return sum;
 }
@@ -136,12 +144,12 @@ fn probe_sample_cascade(
     let away = length(to_eye);
     let seen_at = biased + to_eye * (min(PROBE_TOWARDS_EYE, 0.5 * away) / max(away, 1e-6));
 
-    var sum = probe_gather(cascade_idx, world_position, normal, biased, seen_at);
+    var sum = probe_gather(cascade_idx, world_position, normal, biased, seen_at, 0.0);
     let hardly = PROBE_HARDLY_SEEN * c.spacing;
     if sum.w >= 0.0 && sum.w < hardly {
         // Nothing stands between a place and the eye, so the probes a step nearer to it are on the lit side.
         let nearer = biased + to_eye * (min(c.spacing, 0.5 * away) / max(away, 1e-6));
-        let found = probe_gather(cascade_idx, world_position, normal, nearer, nearer);
+        let found = probe_gather(cascade_idx, world_position, normal, nearer, nearer, PROBE_UNSEEN_SHARE);
         sum += max(found, vec4<f32>(0.0)) * (1.0 - sum.w / hardly);
     }
     let outer_blend = clamp(1.0 - min_margin, 0.0, 1.0);

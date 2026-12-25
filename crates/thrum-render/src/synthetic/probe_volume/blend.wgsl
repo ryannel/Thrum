@@ -52,6 +52,9 @@ const OPEN_AIR_AGE: u32 = 16u;
 // The open space round a direction, to the spacing, at least and at most.
 const TIGHTEST: f32 = 0.02;
 const WIDEST: f32 = 4.0;
+// How much a step that fills a new volume keeps of what a probe sees. Light starts again with each of
+// them and the place of a probe does not, and the few rays of one step miss the edges of a roof.
+const SIGHT_KEPT: f32 = 0.5;
 const LIGHT_TEXELS: u32 = PROBE_LIGHT_SIDE * PROBE_LIGHT_SIDE;
 const DISTANCE_TEXELS: u32 = PROBE_DISTANCE_SIDE * PROBE_DISTANCE_SIDE;
 const PI: f32 = 3.14159265359;
@@ -71,6 +74,7 @@ var<workgroup> shared_rad: array<vec3<f32>, PROBE_RAYS>;
 var<workgroup> shared_dist: array<f32, PROBE_RAYS>;
 var<workgroup> shared_kind: array<u32, PROBE_RAYS>;
 var<workgroup> shared_hysteresis: f32;
+var<workgroup> shared_sight_kept: f32;
 var<workgroup> shared_skip: u32;
 var<workgroup> shared_young: bool;
 var<workgroup> shared_gain: f32;
@@ -425,6 +429,8 @@ fn main(
             st.seen = vec4<f32>(mix(sample, mean, keeps), variance, side * evidence, following);
         }
         shared_hysteresis = select(keeps, 1.0, inside);
+        let same_place = prev_age > 0u && !came_out;
+        shared_sight_kept = max(shared_hysteresis, select(0.0, SIGHT_KEPT, same_place && age == 0u));
         shared_young = age < FIRST_SAMPLES && st.seen.w == 0.0;
         share_with(cascade_idx, vec3<u32>(sx, sy, sz), req0.origin, prev_age > 0u, rays);
 
@@ -496,6 +502,6 @@ fn main(
         // not let a probe see past it for a while.
         let held = max(held_distance(probe_idx, texel), 1e-3);
         staged_dist[slot * DISTANCE_TEXELS + t] = pow(
-            mix(1.0 / (distance * distance * distance), 1.0 / (held * held * held), base_hysteresis), -1.0 / 3.0);
+            mix(1.0 / (distance * distance * distance), 1.0 / (held * held * held), shared_sight_kept), -1.0 / 3.0);
     }
 }

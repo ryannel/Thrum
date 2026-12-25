@@ -252,15 +252,17 @@ const ROOFED_BEND: f32 = 0.3;
 fn under_a_roof(index: u32, receiver: CascadeReceiver, size: f32) -> CascadeReceiver {
     let pixel = receiver.uv * size - 0.5;
     let first = floor(pixel);
+    if any(first < vec2(0.0)) || any(first > vec2(size - 2.0)) { return receiver; }
+    let depths = textureGather(shadow_maps, shadow_filter_sampler, (first + 1.0) / size, i32(index)).wzxy;
+    // Most places have nothing over them.
+    if all(depths <= vec4(receiver.depth + receiver.epsilon)) { return receiver; }
     let part = pixel - first;
     var under = 0.0;
     var clear = 0.0;
     for (var corner = 0u; corner < 4u; corner++) {
         let at = vec2(f32(corner & 1u), f32(corner >> 1u));
-        let texel = clamp(first + at, vec2(0.0), vec2(size - 1.0));
         let delta = (first + at - pixel) / size;
-        let rise = textureLoad(shadow_maps, vec2<i32>(texel), i32(index), 0) - receiver.depth
-            - dot(receiver.gradient, delta);
+        let rise = depths[corner] - receiver.depth - dot(receiver.gradient, delta);
         let bends = max(receiver.bias, receiver.epsilon + ROOFED_BEND * receiver.tolerance_per_uv * length(delta));
         let share = mix(1.0 - part, part, at);
         let weight = select(0.0, share.x * share.y, rise > bends);
