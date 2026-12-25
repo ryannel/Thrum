@@ -447,7 +447,8 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
                         } else {
                             // Behind mist a puff's own way to the Sun answers for two samples. Rays run in
                             // groups that wait for each other, so all of them ask at the same steps.
-                            if !GROUND_STOPS || placed.x > 0.0 || held_sun.x < 0.0 || (samples & 1u) == 1u {
+                            if !GROUND_STOPS || WEATHER_SHARED_KEYS || placed.x > 0.0 || held_sun.x < 0.0
+                                || (samples & 1u) == 1u {
                                 held_sun = cloud_local_sun(point, world, at, footprint, sun_alignment, placed.x > 0.0);
                             }
                             sun_depths = held_sun;
