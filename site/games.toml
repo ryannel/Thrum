@@ -50,7 +50,7 @@ source = "site/games/evenfall"
 still = 5.4
 film = [0.5, 8.5]
 picture = "Somebody in a green cloak on the shore of a lake at sunset, with pines, a river and a lit lantern."
-note = "Written for this page: a valley, a river, a lake, a wood and the evening in some two hundred lines of Rust."
+note = "Written for this page: a valley, a river, a lake, a wood and the evening in some three hundred lines of Rust."
 made = "The hills, the water, the trees and the light come from the engine and from shapes in code. The walker and the two sounds are those of the engine’s 3D template."
 
 [[game]]

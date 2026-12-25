@@ -13,6 +13,7 @@ import hashlib
 from functools import cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import sys
 import time
 from urllib.parse import unquote, urlsplit
 
@@ -116,9 +117,16 @@ class Page(BaseHTTPRequestHandler):
             super().log_message(form, *words)
 
 
+class Server(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        """A browser that hangs up in the middle, as one does when its page is left, is no error."""
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
+
+
 def server(folder, port=0, rate=None, log=False):
     kind = type("Site", (Page,), {"folder": Path(folder).resolve(), "rate": rate, "log": log})
-    return ThreadingHTTPServer(("127.0.0.1", port), kind)
+    return Server(("127.0.0.1", port), kind)
 
 
 def main():

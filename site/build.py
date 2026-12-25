@@ -78,19 +78,21 @@ def games(folder, some=False):
         here = folder / game["slug"]
         game["files"] = sorted(path for path in here.rglob("*") if path.is_file() and not path.name.startswith("."))
         if game["kind"] == "scene":
-            game["bytes"] = scene_start(here)
+            start = scene_start(here)
         else:
-            game["bytes"] = sum(sent(path) for path in game["files"] if path.name != "source.zip")
+            start = [path for path in game["files"] if path.name != "source.zip"]
+        game["bytes"] = sum(sent(path) for path in start)
+        game["unpacked"] = sum(path.stat().st_size for path in start)
         game["film"] = (SITE / "films" / f"{game['slug']}.mp4").is_file()
     return found
 
 
 def scene_start(folder):
-    """What a release page fetches before its first picture, as sent. Its own list of sizes says which files those are."""
+    """What a release page fetches before its first picture. Its own list of sizes says which files those are."""
     page = json.loads(re.search(r'<script id="release" type="application/json">(.*?)</script>',
                                 (folder / "index.html").read_text())[1])
     start = json.loads((folder / page["sizes"]).read_text())["start"]
-    return sum(sent(folder / name) for name in start) + sent(folder / "index.html")
+    return [folder / name for name in start] + [folder / "index.html"]
 
 
 # ---------------------------------------------------------------------------
@@ -242,7 +244,7 @@ def game_page(game, following):
 <p>{words(game['line'])}</p>
 {note}
 {source}{archive}
-<p>{megabytes(game['bytes'])} MB come over the line the first time, and your browser keeps them for a while.</p>
+<p>{megabytes(game['bytes'])} MB come over the line and unpack to {megabytes(game['unpacked'])}. Your browser keeps them for a while.</p>
 </div>
 <dl class="keys">
 {keys}

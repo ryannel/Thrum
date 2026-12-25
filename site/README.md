@@ -19,15 +19,19 @@ python3 site/serve.py     # serve that folder at http://localhost:8000 as GitHub
 | How it looks | [style.css](style.css) |
 | The book | [docs/sdk](../docs/sdk/README.md). The site shows the same Markdown |
 
-**A picture or a film** is taken from the game as a visitor sees it and then made small:
+**A picture and a film** of a game come from one command, which plays [its script](shots) without a window:
 
 ```sh
-python3 scripts/device_lock.py gpu chrome -- node site/look.mjs play tmp/site rollaway --film
-python3 site/pictures.py picture rollaway tmp/site/rollaway.png
+python3 site/pictures.py shoot rollaway site/games/marble
 ```
 
-`node site/look.mjs pages tmp/site/show` takes every page at four widths, light and dark. Both fail on an error in a page
-and on any request that leaves the site.
+The three games that have repositories of their own are looked for beside this one, in `../thrum-projects/thrum-demos`, or
+where `python3 site/games.py --demos` says.
+
+`node site/look.mjs play tmp/site rollaway` presses Play as a visitor does, plays for some seconds and says how much came
+over the line and how long a picture took. `node site/look.mjs pages tmp/site/show` takes every page at four widths, light and dark. Both
+fail on an error in a page and on any request that leaves the site, and both draw, so ask for a turn first:
+`python3 scripts/device_lock.py gpu chrome -- node site/look.mjs …`.
 
 ## Put it online
 
