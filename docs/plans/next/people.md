@@ -158,7 +158,7 @@ Birds do not fly yet.
 | What a figure stands on: the level, and the colliders of entities where each was at the last ticks | `figures/stage.rs` |
 | Skinned copies in joints that the caller gives | `crates/thrum-asset-gpu/src/instances.rs`, `InstancePose::Joints` |
 | Children drawn where their parent is drawn | `crates/thrum/src/frame/standing.rs` |
-| The course that three people walk, a lift, a deck, a ladder and jumps, with no window | `tools/thrum-cli/tests/figures.rs`, `figures/people.rs`, `figures/rides.rs`; the people are written by `tests/fixtures/people/people.py` |
+| The course that three people walk, turns from standing, a lift, a deck, a ladder and jumps, with no window | `tools/thrum-cli/tests/figures.rs`, `figures/people.rs`, `figures/turns.rs`, `figures/rides.rs`; the people are written by `tests/fixtures/people/people.py` |
 
 ## What is wrong or missing
 1. **No file of a real pack has been walked yet.** [The two people in the tests](../../provenance/ANIMATION.md) have the traits of KayKit's and
@@ -168,6 +168,8 @@ Birds do not fly yet.
 3. **A clip played on the `Model` takes the whole body at once,** and gives it back at once: the body is posed by the renderer while it plays.
 4. **A code reload starts each body again,** because it builds a new `TestGame` and the host is not handed over. So does a saved model whose gaits
    changed.
+5. **A person that runs again within a second of stopping can trail both feet.** In one such start of nine they were more than 20 cm behind the body
+   for a few pictures, because one was still far behind when it set off. From standing on both feet, whichever way it turns, one is under it.
 
 Take the next free error code if T0626 is gone.
 
