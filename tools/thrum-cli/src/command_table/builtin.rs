@@ -146,10 +146,35 @@ fn make_commands() -> Vec<(&'static str, CliEntry)> {
             "inspect",
             CliEntry::builtin(
                 BuiltinCli::Inspect,
-                "Report on one model, animation rig or instance list, or on the file kinds the cooker reads.",
-                &[FORMAT],
+                "Report on one model, animation rig or instance list, or on the file kinds the cooker reads, or write where a model's joints and vertices are at a moment.",
+                const {
+                    &[
+                        Flag::taking(
+                            "--clip",
+                            "<name>",
+                            "Write the model as this clip has it (default: as its file rests)",
+                        ),
+                        Flag::taking(
+                            "--time",
+                            "<seconds>",
+                            "The moment of the clip (default 0, its start)",
+                        ),
+                        Flag::taking(
+                            "--out",
+                            "<folder>",
+                            "Where pose.json, vertices.f32 and normals.f32 go (default: <model>.pose here, or in target/view of a game)",
+                        ),
+                        FORMAT,
+                    ]
+                },
                 &[],
-                &[(13, "thrum inspect [<file>] [--message-format text|json]")],
+                &[
+                    (13, "thrum inspect [<file>] [--message-format text|json]"),
+                    (
+                        13,
+                        "thrum inspect <model.glb|model.gltf> [--clip <name> [--time <seconds>]] [--out <folder>]",
+                    ),
+                ],
             ),
         ),
         (

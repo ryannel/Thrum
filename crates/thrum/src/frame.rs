@@ -53,8 +53,11 @@ use std::{
 
 use events::{EventCounts, EventRing, at_the_end};
 
+#[cfg(feature = "dev")]
+use crate::game::Stopped;
 use crate::{
-    Cooldown, Data, Error, Event, Events, Res, Result, Tick, TickNumber, Timer, runtime::State,
+    Cooldown, Data, Error, Event, Events, Res, Result, Tick, TickNumber, Timer, fault::At,
+    runtime::State,
 };
 
 /// The screen's elapsed time and the game's time at the sampled picture.
@@ -359,7 +362,7 @@ pub struct FrameCallback {
 /// ```
 #[diagnostic::on_unimplemented(
     message = "this is not a frame function, or a tuple of them",
-    note = "A frame function returns nothing and takes up to eight parameters of `thrum docs interface`. A tuple holds up to seven functions."
+    note = "A frame function returns nothing and takes up to eight parameters of `thrum docs interface`. One can be a `#[derive(Params)]` struct that holds more. A tuple holds up to seven functions."
 )]
 pub trait FrameShape<M> {}
 
@@ -374,7 +377,7 @@ impl<F: FnMut()> FrameShape<crate::rule::Function<()>> for F {}
 /// ```
 #[diagnostic::on_unimplemented(
     message = "this is not a frame function",
-    note = "A frame function returns nothing and takes up to eight parameters of `thrum docs interface`."
+    note = "A frame function returns nothing and takes up to eight parameters of `thrum docs interface`. One can be a `#[derive(Params)]` struct that holds more."
 )]
 pub trait FrameFunction<M>: FrameShape<crate::rule::Function<M>> {
     /// Compile the argument loans.
@@ -396,7 +399,7 @@ pub trait FrameFunction<M>: FrameShape<crate::rule::Function<M>> {
 /// ```
 #[diagnostic::on_unimplemented(
     message = "this is not a frame function, or a tuple of them",
-    note = "A frame function returns nothing and takes up to eight parameters of `thrum docs interface`. A tuple holds up to seven functions."
+    note = "A frame function returns nothing and takes up to eight parameters of `thrum docs interface`. One can be a `#[derive(Params)]` struct that holds more. A tuple holds up to seven functions."
 )]
 pub trait FrameFunctions<M>: FrameShape<M> {
     /// Compile each function, in the written order.
@@ -544,6 +547,8 @@ impl EventCursor {
 /// ```
 #[derive(Clone, Copy)]
 pub struct Need {
+    /// Whether a scene without it is refused.
+    pub(crate) optional: bool,
     pub(crate) kind: NeedKind,
     pub(crate) id: std::any::TypeId,
     pub(crate) name: &'static str,
@@ -573,6 +578,7 @@ impl Need {
     pub(crate) fn of<T: ?Sized + 'static>(kind: NeedKind) -> Self {
         Self {
             kind,
+            optional: false,
             id: std::any::TypeId::of::<T>(),
             name: crate::names::type_name::<T>(),
         }
@@ -594,7 +600,8 @@ impl Need {
     message = "T0102: a frame function cannot take `{Self}`",
     label = "this parameter is not one a frame function can take",
     note = "It reads what a picture shows and edits the screen: `Query`, `Res`, `Phase`, `Events`, `Frame`, `Ui`, `Screen`, `Shown`, `Draw2d` and the rest of `thrum docs interface`.",
-    note = "To change the world, send a `Command` with `Outbox` and read it in a rule, or move the work into a rule."
+    note = "To change the world, send a `Command` with `Outbox` and read it in a rule, or move the work into a rule.",
+    note = "A struct of parameters needs `#[derive(Params)]`, and holds what a frame function takes and nothing that changes the world."
 )]
 pub trait FrameArgument {
     /// Storage kept by the invocation.
@@ -821,6 +828,43 @@ impl<T: Data> FrameArgument for Res<'_, T> {
             )
         })?;
         Ok(Res::guessed(value, confirmed))
+    }
+}
+
+impl<T: Data> FrameArgument for Option<Res<'_, T>> {
+    type Scratch = ();
+    type Item<'a> = Option<Res<'a, T>>;
+
+    fn needs(needs: &mut Vec<Need>) {
+        needs.push(Need {
+            optional: true,
+            ..Need::of::<T>(NeedKind::Resource)
+        });
+    }
+
+    fn item<'a>(
+        (): &'a mut (),
+        context: &'a FrameContext<'_>,
+        _: &EventCursor,
+    ) -> Result<Option<Res<'a, T>>> {
+        let confirmed = context.confirmed.and_then(State::resource::<T>);
+        let value = context.world.resource::<T>();
+        Ok(value.map(|value| Res::guessed(value, confirmed)))
+    }
+}
+
+impl<P: crate::PhaseType> FrameArgument for Option<crate::Phase<'_, P>> {
+    type Scratch = crate::scene::PhaseRequests<P>;
+    type Item<'a> = Option<crate::Phase<'a, P>>;
+
+    fn item<'a>(
+        scratch: &'a mut Self::Scratch,
+        context: &'a FrameContext<'_>,
+        _: &EventCursor,
+    ) -> Result<Self::Item<'a>> {
+        let phase =
+            crate::Phase::published(scratch, context.world, context.names, context.frame.tick);
+        Ok(phase.ok())
     }
 }
 
@@ -1150,6 +1194,13 @@ pub(crate) struct ScreenState {
     /// A tool holds the game's clock with the pause switch. The value is where the game's own
     /// switch would be, which is what its screen sees.
     pub(crate) tool_hold: Option<bool>,
+    /// What went wrong in the game's own code, and whether the game waits for a correction.
+    #[cfg(feature = "dev")]
+    pub(crate) stopped: Option<Box<Stopped>>,
+    /// The frame functions that failed, which are left out of the pictures until the game tries again.
+    /// None in a game that no tool looks at, because that one ends.
+    #[cfg(feature = "dev")]
+    pub(crate) left_out: Option<Vec<&'static str>>,
     pub(crate) player: Option<crate::Player>,
     pub(crate) warned_commands: HashMap<usize, crate::input::command::Message>,
     /// What the maker is told once.
@@ -1488,6 +1539,10 @@ impl ScreenState {
                 self.values.entry(kind).or_insert_with(make);
             }
             #[cfg(feature = "dev")]
+            if (self.left_out.iter().flatten()).any(|name| *name == callback.name) {
+                continue;
+            }
+            #[cfg(feature = "dev")]
             let observation = self.trace.as_ref().map(|trace| {
                 trace
                     .lock()
@@ -1538,9 +1593,21 @@ impl ScreenState {
                 speaker: &self.speaker,
             };
             context.speaker.borrow_mut().speaking = callback.name;
-            (callback.call)(&context, &mut callback.cursor)?;
-            if let Some(fault) = self.interface.get_mut().fault.take() {
-                return Err(fault);
+            let at = At::picture(callback.name, page.id().tick);
+            let call = || (callback.call)(&context, &mut callback.cursor);
+            let ran = crate::fault::run(at, call).flatten();
+            let fault = self.interface.get_mut().fault.take();
+            if let Err(error) = ran.and_then(|()| fault.map_or(Ok(()), Err)) {
+                let error = error.failed(at);
+                #[cfg(feature = "dev")]
+                if let Some(left_out) = &mut self.left_out {
+                    // The rest of the picture is drawn without it.
+                    left_out.push(callback.name);
+                    self.interface.get_mut().leave_part();
+                    self.stopped = Some(Box::new(Stopped::by(&error)));
+                    continue;
+                }
+                return Err(error);
             }
             #[cfg(feature = "dev")]
             if let Some(before) = observation {

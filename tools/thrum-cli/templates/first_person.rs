@@ -68,7 +68,7 @@ mod guarded {
         game.step_until(seconds(30), move |game| {
             let at = place(game, guard)?;
             let round = game.get::<Senses3d>(guard)?.heard().is_none();
-            Ok(round && posts.iter().any(|post| post.distance(at) < num(0.5)))
+            Ok(round && posts.iter().any(|post| post.distance(at) < 0.5))
         })
     }
 
@@ -90,7 +90,7 @@ mod guarded {
         game.steer(Walk::GO, Stick::ZERO);
         assert!(place(&game, player)?.x < -8, "in the gallery");
         game.step_until(seconds(8), |game| {
-            Ok(place(game, guard)?.distance(place(game, player)?) < num(1.5))
+            Ok(place(game, guard)?.distance(place(game, player)?) < 1.5)
         })
     }
 }

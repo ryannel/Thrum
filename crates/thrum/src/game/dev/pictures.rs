@@ -1,7 +1,6 @@
 //! The pictures that tools ask of a running game. One is taken at a time, and the rest wait: the
 //! person who keeps what they just played may press the key while an agent looks on.
-use serde_json::json;
-
+use super::stopped::refusal;
 use crate::{
     TestGame,
     dev::{Connection, PictureAsk},
@@ -32,13 +31,14 @@ impl TestGame {
         while let Some(asked) = self.dev_link.as_deref_mut().and_then(next) {
             let ready = self.check_picture_steps(asked.step);
             let ready = ready.and_then(|()| self.check_layers(asked.show));
+            let ready = ready.and_then(|()| self.size_pictures(asked.size));
             if ready.is_ok() && asked.starts {
                 self.start_bodies();
             }
             let tick = self.runtime.tick();
             let link = self.dev_link.as_mut().expect("attached tool");
             if let Err(error) = ready {
-                link.send(&json!({"id": asked.id, "tick": tick, "error": error.to_string(), "error_code": error.code()}));
+                link.send(&refusal(asked.id, tick, &error));
                 continue;
             }
             link.picture = Some(asked.id);
@@ -47,7 +47,7 @@ impl TestGame {
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             {
                 link.walking = false;
-                link.fresh = asked.fresh;
+                link.fresh = asked.fresh || asked.size.is_some();
             }
         }
     }
@@ -71,6 +71,7 @@ mod tests {
             show: Layers::default(),
             fresh: false,
             starts: false,
+            size: None,
         };
         let mut game = Game::new("Watched")
             .scene(|_: &mut Scene| {})

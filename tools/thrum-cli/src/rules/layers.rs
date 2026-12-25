@@ -42,8 +42,8 @@ struct Use {
     at: String,
 }
 
-/// What nothing on the other side of a game's layers uses, in a sentence each.
-pub(crate) fn notes(cargo: &Cargo<'_>) -> Result<Vec<String>> {
+/// The source of the game and of the packages of its own, by path.
+pub(super) fn own_sources(cargo: &Cargo<'_>) -> Result<BTreeMap<String, String>> {
     let mut files = BTreeMap::new();
     for package in packages(cargo) {
         let Some(root) = package["manifest_path"]
@@ -57,6 +57,12 @@ pub(crate) fn notes(cargo: &Cargo<'_>) -> Result<Vec<String>> {
             read_sources(root.parent().unwrap_or(root), &source, &mut files)?;
         }
     }
+    Ok(files)
+}
+
+/// What nothing on the other side of a game's layers uses, in a sentence each.
+pub(crate) fn notes(cargo: &Cargo<'_>) -> Result<Vec<String>> {
+    let files = own_sources(cargo)?;
     let mut kept = BTreeSet::from([DEFAULT.to_owned()]);
     let content = cargo.directory.join("assets/content");
     if content.is_dir() {
@@ -80,7 +86,7 @@ fn packages<'a>(cargo: &Cargo<'a>) -> Vec<&'a Value> {
                 && package["source"].is_null()
                 && package["name"]
                     .as_str()
-                    .is_some_and(|name| !name.starts_with("thrum-"))
+                    .is_some_and(|name| name != "thrum" && !name.starts_with("thrum-"))
         });
         if own && reached.insert(id) {
             let node = array(&graph["resolve"]["nodes"]).find(|node| node["id"] == id);

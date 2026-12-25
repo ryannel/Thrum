@@ -5,6 +5,8 @@ use std::{
 
 use serde::Deserialize;
 use serde_json::Value;
+#[cfg(any(target_arch = "wasm32", target_os = "ios"))]
+use serde_json::json;
 use thrum_link::Link;
 
 use super::SeatAction;
@@ -57,6 +59,10 @@ pub(crate) enum Request {
         /// It is the first of a turn that is compared with the same one after a save.
         #[serde(default)]
         starts: bool,
+        /// How many pixels across and down this picture has, and the next. Only a game without a
+        /// window can change that.
+        #[serde(default)]
+        size: Option<[u32; 2]>,
     },
     /// Draw these over the running game from now on, for the player to see.
     Show {
@@ -371,7 +377,6 @@ pub(crate) struct EntityWatch {
 pub(crate) type EngineShaders =
     Option<Result<thrum_render::live_shaders::Reloaded, thrum_render::live_shaders::ReloadError>>;
 
-/// The framed link, and what the game still owes its tools.
 /// A picture that a tool asked for.
 #[derive(Clone, Copy)]
 pub(crate) struct PictureAsk {
@@ -381,8 +386,10 @@ pub(crate) struct PictureAsk {
     pub(crate) show: Layers,
     pub(crate) fresh: bool,
     pub(crate) starts: bool,
+    pub(crate) size: Option<[u32; 2]>,
 }
 
+/// The framed link, and what the game still owes its tools.
 pub(crate) struct Connection {
     link: Link,
     /// Pictures that wait for the one before them.
@@ -462,6 +469,21 @@ pub(crate) struct Connection {
 }
 
 impl Connection {
+    /// Take the size that the pictures have from now on, unless a window or a page has it.
+    #[cfg_attr(
+        not(all(feature = "play", target_os = "macos")),
+        expect(clippy::unused_self, reason = "only a Mac plays without a window")
+    )]
+    pub(crate) fn take_size(&mut self, size: [u32; 2]) -> bool {
+        #[cfg(all(feature = "play", target_os = "macos"))]
+        if let Some(extent) = &mut self.offscreen_extent {
+            *extent = size;
+            return true;
+        }
+        let _ = size;
+        false
+    }
+
     /// Whether the screen's time comes from ticks alone, because no display gives it any.
     #[cfg(feature = "play")]
     #[cfg_attr(
@@ -578,12 +600,24 @@ impl Connection {
 
     #[cfg(all(feature = "play", target_arch = "wasm32"))]
     pub(crate) fn browser_send(&mut self) -> String {
+        self.send_said();
         self.link.take_output()
+    }
+
+    /// Pass on what the game said, from a page or a phone, whose output no tool reads.
+    #[cfg(any(target_arch = "wasm32", target_os = "ios"))]
+    fn send_said(&mut self) {
+        let said = crate::fault::said::waiting();
+        if !said.is_empty() {
+            self.link.send(&json!({"event": "said", "rows": said}));
+        }
     }
 
     /// Write what is queued. A window has its own rate to keep, and leaves to its next frame what the
     /// socket has no room for. With no display there is nothing better to do than to finish.
     pub(crate) fn flush(&mut self) {
+        #[cfg(target_os = "ios")]
+        self.send_said();
         #[cfg(all(feature = "play", target_os = "macos"))]
         if self.has_no_display() {
             return self.link.flush_all(std::time::Duration::from_secs(2));
