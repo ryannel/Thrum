@@ -16,8 +16,8 @@ import tomllib
 import device_tests
 
 from shape_matchers import (CODE, NEXTEST, RULES, SOURCE_SUFFIXES, dependency_sites, extra_test_binaries, game_names,
-                            layering_sites, limit_exempt, line_of, mask, package_for, read, rust_sites,
-                            test_edge_sites, test_flags, text_of, uncalled_scripts, unrun_benches)
+                            layering_sites, limit_exempt, line_of, mask, mixed_shader_operators, package_for,
+                            read, rust_sites, test_edge_sites, test_flags, text_of, uncalled_scripts, unrun_benches)
 
 BASELINE = ".config/shape-baseline.json"
 PATTERNS = ".agents/skills/thrum-engineering/references/patterns.md"
@@ -114,6 +114,8 @@ def inventory(root, only=None):
                            ".swift", ".c", ".h", ".cpp", ".mm", ".ts", ".tsx", ".jsx", ".kt"}:
             if path.suffix != ".rs":
                 text = (root / path).read_text()
+            if path.suffix == ".wgsl":
+                sites["shader-brackets"] += [(relative, line_of(text, at)) for at in mixed_shader_operators(text)]
             content = mask(text) if path.suffix == ".rs" else text
             for match in re.finditer(r'["\x27]([A-Z][A-Z0-9_]*)["\x27]', content):
                 if "_" in match.group(1) and CODE.search(match.group(1)):

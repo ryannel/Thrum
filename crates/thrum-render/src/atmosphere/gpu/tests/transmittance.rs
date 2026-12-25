@@ -331,6 +331,7 @@ const SURFACE_LOOKUP: &str = concat!(
     concat!(
         crate::shaders::wgsl!(@bytes "synthetic_aerial.wgsl"),
         crate::shaders::wgsl!(@bytes "synthetic_aerial_sample.wgsl"),
+        crate::shaders::wgsl!(@bytes "atmosphere/aerial_beyond.wgsl"),
         crate::shaders::wgsl!(@bytes "synthetic_aerial_decode.wgsl")
     ),
     "\n",

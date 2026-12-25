@@ -210,7 +210,10 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
     textureStore(scatter_out, xy, terminal_layer, terminal);
     var diffuse = 0.0;
     if VOLUME_HAS_MEDIUM { diffuse = ambient + (night - relative * baseline_night) / NIGHT_LUT_GAIN; }
-    textureStore(trans_out, xy, terminal_layer, vec4(0.0, 0.0, 0.0, diffuse));
+    // The deck shades the air past the volume as it does the air before it.
+    let shaded = clamp(dot(joint_rgb, REC709_LUMA) / max(dot(baseline_rgb, REC709_LUMA), 1e-20), 0.0, 1.0);
+    let beyond = aerial_light_beyond(origin, direction, sun, phase) * shaded;
+    textureStore(trans_out, xy, terminal_layer, vec4(beyond, diffuse));
 }
 
 fn medium_shadow(eye: vec3<f32>, direction: vec3<f32>, start: f32, end: f32) -> f32 {

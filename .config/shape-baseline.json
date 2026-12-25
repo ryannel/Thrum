@@ -156,6 +156,11 @@
         "scripts/web_profile_choice_browser.mjs": 1
       }
     },
+    "shader-brackets": {
+      "version": 1,
+      "files": {
+      }
+    },
     "shader-text-edit": {
       "version": 1,
       "files": {

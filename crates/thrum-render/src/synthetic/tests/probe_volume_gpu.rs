@@ -10,7 +10,7 @@ use crate::capabilities::{
 };
 use glam::{Mat3, Mat4, Vec3};
 
-const EXTENT: u32 = 128;
+pub(super) const EXTENT: u32 = 128;
 const RADIUS: f32 = 2.0;
 const SETTLE_FRAMES: u32 = 24;
 const SUN_FOLLOW_FRAMES: u32 = 32;
@@ -24,7 +24,7 @@ const BLACK: [f32; 4] = [0.03, 0.03, 0.03, 1.0];
 const RED: [f32; 4] = [0.82, 0.10, 0.08, 1.0];
 const GREY: [f32; 4] = [0.252, 0.252, 0.252, 1.0];
 
-fn cube(slot: u32, material: u32, center: Vec3, half: Vec3) -> InstanceRecord {
+pub(super) fn cube(slot: u32, material: u32, center: Vec3, half: Vec3) -> InstanceRecord {
     let mut record = InstanceRecord::identity(slot, material);
     for axis in 0..3 {
         record.current[axis][axis] = half[axis];
@@ -35,7 +35,7 @@ fn cube(slot: u32, material: u32, center: Vec3, half: Vec3) -> InstanceRecord {
     record
 }
 
-fn sky_light(sun_dir: Vec3, eye_y: f32) -> FrameLighting {
+pub(super) fn sky_light(sun_dir: Vec3, eye_y: f32) -> FrameLighting {
     FrameLighting::Atmosphere(
         AtmosphereFrame::new(
             sun_dir.normalize().to_array(),
@@ -80,7 +80,7 @@ fn ray_device(gpu: &thrum_test_support::Gpu, generation: u64) -> crate::test_dev
     }
 }
 
-fn portable_device(test: &str) -> Option<crate::test_device::Opened> {
+pub(super) fn portable_device(test: &str) -> Option<crate::test_device::Opened> {
     crate::test_device::open(
         test,
         Some(wgpu::Backend::Metal),
@@ -91,7 +91,7 @@ fn portable_device(test: &str) -> Option<crate::test_device::Opened> {
 
 /// A device whose hardware traces the probes' rays, where there is one, and one on which a shader
 /// does.
-fn both_ways(test: &str) -> Vec<(RayProvider, crate::test_device::Opened)> {
+pub(super) fn both_ways(test: &str) -> Vec<(RayProvider, crate::test_device::Opened)> {
     let Some(portable) = portable_device(test) else {
         return Vec::new();
     };
@@ -104,17 +104,17 @@ fn both_ways(test: &str) -> Vec<(RayProvider, crate::test_device::Opened)> {
     ways
 }
 
-struct Draw<'a> {
+pub(super) struct Draw<'a> {
     gpu: &'a crate::test_device::Opened,
-    scene: SyntheticScene,
-    lighting: FrameLighting,
+    pub(super) scene: SyntheticScene,
+    pub(super) lighting: FrameLighting,
     prepared: PreparedSynthetic,
     target: OffscreenTarget,
     readback: PixelReadback,
 }
 
 impl<'a> Draw<'a> {
-    fn new(
+    pub(super) fn new(
         gpu: &'a crate::test_device::Opened,
         scene: SyntheticScene,
         lighting: FrameLighting,
@@ -156,13 +156,13 @@ impl<'a> Draw<'a> {
     }
 
     /// The same scene, once it is known what traces its probes' rays.
-    fn lit_by(self, provider: RayProvider) -> Self {
+    pub(super) fn lit_by(self, provider: RayProvider) -> Self {
         let selection = self.prepared.global_illumination_selection();
         assert_eq!(selection.ray_provider, Some(provider), "{selection:?}");
         self
     }
 
-    fn frame(&mut self, capture: bool) -> Vec<u8> {
+    pub(super) fn frame(&mut self, capture: bool) -> Vec<u8> {
         let generation = self.prepared.capabilities().generation();
         self.prepared
             .update_frame(
@@ -229,7 +229,7 @@ impl<'a> Draw<'a> {
         drop(encoder);
     }
 
-    fn settle(&mut self, frames: u32) -> Vec<u8> {
+    pub(super) fn settle(&mut self, frames: u32) -> Vec<u8> {
         for _ in 0..frames {
             self.frame(false);
         }
@@ -242,7 +242,7 @@ impl<'a> Draw<'a> {
     clippy::cast_sign_loss,
     reason = "fixture projects inside the draw"
 )]
-fn rgb(view: &SyntheticView, bytes: &[u8], point: Vec3) -> [u8; 3] {
+pub(super) fn rgb(view: &SyntheticView, bytes: &[u8], point: Vec3) -> [u8; 3] {
     let clip = Mat4::from_cols_array_2d(&view.view_proj_columns()) * point.extend(1.0);
     let x = (((0.5 + 0.5 * clip.x / clip.w) * EXTENT as f32) as usize).min(EXTENT as usize - 1);
     let y = (((0.5 - 0.5 * clip.y / clip.w) * EXTENT as f32) as usize).min(EXTENT as usize - 1);
@@ -259,7 +259,7 @@ fn srgb_to_linear(c: u8) -> f32 {
     }
 }
 
-fn linear_lum([r, g, b]: [u8; 3]) -> f32 {
+pub(super) fn linear_lum([r, g, b]: [u8; 3]) -> f32 {
     0.2126 * srgb_to_linear(r) + 0.7152 * srgb_to_linear(g) + 0.0722 * srgb_to_linear(b)
 }
 
@@ -267,7 +267,7 @@ fn redness([r, g, _]: [u8; 3]) -> i32 {
     i32::from(r) - i32::from(g)
 }
 
-fn base_scene(eye: [f32; 3], target: [f32; 3], probes: bool) -> SyntheticScene {
+pub(super) fn base_scene(eye: [f32; 3], target: [f32; 3], probes: bool) -> SyntheticScene {
     let mut scene = SyntheticScene::grid(1).unwrap();
     scene.view =
         SyntheticView::perspective(eye, target, [0.0, 1.0, 0.0], 0.9, 1.0, 0.05, 80.0).unwrap();
@@ -344,7 +344,7 @@ fn box_scene(doorway: bool, probes: bool) -> SyntheticScene {
 
 /// A white room without a lamp, closed by walls of 15 cm, on which a game may open at noon. It is
 /// exposed as for the light of a lamp.
-fn closed_white_room() -> SyntheticScene {
+pub(super) fn closed_white_room() -> SyntheticScene {
     let mut scene = base_scene([2.3, 1.6, 2.2], [-0.6, 1.0, -1.4], true);
     scene.view = scene.view.with_exposure(1.0 / 800.0).unwrap();
     scene.materials = vec![MaterialRecord {
@@ -469,9 +469,10 @@ fn lit_by_its_door(provider: RayProvider, gpu: &crate::test_device::Opened) -> [
     for at in 0..2 {
         assert!(shut[at] < settled[at] * 0.2, "a shut room is dark");
         // White walls pass light on many times, so this room is a slow one: its back is at a third in
-        // a second. Light that finds its way through a wall of no thickness may add to the last.
+        // a second, and its first picture has the light of four bounces. Light that finds its way
+        // through a wall of no thickness may add to the last.
         for (what, light, least, most) in [
-            ("first", first, 0.8, 1.25),
+            ("first", first, 0.75, 1.25),
             ("opened", opened, 0.3, 1.25),
             ("planes", planes, 0.8, 1.7),
         ] {

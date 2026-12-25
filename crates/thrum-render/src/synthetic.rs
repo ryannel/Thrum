@@ -2687,6 +2687,8 @@ mod tests {
     pub(crate) mod camera_bloom_gpu;
     mod cloud;
     #[cfg(all(target_os = "macos", feature = "creation-counters"))]
+    mod even_light_gpu;
+    #[cfg(all(target_os = "macos", feature = "creation-counters"))]
     mod forward_observation_gpu;
     mod motion;
     #[cfg(all(target_os = "macos", feature = "creation-counters"))]
