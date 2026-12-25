@@ -7,7 +7,7 @@ use thrum_playtest::explore::{Dice, Set, Stretch, Temper};
 use super::{
     hands::{self, Habits},
     player::{Known, LOOK, Player},
-    sight::{Body, Kind, Reading},
+    sight::{Body, Kind, Reading, is_kept},
 };
 use crate::{Entity, Result, game::TestGame, runtime::State};
 
@@ -59,7 +59,8 @@ impl Player {
                 return;
             }
             let reading = player.read(game);
-            for (word, _) in last.iter().flat_map(|last| reading.changed(last)) {
+            let changes = last.iter().flat_map(|last| reading.changed(last));
+            for (word, _) in changes.filter(|(word, _)| !is_kept(&word.path)) {
                 *changed.entry(word.name).or_default() += 1;
             }
             last = Some(reading);

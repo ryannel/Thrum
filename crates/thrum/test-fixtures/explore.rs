@@ -55,6 +55,18 @@ mod rules {
         /// A rule throws the cook out of the pantry and out of the world.
         #[toggle]
         pub(super) fling: bool,
+        /// The screen looks up a word it does not have once the lamp is found.
+        #[toggle]
+        pub(super) crack: bool,
+        /// The screen never finishes a picture once the lamp is found.
+        #[toggle]
+        pub(super) stall: bool,
+        /// The cellar cannot be built in one world of three.
+        #[toggle]
+        pub(super) brittle: bool,
+        /// Three columns were added to the left of the cellar, and one to the right.
+        #[toggle]
+        pub(super) wide: bool,
     }
 
     #[derive(Component, Default)]
@@ -182,6 +194,7 @@ mod rules {
         scene.on_enter(build);
         scene.players().spawn(cook).control(walk);
         scene.rules((light, shut, slip, stray, eat));
+        scene.each_frame(super::sign);
     }
 
     fn cook() -> impl Spawn {
@@ -192,7 +205,13 @@ mod rules {
         )
     }
 
-    fn build(cellar: Res<'_, Cellar>, mut level: LevelMut2d<'_>, mut entities: Entities<'_>) {
+    fn build(
+        cellar: Res<'_, Cellar>,
+        mut level: LevelMut2d<'_>,
+        mut entities: Entities<'_>,
+        mut random: Random,
+    ) {
+        assert!(!(cellar.brittle && random.chance(num(0.33))), "no cellar");
         let mut block = |left: f32, low: f32, right: f32, high: f32| {
             let [left, low, right, high] = [left, low, right, high].map(num);
             level.add_rect(Rect::new(vec2(left, low), vec2(right, high)), STONE);
@@ -203,6 +222,10 @@ mod rules {
             block(15.0, 0.0, 25.0, 1.0);
         } else {
             block(-1.0, 0.0, 25.0, 1.0);
+        }
+        if cellar.wide {
+            block(-4.0, 0.0, -1.0, 9.0);
+            block(25.0, 0.0, 26.0, 9.0);
         }
         block(-1.0, 1.0, 0.0, 9.0);
         block(24.0, 1.0, 25.0, 9.0);
@@ -316,6 +339,27 @@ fn doorbell(mut ui: Ui<'_>, mut outbox: Outbox<'_>) {
             let _delivery = outbox.send(rules::Ring);
         }
     });
+}
+
+/// What the cook has found, as the screen tells it.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "frame parameters are passed by value"
+)]
+fn sign(cellar: Res<'_, rules::Cellar>, supper: Res<'_, rules::Supper>, mut ui: Ui<'_>) {
+    let lamps = usize::try_from(supper.lamps).unwrap_or(usize::MAX);
+    #[expect(
+        clippy::infinite_loop,
+        reason = "a screen that hangs is what a search must get past"
+    )]
+    if cellar.stall && lamps > 0 {
+        loop {
+            std::hint::spin_loop();
+        }
+    }
+    let words = ["Dark"];
+    let word = if cellar.crack { words[lamps] } else { "" };
+    ui.right(|ui| ui.text(word));
 }
 
 /// Where a search of the porch starts, and what is an end there.
