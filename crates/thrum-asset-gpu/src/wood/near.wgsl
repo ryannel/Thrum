@@ -59,6 +59,17 @@ fn wood_leaf_normal(normal: vec3<f32>, at: vec3<f32>, leaf: f32) -> vec3<f32> {
     return normalize(normal + toward * short);
 }
 
+// Another place in the noise for each of the pictures that are laid over one another, whose mean is then
+// soft, and the same where there is only one.
+fn wood_noise_at(pixel: vec2<f32>) -> vec2<f32> {
+    return pixel + floor(5.588238 * f32(view.jitter_phase % 64u));
+}
+
+// Whether a pixel is not among those that a plant has as its model, or as its card.
+fn wood_leaves_out(pixel: vec2<f32>, cover: vec2<f32>) -> bool {
+    return plant_dissolved(wood_noise_at(pixel), cover);
+}
+
 // Set where the card of the same plant shows in the pixels that this one leaves.
 override wood_thins: bool = false;
 // A part with holes that is seen from both sides.

@@ -16,8 +16,54 @@ const BEND: &str = include_str!("bend.wgsl");
 const VIEW: &str = include_str!("views.wgsl");
 const CARD: &str = include_str!("card.wgsl");
 
-/// Corners of a card.
+/// Corners of a card in a map of the Sun.
 pub(super) const CARD_CORNERS: u32 = 24;
+/// Squares across and up a card in a shaded view, whose corners stand as near the eye as the plant does.
+/// A plant that is small on the screen has a quarter of them, on every second corner.
+const RELIEF: [u16; 2] = [4, 12];
+/// Where such a card reads its pictures for that, after its material.
+pub(super) const RELIEVED: u32 = 3;
+
+/// The triangles of a card in a shaded view, by its corners from the foot up: those of one near the eye,
+/// and of one far off.
+pub(super) fn relief() -> [Vec<u16>; 2] {
+    let [across, up] = RELIEF.map(usize::from);
+    let row = RELIEF[0] + 1;
+    [1, 2].map(|step| {
+        let ups = (0..up).step_by(step);
+        let squares = ups.flat_map(|up| (0..across).step_by(step).map(move |at| [at, up]));
+        let corners = squares.flat_map(|[at, up]| {
+            let [x, y] = [at + step, up + step];
+            [[at, up], [x, up], [x, y], [at, up], [x, y], [at, y]]
+        });
+        let whole = |at: usize| u16::try_from(at).unwrap_or(0);
+        corners
+            .map(|[at, up]| whole(up) * row + whole(at))
+            .collect()
+    })
+}
+
+/// The layout of the pictures where the corners of a card read them.
+pub(super) fn relief_layout(device: &DeviceSite) -> PipelineInput<wgpu::BindGroupLayout> {
+    let stage = wgpu::ShaderStages::VERTEX;
+    let picture = |slot| {
+        thrum_render::binding::texture(
+            slot,
+            stage,
+            wgpu::TextureSampleType::Float { filterable: true },
+            wgpu::TextureViewDimension::D2Array,
+        )
+    };
+    let ends = wgpu::SamplerBindingType::Filtering;
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("wood relief"),
+        entries: &[
+            picture(8),
+            picture(9),
+            thrum_render::binding::sampler(10, stage, ends),
+        ],
+    })
+}
 
 /// One plant in one pass: `WoodPlant` of `bend.wgsl`, from its place on.
 #[repr(C)]
@@ -94,6 +140,10 @@ fn shaded_source(scene: &str, entries: &str) -> String {
         CARD,
         SURFACE,
         include_str!("near.wgsl"),
+        &format!(
+            "const WOOD_ACROSS: u32 = {}u;\nconst WOOD_UP: u32 = {}u;",
+            RELIEF[0], RELIEF[1]
+        ),
         include_str!("card_forward.wgsl"),
         entries,
     ]
@@ -139,7 +189,8 @@ enum Depth {
 struct Shaded {
     device: DeviceSite,
     module: PipelineInput<wgpu::ShaderModule>,
-    layout: PipelineInput<wgpu::PipelineLayout>,
+    /// Of a model, and of a card, whose corners read its pictures too.
+    layouts: [PipelineInput<wgpu::PipelineLayout>; 2],
     fragments: [&'static str; 2],
     colours: Vec<wgpu::TextureFormat>,
     depth: wgpu::TextureFormat,
@@ -157,7 +208,7 @@ impl Shaded {
     fn new(
         device: &DeviceSite,
         source: String,
-        groups: [&wgpu::BindGroupLayout; 3],
+        groups: [&wgpu::BindGroupLayout; 4],
         shadowed: bool,
         colours: &[wgpu::TextureFormat],
         depth: wgpu::TextureFormat,
@@ -168,10 +219,13 @@ impl Shaded {
                 label: Some(LABEL),
                 source: wgpu::ShaderSource::Wgsl(source.into()),
             }),
-            layout: device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some(LABEL),
-                bind_group_layouts: &groups.map(Some),
-                immediate_size: 0,
+            layouts: [&groups[..RELIEVED as usize], &groups].map(|groups| {
+                let groups: Vec<_> = groups.iter().map(|group| Some(*group)).collect();
+                device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some(LABEL),
+                    bind_group_layouts: &groups,
+                    immediate_size: 0,
+                })
             }),
             fragments: if shadowed {
                 ["wood_shadowed_fragment", "wood_card_shadowed_fragment"]
@@ -189,6 +243,7 @@ impl Shaded {
 
     fn pipeline(
         &self,
+        layout: &wgpu::PipelineLayout,
         [vertex, fragment]: [&'static str; 2],
         buffers: &[Stream],
         constants: &[(&str, f64)],
@@ -214,7 +269,7 @@ impl Shaded {
         let lights = matches!(treats, Depth::Lights);
         self.device.render(&wgpu::RenderPipelineDescriptor {
             label: Some(LABEL),
-            layout: Some(&self.layout),
+            layout: Some(layout),
             vertex: wgpu::VertexState {
                 module: &self.module,
                 entry_point: Some(vertex),
@@ -270,7 +325,8 @@ impl Shaded {
             ];
             let cull = (!finish.two_sided()).then_some(wgpu::Face::Back);
             let entries = ["wood_vertex", fragment];
-            self.pipeline(entries, &MODEL_STREAMS, &constants, cull, treats)
+            let [layout, _] = &self.layouts;
+            self.pipeline(layout, entries, &MODEL_STREAMS, &constants, cull, treats)
         })
     }
 
@@ -282,7 +338,8 @@ impl Shaded {
         };
         late.get_or_init(|| {
             let entries = ["wood_card_vertex", fragment];
-            self.pipeline(entries, &CARD_STREAMS, &[], None, treats)
+            let [_, layout] = &self.layouts;
+            self.pipeline(layout, entries, &CARD_STREAMS, &[], None, treats)
         })
     }
 }
@@ -377,6 +434,7 @@ pub(super) struct Programs {
 impl Programs {
     pub(super) fn new(surface: &SceneSurface<'_>) -> Self {
         let device = surface.device;
+        let relief = relief_layout(device);
         let main = Shaded::new(
             device,
             picture_source(surface.shader_source),
@@ -384,6 +442,7 @@ impl Programs {
                 surface.view_layout,
                 surface.light_layout,
                 surface.material_layout,
+                &relief,
             ],
             surface.fragment_entry == "shadowed_fragment",
             &surface.color_formats,
@@ -393,7 +452,12 @@ impl Programs {
             Shaded::new(
                 device,
                 mirrored_source(view.shader_source),
-                [view.view_layout, view.light_layout, view.material_layout],
+                [
+                    view.view_layout,
+                    view.light_layout,
+                    view.material_layout,
+                    &relief,
+                ],
                 view.fragment_entry == "secondary_shadowed_fragment",
                 &[view.colour_format],
                 view.depth_format,

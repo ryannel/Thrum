@@ -54,7 +54,8 @@ struct WoodCast {
 @fragment fn wood_card_cast(input: WoodCastCard) -> WoodCast {
     let metres = max(length(dpdx(input.at)), length(dpdy(input.at)));
     let level = wood_level(metres, input.size, input.sun);
-    let seen = wood_met(input.at, -input.sun, input.size, WoodChoice(input.views, input.shares), level);
+    let seen = wood_met(base_textures, normal_textures, material_sampler, input.at, -input.sun, input.size,
+        WoodChoice(input.views, input.shares), level);
     if seen.cover < 0.5 { discard; }
     // The depth of a picture is in steps, and two views of a leaf agree to some centimetres.
     let behind = 0.02 * length(input.size.xy) + metres;

@@ -28,13 +28,23 @@ const LIGHT: FrameLighting = FrameLighting::Photometric(PhotometricEnvironment {
     background_radiance: [0.0, 0.0, 9_000.0],
 });
 
-/// Whatever camera the test holds, over a wide white floor.
-struct Camera(Arc<Mutex<SyntheticView>>);
+/// The middle of a post of the floor's own colour, [`POST`] metres across and up.
+type Post = Option<[f64; 3]>;
+const POST: [f32; 2] = [0.7, 1.8];
+
+/// Whatever camera the test holds, over a wide white floor and a post that may stand on it.
+struct Camera(Arc<Mutex<(SyntheticView, Post)>>);
 impl SceneSource<SourceTick> for Camera {
     fn extract(&self, into: &mut RenderExtractor, page: &SourceTick) -> ExtractReport {
-        let wide = [[4_000.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 4_000.0]];
+        let block = |[x, y, z]: [f32; 3]| [[x, 0.0, 0.0], [0.0, y, 0.0], [0.0, 0.0, z]];
+        let (_, post) = *self.0.lock().expect("camera");
         into.extract(*page, [0.0; 3], |rows| {
+            let wide = block([4_000.0, 1.0, 4_000.0]);
             rows.push_row(RenderRow::new(0, 1, 1, [0.0, -0.5, 0.0], 0).with_basis(wide));
+            if let Some(middle) = post {
+                let tall = block([POST[0], POST[1], POST[0]]);
+                rows.push_row(RenderRow::new(1, 1, 2, middle, 0).with_basis(tall));
+            }
         })
     }
     fn frame(
@@ -44,7 +54,7 @@ impl SceneSource<SourceTick> for Camera {
         _: [u32; 2],
         _: Option<FrameLighting>,
     ) -> Result<SceneFrame, FrameError> {
-        let view = *self.0.lock().expect("camera");
+        let (view, _) = *self.0.lock().expect("camera");
         Ok(SceneFrame {
             view,
             lighting: LIGHT,
@@ -55,22 +65,36 @@ impl SceneSource<SourceTick> for Camera {
 struct Stage {
     device: wgpu::Device,
     host: FrameHost<Ticking, Camera>,
-    camera: Arc<Mutex<SyntheticView>>,
+    camera: Arc<Mutex<(SyntheticView, Post)>>,
     feed: WoodFeed,
 }
 
 /// A spire of so many rings and sides, which leans nowhere near its middle line.
 fn spire(sides: u16, rings: u16) -> PlantShape {
+    turned(sides, rings, |up| [1.8 * (1.0 - up) + 0.02, 1.0 + 6.0 * up])
+}
+
+/// A thin bole under a broad crown that reaches 5.5 metres to every side.
+fn oak() -> PlantShape {
+    turned(96, 130, |up| {
+        let round = ((up - 0.4) / 0.6).max(0.0) * std::f32::consts::PI;
+        let crown = [5.5 * round.sin(), 6.0 - 3.5 * round.cos()];
+        [
+            crown[0].max(0.35),
+            crown[1] - 2.5 * (1.0 - up / 0.4).max(0.0),
+        ]
+    })
+}
+
+/// What stands round its middle line as `outline` says, from its foot to its top: how wide and how high.
+fn turned(sides: u16, rings: u16, outline: impl Fn(f32) -> [f32; 2]) -> PlantShape {
     let mut shape = PlantShape::default();
     let turn = |side: u16| f32::from(side) / f32::from(sides) * std::f32::consts::TAU;
     for ring in 0..=rings {
-        let up = f32::from(ring) / f32::from(rings);
+        let [wide, high] = outline(f32::from(ring) / f32::from(rings));
         for side in 0..=sides {
             let (sin, cos) = turn(side).sin_cos();
-            let wide = 1.8 * (1.0 - up) + 0.02;
-            shape
-                .positions
-                .push([cos * wide, 1.0 + 6.0 * up, sin * wide]);
+            shape.positions.push([cos * wide, high, sin * wide]);
             shape.normals.push([cos * 0.96, 0.28, sin * 0.96]);
         }
     }
@@ -132,13 +156,13 @@ impl Stage {
             thrum_test_support::Profile::Portable,
             &thrum_test_support::Restriction::default(),
         )?;
-        let mut scene = SyntheticScene::grid(1).expect("scene");
+        let mut scene = SyntheticScene::grid(2).expect("scene");
         scene.sun_shadows = true;
         scene.materials[0] = MaterialRecord {
             base_rgba: [0.6, 0.6, 0.6, 1.0],
             ..MaterialRecord::default()
         };
-        let camera = Arc::new(Mutex::new(scene.view));
+        let camera = Arc::new(Mutex::new((scene.view, None)));
         let mut host = pollster::block_on(FrameHost::new(
             &opened.capabilities,
             &opened.queue,
@@ -177,7 +201,7 @@ impl Stage {
     fn picture(&mut self, eye: [f32; 3], target: [f32; 3]) -> Vec<u8> {
         #[expect(clippy::cast_precision_loss, reason = "a small picture")]
         let shape = EXTENT[0] as f32 / EXTENT[1] as f32;
-        *self.camera.lock().expect("camera") =
+        self.camera.lock().expect("camera").0 =
             SyntheticView::perspective(eye, target, [0.0, 1.0, 0.0], 0.9, shape, 0.1, 4_000.0)
                 .expect("camera");
         self.host.capture_pixels().expect("picture")
@@ -269,6 +293,67 @@ fn a_card_looks_like_the_tree_that_it_stands_for() {
             apart.iter().all(|apart| apart.abs() < 0.12),
             "from {eye:?} the colours are {apart:?} apart"
         );
+    }
+}
+
+/// Where a point of the world is in the picture that the test looks at last, in pixels.
+fn seen_at(view: &SyntheticView, [x, y, z]: [f32; 3]) -> [f32; 2] {
+    let columns = view.view_proj_columns();
+    let row = |row: usize| {
+        columns[0][row] * x + columns[1][row] * y + columns[2][row] * z + columns[3][row]
+    };
+    let [right, up, far] = [row(0), row(1), row(3)];
+    #[expect(clippy::cast_precision_loss, reason = "a small picture")]
+    let [wide, high] = EXTENT.map(|side| side as f32 * 0.5);
+    [wide * (1.0 + right / far), high * (1.0 - up / far)]
+}
+
+#[test]
+fn what_stands_before_a_trunk_stays_there_as_its_card_takes_over() {
+    let Some(mut stage) = Stage::new("a post before a card") else {
+        return;
+    };
+    stage.feed.show([wood(1, oak(), [[0.0; 3]])]);
+    // At eye height from near and far, and from a hill.
+    let eyes = [
+        [0.0, 1.7, 30.0],
+        [0.0, 3.0, 60.0],
+        [0.0, 1.7, 90.0],
+        [0.0, 22.0, 40.0],
+    ];
+    // Under the crown on either side of the trunk.
+    for (post, before) in [([0.0, 0.9, 2.0], true), ([0.0, 0.9, -2.0], false)] {
+        stage.camera.lock().expect("camera").1 = Some(post);
+        // From the model everywhere, by some of each, to the card everywhere.
+        for detail in [400, 100, 55, 25] {
+            stage.detail(detail);
+            for eye in eyes {
+                let shown = trees(&stage.picture(eye, [0.0, 1.0, 0.0]));
+                let view = stage.camera.lock().expect("camera").0;
+                // Up the front of whichever is before the other, clear of its edges.
+                let z = if before { 2.0 + POST[0] / 2.0 } else { 0.35 };
+                let pixels: Vec<_> = (0..40_u8)
+                    .map(|step| {
+                        let up = 0.4 + 1.0 * f32::from(step) / 40.0;
+                        let [x, y] = seen_at(&view, [0.0, up, z]);
+                        #[expect(
+                            clippy::cast_possible_truncation,
+                            clippy::cast_sign_loss,
+                            reason = "in the picture"
+                        )]
+                        let pixel = y as usize * EXTENT[0] as usize + x as usize;
+                        shown[pixel]
+                    })
+                    .collect();
+                let trunk = count(&pixels);
+                // Some of the trunk is too dark to tell by its colour.
+                let right = if before { trunk == 0 } else { trunk > 25 };
+                assert!(
+                    right,
+                    "at {detail} from {eye:?} {trunk} of 40 places on the post at {post:?} show the trunk"
+                );
+            }
+        }
     }
 }
 

@@ -11,7 +11,7 @@ use thrum_render::memory::MemoryTally;
 use thrum_render::runtime::{DeviceSite, PipelineInput};
 
 use super::pictures::{Pictures, SIDE, VIEWS};
-use super::programs::{Bakers, Own};
+use super::programs::{self, Bakers, Own};
 use super::stand;
 use crate::draw::model::{Finish, look_record, own_sampler};
 use crate::load::{GpuMesh, ResidentModel};
@@ -39,6 +39,9 @@ pub(super) struct Kit {
     pub(super) bakers: Bakers,
     /// A flat normal, and white.
     plain: [wgpu::TextureView; 2],
+    /// The triangles of every card, and the layout of what its corners read.
+    sheet: Sheet,
+    relief: PipelineInput<wgpu::BindGroupLayout>,
     repeats: wgpu::Sampler,
     ends: wgpu::Sampler,
 }
@@ -62,6 +65,8 @@ impl Kit {
             })
         };
         Self {
+            sheet: Sheet::new(device, queue),
+            relief: programs::relief_layout(device),
             bakers: Bakers::new(device, &material),
             plain: [[128, 128, 255, 255], [255; 4]]
                 .map(|texel| crate::draw::default_texel(device, queue, texel)),
@@ -122,6 +127,61 @@ impl Kit {
             entries: &entries,
         })
     }
+
+    /// Bind the pictures of a card where its corners read them.
+    fn relieve(&self, views: &[wgpu::TextureView; 2]) -> wgpu::BindGroup {
+        let [colours, shapes] = views.each_ref().map(wgpu::BindingResource::TextureView);
+        let entry = |binding, resource| wgpu::BindGroupEntry { binding, resource };
+        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("wood relief"),
+            layout: &self.relief,
+            entries: &[
+                entry(8, colours),
+                entry(9, shapes),
+                entry(10, wgpu::BindingResource::Sampler(&self.ends)),
+            ],
+        })
+    }
+}
+
+/// The triangles of a card in a shaded view.
+#[derive(Clone)]
+struct Sheet {
+    corners: wgpu::Buffer,
+    near: Range<u32>,
+    far: Range<u32>,
+}
+
+impl Sheet {
+    fn new(device: &DeviceSite, queue: &wgpu::Queue) -> Self {
+        let sorts = programs::relief();
+        let [near, far] = sorts.each_ref().map(|corners| u32::try_from(corners.len()));
+        let (near, far) = (near.unwrap_or(0), far.unwrap_or(0));
+        let all = sorts.concat();
+        let corners = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("wood card"),
+            size: size_of_val(all.as_slice()) as u64,
+            usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        queue.write_buffer(&corners, 0, bytemuck::cast_slice(&all));
+        Self {
+            corners,
+            near: 0..near,
+            far: near..near + far,
+        }
+    }
+}
+
+/// What a card is drawn for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Card {
+    /// A shaded view, for a plant near the eye.
+    Near,
+    /// A shaded view, for one so far off that it stands still.
+    Far,
+    /// A map of the Sun.
+    Cast,
 }
 
 /// A part of a plant's model in one material.
@@ -145,6 +205,9 @@ pub(super) struct Resident {
     indices: wgpu::Buffer,
     parts: Vec<Part>,
     card: wgpu::BindGroup,
+    /// What the corners of a card read, and its triangles.
+    relief: wgpu::BindGroup,
+    sheet: Sheet,
     pictures: Pictures,
     pub(super) triangles: u32,
     /// Whether its views are drawn.
@@ -354,6 +417,8 @@ impl Resident {
             indices,
             parts,
             card: kit.bind(&card, [Some(colour), Some(shape), None, None], &kit.ends),
+            relief: kit.relieve(&pictures.views),
+            sheet: kit.sheet.clone(),
             pictures,
             triangles,
             views: AtomicU8::new(WANTED),
@@ -448,18 +513,31 @@ impl Resident {
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         (plants, runs): (&wgpu::Buffer, &[Range<u32>]),
-        group: u32,
+        card: Card,
         pipeline: Option<&thrum_render::runtime::RenderPipeline>,
     ) {
         let Some(pipeline) = pipeline.filter(|_| !runs.is_empty()) else {
             return;
         };
         pass.set_pipeline(pipeline);
-        pass.set_bind_group(group, &self.card, &[]);
         pass.set_vertex_buffer(0, self.own.slice(..));
         pass.set_vertex_buffer(1, plants.slice(..));
+        let corners = match card {
+            Card::Near => &self.sheet.near,
+            Card::Far => &self.sheet.far,
+            Card::Cast => {
+                pass.set_bind_group(CAST, &self.card, &[]);
+                for run in runs {
+                    pass.draw(0..programs::CARD_CORNERS, run.clone());
+                }
+                return;
+            }
+        };
+        pass.set_bind_group(SHADED, &self.card, &[]);
+        pass.set_bind_group(programs::RELIEVED, &self.relief, &[]);
+        pass.set_index_buffer(self.sheet.corners.slice(..), wgpu::IndexFormat::Uint16);
         for run in runs {
-            pass.draw(0..super::programs::CARD_CORNERS, run.clone());
+            pass.draw_indexed(corners.clone(), 0, run.clone());
         }
     }
 

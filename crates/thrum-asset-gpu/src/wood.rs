@@ -6,6 +6,11 @@
 //! model when it is first held, so a wood of detailed trees costs little more than one of simple ones
 //! and nobody makes a distant shape by hand. A plant gives way from one to the other pixel by pixel,
 //! and none is ever left out, so a wood on a far hill stays a wood.
+//!
+//! It stands beside [`FoliageBatch`](crate::FoliageBatch) and does not grow out of it, because what that
+//! asks for a rule does not have. Its plants, tiers and wind masks are fixed when a `CookedConfig` is
+//! prepared, and somebody drew the atlases of its far crowns. A rule plants a wood while the scene runs,
+//! of any model and with nothing but its file. The two share the noise that one tier gives way to another by.
 
 use std::cell::Cell;
 use std::ops::Range;
@@ -30,7 +35,7 @@ mod programs;
 mod stand;
 
 pub use kind::PlantShape;
-use kind::{CAST, Kit, Resident, SHADED};
+use kind::{CAST, Card, Kit, Resident, SHADED};
 use programs::{Programs, Row};
 use stand::{Eye, Lean, Stand};
 pub use stand::{Planted, WoodAir};
@@ -304,17 +309,17 @@ impl Live {
             });
             return;
         }
-        let rows = if layer == Layer::FarCards {
-            &self.still
+        let (rows, card) = if layer == Layer::FarCards {
+            (&self.still, Card::Far)
         } else {
-            &self.rows
+            (&self.rows, Card::Near)
         };
         let cards = match step {
             Step::Whole => None,
             Step::Finds => Some(programs.fill_cards()),
             Step::Lights => Some(programs.light_cards()),
         };
-        self.resident.draw_cards(pass, (rows, runs), SHADED, cards);
+        self.resident.draw_cards(pass, (rows, runs), card, cards);
     }
 
     fn new(kit: &Kit, id: u64, planting: &Planting, resident: Arc<Resident>) -> Option<Self> {
@@ -650,7 +655,7 @@ impl Wood {
                     });
                 } else {
                     live.resident
-                        .draw_cards(pass, plants, CAST, Some(casters.card()));
+                        .draw_cards(pass, plants, Card::Cast, Some(casters.card()));
                 }
             }
         }
@@ -814,9 +819,10 @@ impl SceneContribution for Wood {
             return;
         };
         for live in &self.live {
-            for plants in live.mirrored[index].of(live) {
+            let runs = live.mirrored[index].of(live);
+            for (plants, card) in runs.into_iter().zip([Card::Far, Card::Near]) {
                 live.resident
-                    .draw_cards(pass, plants, SHADED, programs.mirrored(index));
+                    .draw_cards(pass, plants, card, programs.mirrored(index));
             }
         }
     }

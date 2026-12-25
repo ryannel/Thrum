@@ -48,6 +48,7 @@ thrum-asset-gpu::it	wood_gpu::a_card_looks_like_the_tree_that_it_stands_for	work
 thrum-asset-gpu::it	wood_gpu::a_far_wood_covers_what_its_trees_would	workspace
 thrum-asset-gpu::it	wood_gpu::a_pixel_names_its_tree_as_a_model_and_as_a_card	workspace
 thrum-asset-gpu::it	wood_gpu::a_wood_shades_the_ground_and_a_gale_moves_it	workspace
+thrum-asset-gpu::it	wood_gpu::what_stands_before_a_trunk_stays_there_as_its_card_takes_over	workspace
 thrum-clouds	layer::tests::history::cloud_history_keeps_uniform_radiance_across_storage_changes	workspace
 thrum-clouds	layer::tests::sun::cumulative_depth_stays_monotone_without_ringing_or_negative_extinction	workspace
 thrum-clouds	noise::tests::heaped_material_is_invariant_to_sampling_origin_on_metal	workspace

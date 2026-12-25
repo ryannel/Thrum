@@ -354,16 +354,35 @@ fn plant(mut level: LevelMut3d<'_>) {
     level.load(&Terrain::flat(64), LAID);
     level.plant(Plants::of(Model::cone(2, 6)).apart(12));
 }
+#[cfg(feature = "outdoors")]
+fn plant_a_file(mut level: LevelMut3d<'_>) {
+    level.load(&Terrain::flat(64), LAID);
+    level.plant(Plants::of(Model::new(POST_FILE).height(6)).apart(12));
+}
 
-/// A tree of a wood is named by the line that planted it.
+/// A tree of a wood is named by the line that planted it, whether a shape or a maker's own file.
 #[cfg(feature = "outdoors")]
 pub(super) fn wood() -> Outcome {
-    let game = Game::new("Wood")
-        .scene(|scene: &mut Scene| {
-            scene.camera(Camera3d::looking_at([0.0, 60.0, 0.1], [0.0, 0.0, 0.0]).fov(60.0));
-            scene.on_enter(plant);
-        })
-        .test()?;
+    // A game's generated catalog does this when it lists a model.
+    crate::__derive::link_models();
+    let seen_from_above = |scene: &mut Scene| {
+        scene.camera(Camera3d::looking_at([0.0, 60.0, 0.1], [0.0, 0.0, 0.0]).fov(60.0));
+    };
+    let shapes = Game::new("Wood").scene(move |scene: &mut Scene| {
+        seen_from_above(scene);
+        scene.on_enter(plant);
+    });
+    names_a_tree(shapes, "shape", "cone", PLANTED)?;
+    let files = Game::new("Wood").scene(move |scene: &mut Scene| {
+        seen_from_above(scene);
+        scene.on_enter(plant_a_file);
+    });
+    names_a_tree(files, "asset", "looks/post", PLANTED + 5)
+}
+
+#[cfg(feature = "outdoors")]
+fn names_a_tree(game: Game, of: &str, name: &str, line: u32) -> Outcome {
+    let game = game.test()?;
     let near = |at: &&Transform3d| at.position.x.f32().hypot(at.position.z.f32());
     let mut woods = game.authority.state.level3d.woods();
     let (_, wood) = woods.next().ok_or("no wood")?;
@@ -384,8 +403,8 @@ pub(super) fn wood() -> Outcome {
     let things = Shown::new(game, &device()?)?.things(pixel)?;
     let tree = &things[0];
     assert_eq!(tree["kind"], "plant", "{things:?}");
-    assert_eq!(tree["shape"], "cone", "{things:?}");
-    assert!(made_at(tree, PLANTED), "{things:?}");
+    assert_eq!(tree[of], name, "{things:?}");
+    assert!(made_at(tree, line), "{things:?}");
     assert!(
         tree["box"].is_array() && tree["piece"].is_u64(),
         "{things:?}"

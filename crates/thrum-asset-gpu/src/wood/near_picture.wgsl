@@ -2,7 +2,7 @@
 // all the leaves in a line of sight only the nearest is lit.
 
 @fragment fn wood_fill(input: WoodOutput) {
-    if wood_thins && plant_dissolved(input.position.xy, input.plant_cover) { discard; }
+    if wood_thins && wood_leaves_out(input.position.xy, input.plant_cover) { discard; }
     if model_cutout {
         let material = materials[0];
         let alpha = textureSampleBias(base_textures, material_sampler, input.uv,
@@ -12,7 +12,7 @@
 }
 
 @fragment fn wood_card_fill(input: WoodCard) {
-    if plant_dissolved(input.position.xy, unpack2x16unorm(input.more.x)) { discard; }
+    if wood_leaves_out(input.position.xy, unpack2x16unorm(input.more.x)) { discard; }
     let seen = wood_seen(input);
     if seen.cover < wood_cut(input.position.xy, seen.level) { discard; }
 }

@@ -1,7 +1,7 @@
-// A plant as its views show it, after bend.wgsl, views.wgsl and what declares `base_textures`,
-// `normal_textures` and `material_sampler`. The first holds the square root of the colour and how much
-// of a texel is plant. The second holds which way its surface faces across and up the view, how near
-// the eye it is, and how much of it is leaf. All of either is multiplied by the plant's share.
+// A plant as its views show it, after bend.wgsl and views.wgsl. Of the two pictures of a view `colours`
+// holds the square root of the colour and how much of a texel is plant, and `shapes` which way its
+// surface faces across and up the view, how near the eye it is, and how much of it is leaf. All of
+// either is multiplied by the plant's share.
 
 struct WoodChoice {
     views: vec3<u32>,
@@ -40,7 +40,8 @@ struct WoodSeen {
 }
 
 // What a ray of light through a point meets, all on the plant itself before it is turned and scaled.
-fn wood_met(at: vec3<f32>, along: vec3<f32>, size: vec4<f32>, choice: WoodChoice, level: f32) -> WoodSeen {
+fn wood_met(colours: texture_2d_array<f32>, shapes: texture_2d_array<f32>, ends: sampler,
+            at: vec3<f32>, along: vec3<f32>, size: vec4<f32>, choice: WoodChoice, level: f32) -> WoodSeen {
     let middle = wood_middle(size);
     let side = u32(WOOD_VIEWS);
     var seen: WoodSeen;
@@ -64,9 +65,9 @@ fn wood_met(at: vec3<f32>, along: vec3<f32>, size: vec4<f32>, choice: WoodChoice
             let point = at + along * (dot(middle + one.toward * deep - at, one.toward) / facing) - middle;
             place = vec2(dot(point, one.right) / reach.x, dot(point, one.up) / reach.y);
             let uv = place * vec2(0.5, -0.5) + 0.5;
-            colour = textureSampleLevel(base_textures, material_sampler, uv, i32(layer), level);
+            colour = textureSampleLevel(colours, ends, uv, i32(layer), level);
             if colour.a < 0.02 { break; }
-            shown = textureSampleLevel(normal_textures, material_sampler, uv, i32(layer), level);
+            shown = textureSampleLevel(shapes, ends, uv, i32(layer), level);
             deep = (shown.z / colour.a * 2.0 - 1.0) * reach.z;
         }
         if colour.a < 0.02 || any(abs(place) > vec2(1.0)) { continue; }

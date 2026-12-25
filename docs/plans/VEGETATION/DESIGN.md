@@ -179,14 +179,20 @@ the crate, and pictures on the GPU in `crates/thrum-asset-gpu/tests/cooked_view_
 ## A wood of any model
 
 `wood.rs` and the files beside it draw what `level.plant` stood on the ground. Nobody makes a tier or an atlas for it: it
-takes the model as it is, or a few shapes, and a list of places.
+takes the model as it is, or a few shapes, and a list of places. That is why it is a renderer of its own: the batches above
+are fixed when a scene is prepared, from tiers, wind masks and atlases that somebody made, and a rule has only a model's
+file and plants it while the scene runs.
 
 - **A card is made on the device.** When a sort of plant is first held, `Resident` draws it from 36 directions of the upper
   half of the sky into one atlas: colour and cover, then normal, leaf, and depth. A direction is a cell of a square folded
   into a half octahedron, so three neighbours always surround the eye's own. A card mixes those three, and each looks up its
   own texel by where the ray meets the depth it stored, so the pictures agree on where a branch is. Smaller sizes keep their
   cover: a far tree does not thin out as its leaves fall under a texel.
-- **A plant changes hands pixel by pixel**, by the same noise that dissolves tiers above, over a band of distance. Where that
+- **A card stands in relief.** Its corners, five across and thirteen up and fewer far off, move along the eye's ray to the depth that the
+  pictures hold there, so somebody before a trunk and under the crown stays before it. The depth is the corners' and not each
+  pixel's: a shader that writes its own depth turns off the test that spares a card's hidden leaves their light.
+- **A plant changes hands pixel by pixel**, by the same noise that dissolves tiers above, over a band of distance. Here the noise
+  moves with the pictures that are laid over one another, so a tree halfway is soft and not a grid of dots. Where the band
   lies follows from the model: at the height on the screen where its triangles are about as large as pixels, between 20 and
   150 of them (`Kind::takes_over`). A model of 200 triangles is therefore itself for much farther than one of 20,000.
 - **What is near is chosen for each picture** on the processor: squares of 32 m, and in the near ones each plant. A far square
