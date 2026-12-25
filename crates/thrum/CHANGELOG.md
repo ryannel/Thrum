@@ -13,7 +13,7 @@
   proof.
 - `thrum mcp` lists 24 tools in place of 32. `takes`, `minds`, `frame_costs`, `profile`, `watch_entity`, `events`,
   `unsubscribe`, `network` and `scenes` are called through [`more`](../../docs/sdk/agent.md#the-tools-used-less-often), and
-  still answer to their own names.
+  still answer to their own names. `profile` and `watch_entity` answer with the `id` that stops them again.
 - A layer says how slippery and how bouncy what is put on it is: `TRACK.friction(0.02)` is ice and `TRACK.bounce(0.8)` rubber,
   wherever a level, a tileset or the ground takes a layer. A car has less grip on slippery ground. See
   [ice, rubber and a moving deck](../../docs/sdk/bodies.md#ice-rubber-and-a-moving-deck).

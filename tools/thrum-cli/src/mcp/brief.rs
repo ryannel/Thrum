@@ -5,8 +5,11 @@ use super::Value;
 
 /// Shorten the answer of the tool `name`.
 pub(super) fn answer(name: &str, reply: &mut Value) {
-    if let Some(reply) = reply.as_object_mut() {
-        // It only pairs a reply with its request.
+    // It only pairs a reply with its request, but for the two whose rows go on until somebody
+    // stops them by it.
+    if !matches!(name, "watch_entity" | "profile")
+        && let Some(reply) = reply.as_object_mut()
+    {
         reply.remove("id");
     }
     match name {
@@ -133,6 +136,10 @@ mod tests {
             refused,
             json!({"error":"no","running":{"frame":{"submission":3,"newer_tick":9,"extent":[2,1]}}})
         );
+        // Only this says what to stop.
+        let mut watched = json!({"id":7,"tick":19,"result":null});
+        answer("profile", &mut watched);
+        assert_eq!(watched["id"], 7);
         let mut moving = frame(0.5);
         answer("picture", &mut moving);
         assert_eq!(moving["result"]["older_tick"], 8);

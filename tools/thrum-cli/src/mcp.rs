@@ -282,8 +282,12 @@ impl<'a> Session<'a> {
                     .get("arguments")
                     .cloned()
                     .unwrap_or_else(|| json!({}));
+                // An answer that came through `more` is the answer of the tool it called.
+                let through =
+                    (name == "more").then(|| arguments["tool"].as_str().map(str::to_owned));
+                let through = through.flatten();
                 let result = self.guarded_call(name, arguments);
-                tool_result(name, result)
+                tool_result(through.as_deref().unwrap_or(name), result)
             }
             _ => return Some(rpc_error(id, -32601, "Method not found")),
         };
