@@ -71,7 +71,7 @@ try {
     };
     const game = await open(play, WIDTH, HEIGHT);
     await wait(() => game.read("!!window.thrum?.exchangeDev"), "the running game", 180_000);
-    const page = await open(tools, 480, HEIGHT);
+    const page = await open(tools, 540, 720);
     await wait(() => page.read(`document.querySelectorAll("#prefab option").length > 1`), "the tools page");
     // Headless Chrome draws no pointer, so the film gets one.
     await game.read(`(() => {
@@ -92,6 +92,7 @@ try {
             body: JSON.stringify({client: "pointer", requests})});
         const {events} = await response.json();
         for (const event of events) {
+            assert(!event.error, JSON.stringify(event));
             if (event.event === "entity" && event.result) {
                 const {x, y, z} = Object.values(event.result.components)[0].position;
                 places.set(event.result.entity ?? event.entity, {at: [x, y, z], tick: event.tick});
@@ -112,6 +113,7 @@ try {
     const walker = await entity("Walker"), ball = await entity("Ball"), passer = await entity("Passer");
     let watch = 1;
     for (const id of [walker, ball, passer]) await poll([{id: watch++, request: "watch_entity", entity: id, components: ["Transform3d"]}]);
+    await wait(async () => { await poll(); return places.size === 3; }, "where they are");
 
     const frames = [];
     let filming = true;
@@ -134,7 +136,7 @@ try {
     const card = () => page.read(`document.querySelector("#pointed").hidden ? "" : document.querySelector("#pointed").innerText`);
     const detail = () => page.read(`document.querySelector("#entity-detail").innerText`);
     for (const [name, id, up, expected] of [
-        ["walker", walker, 1.0, "walker"], ["ball", ball, 0, "sphere"], ["passer", passer, 1.2, "person"],
+        ["Walker", walker, 1.0, "walker"], ["Ball", ball, 0, "sphere"], ["Passer", passer, 1.2, "person"],
     ]) {
         const began = performance.now();
         const follow = async share => {
@@ -159,9 +161,9 @@ try {
         }, `${name} chosen`);
         const fields = await wait(async () => {
             const now = await detail();
-            return now.includes(id) && now.includes("Transform3d") && now;
+            return now.includes(name) && now.includes("Transform3d") && now;
         }, `${name}'s fields`);
-        await sleep(500);
+        await sleep(900);
         picked.push({name, id, words, chosen, fields: fields.slice(0, 300), ms: Math.round(found - began)});
     }
     // An agent asks what the person means.
@@ -181,5 +183,7 @@ try {
     await fs.writeFile(path.join(output, "person.json"), JSON.stringify({picked, answer, frames, last}, null, 1));
     console.log(`${picked.length} moving things picked with the pointer, ${frames.length} frames in ${(frames.at(-1) / 1000).toFixed(1)} s`);
 } finally {
+    const over = new Promise(resolve => chrome.once("exit", resolve));
     chrome.kill();
+    await over;
 }

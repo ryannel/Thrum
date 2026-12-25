@@ -259,7 +259,7 @@ def person(game, env, output):
             play = next((line.split("=", 1)[1] for line in log.read_text().splitlines()
                          if line.startswith("THRUM_GAME_URL=")), None)
             time.sleep(0.2)
-        with tempfile.TemporaryDirectory(prefix="thrum-sdk-pick-chrome-") as profile:
+        with tempfile.TemporaryDirectory(prefix="thrum-sdk-pick-chrome-", ignore_cleanup_errors=True) as profile:
             subprocess.run(["node", ROOT / "scripts/sdk_pick_person.mjs", marker.read_text() + "/", play, output, profile],
                            check=True)
     finally:
@@ -268,7 +268,7 @@ def person(game, env, output):
     frames = json.loads((output / "person.json").read_text())["frames"]
     rate = f"{len(frames) / (frames[-1] / 1000):.3f}"
     sides = [argument for side in (0, 1) for argument in ("-framerate", rate, "-i", output / f"frame-{side}-%04d.jpg")]
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *sides, "-filter_complex", "hstack", "-pix_fmt", "yuv420p",
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *sides, "-filter_complex", "[0]scale=1280:720[game];[game][1]hstack", "-pix_fmt", "yuv420p",
                     output / "person.mp4"], check=True)
     for frame in output.glob("frame-*.jpg"):
         frame.unlink()
