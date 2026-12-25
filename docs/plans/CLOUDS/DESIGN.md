@@ -328,7 +328,7 @@ together.
 | Presentation delay is even and at least 2 ticks with plumes, and at least one tick a part with puffs; coarse levels need plumes | `clouds/src/weather_volume.rs` |
 | Local light refreshes when the volume's key turns, the path turns past cos 0.99985, or 4 weather seconds pass (16 in the SDK's sky) | `layer/light_cache.rs` |
 | History is bounded past a coverage or type change of 0.015, or a Sun turn of 0.008 rad (below 12.7°, 0.0015 in the sine of its elevation); full trace at 0.25, or 0.08 rad; dropped past 0.75 weather seconds a cycle | `layer/refresh.rs`, `layer/tests.rs` |
-| The overlay redraws whole when the Sun moves over 0.1° in an update, otherwise in 8 slices | `layer/overlay.rs` |
+| The overlay redraws whole when the Sun moves over 0.1° in an update, otherwise in 8 slices: every 120 ticks, and at once when coverage or type has changed by 0.003 | `layer/overlay.rs` |
 | Map and Sun path work with WebGPU's default limits | `clouds/tests/portable_limits_gpu.rs` |
 
 The `*_gpu.rs` files in `clouds/tests/` compare the GPU with the CPU model. Change a density function in Rust and WGSL

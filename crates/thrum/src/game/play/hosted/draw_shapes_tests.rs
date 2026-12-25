@@ -846,3 +846,10 @@ fn a_storm_closes_the_sky_on_metal() -> Outcome {
 fn cards_get_the_light_of_the_sky_above_them_on_metal() -> Outcome {
     cards::check()
 }
+
+#[cfg(all(target_os = "macos", feature = "outdoors"))]
+#[test]
+#[ignore = "device: measures the ground through a turn of the weather in submitted Metal pixels"]
+fn a_closing_sky_darkens_the_ground_evenly_on_metal() -> Outcome {
+    cards::check_a_turn()
+}
