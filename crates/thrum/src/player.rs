@@ -391,9 +391,9 @@ impl Chairs {
         further: Vec::new(),
     };
 
-    fn at(&self, seat: usize) -> &Option<Occupant> {
-        let further = |seat| self.further.get(seat).unwrap_or(&None);
-        (self.first.get(seat)).unwrap_or_else(|| further(seat - FIRST_SEATS))
+    fn at(&self, seat: usize) -> Option<&Occupant> {
+        let chair = (self.first.get(seat)).or_else(|| self.further.get(seat - FIRST_SEATS));
+        chair?.as_ref()
     }
 
     fn at_mut(&mut self, seat: usize) -> &mut Option<Occupant> {
@@ -508,7 +508,7 @@ impl Roster {
         if wide {
             for (stay, seat) in std::iter::zip(further_stays, FIRST_SEATS..) {
                 stay.write(writer);
-                self.seats.at(seat).write(writer);
+                self.seats.at(seat).copied().write(writer);
             }
         }
     }
@@ -552,7 +552,7 @@ impl Roster {
     }
 
     pub(crate) fn get(&self, player: Player) -> Option<&Occupant> {
-        let seat = self.seats.at(player.seat()).as_ref();
+        let seat = self.seats.at(player.seat());
         seat.filter(|seat| seat.player == player)
     }
 
@@ -573,8 +573,8 @@ impl Roster {
 
     pub(crate) fn person_seat(&self, limit: usize) -> Option<usize> {
         let mut seats = (0..limit.min(SEAT_COUNT)).map(|seat| self.seats.at(seat));
-        let bot = |seat: &Option<Occupant>| seat.is_some_and(|it| it.status == PlayerStatus::Bot);
-        let free = seats.clone().position(Option::is_none);
+        let bot = |seat: Option<&Occupant>| seat.is_some_and(|it| it.status == PlayerStatus::Bot);
+        let free = seats.clone().position(|seat| seat.is_none());
         free.or_else(|| seats.position(bot))
     }
 
@@ -591,7 +591,7 @@ impl Roster {
     }
 
     pub(crate) fn occupant(&self, seat: usize) -> Option<Occupant> {
-        *self.seats.at(seat)
+        self.seats.at(seat).copied()
     }
 
     pub(crate) fn enter(&mut self, seat: usize, bot: bool) -> Player {
