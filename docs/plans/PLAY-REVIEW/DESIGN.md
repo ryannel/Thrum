@@ -1,9 +1,9 @@
 # Takes, markers and headless trials
 
-An agent keeps turns of the game it is changing, and a designer looks at them on the tools page. Where something is wrong
-they stop, copy one line of text and paste it into any chat. Any agent with the project turns that line into the exact
-frame, plays the game back to it, fixes the rule and shows the same moment before and after. A moment of the designer's
-own live play has no such line: only a recorded turn does. For a question no single turn answers, such as whether a gentler rudder
+A designer plays a game an agent is changing. When something is wrong they press one key, and what they just did is kept
+while the game goes on. The key gives one line of text to paste into any chat. Any agent with the project turns that
+line into a game that stands on that very tick, looks at how it came about, fixes the rule and shows the same moment
+before and after. The designer can pause and go back through the last minutes themselves. For a question no single turn answers, such as whether a gentler rudder
 makes more players miss the mark, the same rules run thousands of times with no window.
 
 [The agent guide](../../sdk/compare.md#record-a-turn-as-motion) teaches the commands. This page is for changing what is
@@ -17,7 +17,10 @@ behind them.
 | `crates/thrum-review/src/marker.rs` | A **marker**: the line that names a frame, and a point in it |
 | `crates/thrum-review/src/sequence.rs`, `compare.rs` | What each kind of recording may claim, and how two takes line up |
 | `tools/thrum-cli/src/mcp/experiment/` | Recording: steps a turn, reads the world and keeps the take |
-| `tools/thrum-cli/src/review/` | `thrum takes`, replay, restore, capture on the clock, and the local review page |
+| `tools/thrum-cli/src/review/` | `thrum takes`, replay, restore, capture on the clock, sending a play, and the local review page |
+| `crates/thrum/src/game/recording/live/` | What a running game remembers of its play, and going back in it |
+| `tools/thrum-cli/src/mcp/experiment/moment.rs`, `tools_page/keep.rs` | Keeping what was just played, and starting a game at a marker |
+| `crates/thrum/src/game/recording/sent.rs` | What a play that is sent says of itself, and handing it over at its end |
 | `crates/thrum-playtest/`, `tools/thrum-cli/src/playtest/` | [Headless trials](#headless-trials) |
 
 `thrum-review` draws nothing and starts no game. It keeps and checks what the tool hands it.
@@ -28,6 +31,18 @@ the rule set, content, settings, start state, seed, the SDK's recording of the i
 game's own files if they are still the ones it was built from.
 Each part and picture is a file named by its hash. The **take's identity is the hash of its manifest**, so equal turns
 are one take and nothing in it can change unnoticed.
+
+**What was just played becomes a take.** A game that a tool started always remembers its last play as a row of
+**stretches**: a world image and the inputs after it, a new one about every ten seconds. It holds 18,000 ticks, which is
+five minutes, and 128 MiB of images at most, and the oldest stretch goes first. An image holds up one tick, so one that
+takes more than 4 ms is made less often in proportion, down to one every 4,096 ticks. Keeping hands a tool the image at
+or before the tick asked for and the inputs since. That is a take of the `realtime` kind with one frame, the picture
+that was on the screen, and the marker names it. The game is asked four questions and goes on between them.
+
+**A game goes back in what it remembers.** `go` plays the stretch up to the tick in a game of its own, checks the
+digest against the one recorded, and puts that world into the window between two pictures, as an edited one is. The inputs
+that came after lie before it as a **carried turn**, which is also what a game that starts from a take plays. So stepping
+plays what happened, until an input parts from it or `take_over` drops the rest.
 
 **A take becomes play again.** Replay checks the rule set, starts the game from the start state, sends the recorded
 inputs and compares the world's digest at each captured tick. One game plays the whole take and stops on each captured
@@ -70,6 +85,13 @@ store still reads the two formats before. Keep that up, or every pinned take and
   between ticks. A different picture size, view or camera leaves them unpaired with the reason. A difference in framing
   would otherwise read as a difference in the game. A 2D camera is its centre and scale. A 3D one is where it stands, how
   it looks and leans, and its field of view. The review page still shows two unpaired moments side by side, and says so.
+- **Keeping never stops the game.** Whoever keeps is another process or another thread, and the marker is of the tick that
+  was on the screen when they asked. A person's game is moved only by that person, or by an agent that attached to it.
+- **A play that is sent is a recording,** so every program that reads one reads it: a window, an exported page, a trace, a
+  test. It is packed, rooted at its world image, ends at its tick, and names its game by package. It holds no picture and
+  no source. Taking one in makes a new take, since a take's identity includes the project it is in.
+- **Other rules are said, not hidden.** A sent play under other rules plays only after words that say so, because whoever
+  opens it cannot install the sender's. Another game's is refused. A digest is claimed only under the same rules.
 - **Space is bounded and pins are safe.** The store holds 256 MiB. Past that the oldest unpinned takes go. If the pinned
   ones alone leave no room, the new take is refused.
 - **The recording is limited** to 120 ticks for `fixed`, and to 600 frames or ten seconds for `realtime`
@@ -167,12 +189,17 @@ with the load printed next to it. It is a record and never a gate.
 
 ## Known limits
 
-- **A marker's point names a place, not a thing.** The `object` it could name is always empty.
+- **A marker names a thing only if somebody pointed at it.** The game knows what its picture shows while it is on the
+  screen, so what the person clicked in it is kept with the take. A point that is picked in a kept picture afterwards has
+  no `object`.
 - **A frame between two ticks cannot be restored exactly.** The game pauses on the newer tick and says so. The picture
   in the take is still the one that was marked.
 - **Two pictures of one 3D world can differ slightly.** They pair by camera, but what the renderer keeps from picture to
   picture depends on how many were drawn before, so `pixels_changed` alone does not show that a 3D world changed.
-- **Takes stay on the machine that made them.** A marker sent to another clone names a take that clone does not have.
+- **A marker finds a take only where the take is.** Pasted in another clone it names a take that clone does not have. Send
+  the play, and that clone gives it a marker of its own.
+- **An exported game cannot keep its play.** It remembers nothing, so only a game that a tool started can be the sender. Nor
+  does it take what the tools did to a world, so a sent play in which they stepped or edited stops there with a refusal.
 - **A take of a 3D game is large,** about a third of a megabyte for each picture at 640 × 360. A watched moment is
   therefore four seconds.
 - **A scenario has one player,** and so has a search. A scenario's bot does what it is written to do.

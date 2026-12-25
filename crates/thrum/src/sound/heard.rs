@@ -46,7 +46,7 @@ impl Heard {
         self.report.peak
     }
 
-    /// For how long the mix was louder than can be played, so that its limiter squashed it.
+    /// For how long the mix went over the loudest that can be played, so that its limiter squashed it.
     ///
     /// ```
     /// use thrum::seconds;
@@ -91,7 +91,7 @@ impl Heard {
     /// Write it as a WAV file, which every player opens and `thrum listen` draws with the sounds'
     /// names on it.
     ///
-    /// ```no_run
+    /// ```
     /// fn keep(heard: &thrum::Heard) -> thrum::Result { heard.save("tmp/night.wav") }
     /// ```
     ///

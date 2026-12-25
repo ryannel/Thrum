@@ -13,11 +13,10 @@ impl TestGame {
     ///
     /// The recordings are the game's own, as `thrum check --cook` or any run last cooked them.
     ///
-    /// ```no_run
+    /// ```
     /// use thrum::prelude::*;
     /// const VOICE: SoundAsset = SoundAsset::new("sounds/voice");
     /// # fn game() -> Game { Game::new("Night").scene(|_: &mut Scene| {}) }
-    /// #[test]
     /// fn the_voice_is_heard_through_the_music() -> thrum::Result {
     ///     let mut game = game().test()?;
     ///     game.listen()?;
@@ -79,14 +78,16 @@ impl TestGame {
         let deep = self.is_3d();
         let mut output = Output::new(Box::new(mixer), products, sounds, tracks, deep);
         output.begins(self.screen.seconds_f64);
+        output.keep_all();
         self.screen.speaker.get_mut().output = Some(output);
         self.listening = true;
         Ok(())
     }
 
-    /// What a player would have heard since [`TestGame::listen`], of the last two minutes at most.
+    /// What a player would have heard since [`TestGame::listen`]. All of it is kept, some 25 MB for
+    /// each minute.
     ///
-    /// ```no_run
+    /// ```
     /// use thrum::prelude::*;
     /// fn loud_enough(game: &thrum::TestGame) -> bool { game.heard().loudness() > -30.0 }
     /// ```
@@ -117,7 +118,7 @@ impl TestGame {
     /// What a player would have heard in the last seconds, if it is kept.
     pub(super) fn hear_last(&self, seconds: f64) -> Option<Heard> {
         let mut speaker = self.screen.speaker.borrow_mut();
-        let (frames, mut report) = speaker.output.as_mut()?.listen(seconds)?;
+        let (frames, mut report) = speaker.listen(seconds)?;
         drop(speaker);
         #[cfg(feature = "dev")]
         let names = self.dev_names_now();
@@ -141,13 +142,22 @@ impl TestGame {
         self.finish_unseen_tick()?;
         let stepped = f64::from(ticks) / f64::from(self.authority.program.rate());
         let stepped = if ticks == 0 { 10.0 } else { stepped };
-        let seconds = seconds.unwrap_or(stepped).max(0.0);
+        let seconds = seconds.unwrap_or(stepped);
+        if seconds.is_nan() || seconds <= 0.0 {
+            return Err(Error::invalid("listen", "`seconds` has to be more than 0"));
+        }
         let heard = self.hear_last(seconds).ok_or_else(|| {
             Error::invalid(
                 "listen",
                 "this game makes no sound: it has no cooked recordings, or no mix was kept",
             )
         })?;
+        if heard.frames.is_empty() {
+            return Err(Error::invalid(
+                "listen",
+                "nothing has been played yet. `ticks` steps a paused game and tells of what it played",
+            ));
+        }
         Ok(serde_json::json!({ "wav": thrum_link::picture::base64(&heard.wav()) }))
     }
 }

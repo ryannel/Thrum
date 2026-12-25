@@ -27,7 +27,7 @@ mod beside;
 mod brief;
 mod experiment;
 use experiment::small;
-pub(crate) use experiment::{motion, retain};
+pub(crate) use experiment::{moment, motion, retain};
 pub(crate) mod schemas;
 pub(super) mod trace;
 pub(crate) use beside::Stage;
@@ -47,6 +47,8 @@ const TRACE_SILENCE: Duration = Duration::from_secs(15);
 const FIRST_ANSWER: Duration = Duration::from_secs(120);
 /// How long the light at a pixel may take: many pictures are drawn until it has settled.
 const SETTLED: Duration = Duration::from_secs(120);
+/// How long a game may take to go to another tick: it plays up to a minute of a large world again.
+const GONE: Duration = Duration::from_secs(120);
 /// How long a started scene may take to answer: its first content draws before it does.
 const SCENE_START: Duration = Duration::from_secs(60);
 const WATCH_WAIT: Duration = Duration::from_secs(120);
@@ -225,6 +227,8 @@ struct Session<'a> {
     /// The folder of its own that this session's game keeps its files in, unless it is the only one
     /// that runs.
     apart: Option<&'static str>,
+    /// The file that `listen` writes to.
+    heard: Option<crate::listen::Own>,
 }
 
 /// What a game is started for, beyond what a call can ask.
@@ -257,6 +261,7 @@ impl<'a> Session<'a> {
             copy: None,
             beside: None,
             apart: None,
+            heard: None,
         }
     }
     fn dispatch(&mut self, message: &Value) -> Option<Value> {
@@ -357,6 +362,14 @@ impl<'a> Session<'a> {
         }
         arguments::settle(&tool.input_schema, &mut arguments);
         arguments::check(name, tool, &arguments)?;
+        let game = matches!(
+            self.running,
+            Some(Connection::Owned(_) | Connection::Attached { .. })
+        );
+        if game && name == "takes" && arguments["operation"] == "keep" {
+            // The game that this session has, and not the one a person plays in the same folder.
+            return self.keep_moment(&moment::Moment::of(&arguments));
+        }
         if name == "more" {
             let name = arguments["tool"].take();
             let name = name.as_str().unwrap_or_default();
@@ -564,6 +577,8 @@ impl<'a> Session<'a> {
             ("time", "step") => "step",
             ("time", "mark") => "mark",
             ("time", "rewind") => "rewind",
+            ("time", "go") => "go",
+            ("time", "take_over") => "take_over",
             ("profile", "start") => "watch_profile",
             ("profile", "stop") | ("unsubscribe", _) => "stop",
             ("edit", "component") => "set_component",
@@ -669,8 +684,12 @@ impl<'a> Session<'a> {
         let sound = STANDARD
             .decode(sound)
             .map_err(|error| format!("the game's sound arrived broken: {error}"))?;
-        let file = self.game.join("target/listen/heard.wav");
-        crate::fs::create_dir_all(self.game.join("target/listen"))?;
+        // Held for the session, so that no other's answer takes its place.
+        let own = match self.heard.take() {
+            Some(own) => own,
+            None => crate::listen::Own::take(self.game, "running")?,
+        };
+        let file = self.heard.insert(own).file("wav");
         crate::fs::write(&file, &sound)?;
         let mut told = crate::listen::tell(&file, &sound, all, None)?;
         told.document["file"] = json!(file);
@@ -735,6 +754,8 @@ impl<'a> Session<'a> {
             WATCH_WAIT
         } else if pending.len() == 1 && pending[0]["request"] == "trace_prepare" {
             self.environment.trace_silence.unwrap_or(TRACE_SILENCE)
+        } else if pending.iter().any(|request| request["request"] == "go") {
+            GONE
         } else if pending.iter().any(|request| request["parts"].is_boolean()) {
             SETTLED
         } else {
@@ -1016,7 +1037,8 @@ impl<'a> Session<'a> {
             None,
             self.environment,
             |cargo, output| {
-                let checked = crate::rules::check_saved_identities(cargo, output, None)?;
+                let mut checked = crate::rules::check_saved_identities(cargo, output, None)?;
+                checked.notes.extend(cargo.assets.stand_ins());
                 Ok(json!({
                     "success": true,
                     "digest": checked.digest,
@@ -1249,6 +1271,8 @@ impl<'a> Session<'a> {
 
     /// Watch the game a `thrum run` already holds.
     fn attach(&mut self, input: &Value) -> Result<Value> {
+        // One process can have several: a person's key, the page's button and an agent.
+        static JOINED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         let (address, timeout) = attachment(self.game, input)?;
         let socket: std::net::SocketAddr = address
             .trim_end_matches('/')
@@ -1257,7 +1281,8 @@ impl<'a> Session<'a> {
             .filter(|socket: &std::net::SocketAddr| socket.ip().is_loopback())
             .ok_or("tools_url must be a loopback http:// address")?;
         self.generation += 1;
-        let client = format!("mcp-attach-{}-{}", std::process::id(), self.generation);
+        let nth = JOINED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let client = format!("mcp-attach-{}-{nth}", std::process::id());
         self.running = Some(Connection::Attached { socket, client });
         match self.first_status(timeout) {
             Ok(status) => {

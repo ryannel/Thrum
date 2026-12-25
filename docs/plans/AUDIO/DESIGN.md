@@ -33,8 +33,9 @@ minutes for whoever asks what was heard. A window with a dev link keeps the same
 share of the frames, whose sum is the mix. The recorder reads their loudness by ITU-R BS.1770, their true peak, and in 24
 bands for each ear how far each stands over all the others, which is what an ear can tell apart. Its report has names,
 places and lines of code, travels inside the WAV file, and is what `thrum listen`, `thrum mcp`'s `listen`, `TestGame::heard`
-and a playtest's numbers all read. It is an estimate of an average listener, not a standard: loudness and peaks are
-measured, and what hides what is a model.
+and a playtest's numbers all read. It keeps the whole of a run that somebody listens to, and of a running game the last two
+minutes. It is an estimate of an average listener, not a standard: loudness and peaks are measured, and what hides what is
+a model.
 
 **`thrum` gives it to a game** (`thrum/src/sound.rs`). `Audio`, `Sound`, `Screen<Music>` and `Mix`, the volume setting,
 fill a `Speaker` during a picture. `sound/output.rs` then makes the handle's calls through its `Backend` trait: `Mixer`

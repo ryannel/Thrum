@@ -361,6 +361,7 @@ mod tests {
         assert!(label(&game, "Seen through walls").is_some());
         let moth = game.find::<With<Moth>>()[0];
         game.despawn(moth).expect("a moth");
+        game.step().expect("a tick");
         draw(&mut game, 0.0, 1.0);
         assert!(label(&game, "Seen through walls").is_none());
     }

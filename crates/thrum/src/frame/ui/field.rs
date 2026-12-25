@@ -113,7 +113,10 @@ impl Interface {
     }
 
     /// Take what a reader or the system's own keyboard asks of a control.
-    #[cfg(feature = "ui")]
+    #[cfg(all(
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
     pub(crate) fn asked(&mut self, ask: thrum_ui::Ask) {
         use thrum_ui::Ask;
         match ask {

@@ -1,6 +1,6 @@
 //! A save can precede its filesystem notice. Compare the cooker's own
 //! persisted fingerprints under the same gate as publication. This check
-//! asks only on explicit reload. The CONTENT-LOOP watcher is the sole writer.
+//! asks only on explicit reload. Another command of this game may have cooked the save.
 use super::{AssetWatch, Assets};
 use std::{
     collections::BTreeMap,
@@ -32,7 +32,7 @@ impl Progress {
                     .join(", "),
             ),
             Ok(report) => {
-                if let Some(head) = report.published {
+                if let Some(head) = report.published.or(report.followed) {
                     self.published
                         .store(head.generation, std::sync::atomic::Ordering::Release);
                 }

@@ -135,6 +135,96 @@ fn a_report_finds_what_is_wrong_with_a_mix() -> Result {
     Ok(())
 }
 
+const LAMP: SoundAsset = SoundAsset::new("sounds/lamp");
+const SILENT: SoundAsset = SoundAsset::new("sounds/silent");
+const FIGHT: MusicAsset = MusicAsset::new("music/fight", &["calm", "hunt", "boss", "drums"]);
+
+/// What was asked for and made no sound: a silent recording, a volume of 0, lamps that are too far
+/// off, a layer of the music that is at 0 and a sound that is still on its way.
+fn hush(scene: &mut Scene) {
+    scene.camera(Camera3d::looking_at([0.0, 1.6, 0.0], [0.0, 1.6, -1.0]));
+    scene.on_enter(|mut entities: Entities<'_>| {
+        for far in [90, 60] {
+            entities.spawn((
+                Transform3d::at(far, 1.6, 0),
+                Sound::looping(LAMP).radius(8.0),
+            ));
+        }
+    });
+    let mut picture = 0;
+    scene.each_frame(move |mut audio: Audio<'_>, mut music: Screen<'_, Music>| {
+        music.track = FIGHT;
+        music.layer(MusicLayer::new("music/fight", 1), 0.0);
+        picture += 1;
+        if picture == 30 {
+            audio.play(SILENT);
+            audio.play(DOOR).volume(0.0);
+            audio
+                .play(CRASH)
+                .at(vec3(0, 1, -300))
+                .radius(900.0)
+                .travels();
+        }
+    });
+}
+
+#[test]
+fn whatever_was_asked_for_is_told_of_with_why_it_was_not_heard() -> Result {
+    let mut products = products();
+    products.push(cooked("sounds/lamp", 1.0, tone(700.0)));
+    products.push(cooked("sounds/silent", 0.4, |_| 0.0));
+    let fight = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/sound/music-fight.music"
+    );
+    let fight = std::fs::read(fight).expect("a cooked fixture");
+    products.push(("music/fight.music".to_owned(), fight));
+    let mut game = Game::new("Hush").scene(hush).test()?;
+    game.__listen_to(products)?;
+    game.step_for(seconds(1))?;
+    let told = game.heard().to_string();
+    for (sound, why) in [
+        ("sounds/silent", "the recording is silent  ["),
+        ("sounds/door", "its volume was 0  ["),
+        (
+            "sounds/lamp x2",
+            "it was out of range. The nearest was 60 off, to the right, and it carries 8.0",
+        ),
+        ("music/fight: hunt", "its volume was 0"),
+        ("sounds/crash", "it was still on its way. It was 300 off"),
+    ] {
+        let line = format!("  {sound}: {why}");
+        assert!(told.contains(&line), "no {line:?} in\n{told}");
+    }
+    assert!(!told.contains("sounds/silent,"), "{told}");
+    // Asked again, it says the same.
+    assert_eq!(game.heard().to_string(), told);
+    Ok(())
+}
+
+/// A game that is listened to for longer than a running one keeps is heard from its beginning.
+#[test]
+fn a_long_play_is_heard_from_its_beginning() -> Result {
+    let mut game = Game::new("Long")
+        .tick_rate(10)
+        .scene(|scene: &mut Scene| {
+            let mut picture = 0;
+            scene.each_frame(move |mut audio: Audio<'_>| {
+                picture += 1;
+                if picture == 5 {
+                    audio.play(BELL);
+                }
+            });
+        })
+        .test()?;
+    game.__listen_to(vec![cooked("sounds/bell", 0.4, tone(2000.0))])?;
+    game.step_for(seconds(130))?;
+    let heard = game.heard();
+    assert_eq!(heard.of(BELL).times(), 1, "{heard}");
+    assert!(heard.to_string().starts_with("130.0 s at"), "{heard}");
+    Ok(())
+}
+
 /// The same play sounds the same to the last bit, and asking again starts afresh.
 #[test]
 fn listening_again_hears_the_same() -> Result {

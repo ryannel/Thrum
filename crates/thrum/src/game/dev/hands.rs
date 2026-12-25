@@ -317,6 +317,7 @@ impl TestGame {
     /// Let one tick pass while a tool holds the clock, as it would for a player: the game's own
     /// pause holds the world, and admits what the screen asked for.
     fn player_tick(&mut self) -> Result {
+        self.go_on_from_the_end()?;
         let asks = !self.inputs.pause.is_empty();
         if !asks && !self.own_pause() {
             self.inputs.time_step = self.authority.state.paused();

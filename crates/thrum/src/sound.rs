@@ -433,6 +433,7 @@ impl Audio<'_> {
         let line = Line {
             function: speaker.speaking,
             at: Location::caller(),
+            #[cfg(feature = "sound")]
             by: None,
         };
         speaker.queued.push(Queued {
@@ -821,6 +822,7 @@ pub(crate) struct Line {
     function: &'static str,
     at: &'static Location<'static>,
     /// The thing nearest to where it was played, for the tools.
+    #[cfg(feature = "sound")]
     by: Option<Entity>,
 }
 
@@ -1052,6 +1054,19 @@ impl Speaker {
         }
         self.takes.insert(*line, take);
         take
+    }
+
+    /// What a player would have heard in the last seconds, if it is kept.
+    #[cfg(feature = "sound")]
+    pub(crate) fn listen(
+        &mut self,
+        seconds: f64,
+    ) -> Option<(Vec<[f32; 2]>, thrum_hearing::Report)> {
+        let coming = self
+            .travelling
+            .iter()
+            .map(|(_, own)| (&own.sound, &own.line));
+        self.output.as_mut()?.listen(seconds, coming)
     }
 
     /// Take over the mix of the game this one replaces, and what it said and counted.
