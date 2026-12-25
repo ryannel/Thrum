@@ -225,6 +225,26 @@ pub fn sdk_model(
     sheet::sdk::model::listed(root, path)
 }
 
+/// One part of a model, as its file names it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PartName {
+    /// The node that places it.
+    pub node: Option<String>,
+    /// The mesh that it is a piece of.
+    pub mesh: Option<String>,
+    /// The material it wears.
+    pub material: Option<String>,
+}
+
+/// The parts of a model in the order that a picture's copies draw them.
+///
+/// # Errors
+/// Reports a file that cannot be read as a model.
+#[doc(hidden)]
+pub fn sdk_parts(path: &std::path::Path) -> Result<Vec<PartName>, CookError> {
+    mesh::names(path)
+}
+
 /// Render the typed SDK asset inventory as JSON for the game command.
 ///
 /// # Errors
