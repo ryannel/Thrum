@@ -22,11 +22,9 @@ use thrum_render::{
     synthetic::{CaptureSource, JITTER_FRAMES, SurfacePoint},
 };
 
-use super::{Offscreen, OffscreenError};
+use super::{FRAME_WAIT, Offscreen, OffscreenError};
 use crate::{Game, sky::SETTLE_FRAMES};
 
-/// How long one frame may take to come back from the GPU.
-const FRAME_WAIT: Duration = Duration::from_secs(10);
 /// How long a scene may take to have its own materials back after it was prepared again.
 pub(crate) const RESTORE_WAIT: Duration = Duration::from_secs(30);
 /// The least share of its light that a part has to change a pixel by to be named.
@@ -386,30 +384,7 @@ impl<G: Game> Offscreen<G> {
     /// Returns the ordinary world or render failure, or a frame that never finishes.
     pub fn draw_at(&mut self, now: Duration) -> Result<Vec<FrameSample>, OffscreenError> {
         self.step_at(now)?;
-        self.device
-            .poll(wgpu::PollType::Wait {
-                submission_index: None,
-                timeout: Some(FRAME_WAIT),
-            })
-            .map_err(|error| {
-                OffscreenError::Frame(FrameError::gpu("offscreen frame wait", error))
-            })?;
-        let mut samples = Vec::new();
-        let started = Instant::now();
-        loop {
-            while let Some(sample) = self.completed().map_err(OffscreenError::Frame)? {
-                samples.push(sample);
-            }
-            if self.pending_frames() == 0 {
-                return Ok(samples);
-            }
-            if started.elapsed() > FRAME_WAIT {
-                return Err(OffscreenError::Frame(FrameError::InvalidState(
-                    "the frame's GPU slot did not retire",
-                )));
-            }
-            std::thread::sleep(Duration::from_millis(1));
-        }
+        self.finish_frames()
     }
 
     /// Say why the output's pixel `pixel` looks as it does, with the scene's clock held at `now`.

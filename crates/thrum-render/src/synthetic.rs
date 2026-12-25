@@ -1385,11 +1385,12 @@ impl PreparedSynthetic {
         if drawn != output && !self.supports_render_scale() {
             return Err(RenderError::UnsupportedRenderScale);
         }
+        // Nothing drawn before a cut is seen after it, not even in where the samples lie, so a view
+        // that is cut to twice is the same picture twice.
+        if scene.view.history_reset() {
+            self.jitter_phase = 0;
+        }
         let view = if scene.view.jitter_enabled() || scene.view.reconstruction() {
-            // Nothing drawn before a cut is seen after it, not even in where the samples lie.
-            if scene.view.history_reset() {
-                self.jitter_phase = 0;
-            }
             scene.view.at_jitter_phase(self.jitter_phase, drawn)
         } else {
             scene.view

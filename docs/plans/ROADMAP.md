@@ -76,7 +76,13 @@ engine, `./dev quick` takes 26 to 52 s after a one-function renderer edit at a l
 took 45.*
 
 - **A game:** done for the Mac. New games share one engine build, and a saved rule goes straight to the compiler and loads
-  from memory. Chrome still takes the slower path.
+  from memory.
+- **An agent's 3D game** (`scripts/agent_bench.py`, at a load of 40): a picture, a step or a read takes 0.02 s, where a
+  picture took half a second or more, and a picture after a jump 0.1 s, where it took two. One call shows a save before
+  and after and names what changed, in 0.8 to 1.3 s. A saved rule shows in 0.7 to 1.8 s: the compiler needs 0.3 s of the
+  processor for it and waits for the rest, so half a second needs a quieter Mac.
+- **Chrome** takes 2 to 6 s for a saved rule. `wasm-bindgen` rewrites the whole engine at each save, which is 1.5 s of the
+  processor's time, and the page starts anew.
 - **An engine shader:** done for a Mac scene or game that runs from a checkout. A save shows in 0.2 to 0.7 s beside other
   builds, an error names its line and the last picture stays
   ([how](CONTENT-LOOP/DESIGN.md#saved-engine-shaders)). The two largest shaders, the starter's lit surfaces and the sea under
@@ -84,7 +90,8 @@ took 45.*
 - **An engine change:** done for the processor's tests ([what their time goes on](GATE-TIME/DESIGN.md)). The graphics tests a
   renderer change needs take five to seven minutes beside other builds, where they took over ten.
 
-Known by: `scripts/iteration_bench.py` on a quiet and a busy Mac, and the step times that `./dev check` prints.
+Known by: `scripts/iteration_bench.py` and `scripts/agent_bench.py` on a quiet and a busy Mac, and the step times that
+`./dev check` prints.
 
 ### 3. Hand the engine over ready to use
 

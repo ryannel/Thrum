@@ -173,11 +173,15 @@ impl Senses3d {
     }
 
     /// Set how many metres far he sees, and how wide the whole cone is that he sees in. A full turn is all
-    /// round him. Within 1.5 metres he notices anybody, and nobody when he sees 0 metres far.
+    /// round him. Within 1.5 metres he notices anybody, and nobody when he sees 0 metres far: a rule that sets
+    /// that on one who sees somebody has him lose that one.
     /// ```
     /// use thrum::prelude::*;
     /// const PEOPLE: Layer = Layer::new("people");
     /// let _guard = Senses3d::of(PEOPLE).sight(18, Angle::degrees(110));
+    /// fn fall_asleep(mut guards: Query<&mut Senses3d>) {
+    ///     for senses in &mut guards { *senses = senses.sight(0, Angle::degrees(110)).hearing(0); }
+    /// }
     /// ```
     #[must_use]
     pub fn sight(mut self, metres: impl Into<Num>, cone: Angle) -> Self {
@@ -349,7 +353,8 @@ impl Noises3d {
     }
 
     /// Cry out what somebody noticed. Whoever hears it and watches for such people has then lost that one
-    /// where the caller last knew him to be, unless he knows better. To others it is a noise.
+    /// where and when the caller did, or just now if the caller sees him, unless he knows better. To others it
+    /// is a noise. News that is passed on grows old, so those who tell what they were told forget it in time.
     /// ```
     /// use thrum::prelude::*;
     /// fn alarm(guards: Query<(&Transform3d, &Senses3d)>, tick: Tick, mut noises: ResMut<Noises3d>) {

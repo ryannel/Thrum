@@ -736,6 +736,12 @@ fn build(cargo: &Cargo<'_>, digest: &str, mode: Mode, dev: bool) -> Result<PathB
 /// in a build that is not optimised for size.
 pub(crate) const WEB_STACK: &str = "link-arg=-zstack-size=4194304";
 
+/// In how many parts the compiler makes a saved game's machine code, and keeps those that did not
+/// change for the next save. It makes 256 by itself. Most of them hold the engine's generic code, and
+/// a save copies every one of them twice: that took 0.4 s of the system's time beside 0.2 s of
+/// compiling. With 64 it takes 0.15 s, and the compiling no more (M3 Max, 24 December 2026).
+const PARTS: &str = "-Ccodegen-units=64";
+
 fn game_binary(
     cargo: &Cargo<'_>,
     digest: &str,
@@ -824,7 +830,7 @@ fn game_binary(
             // generating it in the edited game and discard dependency
             // DWARF at link time. Stripping symbols would also remove the
             // target_features section wasm-bindgen uses to select its ABI.
-            build.args(["-C", "debuginfo=none", "-C", "strip=debuginfo"]);
+            build.args(["-C", "debuginfo=none", "-C", "strip=debuginfo", PARTS]);
         }
     }
     if !live {

@@ -168,8 +168,30 @@ fn footsteps(runners: Query<(&Transform3d, &Runner)>, tick: Tick, mut noises: Re
 ```
 
 It is heard within 12 m, and twice as far by one with `.hearing(2)`. Nobody hears a noise made where he stands, so a
-guard may shout. A cry says more: `noises.tell(at.position, 30, thief)` carries what the caller noticed, and whoever hears
-it and looks for such people has then `lost()` that one there, unless he knows better.
+guard may shout. A cry says more: it carries what the caller noticed. Name this rule beside `guard`, and one who sees a
+thief brings the others within 30 m:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Guard;
+
+fn cry(guards: Query<(&Transform3d, &Senses3d), With<Guard>>, mut noises: ResMut<Noises3d>) {
+    for (at, senses) in &guards {
+        if let Some(thief) = senses.sees() {
+            noises.tell(at.position, 30, thief);
+        }
+    }
+}
+```
+
+Whoever hears it and looks for such people has then `lost()` that one there, unless he knows better, and the guard above
+runs to search the place. News grows old as it is passed on. So guards may also tell what they were told, as
+`senses.sees().or(senses.lost())` does, and all forget the thief in time and go back to their rounds.
+
+**A guard who sleeps** or is stunned sees 0 metres far, `*senses = senses.sight(0, cone).hearing(0)`, and loses whom he
+saw. Give him his sight back in the same way.
 
 `Senses3d` needs no `Walker3d`. On an entity that stands still, such as a camera on a wall, it looks along the entity's
 own direction, up and down as well, from its `Transform3d`.
