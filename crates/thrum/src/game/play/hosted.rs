@@ -165,6 +165,9 @@ pub(super) struct Hosted {
     tools_url: Option<String>,
     #[cfg(feature = "ui")]
     has_interface: bool,
+    /// What the screen says in words, for the shell.
+    #[cfg(feature = "ui")]
+    pub(super) reader: interface::reader::Reader,
     capture: bool,
     raw_pointer: bool,
     #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
@@ -320,6 +323,8 @@ impl Hosted {
             has_interface: assets.has_pictures()
                 || game.frames.iter().flatten().any(|frame| frame.uses_ui)
                 || game.has_touch_bindings(),
+            #[cfg(feature = "ui")]
+            reader: interface::reader::Reader::default(),
             #[cfg(feature = "dev")]
             tools_key: game
                 .dev_link
@@ -858,6 +863,16 @@ impl Game for Hosted {
         Ok(thrum_app::KeyResponse::Input)
     }
 
+    #[cfg(feature = "ui")]
+    fn spoken(&mut self) -> Option<thrum_ui::Spoken> {
+        self.reader.take()
+    }
+
+    #[cfg(feature = "ui")]
+    fn reader_listens(&mut self, listens: bool) {
+        self.reader.want(listens);
+    }
+
     #[cfg(all(feature = "ui", target_os = "macos"))]
     fn interface_script(&self) -> Option<&thrum_app::InterfaceScript> {
         self.interface_script.as_ref()
@@ -1371,12 +1386,7 @@ impl World {
             .submitted
             .iter()
             .flat_map(|group| &group.elements)
-            .filter_map(|element| match element {
-                crate::frame::ui::Element::Text(text, ..) => Some(text.as_str()),
-                crate::frame::ui::Element::Control(control) => Some(control.label.as_str()),
-                crate::frame::ui::Element::Prompt(prompt) => Some(prompt.label.as_str()),
-                crate::frame::ui::Element::Bar(_) => None,
-            })
+            .filter_map(crate::frame::ui::Element::words)
             .map(str::to_owned)
             .collect::<Vec<_>>();
         let prompts = shown
@@ -1571,6 +1581,7 @@ impl FrameWorld for World {
                     #[cfg(feature = "multiplayer")]
                     if let thrum_ui::Event::Text(text, thrum_ui::TextSource::Paste) = &event
                         && game.screen.session.enabled
+                        && game.screen.interface.borrow().field().is_none()
                         && (text.trim().starts_with("listen/")
                             || text.trim().starts_with("serve/")
                             || (game.screen.session.service.is_some()
@@ -1877,6 +1888,8 @@ pub(super) struct Source {
     interface_output: Option<thrum_app::OutputMetrics>,
     #[cfg(feature = "ui")]
     interface: Option<SceneState<interface::Display>>,
+    #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
+    reader: interface::reader::Reader,
     /// The interface is there for the marks of tools alone: the game has none.
     #[cfg(all(feature = "dev", feature = "ui"))]
     bare: bool,
@@ -1953,10 +1966,10 @@ impl Source {
             }
             #[cfg(feature = "ui")]
             if let Some(interface) = &self.interface {
-                let focus = game.screen.interface.borrow().focus;
-                interface
-                    .borrow_mut()
-                    .submitted(focus, game.screen.observed);
+                let mut display = interface.borrow_mut();
+                let shown = game.screen.interface.borrow();
+                display.submitted(shown.focus, game.screen.observed);
+                display.tell(&shown, game.screen.observed);
             }
         }
         submitted
@@ -1975,7 +1988,7 @@ impl SceneSource<Arc<PublicationPage>> for Source {
     fn interface_config(&self) -> Option<thrum_ui::InterfaceConfig> {
         self.interface
             .as_ref()
-            .map(|_| interface::Display::config())
+            .map(|_| interface::Display::config(&self.assets))
     }
 
     #[cfg(feature = "ui")]

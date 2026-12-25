@@ -63,7 +63,7 @@ The sources a binding can name:
 
 | Source | Fills | Meaning |
 | --- | --- | --- |
-| `Key::A` … `Key::Z`, `Key::Space`, `Key::Enter`, `Key::Escape`, `Key::Tab`, `Key::Shift` (either one), `Key::Left` … `Key::Down`, `Key::F1` … `Key::F12` | `Button`, `Pull` | One key. |
+| `Key::A` … `Key::Z`, `Key::Space`, `Key::Enter`, `Key::Escape`, `Key::Tab`, `Key::Shift` (either one), `Key::Left` … `Key::Down`, `Key::F1` … `Key::F12`, `Key::Digit0` … `Key::Digit9` in the row of numbers | `Button`, `Pull` | One key. |
 | `Mouse::LEFT`, `Mouse::RIGHT`, `Mouse::MIDDLE` (or `Key::MouseLeft` and its neighbours) | `Button`, `Pull` | A mouse button. |
 | `Mouse::WHEEL_UP`, `Mouse::WHEEL_DOWN` | `Button` | One press for each notch of the wheel. |
 | `Keys::WASD`, `Keys::ARROWS` | `Stick` | Four keys as a stick. |
@@ -566,7 +566,7 @@ Notice:
 
 ## Let the player remap controls
 
-[The options menu](interface.md#give-the-game-its-options-menu) has a page for this. One line on the scene lists
+[The options menu](menus.md#give-the-game-its-options-menu) has a page for this. One line on the scene lists
 every look and action of the game with its key and button, takes the new one the player presses, and names a clash:
 
 ```rust

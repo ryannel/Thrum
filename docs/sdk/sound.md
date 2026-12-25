@@ -304,7 +304,7 @@ Say `music.track = MusicAsset::SILENCE` to fade the music out.
 
 The volumes are an option of the player's, `Mix`, kept on this machine across a restart and never part of the
 world. It has `master`, `music` and `effects`, from 0 to 1, and starts at 1, 0.8 and 1.
-[The options menu](interface.md#give-the-game-its-options-menu) has a page for it, and it is on the tools page.
+[The options menu](menus.md#give-the-game-its-options-menu) has a page for it, and it is on the tools page.
 A menu of your own draws the page with `options.sound(ui)` or sets a volume through `Screen<Mix>`. A change is
 heard in the same picture.
 

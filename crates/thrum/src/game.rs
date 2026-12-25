@@ -48,6 +48,7 @@ mod wheel_tests;
 pub(crate) use dev::hands::{Hand, Hands};
 mod idle;
 mod input;
+mod labels;
 mod leaving;
 #[cfg(feature = "sound")]
 mod listen;

@@ -25,7 +25,7 @@ panel = []
 qualification-compression = ["dep:zstd"]
 pinned-metal = ["thrum-render/pinned-metal"]
 browser-capture = []
-interface = ["dep:thrum-ui", "objc2-app-kit/NSResponder", "objc2-app-kit/NSPasteboard"]
+interface = ["dep:thrum-ui", "dep:accesskit", "dep:accesskit_ios", "dep:accesskit_macos", "objc2-app-kit/NSResponder", "objc2-app-kit/NSPasteboard"]
 creation-counters = ["thrum-render/creation-counters"]
 # Show a saved engine shader in the running Mac program. `./dev scene` and a game's development
 # build select it.
@@ -48,6 +48,8 @@ serde = { version = "1.0.228", features = ["derive"], optional = true }
 wgpu = { version = "=30.0.1", default-features = false, features = ["std"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
+accesskit = { version = "0.24.1", optional = true }
+accesskit_ios = { version = "0.1.2", optional = true }
 zstd = { version = "0.13.3", default-features = false, features = ["zstdmt"] }
 sha2 = { version = "0.10.9", features = ["asm-aarch64"] }
 serde_json = "1.0.154"
@@ -56,6 +58,8 @@ wgpu = { version = "=30.0.1", default-features = false, features = ["std", "meta
 winit = { version = "0.30.13", default-features = false, features = ["rwh_06"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+accesskit = { version = "0.24.1", optional = true }
+accesskit_macos = { version = "0.26.3", optional = true }
 zstd = { version = "0.13.3", default-features = false, features = ["zstdmt"], optional = true }
 sha2 = "0.10.9"
 serde_json = "1.0.154"

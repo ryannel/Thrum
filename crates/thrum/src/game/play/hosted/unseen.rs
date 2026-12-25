@@ -85,13 +85,8 @@ impl Unseen {
             // What the player's keys and mouse reach is where it was laid out.
             let mut interface = interface.borrow_mut();
             interface.enlarge(&game);
-            let laid = interface.paint(
-                self.extent,
-                &game.screen.interface.borrow().draft,
-                None,
-                |_| {},
-            );
-            laid.map_err(|error| FrameError::Scene(error.to_string()))?;
+            let draft = game.screen.interface.borrow();
+            drop(interface.paint(self.extent, &draft.draft, None, |_| {}));
         }
         game.screen().__picture_submitted();
         #[cfg(feature = "ui")]

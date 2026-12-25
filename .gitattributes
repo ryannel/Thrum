@@ -14,3 +14,4 @@ vendor/wgpu-30.0.1/** -text -eol whitespace=-blank-at-eol
 vendor/wgpu-patches/*.patch whitespace=-blank-at-eol
 vendor/raw-window-metal-1.1.0/** -text -eol
 .config/device-tests.tsv merge=union
+crates/thrum/CHANGELOG.md merge=union
