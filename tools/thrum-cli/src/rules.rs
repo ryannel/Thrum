@@ -1162,7 +1162,7 @@ mod tests {
             ),
             (
                 "mod rules {}\nfn draw() { (1 }",
-                "lib.rs:2:15: a bracket or a quote here has no partner",
+                "lib.rs:2:16: a bracket or a quote here has no partner",
             ),
             ("mod rules {}\nfn draw( {}", "lib.rs:2:"),
             ("mod rules {}\nfn 3() {}", "lib.rs:2:4: expected identifier"),
