@@ -241,8 +241,7 @@ fn a_page_is_optimised_as_one_unless_its_maker_chose() {
     let sets = |vars, manifest: &str| {
         root.write("game/Cargo.toml", manifest);
         let mut build = std::process::Command::new("cargo");
-        root.settings(vars)
-            .as_one(&mut build, &root.0.join("game"));
+        root.settings(vars).as_one(&mut build, &root.0.join("game"));
         let said = |name: &str| {
             let mut all = build.get_envs();
             all.find(|(key, _)| *key == name)

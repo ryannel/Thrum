@@ -51,8 +51,6 @@ pub(crate) struct CellShapes {
     spheres: usize,
     refresh: u64,
     lattice: Option<Lattice>,
-    #[cfg(test)]
-    made: u64,
 }
 
 impl CellShapes {
@@ -94,10 +92,6 @@ impl CellShapes {
                     shape.spheres.shrink_to_fit();
                 }
                 self.spheres += shape.spheres.len();
-                #[cfg(test)]
-                {
-                    self.made += 1;
-                }
                 entry.insert(Kept { shape, refresh })
             }
         };

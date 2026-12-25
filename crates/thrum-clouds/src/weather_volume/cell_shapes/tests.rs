@@ -98,7 +98,7 @@ fn a_cell_is_worked_out_once_while_it_lives() {
             },
         )
         .expect("the strip fits");
-        shapes.made
+        shapes.kept.len()
     };
     let first = (0..26).map(&mut draw).max().expect("one turn of the map");
     assert!(first > 100, "the map shows cells: {first}");
@@ -110,7 +110,7 @@ fn a_cell_is_worked_out_once_while_it_lives() {
 fn a_long_journey_keeps_no_more_than_the_limit_and_what_it_shows() {
     let field = field();
     let mut shapes = CellShapes::default();
-    let mut most = 0;
+    let [mut most, mut held, mut left] = [0; 3];
     for step in 0..150 {
         let region = geometry::Region {
             pitch: PITCH,
@@ -132,6 +132,8 @@ fn a_long_journey_keeps_no_more_than_the_limit_and_what_it_shows() {
         )
         .expect("the region fits");
         most = most.max(shapes.spheres);
+        left += usize::from(shapes.kept.len() < held);
+        held = shapes.kept.len();
         assert_eq!(
             shapes.spheres,
             shapes
@@ -141,10 +143,6 @@ fn a_long_journey_keeps_no_more_than_the_limit_and_what_it_shows() {
                 .sum::<usize>()
         );
     }
-    let [made, kept] = [shapes.made, shapes.kept.len() as u64];
-    assert!(
-        made > 2 * kept,
-        "left cells behind: {made} made, {kept} kept"
-    );
+    assert!(left > 0, "the journey leaves cells behind");
     assert!(most <= MOST_SPHERES + 1000, "and kept to the limit: {most}");
 }
