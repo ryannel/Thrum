@@ -101,6 +101,16 @@ fn asked(words: &[String]) -> std::result::Result<Asked, String> {
     if window.is_some() && picture.is_some() {
         return Err("a window writes no picture; leave one of them out".into());
     }
+    let is_png = |name: &str| {
+        let ends = Path::new(name).extension();
+        ends.is_some_and(|ends| ends.eq_ignore_ascii_case("png"))
+    };
+    if let Some(other) = picture.as_deref().filter(|name| !is_png(name)) {
+        return Err(format!(
+            "the second name is where the picture goes, which ends in .png, and {other} does not; \
+             view one model at a time"
+        ));
+    }
     Ok(Asked {
         model,
         picture,
@@ -140,6 +150,27 @@ fn appraise(path: &Path) -> Result<Appraisal> {
     }
 }
 
+/// How far a model reaches at most, in metres. Farther off the numbers of a picture run out.
+const FARTHEST: f32 = 1e8;
+
+/// Refuse a model that no picture can hold, which its words tell about all the same.
+fn can_be_drawn(own: &Appraisal) -> Result<()> {
+    let ends = own.low.iter().chain(&own.high);
+    let far = ends.map(|end| end.abs()).fold(0.0, f32::max);
+    if far <= FARTHEST {
+        return Ok(());
+    }
+    Err(Refusal::new(
+        "invalid-source",
+        format!(
+            "{} reaches {far:.0e} metres from its origin, too far to draw. Export it in metres, near \
+             the world's origin; `thrum inspect` says what else it holds",
+            own.path.display()
+        ),
+    )
+    .into())
+}
+
 fn here<'a>(context: &CliContext<'a>) -> Here<'a> {
     Here {
         directory: context.directory,
@@ -168,18 +199,30 @@ struct Drawn {
 fn picture(here: Here<'_>, file: &str, to: Option<&str>) -> Result<Drawn> {
     let path = here.directory.join(file);
     let own = stages::time("appraise_ms", || appraise(&path))?;
-    let model = kept::Model::new(&path)?;
+    can_be_drawn(&own)?;
+    let model = kept::Model::new(&own);
     let name = model.name();
+    let to = to.map_or_else(
+        || of_its_own(here.directory, &name),
+        |to| here.directory.join(to),
+    );
+    let own_files = model.files(&own);
+    if let Some(read) = own_files.iter().find(|file| kept::is_same_file(&to, file)) {
+        return Err(Refusal::new(
+            "invalid-command",
+            format!(
+                "{} is a file that {file} is read from. Name another for the picture",
+                read.display()
+            ),
+        )
+        .into());
+    }
     let file_name = path.file_name().unwrap_or_default().to_string_lossy();
     let sheet = panels::sheet(&name, &own, sheet::TOP)?;
     let title = words::title(&file_name, &own);
     let paper = model.film(&here, &own, &sheet.subject, sheet.panels.len(), |film| {
         stages::time("compose_ms", || sheet::put_together(&sheet, &title, film))
     })?;
-    let to = to.map_or_else(
-        || of_its_own(here.directory, &name),
-        |to| here.directory.join(to),
-    );
     if let Some(folder) = to.parent() {
         fs::create_dir_all(folder)?;
     }
@@ -234,7 +277,8 @@ const LOOKS: Duration = Duration::from_millis(150);
 fn stage(context: &mut CliContext<'_>, file: &str, target: &str) -> Result<()> {
     let path = context.directory.join(file);
     let own = appraise(&path)?;
-    let model = kept::Model::new(&path)?;
+    can_be_drawn(&own)?;
+    let model = kept::Model::new(&own);
     let name = model.name();
     let (folder, _held) = model.stage(&here(context), &own, &panels::stage(&name, &own)?)?;
     let run = ["run", target].map(str::to_owned);
@@ -243,8 +287,9 @@ fn stage(context: &mut CliContext<'_>, file: &str, target: &str) -> Result<()> {
     };
     let closed = AtomicBool::new(false);
     thread::scope(|scope| {
-        scope.spawn(|| follow(&model, own, (&folder, target == "--web"), &closed));
-        let played = crate::dispatch(&folder, &command, None, context.environment, context.stdout);
+        let (folder, closed) = (&folder, &closed);
+        scope.spawn(move || follow(model, own, (folder, target == "--web"), closed));
+        let played = crate::dispatch(folder, &command, None, context.environment, context.stdout);
         closed.store(true, Ordering::Relaxed);
         played
     })
@@ -261,7 +306,7 @@ fn stamps(files: &[PathBuf]) -> Vec<Option<(SystemTime, u64)>> {
 
 /// Bring every save of the model's files into the viewer's folder, whose window takes it from there.
 fn follow(
-    model: &kept::Model,
+    mut model: kept::Model,
     mut own: Appraisal,
     (folder, page): (&Path, bool),
     closed: &AtomicBool,
@@ -280,13 +325,15 @@ fn follow(
         }
         shown.clone_from(&seen);
         let brought = appraise(&model.path).and_then(|new| {
+            can_be_drawn(&new)?;
+            let model = kept::Model::new(&new);
             model.copy_to(&folder.join("assets"), &new)?;
             kept::tell(folder, &panels::stage(&model.name(), &new)?, page)?;
-            Ok(new)
+            Ok((model, new))
         });
         match brought {
             Ok(new) => {
-                own = new;
+                (model, own) = new;
                 shown = stamps(&model.files(&own));
                 seen.clone_from(&shown);
                 told.clear();

@@ -201,7 +201,8 @@ def measure(options: argparse.Namespace, scratch: Path) -> list[dict[str, Any]]:
         seconds = time.monotonic() - started
         if picture == before:
             raise RuntimeError(f"the picture did not show the {what}")
-        loaded = (reply.get("handoff") or {}).get("loaded_by") or {}
+        # It says how only when it was not the usual way.
+        loaded = (reply.get("handoff") or {}).get("loaded_by") or {"way": "memory"}
         checked = reply.get("rules_checked_by")
         how = [reply.get("compiled_by"), checked and f"rules by {checked}", loaded.get("way")]
         row(what, seconds, reply.get("step_ms", {}), ", ".join(filter(None, how)))

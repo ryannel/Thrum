@@ -73,13 +73,16 @@ impl Soft {
 
 /// A body's solver state for one tick, held by rank in identity order.
 #[derive(Clone, Copy, Debug, Default)]
-struct Motion {
-    linear: Vector,
+pub(super) struct Motion {
+    pub(super) linear: Vector,
     angular: N,
     moved: Vector,
     turned: Rotation,
     inverse_mass: N,
     inverse_inertia: N,
+    /// How fast the moving floor under it goes, for a body that its floor takes along. Damping slows
+    /// it toward this.
+    pub(super) floor: Vector,
 }
 
 impl Motion {
@@ -128,16 +131,54 @@ struct Point {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Constraint {
-    a: usize,
-    b: usize,
-    normal: Vector,
-    centre: Vector,
-    friction: N,
+pub(super) struct Constraint {
+    pub(super) a: usize,
+    pub(super) b: usize,
+    pub(super) normal: Vector,
+    pub(super) centre: Vector,
+    pub(super) friction: N,
     restitution: N,
+    /// What to add to the speed at which its sides slide, along the tangent, for a moving floor that
+    /// has yet to give a part of its speed to the body on it.
+    held_back: N,
     soft: Soft,
     count: usize,
     points: [Point; 2],
+}
+
+impl Constraint {
+    /// How hard its points press for a sub-step.
+    pub(super) fn load(&self) -> N {
+        let points = self.points[..self.count].iter();
+        points.fold(N::ZERO, |sum, point| sum + point.normal_impulse)
+    }
+
+    /// Let the floor under this body rub on it as if it went slower by so much.
+    pub(super) fn hold_back(&mut self, rank: usize, by: Vector) {
+        if by != Vector::default() {
+            let by = dot(by, tangent(self.normal));
+            self.held_back = if self.a == rank { -by } else { by };
+        }
+    }
+
+    /// Whether its bodies pressed each other in the tick.
+    pub(super) fn pushed(&self) -> bool {
+        let mut points = self.points[..self.count].iter();
+        points.any(|point| point.total_impulse > N::ZERO)
+    }
+}
+
+/// The moving floor under a body.
+#[derive(Clone, Copy)]
+pub(super) struct Floor {
+    /// Its contact, among the tick's constraints.
+    pub(super) contact: usize,
+    /// How fast it goes where the body stands, and where the body will be half-way through the tick,
+    /// so that a body goes round with a platform that turns and not off along the tangent.
+    pub(super) velocity: Vector,
+    pub(super) ahead: Vector,
+    /// The part of that which the body has.
+    pub(super) given: Vector,
 }
 
 /// What the last step did, for tests, witnesses and costs. Not world state.
@@ -159,10 +200,10 @@ pub struct StepStats {
 
 /// Reusable work for [`BodyStep::step`]. Holds nothing a later tick depends on.
 pub struct BodyStep {
-    order: Vec<usize>,
+    pub(super) order: Vec<usize>,
     ids: Vec<StableId>,
     /// Whether each body, by rank, moves this tick and so looks for pairs.
-    active: Vec<bool>,
+    pub(super) active: Vec<bool>,
     /// Island parents, by rank.
     parents: Vec<usize>,
     /// Least time still in each island, by root rank.
@@ -172,8 +213,10 @@ pub struct BodyStep {
     margins: Vec<N>,
     index: Option<(N, CircleIndex)>,
     candidates: Vec<(usize, usize)>,
-    constraints: Vec<Constraint>,
-    motions: Vec<Motion>,
+    pub(super) constraints: Vec<Constraint>,
+    pub(super) motions: Vec<Motion>,
+    /// The moving floor under each body, by rank.
+    pub(super) floors: Vec<Option<Floor>>,
     pairs: Vec<Pair>,
 }
 
@@ -251,6 +294,7 @@ impl BodyStep {
             candidates: Vec::new(),
             constraints: Vec::new(),
             motions: Vec::new(),
+            floors: Vec::new(),
             pairs: Vec::new(),
         }
     }
@@ -356,6 +400,7 @@ impl BodyStep {
             self.find_pairs(bodies);
         }
         self.prepare(settings, bodies, contacts);
+        self.ride(settings, bodies);
         self.solve(settings, bodies);
         self.report(settings, bodies, contacts, events);
         std::mem::swap(&mut contacts.pairs, &mut self.pairs);
@@ -369,6 +414,9 @@ impl BodyStep {
                     body.rotation = body.rotation.then(motion.turned);
                 }
                 body.linear = motion.linear;
+                if body.kind == BodyKind::Dynamic {
+                    body.rides = self.rides(rank);
+                }
                 body.angular = if body.is_upright() {
                     N::ZERO
                 } else {
@@ -641,6 +689,7 @@ impl BodyStep {
                 turned: Rotation::IDENTITY,
                 inverse_mass: body.inverse_mass(),
                 inverse_inertia: body.inverse_inertia(),
+                floor: Vector::default(),
             });
         }
         self.constraints.clear();
@@ -691,6 +740,7 @@ impl BodyStep {
                 centre: Vector::default(),
                 friction: (entry_a.body.friction * entry_b.body.friction).sqrt(),
                 restitution: entry_a.body.restitution.max(entry_b.body.restitution),
+                held_back: N::ZERO,
                 soft: if ma == N::ZERO || mb == N::ZERO {
                     fixed_soft
                 } else {
@@ -785,7 +835,13 @@ impl BodyStep {
                 if acceleration != Vector::default() {
                     push = add(push, acceleration);
                 }
-                motion.linear = add(scale(motion.linear, linear_damping), scale(push, h));
+                let slowed = if motion.floor == Vector::default() {
+                    scale(motion.linear, linear_damping)
+                } else {
+                    let own = sub(motion.linear, motion.floor);
+                    add(scale(own, linear_damping), motion.floor)
+                };
+                motion.linear = add(slowed, scale(push, h));
                 motion.angular =
                     motion.angular * angular_damping + h * motion.inverse_inertia * body.torque;
             }
@@ -849,7 +905,10 @@ impl BodyStep {
             let t = tangent(c.normal);
             for &slot in &order[..c.count] {
                 let point = &mut c.points[slot];
-                let speed = dot(relative(motions, (c.a, c.b), point), t);
+                let mut speed = dot(relative(motions, (c.a, c.b), point), t);
+                if c.held_back != N::ZERO {
+                    speed = speed + c.held_back;
+                }
                 let limit = c.friction * point.normal_impulse;
                 let total =
                     (point.tangent_impulse - point.tangent_mass * speed).clamp(-limit, limit);

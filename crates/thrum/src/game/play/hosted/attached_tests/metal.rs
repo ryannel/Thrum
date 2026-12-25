@@ -174,7 +174,7 @@ fn play(
 fn host(device: &OpenedDevice, game: Game, assets: Assets) -> Outcome<Offscreen<Hosted>> {
     let cooked = assets.store.clone().map(Into::into);
     let mut host = Offscreen::new(
-        Hosted::new(game.test()?, assets, cooked)?,
+        Hosted::new(game.test()?, assets, cooked)?.offscreen(),
         &device.device,
         &device.capabilities,
         &device.queue,

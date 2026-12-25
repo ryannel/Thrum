@@ -98,7 +98,7 @@ impl TierState {
 }
 
 /// A pair of adjacent local poses, retained per instance of a single rig.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct MidPose {
     keys: [Option<ClipPhase>; 2],
     poses: [Pose; 2],

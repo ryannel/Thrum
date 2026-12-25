@@ -83,6 +83,13 @@ fn lowest(shape: &BodyShape) -> N {
     bottoms.reduce(N::min).unwrap_or(N::ZERO)
 }
 
+/// The share of its grip that a tyre has on a surface of this friction, by the rule of any two
+/// surfaces. All of it on one of the usual friction, and no more on a rougher one: the tyre is what
+/// gives way there.
+fn slick(friction: N) -> N {
+    (friction / N::literal(0.6)).sqrt().min(N::ONE)
+}
+
 /// How far around a wheel's way to look for ground.
 fn widened(settings: &Settings, body: &Body) -> N {
     let reach = body.shape().max_reach_from(body.local_centre());
@@ -320,6 +327,7 @@ impl BodyStep {
                     on: ContactPartner::LevelPiece(level.piece_id(id.piece)),
                     rank: self.order.len(),
                     centre: Vector3::ZERO,
+                    slick: slick(level.material(id.piece).friction),
                 };
                 match primitive {
                     FixedPrimitive::Box { center, half_edges } => {
@@ -346,6 +354,7 @@ impl BodyStep {
                     on: ContactPartner::Body(self.ids[under]),
                     rank: under,
                     centre: body.centre(),
+                    slick: slick(body.friction),
                 });
             }
         });

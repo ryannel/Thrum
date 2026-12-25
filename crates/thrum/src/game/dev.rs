@@ -135,7 +135,12 @@ impl TestGame {
             return false;
         };
         for Envelope { id, request } in link.receive() {
-            if let Request::Picture { step, show, fresh } = &request
+            if let Request::Picture {
+                step,
+                show,
+                fresh,
+                starts,
+            } = &request
                 && self.hosted
                 && self
                     .dev_link
@@ -143,6 +148,7 @@ impl TestGame {
                     .is_some_and(|link| link.picture.is_none())
             {
                 let (step, show, fresh) = (*step, dev::Layers::of(show), *fresh);
+                let starts = *starts;
                 let ready = self.check_picture_steps(step);
                 if let Err(error) = ready.and_then(|()| self.check_layers(show)) {
                     let response = json!({"id": id, "tick": self.runtime.tick(), "error": error.to_string(), "error_code": error.code()});
@@ -151,6 +157,9 @@ impl TestGame {
                         .expect("attached tool")
                         .send(&response);
                     continue;
+                }
+                if starts {
+                    self.start_bodies();
                 }
                 let link = self.dev_link.as_mut().expect("attached tool");
                 link.picture = Some(id);

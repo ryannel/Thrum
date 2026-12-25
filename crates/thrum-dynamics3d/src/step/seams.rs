@@ -60,6 +60,8 @@ pub(super) enum SurfaceId {
 pub(super) struct Surface {
     pub(super) id: SurfaceId,
     pub(super) shape: Shape,
+    /// Its place among the level's pieces, for what is made of it. Zero for a body's part.
+    pub(super) piece: usize,
 }
 
 /// Judge `manifold`, between `part` and `near[index]`, against the primitives in `near`.

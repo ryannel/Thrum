@@ -17,7 +17,7 @@ pub(super) struct Inputs {
     profile: u64,
     aerosol: crate::atmosphere::Aerosol,
     night: bool,
-    ground: [f32; 3],
+    ground: [f32; 4],
 }
 
 impl From<AtmosphereFrame> for Inputs {
@@ -30,7 +30,7 @@ impl From<AtmosphereFrame> for Inputs {
             profile: frame.profile_epoch,
             aerosol: frame.aerosol.unwrap_or_default(),
             night: frame.nightglow_active(),
-            ground: frame.ground_colour(),
+            ground: frame.ground_record(),
         }
     }
 }

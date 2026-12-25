@@ -96,7 +96,8 @@ pub(super) fn room_and_marks() -> Outcome {
             Game::new("Room").scene(room).test()?,
             Assets::default(),
             None,
-        )?,
+        )?
+        .offscreen(),
         &device.device,
         &device.capabilities,
         &device.queue,
@@ -200,7 +201,7 @@ pub(super) fn wall_and_things() -> Outcome {
     let device: OpenedDevice = pollster::block_on(DeviceRecipe::default().open(&instance, None))?;
     let game = Game::new("Wall").look(Look::plain()).scene(wall);
     let mut host = Offscreen::new(
-        Hosted::new(game.test()?, Assets::default(), None)?,
+        Hosted::new(game.test()?, Assets::default(), None)?.offscreen(),
         &device.device,
         &device.capabilities,
         &device.queue,

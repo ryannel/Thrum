@@ -397,7 +397,9 @@ fn a_written_lift_carries_a_load_and_a_written_crate_is_put_there() -> Result {
     let carried = Rot3::about_y(Angle::degrees(60)).rotate(vec3(1, 0, 0));
     let apart = load_at.position - vec3(carried.x, load_at.position.y, carried.z);
     assert!(apart.length() < 0.05, "{load_at:?}");
-    assert_eq!(body(&game, lift).velocity(), Vec3::ZERO);
+    // The lift says how it went, though its rule wrote only its place.
+    let rises = body(&game, lift).velocity();
+    assert!((rises - vec3(0, 1, 0)).length() < 0.001, "{rises:?}");
 
     let mut put = load_at;
     put.position = vec3(9, 5, 9);

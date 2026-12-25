@@ -51,6 +51,7 @@ fn step(
         friction: n(0.6),
         restitution: N::ZERO,
         piece_ids: None,
+        materials: None,
     });
     let (mut run, mut contacts, mut events) = (BodyStep::new(), Contacts::new(), Vec::new());
     for tick in 0..ticks {
@@ -383,6 +384,7 @@ fn a_fast_body_looks_for_the_level_only_where_it_goes() {
         friction: n(0.6),
         restitution: N::ZERO,
         piece_ids: None,
+        materials: None,
     };
     let (mut run, mut contacts, mut events) = (BodyStep::new(), Contacts::new(), Vec::new());
     for down in [0.0_f32, -30.0] {
