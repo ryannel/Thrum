@@ -322,9 +322,11 @@ Notice:
 - In 3D, divide the camera's distance by it: `Camera3d::looking_at(eye, target)` with an `eye` that is
   `away / view.zoom.times().f32()` metres off. For a scope, divide the field of view.
 - A list or a menu under the pointer that is too tall for the picture scrolls first, and then the game's zoom
-  stays. In Chrome, a wheel that no list, zoom or button of the game reads scrolls the page around it.
+  stays. In Chrome, a wheel that no list, zoom or button of the game reads scrolls the page around it, and a
+  pinch on a trackpad that no list or zoom reads makes that page larger.
 - Rules can read a `Zoom` too, from a map with `#[derive(Actions)]`: a scope that steadies the hand, say.
-  `game.steer(Walk::SCOPE, 2)` sets it in a test.
+  `game.steer(Walk::SCOPE, 2)` sets it in a test. Steering to 1 gives it back to the test's own wheel and keys,
+  because 1 is what a zoom that nobody steers says.
 - To change weapons with the wheel, bind two buttons to `Mouse::WHEEL_UP` and `Mouse::WHEEL_DOWN`. Each notch is
   one press, and it is never held.
 - The player can't rebind a zoom in the pause menu.
