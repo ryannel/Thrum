@@ -4,7 +4,7 @@ use std::{
     hash::{Hash, Hasher},
 };
 
-use crate::{__derive::ScreenActions, Action, Button, Result};
+use crate::{__derive::ScreenActions, Action, Button, Result, made::Made};
 
 use super::{
     EventCursor, FrameArgument, FrameContext,
@@ -29,15 +29,7 @@ pub use field::FieldView;
 pub(crate) use map::Mark;
 pub use map::{Map, MapPlace, MapView, MarkView};
 pub use nest::BoxView;
-#[cfg(any(
-    feature = "dev",
-    all(
-        feature = "ui",
-        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-    )
-))]
-pub(crate) use nest::Kind;
-pub(crate) use nest::Nest;
+pub(crate) use nest::{Kind, Nest};
 pub use over::{Anchor, OverView};
 pub(crate) use over::{Over, Seen, Thing};
 pub(crate) use picture::Picture;
@@ -283,6 +275,8 @@ pub(crate) struct Group {
     /// Whether a modal or a page has it, and it stands on that.
     pub(crate) over_play: bool,
     pub(crate) over: Option<Over>,
+    /// The line that asked for each element.
+    pub(crate) made: Vec<Made>,
 }
 
 impl Group {
@@ -328,10 +322,21 @@ impl Group {
             at: [0.5; 2],
             over_play: false,
             over: None,
+            made: Vec::new(),
         }
     }
 
-    /// What this group says about the look of its texts.
+    #[cfg_attr(feature = "dev", track_caller)]
+    fn add(&mut self, element: Element) -> usize {
+        let index = self.elements.len();
+        if cfg!(feature = "dev") {
+            self.made.resize(index, Made::default());
+            self.made.push(Made::here());
+        }
+        self.elements.push(element);
+        index
+    }
+
     /// Whether it has maps alone, which have a ground of their own.
     fn charts(&self) -> bool {
         let map = |element: &Element| match element {
@@ -342,6 +347,7 @@ impl Group {
         !self.elements.is_empty() && self.elements.iter().all(map)
     }
 
+    /// What this group says about the look of its texts.
     pub(crate) fn setting<'a>(&self, theme: &'a Theme) -> Setting<'a> {
         // A page, and a group round a banner, stand on the scene.
         let bare = self.lone
@@ -754,9 +760,10 @@ impl<'a> Ui<'a> {
         index
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn push(&mut self, element: Element) {
         let index = self.index();
-        self.state.borrow_mut().draft[index].elements.push(element);
+        self.state.borrow_mut().draft[index].add(element);
     }
 
     /// Describe an exclusive interface over play.
@@ -842,6 +849,7 @@ impl<'a> Ui<'a> {
     /// ```
     /// fn show(mut ui: thrum::Ui) { ui.text("Ready"); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn text(&mut self, text: impl Into<Words>) -> TextView<'a> {
         self.push_text(text.into(), Rank::Text, self.style)
     }
@@ -851,6 +859,7 @@ impl<'a> Ui<'a> {
     /// ```
     /// fn show(mut ui: thrum::Ui) { ui.title("Results"); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn title(&mut self, text: impl Into<Words>) -> TextView<'a> {
         self.push_text(text.into(), Rank::Title, self.style)
     }
@@ -866,19 +875,20 @@ impl<'a> Ui<'a> {
     ///     });
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn banner(&mut self, text: impl Into<Words>) -> TextView<'a> {
         self.push_text(text.into(), Rank::Banner, self.style)
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn push_text(&mut self, text: Words, rank: Rank, style: Option<Style>) -> TextView<'a> {
         let group = self.index();
         let mut state = self.state.borrow_mut();
-        let elements = &mut state.draft[group].elements;
-        elements.push(Element::Text(text, rank, style));
+        let element = state.draft[group].add(Element::Text(text, rank, style));
         TextView {
             state: self.state,
             group,
-            element: elements.len() - 1,
+            element,
         }
     }
 
@@ -887,6 +897,7 @@ impl<'a> Ui<'a> {
     /// ```
     /// fn show(mut ui: thrum::Ui) { ui.status(thrum::OfferStatus::Sending); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn status(&mut self, status: impl std::fmt::Display) -> TextView<'a> {
         self.text(status.to_string())
     }
@@ -896,6 +907,7 @@ impl<'a> Ui<'a> {
     /// ```
     /// fn show(mut ui: thrum::Ui, frame: thrum::Frame) { ui.time(frame.in_scene()); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn time(&mut self, seconds: f32) -> TextView<'a> {
         let elapsed = f64::from(seconds.max(0.0));
         // A clock keeps its width as it counts, whatever style it is given.
@@ -918,6 +930,7 @@ impl<'a> Ui<'a> {
     /// #[derive(Actions)] pub struct Walk { #[bind(Key::Space, Pad::SOUTH)] pub jump: Button }
     /// fn hint(mut ui: Ui) { ui.bottom_center(|ui| ui.prompt(Walk::JUMP).caption("Jump")); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn prompt<A: ScreenActions, T>(&mut self, action: Action<A, T>) -> PromptView<'_> {
         self.state.borrow_mut().shows_keys_of::<A>();
         let (label, device, pad) = self.input.prompt_glyph(action);
@@ -941,6 +954,7 @@ impl<'a> Ui<'a> {
         state.draft.iter().any(|group| group.place.exclusive())
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn glyph(
         &mut self,
         label: String,
@@ -951,13 +965,12 @@ impl<'a> Ui<'a> {
         let index = self.index();
         let mut state = self.state.borrow_mut();
         let group = &mut state.draft[index];
-        group.elements.push(Element::Prompt(Prompt {
+        let element = group.add(Element::Prompt(Prompt {
             label,
             device,
             glyph,
             caption: None,
         }));
-        let element = group.elements.len() - 1;
         PromptView {
             state: self.state,
             group: index,
@@ -970,6 +983,7 @@ impl<'a> Ui<'a> {
     /// ```
     /// fn show(mut ui: thrum::Ui) { let _ = ui.button("Resume").clicked(); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn button(&mut self, label: impl Into<String>) -> ButtonView<'a> {
         self.pressed(label.into(), None)
     }
@@ -979,10 +993,12 @@ impl<'a> Ui<'a> {
     /// ```
     /// fn show(mut ui: thrum::Ui) { let _ = ui.card("Heal", "Restore health").key(2).chosen(); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn card(&mut self, title: impl Into<String>, detail: impl Into<String>) -> ButtonView<'a> {
         self.pressed(title.into(), Some(detail.into()))
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn pressed(&mut self, label: String, detail: Option<String>) -> ButtonView<'a> {
         ButtonView {
             handle: self.control(label, detail),
@@ -1029,13 +1045,14 @@ impl<'a> Ui<'a> {
         result
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn control(&mut self, label: String, detail: Option<String>) -> Handle<'a> {
         let index = self.index();
         let mut state = self.state.borrow_mut();
         let group = &mut state.draft[index];
         let number = group.elements.len();
         let id = key_id((group.place, self.ordinal, false, number as u64));
-        group.elements.push(Element::Control(Control {
+        group.add(Element::Control(Control {
             id,
             key: None,
             #[cfg(feature = "dev")]

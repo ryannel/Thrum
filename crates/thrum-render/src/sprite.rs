@@ -9,6 +9,7 @@ pub(crate) mod graph;
 pub(crate) mod interface;
 mod light;
 mod pass;
+mod pick;
 mod values;
 mod world;
 pub use cooked::{CookedSpriteSheet, SpriteSheetPage, SpriteSheetPublication, SpriteSheetSource};

@@ -294,9 +294,9 @@ pub(super) struct Type {
 
 /// How large and in which face a text is set.
 #[derive(Clone, Copy)]
-struct Voice {
-    heading: bool,
-    pixels: u32,
+pub(super) struct Voice {
+    pub(super) heading: bool,
+    pub(super) pixels: u32,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -312,14 +312,14 @@ enum Piece<'a> {
     Picture([u32; 2]),
 }
 
-struct Set {
+pub(super) struct Set {
     parts: Vec<Voiced>,
     pixels: u32,
     run: Arc<TextRun>,
 }
 
 impl Set {
-    fn size(&self) -> [f64; 2] {
+    pub(super) fn size(&self) -> [f64; 2] {
         self.run.size().map(f64::from)
     }
 }
@@ -443,7 +443,14 @@ impl Type {
         }
     }
 
-    fn set(&mut self, text: &str, voice: Voice, width: f64, align: Align, tabular: bool) -> Set {
+    pub(super) fn set(
+        &mut self,
+        text: &str,
+        voice: Voice,
+        width: f64,
+        align: Align,
+        tabular: bool,
+    ) -> Set {
         let heading = voice.heading;
         self.compose(
             &[Piece::Say { text, heading }],
@@ -485,7 +492,7 @@ impl Type {
     }
 
     /// The letters of a text that is all of one part.
-    fn marks(&mut self, set: &Set, tint: [f32; 4], shade: bool) -> Marks {
+    pub(super) fn marks(&mut self, set: &Set, tint: [f32; 4], shade: bool) -> Marks {
         self.part_marks(set, 0, tint, shade)
     }
 
@@ -520,7 +527,7 @@ impl Type {
     }
 
     /// Drop the runs the last layout did not use.
-    fn forget_unused(&mut self) {
+    pub(super) fn forget_unused(&mut self) {
         self.runs.retain(|_, (used, _)| std::mem::take(used));
     }
 }

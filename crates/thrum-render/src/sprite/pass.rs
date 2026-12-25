@@ -18,6 +18,7 @@ use coverage::coverage_at;
 
 mod cooked;
 mod coverage;
+pub(crate) mod pick;
 mod picture;
 use cooked::{CookedFrames, Missing};
 use picture::PictureRows;
@@ -621,6 +622,33 @@ impl SpritePass {
         queue.write_buffer(&self.order, 0, bytemuck::cast_slice(&order));
     }
 
+    /// The packed row of one row of a paint list, or none for one that cannot be drawn.
+    fn paint_input(&self, scene: &SpriteScene, row: SpriteRow) -> Option<GpuRow> {
+        let typeset = self
+            .glyphs
+            .as_ref()
+            .filter(|_| row.sheet as usize == scene.sheets.len());
+        let clip = row.layer;
+        let mut gpu = if let Some(glyphs) = typeset {
+            glyphs.row(row)?
+        } else {
+            let edges = self.glyphs.as_ref().and_then(|_| typeset::edges(&row));
+            let row = paint_row(row)?;
+            world::describe(scene, row, true, 0)?;
+            let input = self.resolve(scene, row).ok()?;
+            let mut gpu = pack(input, row, row.into());
+            if let Some((texels, stretch)) = edges {
+                (gpu.flash, gpu.additive) = (texels, stretch);
+                // Its corners say how large it is. A trimmed margin would move them.
+                gpu.trim_from_pivot = [0.0; 2];
+            }
+            gpu
+        };
+        let clipped = self.glyphs.as_ref();
+        let clipped = clipped.is_none_or(|glyphs| glyphs.clip(clip, &mut gpu));
+        clipped.then_some(gpu)
+    }
+
     pub(super) fn upload_paint_rows(
         &mut self,
         queue: &wgpu::Queue,
@@ -632,40 +660,9 @@ impl SpritePass {
         let mut count = 0;
         let mut changed = None;
         for &row in rows.iter().take(self.row_capacity) {
-            let typeset = self
-                .glyphs
-                .as_ref()
-                .filter(|_| row.sheet as usize == scene.sheets.len());
-            let clip = row.layer;
-            let mut gpu = if let Some(glyphs) = typeset {
-                let Some(gpu) = glyphs.row(row) else {
-                    continue;
-                };
-                gpu
-            } else {
-                let edges = self.glyphs.as_ref().and_then(|_| typeset::edges(&row));
-                let Some(row) = paint_row(row) else {
-                    continue;
-                };
-                if world::describe(scene, row, true, 0).is_none() {
-                    continue;
-                }
-                let Ok(input) = self.resolve(scene, row) else {
-                    continue;
-                };
-                let mut gpu = pack(input, row, row.into());
-                if let Some((texels, stretch)) = edges {
-                    (gpu.flash, gpu.additive) = (texels, stretch);
-                    // Its corners say how large it is. A trimmed margin would move them.
-                    gpu.trim_from_pivot = [0.0; 2];
-                }
-                gpu
-            };
-            if let Some(glyphs) = &self.glyphs
-                && !glyphs.clip(clip, &mut gpu)
-            {
+            let Some(gpu) = self.paint_input(scene, row) else {
                 continue;
-            }
+            };
             if bytemuck::bytes_of(&self.cpu_rows[count]) == bytemuck::bytes_of(&gpu) {
                 if let Some(first) = changed.take() {
                     bytes += write_rows(queue, &self.rows, &self.cpu_rows, first, count);

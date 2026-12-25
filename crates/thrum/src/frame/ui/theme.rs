@@ -83,10 +83,6 @@ impl Theme {
     }
 
     /// What a panel is made of: the colour it is drawn in, and the picture. A picture has its own.
-    #[cfg(all(
-        feature = "ui",
-        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-    ))]
     pub(crate) fn ground(&self) -> ([f32; 4], Option<Skin>) {
         match self.skins.panel {
             Some(skin) => ([1.0; 4], Some(skin)),

@@ -35,6 +35,7 @@ arguments! {
     "--thrum-slot-directory" "<folder>": "Keep saves, settings and controls here.";
     "--thrum-costs" "<file.json>": "Record what each picture cost. Opens no window.";
     "--thrum-paired" "<name>": "Draw a picture whenever `thrum-bench pairs` asks, in turns with another build. Opens no window.";
+    ["dev"] "--thrum-shader-edits" "<file>": "Draw with these edits of the engine's shaders, to time a trial that nobody has built.";
     ["multiplayer"] "--thrum-host" "<address>": "Host a match on this address, such as 127.0.0.1:0.";
     ["multiplayer"] "--thrum-join" "<ticket>": "Join a match.";
     ["sound"] "--thrum-sound" "<on|off>": "Whether the speakers play. Without it only a game in a window is heard.";

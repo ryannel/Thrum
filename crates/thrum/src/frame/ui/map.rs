@@ -98,11 +98,11 @@ pub struct Map<'u, 'a> {
 }
 
 impl<'a> Map<'_, 'a> {
+    #[cfg_attr(feature = "dev", track_caller)]
     fn mark_of(&mut self, shows: Shows, at: MapPlace, words: String) -> MarkView<'a> {
         let group = self.ui.index();
         let mut state = self.ui.state.borrow_mut();
-        let elements = &mut state.draft[group].elements;
-        elements.push(Element::Mark(Mark {
+        let element = state.draft[group].add(Element::Mark(Mark {
             shows,
             at: at.0,
             color: Color::WHITE,
@@ -119,7 +119,7 @@ impl<'a> Map<'_, 'a> {
             at: At {
                 state: self.ui.state,
                 group,
-                element: elements.len() - 1,
+                element,
             },
         }
     }
@@ -137,6 +137,7 @@ impl<'a> Map<'_, 'a> {
     /// use thrum::prelude::*;
     /// fn coin(map: &mut Map<'_, '_>, at: Vec2) { map.dot(at, Color::GOLD); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn dot(&mut self, place: impl Into<MapPlace>, color: Color) -> MarkView<'a> {
         self.mark_of(Shows::Dot, place.into(), String::new())
             .tint(color)
@@ -149,6 +150,7 @@ impl<'a> Map<'_, 'a> {
     /// use thrum::prelude::*;
     /// fn home(map: &mut Map<'_, '_>) { map.mark(SpriteAsset::new("map/house"), [0.0, 0.0]); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn mark(&mut self, picture: SpriteAsset, place: impl Into<MapPlace>) -> MarkView<'a> {
         self.mark_of(Shows::Picture(picture), place.into(), words_of(picture))
     }
@@ -159,6 +161,7 @@ impl<'a> Map<'_, 'a> {
     /// use thrum::prelude::*;
     /// fn lake(map: &mut Map<'_, '_>) { map.area([4.0, 4.0], [9.0, 7.0], Color::BLUE); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn area(
         &mut self,
         from: impl Into<MapPlace>,
@@ -174,6 +177,7 @@ impl<'a> Map<'_, 'a> {
     /// use thrum::prelude::*;
     /// fn ground(map: &mut Map<'_, '_>) { map.picture(SpriteAsset::new("map/valley"), [-64.0, -64.0], [64.0, 64.0]); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn picture(
         &mut self,
         picture: SpriteAsset,
@@ -352,6 +356,7 @@ impl<'a> Ui<'a> {
     ///     }).round());
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn map<R>(
         &mut self,
         middle: impl Into<MapPlace>,

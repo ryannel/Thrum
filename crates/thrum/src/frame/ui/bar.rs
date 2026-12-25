@@ -98,16 +98,16 @@ impl<'a> Ui<'a> {
     /// ```
     /// fn show(mut ui: thrum::Ui) { ui.bar(0.5); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn bar(&mut self, fraction: f32) -> BarView<'a> {
         let group = self.index();
         let mut state = self.state.borrow_mut();
-        let elements = &mut state.draft[group].elements;
-        elements.push(Element::Bar(Bar::new(fraction)));
+        let element = state.draft[group].add(Element::Bar(Bar::new(fraction)));
         BarView {
             at: At {
                 state: self.state,
                 group,
-                element: elements.len() - 1,
+                element,
             },
         }
     }

@@ -85,7 +85,13 @@ mod art;
 pub(in crate::game::play) mod hands;
 mod labels;
 mod layout;
+#[cfg(feature = "dev")]
+mod marks;
 mod paint;
+#[cfg(feature = "dev")]
+mod pick;
+#[cfg(feature = "dev")]
+pub(in crate::game::play::hosted) use pick::Painted;
 mod reach;
 pub(in crate::game::play) mod reader;
 #[cfg(feature = "dev")]
@@ -110,6 +116,9 @@ pub(in crate::game) struct Display {
     /// Whether each group described last is a label over a thing, and which of its kind it is.
     order: Vec<(bool, usize)>,
     painted: Option<PaintList>,
+    /// Whose the rows of the last list are, in their order.
+    #[cfg(feature = "dev")]
+    runs: Vec<paint::Run>,
     /// How many times it was laid out and drawn anew, over the run.
     layouts: u64,
     lists: u64,
@@ -162,6 +171,8 @@ impl Display {
             labels: labels::Labels::default(),
             order: Vec::new(),
             painted: None,
+            #[cfg(feature = "dev")]
+            runs: Vec::new(),
             layouts: 0,
             lists: 0,
             touch_overlay: None,
@@ -535,6 +546,10 @@ impl Display {
             rows.draw(item, &self.art);
         }
         self.lists += 1;
+        #[cfg(feature = "dev")]
+        {
+            self.runs = std::mem::take(&mut rows.runs);
+        }
         rows.finish(extent, self.kind.atlas.sheet())
     }
 

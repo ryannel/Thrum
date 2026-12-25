@@ -1,0 +1,13 @@
+--- a/src/backend/webgpu.rs
++++ b/src/backend/webgpu.rs
+@@ -3329,6 +3329,10 @@
+                 writes.set_end_of_pass_write_index(index);
+             }
+             mapped_desc.set_timestamp_writes(&writes);
++        }
++
++        if let Some(query_set) = desc.occlusion_query_set {
++            mapped_desc.set_occlusion_query_set(&query_set.inner.as_webgpu().inner);
+         }
+ 
+         let render_pass = self.inner.begin_render_pass(&mapped_desc).unwrap();

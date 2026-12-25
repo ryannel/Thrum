@@ -31,6 +31,11 @@ pub(super) struct OrderKey {
 }
 
 impl OrderKey {
+    /// The number the row was given: its place in the frame's list, or what it stands for.
+    pub(super) const fn identity(self) -> u128 {
+        self.identity
+    }
+
     pub(super) fn compare(self, other: Self) -> Ordering {
         self.layer
             .cmp(&other.layer)

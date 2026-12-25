@@ -84,6 +84,7 @@ impl At<'_> {
         change(&mut self.state.borrow_mut().draft[self.group].elements[self.element]);
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     pub(super) fn nest(&self, change: impl FnOnce(&mut Nest)) {
         self.change(|element| {
             if let Element::Open(nest) = element {
@@ -239,6 +240,7 @@ impl<'a> Ui<'a> {
     ///     ui.top_right(|ui| ui.row(|ui| { ui.image(COIN).size(20.0); ui.text("120"); }));
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn row<R>(&mut self, content: impl FnOnce(&mut Self) -> R) -> BoxView<'a> {
         self.nest(Kind::Row, content)
     }
@@ -255,6 +257,7 @@ impl<'a> Ui<'a> {
     ///     }));
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn column<R>(&mut self, content: impl FnOnce(&mut Self) -> R) -> BoxView<'a> {
         self.nest(Kind::Column, content)
     }
@@ -268,6 +271,7 @@ impl<'a> Ui<'a> {
     ///     ui.modal("Bag", |ui| ui.grid(5, |ui| for item in items.iter() { ui.slot(*item); }));
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn grid<R>(&mut self, across: u16, content: impl FnOnce(&mut Self) -> R) -> BoxView<'a> {
         self.nest(Kind::Grid(across.clamp(1, 64)), content)
     }
@@ -284,6 +288,7 @@ impl<'a> Ui<'a> {
     ///     });
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn list<R>(&mut self, height: f32, content: impl FnOnce(&mut Self) -> R) -> BoxView<'a> {
         self.nest(Kind::List(length(height).max(1.0)), content)
     }
@@ -297,6 +302,7 @@ impl<'a> Ui<'a> {
     ///     ui.modal("Shop", |ui| ui.row(|ui| { ui.text("Rope"); ui.space(); ui.text("12"); }));
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn space(&mut self) {
         self.push(Element::Space);
     }

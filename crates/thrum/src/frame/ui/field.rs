@@ -55,6 +55,10 @@ impl Interface {
     }
 
     /// The field the player writes in, and how many letters stand before the caret.
+    #[cfg_attr(
+        not(feature = "ui"),
+        expect(dead_code, reason = "only a laid-out interface has a reader")
+    )]
     pub(crate) fn writing(&self) -> Option<(u64, usize)> {
         let typing = self.typing?;
         let (_, written) = self.field()?;
@@ -63,6 +67,10 @@ impl Interface {
 
     /// Take letters, or a step back over one, for the field the player writes in. False if there is
     /// none.
+    #[cfg_attr(
+        not(feature = "ui"),
+        expect(dead_code, reason = "only a laid-out interface has a keyboard")
+    )]
     pub(crate) fn typed(&mut self, text: &str) -> bool {
         let Some((id, _)) = self.field() else {
             return false;
@@ -409,6 +417,7 @@ impl<'a> Ui<'a> {
     ///     });
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn field<'v>(
         &mut self,
         label: impl Into<String>,

@@ -610,6 +610,7 @@ impl BodyStep {
             &mut self.joints,
             &mut self.cars,
         );
+        self.hold_carried(bodies);
         self.hold_hearts(&given);
         self.read_joints(settings, bodies, joints);
         self.read_cars(settings);

@@ -631,7 +631,7 @@ tick and the digest the play did:
 thrum trace "target/playtest/rooftops/feel.jump_speed-14-seed-1.thrum-rec" --tick 106
 ```
 
-To see it, and the same seed under the other value beside it, keep both as [takes](agent.md):
+To see it, and the same seed under the other value beside it, keep both as [takes](compare.md#record-a-turn-as-motion):
 
 ```sh
 thrum playtest --compare feel.jump_speed=14,16 --watch 1

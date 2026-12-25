@@ -54,6 +54,10 @@ pub(crate) enum Edit {
     /// Pressed to write in it.
     Take,
     /// Letters written where the caret is, a backspace among them.
+    #[cfg_attr(
+        not(feature = "ui"),
+        expect(dead_code, reason = "only a laid-out interface has a keyboard")
+    )]
     Typed(String),
     /// Set to a whole text, with the caret after so many of its letters.
     Write(String, usize),
@@ -165,6 +169,10 @@ impl Works {
     }
 
     /// Whether it is pressed and that is all.
+    #[cfg_attr(
+        not(feature = "ui"),
+        expect(dead_code, reason = "only a laid-out interface has a pointer")
+    )]
     pub(crate) const fn pressed(&self) -> bool {
         matches!(self, Self::Press | Self::Slot(_) | Self::Tile)
     }
@@ -586,6 +594,7 @@ impl<'a> Ui<'a> {
     ///     ui.slider("Music", &mut mix.music, 0.0..=1.0);
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn slider<'v>(
         &mut self,
         label: impl Into<String>,
@@ -608,6 +617,7 @@ impl<'a> Ui<'a> {
     ///     ui.toggle("Subtitles", &mut subtitles);
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn toggle<'v>(
         &mut self,
         label: impl Into<String>,
@@ -630,6 +640,7 @@ impl<'a> Ui<'a> {
     ///     ui.choice("Speed", &mut *speed);
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn choice<'v, T: Choice>(
         &mut self,
         label: impl Into<String>,
@@ -701,6 +712,7 @@ impl<'a> Ui<'a> {
         after
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     pub(super) fn holding(&mut self, label: String, works: Works) -> Handle<'a> {
         let handle = self.control(label, None);
         handle.control(|control| control.works = works);

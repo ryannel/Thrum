@@ -80,21 +80,4 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             (false, _) => Err("the scene does not ask for it"),
         }
     }
-
-    /// Why no pixel of this scene can be traced back to the object that drew it.
-    #[must_use]
-    pub fn identity_refusal(&self) -> &'static str {
-        if self.prepared.three_d().is_none() {
-            "a 2D scene keeps no identity for its pixels"
-        } else if self
-            .contribution
-            .as_ref()
-            .is_some_and(|contribution| !contribution.supports_forward_identity())
-        {
-            "what this scene adds to the picture, such as its cooked models, does not write which \
-             object drew a pixel"
-        } else {
-            "the frame does not keep which object drew a pixel"
-        }
-    }
 }

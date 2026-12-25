@@ -326,16 +326,16 @@ impl<'a> Ui<'a> {
     ///     ui.top_left(|ui| ui.row(|ui| for _ in 0..3 { ui.image(SpriteAsset::new("hud/heart")).size(24.0); }));
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn image(&mut self, picture: SpriteAsset) -> ImageView<'a> {
         let group = self.index();
         let mut state = self.state.borrow_mut();
-        let elements = &mut state.draft[group].elements;
-        elements.push(Element::Image(Picture::new(picture, 48.0)));
+        let element = state.draft[group].add(Element::Image(Picture::new(picture, 48.0)));
         ImageView {
             at: At {
                 state: self.state,
                 group,
-                element: elements.len() - 1,
+                element,
             },
         }
     }
@@ -355,6 +355,7 @@ impl<'a> Ui<'a> {
     ///     }));
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn slot(&mut self, picture: impl Into<Option<SpriteAsset>>) -> SlotView<'a> {
         let picture = picture.into();
         let words = picture.map_or_else(|| "Empty".to_owned(), words_of);
@@ -392,6 +393,7 @@ impl<'a> Ui<'a> {
     ///     }));
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn tile<R>(
         &mut self,
         words: impl Into<String>,

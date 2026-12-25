@@ -224,7 +224,8 @@ impl Display {
             };
             (&items[..], [0.0; 2])
         };
-        let own = |item: &&super::Item| matches!(item.key, Identity::Element(of, at, _) if (of, at) == (group, element));
+        // A label is laid out by itself, whatever its number was then.
+        let own = |item: &&super::Item| matches!(item.key, Identity::Element(of, at, _) if at == element && (over || of == group));
         let parts = items.iter().filter(own).map(|item| {
             let [x, y, wide, high] = item.seen();
             let low = [x + by[0], y + by[1]];

@@ -13,6 +13,7 @@ fn history_previous_and_next_are_distinct_and_result_orders_its_consumer() {
         tick_passes: Vec::new(),
         opaque_reads: vec![access(AccessKind::StorageRead, HistoryBinding::Result)],
         view_volume_media: Vec::new(),
+        chained: Vec::new(),
         sky_overlays: Vec::new(),
         sun_paths: Vec::new(),
         after_opaque: Vec::new(),
@@ -102,6 +103,36 @@ fn history_previous_and_next_are_distinct_and_result_orders_its_consumer() {
         compiled.pass_names().collect::<Vec<_>>()
     );
     assert_eq!(flagged.async_eligible, ["effect 0: producer"]);
+}
+
+#[test]
+fn a_chain_is_compute_passes_in_a_row() {
+    let pass = |name: &str| EffectPass {
+        name: name.into(),
+        cadence: EffectCadence::EveryFrame,
+        async_eligible: false,
+        accesses: Vec::new(),
+    };
+    let mut graph = EffectGraph::default();
+    graph.passes.push(pass("rays"));
+    for job in ["waves", "foam"] {
+        let first = graph.passes.len();
+        graph
+            .passes
+            .extend(["", " mip 1", " mip 2"].map(|step| pass(&format!("{job}{step}"))));
+        graph.chain_from(first);
+    }
+    assert_eq!(graph.chained, [2, 3, 5, 6]);
+    assert_eq!(graph.validate(), Ok(()));
+    let chains: Vec<_> = (0..7).map(|index| graph.chain(index)).collect();
+    assert_eq!(chains, [0..1, 1..4, 1..4, 1..4, 4..7, 4..7, 4..7]);
+    for wrong in [vec![0], vec![7], vec![3, 2], vec![2, 2]] {
+        graph.chained = wrong;
+        assert!(matches!(
+            graph.validate(),
+            Err(EffectGraphError::ChainedPass(_))
+        ));
+    }
 }
 
 #[test]

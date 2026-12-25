@@ -2,7 +2,8 @@
 struct GroundSoil {
     // The colour of a plain one, or what its pictures' colour is multiplied by; and its roughness.
     colour: vec4<f32>,
-    // Repeats a metre, its first picture or less than zero for none, and how much of it is metal.
+    // Repeats a metre, its first picture or less than zero for none, how much of it is metal, and how
+    // much of the light of the grass on it is its flowers'.
     shape: vec4<f32>,
     // How it varies from place to place (`ground_vary`), how much its picture shows once more, larger,
     // and whether it lies on cliffs.
@@ -40,7 +41,7 @@ struct GroundLook {
 // The colour of all the grass on a soil together: green, straw and flowers.
 fn ground_leaf(soil: GroundSoil) -> vec3<f32> {
     let grass = mix(soil.leaf.rgb, GROUND_STRAW, 0.8 * soil.grows.z);
-    return mix(grass, soil.petals.rgb, min(0.012 * soil.grows.w, 0.4));
+    return mix(grass, soil.petals.rgb, soil.shape.w);
 }
 
 // How much of a slope grass can stand on.

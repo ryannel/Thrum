@@ -114,7 +114,7 @@ fn docs(table: &CommandTable, input: impl Iterator<Item = String>) -> Result<Act
     })
 }
 
-/// `thrum describe [<section> [<name>]]` and `thrum help [<command>]` take names alone.
+/// `thrum help [<command>]` and the commands without arguments take names alone.
 fn names<const MOST: usize>(
     input: impl Iterator<Item = String>,
 ) -> Result<[Option<String>; MOST], String> {
@@ -355,7 +355,18 @@ pub(crate) fn parse(
             }
             BuiltinCli::Docs => return docs(table, rest),
             BuiltinCli::Describe => {
-                let [section, name] = names(rest)?;
+                // A question about a capability is as many words as it takes.
+                let mut rest = rest.peekable();
+                let section = rest.next_if(|word| !word.starts_with('-'));
+                let words = rest.collect::<Vec<_>>();
+                if let Some(option) = words.iter().find(|word| word.starts_with('-')) {
+                    return Err(format!("unexpected argument {option}"));
+                }
+                let asks = section.as_deref() == Some("capabilities");
+                if let Some(word) = words.get(1).filter(|_| !asks) {
+                    return Err(format!("unexpected argument {word}"));
+                }
+                let name = (!words.is_empty()).then(|| words.join(" "));
                 return Ok(Action::Describe { section, name });
             }
             BuiltinCli::Inspect => return inspect(table, rest),

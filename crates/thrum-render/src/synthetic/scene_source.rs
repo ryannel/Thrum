@@ -194,11 +194,15 @@ fn lamp_shadowed(source: &str, method: LampShadowMethod) -> String {
 }
 
 /// Both main and secondary views consume the provider's selected mapping layout.
-pub(super) fn cloud_variant(source: String, variant: crate::shaders::CloudVariant) -> String {
+pub(super) fn cloud_variant(
+    source: String,
+    variant: crate::shaders::CloudVariant,
+    charts: overlay::ChartBindings,
+) -> String {
     if variant.gpu() || variant.ground() {
         source.replace(
             crate::atmosphere::CLOUD_SHADER_SOURCE,
-            &variant.sampling_source(),
+            &variant.forward_source(charts),
         )
     } else {
         source
@@ -636,11 +640,12 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
             ),
             ambient,
             variant.probes,
+            variant.charts,
         )
     } else {
         source
     };
-    let source = cloud_variant(source, variant.cloud);
+    let source = cloud_variant(source, variant.cloud, variant.charts);
     let source = crate::wetness::compose(source, variant.wetness);
     let source = crate::sun_path::compose(
         source,
@@ -650,6 +655,7 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
             variant.atmosphere,
             crate::shaders::AtmosphereVariant::ViewVolume(_)
         ),
+        variant.charts,
     );
     let source = if variant.lighting == Lighting::Clear {
         source

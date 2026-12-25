@@ -1,5 +1,5 @@
-# Straight corrected run: {"commit": "13a3f75e22e8539253854370c60ee7a5cb9cb5f0", "dirty": true, "load": [68.7216796875, 69.35693359375, 60.076171875], "machine": "macOS-26.6.2-arm64-arm-64bit-Mach-O", "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)", "utc": "2026-12-25T03:25:36.879532+00:00"}
-fold 300 2000 f031fb6e390e457b
+# Straight corrected run: {"commit": "89a83072abc6a3959e3d61ee0d37c36075438c75", "dirty": true, "load": [21.93994140625, 31.142578125, 36.74267578125], "machine": "macOS-26.6.2-arm64-arm-64bit-Mach-O", "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)", "utc": "2026-12-25T07:32:23.946952+00:00"}
+fold 300 2000 8f31d271b27d83c6
 checkpoint 300 120 e34add82c5f9ca49
 checkpoint 300 240 d433e3a8575c34ed
 checkpoint 300 360 151c818224036d34
@@ -7,15 +7,15 @@ checkpoint 300 480 3cf0537b575a8b40
 checkpoint 300 600 596f332ddbace9f1
 checkpoint 300 720 3df53ff04812669c
 checkpoint 300 840 fbdf22b4d0869a84
-checkpoint 300 960 971c002aa9bab6b7
-checkpoint 300 1080 d4f9d7f9557ab86c
-checkpoint 300 1200 2f044471cf7d0778
-checkpoint 300 1320 00c914d8a460f2fe
-checkpoint 300 1440 52c97bba67711de0
-checkpoint 300 1560 844cae660c1119f7
-checkpoint 300 1680 bc415dc4eff69ea8
-checkpoint 300 1800 98108f3f40032c86
-checkpoint 300 1920 e99b51c524dbd560
+checkpoint 300 960 068cbbb0e2093bd6
+checkpoint 300 1080 a573e42b1f9bbff4
+checkpoint 300 1200 e2ed98533990f041
+checkpoint 300 1320 d5d327194dd537ed
+checkpoint 300 1440 c4012bd2e99d0c5c
+checkpoint 300 1560 2969f9b32007b68d
+checkpoint 300 1680 c2df03057b1176c8
+checkpoint 300 1800 d1becc2fc9dab6a0
+checkpoint 300 1920 3c8bd4d7d38846cb
 slice 300 1 e7204415db9f39e9
 slice 300 2 fa94b8f80541d91e
 slice 300 3 8e973f43f70bcce9

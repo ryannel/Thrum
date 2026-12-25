@@ -685,6 +685,15 @@ impl TestGame {
         }
     }
 
+    /// The display that laid out [`Self::trace_paint`].
+    pub(in crate::game) fn trace_display(&self) -> Option<&Display> {
+        match self.trace_session.as_ref()? {
+            Session::Before(query) => Some(&query.screen.display),
+            Session::Frozen(stopped) => Some(&stopped.as_ref()?.screen.display),
+            Session::Waiting(_) => None,
+        }
+    }
+
     /// Keep a private replay stopped before the first tick. Neither the host
     /// clock nor the launcher's ordinary pause command may commit it.
     pub(in crate::game) fn park_trace(&mut self, assets: Assets) {

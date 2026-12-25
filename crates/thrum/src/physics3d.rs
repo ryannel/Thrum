@@ -253,9 +253,9 @@ impl Body3d {
         from_point(self.state.went.map_or(self.state.linear, |went| went[0]))
     }
 
-    /// The velocity of the moving floor that a dynamic body stood on in the last step, where it
-    /// stood: zero on a floor that stands still, and in the air. The body's own speed over its floor
-    /// is its velocity less this.
+    /// How fast the moving floor under a dynamic body took it along in the last step, where it stood:
+    /// zero on a floor that stands still, in the air, and for a ball that a wall holds back. The
+    /// body's own speed over its floor is its velocity less this.
     /// ```
     /// use thrum::prelude::*;
     /// fn steer(ball: &mut Body3d, want: Vec3) {
@@ -312,12 +312,16 @@ impl Body3d {
         self.state.kind() == BodyKind::Kinematic
     }
 
-    /// Set the velocity, in metres a second, and wake the body's island.
+    /// Set the velocity, in metres a second, and wake the body's island. One of zero stops it, and
+    /// what a moving floor gave it is gone too.
     /// ```
     /// fn hop(body: &mut thrum::Body3d) { body.set_velocity(thrum::vec3(0, 5, 0)); }
     /// ```
     pub fn set_velocity(&mut self, velocity: Vec3) {
         self.state.wake();
+        if velocity == Vec3::ZERO {
+            self.state.rides = Vector3::ZERO;
+        }
         *self = self.moving(velocity);
     }
 

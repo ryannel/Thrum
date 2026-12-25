@@ -66,3 +66,47 @@ fn two_hundred_names_are_laid_out_once_and_moved_after() {
     let laid = shown.display.labels.laid;
     assert!(laid <= 200, "{laid} were laid out for two hundred names");
 }
+
+/// Every row of the picture is known by the line of the game that asked for it, whichever labels
+/// have come and gone since its own was laid out.
+#[cfg(feature = "dev")]
+#[test]
+fn a_row_is_known_by_what_asked_for_it() {
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "frame functions take their parameters by value"
+    )]
+    fn some(mut ui: Ui<'_>, flies: Query<'_, (Entity, &Fly)>, time: Frame) {
+        for (fly, name) in flies.iter().take(3) {
+            if name.0 > 0 || time.tick.number().0 > 0 {
+                ui.over(fly, |ui| ui.text(format!("Fly {}", name.0)));
+            }
+        }
+        ui.top_left(|ui| ui.row(|ui| ui.slot(SpriteAsset::new("items/lantern")).count(2)));
+    }
+    let mut shown = crowded(|scene| {
+        scene.each_frame(some);
+    });
+    for ticks in 0..2 {
+        if ticks > 0 {
+            shown.game.step().expect("a tick");
+            shown.pictures(2);
+        }
+        let interface = shown.game.screen.interface.borrow();
+        let known = shown.display.painted(&interface.submitted);
+        let rows: usize = known.iter().map(|(rows, _)| rows).sum();
+        let list = shown.display.painted.as_ref().expect("a list");
+        assert_eq!(rows, list.rows.len());
+        let mut names: Vec<_> = known
+            .iter()
+            .filter(|(_, one)| one.what == "text")
+            .filter_map(|(_, one)| one.text.as_deref())
+            .collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names, &["Fly 0", "Fly 1", "Fly 2"][1 - ticks..]);
+        let slot = known.iter().find(|(_, one)| one.what == "control");
+        let (_, slot) = slot.expect("a slot");
+        assert_eq!(slot.text.as_deref(), Some("Lantern"));
+    }
+}

@@ -515,6 +515,6 @@ fn a_shot_lifts_the_view_for_a_moment_and_leaves_a_hole() -> Result {
 }
 ```
 
-In `thrum mcp`, [a trace](agent.md) lists a held model with the place it has in the hand and the box it
+In `thrum mcp`, [a trace](why.md) lists a held model with the place it has in the hand and the box it
 has on the screen, marked `held`, and `effects`, `lines` and `decals` with what `Draw3d` drew and where it
 is on the screen.

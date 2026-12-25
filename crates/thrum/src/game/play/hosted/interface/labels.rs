@@ -150,11 +150,15 @@ impl Labels {
         let near = near.count();
         for stand in self.stands[..near].iter().rev() {
             if let Some(label) = self.kept.get(&stand.key) {
+                #[cfg(feature = "dev")]
+                rows.label.replace(stand.index);
                 for item in &label.items {
                     rows.moved(item, art, stand.at, stand.alpha);
                 }
             }
         }
+        #[cfg(feature = "dev")]
+        rows.label.take();
     }
 
     /// What can be pressed on them, the farthest first, where it is in this picture.

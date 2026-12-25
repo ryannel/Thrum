@@ -45,7 +45,8 @@ impl AgentGame {
                 unattended: true,
                 ..tools_page::Browser::default()
             },
-        )?;
+        )?
+        .of(&live.base);
         let (server, child) = if let Some(current) = &self.web {
             let served = current.replay(&tools, live.assets.has_sheets(), file, size)?;
             let child = chrome(&session, &served.address)?;

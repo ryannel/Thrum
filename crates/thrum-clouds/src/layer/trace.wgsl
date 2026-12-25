@@ -19,6 +19,9 @@ const CLOUD_RAY_RANKS = array(
     0xc46f54f8u, 0x7252fe19u, 0xf6d862ebu, 0x0fce2ab5u,
 );
 
+// How far off the air under an open sky's clouds is taken to be, in kilometres.
+const BELOW_KM: f32 = 20.0;
+
 fn cloud_ray_phase(texel: vec2<u32>, ordinal: u32) -> f32 {
     let pixel = (texel.y & 15u) * 16u + (texel.x & 15u);
     let rank = (CLOUD_RAY_RANKS[pixel / 4u] >> ((pixel & 3u) * 8u)) & 255u;
@@ -34,9 +37,14 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     let per_pixel = SURFACE_STOPS && !all_sky;
     let uv = select(cloud_texel_uv(texel), cloud_ground_texel_uv(texel), SURFACE_STOPS);
     let clip=cloud.inverse_raster*vec4(uv*vec2(2.0,-2.0)+vec2(-1.0,1.0),0.0,1.0);
-    let camera=atmosphere.camera_altitude.xyz;let ray=cloud_march_ray(normalize(clip.xyz/clip.w-camera),camera);
+    let camera=atmosphere.camera_altitude.xyz;let looks=normalize(clip.xyz/clip.w-camera);let ray=cloud_march_ray(looks,camera);
     // A sky pixel below the horizon shows land in clear daylight, which this sky does not give it.
-    let beyond_land = select(1.0, cloud_ground_share(), ray.y < 0.0);
+    let below = cloud_below(select(ray.y, looks.y, cloud_sky_is_open()));
+    let lifted = below.share > 0.0 && ray.y >= 0.0;
+    var behind = cloud_below_seen(below);
+    behind = vec4(behind.rgb * environment_storage_scale(), behind.a);
+    // It is as far as the haze that hides it, so that it moves with a view that turns.
+    let behind_front = select(vec2(0.0), vec2(BELOW_KM, 1.0 - behind.a), any(behind.rgb != vec3(0.0)));
     let uv_y = uv + vec2(0.0, 1.0 / f32(size.y));
     let clip_y = cloud.inverse_raster * vec4(uv_y * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
     let ray_y = normalize(clip_y.xyz / clip_y.w - camera);
@@ -51,6 +59,8 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
         let a=(cloud.heights.x-camera.y)/ray.y;let b=(cloud.heights.y-camera.y)/ray.y;
         begin=max(0.0,min(a,b));end=min(end,max(a,b));
     }else if camera.y<cloud.heights.x || camera.y>cloud.heights.y {end=0.0;}
+    // Out of the horizon's haze nothing is left to look for.
+    if lifted && below.share >= 1.0 { end = 0.0; }
     if SURFACE_STOPS && !sparse_stops {
         begin = max(begin, GROUND_RAMP_START_M);
     }
@@ -71,14 +81,14 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     var stops: array<CloudStop, 4>;
     if begin >= end && sparse_stops {
         if all_sky {
-            textureStore(transport, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, beyond_land));
-            textureStore(front, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, -1.0));
+            textureStore(transport, vec2<i32>(texel), 0, behind);
+            textureStore(front, vec2<i32>(texel), 0, vec4(behind_front, 0.0, -1.0));
         } else if all(depths > vec4(0.0)) {
             textureStore(front, vec2<i32>(texel), 0, vec4(-1.0, 0.0, 0.0, 0.0));
         } else {
             for (var slot = 0u; slot < 4u; slot++) {
-                let open = select(1.0, beyond_land, depths[slot] == 0.0);
-                textureStore(transport, vec2<i32>(texel), i32(slot), vec4(0.0, 0.0, 0.0, open));
+                // The land's pixels too: a sky pixel beside them reads the first of the block's four.
+                textureStore(transport, vec2<i32>(texel), i32(slot), behind);
                 textureStore(front, vec2<i32>(texel), i32(slot), vec4(0.0, 0.0, 0.0, 0.0));
             }
         }
@@ -104,14 +114,14 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     }
     if begin >= end && sparse_stops {
         if all_sky {
-            textureStore(transport, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, beyond_land));
-            textureStore(front, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, -1.0));
+            textureStore(transport, vec2<i32>(texel), 0, behind);
+            textureStore(front, vec2<i32>(texel), 0, vec4(behind_front, 0.0, -1.0));
         } else if all(depths > vec4(0.0)) {
             textureStore(front, vec2<i32>(texel), 0, vec4(-1.0, 0.0, 0.0, 0.0));
         } else {
             for (var slot = 0u; slot < 4u; slot++) {
                 let stop = select(distances[slot] * 0.001, 0.0, sky[slot]);
-                textureStore(transport, vec2<i32>(texel), i32(slot), vec4(0.0, 0.0, 0.0, select(1.0, beyond_land, sky[slot])));
+                textureStore(transport, vec2<i32>(texel), i32(slot), select(vec4(0.0, 0.0, 0.0, 1.0), behind, sky[slot]));
                 textureStore(front, vec2<i32>(texel), i32(slot), vec4(0.0, 0.0, 0.0, stop));
             }
         }
@@ -502,7 +512,14 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
         beyond.opacity += amount;
         beyond.transport = cloud_then(total, cloud_air_part(bank, banks.x, 1.0, camera, ray, uv));
     }
-    beyond.transport.transmittance *= beyond_land;
+    if lifted {
+        beyond.transport.scattering = mix(beyond.transport.scattering, below.light.rgb, below.share);
+        beyond.transport.transmittance = mix(beyond.transport.transmittance, below.light.a, below.share);
+    } else {
+        let seen = cloud_below_seen(below);
+        beyond.transport.scattering += beyond.transport.transmittance * seen.rgb;
+        beyond.transport.transmittance *= seen.a;
+    }
     if per_pixel {
         for (var slot = 0u; slot < 4u; slot++) {
             var stop = CloudStop(total, front_distance, opacity);

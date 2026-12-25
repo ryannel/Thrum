@@ -60,6 +60,7 @@ mod governor;
 mod interface;
 #[cfg(not(target_arch = "wasm32"))]
 mod leave_out;
+mod pick;
 mod picture_part;
 pub use picture_part::PicturePart;
 mod preparation_inputs;
@@ -262,6 +263,32 @@ pub trait SceneSource<P> {
     /// camera: things that follow the eye, or that a frame function moves
     /// without waiting for a tick.
     fn sample_rows(&self, _source: SourceTick, _alpha: f32, _rows: &mut PictureRows<'_>) {}
+
+    /// The pixel somebody asks about, of the picture that was just submitted. The question is
+    /// taken, and its answer comes to [`Self::picked`] a few pictures later. The source still
+    /// holds what that picture was drawn from, so it can note here what its things are.
+    fn pick_asked(&mut self) -> Option<crate::pick::PickAsk> {
+        None
+    }
+
+    /// An answer to [`Self::pick_asked`], or why there is none. One that is not the source's own
+    /// is given back, for [`FrameHost::take_pick`].
+    fn picked(
+        &mut self,
+        _id: u64,
+        answer: Result<crate::pick::Picked, RenderError>,
+    ) -> Option<Result<crate::pick::Picked, RenderError>> {
+        Some(answer)
+    }
+
+    /// The things that somebody has marked, whose place on every picture the source is told.
+    fn marked(&mut self) -> Vec<crate::pick::Thing> {
+        Vec::new()
+    }
+
+    /// The boxes that [`Self::marked`] things fill on the last picture, whose size is `extent`, in
+    /// its pixels: left, top, right and bottom.
+    fn mark_boxes(&mut self, _extent: [u32; 2], _boxes: Vec<Option<[f32; 4]>>) {}
 }
 
 /// Load-time selection of the prepared scene half.
@@ -891,6 +918,7 @@ pub struct FrameHost<W: FrameWorld, V: SceneSource<W::Page>> {
     #[cfg(not(target_arch = "wasm32"))]
     left_out: Option<leave_out::LeftOut>,
     creations: creation::Ledger,
+    pick: pick::Desk,
     initial_preparation: InitialPreparation,
     #[cfg(feature = "creation-counters")]
     retired_creations: Option<CreationReport>,
@@ -1613,6 +1641,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             #[cfg(not(target_arch = "wasm32"))]
             left_out: None,
             creations: capabilities.site().ledger(),
+            pick: pick::Desk::default(),
             initial_preparation: InitialPreparation::Pending,
             #[cfg(feature = "creation-counters")]
             retired_creations: None,
@@ -2615,6 +2644,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         if let PreparedRenderer::ThreeD(scene) = &mut self.prepared {
             scene.submit_mesh_rows();
         }
+        self.record_pick(slot_index, source, sample.submission_order);
+        self.follow_marks(slot_index);
+        let slot = &mut self.slots[slot_index];
         if let Some(contribution) = self.contribution.as_mut() {
             contribution.submitted(true);
         }

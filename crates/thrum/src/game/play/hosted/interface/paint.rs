@@ -4,6 +4,8 @@ use std::sync::Arc;
 
 use thrum_ui::{Mark, PaintClip, PaintList, Plate, SpriteRow};
 
+#[cfg(feature = "dev")]
+use super::Identity;
 use super::{
     art::{Art, PAGE},
     layout::{Clip, Draw, Item, Shown},
@@ -14,7 +16,17 @@ use super::{
 pub(super) struct Rows {
     pub(super) rows: Vec<SpriteRow>,
     pub(super) clips: Vec<PaintClip>,
+    /// The label that is being drawn, by its number among them.
+    #[cfg(feature = "dev")]
+    pub(super) label: Option<usize>,
+    /// How many rows each part has, for whoever points at one.
+    #[cfg(feature = "dev")]
+    pub(super) runs: Vec<Run>,
 }
+
+/// Rows in a line that are of one part: how many, the label they are of, and the part.
+#[cfg(feature = "dev")]
+pub(super) type Run = (usize, Option<usize>, Identity);
 
 impl Rows {
     pub(super) fn draw(&mut self, item: &Item, art: &Art) {
@@ -37,6 +49,11 @@ impl Rows {
             self.rows.truncate(first);
             return;
         };
+        #[cfg(feature = "dev")]
+        if self.rows.len() > first {
+            let count = self.rows.len() - first;
+            self.runs.push((count, self.label, item.key));
+        }
         let Shown { grown, shift, .. } = item.shown;
         let plain = grown.to_bits() == 1.0_f64.to_bits();
         for row in &mut self.rows[first..] {

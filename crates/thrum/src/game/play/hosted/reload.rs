@@ -135,7 +135,8 @@ pub(super) fn install_program(
             .any(|frame| frame.uses_ui)
         || new_test_game.has_touch_bindings();
     #[cfg(feature = "ui")]
-    let same_interface = new_has_interface == host.source().interface.is_some();
+    let same_interface =
+        new_has_interface == (host.source().interface.is_some() && !host.source().bare);
     #[cfg(not(feature = "ui"))]
     let same_interface = true;
 
@@ -162,11 +163,9 @@ pub(super) fn install_program(
     }
 
     #[cfg(feature = "ui")]
-    let new_interface_display = interface::Display::for_reload(
-        new_has_interface.then_some(&new_test_game.theme),
-        host.source().interface_output,
-    )?
-    .map(|display| SceneState::new(display.read_by(&host.source().reader)));
+    let new_interface_display =
+        interface::Display::for_reload(Some(&new_test_game.theme), host.source().interface_output)?
+            .map(|display| SceneState::new(display.read_by(&host.source().reader)));
     let cooked: Option<thrum_asset_gpu::CookedSource> = new_assets.store.clone().map(Into::into);
     let soils = cooked.clone();
     let sprite_capacity = if new_assets.frames.is_empty() {
@@ -245,12 +244,13 @@ pub(super) fn install_program(
         #[cfg(feature = "ui")]
         {
             source.interface.clone_from(&new_interface_display);
+            source.bare = !new_has_interface;
         }
     }
     host.world_mut().loading = loading;
     #[cfg(feature = "ui")]
     {
-        host.world_mut().interface = new_interface_display;
+        host.world_mut().interface = new_interface_display.filter(|_| new_has_interface);
     }
     Ok(())
 }

@@ -7,8 +7,9 @@ use thrum_core::{
     },
 };
 use thrum_dynamics3d::{
-    Body, BodyEntry, BodyShape, BodyState, BodyStep, Contacts, FixedLevel, LevelInput, Material,
-    PieceBuilder, Riding, Settings, Turn, Vector3,
+    Body, BodyEntry, BodyShape, BodyState, BodyStep, Contacts, FixedLevel, Frame, Joined, Joint,
+    JointEntry, JointId, JointKind, LevelInput, Material, PieceBuilder, Riding, Settings, Turn,
+    Vector3,
 };
 
 const BALL: usize = 0;
@@ -211,6 +212,159 @@ fn a_deck_that_starts_at_once_takes_a_ball_as_it_takes_a_crate() {
             "{end:?} m after it turns about"
         );
     }
+}
+
+/// Something that stands still beside the deck, between its middle and its far end.
+fn post(id: u128, x: f32) -> BodyEntry {
+    let shape = BodyShape::Cuboid {
+        half_extents: v(0.5, 0.5, 5.0),
+    };
+    let body = Body::fixed(shape, v(x, 0.8, 0.0), Turn::IDENTITY).expect("a post");
+    BodyEntry {
+        id: StableId(id),
+        body,
+    }
+}
+
+/// The speed of a deck that a rule moves by `5 - cos * 5` over eight seconds: 3.93 m/s at most.
+fn ferry(tick: u32) -> Vector3 {
+    let ahead = Vector {
+        x: N::ONE,
+        y: N::ZERO,
+    };
+    let sine = rotate_vector(normalize_turn(whole(tick) / n(480.0)), ahead).y;
+    Vector3::new(sine * n(3.927), N::ZERO, N::ZERO)
+}
+
+#[test]
+fn a_wall_on_a_ferrys_way_holds_a_ball_as_it_holds_a_crate() {
+    let cube = BodyShape::Cuboid {
+        half_extents: v(0.5, 0.5, 0.5),
+    };
+    let ends = [World::ball(), World::new(cube, 0.5)].map(|mut world| {
+        world.bodies.push(post(3, 6.0));
+        let mut fastest = N::ZERO;
+        world.run(480, |tick, world| {
+            world.bodies[DECK].body.linear = ferry(tick);
+            fastest = fastest.max(world.bodies[BALL].body.linear.length());
+        });
+        assert!(fastest < n(4.0), "{fastest:?} m/s on a deck of 3.93 m/s");
+        let end = &world.bodies[BALL].body;
+        assert!(end.linear.length() < n(0.1), "it goes on: {end:?}");
+        end.position.x
+    });
+    // The wall takes both five metres of the way there, and the deck takes them all the way back.
+    assert!(ends.iter().all(|&end| near(end, -5.0, 0.15)), "{ends:?}");
+}
+
+#[test]
+fn a_deck_that_slows_under_a_held_ball_leaves_it_there() {
+    let slows = |tick: u32| {
+        let left = (whole(180.min(tick)) - n(120.0)).max(N::ZERO) / n(60.0);
+        n(2.0) * (N::ONE - left)
+    };
+    // One ball at a wall, and three in a row, which the wall holds by the first.
+    for behind in 0..3_u8 {
+        let mut world = World::ball();
+        world.bodies.push(post(3, 1.0));
+        for at in 1..=behind {
+            let mut body = world.bodies[BALL].body.clone();
+            body.position.x = N::from_i32(-i32::from(at));
+            let id = StableId(10 + u128::from(at));
+            world.bodies.push(BodyEntry { id, body });
+        }
+        world.run(300, |tick, world| {
+            world.bodies[DECK].body.linear.x = slows(tick);
+        });
+        for entry in world.bodies.iter().filter(|e| e.id.0 == 1 || e.id.0 > 3) {
+            let place = if entry.id.0 == 1 {
+                0.0
+            } else {
+                10.0 - f32::from(u8::try_from(entry.id.0).expect("a small id"))
+            };
+            let (at, speed) = (entry.body.position.x, entry.body.linear.length());
+            assert!(near(at, place, 0.2), "{behind}: {at:?} for {place}");
+            assert!(speed < n(0.1), "{behind}: {speed:?} m/s");
+        }
+    }
+}
+
+#[test]
+fn a_rope_holds_a_ball_on_a_deck_as_a_wall_does() {
+    let mut world = World::ball();
+    let tied = [v(-1.0, 0.5, 0.0), Vector3::ZERO].map(|at| Frame {
+        at,
+        turn: Turn::IDENTITY,
+    });
+    let rope = JointKind::Tether { length: n(1.0) };
+    let joint = Joint::new(rope, None, StableId(1), tied);
+    let mut joints = [JointEntry {
+        id: JointId {
+            owner: StableId(1),
+            slot: 0,
+        },
+        joint,
+    }];
+    for tick in 0..300_u32 {
+        let slows = (whole(180.min(tick)) - n(120.0)).max(N::ZERO) / n(60.0);
+        world.bodies[DECK].body.linear.x = n(2.0) * (N::ONE - slows);
+        world
+            .step
+            .step_joined(
+                u64::from(tick),
+                &world.settings,
+                Joined {
+                    bodies: &mut world.bodies,
+                    joints: &mut joints,
+                    cars: &mut [],
+                },
+                None,
+                &mut world.contacts,
+                &mut Vec::new(),
+            )
+            .expect("a step");
+    }
+    let ball = &world.bodies[BALL].body;
+    assert!(near(ball.position.x, 0.0, 0.1), "{ball:?}");
+    assert!(ball.linear.length() < n(0.1), "{ball:?}");
+}
+
+#[test]
+fn balls_meet_on_a_moving_deck_as_on_one_that_stands() {
+    // A ball rolls into the one in the middle against the deck's way, and that one then into a rail
+    // that goes with the deck and back off it.
+    let went = |speed: f32| {
+        let mut world = World::ball();
+        let ball = world.bodies[BALL].body.clone();
+        for (id, x) in [(3, 2.0), (4, -3.0)] {
+            let mut body = ball.clone();
+            body.position.x = n(x);
+            if id == 4 {
+                let rail = BodyShape::Cuboid {
+                    half_extents: v(0.5, 0.5, 5.0),
+                };
+                body = Body::kinematic(rail, v(x, 0.8, 0.0), Turn::IDENTITY).expect("a rail");
+            }
+            body.restitution = n(0.8);
+            let id = StableId(id);
+            world.bodies.push(BodyEntry { id, body });
+        }
+        world.bodies[BALL].body.restitution = n(0.8);
+        world.run(60, |tick, world| {
+            let speed = n(speed) * (whole(tick) / n(40.0)).min(N::ONE);
+            world.bodies[DECK].body.linear.x = speed;
+            world.bodies[3].body.linear.x = speed;
+        });
+        let struck = &mut world.bodies[2].body;
+        struck.linear.x = struck.linear.x - n(3.0);
+        struck.angular.z = n(6.0);
+        world.run(120, |_, _| ());
+        let deck = world.bodies[DECK].body.position.x;
+        world.bodies[BALL].body.position.x - deck
+    };
+    let (still, moving) = (went(0.0), went(1.5));
+    assert!(near(still, -1.58, 0.1), "{still:?}");
+    assert!((still - moving).abs() < n(0.01), "{moving:?} for {still:?}");
 }
 
 #[test]
