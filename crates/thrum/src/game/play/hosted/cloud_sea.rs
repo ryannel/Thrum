@@ -47,13 +47,6 @@ fn used(game: &TestGame) -> bool {
 }
 
 impl CloudSea {
-    #[cfg_attr(
-        target_arch = "wasm32",
-        expect(
-            clippy::arc_with_non_send_sync,
-            reason = "the browser host is single-threaded"
-        )
-    )]
     pub(super) fn of(game: &TestGame) -> Self {
         Self {
             shared: Arc::default(),

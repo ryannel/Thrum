@@ -295,6 +295,10 @@ impl TestGame {
         ))
     }
 
+    #[cfg_attr(
+        not(feature = "multiplayer"),
+        expect(clippy::unused_self, reason = "a match alone has somebody else to ask")
+    )]
     fn check_picture_steps(&self, step: u32) -> Result {
         if step == 0 {
             return Ok(());
@@ -1158,6 +1162,13 @@ impl TestGame {
         self.keep_tool_hold()
     }
 
+    #[cfg_attr(
+        not(feature = "multiplayer"),
+        expect(
+            clippy::unnecessary_wraps,
+            reason = "in a match not everybody may resume"
+        )
+    )]
     fn dev_resume(&mut self) -> Result {
         #[cfg(feature = "multiplayer")]
         if !matches!(self.dev_access, Access::Solo) {
@@ -1441,6 +1452,10 @@ impl TestGame {
         }
     }
 
+    #[cfg_attr(
+        not(feature = "multiplayer"),
+        expect(clippy::unused_self, reason = "only a match has a network")
+    )]
     fn dev_network_snapshot(&self) -> Result<Value> {
         #[cfg(not(feature = "multiplayer"))]
         {
@@ -1502,6 +1517,10 @@ impl TestGame {
         }
     }
 
+    #[cfg_attr(
+        not(feature = "multiplayer"),
+        expect(clippy::unused_self, reason = "only a match has a network")
+    )]
     fn dev_set_network(
         &mut self,
         delay_ms: u64,
