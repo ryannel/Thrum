@@ -117,6 +117,46 @@ settings, and every variant plays the same seeds.
 - **To watch a seed is to make takes.** Each variant's recording of the same ticks is replayed with a picture of every tick
   and kept as a `fixed` take, so everything here that works on a take works on it.
 
+### The search
+
+`thrum playtest --explore` plays with no scenario. [The testing chapter](../../sdk/testing.md#find-out-what-nobody-asked)
+teaches it. It is the search of Go-Explore (Ecoffet and others, 2021), which others have used to test whether a level can be
+walked: keep every place reached, go back to one, and play on from there by chance. What Go-Explore has to learn, which is
+to return, a Thrum world does by being put back.
+
+| Where | What it does |
+|---|---|
+| `crates/thrum-playtest/src/explore/` | The archive of places, which to try next, the graph of steps, what is kept for the next search, and running a search again past a tick that ends the program |
+| `crates/thrum/src/game/playtest/explore/` | The hands, the eyes and the verdicts: `hands` works the declared actions, `sight` reads the player's place and the game's words, `ground` looks for places to stand, `verdict` and `since` say what is wrong |
+| `tools/thrum-cli/src/playtest/explore.rs`, `found.rs`, `map.rs` | The command, the report and the picture |
+
+- **A place is where the player is and what the game says.** The cell is about as wide as the player. The game's **words**
+  are its scene, its phase and every countable field of its own resources and components, read by name. A fraction says
+  how something moves and is left out. So is a word that changes with nobody there, that goes to and fro, or that takes
+  more than forty values. Half the attempts begin at a place whatever the words, because a game that counts something has a
+  new state for every step of the count.
+- **A place seldom reached is tried most.** What everybody passes is easily passed again. The far side of a jump one in a
+  thousand makes is where the way goes on.
+- **Some are led.** Somebody who took one key of three has found the way to a door, and somebody else the way to another. An
+  attempt in four begins in one state of the game and is led to where the game changed in another, by the hands of whoever
+  went from each place to the next. So that two of three keys are told from another two, up to eight things that stay
+  where they are are words one by one.
+- **A tick that breaks every play is passed by.** A rule that fails by chance fails at the same tick of all plays of one
+  world. When two attempts in five break the same way there, the search begins again in the world of the next seed.
+- **A search repeats.** Attempts are made in rounds of 64. Each draws its chances from the seed and its own number, plays
+  from an archive nobody changes meanwhile, and is taken in by its number. The threads there are change how long it takes
+  and nothing else. Only the clock can end a search early, and the report then says so.
+- **Two tempers play.** A careful player does one thing at a time and holds it. A reckless one does everything at once. A
+  finding says whether the careful one had it too.
+- **Whoever is shut in is tried again.** The steps that were seen are a graph, and a part of it that no step leaves may
+  only be one that was tried little. At least 160 attempts begin there before it is told. Being put back to a start is no step.
+- **Every finding is played again** from the start of its world in a new game, as an ordinary recording. A play that comes to
+  another world then, or to another than the world that was put back, is a finding itself.
+- **A tick that hangs or ends the program** cannot be caught inside it. The search is run again, which repeats it to that
+  tick, and goes on without that attempt. After six of them it stops in that round and tells what it has.
+- **What broke since is asked of the old ways.** A search keeps the way to every place and word. Under other rules
+  the ways to what is missing are played again, then attempts begin beside it, and only then is it called lost.
+
 ## The wait for a change
 
 An agent's speed is mostly the wait between saving a file and seeing the result. `python3 scripts/iteration_bench.py`
@@ -134,5 +174,6 @@ with the load printed next to it. It is a record and never a gate.
 - **Takes stay on the machine that made them.** A marker sent to another clone names a take that clone does not have.
 - **A take of a 3D game is large,** about a third of a megabyte for each picture at 640 × 360. A watched moment is
   therefore four seconds.
-- **A scenario has one player.** Nothing in the engine finds its own way through a level or presses buttons at random: the
-  game's bot does what it is written to do.
+- **A scenario has one player,** and so has a search. A scenario's bot does what it is written to do.
+- **A search knows what it sees change.** It cannot tell a wall that ought to be there from one that ought not, does not
+  look at the picture or hear the sound, and does not find what only timing by the frame or a long plan reaches.

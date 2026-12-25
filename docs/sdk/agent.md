@@ -435,6 +435,12 @@ play broke and `look_at`: recordings to open with `trace_input`, each with the t
 `playtest` with `{"watch":1}` keeps seed 1 as one take for each value of `compare`.
 [Play it a thousand times](testing.md#play-it-a-thousand-times) shows how to write a scenario.
 
+To learn what is wrong that nobody thought to ask, call `playtest` with `{"explore":true}` after an edit of a rule or a level.
+It needs no scenario and takes under a minute. `findings` holds what broke, where the player falls out of the level or
+is shut in, each with a recording for `trace_input` and its tick. `levels` holds the parts no player got to and a map to look
+at, and `since` what your edit put out of reach. It knows what changed and not what you meant:
+[what it cannot do](testing.md#what-it-cannot-do) is a short list worth reading once.
+
 ### Watch without a comparison
 
 For a UI, shader or art adjustment, send `experiment` `{}` after each save. With a watched `thrum run`, attach from the game folder, pause

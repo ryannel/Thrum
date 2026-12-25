@@ -46,6 +46,8 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   a pad, with no window, no sound and none of the player's own saves.
 - **A game can be played a thousand times in seconds.** `thrum playtest` compares two values of a setting over seeds with no
   window, and any play of it opens in the trace, in an agent's session and on the review page.
+- **A game is searched for what is wrong with it.** `thrum playtest --explore` needs no scenario. It says where a player can get
+  to, where it falls out or is shut in, what breaks and what a rules edit put out of reach, each with a recording and a map.
 - **Checks follow the change.** `./dev quick` checks an edit while you work, `./dev check` runs once before a push, and
   `./dev slow` runs the rest.
 - **A game's window keeps its rate beside a build.** With the Mac at a load of 100, the slowest twentieth of frames took
@@ -161,7 +163,8 @@ whole-walk median hid the largest cost here.
 
 *Ambitions 6 and 8.* `thrum playtest` plays a scenario from the game's own code over seeds and settings, names the better
 setting with its interval, and keeps the seeds worth opening ([play it a thousand times](../sdk/testing.md#play-it-a-thousand-times)).
-Still to come: a scenario with several players, and taking over a recorded play part way through.
+`--explore` needs no scenario and looks for what is wrong. Still to come: a scenario or a search with several players, and
+taking over a recorded play part way through.
 
 Known by: a template game is balanced from the report, and the change is judged on the review page.
 
