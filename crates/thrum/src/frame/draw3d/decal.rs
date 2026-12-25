@@ -18,6 +18,8 @@ struct Decal {
     normal: [f32; 3],
     size: f32,
     turn: f32,
+    /// The way of its top, where a game says so.
+    top: Option<Point>,
     lasting: Lasting,
     on: Option<Entity>,
     /// Where it is, once a picture has found that: in the frame of what it is on, or in the world.
@@ -116,6 +118,7 @@ impl Draw3d<'_> {
             normal: normal.into(),
             size: 0.2,
             turn: 0.0,
+            top: None,
             lasting: Lasting {
                 time: Some(60.0),
                 since: None,
@@ -172,6 +175,23 @@ impl DecalDraw<'_> {
         self.edit(|decal| decal.turn = finite([radians; 3])[0])
     }
 
+    /// Lay its top the way of a direction of the world, along the surface: a footprint the way that
+    /// the foot points, a skid the way that it went. [`turn`](Self::turn) turns it from there.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const PRINT: SpriteAsset = SpriteAsset::new("marks/shoe");
+    /// fn prints(steps: Footsteps, mut draw: Draw3d) {
+    ///     for step in steps.read() {
+    ///         draw.decal(PRINT, step.place, step.normal).size(0.12).towards(step.facing);
+    ///     }
+    /// }
+    /// ```
+    pub fn towards(self, way: impl Into<[f32; 3]>) -> Self {
+        let way = Point::from_array(finite(way.into()));
+        self.edit(|decal| decal.top = Some(way))
+    }
+
     /// How long it stays, a minute unless set. It fades in its last second.
     ///
     /// ```
@@ -204,6 +224,8 @@ impl Decal {
         } else {
             Point::Y
         };
+        let along = self.top.map(|top| top - normal * top.dot(normal));
+        let up = along.filter(|top| top.length() > 1e-3).unwrap_or(up);
         let right = up.cross(normal).normalize_or(Point::X);
         let right = Quat::from_axis_angle(normal, self.turn) * right;
         frame.map_or(
@@ -299,5 +321,39 @@ impl Drawings {
             }
         });
         self.decals = all;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_top_lies_along_the_surface_the_way_it_is_told() {
+        let decal = |normal: [f32; 3], top: Option<[f32; 3]>| Decal {
+            sprite: SpriteAsset::new("marks/shoe"),
+            spot: [0.0; 3].into(),
+            normal,
+            size: 0.2,
+            turn: 0.0,
+            top: top.map(Point::from_array),
+            lasting: Lasting {
+                time: None,
+                since: None,
+            },
+            on: None,
+            lies: None,
+            caller: Location::caller(),
+        };
+        let right = |decal: &Decal| decal.lie([0.0; 3], None).right;
+        let near = |a: Point, b: Point| assert!(a.distance(b) < 1e-5, "{a} and {b}");
+        let flat = [0.0, 1.0, 0.0];
+        near(right(&decal(flat, None)), Point::X);
+        near(right(&decal(flat, Some([0.0, 0.0, -1.0]))), Point::X);
+        near(right(&decal(flat, Some([1.0, 0.0, 0.0]))), Point::Z);
+        // Up a slope that rises to the north, and where the way goes into the surface.
+        let slope = [0.0, 0.8, 0.6];
+        near(right(&decal(slope, Some([0.0, 0.0, -1.0]))), Point::X);
+        near(right(&decal(flat, Some([0.0, 1.0, 0.0]))), Point::X);
     }
 }

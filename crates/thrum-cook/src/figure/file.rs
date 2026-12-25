@@ -1,6 +1,7 @@
 //! `<model>.figure.ron`, beside a model: which clip is what when the names do not say, and the files
 //! whose motion the model borrows.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
@@ -33,6 +34,20 @@ pub(crate) struct FigureFile {
     pub(crate) motion: Vec<String>,
     /// Clips of those files to ship besides the ones it walks with.
     pub(crate) clips: Vec<String>,
+    /// Further ways to stand and go, by the names that a game's catalog has them by.
+    pub(crate) stances: BTreeMap<String, StanceFile>,
+    /// Joints that carry things, by the same.
+    pub(crate) sockets: BTreeMap<String, String>,
+}
+
+/// One stance of a file.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct StanceFile {
+    pub(crate) idle: String,
+    pub(crate) gaits: Vec<String>,
+    #[serde(default, deserialize_with = "present")]
+    pub(crate) back: Option<String>,
 }
 
 /// A field written without `Some(..)`, as a game maker writes it.

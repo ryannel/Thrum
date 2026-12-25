@@ -49,6 +49,7 @@ mod particle_effects;
 mod pause_holds;
 mod pause_menu;
 mod queued_offers;
+mod ragdolls3d;
 mod replay;
 mod rules;
 mod scenes;

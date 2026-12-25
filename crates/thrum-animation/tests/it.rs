@@ -15,6 +15,7 @@ mod look;
 mod native_rig;
 mod ragdoll_map;
 mod rig;
+mod rise;
 mod stance;
 mod stop_settle;
 mod tiers;

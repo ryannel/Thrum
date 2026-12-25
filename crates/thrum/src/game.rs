@@ -1055,6 +1055,7 @@ fn model_columns(deep: bool) -> impl Iterator<Item = Column> {
             Column::of::<crate::Model>(),
             Column::of::<crate::Light3d>(),
             Column::of::<crate::Figure>(),
+            Column::of::<crate::Socket>(),
         ]
     })
     .into_iter()

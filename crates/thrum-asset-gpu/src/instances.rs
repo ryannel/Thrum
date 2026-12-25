@@ -155,6 +155,7 @@ pub(crate) struct Shared {
 struct Lent {
     gaits: Option<Arc<thrum_animation::Locomotion>>,
     garments: Vec<Arc<thrum_animation::cloth::Garment>>,
+    clips: Vec<Arc<thrum_asset::animation::Clip>>,
 }
 
 type Open = fn(&SceneSurface<'_>, &crate::material::Target) -> Box<dyn Stage>;
@@ -309,6 +310,13 @@ impl ModelInstances {
     #[must_use]
     pub fn garments(&self, model: usize) -> Vec<Arc<thrum_animation::cloth::Garment>> {
         self.lent(model).map_or_default(|lent| lent.garments)
+    }
+
+    /// The clips of `model` in the order of [`InstancedModel::clips`], as [`Self::gaits`] gives its
+    /// gaits.
+    #[must_use]
+    pub fn clips(&self, model: usize) -> Vec<Arc<thrum_asset::animation::Clip>> {
+        self.lent(model).map_or_default(|lent| lent.clips)
     }
 
     fn lent(&self, model: usize) -> Option<Lent> {

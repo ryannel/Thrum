@@ -756,6 +756,14 @@ pub(crate) struct Looks {
     /// How much further round its own up axis this screen shows each figure than the rules have
     /// it, in radians, while its body follows a sharp turn.
     pub(crate) turning: HashMap<Entity, f32>,
+    /// Where the figures of the last picture had their hands and heads, in the space of the entity
+    /// whose body it is, by the entity that has the [`Socket`](crate::Socket).
+    pub(crate) sockets: HashMap<Entity, super::standing::Carried>,
+    /// How far from where the world has it a thing is drawn that a hand has just taken or let go
+    /// of, along the world's axes.
+    pub(crate) eased: HashMap<Entity, super::standing::Carried>,
+    /// The feet of figures that came down since the picture before.
+    pub(crate) steps: std::sync::Arc<[super::figure::Footstep]>,
     pub(crate) bursts: Vec<Burst>,
     /// Sprites drawn with no entity, in the order they were drawn.
     pub(crate) sprites: Vec<Drawn>,

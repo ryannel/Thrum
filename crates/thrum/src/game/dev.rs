@@ -4,6 +4,7 @@ pub(crate) mod hands;
 #[cfg(feature = "play")]
 mod held_tests;
 mod minds;
+mod people;
 mod world;
 
 use super::recording::DevEdit;
@@ -1007,6 +1008,9 @@ impl TestGame {
                 .dev_named_entity(&entity, &components, &field)
                 .map(Reply::Now),
             Request::Minds { entity } => self.dev_minds(entity.as_deref()).map(Reply::Now),
+            Request::Figure { entity, worst } => {
+                self.dev_figure(entity.as_deref(), worst).map(Reply::Now)
+            }
             Request::WatchMinds => Ok(self.watch(|link| &mut link.minds, id)),
             Request::Resource { name, field } => self
                 .authority

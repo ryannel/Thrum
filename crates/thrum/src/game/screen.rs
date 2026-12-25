@@ -756,6 +756,9 @@ impl TestGame {
             picture.turn = self.camera_turn(self.screen.value().as_ref());
             super::camera3d::finish_after_frame(settled3d, &mut self.screen, picture);
         }
+        // Before anything that is drawn in a hand or beside one.
+        #[cfg(feature = "play")]
+        self.draw_figures(&page, alpha, tick.dt().float(), effective_viewport);
         let max_particles = self.views[frame_scene].max_particles;
         self.settle_drawn3d(&page, [alpha, dt], effective_viewport, max_particles);
         settle_drawing(
@@ -766,8 +769,6 @@ impl TestGame {
         );
         report_sprite_limit(&mut self.screen, self.hosted);
         self.screen.drawn_alpha = Some(alpha);
-        #[cfg(feature = "play")]
-        self.draw_figures(&page, alpha, tick.dt().float(), effective_viewport);
         let state = &self.authority.state;
         finish_sound(
             &mut self.screen,

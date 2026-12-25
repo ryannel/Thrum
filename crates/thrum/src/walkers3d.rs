@@ -18,8 +18,8 @@
 use std::panic::Location;
 
 use crate::{
-    Body3d, Collider3d, Entity, Layer, Layers, Num, Params, Players, Query, Result, Seconds, Tick,
-    Transform3d, Vec3, Without, num,
+    Body3d, Collider3d, Entity, Layer, Layers, Num, Params, Players, Query, Ragdoll, Result,
+    Seconds, Tick, Transform3d, Vec3, Without, num,
 };
 
 mod ground;
@@ -562,7 +562,12 @@ pub fn step(
         family,
         random,
         workers,
+        ragdolls,
     } = footing;
+    // Whoever has fallen goes nowhere, sees nothing and hears nothing until he is up again.
+    let down = ragdolls.iter().filter(|(_, doll)| !doll.is_up());
+    let mut down: Vec<Entity> = down.map(|(who, _)| who).collect();
+    down.sort_unstable();
     let world = walk::World {
         level: &level,
         family: &family,
@@ -570,6 +575,7 @@ pub fn step(
         random: &random,
         workers,
         tick,
+        down: &down,
     };
     walk::step(&mut walkers, &others, &places, &mut ground, &world, players)?;
     notice::step(
@@ -577,7 +583,7 @@ pub fn step(
         &others,
         &mut watchers,
         &mut noises,
-        (&level, &family),
+        (&level, &family, &down),
         tick,
     )
 }
@@ -628,6 +634,7 @@ pub struct Footing<'t> {
     family: crate::Family<'t>,
     random: crate::Random,
     workers: Workers,
+    ragdolls: Query<'t, (Entity, &'t Ragdoll)>,
 }
 
 /// Refuse walkers, or a question about their ground, in a scene that never moves them.

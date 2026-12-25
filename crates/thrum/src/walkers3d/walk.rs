@@ -157,6 +157,8 @@ pub(super) struct World<'a, 't> {
     pub(super) random: &'a Random,
     pub(super) workers: Workers,
     pub(super) tick: Tick,
+    /// Those who have fallen, in order.
+    pub(super) down: &'a [Entity],
 }
 
 pub(super) fn step(
@@ -174,6 +176,7 @@ pub(super) fn step(
         random,
         workers,
         tick,
+        down,
     } = world;
     SCRATCH.with_borrow_mut(|scratch| {
         scratch.gather(ground, walkers, places, level)?;
@@ -191,7 +194,7 @@ pub(super) fn step(
             .filter_map(|&character| Some((character, places.get(character).copied()?.position)));
         let seen = ground.follow_players(seen, dt);
         scratch.share(walkers, &seen, settings.full as usize, tick);
-        scratch.place(ground, walkers, level);
+        scratch.place(ground, walkers, level, down);
         scratch.look_round(ground, walkers, level, random);
         scratch.find_ways(ground, walkers, level, tick);
         let obstacles = obstacles(ground, others(), &seen);
@@ -505,9 +508,11 @@ impl Scratch {
         ground: &mut WalkersGround3d,
         walkers: &Walkers<'_, '_, '_, '_, '_, '_>,
         level: &Level3d<'_>,
+        down: &[Entity],
     ) {
-        for ((_, walker, at, ..), row) in walkers.iter().zip(&mut self.rows) {
-            if walker.thrown != Vec3::ZERO {
+        for ((entity, walker, at, ..), row) in walkers.iter().zip(&mut self.rows) {
+            row.awaits = down.binary_search(&entity).is_ok();
+            if walker.thrown != Vec3::ZERO || row.awaits {
                 continue;
             }
             let rises = walker.going == Going::Falling && walker.velocity.y > 0;

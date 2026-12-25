@@ -15,14 +15,27 @@ use std::{
 };
 
 use super::{TestGame, TestScreen, assets::Assets};
-use crate::{ClothLook, Component, Entity, Error, FigureLook, Model, frame::model::Solid};
+use crate::{
+    ClothLook, Component, Entity, Error, FigureLook, Model,
+    frame::model::{Name, Solid},
+};
 
+#[cfg(feature = "play")]
+mod acting;
 #[cfg(feature = "play")]
 pub(super) mod cloths;
 #[cfg(feature = "play")]
+mod falling;
+#[cfg(feature = "play")]
+mod hands;
+#[cfg(feature = "play")]
 pub(super) mod host;
+#[cfg(all(feature = "play", feature = "dev"))]
+mod lately;
 #[cfg(feature = "play")]
 mod stage;
+#[cfg(feature = "play")]
+mod tread;
 
 /// The figures of one screen.
 #[derive(Default)]
@@ -43,6 +56,10 @@ struct Models {
     known: BTreeMap<u128, Result<String, String>>,
     /// The cloths of those that have some.
     cloths: BTreeMap<u128, Vec<String>>,
+    /// The clips of those that walk, by their names and identities.
+    clips: BTreeMap<u128, Vec<(String, u128)>>,
+    /// The identities of those clips, and of the stances and the places on the body.
+    own: BTreeMap<u128, BTreeSet<u128>>,
     store: Option<PathBuf>,
 }
 
@@ -59,8 +76,21 @@ impl Models {
             .models
             .iter()
             .filter(|model| !model.cloths.is_empty());
+        let walks = assets.models.iter().filter(|own| own.no_figure.is_none());
+        let clips = walks.map(|model| {
+            let clips = model.clips.iter();
+            let clips = clips.map(|clip| (clip.name.clone(), clip.id));
+            (model.id, clips.collect())
+        });
+        let walks = assets.models.iter().filter(|own| own.no_figure.is_none());
+        let own = walks.map(|model| {
+            let all = model.clips.iter().chain(&model.parts);
+            (model.id, all.map(|own| own.id).collect())
+        });
         Self {
             known: known.collect(),
+            clips: clips.collect(),
+            own: own.collect(),
             cloths: cloths
                 .map(|model| (model.id, model.cloths.clone()))
                 .collect(),
@@ -75,7 +105,7 @@ impl Figures {
         self.models = Models::new(assets);
     }
 
-    /// Take a model's gaits and cloths from the renderer, which holds them already.
+    /// Take a model's gaits, cloths and clips from the renderer, which holds them already.
     #[cfg(all(
         feature = "play",
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
@@ -85,9 +115,17 @@ impl Figures {
         model: u128,
         gaits: std::sync::Arc<thrum_animation::Locomotion>,
         garments: Vec<std::sync::Arc<thrum_animation::cloth::Garment>>,
+        clips: &[std::sync::Arc<thrum_asset::animation::Clip>],
     ) {
         if let Some(host) = &mut self.host {
-            host.gaits(model, host::Cooked { gaits, garments });
+            let names = self.models.clips.get(&model).map_or(&[][..], Vec::as_slice);
+            let able = acting::Able::new(model, &gaits, names, clips);
+            let cooked = host::Cooked {
+                gaits,
+                garments,
+                able: std::sync::Arc::new(able),
+            };
+            host.gaits(model, cooked);
         }
     }
 
@@ -109,6 +147,57 @@ impl Figures {
     pub(super) fn waits(&self, entity: Entity) -> bool {
         let model = self.host.as_ref().and_then(|host| host.waits(entity));
         model.is_some_and(|model| self.models.known.get(&model).is_some_and(Result::is_ok))
+    }
+
+    /// How the last picture had a figure.
+    #[cfg(feature = "dev")]
+    pub(super) fn look(&self, entity: Entity) -> Option<FigureLook> {
+        #[cfg(feature = "play")]
+        return self.host.as_ref()?.look(entity);
+        #[cfg(not(feature = "play"))]
+        {
+            let _ = (self, entity);
+            None
+        }
+    }
+
+    /// The worst steps of the last seconds, of one figure or of all.
+    #[cfg(all(feature = "dev", feature = "play"))]
+    pub(super) fn worst(&self, who: Option<Entity>, most: usize) -> Vec<lately::Step> {
+        let host = self.host.as_ref();
+        host.map_or_else(Vec::new, |host| host.worst(who, most))
+    }
+
+    /// T0626: something that a figure is told to do or to hold with that is another model's, each
+    /// once.
+    fn stray(&mut self, model: &Model, named: &[(&'static str, Name)]) -> Option<Error> {
+        let Solid::Asset(asset) = model.solid else {
+            return None;
+        };
+        let id = asset.name.id;
+        let own = self.models.own.get(&id)?;
+        let mut strays = named.iter().filter(|(_, name)| !own.contains(&{ name.id }));
+        let &(kind, name) = strays.next()?;
+        self.told.insert(id ^ name.id).then(|| {
+            Error::refused(
+                "T0626",
+                format!("a Figure with model {:?}", asset.name),
+                format!("the {kind} {name:?} is of another model"),
+                "Use the constants in its own model's module of the generated asset catalog. Until then the figure does without.",
+            )
+        })
+    }
+
+    /// T0626: a `Ragdoll` with nobody to fall, each model once.
+    fn nobody(&mut self, limbs: Name) -> Option<Error> {
+        self.told.insert(limbs.id).then(|| {
+            Error::refused(
+                "T0626",
+                format!("a Ragdoll of model {limbs:?}"),
+                "its entity has no Figure, so its limbs fall and nothing is drawn of them",
+                "Put a Figure beside the Ragdoll and the Model it is of.",
+            )
+        })
     }
 
     /// T0624: a figure whose model cannot walk, each model once.
@@ -198,7 +287,12 @@ impl TestGame {
         self.screen.figures.sampled = Some(self.runtime.tick());
         let mut found = self.all_with::<crate::Figure>();
         found.sort_unstable_by_key(|row| row.1);
-        self.tell_figures(&found);
+        let sockets = if found.is_empty() {
+            Vec::new()
+        } else {
+            self.all_with::<crate::Socket>()
+        };
+        self.tell_figures(&found, &sockets);
         #[cfg(feature = "play")]
         {
             let solids = if found.is_empty() {
@@ -206,8 +300,34 @@ impl TestGame {
             } else {
                 self.all_with::<crate::Collider3d>()
             };
-            self.walk_figures(&found, &solids);
+            let fallen = if found.is_empty() {
+                Vec::new()
+            } else {
+                self.fallen()
+            };
+            self.walk_figures(&found, &solids, &sockets, &fallen);
         }
+    }
+
+    /// Everybody who is down or gets up again, in entity order.
+    #[cfg(feature = "play")]
+    fn fallen(&self) -> Vec<(Entity, crate::physics3d::Shown)> {
+        let world = self.runtime.read();
+        let bindings = self.authority.program.bindings();
+        let column = bindings.try_read::<crate::Ragdoll>();
+        let Some(Ok(column)) = column.map(|permit| world.column(permit)) else {
+            return Vec::new();
+        };
+        let slots = 0..u32::try_from(world.capacity()).unwrap_or(u32::MAX);
+        let row = |slot| {
+            let shown = column.at_slot(slot)?.0.shown();
+            let live = world.live_at_slot(slot)?;
+            let down = shown != crate::physics3d::Shown::Up;
+            down.then(|| (Entity(live.stable_id().0), shown))
+        };
+        let mut fallen: Vec<_> = slots.filter_map(row).collect();
+        fallen.sort_unstable_by_key(|row| row.0);
+        fallen
     }
 
     /// Every entity with a component as the last commit left it.
@@ -227,12 +347,41 @@ impl TestGame {
         slots.filter_map(row).collect()
     }
 
-    fn tell_figures(&mut self, found: &[(thrum_core::Handle, Entity, crate::Figure)]) {
-        for &(handle, ..) in found {
-            let model = self.committed().read::<Model>(handle);
-            let Some(fault) = model.and_then(|model| self.screen.figures.fault(&model)) else {
+    fn tell_figures(
+        &mut self,
+        found: &[(thrum_core::Handle, Entity, crate::Figure)],
+        sockets: &[(thrum_core::Handle, Entity, crate::Socket)],
+    ) {
+        let mut faults = Vec::new();
+        for (handle, _, figure) in found {
+            let Some(model) = self.committed().read::<Model>(*handle) else {
                 continue;
             };
+            faults.extend(self.screen.figures.fault(&model));
+            let named = figure.does().named();
+            if !named.is_empty() {
+                faults.extend(self.screen.figures.stray(&model, &named));
+            }
+        }
+        for (handle, entity, ragdoll) in self.all_with::<crate::Ragdoll>() {
+            let limbs = ragdoll.name();
+            if found.binary_search_by_key(&entity, |row| row.1).is_err() {
+                faults.extend(self.screen.figures.nobody(limbs));
+            } else if let Some(model) = self.committed().read::<Model>(handle) {
+                let named = [("LIMBS of a Ragdoll", limbs)];
+                faults.extend(self.screen.figures.stray(&model, &named));
+            }
+        }
+        for (_, entity, socket) in sockets {
+            let standing = self.committed();
+            let figure = standing.parent(*entity);
+            let handle = figure.and_then(|figure| standing.handle(figure));
+            if let Some(model) = handle.and_then(|handle| standing.read::<Model>(handle)) {
+                let named = [("socket", socket.name)];
+                faults.extend(self.screen.figures.stray(&model, &named));
+            }
+        }
+        for fault in faults {
             let line = fault.to_string();
             if self.hosted {
                 crate::notice::say(&line);

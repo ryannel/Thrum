@@ -276,6 +276,8 @@ struct Mind {
     senses: Senses3d,
     /// The memory that does not fade in this tick.
     keeps: Option<u32>,
+    /// He has fallen, and notices nothing.
+    down: bool,
 }
 
 pub(super) fn step(
@@ -283,7 +285,7 @@ pub(super) fn step(
     others: &Others<'_, '_, '_, '_>,
     watchers: &mut Watchers<'_, '_, '_, '_>,
     noises: &mut Noises3d,
-    (level, family): (&Level3d<'_>, &Family<'_>),
+    (level, family, down): (&Level3d<'_>, &Family<'_>, &[Entity]),
     tick: Tick,
 ) -> Result {
     let tree = family.tree();
@@ -294,6 +296,7 @@ pub(super) fn step(
         minds.push(Mind {
             watcher: Watcher::new(tree, who, at, Some(collider)),
             keeps: walker.keeps(passed),
+            down: down.binary_search(&who).is_ok(),
             senses: placed(who, senses, at)?,
         });
     }
@@ -303,6 +306,7 @@ pub(super) fn step(
         minds.push(Mind {
             watcher: Watcher::new(tree, who, &at, collider),
             keeps: None,
+            down: down.binary_search(&who).is_ok(),
             senses: placed(who, senses, &at)?,
         });
     }
@@ -327,7 +331,9 @@ pub(super) fn step(
     }
     for mind in &mut minds {
         mind.remember(passed, tick, &body);
-        mind.listen(&noises.0, tick, &body);
+        if !mind.down {
+            mind.listen(&noises.0, tick, &body);
+        }
     }
     noises.0.clear();
     look(&mut minds, walkers, others, (level, family), tick);
@@ -369,13 +375,14 @@ fn look(
     let now = tick.number().0;
     let every = EVERY.ticks(tick.rate).max(1);
     // Whoever sees 0 metres far needs no look to see nobody.
-    for mind in minds.iter_mut().filter(|mind| mind.senses.reach <= 0) {
+    let blind = |mind: &Mind| mind.senses.reach <= 0 || mind.down;
+    for mind in minds.iter_mut().filter(|mind| blind(mind)) {
         mind.senses.see(&[], tick);
     }
     let mut due: Vec<(Option<u64>, usize)> = minds
         .iter()
         .enumerate()
-        .filter(|(_, mind)| mind.senses.reach > 0)
+        .filter(|(_, mind)| !blind(mind))
         .filter(|(_, mind)| {
             let looked = mind.senses.looked;
             // A tick that is still to come is from before a save was loaded.

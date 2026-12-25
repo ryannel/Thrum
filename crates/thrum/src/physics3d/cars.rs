@@ -324,7 +324,7 @@ impl Car {
         self.given.wheels().map(|wheel| Wheel {
             touches: wheel.on.map(|_| from_point(wheel.point)),
             on: match wheel.on {
-                Some(ContactPartner::Body(id)) => Some(Entity(id.0)),
+                Some(ContactPartner::Body(id)) => Some(super::whose(id)),
                 Some(ContactPartner::LevelPiece(_)) | None => None,
             },
             load: Num(wheel.load),
@@ -608,7 +608,7 @@ fn wheels_seen(car: &thrum_dynamics3d::Car) -> crate::dev::FieldValue {
     let wheels = car.wheels().iter().zip(["fl", "fr", "bl", "br"]);
     let wheels = wheels.map(|(wheel, name)| {
         let on = match wheel.on {
-            Some(ContactPartner::Body(id)) => crate::physics::Resting::id(Entity(id.0)),
+            Some(ContactPartner::Body(id)) => crate::physics::Resting::id(super::whose(id)),
             Some(ContactPartner::LevelPiece(_)) => "level".into(),
             None => crate::dev::FieldValue::Null,
         };

@@ -178,6 +178,13 @@ pub(crate) enum Request {
         #[serde(default)]
         entity: Option<String>,
     },
+    /// How the last picture had one figure or every figure, and the worst steps of late.
+    Figure {
+        #[serde(default)]
+        entity: Option<String>,
+        #[serde(default)]
+        worst: usize,
+    },
     WatchProfile,
     /// Draw what they have in mind over the running game until this is stopped.
     WatchMinds,
