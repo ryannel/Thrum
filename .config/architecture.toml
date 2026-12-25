@@ -218,6 +218,10 @@ allowed_workspace_dependencies = ["thrum-engine"]
 manifest = "examples/meadow/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-engine"]
 
+[packages.woods]
+manifest = "examples/woods/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-engine"]
+
 [packages.valley]
 manifest = "examples/valley/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-engine"]
