@@ -55,6 +55,9 @@ const WIDEST: f32 = 4.0;
 // How much a step that fills a new volume keeps of what a probe sees. Light starts again with each of
 // them and the place of a probe does not, and the few rays of one step miss the edges of a roof.
 const SIGHT_KEPT: f32 = 0.5;
+// For so many samples what a probe sees is the same kind of mean over time as over its rays, where what
+// is near counts for most. Later a plain mean lets it see again soon where a door stood.
+const NEW_SIGHT: u32 = 8u;
 const LIGHT_TEXELS: u32 = PROBE_LIGHT_SIDE * PROBE_LIGHT_SIDE;
 const DISTANCE_TEXELS: u32 = PROBE_DISTANCE_SIDE * PROBE_DISTANCE_SIDE;
 const PI: f32 = 3.14159265359;
@@ -75,6 +78,7 @@ var<workgroup> shared_dist: array<f32, PROBE_RAYS>;
 var<workgroup> shared_kind: array<u32, PROBE_RAYS>;
 var<workgroup> shared_hysteresis: f32;
 var<workgroup> shared_sight_kept: f32;
+var<workgroup> shared_new_sight: bool;
 var<workgroup> shared_skip: u32;
 var<workgroup> shared_young: bool;
 var<workgroup> shared_gain: f32;
@@ -431,6 +435,7 @@ fn main(
         shared_hysteresis = select(keeps, 1.0, inside);
         let same_place = prev_age > 0u && !came_out;
         shared_sight_kept = max(shared_hysteresis, select(0.0, SIGHT_KEPT, same_place && age == 0u));
+        shared_new_sight = age < NEW_SIGHT && st.seen.w == 0.0;
         shared_young = age < FIRST_SAMPLES && st.seen.w == 0.0;
         share_with(cascade_idx, vec3<u32>(sx, sy, sz), req0.origin, prev_age > 0u, rays);
 
@@ -498,10 +503,12 @@ fn main(
         let texel = vec2<u32>(t % PROBE_DISTANCE_SIDE, t / PROBE_DISTANCE_SIDE);
         let oct = ((vec2<f32>(texel) + vec2<f32>(0.5)) / f32(PROBE_DISTANCE_SIDE)) * 2.0 - vec2<f32>(1.0);
         let distance = rays_see(oct_decode(oct), rays, FURTHEST * spacing);
-        // The mean over time is that of the rays too, so that one update whose rays all miss an edge does
-        // not let a probe see past it for a while.
         let held = max(held_distance(probe_idx, texel), 1e-3);
-        staged_dist[slot * DISTANCE_TEXELS + t] = pow(
-            mix(1.0 / (distance * distance * distance), 1.0 / (held * held * held), shared_sight_kept), -1.0 / 3.0);
+        var seen = mix(distance, held, shared_sight_kept);
+        if shared_new_sight {
+            let nearness = mix(1.0 / (distance * distance * distance), 1.0 / (held * held * held), shared_sight_kept);
+            seen = pow(nearness, -1.0 / 3.0);
+        }
+        staged_dist[slot * DISTANCE_TEXELS + t] = seen;
     }
 }
