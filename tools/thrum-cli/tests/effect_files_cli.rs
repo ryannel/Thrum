@@ -23,7 +23,7 @@ impl Scratch {
         Self(path)
     }
 
-    fn write(&self, rel: &str, text: &str) {
+    fn write(&self, rel: &str, text: impl AsRef<[u8]>) {
         let path = self.0.join("assets").join(rel);
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).expect("create parent");
@@ -119,6 +119,7 @@ fn an_effect_with_another_ending_is_told_its_name() {
     // A game's own content has words of its own.
     let scratch = Scratch::new();
     scratch.write("content/spells/frost.ron", "Effect(slows: 3)\n");
+    scratch.write("content/spells/old.ron", b"Effect(name: \"Gel\xe9e\")\n");
     assert!(scratch.catalog().is_ok());
 }
 

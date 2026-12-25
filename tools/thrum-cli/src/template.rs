@@ -27,7 +27,7 @@ pub(crate) fn about(name: &str) -> Option<&'static str> {
 
 /// The templates one below another, each with what it starts with.
 pub(crate) fn list() -> String {
-    let lines = NAMES.map(|name| format!("  {name:<13}{}", about(name).unwrap_or_default()));
+    let lines = NAMES.map(|name| format!("  {name:<14}{}", about(name).unwrap_or_default()));
     lines.join("\n")
 }
 

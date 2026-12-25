@@ -349,6 +349,10 @@ fn runtime_reports_unknown_component_capacity_single_scene_and_rule_failure() ->
             "Game::component",
         ],
     );
+    diagnostic(
+        &game.single::<With<Unknown>>().expect_err("it is left out"),
+        &["T0304", "nothing in the game reads Unknown"],
+    );
 
     fn over_capacity(mut entities: Entities<'_>) {
         entities.spawn(());

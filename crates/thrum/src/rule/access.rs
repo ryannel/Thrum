@@ -297,8 +297,26 @@ fn unread(rule: &str, names: &[&str]) -> String {
         [] => return String::new(),
     };
     let first = short[0];
+    let such = if short.len() > 1 {
+        "lines such as "
+    } else {
+        ""
+    };
     format!(
-        "note: {rule} gives something {all}, and nothing in the game reads {them} yet, so the world leaves {them} out. Read {them} in a rule or a frame function, or keep {them} with Game::component::<{first}>()."
+        "note: {rule} gives something {all}, and nothing in the game reads {them} yet, so the world leaves {them} out. Read {them} in a rule or a frame function, or keep {them} with {such}Game::component::<{first}>()."
+    )
+}
+
+/// Refuse a question of a test about a component that nothing in the game reads.
+pub(crate) fn never_kept(code: &'static str, subject: String, component: Column) -> Error {
+    let name = crate::scene::check::short(component.name);
+    Error::refused(
+        code,
+        subject,
+        format!("nothing in the game reads {name}, so no entity has one"),
+        format!(
+            "Read it in a rule or a frame function, or keep it with Game::component::<{name}>()."
+        ),
     )
 }
 

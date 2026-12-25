@@ -46,7 +46,12 @@ pub(super) fn misnamed(root: &Path, path: &Path) -> std::io::Result<Option<Diagn
     if path.extension().is_none_or(|ending| ending != "ron") {
         return Ok(None);
     }
-    let text = fs::read_to_string(path)?;
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        // It is no effect, and whoever loads it says what is wrong with it.
+        Err(error) if error.kind() == std::io::ErrorKind::InvalidData => return Ok(None),
+        Err(error) => return Err(error),
+    };
     let word = deep::first_word(&text);
     let among_effects = || {
         let folder = path.strip_prefix(root).ok().and_then(Path::parent);
