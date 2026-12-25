@@ -802,6 +802,17 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
             vec![("wait_ms", whole("Wait this long for the first row. Default 0.", 0, Some(3000)), false)],
             &[],
         ),
-        tool("log", "The game's errors since the last call, and saved files that an engine scene refuses.", vec![], &[]),
+        tool(
+            "log",
+            "What went wrong, and what the game's code said with `log!` or printed, since the last call. A filter searches all that is kept.",
+            vec![
+                ("rule", text("Part of the name of a rule or frame function."), false),
+                ("entity", text("An entity ID."), false),
+                ("tick", whole("A tick.", 0, None), false),
+                ("text", text("Words that were said."), false),
+                ("last", whole("The newest rows of each line of source. Default 5.", 1, Some(500)), false),
+            ],
+            &[],
+        ),
     ]
 }

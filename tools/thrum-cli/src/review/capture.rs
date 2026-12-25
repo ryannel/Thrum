@@ -170,7 +170,7 @@ impl Run<'_> {
             }
             thread::sleep(Duration::from_millis(20));
         };
-        if !status.success() {
+        if !status.status.success() {
             return Err(format!("the realtime capture ended with {status}").into());
         }
         let record: Value = serde_json::from_slice(&fs::read(output.join("frames.json"))?)?;

@@ -4,6 +4,9 @@ use std::{
 };
 
 use serde_json::{Value, json};
+use thrum_link::pulse::{Busy, HANGS};
+
+use super::voice::Voice;
 
 const LEASE: Duration = Duration::from_secs(3);
 const MAX_OBSERVATION: Duration = Duration::from_secs(15);
@@ -25,12 +28,33 @@ pub(super) struct Broker {
     heard: Option<Instant>,
     /// Where the files of the game's assets are, for what somebody points at.
     pub(super) sources: Option<crate::pointed::Sources>,
+    pub(super) voice: Voice,
+    /// The rule that has not come back, so that the game answers nothing.
+    hang: Option<Hang>,
+}
+
+/// A rule that does not come back, and since when.
+struct Hang {
+    busy: Busy,
+    since: Instant,
+}
+
+impl Hang {
+    fn answer(&self) -> Value {
+        json!({
+            "error": self.busy.hangs(self.since.elapsed()),
+            "error_code": HANGS,
+            "fault": self.busy.fault(),
+        })
+    }
 }
 
 struct Observer {
     seen: Instant,
     events: VecDeque<Value>,
     observe: bool,
+    /// How much of what the game says it has asked for.
+    logged: u64,
 }
 
 // Only an experiment on an attached client needs the watcher's receipt
@@ -113,12 +137,57 @@ impl Broker {
     }
 
     pub(super) fn expire_game(&mut self) {
-        if self.heard.is_some() && !self.ready() {
+        if self.heard.is_some() && !self.ready() && self.hang.is_none() {
             self.disconnect();
         }
     }
 
+    /// The game answers nothing, because of this rule, or it answers again.
+    pub(super) fn hangs(&mut self, hang: Option<(Busy, Instant)>) {
+        self.hang = hang.map(|(busy, since)| Hang { busy, since });
+        if let Some(hang) = &self.hang {
+            let answer = hang.answer();
+            self.fail(&answer);
+        }
+    }
+
+    /// The rule that hangs now, in the fields of every answer about it.
+    pub(super) fn hanging(&self) -> Option<Value> {
+        self.hang.as_ref().map(Hang::answer)
+    }
+
+    /// The game will answer nothing that it was asked, because of this fault. Tell everybody who asked.
+    pub(super) fn fail(&mut self, fault: &Value) {
+        let asked: Vec<_> = self
+            .routes
+            .extract_if(.., |_, route| !route.watch)
+            .collect();
+        for (_, route) in asked {
+            self.answer(&route.client, route.id, fault);
+        }
+        self.outgoing.clear();
+    }
+
+    /// The game's own code failed. Those who asked for nothing are told as well.
+    pub(super) fn fault(&mut self, event: &Value) {
+        self.voice.fault(event["result"].clone());
+        for (client, observer) in &mut self.clients {
+            if client != "reload" && observer.events.len() < MAX_EVENTS {
+                observer.events.push_back(event.clone());
+            }
+        }
+    }
+
+    fn answer(&mut self, client: &str, id: u64, fields: &Value) {
+        if let Some(observer) = self.clients.get_mut(client) {
+            let mut answer = fields.clone();
+            answer["id"] = id.into();
+            observer.events.push_back(answer);
+        }
+    }
+
     pub(super) fn disconnect(&mut self) {
+        self.hang = None;
         self.observation = None;
         self.heard = None;
         self.outgoing.clear();
@@ -159,6 +228,7 @@ impl Broker {
                 seen: Instant::now(),
                 events: VecDeque::new(),
                 observe: false,
+                logged: 0,
             });
         observer.seen = Instant::now();
         for message in messages {
@@ -191,6 +261,13 @@ impl Broker {
                     "watch-unavailable",
                     "Attach to a watched solo game and await one receipt at a time",
                 );
+            }
+            return;
+        }
+        if request == Some("log") {
+            if let Some(observer) = self.clients.get_mut(client) {
+                let log = self.voice.answer(&message, &mut observer.logged);
+                observer.events.push_back(json!({"id": id, "result": log}));
             }
             return;
         }
@@ -264,6 +341,11 @@ impl Broker {
                 return;
             }
         };
+        if let Some(hang) = &self.hang {
+            let answer = hang.answer();
+            self.answer(client, id, &answer);
+            return;
+        }
         if !self.ready()
             || self.outgoing.len() >= MAX_REQUESTS
             || self
@@ -324,6 +406,19 @@ impl Broker {
     }
 
     pub(super) fn deliver(&mut self, mut message: Value) {
+        match message["event"].as_str() {
+            Some("said") => {
+                let rows = message["rows"].as_array_mut().into_iter().flatten();
+                for row in rows {
+                    if let Ok(said) = serde_json::from_value(row.take()) {
+                        self.voice.said(said);
+                    }
+                }
+                return;
+            }
+            Some("fault") => return self.fault(&message),
+            _ => {}
+        }
         let Some(id) = message["id"].as_u64() else {
             return;
         };

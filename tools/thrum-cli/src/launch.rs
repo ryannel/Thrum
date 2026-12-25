@@ -2,6 +2,7 @@ mod changes;
 pub(crate) mod ios;
 mod live;
 mod mac_reload;
+mod program;
 pub(crate) mod web;
 
 use crate::fs::{self, Run as _};
@@ -13,6 +14,9 @@ use std::{
     thread,
     time::Duration,
 };
+
+pub(crate) use program::Ended;
+use program::Program;
 
 use crate::{
     Result,
@@ -101,7 +105,7 @@ pub(crate) fn run(
             .then(|| tools_page::Server::start(cargo.directory, false, browser))
             .transpose()?;
         let link = tools.as_ref().and_then(|server| server.link.as_ref());
-        let result = native(cargo, command, &executable, None, link)?.wait()?;
+        let result = native(cargo, command, &executable, None, link)?.run()?;
         return if result.success() {
             Ok(())
         } else {
@@ -116,13 +120,16 @@ pub(crate) fn run(
     let session = Session::new(output)?;
     let mut edits = Edits::new(cargo)?;
     let mut generation = 0;
-    let mut child = Running(native(
-        cargo,
-        command,
-        &copy_executable(&executable, &session, generation)?,
-        Some((&session.0.join("entry"), None)),
-        link,
-    )?);
+    let mut child = Running(
+        native(
+            cargo,
+            command,
+            &copy_executable(&executable, &session, generation)?,
+            Some((&session.0.join("entry"), None)),
+            link,
+        )?
+        .start()?,
+    );
     loop {
         if let Some(status) = child.0.try_wait()? {
             drop(watch);
@@ -151,13 +158,10 @@ pub(crate) fn run(
                         assets: &assets,
                         ..cargo.clone()
                     };
-                    child = Running(native(
-                        &rebuilt,
-                        command,
-                        &executable,
-                        Some((&entry, resume)),
-                        link,
-                    )?);
+                    child = Running(
+                        native(&rebuilt, command, &executable, Some((&entry, resume)), link)?
+                            .start()?,
+                    );
                     generation += 1;
                     let _removed = fs::remove_file(session.0.join(format!(
                         "game-{}{}",
@@ -175,6 +179,9 @@ pub(crate) fn run(
 }
 
 pub(super) struct AgentGame {
+    /// The game's own program on this Mac.
+    program: Option<Program>,
+    /// The browser that shows its page.
     child: Option<Running>,
     web: Option<web::Server>,
     pub(super) tools: tools_page::Server,
@@ -188,10 +195,18 @@ pub(super) struct AgentGame {
 }
 
 impl AgentGame {
-    pub(super) fn exited(&mut self) -> io::Result<Option<std::process::ExitStatus>> {
-        self.child
-            .as_mut()
-            .map_or(Ok(None), |child| child.0.try_wait())
+    /// How its program ended, if it did for good, and why, if that is known.
+    pub(super) fn exited(&mut self) -> io::Result<Option<Ended>> {
+        if let Some(over) = self.program.as_ref().and_then(Program::over) {
+            return Ok(Some(over));
+        }
+        let Some(child) = &mut self.child else {
+            return Ok(None);
+        };
+        Ok(child
+            .0
+            .try_wait()?
+            .map(|status| Ended { status, why: None }))
     }
 
     /// The folder this game keeps its saves in, and one for another version of it to start with a
@@ -322,7 +337,7 @@ fn launch_game(
     let session = Session::new(output)?;
     let watch = cargo.assets.watch(cargo.directory, cargo.legacy, is_web)?;
     let mut native_parts = None;
-    let (tools, web, child) = if is_web {
+    let (tools, web, child, program) = if is_web {
         let executable = executable()?;
         if let Some(live) = &live {
             live.verify_start()?;
@@ -332,7 +347,7 @@ fn launch_game(
         let child = (command.mcp && command.page == Page::Launcher)
             .then(|| chrome(&session, &server.address))
             .transpose()?;
-        (tools, Some(server), child)
+        (tools, Some(server), child, None)
     } else {
         let marker = if command.trace_size.is_some() || command.apart.is_some() {
             &session.0
@@ -342,7 +357,7 @@ fn launch_game(
         let tools = tools_page::Server::start(marker, false, browser)?.of(cargo.directory);
         let link = tools.link.as_ref();
         let entry = session.0.join("entry");
-        let child = if let Some(live) = &live {
+        let command = if let Some(live) = &live {
             // Validate the actual library before opening a device, as on
             // an engine restart. This avoids compiling and linking a second
             // copy of the game just to run its startup checks.
@@ -364,10 +379,10 @@ fn launch_game(
                 result => result?,
             };
             let entry = (entry.as_path(), None);
-            let child =
+            let command =
                 native_two_part(cargo.directory, cargo.assets, command, &parts, entry, link)?;
             native_parts = Some(parts);
-            child
+            command
         } else {
             let executable = executable()?;
             native(
@@ -378,14 +393,20 @@ fn launch_game(
                 link,
             )?
         };
-        (tools, None, Some(child))
+        // A recording begins with its own world, so its game cannot go on in another program.
+        let goes_on = live.is_some();
+        let program = Program::start(command, &session.0.join("kept"), goes_on, &tools.bridge)?;
+        (tools, None, None, Some(program))
     };
     if !command.mcp && command.mode == Mode::Offscreen {
         writeln!(io::stderr().lock(), "THRUM_TOOLS_URL={}", tools.address)?;
     }
-    let child = child.map(Running);
+    if !command.mcp {
+        tools.bridge.show_said();
+    }
     Ok(AgentGame {
-        child,
+        program,
+        child: child.map(Running),
         web,
         tools,
         watch: std::sync::Arc::new(watch),
@@ -468,7 +489,7 @@ fn native_two_part(
     parts: &mac_reload::MacParts,
     (entry_out, resume): (&Path, Option<&Path>),
     link: Option<&crate::dev_link::Listener>,
-) -> Result<Child> {
+) -> Result<Command> {
     let mut launch = Command::new(&parts.host);
     launch.args(&command.game_args).current_dir(directory);
     if let Some(library) = &parts.game_dylib {
@@ -487,10 +508,9 @@ fn native_two_part(
     if command.mcp {
         launch
             .env("THRUM_BACKGROUND", "1")
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null());
+            .stdin(std::process::Stdio::null());
     }
-    Ok(launch.start()?)
+    Ok(launch)
 }
 
 impl Drop for Running {
@@ -532,7 +552,7 @@ fn native(
     path: &Path,
     entry: Option<(&Path, Option<&Path>)>,
     link: Option<&crate::dev_link::Listener>,
-) -> Result<Child> {
+) -> Result<Command> {
     let mut launch = Command::new(path);
     launch.args(&command.game_args).current_dir(cargo.directory);
     cargo.assets.apply(&mut launch);
@@ -557,11 +577,9 @@ fn native(
         launch.env("THRUM_BACKGROUND", "1");
     }
     if command.mode == Mode::Offscreen || command.mcp {
-        launch
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null());
+        launch.stdin(std::process::Stdio::null());
     }
-    Ok(launch.start()?)
+    Ok(launch)
 }
 
 struct Edits {
@@ -818,6 +836,12 @@ fn game_binary(
     if mode == Mode::Web {
         build.args(["--target", PAGE]);
         build.args(["--", "-C", WEB_STACK]);
+        if dev {
+            // A page puts its stack back after a rule that failed, and counts the rounds of the game's
+            // loops (`web/loops.rs`).
+            build.args(["-C", "link-arg=--export=__stack_pointer"]);
+            build.args(["-C", &format!("link-arg=--export-if-defined={}", web::LOOK)]);
+        }
         if library.is_some() && compact_web {
             // This development bundle drops DWARF during binding. Skip
             // generating it in the edited game and discard dependency

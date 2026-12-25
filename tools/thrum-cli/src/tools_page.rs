@@ -2,6 +2,7 @@
 
 mod broker;
 mod polls;
+mod voice;
 pub(crate) use broker::MAX_REQUESTS;
 
 use crate::fs::{self, Run as _};
@@ -16,10 +17,11 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use serde_json::{Value, json};
+use thrum_link::pulse::Busy;
 
 use crate::{
     Result,
@@ -128,6 +130,68 @@ impl Bridge {
         self.0.lock().expect("tools broker").ready()
     }
 
+    /// Show in the terminal what the game says, besides keeping it for the tools.
+    pub(super) fn show_said(&self) {
+        self.0.lock().expect("tools broker").voice.shows = true;
+    }
+
+    /// Hear a line that the game's program wrote, to its standard output or its standard error.
+    pub(super) fn hear(&self, line: &str, output: bool) {
+        self.0
+            .lock()
+            .expect("tools broker")
+            .voice
+            .line(line, output);
+    }
+
+    /// Once in a while, show what the game said last, although it says nothing more.
+    pub(super) fn show_waiting(&self) {
+        self.0.lock().expect("tools broker").voice.show_waiting();
+    }
+
+    /// The game answers nothing because of this rule since then, or it answers again.
+    pub(super) fn hangs(&self, hang: Option<(Busy, Instant)>) {
+        self.0.lock().expect("tools broker").hangs(hang);
+        self.1.notify_all();
+    }
+
+    /// The rule that hangs now, in the fields of every answer about it.
+    pub(super) fn hanging(&self) -> Option<Value> {
+        self.0.lock().expect("tools broker").hanging()
+    }
+
+    /// The game's program ended because of this fault. Tell it to everybody.
+    pub(super) fn failed(&self, fault: &Value) {
+        let mut broker = self.0.lock().expect("tools broker");
+        broker.fail(fault);
+        broker.fault(&json!({"event": "fault", "result": fault}));
+        self.1.notify_all();
+    }
+
+    /// A page says, while a rule in it runs on, which one it is.
+    pub(super) fn told(&self, line: &[u8]) {
+        let Ok(told) = serde_json::from_slice::<Value>(line) else {
+            return;
+        };
+        let fault = &told["result"]["fault"];
+        let draws = fault.get("frame_function").is_some();
+        let name = &fault[if draws { "frame_function" } else { "rule" }];
+        if let (Some(name), Some(tick)) = (name.as_str(), fault["tick"].as_u64()) {
+            let (name, turn) = (name.to_owned(), 0);
+            let busy = Busy {
+                turn,
+                name,
+                tick,
+                draws,
+            };
+            self.hangs(
+                Instant::now()
+                    .checked_sub(Duration::from_secs(1))
+                    .map(|since| (busy, since)),
+            );
+        }
+    }
+
     pub(super) fn poll(&self, input: &Value) -> Option<std::collections::VecDeque<Value>> {
         let mut broker = self.0.lock().expect("tools broker");
         broker.expire_game();
@@ -152,12 +216,9 @@ impl Bridge {
         {
             return Ok(reply);
         }
-        let deadline = std::time::Instant::now() + timeout;
-        while std::time::Instant::now() < deadline {
-            self.wait_for_reply(
-                "reload",
-                deadline.saturating_duration_since(std::time::Instant::now()),
-            );
+        let deadline = Instant::now() + timeout;
+        while Instant::now() < deadline {
+            self.wait_for_reply("reload", deadline.saturating_duration_since(Instant::now()));
             if let Some(events) = self.poll(&json!({
                 "client": "reload",
                 "requests": [],
@@ -187,6 +248,8 @@ impl Bridge {
         let mut broker = self.0.lock().expect("tools broker");
         broker.expire_game();
         broker.heard();
+        // A page that exchanges has a rule that came back, or was stopped.
+        broker.hangs(None);
         for message in input.split(|byte| *byte == b'\n') {
             if let Ok(value) = serde_json::from_slice(message) {
                 broker.deliver(value);

@@ -431,7 +431,11 @@ impl TestGame {
         feature = "play",
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
     ))]
-    pub(super) fn publish_dev_picture(&mut self, id: u64, result: Result<Value>) {
+    pub(super) fn publish_dev_picture(&mut self, id: u64, mut result: Result<Value>) {
+        // A game that waits at a failure still draws. Whoever looks at that learns why nothing moves.
+        if let (Ok(result), Some(stopped)) = (&mut result, &self.screen.stopped) {
+            result["stopped"] = stopped.told["error"].clone();
+        }
         if let Some(link) = &mut self.dev_link
             && link.picture == Some(id)
         {

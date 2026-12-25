@@ -1,0 +1,368 @@
+//! The running program of a Mac game, and what becomes of the session when a rule ends or hangs it.
+//!
+//! The program notes in a file which rule it is at, and keeps its run beside it ([`thrum_link::pulse`]).
+//! A thread here reads the first. When a rule does not come back it tells every caller which one, and
+//! after a while it ends the program and starts it again, which goes on from the last tick that worked
+//! and waits there. A program that a rule ended starts again in the same way.
+
+use std::{
+    collections::VecDeque,
+    io::{self, BufRead as _, BufReader, Read, Write as _},
+    path::{Path, PathBuf},
+    process::{Child, Command, ExitStatus, Stdio},
+    sync::{
+        Arc, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
+use serde_json::{Value, json};
+use thrum_link::{
+    pulse::{self, Busy, HANGS},
+    said,
+};
+
+use crate::{
+    Result,
+    fs::{self, Run as _},
+    tools_page::Bridge,
+};
+
+const LOOK: Duration = Duration::from_millis(40);
+/// How long a rule takes before anybody hears of it.
+const TOLD: Duration = Duration::from_secs(1);
+/// How long a rule takes before the program is started again without it.
+const ENDS: Duration = Duration::from_secs(10);
+/// The same for the first ticks, which make the world.
+const MAKES: Duration = Duration::from_secs(60);
+/// The most times in a row that a program starts again within [`OFTEN`].
+const AGAIN: usize = 4;
+const OFTEN: Duration = Duration::from_secs(60);
+/// The last lines of its standard error that a program's end is explained with.
+const LAST_WORDS: usize = 12;
+
+/// How a program ended.
+#[derive(Clone, Debug)]
+pub(crate) struct Ended {
+    pub(crate) status: ExitStatus,
+    /// What it was at, if that ended it.
+    pub(crate) why: Option<String>,
+}
+
+impl std::fmt::Display for Ended {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.why {
+            Some(why) => out.write_str(why),
+            None => self.status.fmt(out),
+        }
+    }
+}
+
+/// The program of a game, for as long as its session lasts.
+pub(super) struct Program {
+    held: Arc<Mutex<Held>>,
+    stop: Arc<AtomicBool>,
+    watch: Option<thread::JoinHandle<()>>,
+    bridge: Bridge,
+}
+
+struct Held {
+    child: Child,
+    /// Starts it again.
+    command: Command,
+    /// Where it keeps its run and the rule it is at.
+    keep: PathBuf,
+    /// Whether its run can go on in another program. One that plays a recording starts over.
+    goes_on: bool,
+    words: Arc<Mutex<VecDeque<String>>>,
+    /// The rule it is at, and since when.
+    at: Option<(Busy, Instant)>,
+    again: VecDeque<Instant>,
+    /// How often it was started again.
+    started: usize,
+    /// It ended for good, and why.
+    over: Option<Ended>,
+}
+
+impl Program {
+    /// Start this program, and keep it going.
+    pub(super) fn start(
+        mut command: Command,
+        keep: &Path,
+        goes_on: bool,
+        bridge: &Bridge,
+    ) -> Result<Self> {
+        fs::create_dir_all(keep)?;
+        command
+            .arg("--thrum-keep")
+            .arg(keep)
+            .env(said::VARIABLE, "1")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let words = Arc::default();
+        let child = started(&mut command, bridge, &words)?;
+        let held = Arc::new(Mutex::new(Held {
+            child,
+            command,
+            keep: keep.to_owned(),
+            goes_on,
+            words,
+            at: None,
+            again: VecDeque::new(),
+            started: 0,
+            over: None,
+        }));
+        let stop = Arc::new(AtomicBool::new(false));
+        let watch = thread::Builder::new().name("game watch".into()).spawn({
+            let (held, stop, bridge) = (Arc::clone(&held), Arc::clone(&stop), bridge.clone());
+            move || {
+                while !stop.load(Ordering::Relaxed) {
+                    lock(&held).look(&bridge);
+                    bridge.show_waiting();
+                    thread::sleep(LOOK);
+                }
+            }
+        })?;
+        Ok(Self {
+            held,
+            stop,
+            watch: Some(watch),
+            bridge: bridge.clone(),
+        })
+    }
+
+    /// How it ended, if it did for good, and why.
+    pub(super) fn over(&self) -> Option<Ended> {
+        lock(&self.held).over.clone()
+    }
+
+    /// How often it was started again.
+    pub(super) fn started_again(&self) -> usize {
+        lock(&self.held).started
+    }
+
+    /// The code that it runs from now on, should it start again.
+    pub(super) fn runs(&self, library: &Path) {
+        lock(&self.held)
+            .command
+            .env("THRUM_DEV_GAME_DYLIB", library);
+    }
+
+    /// If a rule hangs it, start it again now, at the tick before that rule. A saved file needs a
+    /// program that listens.
+    pub(super) fn free(&self) -> Result<bool> {
+        let mut held = lock(&self.held);
+        let Some(fault) = self.bridge.hanging() else {
+            return Ok(false);
+        };
+        held.end_and_go_on(&fault, &self.bridge)?;
+        drop(held);
+        super::live::connected(&self.bridge)?;
+        Ok(true)
+    }
+}
+
+impl Drop for Program {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(watch) = self.watch.take() {
+            let _ended = watch.join();
+        }
+        let held = &mut *lock(&self.held);
+        let _stopped = held.child.kill();
+        let _waited = held.child.wait();
+    }
+}
+
+fn lock(held: &Mutex<Held>) -> MutexGuard<'_, Held> {
+    held.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Start it, and hear what it writes.
+fn started(
+    command: &mut Command,
+    bridge: &Bridge,
+    words: &Arc<Mutex<VecDeque<String>>>,
+) -> io::Result<Child> {
+    let mut child = command.start()?;
+    let output = child.stdout.take().map(|output| hear(output, bridge, None));
+    let errors = child.stderr.take();
+    let errors = errors.map(|errors| hear(errors, bridge, Some(Arc::clone(words))));
+    output.transpose()?;
+    errors.transpose()?;
+    Ok(child)
+}
+
+/// Pass on each line until the program ends, which ends the thread.
+fn hear(
+    lines: impl Read + Send + 'static,
+    bridge: &Bridge,
+    words: Option<Arc<Mutex<VecDeque<String>>>>,
+) -> io::Result<()> {
+    let bridge = bridge.clone();
+    let name = if words.is_some() {
+        "game errors"
+    } else {
+        "game output"
+    };
+    let read = move || {
+        let mut lines = BufReader::new(lines);
+        let mut line = Vec::new();
+        while lines
+            .read_until(b'\n', &mut line)
+            .is_ok_and(|read| read > 0)
+        {
+            let text = String::from_utf8_lossy(&line);
+            let text = text.trim_end_matches(['\n', '\r']);
+            if let Some(words) = &words {
+                let mut words = words.lock().unwrap_or_else(PoisonError::into_inner);
+                if words.len() == LAST_WORDS {
+                    words.pop_front();
+                }
+                words.push_back(text.to_owned());
+            }
+            bridge.hear(text, words.is_none());
+            line.clear();
+        }
+    };
+    thread::Builder::new().name(name.into()).spawn(read)?;
+    Ok(())
+}
+
+impl Held {
+    fn look(&mut self, bridge: &Bridge) {
+        if self.over.is_some() {
+            return;
+        }
+        match self.child.try_wait() {
+            Ok(None) => self.look_at_rule(bridge),
+            Ok(Some(status)) => self.ended(status, bridge),
+            Err(_) => {}
+        }
+    }
+
+    /// What it is at, or was when it ended.
+    fn busy(&self) -> Option<Busy> {
+        Busy::read(&fs::read(self.keep.join(pulse::FILE)).ok()?)
+    }
+
+    fn look_at_rule(&mut self, bridge: &Bridge) {
+        let busy = self.busy();
+        let same = |(at, _): &&(Busy, Instant)| Some(at.turn) == busy.as_ref().map(|now| now.turn);
+        if self.at.as_ref().filter(same).is_none() {
+            if self
+                .at
+                .take()
+                .is_some_and(|(_, since)| since.elapsed() > TOLD)
+            {
+                bridge.hangs(None);
+            }
+            self.at = busy.map(|busy| (busy, Instant::now()));
+            return;
+        }
+        let Some((busy, since)) = self.at.clone() else {
+            return;
+        };
+        let taking = since.elapsed();
+        if taking < TOLD {
+            return;
+        }
+        if bridge.hanging().is_none() {
+            bridge.hangs(Some((busy.clone(), since)));
+        }
+        let ends = if busy.tick < 3 { MAKES } else { ENDS };
+        if taking > ends
+            && let Some(fault) = bridge.hanging()
+            && let Err(error) = self.end_and_go_on(&fault, bridge)
+        {
+            say(&format!("the game could not start again: {error}"));
+        }
+    }
+
+    /// End a program that hangs, and go on from the tick before in another.
+    fn end_and_go_on(&mut self, fault: &Value, bridge: &Bridge) -> Result<()> {
+        self.child.kill()?;
+        let status = self.child.wait()?;
+        self.go_on(status, fault, bridge)
+    }
+
+    /// The program ended by itself.
+    fn ended(&mut self, status: ExitStatus, bridge: &Bridge) {
+        if status.success() {
+            self.over = Some(Ended { status, why: None });
+            return;
+        }
+        // What it wrote last may still be on its way through the pipe.
+        thread::sleep(Duration::from_millis(30));
+        let words = self.words.lock().unwrap_or_else(PoisonError::into_inner);
+        let deep = words
+            .iter()
+            .any(|line| line.contains("overflowed its stack"));
+        let last = words
+            .iter()
+            .rev()
+            .find(|line| !line.trim().is_empty() && !line.starts_with("note:"));
+        let last = last.cloned().unwrap_or_default();
+        drop(words);
+        let fault = match self.busy() {
+            Some(busy) => {
+                let error = if deep {
+                    busy.overflows()
+                } else {
+                    format!("T0307: {busy}: ended the program ({status}). It said last: {last}")
+                };
+                json!({"error": error, "error_code": "T0307", "fault": busy.fault()})
+            }
+            None => json!({
+                "error": format!("the game's program ended ({status}), and no rule was running. It said last: {last}"),
+                "error_code": "no-answer",
+            }),
+        };
+        if let Err(error) = self.go_on(status, &fault, bridge) {
+            say(&format!("the game could not start again: {error}"));
+            let why = fault["error"].as_str().map(str::to_owned);
+            self.over = Some(Ended { status, why });
+        }
+    }
+
+    /// Start it again where its kept run ends, to wait there with this fault.
+    fn go_on(&mut self, status: ExitStatus, fault: &Value, bridge: &Bridge) -> Result<()> {
+        let why = fault["error"].as_str().unwrap_or_default().to_owned();
+        self.at = None;
+        self.again.retain(|again| again.elapsed() < OFTEN);
+        let run = self.keep.join("run.thrum-rec");
+        let kept = self.goes_on && run.exists();
+        if !kept || self.again.len() >= AGAIN {
+            bridge.failed(fault);
+            let why = Some(why);
+            self.over = Some(Ended { status, why });
+            return Ok(());
+        }
+        self.again.push_back(Instant::now());
+        self.started += 1;
+        let waits = if fault["error_code"] == HANGS {
+            "Its program was ended and started again. The game waits at the tick before."
+        } else {
+            "Its program was started again. The game waits at the last tick that worked."
+        };
+        say(&format!(
+            "{why}\n{waits} Save a correction, and it goes on from there."
+        ));
+        bridge.failed(fault);
+        bridge.reset();
+        fs::write(self.keep.join("stopped.json"), fault.to_string())?;
+        let _gone = fs::remove_file(self.keep.join(pulse::FILE));
+        self.words
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
+        self.child = started(&mut self.command, bridge, &self.words)?;
+        Ok(())
+    }
+}
+
+fn say(line: &str) {
+    let _said = writeln!(io::stderr().lock(), "{line}");
+}

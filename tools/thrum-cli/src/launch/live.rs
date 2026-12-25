@@ -2,7 +2,7 @@
 //! and the automatic watcher in thrum run.
 mod replay;
 
-use super::{AgentGame, GameCommand, Mode, Result, Running, changes, mac_reload, native_two_part};
+use super::{AgentGame, GameCommand, Mode, Program, Result, changes, mac_reload, native_two_part};
 use crate::{
     catalog::{self, Assets},
     metadata,
@@ -37,6 +37,8 @@ pub(super) struct Live {
     // WGSL-only promotion is installed separately on a replay device.
     native_shaders: Option<Value>,
     native_effects: Option<Value>,
+    /// How often the program had started again when it was last given those.
+    started: usize,
 }
 
 fn elapsed(started: Instant) -> f64 {
@@ -69,6 +71,7 @@ impl Live {
             generation: 1,
             native_shaders: None,
             native_effects: None,
+            started: 0,
         })
     }
 
@@ -76,8 +79,32 @@ impl Live {
         self.changes.verify(&self.accepted, changes::Check::Startup)
     }
 
+    /// A program that was started again has the shaders of its build. Give it those saved since.
+    fn give_again(&mut self, host: &AgentGame) -> Result<()> {
+        let started = host.program.as_ref().map_or(0, Program::started_again);
+        if started == self.started {
+            return Ok(());
+        }
+        self.started = started;
+        connected(&host.tools.bridge)?;
+        if let Some(shaders) = &self.native_shaders {
+            request(
+                &host.tools.bridge,
+                json!({"request":"reload_shader","shaders":shaders}),
+            )?;
+        }
+        if let Some(effects) = &self.native_effects {
+            request(
+                &host.tools.bridge,
+                json!({"request":"reload_effects","effects":effects}),
+            )?;
+        }
+        Ok(())
+    }
+
     fn promote(&mut self, host: &mut AgentGame) -> Result<Value> {
         let started = Instant::now();
+        self.give_again(host)?;
         let watch = &host.watch;
         let legacy = self.legacy.clone();
         let graph = {
@@ -224,10 +251,19 @@ fn promote_code(
     let reply = if let Some(library) = library {
         // dyld can take seconds on a busy Mac. Keep the same request
         // pending, leaving time in the watcher wait for the build.
-        let answer = host.tools.bridge.reload_request(
-            json!({"request":"code_reload","library":library,"pass":built.pass}),
-            Duration::from_secs(90),
-        );
+        let ask = || {
+            host.tools.bridge.reload_request(
+                json!({"request":"code_reload","library":library,"pass":built.pass}),
+                Duration::from_secs(90),
+            )
+        };
+        let program = host.program.as_ref().expect("a Mac game has a program");
+        // A program whose rule hangs hears nothing, and one may have begun to hang just now.
+        program.free()?;
+        let mut answer = ask();
+        if program.free()? {
+            answer = ask();
+        }
         if let Ok(refused) = &answer
             && refused.get("error").is_some()
         {
@@ -235,7 +271,9 @@ fn promote_code(
             return Err(refused.to_string().into());
         }
         host.code_unconfirmed = true;
-        answer?["result"].clone()
+        let reply = answer?["result"].clone();
+        program.runs(library);
+        reply
     } else {
         // A changed engine cannot be installed into this process. Validate
         // its entry before closing the current window or offscreen host.
@@ -243,19 +281,23 @@ fn promote_code(
         built.accepted(cargo)?;
         host.code_unconfirmed = true;
         host.native = None;
-        drop(host.child.take());
+        drop(host.program.take());
         let entry = host.session.0.join("entry");
         let resume = host.session.0.join("resume");
         let whole = mac_reload::is_whole(cargo);
         let resumes = whole && crate::fs::copy(&entry, &resume).is_ok();
-        host.child = Some(Running(native_two_part(
+        let launch = native_two_part(
             cargo.directory,
             cargo.assets,
             command,
             &built.built,
             (&entry, resumes.then_some(resume.as_path())),
             host.tools.link.as_ref(),
-        )?));
+        )?;
+        let keep = host.session.0.join("kept");
+        // The run of the program before is not this one's.
+        let _gone = crate::fs::remove_dir_all(&keep);
+        host.program = Some(Program::start(launch, &keep, true, &host.tools.bridge)?);
         connected(&host.tools.bridge)?;
         let why = if whole {
             "an example of the repository compiles the engine with itself"
@@ -430,7 +472,7 @@ impl Promotion {
     }
 }
 
-fn connected(bridge: &Bridge) -> Result<()> {
+pub(super) fn connected(bridge: &Bridge) -> Result<()> {
     let start = Instant::now();
     while !bridge.ready() {
         if start.elapsed() > Duration::from_secs(30) {
@@ -541,11 +583,11 @@ impl AgentGame {
         let mut revision = 0_u64;
         let mut latest = Value::Null;
         loop {
-            if let Some(status) = self.exited()? {
-                return if status.success() {
+            if let Some(ended) = self.exited()? {
+                return if ended.status.success() {
                     Ok(())
                 } else {
-                    Err(format!("the game stopped with {status}").into())
+                    Err(format!("the game stopped: {ended}").into())
                 };
             }
             if self.web.as_ref().is_some_and(super::web::Server::stopped) {

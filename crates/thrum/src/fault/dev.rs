@@ -63,8 +63,6 @@ impl Scope {
         REFUSED.set(false);
         #[cfg(not(target_arch = "wasm32"))]
         watch::pulse().begin(at.name, at.tick, at.draws);
-        #[cfg(all(feature = "play", target_arch = "wasm32"))]
-        page::begins();
         let call = CALLS.fetch_add(1, Ordering::Relaxed);
         Self(AT.replace(Some(at)), CALL.replace(call))
     }
