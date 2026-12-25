@@ -391,7 +391,8 @@ impl TestGame {
                 .views
                 .get(scene)
                 .is_some_and(|view| view.ground.is_some());
-            watch.level(level.drawn().next().is_some(), ground, idle, &mut lines);
+            let drawn = level.drawn().next().is_some() || level.woods().next().is_some();
+            watch.level(drawn, ground, idle, &mut lines);
         }
         let mut look = |handle| {
             watch.entity(handle, idle, &mut lines);

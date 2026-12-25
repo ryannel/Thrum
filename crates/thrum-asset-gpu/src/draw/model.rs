@@ -32,17 +32,35 @@ pub(crate) struct Finish {
 }
 
 impl Finish {
-    const COUNT: usize = 4;
+    pub(crate) const COUNT: usize = 4;
+    /// Closed, without holes.
+    pub(crate) const WHOLE: Self = Self {
+        two_sided: false,
+        cutout: false,
+    };
 
-    fn of(material: &ModelMaterial) -> Self {
+    pub(crate) fn of(material: &ModelMaterial) -> Self {
         Self {
             two_sided: material.double_sided,
             cutout: material.alpha.cutoff().is_some(),
         }
     }
 
-    fn index(self) -> usize {
-        usize::from(self.two_sided) + 2 * usize::from(self.cutout)
+    pub(crate) const fn index(self) -> usize {
+        self.two_sided as usize + 2 * self.cutout as usize
+    }
+
+    pub(crate) const fn two_sided(self) -> bool {
+        self.two_sided
+    }
+
+    pub(crate) const fn cutout(self) -> bool {
+        self.cutout
+    }
+
+    /// Thin, cut out of its picture and seen from both sides, as foliage is made.
+    pub(crate) const fn is_leaf(self) -> bool {
+        self.two_sided && self.cutout
     }
 }
 
@@ -527,7 +545,7 @@ fn joined(
 
 /// The sampler of a material that asks for another than the shared one, which repeats and
 /// smooths.
-fn own_sampler(device: &wgpu::Device, sampling: Sampling) -> Option<wgpu::Sampler> {
+pub(crate) fn own_sampler(device: &wgpu::Device, sampling: Sampling) -> Option<wgpu::Sampler> {
     if sampling == Sampling::default() {
         return None;
     }

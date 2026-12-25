@@ -412,6 +412,9 @@ impl Source {
                 };
                 drawn_told(game, list.get(index as usize))
             }
+            Thing::Piece { system, key, .. } if *system == thrum_asset_gpu::wood::OWNER => {
+                piece_told(game, names, *key, of)
+            }
             Thing::Piece { system, .. } => json!({"kind": "scenery", "system": system}),
             Thing::System(system) if **system == *thrum_land_gpu::OWNER => ground(game, of),
             Thing::System(system) if **system == *thrum_land_gpu::GRASS => {
@@ -712,7 +715,12 @@ fn piece_told(game: &TestGame, names: &Names, piece: u64, of: &Picked) -> Value 
             told["kind"] = "ground".into();
             soil(&mut told, game, of);
         }
-        None => {}
+        None => {
+            if let Some(model) = names.level.planted(piece) {
+                model_told(&mut told, model);
+                told["kind"] = "plant".into();
+            }
+        }
     }
     made(&mut told, line);
     told
