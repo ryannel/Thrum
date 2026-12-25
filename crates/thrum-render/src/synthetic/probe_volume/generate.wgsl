@@ -70,43 +70,65 @@ fn beside_a_change(probe_idx: u32) -> bool {
     return longest > PROBE_CHANGE_SPREADS;
 }
 
-// The probe that one of the further places of a step serves, or PROBE_COUNT. Of those that are its own to
-// look after and follow a change or see something move, it takes one of the finest grid, and there the one
-// that has waited longest. Waiting counts for more where a change is followed: a door that opens is seen from
-// all over the yard as well, where it changes nothing. The probes in any box of 8 by 6 cells, two high, have
-// places of their own, so a room is served in every picture or every other. No place depends on what another
-// finds, so that a run repeats exactly.
-fn hurried_probe(place: u32) -> u32 {
+// The probe of a row of a grid that is one of the further places' own to look after, or PROBE_COUNT where none
+// in that row is. The probes in any box of 8 by 6 cells, two high, have places of their own, so a room is
+// served in every picture or every other.
+fn looked_after(place: u32, cascade_idx: u32, row: u32) -> u32 {
+    var cell = probe_config.cascades[cascade_idx].origin_cell
+        + vec3<i32>(0, i32(row / PROBE_GRID.z), i32(row % PROBE_GRID.z));
+    let along = (place - bitcast<u32>(cell.x + 8 * cell.z + 48 * cell.y)) % PROBES_HURRIED;
+    if along >= PROBE_GRID.x {
+        return PROBE_COUNT;
+    }
+    cell.x += i32(along);
+    return probe_at(cascade_idx, cell);
+}
+
+// The first to be served of the probes that a place looks after: how fine its grid is in the top two bits,
+// then how long it has waited, then how far its row is from the last.
+var<workgroup> first_served: atomic<u32>;
+
+// Finds the probe that each of the further places of a step serves, one workgroup to a place, and leaves its
+// number in the place's first request, or PROBE_COUNT. Of those that follow a change or see something move, it
+// is one of the finest grid, and there the one that has waited longest. Waiting counts for more where a change
+// is followed: a door that opens is seen from all over the yard as well, where it changes nothing. No place
+// depends on what another finds, so that a run repeats exactly.
+@compute @workgroup_size(64, 1, 1)
+fn choose(
+    @builtin(workgroup_id) wgid: vec3<u32>,
+    @builtin(local_invocation_index) tid: u32,
+) {
     let frame = probe_config.schedule.x;
-    var chosen = PROBE_COUNT;
-    var longest = 0u;
-    for (var cascade_idx = 0u; cascade_idx < PROBE_COUNT / PROBES_IN_CASCADE && chosen == PROBE_COUNT; cascade_idx = cascade_idx + 1u) {
-        let origin = probe_config.cascades[cascade_idx].origin_cell;
-        for (var row = 0u; row < PROBE_GRID.y * PROBE_GRID.z; row = row + 1u) {
-            var cell = origin + vec3<i32>(0, i32(row / PROBE_GRID.z), i32(row % PROBE_GRID.z));
-            let along = (place - bitcast<u32>(cell.x + 8 * cell.z + 48 * cell.y)) % PROBES_HURRIED;
-            if along >= PROBE_GRID.x {
-                continue;
-            }
-            cell.x += i32(along);
-            let idx = probe_at(cascade_idx, cell);
-            let state = probe_states[idx].state;
-            var waited = frame - probe_states[idx].last;
-            let has_light = (state & 0xffu) == PROBE_STATE_ACTIVE && ((state >> 8u) & 0xffu) != 0u;
-            let is_read = (state & PROBE_OPEN_AIR) == 0u;
-            if waited * FOLLOWERS_FIRST <= longest || !has_light || !is_read || probe_in_turn(idx) {
-                continue;
-            }
-            let stirred = bitcast<i32>(probe_states[idx].hurry - frame) > 0;
-            let follows = probe_states[idx].seen.w > 0.0;
-            waited *= select(1u, FOLLOWERS_FIRST, follows);
-            if waited > longest && (follows || stirred || beside_a_change(idx)) {
-                chosen = idx;
-                longest = waited;
-            }
+    // At half the pace a picture serves every other place, and the next picture the rest.
+    let pace = probe_config.schedule.y / PROBE_TURN;
+    let place = wgid.x * pace + frame % pace;
+    let rows = PROBE_GRID.y * PROBE_GRID.z;
+    for (var at = tid; at < rows * (PROBE_COUNT / PROBES_IN_CASCADE); at = at + 64u) {
+        let idx = looked_after(place, at / rows, at % rows);
+        if idx == PROBE_COUNT || probe_in_turn(idx) {
+            continue;
+        }
+        let state = probe_states[idx].state;
+        let has_light = (state & 0xffu) == PROBE_STATE_ACTIVE && ((state >> 8u) & 0xffu) != 0u;
+        if !has_light || (state & PROBE_OPEN_AIR) != 0u {
+            continue;
+        }
+        let stirred = bitcast<i32>(probe_states[idx].hurry - frame) > 0;
+        let follows = probe_states[idx].seen.w > 0.0;
+        if follows || stirred || beside_a_change(idx) {
+            let waited = min(frame - probe_states[idx].last, 0x7ffffu) * select(1u, FOLLOWERS_FIRST, follows);
+            atomicMax(&first_served, ((3u - at / rows) << 30u) | (waited << 8u) | (255u - at % rows));
         }
     }
-    return chosen;
+    workgroupBarrier();
+    if tid == 0u {
+        let first = atomicLoad(&first_served);
+        var idx = PROBE_COUNT;
+        if first != 0u {
+            idx = looked_after(place, 3u - (first >> 30u), 255u - (first & 0xffu));
+        }
+        ray_requests[(probe_config.schedule.z + wgid.x) * probe_config.rays].flags = idx;
+    }
 }
 
 // Two directions at right angles to one and to each other (Duff 2017).
@@ -180,14 +202,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         return;
     }
     let stride = probe_config.schedule.y;
+    let rays = probe_config.rays;
     let hurried = slot >= regular;
     var idx = slot * stride + (stride - probe_config.schedule.x % stride) % stride;
     if hurried {
-        // At half the pace a picture serves every other place, and the next picture the rest.
-        let pace = stride / PROBE_TURN;
-        idx = hurried_probe((slot - regular) * pace + probe_config.schedule.x % pace);
+        idx = ray_requests[slot * rays].flags;
     }
-    let rays = probe_config.rays;
     if idx >= PROBE_COUNT {
         for (var r = 0u; r < rays; r = r + 1u) {
             ray_requests[slot * rays + r].reach = 0.0;

@@ -176,7 +176,7 @@ probes, with the 2021 paper's probe relocation and scrolling grids.
   a door shuts. When the Sun's direction or strength changes enough, or the cloud in the sky
   (`AtmosphereFrame::with_overlay_state`), every probe keeps less for some frames.
 - **A probe that follows a change is hurried**, and so is one that sees something move, before the door it sees lets any
-  light in. It updates in every picture and not in one of eight (`hurried_probe` in `probe_volume/generate.wgsl`), a
+  light in. It updates in every picture and not in one of eight (`choose` in `probe_volume/generate.wgsl`), a
   twentieth to a tenth of the way to each sample, and evens out half the difference with its neighbours each time. So a
   room brightens with its door in one soft fall. When it took most of a sample every eighth picture, the few rays that
   met the patch of Sun by the door showed one by one as bright and green blobs on the ceiling. A picture serves 128, one

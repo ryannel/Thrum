@@ -234,14 +234,16 @@ pub(in crate::synthetic) struct ProbeVolume {
     /// How many probes a picture updates, which gives way when a frame is late.
     pub(in crate::synthetic) settings: QualitySettings,
     schedule: VolumeSchedule,
-    /// The probes that each step of the pending picture updates, and the rays for each.
-    steps: Vec<[u32; 2]>,
+    /// The probes that each step of the pending picture updates, how many of them are out of their turn,
+    /// and the rays for each.
+    steps: Vec<[u32; 3]>,
     config_buffer: wgpu::Buffer,
     /// A [`ProbeVolumeRecord`].
     volume_buffer: wgpu::Buffer,
     atlas: wgpu::TextureView,
     sampler: wgpu::Sampler,
     enter: ComputeStep,
+    choose: ComputeStep,
     generate: ComputeStep,
     ray_batch: RayBatch,
     ray_batch_group: wgpu::BindGroup,
@@ -430,7 +432,7 @@ impl ProbeVolume {
         // An entry's place is its place in the list.
         let held = |read_only, least: usize| binding::storage(0, vis, read_only, least as u64);
         let image = || wgpu::BindingResource::TextureView(&atlas);
-        let [enter, generate] = ["enter", "main"].map(|entry_point| {
+        let [enter, choose, generate] = ["enter", "choose", "main"].map(|entry_point| {
             ComputeStep::new(
                 device,
                 GENERATE_PASS,
@@ -506,6 +508,7 @@ impl ProbeVolume {
             atlas,
             sampler,
             enter,
+            choose,
             generate,
             ray_batch,
             ray_batch_group,
@@ -555,8 +558,11 @@ impl ProbeVolume {
             );
         }
         self.steps.clear();
-        self.steps
-            .extend(configs.iter().map(|step| [step.probes(), step.rays]));
+        self.steps.extend(
+            configs
+                .iter()
+                .map(|step| [step.probes(), step.hurried(), step.rays]),
+        );
     }
 
     /// Take none of the steps that `update` prepared, for a capture that is never committed: it reads
@@ -721,11 +727,14 @@ impl ProbeVolume {
         let offsets = (0_u32..)
             .step_by(CONFIG_STRIDE)
             .skip(usize::from(stage == Stage::Fill));
-        for (offset, &[probes, rays]) in offsets.zip(steps) {
+        for (offset, &[probes, hurried, rays]) in offsets.zip(steps) {
             for stage in stages {
                 match (stage, &scene) {
                     (Stage::Generate, _) => {
                         (self.enter).dispatch(&mut pass, offset, TOTAL_PROBES.div_ceil(64));
+                        if hurried > 0 {
+                            self.choose.dispatch(&mut pass, offset, hurried);
+                        }
                         (self.generate).dispatch(&mut pass, offset, probes.div_ceil(64));
                     }
                     (Stage::Trace, Some(scene)) => self.ray_batch.dispatch(

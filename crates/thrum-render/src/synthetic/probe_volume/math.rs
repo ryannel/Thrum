@@ -27,7 +27,7 @@ pub(crate) const UPDATE_STRIDE: u32 = 8;
 /// Probes updated in one frame.
 pub(crate) const PROBES_PER_FRAME: u32 = TOTAL_PROBES / UPDATE_STRIDE;
 /// Probes that a picture may update besides, out of their turn, because the light they see is changing.
-/// A power of two (`hurried_probe` in generate.wgsl).
+/// A power of two (`choose` in generate.wgsl).
 pub(crate) const HURRIED: u32 = 128;
 /// The most probes and rays of one step.
 pub(crate) const PROBES_PER_STEP: u32 = PROBES_PER_FRAME + HURRIED;
@@ -186,15 +186,20 @@ pub(crate) struct ProbeVolumeConfig {
 }
 
 impl ProbeVolumeConfig {
-    /// The probes that this step may update, those out of their turn included (`probes_hurried` in
-    /// records.wgsl). A fill updates all of them soon by itself.
-    pub(crate) fn probes(&self) -> u32 {
-        let [_, stride, own, _] = self.schedule;
-        own + if self.filling == 0 {
+    /// The probes that this step may update out of their turn (`probes_hurried` in records.wgsl). A
+    /// fill updates all of them soon by itself.
+    pub(crate) fn hurried(&self) -> u32 {
+        let [_, stride, ..] = self.schedule;
+        if self.filling == 0 {
             HURRIED * UPDATE_STRIDE / stride
         } else {
             0
         }
+    }
+
+    /// The probes that this step may update, those out of their turn included.
+    pub(crate) fn probes(&self) -> u32 {
+        self.schedule[2] + self.hurried()
     }
 }
 
