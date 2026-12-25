@@ -306,7 +306,7 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         &options.pad,
         !options.is_offscreen(),
     )));
-    let mut hosted = match offscreen(hosted, &mut options) {
+    let mut hosted = match ended(offscreen(hosted, &mut options)) {
         ControlFlow::Break(ran) => return ran.map_err(|error| Error::invalid(name, error)),
         ControlFlow::Continue(hosted) => hosted,
     };
@@ -347,6 +347,18 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         thrum_app::run_until_closed(config, || Ok::<_, Error>(hosted));
     }
     Ok(())
+}
+
+/// A run without a window that drew with shader edits did so with all of them.
+fn ended<T>(
+    ran: ControlFlow<std::result::Result<(), String>, T>,
+) -> ControlFlow<std::result::Result<(), String>, T> {
+    match ran {
+        ControlFlow::Break(Ok(())) => {
+            ControlFlow::Break(costs::edited().map(drop).map_err(|error| error.to_string()))
+        }
+        ran => ran,
+    }
 }
 
 /// Run the game without a window when the launch asks for an offscreen run, or hand it back.
@@ -811,6 +823,7 @@ fn shot(
             if image.sample.tick != report.tick {
                 return Err("the captured image came from another submission".into());
             }
+            costs::edited()?;
             let mut png = std::io::Cursor::new(Vec::new());
             image::write_buffer_with_format(
                 &mut png,
