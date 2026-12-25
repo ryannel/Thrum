@@ -353,7 +353,7 @@ fn launch_game(
         } else {
             cargo.directory
         };
-        let tools = tools_page::Server::start(marker, false, browser)?;
+        let tools = tools_page::Server::start(marker, false, browser)?.of(cargo.directory);
         let link = tools.link.as_ref();
         let entry = session.0.join("entry");
         let child = if let Some(live) = &live {

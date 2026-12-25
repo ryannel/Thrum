@@ -7,7 +7,8 @@ use thrum_dynamics3d::{
 use super::{Scene, World, cuboid, n, sine};
 use crate::v;
 
-/// A round body, a crate and a ball that rolls free on each of three decks, and pucks on the ice.
+/// A round body, a crate and a ball that rolls free on each of three decks, one more ball that a post
+/// holds on the way of the first, and pucks on the ice.
 pub(super) const DECKS: Scene = Scene {
     name: "decks",
     level: pond,
@@ -79,6 +80,10 @@ fn build(world: &mut World) {
         puck.linear = v(6.0 - f32::from(at), 0.0, 1.0);
         world.add(puck);
     }
+    let post = cuboid(0.4, 1.0, 0.8);
+    world.add(Body::fixed(post, v(3.0, 0.7, -17.4), still).expect("a post"));
+    let ball = BodyShape::Sphere { radius: n(0.4) };
+    world.add(Body::solid(ball, N::ONE, v(1.0, 0.4, -17.4), still).expect("a ball"));
 }
 
 /// One deck swings to the side, one goes round in eight seconds and one goes up and down.
@@ -89,10 +94,13 @@ fn act(tick: u32, world: &mut World) {
     world.body(2).linear.y = sine(turns) * n(1.0);
 }
 
-/// What rides is within a step of where it was put, and nothing leaves the ice.
+/// What rides is within a step of where it was put, what the post held goes no faster than its deck,
+/// and nothing leaves the ice.
 fn holds(world: &World) -> bool {
     let deck = &world.bodies[0].body;
     let ball = &world.bodies[LOOSE].body;
     let rides = (ball.position.x - deck.position.x + N::ONE).abs() < n(0.05);
-    rides && world.bodies.iter().all(|it| it.body.position.y > n(-4.0))
+    let held = world.bodies.last().expect("the held ball");
+    let slow = held.body.linear.x.abs() < n(1.6);
+    rides && slow && world.bodies.iter().all(|it| it.body.position.y > n(-4.0))
 }

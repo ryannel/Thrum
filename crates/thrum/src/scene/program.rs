@@ -1130,11 +1130,12 @@ impl Program {
             for (_, names) in replaced.iter().filter(|(at, _)| order < *at) {
                 context.changes.skip_glyphs.extend(names);
             }
-            let mut function = tiles
-                .callback(placed.glyph)
-                .invoke
-                .lock()
-                .expect("glyph callback");
+            let callback = tiles.callback(placed.glyph);
+            #[cfg(feature = "dev")]
+            {
+                context.changes.glyph = callback.made;
+            }
+            let mut function = callback.invoke.lock().expect("glyph callback");
             context.candidate.placed = Some(placed);
             let run = if function.signature.random_parameter().is_some() {
                 context.candidate.state.count_random_run(function.name)

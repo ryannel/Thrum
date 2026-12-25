@@ -28,7 +28,7 @@ use crate::{
     Game,
     offscreen::{
         Offscreen, OffscreenError,
-        pixel::{PixelError, RESTORE_WAIT},
+        pixel::{PixelError, RESTORE_WAIT, identity},
     },
     sky::ContentStatus,
 };
@@ -625,7 +625,7 @@ impl<G: LinkedScene> Session<G> {
         }
     }
 
-    fn pixel(&mut self, at: [u32; 2], parts: bool) -> Result<Answer, LinkError> {
+    fn pixel(&mut self, at: [u32; 2], parts: Option<bool>) -> Result<Answer, LinkError> {
         let settle = self.output.game().settle_frames();
         let tick = self.tick();
         let Self {
@@ -635,10 +635,28 @@ impl<G: LinkedScene> Session<G> {
             answering,
             ..
         } = self;
+        let Some(parts) = parts else {
+            return Ok(match output.pick_pixel(at, *now) {
+                Ok(picked) => Ok(json!({
+                    "pixel": at, "extent": picked.extent, "identity": identity(&picked),
+                })),
+                Err(PixelError::Host(error)) => return Err(LinkError::Scene(error)),
+                Err(refused) => Err(Refused::new("refused", refused.to_string())),
+            });
+        };
         let mut told = |part: &str| say(link, answering, tick, Some(part));
         match output.explain_pixel(at, *now, settle, parts, &mut told) {
             Ok(pixel) => Ok(Ok(pixel.report())),
             Err(PixelError::Host(error)) => Err(LinkError::Scene(error)),
+            // Sprites have no light to explain, and are as well known as anything else.
+            Err(refused @ PixelError::TwoD) => Ok(match output.pick_pixel(at, *now) {
+                Ok(picked) => Ok(json!({
+                    "pixel": at, "extent": picked.extent, "identity": identity(&picked),
+                    "light": {"known": false, "reason": refused.to_string()},
+                })),
+                Err(PixelError::Host(error)) => return Err(LinkError::Scene(error)),
+                Err(refused) => Err(Refused::new("refused", refused.to_string())),
+            }),
             Err(refused) => {
                 // It may have been refused half way, with new frame histories.
                 self.unsettle();

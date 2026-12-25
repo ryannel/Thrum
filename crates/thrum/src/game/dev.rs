@@ -5,6 +5,16 @@ pub(crate) mod hands;
 mod held_tests;
 pub(super) mod holds;
 mod minds;
+#[cfg(all(
+    feature = "play",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+mod point;
+#[cfg(not(all(
+    feature = "play",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+)))]
+mod point_nowhere;
 mod world;
 
 use super::recording::DevEdit;
@@ -260,41 +270,6 @@ impl TestGame {
         }
     }
 
-    /// Leave a pixel for the off-screen host, which draws the answer between two of its frames.
-    #[cfg(all(feature = "play", target_os = "macos"))]
-    fn ask_pixel(&mut self, id: u64, pixel: [u32; 2], parts: bool) -> Result<Reply> {
-        let refuse = |reason: &str| Err(Error::invalid("dev pixel", reason));
-        if !self.is_3d() {
-            return refuse(
-                "a 2D game's pixel has no scene light, exposure or depth. `picture` with `costs` lists its sprites",
-            );
-        }
-        if !self.authority.state.paused() {
-            return refuse("pause the game first: a pixel is explained while its clock is held");
-        }
-        let link = self.dev_link.as_mut().expect("attached tool");
-        if link.offscreen_extent.is_none() {
-            return refuse("only a solo game started with target offscreen explains a pixel");
-        }
-        if link.pixel.is_some() || link.picture.is_some() {
-            return refuse("wait for the picture or pixel already asked for");
-        }
-        link.pixel = Some(dev::PixelAsk { id, pixel, parts });
-        Ok(Reply::Defer)
-    }
-
-    #[cfg(not(all(feature = "play", target_os = "macos")))]
-    #[expect(
-        clippy::unused_self,
-        reason = "the call is the one the off-screen host answers"
-    )]
-    fn ask_pixel(&mut self, _: u64, _: [u32; 2], _: bool) -> Result<Reply> {
-        Err(Error::invalid(
-            "dev pixel",
-            "only a solo game started with target offscreen on a Mac explains a pixel",
-        ))
-    }
-
     #[cfg_attr(
         not(feature = "multiplayer"),
         expect(clippy::unused_self, reason = "a match alone has somebody else to ask")
@@ -474,6 +449,7 @@ impl TestGame {
                     result["newer_tick"].as_u64(),
                 )
             {
+                link.pictured = Some(tick);
                 link.costs.pictured(
                     id,
                     submission,
@@ -940,7 +916,8 @@ impl TestGame {
                 "dev picture",
                 "a picture needs a running renderer and no other outstanding picture",
             )),
-            Request::Pixel { x, y, parts } => self.ask_pixel(id, [x, y], parts.unwrap_or(true)),
+            Request::Pixel(pointed) => self.ask_pixel(id, &pointed),
+            Request::WatchPointing => self.watch_pointing(id),
             Request::FrameCosts {
                 operation,
                 gpu,
@@ -1034,39 +1011,14 @@ impl TestGame {
                 entity,
                 components,
                 field,
-            } => {
-                let (entity, handle) = self.dev_entity(&entity)?;
-                if field.is_empty() {
-                    self.dev_entity_columns(&components)?;
-                } else {
-                    self.dev_entity_read(
-                        &self.runtime.read(),
-                        handle,
-                        entity,
-                        &components,
-                        &field,
-                    )?;
-                }
-                self.dev_link
-                    .as_mut()
-                    .expect("attached tool")
-                    .watches
-                    .insert(
-                        id,
-                        EntityWatch {
-                            entity,
-                            components,
-                            field,
-                        },
-                    );
-                Ok(Reply::Now(Value::Null))
-            }
+            } => self.watch_entity(id, &entity, components, field),
             Request::WatchProfile => Ok(self.watch(|link| &mut link.profiles, id)),
             Request::Stop { subscription } => {
                 let link = self.dev_link.as_mut().expect("attached tool");
                 link.watches.remove(&subscription);
                 link.profiles.remove(&subscription);
                 link.minds.remove(&subscription);
+                self.unwatch_pointing(subscription);
                 self.sync_profile_activity();
                 Ok(Reply::Now(Value::Null))
             }
@@ -1122,6 +1074,29 @@ impl TestGame {
                 .dev_set_network(delay_ms, jitter_ms, loss_ppm, seat)
                 .map(Reply::Now),
         }
+    }
+
+    fn watch_entity(
+        &mut self,
+        id: u64,
+        entity: &str,
+        components: Vec<String>,
+        field: Vec<String>,
+    ) -> Result<Reply> {
+        let (entity, handle) = self.dev_entity(entity)?;
+        if field.is_empty() {
+            self.dev_entity_columns(&components)?;
+        } else {
+            self.dev_entity_read(&self.runtime.read(), handle, entity, &components, &field)?;
+        }
+        let watch = EntityWatch {
+            entity,
+            components,
+            field,
+        };
+        let link = self.dev_link.as_mut().expect("attached tool");
+        link.watches.insert(id, watch);
+        Ok(Reply::Now(Value::Null))
     }
 
     /// One entity's values, and what else it has when no field was named.

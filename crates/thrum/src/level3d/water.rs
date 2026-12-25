@@ -104,6 +104,36 @@ pub struct Water {
     pub(super) kind: Kind,
 }
 
+#[cfg(all(feature = "dev", feature = "play"))]
+impl Water {
+    pub(super) const fn called(&self) -> &'static str {
+        match self.kind {
+            Kind::Lake { .. } => "lake",
+            Kind::River { .. } => "river",
+        }
+    }
+
+    /// How far a place is from the middle of a lake, or from the bank of a river, in metres.
+    pub(super) fn away(&self, [x, z]: [f64; 2]) -> f64 {
+        let from = |[a, b]: [f64; 2]| (a - x).hypot(b - z);
+        match &self.kind {
+            Kind::Lake { at, .. } => from(at.metres()),
+            Kind::River { along, width, .. } => {
+                let nearest = along.windows(2).map(|pair| {
+                    let [a, b] = [pair[0].metres(), pair[1].metres()];
+                    let way = [b[0] - a[0], b[1] - a[1]];
+                    let length = way[0] * way[0] + way[1] * way[1];
+                    let along = (x - a[0]) * way[0] + (z - a[1]) * way[1];
+                    let share = (along / length.max(f64::MIN_POSITIVE)).clamp(0.0, 1.0);
+                    from([a[0] + way[0] * share, a[1] + way[1] * share])
+                });
+                let nearest = nearest.fold(f64::INFINITY, f64::min);
+                (nearest - f64::from(width.float()) / 2.0).max(0.0)
+            }
+        }
+    }
+}
+
 impl Water {
     /// A lake that fills the hollow around a place, to 0.3 m short of where it would run over.
     ///
@@ -433,6 +463,7 @@ impl LevelMut3d<'_> {
     ///     level.pour(Water::lake((0, 0)).dug(20, 3));
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn pour(&mut self, water: Water) -> LevelPiece {
         if let Some(fault) = water.fault() {
             self.refuse(water.refused(fault));

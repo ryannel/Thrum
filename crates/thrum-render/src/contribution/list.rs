@@ -251,6 +251,17 @@ impl SceneContributions {
         )
     }
 
+    /// Whose after-opaque pass has this number, and which of its own it is.
+    fn after_member(&self, mut index: usize) -> Option<(&dyn SceneContribution, usize)> {
+        for (entry, &count) in self.entries.iter().zip(&self.after_counts) {
+            if index < count {
+                return Some((entry.as_ref(), index));
+            }
+            index -= count;
+        }
+        None
+    }
+
     fn tick_member(&self, mut index: usize) -> Option<(usize, usize)> {
         for (member, &count) in self.tick_counts.iter().enumerate() {
             if index < count {
@@ -663,6 +674,42 @@ impl SceneContribution for SceneContributions {
             }
             index -= count;
         }
+    }
+
+    fn draw_picked(&self, picked: &mut crate::pick::PickPass<'_, '_>) {
+        for entry in &self.entries {
+            entry.draw_picked(picked);
+        }
+    }
+
+    fn late_things(
+        &self,
+        index: usize,
+        view: &crate::pick::PickView,
+        frame: &ContributionFrame,
+    ) -> Vec<crate::pick::Thing> {
+        self.after_member(index)
+            .map_or_else(Vec::new, |(entry, index)| {
+                entry.late_things(index, view, frame)
+            })
+    }
+
+    fn draw_late_thing(
+        &self,
+        index: usize,
+        thing: &crate::pick::Thing,
+        pass: &mut wgpu::RenderPass<'_>,
+        frame: &ContributionFrame,
+    ) {
+        if let Some((entry, index)) = self.after_member(index) {
+            entry.draw_late_thing(index, thing, pass, frame);
+        }
+    }
+
+    fn thing_bounds(&self, thing: &crate::pick::Thing) -> Option<ShadowBounds> {
+        self.entries
+            .iter()
+            .find_map(|entry| entry.thing_bounds(thing))
     }
 
     fn effect_draw_target(&self, mut index: usize) -> Option<&super::EffectDrawTarget> {

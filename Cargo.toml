@@ -175,6 +175,7 @@ multiple_unsafe_ops_per_block = "warn"
 mod_module_files = "warn"
 
 [patch.crates-io]
+wgpu = { path = "vendor/wgpu-30.0.1" }
 wgpu-hal = { path = "vendor/wgpu-hal-30.0.1" }
 wgpu-core = { path = "vendor/wgpu-core-30.0.1" }
 raw-window-metal = { path = "vendor/raw-window-metal-1.1.0" }
