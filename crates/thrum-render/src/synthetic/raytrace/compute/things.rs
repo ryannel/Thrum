@@ -4,7 +4,7 @@
 //! whenever one of them has moved. A level of thousands of pieces then costs nothing more while a
 //! door opens in it, and a crowd costs its own number, wherever it is.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use bytemuck::cast_slice;
 use glam::{Affine3A, Mat4};
@@ -172,11 +172,40 @@ impl Meshes {
         (0..2).any(|at| self.used[at] > self.room[at])
     }
 
+    /// Whether a mesh that got no place would have one beside those in use, once the others are forgotten.
+    fn has_room_for_one_more(&self, known: &[Option<Known>]) -> bool {
+        if self.held.values().all(|(_, address)| address.is_some()) {
+            return false;
+        }
+        let sizes = |placed: bool| {
+            let known = known.iter().flatten();
+            let meshes = known.filter(move |known| known.address.is_some() == placed);
+            let mut seen = HashSet::new();
+            meshes.filter_map(move |known| {
+                let shape = &known.thing.shape;
+                let Form::Mesh(mesh) = &shape.shape().form else {
+                    return None;
+                };
+                seen.insert(shape.id())
+                    .then(|| [count(mesh.nodes.len()), count(mesh.triangles.len())])
+            })
+        };
+        let used = sizes(true).fold([0_u32; 2], |used, size| {
+            std::array::from_fn(|at| used[at].saturating_add(size[at]))
+        });
+        sizes(false).any(|size| (0..2).all(|at| used[at].saturating_add(size[at]) <= self.most[at]))
+    }
+
     /// Forget the meshes no thing is made of, close the gaps and make room to grow.
     fn pack(&mut self, known: &mut [Option<Known>]) {
         *self = Self::new(self.most);
-        for known in known.iter_mut().flatten() {
-            known.address = self.address(&known.thing.shape);
+        // Whoever has a place keeps one.
+        for placed in [true, false] {
+            for known in known.iter_mut().flatten() {
+                if known.address.is_some() == placed {
+                    known.address = self.address(&known.thing.shape);
+                }
+            }
         }
         self.room = std::array::from_fn(|at| {
             let used = self.used[at];
@@ -325,8 +354,8 @@ impl Things {
 
     /// Close the picture: whatever was not offered in it is gone.
     pub(super) fn finish(&mut self) -> Changes {
-        let picture = self.picture;
-        if self.offered != self.held {
+        let (picture, held) = (self.picture, self.held);
+        if self.offered != held {
             for key in 0..self.known.len() {
                 let Some(gone) = self.known[key].take_if(|known| known.offered != picture) else {
                     continue;
@@ -338,7 +367,8 @@ impl Things {
                 }
             }
         }
-        if self.meshes.overflows() {
+        let changed = self.offered != held || !self.changes.came.is_empty();
+        if self.meshes.overflows() || changed && self.meshes.has_room_for_one_more(&self.known) {
             self.meshes.pack(&mut self.known);
             self.changes = Changes::everything();
         }
@@ -806,6 +836,46 @@ mod tests {
                 device.first(above, Vec3::NEG_Y).is_some()
             });
             assert_eq!(met, [true, true, false], "picture {picture}");
+        }
+    }
+
+    #[test]
+    fn a_mesh_takes_the_room_of_those_that_went() {
+        let faces = turned(9, &[[0.0, 0.5], [0.5, 0.5], [0.3, 0.0], [0.0, -0.5]]);
+        let shapes = [(); 6].map(|()| RayShape::from_triangles(&faces.0, &faces.1));
+        let look = Look {
+            color: [1.0; 3],
+            emission: [0.0; 3],
+            lamp: false,
+            mask: RAY_MASK_OPAQUE,
+        };
+        let Form::Mesh(vase) = &shapes[0].shape().form else {
+            panic!("a vase fills no solid")
+        };
+        let room_for_two = [1000, count(vase.triangles.len()) * 5 / 2];
+        let (mut things, mut device) = (Things::new(room_for_two), Device::default());
+        // Two stand there and a third finds no room. Then one goes, and another takes the place of the other.
+        for (here, seen) in [
+            ([0, 1, 2], [true, true, false]),
+            ([0, 1, 2], [true, true, false]),
+            ([0, 9, 2], [true, false, true]),
+            ([3, 9, 2], [true, false, true]),
+            ([3, 4, 5], [true, true, false]),
+            ([9, 4, 5], [false, true, true]),
+        ] {
+            for (key, shape) in here.into_iter().enumerate() {
+                let to_world = Affine3A::from_translation(Vec3::X * key as f32 * 3.0);
+                if let Some(shape) = shapes.get(shape) {
+                    things.offer(key, shape, to_world, look);
+                }
+            }
+            let changes = things.finish();
+            device.take(&things, changes);
+            let met = [0.0, 3.0, 6.0].map(|x| {
+                let above = Vec3::new(x + 0.01, 5.0, 0.01);
+                device.first(above, Vec3::NEG_Y).is_some()
+            });
+            assert_eq!(met, seen, "{here:?}");
         }
     }
 

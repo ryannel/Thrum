@@ -2,7 +2,7 @@
 //! they can do about it.
 
 use thrum_network::session::{Close, EndReason, Refusal};
-use thrum_transport::CloseReason;
+use thrum_transport::{CloseReason, RULE_BROKEN, WENT_AWAY};
 
 use super::service::{BUILD_MISMATCH, PROTOCOL_MISMATCH};
 
@@ -20,6 +20,9 @@ pub(super) const NO_SOCKET: &str =
     "This machine could not open the match to the network. Check its network, then host again.";
 /// A lost player's screen while it asks for its seat again.
 pub(super) const RETURNING: &str = "The connection was lost. Returning to the match";
+/// What it says instead once more than one of those questions went unanswered.
+pub(super) const UNANSWERED: &str =
+    "The host does not answer. It may have ended the match. Still trying to return to it";
 
 pub(super) const fn refused(reason: Refusal) -> &'static str {
     match reason {
@@ -54,7 +57,9 @@ pub(super) const fn closed(reason: &CloseReason, seated: bool) -> &'static str {
             "The host did not answer. Check that the match is still open and that you are on its network, then try again."
         }
         CloseReason::TimedOut | CloseReason::Transport => LOST,
-        CloseReason::Protocol => UNCLEAR,
+        CloseReason::Protocol | CloseReason::Peer(RULE_BROKEN) => UNCLEAR,
+        // A host that goes without a word closes with no reason at all.
+        CloseReason::Peer(WENT_AWAY) => HOST_ENDED,
         CloseReason::Peer(code) => match Close::from_code(*code) {
             Some(Close::Protocol) => UNCLEAR,
             Some(Close::Silent) => LOST,
@@ -72,8 +77,11 @@ pub(super) const fn closed(reason: &CloseReason, seated: bool) -> &'static str {
             }
             Some(Close::Full) => FULL,
             Some(Close::Replaced) => REPLACED,
-            // A host that goes without a word closes with no reason at all.
-            Some(Close::Ended | Close::Complete | Close::Left) | None => HOST_ENDED,
+            Some(Close::Ended | Close::Complete | Close::Left) => HOST_ENDED,
+            // A newer game may have reasons that this one does not know.
+            None => {
+                "The host closed the connection for a reason this game does not know. Update both games, then join again."
+            }
         },
     }
 }
@@ -119,6 +127,19 @@ mod tests {
                 .map(|reason| closed(&reason, seated)),
             );
             lines.extend((0..=12).map(|code| closed(&CloseReason::Peer(code), seated)));
+            // Only a host that ended the match, or went, is said to have ended it.
+            for (code, says) in [
+                (WENT_AWAY, HOST_ENDED),
+                (Close::Ended as u32, HOST_ENDED),
+                (RULE_BROKEN, closed(&CloseReason::Protocol, seated)),
+            ] {
+                assert_eq!(closed(&CloseReason::Peer(code), seated), says);
+            }
+            for code in [12, 0x1234, u32::MAX] {
+                let unknown = closed(&CloseReason::Peer(code), seated);
+                assert!(unknown.contains("does not know") && retry_helps(unknown));
+                lines.push(unknown);
+            }
         }
         lines.extend(super::super::service::Word::ALL.map(super::super::service::Word::line));
         for line in lines {

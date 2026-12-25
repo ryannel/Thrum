@@ -1,6 +1,6 @@
 //! What this Thrum offers, as one versioned document that is generated from the tool itself: the
-//! command table, the MCP tools' schemas, the book's error codes and the maturity ledger's
-//! capabilities. Nothing here is written twice, so it cannot say what the tool does not do.
+//! command table, the MCP tools' schemas, and the book's tasks, missing things and error codes.
+//! Nothing here is written twice, so it cannot say what the tool does not do.
 
 use std::fmt::Write as _;
 
@@ -9,104 +9,15 @@ use serde_json::{Map, Value, json};
 use crate::{
     book,
     command_table::{CliEntry, CommandTable, Flag},
+    reach,
     refusal::{CODES, Ending, Refusal, nearest},
     source,
 };
 
-include!(concat!(env!("OUT_DIR"), "/capabilities.rs"));
-
 /// The document's shape. Raise it when a field changes its meaning or goes away.
-const SCHEMA_VERSION: u32 = 1;
+const SCHEMA_VERSION: u32 = 2;
 
 pub(crate) const SECTIONS: &[&str] = &["capabilities", "commands", "tools", "errors", "settings"];
-
-/// Something Thrum does, and how a game reaches it.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Capability {
-    pub(crate) id: &'static str,
-    pub(crate) name: &'static str,
-    reach: &'static str,
-    built: &'static str,
-    pub(crate) note: &'static str,
-}
-
-impl Capability {
-    /// `sdk`, `crate` or `none`.
-    fn level(&self) -> &'static str {
-        self.reach.split(' ').next().unwrap_or(self.reach)
-    }
-
-    /// The chapter or the engine crates that offer it.
-    fn through(&self) -> &'static str {
-        self.reach
-            .split_once(' ')
-            .map_or("", |(_, through)| through)
-    }
-
-    fn exists(&self) -> bool {
-        self.built != "not_started"
-    }
-
-    /// How a game reaches it, in a few words.
-    pub(crate) fn reach(&self) -> String {
-        match self.level() {
-            "sdk" => format!("in the SDK: `thrum docs {}`", self.through()),
-            "crate" => format!(
-                "not in the SDK; engine crate {}",
-                self.through().replace(' ', ", ")
-            ),
-            _ if self.exists() => "a game cannot use it".to_owned(),
-            _ => "does not exist yet".to_owned(),
-        }
-    }
-
-    fn row(&self) -> Value {
-        json!({"id": self.id, "name": self.name, "reach": self.level(), "built": self.built})
-    }
-
-    fn whole(&self) -> Value {
-        let mut row = self.row();
-        row["how"] = self.reach().into();
-        match self.level() {
-            "sdk" => row["chapter"] = self.through().into(),
-            "crate" => row["crates"] = self.through().split(' ').collect(),
-            _ => {}
-        }
-        if !self.note.is_empty() {
-            row["note"] = self.note.into();
-        }
-        row
-    }
-
-    pub(crate) fn explain(&self) -> String {
-        let how = match (self.level(), self.exists()) {
-            ("sdk", _) => format!(
-                "Reach: in the SDK. `thrum docs {}` teaches it.",
-                self.through()
-            ),
-            ("crate", _) => format!(
-                "Reach: not in the SDK. The engine crate {} offers it. A game made with `thrum new` cannot use it without depending on that crate.",
-                self.through().replace(' ', " or ")
-            ),
-            (_, true) => "Reach: none. It is part of an example scene or a tool for Thrum's own contributors, and a game cannot use it.".to_owned(),
-            (_, false) => "Reach: none. It does not exist yet.".to_owned(),
-        };
-        let built = match self.built {
-            "feature_complete" => "all of it",
-            "partial" => "part of it",
-            _ => "nothing",
-        };
-        let mut text = format!("{}: {}\n\n{how}\nBuilt: {built}.", self.id, self.name);
-        if !self.note.is_empty() {
-            let _written = write!(text, "\nNote: {}", self.note);
-        }
-        text
-    }
-}
-
-pub(crate) fn capability(id: &str) -> Option<&'static Capability> {
-    CAPABILITIES.iter().find(|row| row.id == id)
-}
 
 /// Environment variables the tool reads, and whether a maker or the repository's own harnesses
 /// set each.
@@ -192,6 +103,11 @@ const ENVIRONMENT: &[(&str, bool, &str)] = &[
         "How long a trace's replay may commit no tick.",
     ),
     (
+        "THRUM_ONLY_COMPILE",
+        false,
+        "1 ends `run`, `shot` or `view` once everything it needs is compiled.",
+    ),
+    (
         "THRUM_LEASE_BUILD_MODE",
         false,
         "Build under a display lease.",
@@ -259,6 +175,10 @@ pub(crate) fn document(
         }
         return Ok(document);
     };
+    if section == "capabilities" {
+        reach::asked(name, &mut document)?;
+        return Ok(document);
+    }
     let Some(entry) = entry(table, section, name) else {
         let known = names(table, section);
         let known = || known.iter().map(String::as_str);
@@ -280,23 +200,11 @@ pub(crate) fn document(
 }
 
 fn index(table: &CommandTable, document: &mut Value) {
-    let reach = |level: &str, exists: bool| -> Vec<_> {
-        CAPABILITIES
-            .iter()
-            .filter(|row| row.level() == level && row.exists() == exists)
-            .map(|row| row.id)
-            .collect()
-    };
     document["sections"] = json!(SECTIONS);
     document["read"] = json!(
         "Name a section, and then one of its entries, to read more. `thrum docs <name>` explains anything named here."
     );
-    document["capabilities"] = json!({
-        "in_sdk": reach("sdk", true),
-        "in_engine_crates_only": reach("crate", true),
-        "not_for_games": reach("none", true),
-        "do_not_exist_yet": reach("none", false),
-    });
+    document["capabilities"] = reach::index();
     let commands: Map<_, _> = table
         .entries()
         .iter()
@@ -311,7 +219,10 @@ fn index(table: &CommandTable, document: &mut Value) {
 fn names(table: &CommandTable, section: &str) -> Vec<String> {
     let entries = table.entries().iter();
     match section {
-        "capabilities" => CAPABILITIES.iter().map(|row| row.id.to_owned()).collect(),
+        "capabilities" => {
+            let wants = reach::wants().iter();
+            wants.map(|want| want.title().to_owned()).collect()
+        }
         "commands" => entries
             .filter(|entry| entry.cli.is_some())
             .map(|entry| entry.name.to_owned())
@@ -337,7 +248,7 @@ fn names(table: &CommandTable, section: &str) -> Vec<String> {
 /// A whole section, with the longest entries cut to what a reader chooses by.
 fn rows(table: &CommandTable, section: &str) -> Value {
     match section {
-        "capabilities" => CAPABILITIES.iter().map(Capability::row).collect(),
+        "capabilities" => reach::rows(),
         "tools" => table
             .entries()
             .iter()
@@ -360,7 +271,6 @@ fn rows(table: &CommandTable, section: &str) -> Value {
 
 fn entry(table: &CommandTable, section: &str, name: &str) -> Option<Value> {
     match section {
-        "capabilities" => capability(name).map(Capability::whole),
         "commands" => table.find_cli(name).map(|cli| command(name, cli)),
         "tools" => table.find_mcp(name).map(|mcp| {
             let mut row =
@@ -424,7 +334,7 @@ pub(crate) fn text(table: &CommandTable, section: Option<&str>, name: Option<&st
     match (section, name) {
         (Some(section), Some(name)) => {
             let kind = match section {
-                "capabilities" => "capability",
+                "capabilities" => return reach::asked_text(name),
                 "commands" => "command",
                 "tools" => "tool",
                 "errors" => "code",
@@ -433,11 +343,7 @@ pub(crate) fn text(table: &CommandTable, section: Option<&str>, name: Option<&st
             return book::find(table, Some(&format!("{kind}:{name}")), false)
                 .map_or_else(|refusal| refusal.to_string(), |found| found.text);
         }
-        (Some("capabilities"), None) => {
-            for row in CAPABILITIES {
-                let _written = writeln!(text, "{:28} {} ({})", row.id, row.name, row.reach());
-            }
-        }
+        (Some("capabilities"), None) => text = reach::text(),
         (Some("commands"), None) => {
             for entry in table.entries() {
                 if let Some(cli) = &entry.cli {
@@ -475,21 +381,15 @@ pub(crate) fn text(table: &CommandTable, section: Option<&str>, name: Option<&st
             );
         }
         (None, _) => {
-            let count = |level: &str| {
-                CAPABILITIES
-                    .iter()
-                    .filter(|row| row.level() == level)
-                    .count()
-            };
-            let absent = CAPABILITIES.iter().filter(|row| !row.exists()).count();
+            let wants = reach::wants();
+            let count = |kind| wants.iter().filter(|want| want.kind == kind).count();
             let _written = writeln!(
                 text,
-                "thrum {} ({})\n\ncapabilities   {} in the SDK, {} in engine crates only, {} not for games ({absent} of those do not exist yet)\ncommands       {}\ntools          {} tools of `thrum mcp`\nerrors         {} SDK codes and {} of the tool's own\nsettings       {}\n\nRead a section with `thrum describe <section>` and one entry with `thrum describe <section> <name>`.",
+                "thrum {} ({})\n\ncapabilities   {} things a game can do, and {} that are not built\ncommands       {}\ntools          {} tools of `thrum mcp`\nerrors         {} SDK codes and {} of the tool's own\nsettings       {}\n\nRead a section with `thrum describe <section>` and one entry with `thrum describe <section> <name>`.\nAsk whether a game can do something in any words: `thrum describe capabilities split screen`.",
                 source::VERSION,
                 source::REVISION,
-                count("sdk"),
-                count("crate"),
-                count("none"),
+                count(reach::Kind::Task),
+                count(reach::Kind::Missing),
                 names(table, "commands").join(", "),
                 names(table, "tools").len(),
                 book::codes().len(),
@@ -567,13 +467,6 @@ mod tests {
             "{}",
             index.to_string().len()
         );
-        let named: usize = index["capabilities"]
-            .as_object()
-            .unwrap()
-            .values()
-            .map(|ids| ids.as_array().unwrap().len())
-            .sum();
-        assert_eq!(named, CAPABILITIES.len());
         for section in SECTIONS {
             let rows = document(&table, Some(section), None).unwrap();
             assert!(!rows[*section].as_array().unwrap().is_empty(), "{section}");
@@ -589,24 +482,6 @@ mod tests {
                 .to_string(),
             "tools has no `pictrue`. The nearest are picture"
         );
-    }
-
-    #[test]
-    fn what_a_game_cannot_reach_says_so() {
-        let reach = |id| capability(id).unwrap().reach();
-        assert_eq!(reach("game_ui"), "in the SDK: `thrum docs interface`");
-        assert!(reach("open_sea").starts_with("not in the SDK; engine crate thrum-water"));
-        assert_eq!(reach("identity_and_schemas"), "does not exist yet");
-        assert_eq!(reach("merge_checks"), "a game cannot use it");
-        for row in CAPABILITIES {
-            if row.level() == "sdk" {
-                assert!(
-                    book::chapters().any(|name| name == row.through()),
-                    "{}",
-                    row.id
-                );
-            }
-        }
     }
 
     #[test]

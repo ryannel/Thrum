@@ -14,6 +14,7 @@ use super::{
 };
 use crate::{
     Component, Entity, Error, TestGame, Transform2d, Transform3d,
+    frame::events::{moment_of, moments, reached},
     input::frame::session::{Sample, admitted},
     player::TickInputs,
     runtime::{EventBuffers, Transition},
@@ -276,6 +277,9 @@ impl MatchWorld {
         if whole.on() {
             let last = game.runtime.tick().saturating_sub(1) as f64;
             whole.sample(position.map_or(1.0, |at| (at - last).clamp(0.0, 1.0) as f32));
+            let behind = 1.0 - f64::from(whole.alpha());
+            let shown = reached(game.runtime.tick(), behind);
+            game.screen.predicted_events.reach(shown);
             game.publish_screen_page();
         }
     }
@@ -441,11 +445,16 @@ impl TestGame {
             }
         }
         let skip = self.candidate.unseen_from();
-        let news = self.candidate.events.select(|kind, index| {
-            index >= skip(kind)
-                && told.tell(tick, kind, self.candidate.events.mark(kind, index), near)
-        });
-        self.screen.predicted_events.deliver(news);
+        let (sent, answered) = (&self.candidate.events, &self.candidate.answered);
+        let screen = &mut self.screen.predicted_events;
+        for moment in moments(tick) {
+            let news = sent.select(|kind, index| {
+                index >= skip(kind)
+                    && moment_of(tick, answered, kind, index) == moment
+                    && (screen.told).tell(tick, kind, sent.mark(kind, index), near)
+            });
+            screen.deliver(moment, news);
+        }
         events.note_departed(
             tick,
             self.authority.program.rate() as usize,

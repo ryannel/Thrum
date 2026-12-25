@@ -1,7 +1,11 @@
 //! Rank everything the book names against a few words.
 
 use super::{chapter, chapters, codes, items, sections};
-use crate::{command_table::CommandTable, describe, refusal::CODES};
+use crate::{
+    command_table::CommandTable,
+    reach::{self, Kind},
+    refusal::CODES,
+};
 
 /// The most results a search returns.
 const MOST: usize = 10;
@@ -13,13 +17,60 @@ pub(crate) struct Hit {
     pub(crate) about: String,
 }
 
-/// The closest headings, items, codes, commands, tools and capabilities, best first.
+/// Somebody's words, as they are compared: each in one spelling, without the common ones.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Search {
+    said: Vec<String>,
+    /// The parts of names written as other engines write them.
+    apart: Vec<String>,
+}
+
+impl Search {
+    pub(crate) fn new(words: &str) -> Self {
+        Self {
+            said: spelled(words),
+            apart: spelled(&parted(words)),
+        }
+    }
+
+    /// How many words it is, with `HingeJoint2D` as three.
+    pub(crate) fn len(&self) -> usize {
+        self.said.len().max(self.apart.len())
+    }
+
+    /// Whether every word of a name was said.
+    pub(crate) fn holds(&self, name: &Self) -> bool {
+        let all = |words: &[String]| {
+            let said = |word| self.said.contains(word) || self.apart.contains(word);
+            !words.is_empty() && words.iter().all(said)
+        };
+        all(&name.said) || all(&name.apart)
+    }
+
+    /// Whether it has a word that none of these have.
+    pub(crate) fn adds_to(&self, others: &[&Self]) -> bool {
+        let known = |word| {
+            others
+                .iter()
+                .any(|other| other.said.contains(word) || other.apart.contains(word))
+        };
+        !self.said.iter().all(known) && !self.apart.iter().all(known)
+    }
+
+    /// How many of the words a text has, and how well: a title counts for more than a body.
+    pub(crate) fn rank(&self, title: &str, body: &str) -> (usize, usize) {
+        rank(&self.said, title, body)
+    }
+}
+
+/// The closest headings, items, codes, commands, tools, tasks and things that are not built, best
+/// first.
 pub(crate) fn search(table: &CommandTable, words: &str) -> Vec<Hit> {
-    let (said, apart) = (spelled(words), spelled(&parted(words)));
-    let mut hits = elsewhere(&[said.as_slice(), &apart].concat());
-    named(table, &said, &mut hits);
+    let words = Search::new(words);
+    let mut hits = asked_by_name(&words);
+    named(table, &words.said, &mut hits);
     if hits.is_empty() {
-        named(table, &apart, &mut hits);
+        named(table, &words.apart, &mut hits);
     }
     hits.sort_by(|left, right| (right.0, right.1, &left.2).cmp(&(left.0, left.1, &right.2)));
     let mut seen = std::collections::HashSet::new();
@@ -56,10 +107,15 @@ fn named(table: &CommandTable, words: &[String], hits: &mut Vec<Ranked>) {
             }
         }
     }
-    // Each task that `howto` answers is a result of its own, at the section that teaches it.
-    for (task, answer, link) in table_rows(|title| title != ELSEWHERE) {
-        if let Some(target) = target(link) {
-            add(target, &format!("{task}: {answer}"), task, answer);
+    // Each task that `howto` answers is a result of its own, at the section that teaches it, and
+    // so is each thing that is not built.
+    for want in reach::wants() {
+        if want.kind == Kind::Task {
+            let about = format!("{}: {}", want.asked, want.told);
+            add(want.read.clone(), &about, want.asked, want.told);
+        } else if want.kind == Kind::Missing {
+            let about = format!("Not built: {}. Instead: {}", want.asked, want.told);
+            add("not-built".to_owned(), &about, want.asked, "");
         }
     }
     for item in items() {
@@ -83,20 +139,16 @@ fn named(table: &CommandTable, words: &[String], hits: &mut Vec<Ranked>) {
             add(name, mcp.description, entry.name, mcp.description);
         }
     }
-    for row in describe::CAPABILITIES {
-        let about = format!("{} ({})", row.name, row.reach());
-        add(format!("capability:{}", row.id), &about, row.name, row.note);
-    }
 }
 
-/// The parts of names written as other engines write them: `RigidBody3D` is a rigid body.
+/// The parts of names written as other engines write them: `RigidBody3D` is a rigid body in 3D.
 fn parted(words: &str) -> String {
     let mut apart = String::new();
-    for word in words.split_whitespace() {
-        let flat = ["2D", "3D", "2d", "3d"]
+    for word in words.split(|character: char| !character.is_alphanumeric()) {
+        let (flat, size) = ["2D", "3D", "2d", "3d"]
             .iter()
-            .find_map(|size| word.strip_suffix(size))
-            .unwrap_or(word);
+            .find_map(|size| Some((word.strip_suffix(size)?, *size)))
+            .unwrap_or((word, ""));
         let mut before = ' ';
         for character in flat.chars() {
             if character.is_uppercase() && before.is_lowercase() {
@@ -105,6 +157,8 @@ fn parted(words: &str) -> String {
             apart.push(character);
             before = character;
         }
+        apart.push(' ');
+        apart.push_str(size);
         apart.push(' ');
     }
     apart
@@ -117,7 +171,12 @@ fn spelled(words: &str) -> Vec<String> {
         .filter(|word| word.len() > 1 && !COMMON.contains(&word.to_lowercase().as_str()))
         .map(|word| {
             let word = word.to_lowercase();
-            word.strip_suffix('s')
+            if let Some(stem) = word.strip_suffix("ies").filter(|stem| stem.len() > 2) {
+                return format!("{stem}y");
+            }
+            word.strip_suffix("es")
+                .filter(|stem| stem.ends_with("sh") || stem.ends_with("ch") || stem.ends_with('x'))
+                .or_else(|| word.strip_suffix('s'))
                 .filter(|stem| stem.len() > 2 && !stem.ends_with('s'))
                 .map_or(word.clone(), str::to_owned)
         })
@@ -127,44 +186,24 @@ fn spelled(words: &str) -> Vec<String> {
 /// A result with the words it matched and its score.
 type Ranked = (usize, usize, String, String);
 
-/// The part of `howto` that says what other engines' words are here.
-const ELSEWHERE: &str = "Words from other engines";
-
-/// The three cells of each row in the tables of `howto`, in the parts whose title is `wanted`.
-fn table_rows(
-    wanted: impl Fn(&str) -> bool,
-) -> impl Iterator<Item = (&'static str, &'static str, &'static str)> {
-    let parts = sections(chapter("howto").unwrap_or_default(), 2);
-    let parts = parts
-        .into_iter()
-        .skip(1)
-        .filter(move |part| wanted(part.title));
-    parts.flat_map(|part| part.text.lines()).filter_map(|row| {
-        let mut cells = row.trim_matches('|').split('|').map(str::trim);
-        Some((cells.next()?, cells.next()?, cells.next()?))
-    })
-}
-
-/// What `docs` opens for the first link in a table's cell.
-fn target(link: &str) -> Option<String> {
-    let (_, target) = link.split_once("](")?;
-    let (target, _) = target.split_once(')')?;
-    Some(target.replace(".md", ""))
-}
-
-/// The sections that the book gives for the words other engines use.
-fn elsewhere(words: &[String]) -> Vec<Ranked> {
-    table_rows(|title| title == ELSEWHERE)
-        .filter_map(|(theirs, ours, link)| {
-            // The longest of the names said: a collision event is more than a collision.
-            let (length, said) = theirs
-                .split(',')
-                .map(|name| (spelled(name), name.trim()))
-                .filter(|(name, _)| name.iter().all(|word| words.contains(word)))
-                .map(|(name, said)| (name.len(), said))
-                .max_by_key(|(length, _)| *length)
-                .filter(|(length, _)| *length > 0)?;
-            Some((length, 1000, target(link)?, format!("{said} is {ours}")))
+/// The rows asked for by a name of theirs. What is not built comes before all else, and so does a
+/// name of several words: any text can share one word with the question.
+fn asked_by_name(words: &Search) -> Vec<Ranked> {
+    let rows = reach::named(words).into_iter();
+    rows.filter(|row| row.want.kind != Kind::Task)
+        .map(|row| {
+            let (said, want) = (row.said, row.want);
+            let first = if want.built() && row.len() < 2 {
+                0
+            } else {
+                100
+            };
+            let about = if want.built() {
+                format!("{said} is {}", want.told)
+            } else {
+                format!("Not built: {said}. Instead: {}", want.told)
+            };
+            (first + row.len(), 1000, want.read.clone(), about)
         })
         .collect()
 }
@@ -255,16 +294,5 @@ mod tests {
             let first: Vec<_> = hits.iter().take(3).map(|hit| hit.name.as_str()).collect();
             assert!(first.contains(&section), "{words}: {hits:#?}");
         }
-        // Every row leads to a section that is there.
-        let mut rows = 0;
-        for (task, _, link) in table_rows(|_| true).filter(|row| row.2.contains(".md")) {
-            let target = target(link).expect(task);
-            let (name, slug) = target.split_once('#').unwrap_or((&target, ""));
-            let parts = sections(chapter(name).expect(name), 3);
-            let is_there = slug.is_empty() || parts.iter().any(|part| part.slug() == slug);
-            assert!(is_there, "{target}");
-            rows += 1;
-        }
-        assert!(rows > 80, "{rows}");
     }
 }

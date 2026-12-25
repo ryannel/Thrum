@@ -287,3 +287,90 @@ fn two_cars_that_touch_are_smooth_on_both_screens_and_each_crash_is_heard_once()
     assert_eq!(heard[0], heard[1]);
     Ok(())
 }
+
+#[derive(Component)]
+struct Hammer;
+
+/// The hammer reached the anvil.
+#[derive(Event)]
+struct Struck;
+
+/// How high a picture has the hammer, and how many blows and throws it has heard.
+#[derive(Default)]
+struct Seen(f32, usize, usize);
+
+/// Let go it falls by one in each tick, and lands in the fourth.
+#[expect(clippy::needless_pass_by_value, reason = "rule parameters")]
+fn swing(
+    hands: Inputs<'_, Hand>,
+    mut hammers: Query<'_, &mut Transform2d, With<Hammer>>,
+    mut threw: Emit<'_, Threw>,
+    mut struck: Emit<'_, Struck>,
+) {
+    for at in &mut hammers {
+        if let Some((by, _)) = hands.iter().find(|(_, hand)| hand.throw.pressed) {
+            at.position.y = num(4.0);
+            threw.send(Threw { by, at: Vec3::ZERO });
+        } else if at.position.y > 0 {
+            at.position.y -= 1;
+            if at.position.y == 0 {
+                struck.send(Struck);
+            }
+        }
+    }
+}
+
+#[expect(clippy::needless_pass_by_value, reason = "frame parameters")]
+fn watch(
+    hammers: Query<'_, &Pose2d, With<Hammer>>,
+    struck: Events<'_, Struck>,
+    threw: Events<'_, Threw>,
+    mut seen: Screen<'_, Seen>,
+    mut ui: Ui<'_>,
+) {
+    seen.0 = hammers.iter().next().map_or(-1.0, |at| at.position[1]);
+    seen.1 += struck.read().len();
+    seen.2 += threw.read().len();
+    ui.text(format!("{} {} {}", seen.0, seen.1, seen.2));
+}
+
+fn anvil(mut entities: Entities<'_>) {
+    entities.spawn((Transform2d::ORIGIN, Hammer));
+}
+
+fn forge() -> Game {
+    Game::new("Forge")
+        .multiplayer(Multiplayer::players(1..=2))
+        .scene(|scene: &mut Scene| {
+            scene.on_enter(anvil);
+            scene.rules(swing);
+            scene.each_frame(watch);
+        })
+}
+
+/// The guest's own press is told of at once, and the blow that comes of it in the picture that lands it.
+#[test]
+fn a_blow_that_is_guessed_is_heard_where_the_picture_has_it() -> Result {
+    for delay in [0.05, 0.043, 0.037] {
+        let mut table = TestMatch::new(|| fixture_game(forge()))?;
+        let peer = table.join(Link::delayed(seconds(delay)))?;
+        table.step_for(seconds(2))?;
+        table.peer(peer).press(Hand::THROW);
+        let mut seen = Vec::new();
+        for _ in 0..12 {
+            table.pulse()?;
+            let game = table.peer(peer);
+            game.screen().picture(true)?;
+            let line = game.screen().texts()[0].text.clone();
+            let said: Vec<f32> = line.split(' ').map(|word| word.parse().unwrap()).collect();
+            seen.push((said[0], said[1], said[2]));
+        }
+        let blow = seen.iter().position(|&(_, blows, _)| blows > 0.0).unwrap();
+        let throw = seen.iter().position(|&(.., throws)| throws > 0.0).unwrap();
+        assert!(throw < 2 && blow > throw, "{seen:?}");
+        assert!(seen[blow].0.abs() < 0.03, "{seen:?}");
+        assert!(seen[blow - 1].0 > 0.0, "{seen:?}");
+        assert_eq!((seen[11].1, seen[11].2), (1.0, 1.0), "{seen:?}");
+    }
+    Ok(())
+}

@@ -175,7 +175,7 @@ rules that ask about the crowd. `.unpredicted()` on a control line says that its
 when it could be.
 
 `thrum run` says in the terminal when a guest's machine plays less than the whole world ahead, with the cost and the
-reason, and the [`network` tool](agent.md#the-tools) has the same under `ahead`:
+reason, and the [`network` tool](agent.md#the-tools-used-less-often) has the same under `ahead`:
 
 ```text
 Only this player's character is played ahead of the host: a tick of the whole world costs 1.90 ms here, and a wrong

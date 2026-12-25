@@ -234,11 +234,18 @@ fn a_noise_is_heard_as_far_as_it_carries() -> Result {
         hears(0, num(1.0)),
     ];
     game.step()?;
+    let heard = |game: &TestGame| far.map(|who| senses(game, who).heard().map(|noise| noise.place));
+    let (some, own) = (Some(Vec3::ZERO), far[4]);
+    game.run(move |mut noises: ResMut<'_, Noises3d>| noises.make_by(own, Vec3::ZERO, 10))?;
+    game.step()?;
+    assert_eq!(heard(&game), [some, None, some, None, None], "his own step");
     game.run(|mut noises: ResMut<'_, Noises3d>| noises.make(Vec3::ZERO, 10))?;
     game.step()?;
-    let heard = far.map(|who| senses(&game, who).heard().map(|noise| noise.place));
-    let some = Some(Vec3::ZERO);
-    assert_eq!(heard, [some, None, some, None, None]);
+    assert_eq!(
+        heard(&game),
+        [some, None, some, None, some],
+        "a pebble at his feet"
+    );
     game.step_ticks(61)?;
     assert_eq!(senses(&game, far[0]).heard(), None);
     Ok(())

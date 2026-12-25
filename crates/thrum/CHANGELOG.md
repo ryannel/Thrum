@@ -18,6 +18,13 @@
 - In a test, `Link::shaken` and `Link::losing` make a line as rough as one at home, and `TestMatchSetup::tick_cost` lets the
   peers choose as a machine would on which a tick takes that long. A peer in a `TestMatch` plays ahead, so read what the host
   has confirmed on `table.host()`.
+- `thrum describe capabilities <any words>` says whether a game can do something: yes with what to use and a line of code, or
+  no with what there is instead, from [How do I](../../docs/sdk/howto.md) and [What is not built](../../docs/sdk/not-built.md).
+  The document's `schema_version` is 2: the capabilities have `answer`, `use`, `not_built` and `instead`, and no levels of
+  proof.
+- `thrum mcp` lists 24 tools in place of 32. `takes`, `minds`, `frame_costs`, `profile`, `watch_entity`, `events`,
+  `unsubscribe`, `network` and `scenes` are called through [`more`](../../docs/sdk/agent.md#the-tools-used-less-often), and
+  still answer to their own names. `profile` and `watch_entity` answer with the `id` that stops them again.
 - A layer says how slippery and how bouncy what is put on it is: `TRACK.friction(0.02)` is ice and `TRACK.bounce(0.8)` rubber,
   wherever a level, a tileset or the ground takes a layer. A car has less grip on slippery ground. See
   [ice, rubber and a moving deck](../../docs/sdk/bodies.md#ice-rubber-and-a-moving-deck).
@@ -57,7 +64,7 @@
 - `start` in `thrum mcp` takes `beside`: the same game with other settings, as it was at a commit, or a recorded turn by
   the rules it was made with. Both step together, `picture` joins them, and `watch` finds the first tick at which they
   differ. *Play beside* on the tools page's Review tab does it with an open turn. See
-  [the agent chapter](../../docs/sdk/agent.md#play-two-versions-side-by-side).
+  [the agent chapter](../../docs/sdk/compare.md#play-two-versions-side-by-side).
 - A take keeps the files of the game it was made from, and a recording the layout of its actions. So a turn plays under
   rules that were edited since, and a saved rule that adds or removes an action keeps the running world.
 - `thrum mcp` has a `screen` tool that reads the texts and controls on the screen and plays with a pointer, keys and a

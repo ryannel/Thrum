@@ -132,6 +132,10 @@ impl fmt::Display for LinkError {
     }
 }
 impl std::error::Error for LinkError {}
+/// The code a host closes with when a connection breaks the link's rules before it opens.
+pub const RULE_BROKEN: u32 = 0x5452;
+/// The code of an end that went without giving a reason, as a process that stops does.
+pub const WENT_AWAY: u32 = 0;
 /// Terminal reason. Closed links never deliver another message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CloseReason {
@@ -615,4 +619,56 @@ pub struct HostCounters {
     pub startup_failed: u64,
     /// Connections and handshakes currently counted against the link cap.
     pub active: u64,
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        sync::atomic::AtomicUsize,
+        task::{Context, Poll, Wake},
+    };
+
+    use super::*;
+
+    #[derive(Default)]
+    struct Woken(AtomicUsize);
+
+    impl Wake for Woken {
+        fn wake(self: Arc<Self>) {
+            self.0.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    /// The reader of a link holds back a reliable message that finds the queue full. Nothing but the game's own
+    /// reading makes room, so that has to wake it.
+    #[test]
+    fn a_reader_that_waits_for_room_is_woken_as_the_game_reads() {
+        let link = Link::new(Profile::default());
+        let room = link.state.lock().unwrap().profile.reliable_bytes;
+        {
+            let mut state = link.state.lock().unwrap();
+            state.opened();
+            for lane in [Lane::Reliable, Lane::Datagram] {
+                assert!(
+                    state.receive(lane, vec![7; if lane == Lane::Reliable { room } else { 9 }])
+                );
+            }
+        }
+        let woken = Arc::new(Woken::default());
+        let waker = Arc::clone(&woken).into();
+        let mut context = Context::from_waker(&waker);
+        let mut fits = std::pin::pin!(link.when(Change::Room, |state| {
+            (state.inbound_bytes[0] < state.profile.reliable_bytes).then_some(())
+        }));
+        let times = || woken.0.load(Ordering::Relaxed);
+        assert_eq!(fits.as_mut().poll(&mut context), Poll::Pending);
+        assert_eq!(
+            link.receive(Lane::Datagram).map(|bytes| bytes.len()),
+            Some(9)
+        );
+        assert_eq!(times(), 0, "a datagram makes no room for it");
+        assert!(link.receive(Lane::Reliable).is_some());
+        assert_eq!(times(), 1);
+        assert_eq!(fits.as_mut().poll(&mut context), Poll::Ready(()));
+    }
 }

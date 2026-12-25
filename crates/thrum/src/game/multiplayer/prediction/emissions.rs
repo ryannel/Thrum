@@ -5,7 +5,11 @@ use std::{
 };
 
 use super::told::Told;
-use crate::{Player, runtime::EventBuffers};
+use crate::{
+    Player,
+    frame::events::{Answer, moment_of, moments},
+    runtime::EventBuffers,
+};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct Emission {
@@ -64,6 +68,8 @@ pub(super) struct Batch {
     pub(super) tick: u64,
     pub(super) events: EventBuffers,
     pub(super) ranges: Vec<Range>,
+    /// The events that answer a press, which the screen reads at once.
+    pub(super) answers: Vec<Answer>,
 }
 
 /// The most batches kept for a screen that draws nothing.
@@ -72,6 +78,8 @@ const UNDRAWN: usize = 64;
 #[derive(Default)]
 pub(crate) struct ScreenEmissions {
     shown: HashSet<Emission>,
+    /// What this machine ran ahead, until its picture reaches it.
+    ahead: VecDeque<(u64, EventBuffers)>,
     queue: VecDeque<(u64, EventBuffers)>,
     serial: u64,
     /// The screen of a guest, which hears of some events before the match has borne them out.
@@ -86,25 +94,26 @@ pub(crate) struct ScreenEmissions {
 impl ScreenEmissions {
     pub(super) fn predict(&mut self, batches: &VecDeque<Arc<Batch>>, confirmed: u64) {
         for batch in batches.iter().filter(|batch| batch.tick > confirmed) {
-            let next = batch.events.select(|kind, index| {
-                batch
-                    .ranges
-                    .iter()
-                    .find(|entry| entry.kind == kind && (entry.start..entry.end).contains(&index))
-                    .is_some_and(|entry| self.shown.insert(entry.key(batch.tick, index)))
-            });
-            self.deliver(next);
+            for moment in moments(batch.tick) {
+                let next = batch.events.select(|kind, index| {
+                    moment_of(batch.tick, &batch.answers, kind, index) == moment
+                        && batch
+                            .ranges
+                            .iter()
+                            .find(|entry| {
+                                entry.kind == kind && (entry.start..entry.end).contains(&index)
+                            })
+                            .is_some_and(|entry| self.shown.insert(entry.key(batch.tick, index)))
+                });
+                self.deliver(moment, next);
+            }
         }
     }
 
-    /// Let the frame functions hear of these at their next picture.
-    pub(crate) fn deliver(&mut self, news: EventBuffers) {
+    /// Let the frame functions hear of these in the first picture that reaches this moment.
+    pub(crate) fn deliver(&mut self, moment: u64, news: EventBuffers) {
         if news.lengths().any(|(_, count)| count != 0) {
-            self.serial += 1;
-            self.queue.push_back((self.serial, news));
-            if self.queue.len() > UNDRAWN {
-                self.queue.pop_front();
-            }
+            self.ahead.push_back((moment, news));
         }
     }
 
@@ -120,6 +129,23 @@ impl ScreenEmissions {
         }
     }
 
+    /// The picture shows what this machine ran ahead this far. What happened by then is there to read.
+    pub(crate) fn reach(&mut self, moment: u64) {
+        let mut index = 0;
+        while let Some((at, _)) = self.ahead.get(index) {
+            if *at > moment {
+                index += 1;
+                continue;
+            }
+            let (_, events) = self.ahead.remove(index).expect("an event in the list");
+            self.serial += 1;
+            self.queue.push_back((self.serial, events));
+            if self.queue.len() > UNDRAWN {
+                self.queue.pop_front();
+            }
+        }
+    }
+
     pub(crate) fn append_certain<E: crate::Event>(&self, after: &mut u64, output: &mut Vec<E>) {
         for (_, events) in self.certain.iter().filter(|(serial, _)| *serial > *after) {
             output.extend_from_slice(events.read::<E>());
@@ -127,23 +153,19 @@ impl ScreenEmissions {
         *after = self.certain_serial;
     }
 
-    pub(crate) fn confirmed(
-        &mut self,
-        tick: u64,
-        events: &EventBuffers,
-        ranges: &[Range],
-        skip: impl Fn(TypeId) -> usize,
-    ) -> EventBuffers {
-        let delivered = events.select(|kind, index| {
-            index >= skip(kind)
-                && !ranges.iter().any(|entry| {
-                    entry.kind == kind
-                        && (entry.start..entry.end).contains(&index)
-                        && self.shown.contains(&entry.key(tick, index))
-                })
-        });
+    /// Whether this machine has not run an event of a tick ahead, so that the match is first to tell
+    /// of it.
+    pub(crate) fn is_news(&self, tick: u64, ranges: &[Range], kind: TypeId, index: usize) -> bool {
+        !ranges.iter().any(|entry| {
+            entry.kind == kind
+                && (entry.start..entry.end).contains(&index)
+                && self.shown.contains(&entry.key(tick, index))
+        })
+    }
+
+    /// The match has told of this tick, so nothing before it is run ahead again.
+    pub(crate) fn confirm(&mut self, tick: u64) {
         self.shown.retain(|entry| entry.tick > tick);
-        delivered
     }
 
     pub(crate) fn append<E: crate::Event>(&self, after: &mut u64, output: &mut Vec<E>) {
@@ -155,6 +177,7 @@ impl ScreenEmissions {
 
     pub(crate) fn reset(&mut self) {
         self.shown.clear();
+        self.ahead.clear();
         self.queue.clear();
         self.told.forget();
         self.certain.clear();

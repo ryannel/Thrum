@@ -322,7 +322,7 @@ impl MatchWorld {
 impl TestGame {
     fn reset_match_screen(&mut self, baseline_tick: u64) {
         if let Some(events) = &mut self.frames_events {
-            *events = crate::frame::EventRing::default();
+            *events = crate::frame::events::EventRing::default();
             let baseline = events.counts_through(None);
             for callback in self.frames.iter_mut().flatten() {
                 callback.rewind(baseline_tick, &baseline, true);

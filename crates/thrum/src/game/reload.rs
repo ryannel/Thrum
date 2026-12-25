@@ -341,6 +341,10 @@ pub(crate) struct ReloadHandoff {
     /// What the resources had worked out, which the new code need not do again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     made: Vec<Vec<u8>>,
+    /// The controls that a tool holds, whose hand the new page or app takes over.
+    #[cfg(feature = "dev")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    held: Vec<super::dev::holds::Held>,
     /// The screen's clock, so that what moves by it goes on from where it was.
     #[serde(default)]
     seconds: f64,
@@ -356,6 +360,7 @@ impl ReloadHandoff {
             level: None,
             level_refused: None,
             made: Vec::new(),
+            held: Vec::new(),
             seconds: 0.0,
         }
     }
@@ -526,6 +531,8 @@ impl TestGame {
             level: None,
             level_refused: None,
             made: self.authority.state.resources.hand_over(&self.level3d()),
+            #[cfg(feature = "dev")]
+            held: self.held_by_the_tool(),
             seconds: self.screen.seconds_f64,
         })
     }
@@ -761,6 +768,8 @@ impl Game {
         crate::walkers3d::take_over(std::mem::take(&mut handoff.made));
         #[cfg(feature = "dev")]
         let (level, refused) = (handoff.level.take(), handoff.level_refused.take());
+        #[cfg(feature = "dev")]
+        let held = std::mem::take(&mut handoff.held);
         let mut game = self.start_with_entry(
             first,
             0,
@@ -777,6 +786,10 @@ impl Game {
             .expect("reload entry records outcome");
         if outcome.kept_world {
             game.screen.set_clock(seconds);
+            #[cfg(feature = "dev")]
+            {
+                game.held_before = held;
+            }
         }
         #[cfg(feature = "dev")]
         if outcome.kept_world {

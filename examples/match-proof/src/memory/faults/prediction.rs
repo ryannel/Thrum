@@ -506,8 +506,12 @@ fn recover_stall(game: &mut Match, hero: usize, stall_at: u64, release_at: u64) 
             assert_eq!(
                 client.state(),
                 &ClientState::Playing,
-                "prediction resumed during a skip"
+                "predicted during a skip"
             );
+            // Until the held stream arrives, the picture stays where the last input left the character.
+            if skipped.is_empty() && view.tick == authored_during_stall {
+                continue;
+            }
             assert!(
                 client.world().tick() >= authored_during_stall,
                 "prediction resumed before the stalled stream caught up at host tick {host_tick}"
@@ -629,6 +633,8 @@ fn long(profile: &str, ticks: u64, count: u32, seed: u64, costs: bool) -> Value 
     game.advance_to(stall_at);
     game.players[hero].carrier.stall(true);
     let release_at = stall_at + 100;
+    game.advance_to(stall_at + 50);
+    let authored = game.players[hero].client.last_frame().0;
     game.advance_to(release_at);
     {
         let player = &game.players[hero];
@@ -636,12 +642,13 @@ fn long(profile: &str, ticks: u64, count: u32, seed: u64, costs: bool) -> Value 
             .client
             .controller(game.now)
             .expect("controller endpoint available");
-        assert!(!view.predicted);
-        assert_eq!(view.tick, player.client.world().tick());
-        assert!(
-            player.client.last_frame().0 - view.tick
-                > Settings::default().prediction_ticks() as u64
-        );
+        // The client writes input only a few steps past the last word from the host, well inside what it
+        // may predict. So the character runs on for that long and then waits there, still predicted.
+        assert!(view.predicted);
+        assert_eq!(player.client.last_frame().0, authored);
+        assert_eq!(view.tick, authored);
+        let ahead = authored - player.client.world().tick();
+        assert!((1..=Settings::default().prediction_ticks() as u64).contains(&ahead));
     }
     let stall = recover_stall(&mut game, hero, stall_at, release_at);
     let repair_at = ticks / 2;

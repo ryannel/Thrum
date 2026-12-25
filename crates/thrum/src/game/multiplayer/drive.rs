@@ -169,6 +169,13 @@ pub(super) fn advance_replica(
         world.show_ahead(position);
     } else {
         world.stop_playing_ahead();
+        world.game.screen.predicted_events.reach(
+            view.as_ref()
+                .filter(|view| !view.current.failed)
+                .map_or(u64::MAX, |view| {
+                    crate::frame::events::reached(view.tick, 1.0 - view.interpolation)
+                }),
+        );
         world
             .game
             .screen

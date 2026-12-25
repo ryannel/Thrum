@@ -231,6 +231,11 @@ impl ContentFields<'_> {
         self.field(name, raw)
     }
 
+    /// Whether the record names this field.
+    pub(crate) fn has(&self, name: &str) -> bool {
+        self.values.named.iter().any(|&(key, _)| key == name)
+    }
+
     pub(crate) fn optional<T: ContentField>(&self, name: &str) -> Result<Option<T>> {
         self.values
             .named

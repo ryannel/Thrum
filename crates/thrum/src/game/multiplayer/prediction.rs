@@ -81,6 +81,7 @@ impl EventHistory {
         span: u64,
         events: crate::runtime::EventBuffers,
         ranges: Vec<EmissionRange>,
+        answers: Vec<crate::frame::events::Answer>,
     ) {
         self.0
             .retain(|batch| batch.tick.saturating_add(span) > tick);
@@ -89,6 +90,7 @@ impl EventHistory {
                 tick,
                 events,
                 ranges,
+                answers,
             }));
         }
     }
