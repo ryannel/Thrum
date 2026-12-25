@@ -38,8 +38,8 @@ pub(crate) struct PreparedSprites {
     pub(crate) contribution_passes: ContributionPasses,
     pub(crate) contribution_owners: crate::timing::ContributionOwners,
     pub(crate) effects: EffectGraph,
-    sprites: SpritePass,
-    world: SpriteWorld,
+    pub(super) sprites: SpritePass,
+    pub(super) world: SpriteWorld,
     ordering: std::time::Duration,
     tone: DisplayReferredStage,
     pub(crate) interface_inputs: Option<SpriteInputs>,
@@ -60,12 +60,14 @@ pub(crate) struct SpriteTarget {
     interface_view: Option<wgpu::TextureView>,
     has_interface: bool,
     float_sdr: Option<OutputGraphs>,
-    sprites: SpriteBindings,
+    pub(super) sprites: SpriteBindings,
     tone_input: wgpu::BindGroup,
     output: OutputGraphs,
     surface: Option<ResourceId>,
-    camera_centre: [f64; 2],
-    clip_scale: [f32; 2],
+    pub(super) camera_centre: [f64; 2],
+    pub(super) clip_scale: [f32; 2],
+    /// Where the last picture was between two ticks.
+    pub(super) alpha: f32,
 }
 
 struct OutputGraphs {
@@ -257,6 +259,7 @@ impl PreparedSprites {
         upload.stats.order_cpu += std::mem::take(&mut self.ordering) + cooked_ordering;
         target.camera_centre = picture.frame.view.centre;
         target.clip_scale = upload.clip_scale;
+        target.alpha = alpha;
         Ok(upload)
     }
 
@@ -582,6 +585,7 @@ impl SpriteTarget {
             surface: surface.map(|(surface, _)| surface),
             camera_centre: [0.0; 2],
             clip_scale: [1.0; 2],
+            alpha: 1.0,
         };
         if float && source == CaptureSource::Sdr {
             target.enable_sdr(device);

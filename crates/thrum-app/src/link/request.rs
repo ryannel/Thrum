@@ -42,9 +42,9 @@ pub(super) enum Request {
     Pixel {
         x: u32,
         y: u32,
-        /// Draw the scene without one part at a time as well.
-        #[serde(default = "yes")]
-        parts: bool,
+        /// Explain its light as well, and with true draw the scene without one part at a time.
+        #[serde(default)]
+        parts: Option<bool>,
         #[serde(default)]
         published: Option<u64>,
     },
@@ -148,7 +148,7 @@ mod tests {
             Ok(Request::Pixel {
                 x: 3,
                 y: 4,
-                parts: false,
+                parts: Some(false),
                 published: Some(7),
             })
         );

@@ -53,7 +53,8 @@ Run an unjudged tier again when the Mac is quieter.
 - **A game's rules:** `thrum check` in the game's folder.
 - **The SDK:** `python3 scripts/sdk_mcp.py <offscreen|mac-metal|chrome-webgpu>`, the same for a 3D scene with
   [sdk_scene3d.py](scripts/sdk_scene3d.py) and [sdk_models.py](scripts/sdk_models.py) (whose props are
-  `scripts/model_props.py`), `python3 scripts/sdk_match_build_identity.py`,
+  `scripts/model_props.py`), `python3 scripts/sdk_pick.py <offscreen|chrome-webgpu|person>`, which asks what the pixels of
+  two games are, `python3 scripts/sdk_match_build_identity.py`,
   [sdk_recording.py](scripts/sdk_recording.py), and `python3 scripts/sdk_release_name.py` after renaming the package.
 - **Shadows against a finite Sun:** `python3 scripts/atmosphere_finite_disk.py`.
 

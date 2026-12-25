@@ -42,6 +42,10 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   name or a question, and a wrong request is refused with the field at fault and what it may be.
 - **A model is seen before it is used.** `thrum view fox.glb` draws it as a game will, at four hours of the day, from every
   side and in every clip, and says in words what is wrong with it ([look at a model](../sdk/view.md)).
+- **Point at a thing in a picture and know what it is.** `pixel` names the entity, its prefab, file and mesh and the line of
+  Rust that made it, in 2D and 3D, on the Mac and in Chrome, in about a tenth of a second. A person points in the running
+  game and an agent reads what they chose ([ask what a pixel is](../sdk/agent.md#ask-what-a-pixel-is)). An engine scene names
+  the part that drew it, and which system holds its graphics memory.
 - **An agent plays as a player does.** The `screen` tool reads the texts and buttons on the screen and presses them, and keys and
   a pad, with no window, no sound and none of the player's own saves.
 - **A game can be played a thousand times in seconds.** `thrum playtest` compares two values of a setting over seeds with no
@@ -67,7 +71,6 @@ designer, and as a player's machine. Their findings set this order.
 | Keep | What is tuned by hand is listed, undone, or written into the source. A changed number shows in a tenth of a second with no compile | Five things tuned on the page, two undone and three kept, with the diff |
 | Say | A rule can write a line to the log. A panic, a refusal and a loop that never ends name the rule, the file and the line, and the session goes on | An agent finds three planted faults from the answers alone |
 | See | What is solid is drawn over the picture, in 2D and 3D. A late picture is remembered with its cause | A collider half a metre too wide found from one picture, and planted hitches named afterwards |
-| Point | Click a thing in the picture and get its entity, its asset and the line that made it | A person points and an agent answers about the same thing |
 | True | What the tool says of itself is held to the public crate, and what is missing is said plainly | Sixty questions, sixty right answers |
 
 ### 2. What an ambitious 3D game misses

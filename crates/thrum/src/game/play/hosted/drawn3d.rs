@@ -35,6 +35,9 @@ use crate::{
 };
 
 mod gpu;
+mod pick;
+#[cfg(feature = "dev")]
+pub(in crate::game::play) use pick::DRAWN;
 #[cfg(test)]
 mod tests;
 
@@ -191,9 +194,51 @@ struct Picture {
     batches: Vec<Batch>,
     marks: Vec<Mark>,
     mark_batches: Vec<Batch>,
+    /// What each quad is a piece of. A decal is known by its place alone.
+    sources: Vec<Source>,
     /// The sheets that the records were written for.
     sheets: Option<Arc<SpriteSheetPublication>>,
 }
+
+/// What a quad is a piece of, by its place in the picture's drawings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::game::play) enum Source {
+    /// A burst or stream of particles.
+    Thrown(u32),
+    /// A tracer, trail or line.
+    Ribbon(u32),
+    Decal(u32),
+}
+
+impl Source {
+    fn of(kind: fn(u32) -> Self, index: usize) -> Self {
+        kind(u32::try_from(index).unwrap_or(u32::MAX))
+    }
+
+    /// The number that a pick knows it by.
+    const fn key(self) -> u64 {
+        match self {
+            Self::Thrown(index) => index as u64,
+            Self::Ribbon(index) => 1 << 32 | index as u64,
+            Self::Decal(index) => 2 << 32 | index as u64,
+        }
+    }
+
+    /// What has this number.
+    pub(in crate::game::play) const fn from_key(key: u64) -> Self {
+        #[expect(clippy::cast_possible_truncation, reason = "the low half is the place")]
+        let index = key as u32;
+        match key >> 32 {
+            0 => Self::Thrown(index),
+            1 => Self::Ribbon(index),
+            _ => Self::Decal(index),
+        }
+    }
+}
+
+/// One quad on its way to its place in the picture: how far ahead of the eye it is, the sheet it
+/// reads and what it is a piece of.
+type Ordered = (f32, Option<usize>, Source, Quad);
 
 /// What the writer and the drawer of one window share.
 struct Shared {
@@ -241,7 +286,7 @@ struct Kept {
     offered: Option<Arc<SpriteSheetPublication>>,
     /// How tall the frames and clips are, for the picture's settling.
     shapes: Arc<Shapes>,
-    order: Vec<(f32, Option<usize>, Quad)>,
+    order: Vec<Ordered>,
     /// Sprites with no frame, each told once.
     told: Vec<u128>,
 }
@@ -332,6 +377,7 @@ impl Write for Writer {
         let mut picture = self.shared.picture();
         let picture = &mut *picture;
         picture.quads.clear();
+        picture.sources.clear();
         picture.batches.clear();
         picture.marks.clear();
         picture.mark_batches.clear();
@@ -350,9 +396,10 @@ impl Write for Writer {
         // What is far is drawn first, and what is near over it.
         order.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
         let spare = order.len().saturating_sub(self.capacity);
-        for (_, sheet, quad) in order.drain(..).skip(spare) {
+        for (_, sheet, source, quad) in order.drain(..).skip(spare) {
             join(&mut picture.batches, sheet, picture.quads.len());
             picture.quads.push(quad);
+            picture.sources.push(source);
         }
         kept.order = order;
         kept.marks(&drawn.shown_decals, catalog, picture);
@@ -381,7 +428,7 @@ impl Kept {
         lamps: &[LightLook3d],
         view: View,
         catalog: &Assets,
-        into: &mut Vec<(f32, Option<usize>, Quad)>,
+        into: &mut Vec<Ordered>,
     ) {
         // Every lamp is asked once for a burst as a whole, and only the strongest two for each of
         // its particles.
@@ -398,6 +445,7 @@ impl Kept {
             into.push((
                 ahead(view, settled.drawn.at.into()),
                 art.map(|art| art.sheet),
+                Source::of(Source::Thrown, group),
                 quad,
             ));
         }
@@ -549,15 +597,16 @@ fn particle(settled: &Settled, art: Option<Art>, light: Vec3, view: View) -> Qua
 }
 
 /// The straight pieces of a picture's tracers, trails and lines.
-fn lines(drawn: &Drawings, view: View, into: &mut Vec<(f32, Option<usize>, Quad)>) {
+fn lines(drawn: &Drawings, view: View, into: &mut Vec<Ordered>) {
     let eye = Vec3::from_array(view.eye);
-    for ribbon in &drawn.ribbons {
+    for (index, ribbon) in drawn.ribbons.iter().enumerate() {
         let joints = ribbon.joints(&drawn.joints);
         for (pair, ends) in joints.windows(2).zip(edges(joints, eye)) {
             let (a, b) = (Vec3::from_array(pair[0].at), Vec3::from_array(pair[1].at));
             into.push((
                 ahead(view, a).midpoint(ahead(view, b)),
                 None,
+                Source::of(Source::Ribbon, index),
                 Quad {
                     a: pair[0].at,
                     wide_a: ribbon.width * ends[0].wider,
