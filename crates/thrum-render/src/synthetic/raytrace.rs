@@ -21,6 +21,7 @@ pub(super) mod ambient;
 pub(crate) mod batch;
 pub(super) mod compute;
 pub(super) mod hit_radiance;
+mod motion;
 pub(super) mod normals;
 pub(super) mod soft;
 mod view;
@@ -29,6 +30,7 @@ pub use compute::RayShape;
 pub(super) use compute::SceneTree;
 pub use hit_radiance::HitRadianceProducts;
 pub(super) use hit_radiance::{HitRadianceState, TracedReflectionView};
+pub(crate) use motion::RayMotion;
 pub use normals::RayNormals;
 pub(super) use view::TracedView;
 const SHADOW_AND_AMBIENT: u8 = 0b11;
@@ -420,6 +422,7 @@ impl SceneStructure {
             #[cfg(all(feature = "creation-counters", target_os = "macos"))]
             mesh_rows.push(mesh.row());
             let mesh_structure = &meshes[mesh.row() as usize];
+            let placed = transform(row, alpha);
             if let Some(table) = hit_table.as_mut() {
                 let color = scene.entity_reflection_color(mesh, row.material());
                 let emission = scene.live_materials.emission(row.material());
@@ -427,10 +430,10 @@ impl SceneStructure {
                     device,
                     queue,
                     (color, emission),
+                    recorded.motion(slot, row.ids[3], &placed),
                     mesh_structure.normals.as_ref(),
                 );
             }
-            let placed = transform(row, alpha);
             let reach =
                 super::caster_box(scene.caster_boxes.as_deref(), slot as usize).axis_reach();
             let since_record = recorded.step(slot, row.ids[3], &placed, reach);
@@ -460,6 +463,7 @@ impl SceneStructure {
                     device,
                     queue,
                     (hit.color, ([0.0; 3], false)),
+                    hit.motion,
                     hit.normals.as_ref(),
                 );
             }
@@ -517,6 +521,16 @@ impl RecordedTransforms {
         }
         self.key = key;
         self.slots.resize(slots, None);
+    }
+
+    /// How the slot's thing has moved since its last record.
+    fn motion(&self, slot: u32, generation: u32, placed: &[f32; 12]) -> RayMotion {
+        match self.slots.get(slot as usize) {
+            Some(Some((recorded, then))) if *recorded == generation => {
+                RayMotion::between(then, placed)
+            }
+            _ => RayMotion::default(),
+        }
     }
 
     /// The most any point of the slot's box moved since its last record, which

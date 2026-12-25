@@ -273,9 +273,11 @@ rules:
    penumbra is wider than eight texels is searched for in a coarser map. The darker answer wins; they are never summed.
    In the last cascade the penumbra may span 64 texels (`synthetic/forward/wide_mapped_sun.wgsl`).
 4. **The filter is at least 2.5 texels wide**, and every depth offset scales with the texel. What rises near a place is
-   excused as a bend of its own surface, by more the lower the Sun stands over it. It is not where all four texels round
-   the place rise: that is a solid of its own, such as the roof over a wall that the Sun grazes, and daylight stood along
-   the joints of closed rooms while it was excused (`under_a_roof` in `synthetic.wgsl`).
+   excused as a bend of its own surface, by more the lower the Sun stands over it. It is not where the place itself has
+   something well above it, in all four texels round it. That is a solid of its own, such as the roof over a wall that the
+   Sun grazes, and excused it let daylight stand along the joints of closed rooms (`under_a_roof` in `synthetic.wgsl`).
+   How far a caster rises is measured from the place and not from its plane: a wall's plane climbs by metres in a texel
+   there, past any roof, and the daylight came in teeth, one to a texel.
 5. **A caster must be 1.5 texels thick to enter a map**, by its [cast width](../GLOSSARY.md#cast-width) and not its
    bounds. Bounds made a cactus's shadow blink, because its arms are wide and its trunk thin.
 6. **The maps of radius 16 m and less are drawn four times**, shifted by parts of a texel. A turning Sun slides the grid
@@ -336,7 +338,6 @@ a few hundredths of a path tracer's open sky by a standing figure, a box and a w
 
 What else it keeps to:
 
-
 - **It is one frame late.** The forward pass reads the last result at the surface's previous position, checked by depth.
   A depth prepass would draw every mesh twice.
 - **Convert between extents.** The history record holds the extent it was written at. When the render scale steps,
@@ -366,6 +367,9 @@ What else it keeps to:
 - Night has one scattering order, no city glow and no Moon. Far terrain shadows can show the height map's 32 m steps.
 - Sky light is the same across the land, so a deep valley is lit as if it saw the whole sky. Estimating the visible sky
   from the caster height map was tried, and moved shaded valley ground by only 1 to 4 display codes.
-- The view volume knows nothing of rooms, so mist indoors is lit by the outdoor sky. Lamps do not light the air.
+- Walls and roofs of less than 15 cm can let daylight through where they meet, in rooms of more than 10 m. In a hall of
+  20 m by 16 with 5 cm walls it was 5 to 12 pixels of a picture of 128² (December 2026).
+- The air knows nothing of rooms, so mist indoors is lit by the outdoor sky. In a room that is all but dark, someone who
+  looks towards a low Sun sees its haze as a soft glow on the wall in front of it. Lamps do not light the air.
 - A mirror or second camera gets the clear 32³ volume, without fog. Water adds the fog's reflected sunlight to its own
   mirror through `SceneSurface::reflected_medium_sun`.

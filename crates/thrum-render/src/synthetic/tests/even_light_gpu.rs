@@ -1,6 +1,7 @@
 //! What a player sees of the light that bounces and of daylight at the edges of a room, put in
-//! numbers: a flat ceiling takes light without patches, a lawn darkens evenly at dusk, no daylight
-//! comes through the joints of a closed room, and the ground is dark where a round foot meets it.
+//! numbers: a flat ceiling takes light without patches, also while a door opens, a fast car leaves no
+//! trail of its colour, a lawn darkens evenly at dusk, no daylight comes through the joints of a
+//! closed room, and the ground is dark where a round foot meets it.
 use super::probe_volume_gpu::{
     Draw, EXTENT, base_scene, both_ways, closed_white_room, cube, linear_lum, portable_device, rgb,
     sky_light,
@@ -94,6 +95,141 @@ fn light_from_a_door_falls_across_a_ceiling_without_patches_gpu() {
     }
 }
 
+/// The door of that room slides open in half a second, on a lawn in the Sun. Its light grows through
+/// the room as one soft fall: the ceiling has no patches of its own while the light comes, and never
+/// loses what it had.
+#[test]
+fn light_grows_without_patches_as_a_door_opens_gpu() {
+    for (provider, gpu) in both_ways("a door that opens") {
+        let mut scene = room_with_a_door();
+        scene.materials.push(MaterialRecord {
+            base_rgba: [0.25, 0.4, 0.08, 1.0],
+            ..Default::default()
+        });
+        scene.instances[0] = cube(0, 0, Vec3::new(0.0, -0.5, 0.0), Vec3::new(3.5, 0.5, 3.0));
+        let lawn = [Vec3::new(0.0, -0.51, 0.0), Vec3::new(40.0, 0.5, 40.0)];
+        let door = [Vec3::new(0.2, 1.05, -3.085), Vec3::new(0.55, 1.05, 0.075)];
+        scene.instances.push(cube(8, 1, lawn[0], lawn[1]));
+        scene.instances.push(cube(9, 0, door[0], door[1]));
+        let mut room = Draw::new(&gpu, scene, sky_light(sun_at(35.0, 170.0), 1.8)).lit_by(provider);
+        room.settle(60);
+        let (mut uneven, mut lights) = (Vec::new(), Vec::new());
+        for step in 1..=60_u16 {
+            let open = f32::from(step.min(30)) / 30.0;
+            room.go(9, door[0] + Vec3::X * 1.155 * open);
+            let bytes = room.frame(step % 3 == 0);
+            if step % 3 == 0 {
+                uneven.push(patches(&room, &bytes));
+                let ceiling = Vec3::new(0.0, 2.7, -1.5);
+                lights.push(linear_lum(rgb(&room.scene.view, &bytes, ceiling)));
+            }
+        }
+        println!("{provider:?}: unevenness every 3 pictures {uneven:.2?}, light {lights:.2?}");
+        assert!(lights[0] < 0.01, "the shut room is dark: {lights:.3?}");
+        assert!(lights[14] > 0.1, "the open door lights it: {lights:.3?}");
+        let mut most = 0.0_f32;
+        for light in &lights {
+            assert!(
+                *light > 0.9 * most - 0.002,
+                "the light goes back: {lights:.3?}"
+            );
+            most = most.max(*light);
+        }
+        let worst = uneven.iter().copied().fold(0.0, f32::max);
+        assert!(worst < 0.27, "patches as the door opens: {uneven:.2?}");
+        let shown = lights
+            .iter()
+            .zip(&uneven)
+            .filter(|(light, _)| **light > 0.02);
+        let shown = shown.map(|(_, uneven)| *uneven).fold(0.0, f32::max);
+        assert!(shown < 0.12, "patches that one can see: {uneven:.2?}");
+        let open = uneven[12..].iter().copied().fold(0.0, f32::max);
+        assert!(open < 0.1, "patches once it is open: {uneven:.2?}");
+    }
+}
+
+/// A red car goes by at 28 metres a second, 100 km/h, with the camera beside it. The road behind it
+/// has the colour of a clean road, and close to it no more red than one that stands still gives.
+#[test]
+fn a_fast_car_leaves_no_trail_of_its_colour_gpu() {
+    const STEP: f32 = 28.0 / 60.0;
+    const BEHIND: [f32; 5] = [3.0, 5.0, 7.0, 9.0, 11.0];
+    const READINGS: u16 = 16;
+    let coloured = |[r, g, b]: [f32; 3]| MaterialRecord {
+        base_rgba: [r, g, b, 1.0],
+        ..Default::default()
+    };
+    for (provider, gpu) in both_ways("a road behind a car") {
+        let mut scene = base_scene([0.0, 4.0, 11.0], [0.0; 3], true);
+        scene.materials = vec![
+            coloured([0.18, 0.18, 0.18]),
+            coloured([0.8, 0.03, 0.02]),
+            coloured([0.3, 0.35, 0.1]),
+        ];
+        scene.instances = vec![
+            cube(0, 0, Vec3::new(0.0, -0.5, 0.0), Vec3::new(400.0, 0.5, 4.0)),
+            cube(1, 1, Vec3::new(-60.0, 0.8, 0.0), Vec3::new(2.1, 0.6, 0.9)),
+            cube(
+                2,
+                2,
+                Vec3::new(0.0, -0.52, 0.0),
+                Vec3::new(400.0, 0.5, 400.0),
+            ),
+        ];
+        let mut road = Draw::new(&gpu, scene, sky_light(sun_at(40.0, 30.0), 3.0)).lit_by(provider);
+        let mut at = -60.0;
+        let mut drive = |road: &mut Draw<'_>, by: f32, capture: bool| {
+            at += by;
+            road.go(1, Vec3::new(at, 0.8, 0.0));
+            let eye = [at - 6.0, 4.0, 11.0];
+            let target = [at - 6.0, 0.0, 0.0];
+            road.scene.view =
+                SyntheticView::perspective(eye, target, [0.0, 1.0, 0.0], 1.4, 1.0, 0.05, 300.0)
+                    .unwrap()
+                    .with_exposure(1.0 / 40_000.0)
+                    .unwrap();
+            let bytes = road.frame(capture);
+            if !capture {
+                return [0.0; 5];
+            }
+            // How much more red to blue there is than at the edge of the road.
+            let warmth = |behind: f32, z: f32| {
+                let place = Vec3::new(at - behind, 0.0, z);
+                let [r, _, b] = rgb(&road.scene.view, &bytes, place).map(f32::from);
+                (r / b).powf(2.2)
+            };
+            let clean = warmth(9.0, 3.7);
+            BEHIND.map(|behind| {
+                let across = [-1.0, 0.0, 1.0].map(|z| warmth(behind, z));
+                across.into_iter().fold(0.0, f32::max) / clean - 1.0
+            })
+        };
+        let mut trail = [0.0_f32; 5];
+        for picture in 0..60 + 7 * READINGS {
+            let read = picture >= 60 && picture % 7 == 0;
+            let warmth = drive(&mut road, STEP, read);
+            for (sum, warmth) in trail.iter_mut().zip(warmth) {
+                *sum += warmth / f32::from(READINGS);
+            }
+        }
+        for _ in 0..60 {
+            drive(&mut road, 0.0, false);
+        }
+        let stands = drive(&mut road, 0.0, true);
+        println!(
+            "{provider:?}: warmth {BEHIND:?} m behind a fast car {trail:.3?}, and one that stands {stands:.3?}"
+        );
+        assert!(
+            trail[0] < stands[0] + 0.01,
+            "red behind the car, {trail:.3?}, and {stands:.3?} once it stands"
+        );
+        assert!(
+            trail[1..].iter().all(|warmth| warmth.abs() < 0.015),
+            "a trail behind the car: {trail:.3?}"
+        );
+    }
+}
+
 /// A lawn round a box while the Sun goes from 1 degree below the horizon to 5 in six seconds, in
 /// which most of the light goes. Halfway and at the end the evening stops, and the lawn is already
 /// as it then stays: no part of it glows for a while, or is dark before the rest.
@@ -171,57 +307,90 @@ fn brightest(bytes: &[u8]) -> ([usize; 2], f32) {
     ([at % EXTENT as usize, at / EXTENT as usize], light)
 }
 
-/// Rooms of 15 cm walls that are shut, under a Sun that grazes each wall and corner in turn. Every
-/// ray to it ends in the roof or a wall, some of them a few centimetres from where they start. All
-/// the probes round the corner of the last room stand outside. The first picture of a room is as
-/// dark as the rest.
+/// A shut room with 15 cm walls on the ground, turned by so many degrees and moved along X, with half
+/// its size outside and a camera in one corner that looks at the other.
+fn shut_room([a, h, c]: [f32; 3], turned: f32, moved: f32) -> SyntheticScene {
+    const HALF_WALL: f32 = 0.075;
+    let turn = Mat3::from_rotation_y(turned.to_radians());
+    let place = |[x, y, z]: [f32; 3]| turn * Vec3::new(x, y, z) + Vec3::X * moved;
+    let mut scene = closed_white_room();
+    scene.instances = [
+        ([0.0, -0.5, 0.0], [60.0, 0.5, 60.0]),
+        ([0.0, 2.0 * h + HALF_WALL, 0.0], [a, HALF_WALL, c]),
+        ([0.0, h, -c + HALF_WALL], [a, h, HALF_WALL]),
+        ([0.0, h, c - HALF_WALL], [a, h, HALF_WALL]),
+        ([-a + HALF_WALL, h, 0.0], [HALF_WALL, h, c]),
+        ([a - HALF_WALL, h, 0.0], [HALF_WALL, h, c]),
+    ]
+    .into_iter()
+    .zip(0..)
+    .map(|((middle, half), slot)| {
+        let mut row = cube(slot, 0, place(middle), Vec3::from(half));
+        for axis in 0..3 {
+            for along in [&mut row.current[axis][..3], &mut row.normal[axis][..3]] {
+                along.copy_from_slice(&(turn * Vec3::from_slice(along)).to_array());
+            }
+        }
+        row.previous = row.current;
+        row
+    })
+    .collect();
+    let eye = place([0.75 * a, 1.2 * h, 0.75 * c]).to_array();
+    let target = place([-0.5 * a, h, -0.5 * c]).to_array();
+    scene.view = SyntheticView::perspective(eye, target, [0.0, 1.0, 0.0], 1.4, 1.0, 0.05, 80.0)
+        .unwrap()
+        .with_exposure(1.0 / 4_000.0)
+        .unwrap();
+    scene
+}
+
+/// Rooms that are shut, under a Sun that grazes each wall and corner in turn or shines nearly straight
+/// at one. Every ray to it ends in the roof or a wall, some of them a few centimetres from where they
+/// start, and the steps of a shadow map run along each joint at another angle. All the probes round
+/// the corner of the third room stand outside, and the walls of the largest are met by probes four
+/// metres apart. The first picture of a room is as dark as the rest.
 #[test]
 fn no_daylight_comes_through_the_joints_of_a_closed_room_gpu() {
+    const ROOM: [f32; 3] = [3.0, 1.35, 3.0];
     let Some(gpu) = portable_device("the joints of a closed room") else {
         return;
     };
-    for (turned, moved) in [(0.0_f32, 0.0), (37.0, 0.0), (45.0, -0.8)] {
-        let turn = Mat3::from_rotation_y(turned.to_radians());
-        let place = |[x, y, z]: [f32; 3]| (turn * Vec3::new(x, y, z) + Vec3::X * moved).to_array();
-        let mut scene = closed_white_room();
-        for row in &mut scene.instances {
-            for axis in 0..3 {
-                let [current, normal] = [row.current[axis], row.normal[axis]]
-                    .map(|[x, y, z, _]| turn * Vec3::new(x, y, z));
-                row.current[axis][..3].copy_from_slice(&current.to_array());
-                row.normal[axis][..3].copy_from_slice(&normal.to_array());
-            }
-            let [x, y, z, _] = row.current[3];
-            row.current[3][..3].copy_from_slice(&place([x, y, z]));
-            row.previous = row.current;
-        }
-        let [eye, target] = [[2.3, 1.6, 2.2], [-1.4, 1.35, -1.6]].map(place);
-        scene.view = SyntheticView::perspective(eye, target, [0.0, 1.0, 0.0], 1.4, 1.0, 0.05, 80.0)
-            .unwrap()
-            .with_exposure(1.0 / 4_000.0)
-            .unwrap();
+    for (half, turned, moved) in [
+        (ROOM, 0.0, 0.0),
+        (ROOM, 22.0, 0.0),
+        (ROOM, 45.0, -0.8),
+        ([5.0, 1.35, 4.0], 22.0, 0.0),
+        ([5.0, 1.35, 4.0], 45.0, 0.0),
+        ([10.0, 2.5, 8.0], 22.0, 0.0),
+    ] {
+        let scene = shut_room(half, turned, moved);
+        let size = 2.0 * half[0];
         let mut room = Draw::new(&gpu, scene, sky_light(sun_at(35.0, 20.0), 1.6));
         let (at, first) = brightest(&room.frame(true));
-        println!("turned {turned}, first picture: brightest {first:.4} at {at:?}");
+        println!("{size} m turned {turned}, first picture: brightest {first:.4} at {at:?}");
         assert!(
             first < 0.02,
-            "daylight at {at:?} in the first picture of a closed room turned by {turned}: {first:.3}"
+            "daylight at {at:?} in the first picture of a shut room of {size} m turned by {turned}: {first:.3}"
         );
         for [bearing, height] in [
             [20.0, 35.0],
             [20.0, 60.0],
             [20.0, 12.0],
             [60.0, 20.0],
+            [100.0, 65.0],
             [110.0, 60.0],
+            [200.0, 50.0],
             [250.0, 70.0],
             [290.0, 45.0],
         ] {
             room.lighting = sky_light(sun_at(height, bearing), 1.6);
             let (place, light) = brightest(&room.settle(2));
-            println!("turned {turned}, Sun {bearing} {height}: brightest {light:.4} at {place:?}");
+            println!(
+                "{size} m turned {turned}, Sun {bearing} {height}: brightest {light:.4} at {place:?}"
+            );
             assert!(
                 light < 0.02,
-                "daylight at {place:?} in a closed room turned by {turned}, the Sun at {bearing} and {height} up: {light:.3}"
+                "daylight at {place:?} in a shut room of {size} m turned by {turned}, the Sun at {bearing} and {height} up: {light:.3}"
             );
         }
     }
