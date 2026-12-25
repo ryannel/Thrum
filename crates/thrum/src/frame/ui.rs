@@ -58,7 +58,7 @@ pub use words::Words;
     any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
 ))]
 pub(crate) use {
-    field::Written,
+    field::{END, START, Written},
     map::{Chart, Shows},
     picture::Cell,
     words::Part,
@@ -658,7 +658,7 @@ impl Interface {
     }
 
     pub(crate) fn key(&mut self, key: crate::Key) {
-        use crate::Key::{Down, Enter, Left, Right, Space, Tab, Up};
+        use crate::Key::{Down, Enter, Escape, Left, Right, Space, Tab, Up};
         if self.waits_for_binding() || self.writes_with(Some(key)) {
             return;
         }
@@ -669,6 +669,9 @@ impl Interface {
                 if let Some(id) = self.focus {
                     self.step(id, if key == Left { -1 } else { 1 });
                 }
+            Escape => {
+                self.close_letters();
+            }
             }
             Up | Down | Tab if self.modal() => {
                 let ids: Vec<_> = self

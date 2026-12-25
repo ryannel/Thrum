@@ -938,6 +938,9 @@ impl Display {
                 game.screen.input.release_all();
             }
             Some(Routed::Game(event)) => {
+            Some(Routed::Cancelled(_)) => {
+                game.screen.interface.get_mut().close_letters();
+            }
                 if let Some(position) = pointer_position {
                     #[expect(
                         clippy::cast_possible_truncation,

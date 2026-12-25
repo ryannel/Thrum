@@ -343,8 +343,10 @@ fn who(mut ui: Ui<'_>, mut name: Screen<'_, String>, mut outbox: Outbox<'_>) {
 - With a keyboard the player types as soon as the field has the focus. The arrows, Home, End, backspace and
   pasting work, and none of it reaches the hero.
 - On a phone the system's own keyboard comes up when the field is touched, and the menu moves up so that the field stays
-  in sight above it.
-- With a pad, `Pad::SOUTH` opens a sheet of letters.
+  in sight above it. Held sideways, a phone has less than half of its picture left then, and a logo over the field
+  scrolls away until the player is done.
+- With a pad, `Pad::SOUTH` opens a sheet of letters. `Pad::EAST` puts it away with what was written, and so does a letter
+  typed on a keyboard, which goes into the field.
 - `.entered()` says that the player is done: Enter, or Done on a phone or on the sheet. A `FieldView` also has
   `.changed()`, `.enabled(false)` and `.key(..)`. `.most(letters)` is 32 unless it says so, and `.hint(words)` stands
   there faintly while nothing is written.

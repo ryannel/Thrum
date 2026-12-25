@@ -11,7 +11,7 @@ use thrum_ui::{Ask, Box2, Contact, Event, Spoken, SpokenPart, SpokenRole, TextSo
 
 use super::{Display, Duration, Identity, TestGame};
 use crate::{
-    frame::ui::{Control, Element, Group, Interface, Thing, Works, key_id},
+    frame::ui::{Control, END, Element, Group, Interface, START, Thing, Works, key_id},
     game::screen_events::ScreenEvent as Raw,
 };
 
@@ -244,9 +244,20 @@ impl Display {
 /// Take what is for the field the player writes in, and what a reader asks. What is left goes on
 /// to the rest of the interface and to play.
 pub(super) fn write(event: Event<KeyCode>, game: &mut TestGame) -> Option<Event<KeyCode>> {
+    if let Event::Press {
+        contact: Contact::Key(code),
+        ..
+    }
+    | Event::Repeat(Contact::Key(code)) = &event
+        && for_the_line(*code, game)
+    {
+        return None;
+    }
     match event {
         Event::Ask(ask) => asked(ask, game),
-        Event::Text(text, TextSource::Typed | TextSource::Paste) => typed(&text, game),
+        Event::Text(text, TextSource::Typed | TextSource::Paste) => {
+            typed(&text, game);
+        }
         Event::Press {
             contact: Contact::Key(code),
             ..
@@ -270,15 +281,30 @@ pub(super) fn write(event: Event<KeyCode>, game: &mut TestGame) -> Option<Event<
     None
 }
 
-/// Letters for the field the player writes in. Nobody else has them.
-pub(super) fn typed(text: &str, game: &mut TestGame) {
-    if game.screen.interface.get_mut().typed(text) {
+/// Take a key that is only for writing, and is none of a game's own. False if nobody writes.
+fn for_the_line(code: KeyCode, game: &mut TestGame) -> bool {
+    match code {
+        KeyCode::Home => typed(START.encode_utf8(&mut [0; 4]), game),
+        KeyCode::End => typed(END.encode_utf8(&mut [0; 4]), game),
+        KeyCode::Escape if game.screen.interface.get_mut().close_letters().is_some() => {
+            game.observe_input(|| Raw::Key(format!("{:?}", crate::Key::Escape), true));
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Letters for the field the player writes in. Nobody else has them. False if there is no field.
+pub(super) fn typed(text: &str, game: &mut TestGame) -> bool {
+    let taken = game.screen.interface.get_mut().typed(text);
+    if taken {
         // A phone's keyboard is still the finger's.
         if game.screen.input.device == crate::Device::Pad {
             game.screen.input.device = crate::Device::Keys;
         }
         game.observe_input(|| Raw::Typed(text.to_owned()));
     }
+    taken
 }
 
 /// Take what a reader or the system's keyboard asks.
