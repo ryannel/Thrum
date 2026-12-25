@@ -385,8 +385,7 @@ impl TileBuilder {
         }
         let cells = self.raw.len();
         done(BuildStep::Rasterise);
-        self.field
-            .build(&grid, origin, &mut self.raw, &self.removals);
+        self.field.build(&grid, origin, &self.raw, &self.removals);
         let open_spans = self.field.spans.len();
         done(BuildStep::Walkable);
         self.field.erode(grid.radius);

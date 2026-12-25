@@ -37,7 +37,7 @@ const MENDS: u64 = 120_000;
 const ENTERS: u64 = 4_000_000;
 /// The most of it that one tick spends where a level file brings the place, which may be a whole
 /// town: the pictures go on while its ground is laid, the nearest of it first.
-const ARRIVES: u64 = 125_000;
+const ARRIVES: u64 = 60_000;
 /// The least a tile is priced at: its cells.
 const LEAST: u64 = 6_084;
 /// Ways a tick settles in all its trees.
