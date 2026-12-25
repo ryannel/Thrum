@@ -279,3 +279,56 @@ fn a_guard_who_falls_goes_on_with_his_order_once_he_is_up() -> Result {
     assert!(stood(&game, who)?.position.z < num(-7.8));
     Ok(())
 }
+
+/// Somebody keeps his `Body3d` while his limbs take its place in the world, so a joint made to him then
+/// lets go as one that he had when he fell, whichever end he is on.
+#[test]
+fn a_joint_to_somebody_who_is_down_lets_go() -> Result {
+    #[derive(Resource, Default)]
+    struct LetGo(List<Entity, 8>);
+    fn count(broken: Events<'_, Broke3d>, mut let_go: ResMut<'_, LetGo>) {
+        for broke in broken.read() {
+            let _full = let_go.0.push(broke.entity);
+        }
+    }
+    let let_go = |game: &TestGame| -> Result<Vec<Entity>> {
+        Ok(game.resource::<LetGo>()?.0.iter().copied().collect())
+    };
+    let mut game = Game::new("Tied")
+        .resource(Touched::default())
+        .resource(LetGo::default())
+        .scene(|scene: &mut Scene| {
+            yard(scene);
+            scene.rules(count);
+        })
+        .test()?;
+    let who = game.spawn((
+        Transform3d::at(0, 0, 0),
+        Collider3d::capsule(0.3, 1.7).standing().on(PEOPLE),
+        Ragdoll::new(LIMBS),
+        Body3d::dynamic().upright(),
+    ))?;
+    let crate_ = |x| {
+        (
+            Transform3d::at(x, 0.2, 0),
+            Collider3d::cuboid(0.4, 0.4, 0.4),
+            Body3d::dynamic(),
+            Tether3d::new(Vec3::ZERO, 4).to(who),
+        )
+    };
+    let had = game.spawn(crate_(2))?;
+    game.step_ticks(5)?;
+    tell(&mut game, who, |doll| doll.fall(Vec3::ZERO))?;
+    game.step_ticks(5)?;
+    assert_eq!(let_go(&game)?, [had]);
+    let late = game.spawn(crate_(3))?;
+    let his = game.spawn((
+        Transform3d::at(0, 0, 0),
+        Tether3d::new(Vec3::ZERO, 4).of(who).to(had),
+    ))?;
+    game.step_ticks(5)?;
+    assert!(game.get::<Ragdoll>(who)?.is_down());
+    assert_eq!(let_go(&game)?, [had, late, his]);
+    assert!(game.get::<Tether3d>(late)?.broken());
+    Ok(())
+}
