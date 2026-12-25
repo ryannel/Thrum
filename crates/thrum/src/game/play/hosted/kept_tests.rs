@@ -239,3 +239,34 @@ fn somebody_who_plays_on_alone_is_the_same_player_after_a_saved_change() {
     game.pad(pad).stick(Pad::LEFT_STICK, 1.0, 0.0);
     assert_eq!(moved(&mut game), [(Player::FIRST, num(1.0))]);
 }
+
+#[test]
+#[cfg(all(feature = "sound", feature = "dev", target_os = "macos"))]
+fn the_ticks_go_on_after_a_saved_change_however_long_the_game_ran() {
+    let game = Game::new("Long").scene(|_: &mut Scene| {}).test();
+    let hosted =
+        super::Hosted::new(game.expect("a game"), Assets::default(), None).expect("a host");
+    let mut unseen = hosted.unseen([640, 360]).expect("a run");
+    let play = |unseen: &mut super::unseen::Unseen, pictures: std::ops::Range<u32>| {
+        let before = unseen.tick();
+        for picture in pictures {
+            let now = std::time::Duration::from_micros(16_667) * picture;
+            unseen.picture(now).expect("a picture");
+        }
+        unseen.tick() - before
+    };
+    assert_eq!(play(&mut unseen, 0..200), 199);
+    unseen
+        .world
+        .renew_clock()
+        .expect("the next program's clock");
+    assert_eq!(play(&mut unseen, 200..300), 99);
+    // The pause is taken by one more tick.
+    unseen.world.game.borrow_mut().pause();
+    assert_eq!(play(&mut unseen, 300..302), 1);
+    unseen
+        .world
+        .renew_clock()
+        .expect("the next program's clock");
+    assert_eq!(play(&mut unseen, 302..400), 0);
+}

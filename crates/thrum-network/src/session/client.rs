@@ -16,6 +16,9 @@ use crate::{
 use thrum_core::sim::InputFrame;
 use thrum_transport::{CloseReason, DATAGRAM_LIMIT, Event, Lane, Link};
 
+mod ahead;
+use ahead::Ahead;
+
 /// State a game can present for its connection.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ClientState {
@@ -81,6 +84,7 @@ struct Stored<A> {
 pub struct Client<W: World, Codec, P: PredictedController<W> = NoPrediction> {
     replica: Replica<W, Codec>,
     prediction: Option<Box<Prediction<W, P>>>,
+    ahead: Ahead<W::Action>,
     link: Link,
     state: ClientState,
     settings: Option<Settings>,
@@ -109,7 +113,8 @@ pub struct Client<W: World, Codec, P: PredictedController<W> = NoPrediction> {
     scratch: Box<[u8]>,
     recent: VecDeque<InputFrame<W::Action>>,
     repeat_limit: u8,
-    commands: VecDeque<(u64, Vec<u8>)>,
+    /// Orders on their way to the host: each one's sequence, the tick the player gave it by, and its bytes.
+    commands: VecDeque<(u64, u64, Vec<u8>)>,
     frame_sequence: u64,
     command_sequence: u64,
     last_target: u64,
@@ -121,6 +126,8 @@ struct Replica<W: World, Codec> {
     world: W,
     codec: Codec,
     axes: [[f32; 3]; SLOTS],
+    /// What each player goes on doing, as far as the sets have said.
+    hands: [Option<W::Action>; SLOTS],
     sets: Vec<Option<Stored<W::Action>>>,
     // Retain at most the set buffer's high-water mark of boxes across packets.
     spare: Vec<Box<wire::Set<W::Action>>>,
@@ -179,10 +186,12 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
     ) -> Self {
         Self {
             prediction: rules.map(|rules| Box::new(Prediction::new(rules))),
+            ahead: Ahead::default(),
             replica: Replica {
                 world,
                 codec,
                 axes: [[0.0; 3]; SLOTS],
+                hands: [const { None }; SLOTS],
                 sets: Vec::new(),
                 spare: Vec::new(),
                 packet_sets: Vec::new(),
@@ -295,7 +304,8 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         self
     }
 
-    /// The committed replica world.
+    /// The replica world. One [played ahead](Self::played_ahead) stands at the tick on the screen, past the
+    /// last confirmed one, which is [`stepped`](Self::stepped).
     pub fn world(&self) -> &W {
         &self.replica.world
     }
@@ -307,7 +317,8 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
     }
 
     /// Recover the compiled world to attach it to a fresh connection.
-    pub fn into_world(self) -> W {
+    pub fn into_world(mut self) -> W {
+        self.settle();
         self.replica.world
     }
 
@@ -343,6 +354,9 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
     /// Sample at the consumed display time after a frame is submitted so the
     /// next advance accounts for time that frame spent at the committed edge.
     pub fn playout(&self, now: u64) -> Option<Playout> {
+        if self.ahead.on() {
+            return self.sample_ahead(now);
+        }
         Some(
             self.clock
                 .as_ref()?
@@ -352,8 +366,10 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
 
     /// Sample the local character's adjacent endpoints with the confirmed
     /// playout fraction. After a drop these are the confirmed endpoints.
+    ///
+    /// A world played ahead shows it itself, and this is `None`.
     pub fn controller(&self, now: u64) -> Option<ControllerView<P::State>> {
-        let prediction = self.prediction.as_ref()?;
+        let prediction = self.prediction.as_ref().filter(|_| !self.ahead.on())?;
         let interpolation = self
             .clock
             .as_ref()
@@ -366,6 +382,9 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
 
     /// Take the stall that just ended.
     pub fn take_stall(&mut self) -> Option<Stall> {
+        if self.ahead.on() {
+            return self.take_stall_ahead();
+        }
         self.clock.as_mut()?.completed_stall.take()
     }
 
@@ -416,6 +435,9 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
 
     /// Queue a reliable ordered action, including while an image is in transit.
     ///
+    /// The player gave it by a world that can stand ahead of the host's. The host commits it no earlier than the
+    /// player gave it, so that an answer never comes before its question.
+    ///
     /// # Errors
     /// The action is unencodable, the command/result capacity is full or the match ended.
     pub fn command(&mut self, value: &W::Action) -> Result<u64, SessionError> {
@@ -431,7 +453,12 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         let mut bytes = Vec::new();
         wire::action(&mut bytes, value, &self.replica.codec).ok_or(SessionError::Input)?;
         self.command_sequence += 1;
-        self.commands.push_back((self.command_sequence, bytes));
+        let by = if self.ahead.on() {
+            self.world().tick()
+        } else {
+            0
+        };
+        self.commands.push_back((self.command_sequence, by, bytes));
         self.replica
             .waiting_commands
             .push_back(self.command_sequence);
@@ -574,7 +601,11 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         // deadline and the independent socket clock keep moving.
         self.author_and_report(now, send_time, settings, &mut sample)?;
         if self.baseline.is_none() && !self.awaiting_repair {
-            self.step(now, display_at, prior, settings, budget, &mut observe);
+            if self.plays_ahead(now, settings) {
+                self.step_ahead(now, display_at, settings, &mut observe);
+            } else {
+                self.step(now, display_at, prior, settings, budget, &mut observe);
+            }
         }
         if let Some(fault) = self.replica.fault.take() {
             self.request_repair(fault);
@@ -597,7 +628,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
             }
         }
         if let Some((reason, tick)) = self.ending
-            && self.world().tick() == tick
+            && self.stepped() == tick
         {
             self.terminate(ClientState::Ended(reason, tick), Disposition::NotCommitted);
             self.link.close(Close::Complete as u32);
@@ -631,7 +662,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
                 if authored {
                     self.send_report(send_time);
                 }
-                self.author(target, sample(target), settings)?;
+                self.author(now, target, sample(target), settings)?;
                 authored = true;
             }
         }
@@ -653,6 +684,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         self.awaiting_repair = true;
         self.pending_fault = Some(fault);
         self.clock = None;
+        self.stop_ahead();
         if let Some(prediction) = &mut self.prediction {
             prediction.suspend(false);
         }
@@ -682,6 +714,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
     }
 
     fn terminate(&mut self, state: ClientState, disposition: Disposition) {
+        self.stop_ahead();
         if !matches!(state, ClientState::Ended(..)) {
             self.clock = None;
         }
@@ -821,8 +854,8 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         let size = u32::from_le_bytes(data.fixed()?) as usize;
         let token = PlayerToken(data.fixed()?);
         let roster = Roster {
-            occupied: data.byte()?,
-            away: data.byte()?,
+            occupied: data.u16()?,
+            away: data.u16()?,
         };
         let commands = data.u64()?;
         let mut axes = [[0.0; 3]; SLOTS];
@@ -835,7 +868,6 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         if slot >= SLOTS
             || size > settings.image_limit as usize
             || token.0 == [0; 16]
-            || roster.occupied > 15
             || roster.away & !roster.occupied != 0
             || commands > self.command_sequence
             || (!first
@@ -843,13 +875,14 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
                     || self.slot != slot
                     || self.token != Some(token)
                     || self.seed != Some(seed)
-                    || header.server_tick < self.world().tick()
+                    || header.server_tick < self.stepped()
                     || self.ending.is_some()))
         {
             return None;
         }
         self.token = Some(token);
         self.generation = header.acknowledged_sequence;
+        self.stop_ahead();
         self.clock = None;
         self.awaiting_repair = false;
         self.pending_fault = None;
@@ -883,6 +916,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
             });
         }
         self.replica.axes = axes;
+        self.replica.hands = [const { None }; SLOTS];
         self.held = header.server_tick;
         self.newest = self.held;
         self.baseline_tick = self.held;
@@ -984,7 +1018,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         if tick == 0 || tick > u64::MAX - 100_000 {
             return None;
         }
-        let stepped = self.replica.world.tick().max(self.baseline_tick);
+        let stepped = self.stepped().max(self.baseline_tick);
         let cap = u64::from(settings.backlog);
         // Decode a packet before publishing any of its sets. Axes that hold
         // their previous value are filled only when the set becomes contiguous.
@@ -993,7 +1027,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         let mut obsolete = 0;
         while remaining != 0 {
             let size = usize::from(encoded.u16()?);
-            if !(5..=wire::MAX_SET).contains(&size) {
+            if !(wire::MIN_SET..=wire::MAX_SET).contains(&size) {
                 return None;
             }
             let bytes = encoded.take(size)?;
@@ -1105,6 +1139,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
 
     fn author(
         &mut self,
+        now: u64,
         target: u64,
         sample: Controls<W::Action>,
         settings: Settings,
@@ -1132,11 +1167,11 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
             &mut storage,
         )
         .map_err(|_| SessionError::Input)?;
-        if let Some(prediction) = &mut self.prediction
-            && let Some(predicted) =
-                prediction_frame(&authored, &self.replica.codec, &storage[..bytes])
-        {
-            prediction.author(predicted, self.clock.as_ref().is_some_and(Clock::stalled));
+        if let Some(own) = prediction_frame(&authored, &self.replica.codec, &storage[..bytes]) {
+            if let Some(prediction) = &mut self.prediction {
+                prediction.author(own.clone(), self.clock.as_ref().is_some_and(Clock::stalled));
+            }
+            self.ahead.wrote(own, now, settings.prediction_ticks());
         }
         if self.recent.len() == usize::from(settings.repeats.min(self.repeat_limit)) {
             self.recent.pop_front();
@@ -1152,8 +1187,8 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         if self.ending.is_some() {
             return;
         }
-        while let Some((sequence, bytes)) = self.commands.front() {
-            let header = self.connection.header(Kind::Command, 0, *sequence);
+        while let Some((sequence, by, bytes)) = self.commands.front() {
+            let header = self.connection.header(Kind::Command, *by, *sequence);
             if wire::send(
                 &self.link,
                 Lane::Reliable,
@@ -1173,7 +1208,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
     fn send_report(&mut self, send_time: u64) {
         self.packet.clear();
         let (held, stepped) = if self.installed_generation == self.generation {
-            (self.held, self.world().tick())
+            (self.held, self.stepped())
         } else {
             // The authority ignores old progress but can still admit timed input.
             (0, 0)
@@ -1258,13 +1293,7 @@ impl<W: World, Codec: ActionWire<W::Action>> Replica<W, Codec> {
                 break;
             };
             let result = stored.set.results[slot];
-            if stored.ready
-                || (result.frame != 0
-                    && self
-                        .waiting_frames
-                        .binary_search(&(tick, result.frame))
-                        .is_err())
-            {
+            if stored.ready {
                 return None;
             }
             let commands = usize::from(result.commands);
@@ -1290,8 +1319,26 @@ impl<W: World, Codec: ActionWire<W::Action>> Replica<W, Codec> {
                 frame.axes = self.axes[slot];
             }
         }
-        let result = stored.set.results[slot];
-        self.axes = std::array::from_fn(|slot| stored.set.frames[slot].axes);
+        // A set says that a frame of this slot was admitted, and the client knows which it wrote for the tick. It
+        // can be a frame of the connection before this one.
+        let result = &mut stored.set.results[slot];
+        if result.frame != 0 {
+            let own = self
+                .waiting_frames
+                .binary_search_by_key(&tick, |(target, _)| *target);
+            result.frame = own.map_or(wire::ADMITTED, |index| self.waiting_frames[index].1);
+        }
+        let result = *result;
+        let hands = self.axes.iter_mut().zip(&mut self.hands);
+        for ((axes, hand), frame) in hands.zip(&stored.set.frames) {
+            // A player whose frame did not come goes on. One who does nothing, or who is away, does not.
+            let goes_on = frame.actions.iter().find(|action| W::goes_on(action));
+            let moved = axes.map(f32::to_bits) != frame.axes.map(f32::to_bits);
+            if goes_on.is_some() || moved {
+                hand.clone_from(&goes_on.cloned());
+            }
+            *axes = frame.axes;
+        }
         stored.ready = true;
         self.resolve(tick, result);
     }

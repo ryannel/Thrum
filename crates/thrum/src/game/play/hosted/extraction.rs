@@ -322,7 +322,7 @@ impl Retained {
         showing: Showing<'_>,
     ) -> Vec<Entity> {
         let standing = showing.standing;
-        let mut places: Vec<Entity> = standing.predicted().into_iter().collect();
+        let mut places: Vec<Entity> = standing.predicted().collect();
         if standing.families() {
             let dressing = showing.looks.map(|looks| &looks.dressing);
             let dressed = dressing.into_iter().flat_map(|dressing| {

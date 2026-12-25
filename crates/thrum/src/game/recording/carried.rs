@@ -199,7 +199,10 @@ impl TestGame {
         let layout = self.authority.program.input.frame_layout();
         let carry = Carry::between(&layout, &layout)
             .ok_or_else(|| Error::invalid("recording", "its actions do not fit an input frame"))?;
-        let root = Some(Part::of(&self.authority.state.input));
+        let root = Some(Part::of(
+            &self.authority.state.input,
+            &self.authority.state.roster,
+        ));
         let tick = self.runtime.tick();
         self.carried = Some(Carried {
             entries,

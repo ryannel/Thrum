@@ -3,6 +3,7 @@ use std::{ops::RangeInclusive, sync::Arc};
 use super::{Description, Game, NewGame};
 use crate::{Error, Result, Seconds, seconds};
 
+pub(super) mod ahead;
 mod closing;
 #[cfg(any(feature = "play", test))]
 pub(super) mod courier;
@@ -79,7 +80,7 @@ impl Multiplayer {
         *self.players.end()
     }
 
-    /// Declare the range of players for a match, between one and four.
+    /// Declare the range of players for a match, between one and sixteen.
     ///
     /// ```
     /// let _two_players = thrum::Multiplayer::players(2..=2);
@@ -155,7 +156,10 @@ impl Multiplayer {
         {
             return Err(Error::invalid(
                 &game.name,
-                "match player range must be within 1..=4",
+                format!(
+                    "match player range must be within 1..={}",
+                    thrum_network::session::SLOTS
+                ),
             ));
         }
         self.settings(game.rate)?;
@@ -244,23 +248,7 @@ impl Game {
         let Some(options) = &self.description.multiplayer else {
             return Ok(());
         };
-        options.validate(&self.description)?;
-        for scene in &self.description.scenes {
-            let (_, scene) = scene
-                .as_ref()
-                .map_err(|why| Error::invalid(&self.description.name, why.to_string()))?;
-            for (_, rule) in &scene.main {
-                if rule.control && !rule.unpredicted {
-                    rule.invoke
-                        .signature
-                        .validate_prediction(rule.invoke.name)?;
-                    for condition in &rule.conditions {
-                        condition.signature.validate_prediction(condition.name)?;
-                    }
-                }
-            }
-        }
-        Ok(())
+        options.validate(&self.description)
     }
 
     pub(super) fn require_multiplayer(&self) -> Result {
@@ -499,12 +487,12 @@ impl super::TestGame {
                                 &self.authority.program,
                             );
                         }
-                    } else if let Some((offer, index)) = action.admitted_reply() {
+                    } else if let Some((offer, card)) = action.admitted_reply() {
                         if let Some(reply) =
                             self.authority
                                 .state
                                 .offers
-                                .reply_at(entry.player, offer, index)
+                                .reply_at(entry.player, offer, card)
                         {
                             input.replies.push(reply);
                         }
@@ -702,54 +690,35 @@ pub(super) mod tests {
     fn reads_events(_: Events<'_, Dust>) {}
 
     #[test]
-    fn multiplayer_admission_requires_explicit_opt_out_for_queries_and_event_reads() {
-        fn illegal() -> Game {
-            Game::new("Arena")
+    fn a_match_takes_any_control_line_and_runs_alone_what_needs_only_its_character() {
+        fn alone(control: impl Fn(&mut Scene) + Send + Sync + 'static) -> bool {
+            let game = Game::new("Arena")
                 .multiplayer(Multiplayer::players(1..=4))
-                .scene(|scene: &mut Scene| {
+                .resource(Speed(4))
+                .scene(move |scene: &mut Scene| {
                     scene.players().spawn(stands);
-                    scene.players().control(reads_crowd);
+                    control(scene);
                 })
+                .test()
+                .unwrap();
+            game.authority.program.controller_rules().enabled()
         }
-        fn opt_out() -> Game {
-            Game::new("Arena")
-                .multiplayer(Multiplayer::players(1..=4))
-                .scene(|scene: &mut Scene| {
-                    scene.players().spawn(stands);
-                    scene.players().control(reads_crowd).unpredicted();
-                })
-        }
-        let Err(error) = TestMatch::new(|| fixture_game(illegal())) else {
-            panic!("a match cannot predict through Query");
-        };
-        let error = error.to_string();
-        assert!(error.contains("Query"), "{error}");
-        assert!(error.contains(".unpredicted()"), "{error}");
-        println!("Match refused Query with an explicit opt-out: {error}");
-        illegal()
-            .test()
-            .expect("this declaration can still play alone");
-
-        TestMatch::new(|| fixture_game(opt_out())).expect("match starts with the explicit opt-out");
-
-        let reads_events = Game::new("Arena")
-            .multiplayer(Multiplayer::players(1..=4))
-            .scene(|scene: &mut Scene| {
-                scene.players().control(reads_events);
-            });
-        let error = reads_events.check_multiplayer().unwrap_err().to_string();
-        assert!(error.contains("Events"), "{error}");
-    }
-
-    #[test]
-    fn controller_can_read_confirmed_dependencies_and_emit() {
-        let game = Game::new("Arena")
-            .multiplayer(Multiplayer::players(1..=4))
-            .resource(Speed(4))
-            .scene(|scene: &mut Scene| {
-                scene.players().control(moves_using_confirmed_reads);
-            });
-        game.check_multiplayer().expect("depth-one control");
+        assert!(alone(|scene| {
+            scene.players().control(moves_using_confirmed_reads);
+        }));
+        // What the crowd or another rule has a say in needs the whole world.
+        assert!(!alone(|scene| {
+            scene.players().control(reads_crowd);
+        }));
+        assert!(!alone(|scene| {
+            scene.players().control(reads_events);
+        }));
+        assert!(!alone(|scene| {
+            scene
+                .players()
+                .control(moves_using_confirmed_reads)
+                .unpredicted();
+        }));
     }
 
     #[test]
@@ -767,12 +736,12 @@ pub(super) mod tests {
 
     #[test]
     fn invalid_match_seat_ranges_are_refused() {
-        for range in [0..=2, 1..=5, RangeInclusive::new(4, 2)] {
+        for range in [0..=2, 1..=17, RangeInclusive::new(4, 2)] {
             let game = Game::new("Arena")
                 .multiplayer(Multiplayer::players(range))
                 .scene(|_: &mut Scene| {});
             let error = game.check_multiplayer().unwrap_err().to_string();
-            assert!(error.contains("1..=4"), "{error}");
+            assert!(error.contains("1..=16"), "{error}");
         }
     }
 

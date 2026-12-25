@@ -78,14 +78,17 @@ pub(super) fn advance_replica(
                 }
             },
             |event| {
-                corrected |= matches!(event, PredictionEvent::Corrected(_));
+                corrected |= matches!(
+                    event,
+                    PredictionEvent::Corrected(_) | PredictionEvent::Replayed { .. }
+                );
                 observe(event);
             },
         )
         .map_err(link_error)?;
     #[cfg(feature = "dev")]
     {
-        let confirmed = replica.world().game.runtime.tick();
+        let confirmed = replica.stepped();
         let authored_tick = replica.last_frame().0;
         let lead = authored_tick.saturating_sub(confirmed);
         let net = &mut replica.world_mut().game.match_network;
@@ -95,6 +98,11 @@ pub(super) fn advance_replica(
         }
     }
     let view = replica.controller(now);
+    let ahead = replica.played_ahead();
+    #[cfg(feature = "dev")]
+    replica.world_mut().tell_what_is_ahead(ahead);
+    let ahead = ahead.is_some_and(|ahead| ahead.world);
+    let position = replica.playout(now).map(|playout| playout.position);
     let slot = replica.slot();
     let refusal = if let ClientState::Refused(reason) = replica.state() {
         Some(*reason)
@@ -157,18 +165,23 @@ pub(super) fn advance_replica(
             world.game.runtime.tick(),
         );
     }
-    world.game.screen.predicted_events.reach(
-        view.as_ref()
-            .filter(|view| !view.current.failed)
-            .map_or(u64::MAX, |view| {
-                crate::frame::events::reached(view.tick, 1.0 - view.interpolation)
-            }),
-    );
-    world
-        .game
-        .screen
-        .prediction
-        .update(view.as_ref(), corrected);
+    if ahead {
+        world.show_ahead(position);
+    } else {
+        world.stop_playing_ahead();
+        world.game.screen.predicted_events.reach(
+            view.as_ref()
+                .filter(|view| !view.current.failed)
+                .map_or(u64::MAX, |view| {
+                    crate::frame::events::reached(view.tick, 1.0 - view.interpolation)
+                }),
+        );
+        world
+            .game
+            .screen
+            .prediction
+            .update(view.as_ref(), corrected);
+    }
     if authored.is_some() {
         world.game.sampler.finish();
     }
@@ -231,8 +244,8 @@ fn screen_orders(game: &mut TestGame, max_orders: usize) -> Result<Vec<Sample>> 
         let replies = game.screen.replies.get_mut();
         if !replies.is_empty() {
             let reply = replies.remove(0);
-            if let Some(index) = game.authority.state.offers.reply_index(&reply) {
-                orders.push(Sample::offer_reply(reply.key().1, index));
+            if let Some(card) = game.authority.state.offers.reply_card(&reply) {
+                orders.push(Sample::offer_reply(reply.key().1, card));
             }
         }
     }

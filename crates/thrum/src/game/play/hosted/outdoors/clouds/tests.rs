@@ -71,3 +71,39 @@ fn heaps_show_at_a_low_cover_and_leave_the_sky_open_at_every_cover() {
     );
     assert!(shares[2] < 0.5, "{shares:?}");
 }
+
+#[test]
+fn a_shade_of_other_clouds_than_the_field_is_refused() {
+    let shade = || Shade::new(config()).unwrap();
+    let plumes = || shade().with_heaped_form(HeapedForm::Plumes);
+    assert!(plumes().agreeing_with(&field()).is_ok());
+    let refused = |shade: Shade| shade.agreeing_with(&field()).err().unwrap().to_string();
+    let form = refused(shade());
+    assert!(form.contains("different heaped form"), "{form}");
+    let mut other = config();
+    other.seed += 1;
+    let seed = refused(
+        Shade::new(other)
+            .unwrap()
+            .with_heaped_form(HeapedForm::Plumes),
+    );
+    assert!(seed.contains("different seed"), "{seed}");
+}
+
+#[test]
+fn a_device_that_cannot_keep_the_clouds_light_says_so() {
+    let mut light = LightRecord {
+        binding_limit: 32 << 20,
+        ..LightRecord::default()
+    };
+    assert_eq!(slow_light(&light), None);
+    light.without = Some(NoLightCache::Ground);
+    assert_eq!(
+        slow_light(&light),
+        None,
+        "a choice of the game, not of the device"
+    );
+    light.without = Some(NoLightCache::TooLarge { bytes: 40 << 20 });
+    let line = slow_light(&light).unwrap();
+    assert!(line.contains("40 MiB where it offers 32"), "{line}");
+}

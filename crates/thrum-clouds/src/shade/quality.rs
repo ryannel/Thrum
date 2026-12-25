@@ -16,7 +16,7 @@ pub(super) const LOCAL_LIGHT: &str = "cloud local light";
 pub(super) const LOCAL_LIGHT_AGE: &str = "cloud local light age";
 /// Work the local light cache's steady refresh takes a frame.
 pub(super) const LOCAL_LIGHT_FILL: &str = "cloud local light fill";
-/// Multi-scale billow detail and wispy edge breakup (0 legacy control, 1 default).
+/// Multi-scale relief in the light of billows (0 off, 1 on).
 pub(super) const BILLOW_DETAIL: &str = "cloud billow detail";
 /// Ticks each reader holds when the diagnostic selection alternates them.
 const ALTERNATE_TICKS: u64 = 120;
@@ -114,7 +114,7 @@ pub(super) fn base(coarse_levels: bool) -> Result<QualitySettings, Error> {
     let billow_detail = coarse_levels.then(|| {
         knob(
             BILLOW_DETAIL,
-            "Multi-scale billow relief and wispy edge breakup: 0 legacy control, 1 default",
+            "Multi-scale relief in the light of billows: 0 off, 1 on",
             1,
             0..=1,
             QualityInvalidation::None,
@@ -371,7 +371,7 @@ impl Shade {
         }
     }
 
-    /// Select WP52's multi-scale billow detail and wispy edge correction.
+    /// Select the multi-scale relief in the light of billows.
     pub(super) fn apply_billow_detail(&mut self) {
         let detail = self
             .quality

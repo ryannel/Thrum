@@ -78,6 +78,8 @@ pub enum CorrectionCause {
     Command,
     /// The confirmed rule produced a different state with the same timed input.
     Rule,
+    /// Another player did something else than they were last known to do, or came or went.
+    Others,
 }
 
 /// Reconciliation at a confirmed tick, and its effect at the drawn horizon.
@@ -111,6 +113,15 @@ pub enum PredictionEvent<S> {
     },
     /// The branch was restored and replayed.
     Corrected(Correction<S>),
+    /// A world played ahead was taken back and stepped again, because a guess was wrong.
+    Replayed {
+        /// The confirmed tick that said something else than its guess.
+        tick: u64,
+        /// The guesses taken back.
+        ticks: u64,
+        /// What the guess had wrong.
+        cause: CorrectionCause,
+    },
 }
 
 struct Entry<A, S> {

@@ -4,13 +4,13 @@
 //! its own tick, worked out from the world's record of how far the air has gone, so a rewind, a
 //! loaded save and a player who joins late all see the clouds that everybody else saw.
 
-use std::sync::Arc;
+use std::{cell::Cell, sync::Arc};
 
 use thrum_app::GameError;
 use thrum_cloud_model::{HeapedForm, Parameters, Profile, State, Type};
 use thrum_clouds::{
-    CoarseLevel, Shade, ShadeConfig, SkyProfile, SunLevel, SunProfile, WeatherProfile,
-    WeatherPublisher, WeatherVolumeProfile,
+    CoarseLevel, LightRecord, NoLightCache, Shade, ShadeConfig, SkyProfile, SunLevel, SunProfile,
+    WeatherInput, WeatherProfile, WeatherPublisher, WeatherVolumeProfile,
 };
 use thrum_render::{runtime::FrameError, synthetic::SyntheticScene};
 
@@ -131,7 +131,11 @@ fn config() -> ShadeConfig {
 }
 
 /// Where the host posts the weather that a picture shows.
-pub(super) struct Clouds(WeatherPublisher);
+pub(super) struct Clouds {
+    weather: WeatherPublisher,
+    /// The sky's own record, until a frame has filled it and it has been read.
+    unread: Cell<Option<WeatherInput>>,
+}
 
 /// Make the clouds of a game whose scenes have weather, and let its 3D scene be shaded by them.
 /// A scene of the same game that has none posts nothing, and its sky stays clear.
@@ -163,7 +167,11 @@ pub(super) fn prepare(
         .map_err(refuse)?;
     scene.sky_overlay = true;
     scene.sun_optical_depth = Some(shade.provider().map_err(FrameError::Render)?);
-    Ok(Some((Clouds(shade.input().publisher()), shade)))
+    let clouds = Clouds {
+        weather: shade.input().publisher(),
+        unread: Cell::new(Some(shade.input())),
+    };
+    Ok(Some((clouds, shade)))
 }
 
 impl Clouds {
@@ -187,9 +195,32 @@ impl Clouds {
             shown.age,
         )
         .map_err(|error| FrameError::Scene(format!("the weather cannot be drawn: {error:?}")))?;
-        drop(self.0.publish(Arc::new(state)));
+        drop(self.weather.publish(Arc::new(state)));
         Ok(())
     }
+
+    /// What the maker of the game should know of this device's sky, told once.
+    pub(super) fn take_notice(&self) -> Option<String> {
+        let input = self.unread.take()?;
+        let Some(light) = input.light_record() else {
+            self.unread.set(Some(input));
+            return None;
+        };
+        slow_light(&light)
+    }
+}
+
+/// What to say of a sky that cannot keep the light of its clouds.
+fn slow_light(light: &LightRecord) -> Option<String> {
+    let mib = |bytes: u64| bytes.div_ceil(1 << 20);
+    let NoLightCache::TooLarge { bytes } = light.without? else {
+        return None;
+    };
+    Some(format!(
+        "clouds: this device cannot keep the light inside the clouds, which takes a storage binding of {} MiB where it offers {}. The sky looks the same and is lit anew at every sample, which takes the graphics processor much longer.",
+        mib(bytes),
+        mib(light.binding_limit),
+    ))
 }
 
 #[cfg(test)]

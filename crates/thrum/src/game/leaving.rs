@@ -35,7 +35,10 @@ impl TestGame {
         }
         let through = at_the_end(tick);
         #[cfg(feature = "multiplayer")]
-        let ahead = self.screen.predicted_events.reach(through);
+        let ahead = {
+            let told = &mut self.screen.predicted_events;
+            told.reach(through) || told.has_certain()
+        };
         #[cfg(not(feature = "multiplayer"))]
         let ahead = false;
         let waits = |callback: &FrameCallback| {
@@ -57,6 +60,7 @@ impl TestGame {
         let alpha = state.way_through(1.0);
         let picture = Picture {
             world: state,
+            confirmed: None,
             names: self.authority.program.names(),
             events,
             reached: through,

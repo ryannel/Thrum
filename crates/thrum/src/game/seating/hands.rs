@@ -9,7 +9,7 @@ use crate::{
         pad::{PadId, PadIntent, PadReading, take_rumble},
         seats::Wish,
     },
-    player::{Roster, RosterChange, SEAT_COUNT},
+    player::{FIRST_SEATS, PLACES, Roster, RosterChange},
 };
 
 /// Works the interface with a pad's menu control.
@@ -60,10 +60,8 @@ impl TestGame {
 
     /// The seat one more person would take: a free one, or else a bot's.
     fn free_seat(&self) -> Option<usize> {
-        let limit = self.candidate.seat_limit.unwrap_or(SEAT_COUNT);
-        self.input_roster()
-            .person_seat()
-            .filter(|seat| *seat < limit)
+        let limit = self.candidate.seat_limit.unwrap_or(FIRST_SEATS);
+        self.input_roster().person_seat(limit)
     }
 
     /// A person in the world whom nobody here plays, as after a rewind to before they went home.
@@ -139,7 +137,7 @@ impl TestGame {
         }
         let roster = self.input_roster();
         let people = self.screen.seats.seating.people();
-        let gone: SmallVec<[_; SEAT_COUNT]> = people
+        let gone: SmallVec<[_; PLACES]> = people
             .iter()
             .map(|one| one.player)
             .filter(|player| roster.get(*player).is_none())
@@ -200,11 +198,7 @@ impl TestGame {
     pub(in crate::game) fn replay_hands_of(&mut self, place: usize) {
         while self.screen.input.friends.len() < place {
             let seat = self.screen.input.friends.len() + 1;
-            let occupant = self
-                .authority
-                .state
-                .roster
-                .occupant(seat.min(SEAT_COUNT - 1));
+            let occupant = self.authority.state.roster.occupant(seat.min(PLACES - 1));
             let player = occupant.map_or(Player::FIRST, |occupant| occupant.player);
             let input = self.screen.input.for_a_friend();
             self.screen.input.friends.push(Friend { player, input });

@@ -417,7 +417,7 @@ impl Match {
         settings: Settings,
     ) -> Self {
         let profile = Profile {
-            links: 12,
+            links: 32,
             reliable_bytes: if padded { 65_536 } else { 1_048_576 },
             stack_bytes: 16_384,
             ..Profile::default()

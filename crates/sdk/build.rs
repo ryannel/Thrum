@@ -130,7 +130,7 @@ impl Game {
 
     /// Whether a panic ends it, as its files and variables say.
     fn aborts(&self) -> bool {
-        let variable = engine::panic_variable(&self.profile);
+        let variable = engine::profile_variable(&self.profile, "panic");
         println!("cargo::rerun-if-env-changed={variable}");
         for (file, _) in &self.settings {
             println!("cargo::rerun-if-changed={}", file.display());
@@ -143,7 +143,7 @@ impl Game {
     /// Have the build stop if it ends a panic the other way after all, which only the compiler knows.
     /// It would not link with the engine it was given.
     fn comes_with(&self, abort: bool) {
-        let variable = engine::panic_variable(&self.profile);
+        let variable = engine::profile_variable(&self.profile, "panic");
         let last = self.settings.last();
         let manifest = last.filter(|(file, _)| file.ends_with("Cargo.toml"));
         let (lacks, why) = if abort {

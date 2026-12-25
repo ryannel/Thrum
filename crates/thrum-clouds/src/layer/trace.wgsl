@@ -28,12 +28,30 @@ fn cloud_ray_phase(texel: vec2<u32>, ordinal: u32) -> f32 {
     return f32((rank + 149u * ordinal) & 255u) * (1.0 / 256.0) + (0.5 / 256.0);
 }
 
-fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
+// The ray of a texel's march and the stretches of it that hold cloud and ground condensate.
+struct CloudSpan {
+    uv: vec2<f32>,
+    camera: vec3<f32>,
+    ray: vec3<f32>,
+    // The angle that a pixel covers.
+    pixel_angle: f32,
+    // What is behind the clouds under the horizon, and whether the march took a ray above it instead.
+    below: CloudBelow,
+    lifted: bool,
+    banks: vec2<f32>,
+    cloud: vec2<f32>,
+    fog: vec2<f32>,
+    ends: vec2<f32>,
+    // How far the four pixels see, whether each sees sky, and the nearest of the distances.
+    distances: vec4<f32>,
+    sky: vec4<bool>,
+    next_stop: f32,
+    // False when the texel has been written, because its ray meets neither.
+    marches: bool,
+}
+
+fn cloud_span(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) -> CloudSpan {
     let size=cloud.active_extent;
-    let volume_flags = u32(cloud.volume.w);
-    cloud_march_arm = volume_flags & 7u;
-    cloud_billow_detail = WEATHER_SHARED_KEYS && (volume_flags & 8u) == 0u;
-    let sparse_stops = SPARSE_STOPS;
     let per_pixel = SURFACE_STOPS && !all_sky;
     let uv = select(cloud_texel_uv(texel), cloud_ground_texel_uv(texel), SURFACE_STOPS);
     let clip=cloud.inverse_raster*vec4(uv*vec2(2.0,-2.0)+vec2(-1.0,1.0),0.0,1.0);
@@ -49,11 +67,6 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     let clip_y = cloud.inverse_raster * vec4(uv_y * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
     let ray_y = normalize(clip_y.xyz / clip_y.w - camera);
     let pixel_angle = max(length(ray_y - ray), 1.0 / f32(size.y));
-    let air_camera=camera-vec3(cloud.drift.x,0.0,cloud.drift.y);
-    var total=CloudTransport(vec3(0.0),1.0,0.0);
-    var part=CloudTransport(vec3(0.0),1.0,0.0);
-    var part_weighted=0.0;var part_mass=0.0;var part_air=vec3(1.0);
-    var weighted=0.0;var opacity=0.0;
     var begin=0.0;var end=cloud.heights.w;
     if abs(ray.y)>1e-7 {
         let a=(cloud.heights.x-camera.y)/ray.y;let b=(cloud.heights.y-camera.y)/ray.y;
@@ -61,7 +74,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     }else if camera.y<cloud.heights.x || camera.y>cloud.heights.y {end=0.0;}
     // Out of the horizon's haze nothing is left to look for.
     if lifted && below.share >= 1.0 { end = 0.0; }
-    if SURFACE_STOPS && !sparse_stops {
+    if GROUND_STOPS {
         begin = max(begin, GROUND_RAMP_START_M);
     }
     let banks = cloud_far_banks(camera, ray);
@@ -77,9 +90,9 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     var distances = vec4(end);
     var sky = vec4(false);
     var next_stop = end;
-    var stored = array<bool, 4>(false, false, false, false);
-    var stops: array<CloudStop, 4>;
-    if begin >= end && sparse_stops {
+    var span = CloudSpan(uv, camera, ray, pixel_angle, below, lifted, banks, cloud_interval,
+                         fog_interval, vec2(begin, end), distances, sky, next_stop, true);
+    if begin >= end && SURFACE_STOPS {
         if all_sky {
             textureStore(transport, vec2<i32>(texel), 0, behind);
             textureStore(front, vec2<i32>(texel), 0, vec4(behind_front, 0.0, -1.0));
@@ -92,13 +105,13 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
                 textureStore(front, vec2<i32>(texel), i32(slot), vec4(0.0, 0.0, 0.0, 0.0));
             }
         }
-        return;
+        span.marches = false;
+        return span;
     }
     if per_pixel {
         for (var slot = 0u; slot < 4u; slot++) {
             let pixel = min(texel * 2u + cloud_stop_offset(slot), cloud.render_extent - 1u);
-            var depth = depths[slot];
-            if !sparse_stops { depth = textureLoad(scene_depth, vec2<i32>(pixel), 0); }
+            let depth = depths[slot];
             sky[slot] = depth == 0.0;
             distances[slot] = cloud_stop_distance(pixel, camera, depth);
         }
@@ -112,7 +125,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
             end = min(end, length(hit.xyz / hit.w - camera));
         }
     }
-    if begin >= end && sparse_stops {
+    if begin >= end && SURFACE_STOPS {
         if all_sky {
             textureStore(transport, vec2<i32>(texel), 0, behind);
             textureStore(front, vec2<i32>(texel), 0, vec4(behind_front, 0.0, -1.0));
@@ -125,19 +138,57 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
                 textureStore(front, vec2<i32>(texel), i32(slot), vec4(0.0, 0.0, 0.0, stop));
             }
         }
-        return;
+        span.marches = false;
+        return span;
     }
-    // Off its phase a block keeps its history. A rejected block, or every block
-    // when the history is invalid, joins the list the phase dispatch traces, so
-    // its march neither holds a SIMD group of kept blocks nor runs alone.
-    // The cost attribution's before-WP44 arm (fourth camera word 1) traces here.
-    if SURFACE_PASS && (!RUNTIME_CHOICES || cloud.previous_camera.w != 1.0) {
-        let keep = cloud.temporal.x != 0u && cloud.temporal.w == 0u && cloud.previous_camera.w == 0.0;
-        if !keep || !cloud_land_carry(texel, depths, select(distances, vec4(0.0), sky), camera) {
-            cloud_land_defer(texel);
-        }
-        return;
-    }
+    span.ends = vec2(begin, end);
+    span.distances = distances;
+    span.sky = sky;
+    span.next_stop = next_stop;
+    return span;
+}
+
+// How many of its usual steps a ray takes at once, from what it still lets through and the optical
+// depth of its last sample at the usual step. A dispatch waits for its longest rays, which are those
+// through much thin cloud, and what lies behind the first tenth of the light is hardly seen.
+fn cloud_step_share(seen: f32, depth: f32) -> f32 {
+    let behind = 4.0 - 3.0 * smoothstep(0.004, 0.12, seen);
+    // A ray that has just met a cloud takes its edge at the usual step, and a plume all of its
+    // crumpled skin: there neighbouring rays part, and the picture shows it as contour lines.
+    if WEATHER_SHARED_KEYS || depth == 0.0 { return behind; }
+    return behind * clamp(0.15 / max(depth, 1e-4), 1.0, 2.5);
+}
+
+fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
+    let span = cloud_span(texel, depths, all_sky);
+    if !span.marches { return; }
+    let size = cloud.active_extent;
+    let volume_flags = u32(cloud.volume.w);
+    cloud_march_arm = volume_flags & 7u;
+    cloud_billow_detail = WEATHER_SHARED_KEYS && (volume_flags & 8u) == 0u;
+    let per_pixel = SURFACE_STOPS && !all_sky;
+    let uv = span.uv;
+    let camera = span.camera;
+    let ray = span.ray;
+    let air_camera = camera - vec3(cloud.drift.x, 0.0, cloud.drift.y);
+    let pixel_angle = span.pixel_angle;
+    let banks = span.banks;
+    let cloud_interval = span.cloud;
+    let fog_interval = span.fog;
+    let begin = span.ends.x;
+    var end = span.ends.y;
+    let distances = span.distances;
+    let sky = span.sky;
+    var next_stop = span.next_stop;
+    var total = CloudTransport(vec3(0.0), 1.0, 0.0);
+    var part = CloudTransport(vec3(0.0), 1.0, 0.0);
+    var part_weighted = 0.0;
+    var part_mass = 0.0;
+    var part_air = vec3(1.0);
+    var weighted = 0.0;
+    var opacity = 0.0;
+    var stored = array<bool, 4>(false, false, false, false);
+    var stops: array<CloudStop, 4>;
     cloud_ground = cloud_ground_share();
     let phase=cloud_phases(ray,atmosphere.sun_lux.xyz);
     let ground_sky = ground_sky_limit(ray, atmosphere.sun_lux.xyz);
@@ -154,11 +205,11 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
         cloud.look.x, SHARED_LIGHT);
     let sun_base=sun_irradiance(vec3(camera.x,cloud.heights.x,camera.z));
     let sun_top=sun_irradiance(vec3(camera.x,cloud.heights.y,camera.z));
-    let ground_plume_path = WEATHER_SHARED_KEYS && per_pixel && !sparse_stops
+    let ground_plume_path = WEATHER_SHARED_KEYS && GROUND_STOPS
         && cloud.density_profile.y == 0.0
         && weather_volume.far_index.x != 0u
         && max(cloud.bank_noise.w, max(weather_volume.far_decks.x, weather_volume.far_decks.y)) == 0.0;
-    let sparse = weather_volume.far_index.x != 0u && (!SURFACE_STOPS || sparse_stops);
+    let sparse = weather_volume.far_index.x != 0u && !GROUND_STOPS;
     // A program without choices has one way to light a sample: from the light cache.
     let valley_plume_path = !RUNTIME_CHOICES
         || (WEATHER_SHARED_KEYS && sparse && cloud.light_samples == 0u);
@@ -191,6 +242,11 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     let daylight_available = select(0.0, smoothstep(0.38, 0.65, mapping.path_border.y),
         valley_plume_path);
     var occupied_until = 0.0;
+    // Behind ground condensate no sparse levels say where the air is clear, so one sample of a wide
+    // step asks. A placed cloud is not in that sample.
+    let searches = GROUND_STOPS && cloud.density_profile.y == 0.0;
+    var searched_until = 0.0;
+    var held_sun = vec2(-1.0);
     // Bound the extra reads independently of the coarse traversal budget.
     // Once exhausted, complete the ray at its original rate.
     const extra_cap = 72u;
@@ -236,6 +292,10 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
             step = min(occupied_until - distance, min(step * lengthened,
                 max(42.0, distance * 0.0018) * lengthened));
         }
+        if GROUND_STOPS && in_cloud {
+            step = min(end - distance, step * cloud_step_share(
+                total.transmittance * part.transmittance, previous_density * step));
+        }
         if in_ground {
             // Increasing the upper plume stride must not change the
             // quadrature of the separately lent ground medium.
@@ -246,12 +306,26 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
         } else if distance<fog_interval.x && fog_interval.x<fog_interval.y {
             step=min(step,fog_interval.x-distance);
         }
-        if per_pixel && cloud_interval.x < cloud_interval.y {
+        if (per_pixel || GROUND_STOPS) && cloud_interval.x < cloud_interval.y {
             if in_cloud {
                 step = min(step, cloud_interval.y - distance);
             } else if distance < cloud_interval.x {
                 step = min(step, cloud_interval.x - distance);
             }
+        }
+        if searches && in_cloud && !in_ground && previous_density == 0.0 && distance >= searched_until
+            && ground_near_weight(distance) == 0.0 {
+            var wide = min(3.0 * step, min(end, cloud_interval.y) - distance);
+            if distance < fog_interval.x && fog_interval.x < fog_interval.y {
+                wide = min(wide, fog_interval.x - distance);
+            }
+            let middle = distance + 0.5 * wide;
+            let footprint = max(middle * pixel_angle, 0.5 * wide);
+            if cloud_leaves_clear(air_camera + ray * middle, footprint) {
+                distance += wide;
+                continue;
+            }
+            searched_until = distance + wide;
         }
         let adaptive = refine && in_cloud && !in_ground && occupied_until > distance;
         var probe = vec4(0.0);
@@ -292,7 +366,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
         let far = 1.0 - ground_near_weight(at);
         // Both integrators sample the coarse density through the handover.
         // The fine detail comes in with the boundary response beyond it.
-        let detail = select(1.0, cloud_boundary_weight(at), per_pixel && !sparse_stops);
+        let detail = select(1.0, cloud_boundary_weight(at), GROUND_STOPS);
         if in_cloud && far > 0.0 && detail < 1.0 {
             let light = cloud_near_light(world, ray, atmosphere.sun_lux.xyz, at, transmission);
             let share = far * (1.0 - detail);
@@ -311,6 +385,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
                 column = cloud_full_column(point, material_footprint);
             }
             previous_density = column.x;
+            if column.x == 0.0 { held_sun = vec2(-1.0); }
             if column.x+placed.x>0.0 {
                 let upper_sigma=column.x+placed.x;
                 let detailed_sigma = upper_sigma * (far * detail);
@@ -328,7 +403,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
                         0.0, placed.x > 0.0);
                     var solar=mix(sun_base,sun_top,clamp((point.y-cloud.heights.x)/(cloud.heights.y-cloud.heights.x),0.0,1.0));
                     var fog_depth = 0.0;
-                    if per_pixel && !sparse_stops {
+                    if GROUND_STOPS {
                         let ground = cloud_layer_ground_path(world);
                         solar *= ground.x;
                         fog_depth = ground.y;
@@ -370,13 +445,19 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
                             sun_depths = cloud_plume_sun(point, world, material_footprint, at, twilight, refine_light);
                             diffuse = vec3(sun_depths, 1.0);
                         } else {
-                            sun_depths=cloud_local_sun(point,world,at,footprint,sun_alignment,placed.x>0.0);
+                            // Behind mist a puff's own way to the Sun answers for two samples. Rays run in
+                            // groups that wait for each other, so all of them ask at the same steps.
+                            if !GROUND_STOPS || WEATHER_SHARED_KEYS || placed.x > 0.0 || held_sun.x < 0.0
+                                || (samples & 1u) == 1u {
+                                held_sun = cloud_local_sun(point, world, at, footprint, sun_alignment, placed.x > 0.0);
+                            }
+                            sun_depths = held_sun;
                             diffuse=vec3(sun_depths,1.0);
                             if placed.x>0.0 && cloud.light_samples>0u {
                                 diffuse=cloud_placed_diffuse(point,world,footprint,sun_alignment,sun_depths,placed.x/upper_sigma);
                             }
                         }
-                        if per_pixel && !sparse_stops {
+                        if GROUND_STOPS {
                             sun_depths += vec2(fog_depth);
                             diffuse = vec3(diffuse.xy + vec2(fog_depth), diffuse.z);
                         }
@@ -512,7 +593,8 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
         beyond.opacity += amount;
         beyond.transport = cloud_then(total, cloud_air_part(bank, banks.x, 1.0, camera, ray, uv));
     }
-    if lifted {
+    let below = span.below;
+    if span.lifted {
         beyond.transport.scattering = mix(beyond.transport.scattering, below.light.rgb, below.share);
         beyond.transport.transmittance = mix(beyond.transport.transmittance, below.light.a, below.share);
     } else {

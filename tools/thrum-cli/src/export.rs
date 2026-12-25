@@ -205,6 +205,9 @@ impl Plan<'_> {
         let mut flags = self.remaps.clone();
         if target == ExportTarget::Web {
             flags.extend(["-C".into(), crate::launch::WEB_STACK.into()]);
+            flags.push(crate::engine::PAGE_FLAG.into());
+            let workspace = text(cargo.metadata, "workspace_root")?;
+            cargo.engine.as_one(&mut build, Path::new(workspace));
         }
         build
             .args(["--locked", "--release", "--message-format=json"])
