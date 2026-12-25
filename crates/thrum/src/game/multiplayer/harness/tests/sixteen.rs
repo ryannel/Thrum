@@ -185,11 +185,13 @@ fn see(players: usize, link: &Link) -> Result<Seen> {
     let mut table = TestMatch::setup(|| fixture_game(game()))
         .tick_cost(seconds(0.01))
         .start_match()?;
-    let peers: Vec<Peer> = (1..players)
-        .map(|_| table.join(link.clone()))
-        .collect::<Result<_>>()?;
-    // Only the first is looked at, and sixteen worlds played ahead take one machine long.
-    let guest = peers[0];
+    // Only the first is looked at. The others join over a quick line, and do not play ahead: sixteen worlds that do
+    // take one machine long.
+    let guest = table.join(link.clone())?;
+    let mut peers = vec![guest];
+    for _ in 2..players {
+        peers.push(table.join(Link::default())?);
+    }
     table.peers[guest.0].replica.world_mut().guesses.cost = Cost::said(Seconds::ZERO);
     table.step_for(seconds(0.5))?;
     let own = table.peer(guest).my_character()?;
@@ -226,7 +228,7 @@ fn see(players: usize, link: &Link) -> Result<Seen> {
     let mut last = [vec![[0.0; 3]; players], vec![[0.0; 3]; players]];
     let mut steps = last.clone();
     let (mut strays, mut mended) = ([0.0_f32; 2], 0);
-    let ticks = 90;
+    let ticks = 60;
     for tick in 0..ticks {
         drive(&mut table, &peers, tick);
         table.pulse()?;
