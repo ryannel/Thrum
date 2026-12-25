@@ -24,7 +24,7 @@ mod tests {
 
     use super::{
         game,
-        rules::{GATE, Guard, Night, Sneak},
+        rules::{GATE, Guard, Night, Sneak, Thief},
     };
     use thrum::prelude::*;
 
@@ -47,6 +47,14 @@ mod tests {
         }
         game.steer(Sneak::GO, Stick::ZERO);
         game.step()
+    }
+
+    /// Open the door that the thief has walked up to.
+    fn open(game: &mut TestGame) -> Result {
+        let thief = game.character(Player::FIRST)?;
+        let door = game.get::<Thief>(thief)?.reaches.expect("a door");
+        game.press(Sneak::HAND);
+        game.step_until(seconds(2), |game| Ok(game.get::<Door3d>(door)?.is_open()))
     }
 
     fn guards(game: &mut TestGame) -> Result<Vec<Entity>> {
@@ -73,7 +81,7 @@ mod tests {
             (-6.5, 6.0),
             (-5.5, 0.0),
             (0.0, -1.0),
-            (0.5, -8.4),
+            (1.0, -8.4),
         ];
         let to_the_bell = [
             (4.5, -8.4),
@@ -83,18 +91,43 @@ mod tests {
             (12.6, -10.2),
         ];
         go(&mut game, &to_the_door)?;
+        go(&mut game, &[(1.6, -8.4)])?;
+        open(&mut game)?;
         go(&mut game, &to_the_bell)?;
         assert!(game.resource::<Night>()?.carried.is_some());
         // Out by the south door.
         go(
             &mut game,
-            &[(10.4, -8.0), (10.4, -4.8), (5.8, -4.8), (5.8, 0.0)],
+            &[(10.4, -8.0), (10.4, -4.8), (5.8, -5.6), (5.8, -4.3)],
         )?;
+        open(&mut game)?;
+        go(&mut game, &[(5.8, 0.0)])?;
         go(&mut game, &[(-5.5, 0.0), (-6.5, 6.0), (-10.5, 10.0), gate])?;
         assert!(game.resource::<Night>()?.away.is_some());
         game.screen().advance(seconds(0.02))?;
         assert!(game.screen().has_text("Away with the bell"));
         Ok(())
+    }
+
+    /// Behind a shut door a thief is not seen, and a guard who hears him comes through it.
+    #[test]
+    fn a_shut_door_hides_the_thief_until_he_is_heard() -> Result {
+        let mut game = game().test()?;
+        game.step()?;
+        let thief = game.character(Player::FIRST)?;
+        let [guard, other] = guards(&mut game)?[..] else {
+            panic!("two guards");
+        };
+        game.despawn(other)?;
+        let before = Transform3d::at(5.8, 0, 0).facing(vec3(0, 0, -1));
+        game.set(guard, before)?;
+        let behind = vec3(6, 0, -5.5);
+        game.set(thief, Transform3d::from(behind))?;
+        game.step_for(seconds(1))?;
+        assert!(game.get::<Senses3d>(guard)?.sees().is_none());
+        game.run(move |mut noises: ResMut<Noises3d>| noises.make(behind, 30))?;
+        let caught = |game: &TestGame| Ok(game.resource::<Night>()?.caught.is_some());
+        game.step_until(seconds(12), caught)
     }
 
     #[test]

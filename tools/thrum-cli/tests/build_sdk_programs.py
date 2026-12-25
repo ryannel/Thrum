@@ -19,7 +19,11 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 SDK = (ROOT / "tools/thrum-cli/support/sdk-package.txt").read_text().strip()
 PLAIN = {"sdk-fixture-dev-link": "THRUM_SDK_PLAIN", "sdk-fixture-serve-contract": "THRUM_SDK_SERVE"}
-DEV = {"sdk-fixture-dev-link-enabled": "THRUM_SDK_DEV", "sdk-fixture-playtest": "THRUM_SDK_PLAYTEST"}
+DEV = {
+    "sdk-fixture-dev-link-enabled": "THRUM_SDK_DEV",
+    "sdk-fixture-playtest": "THRUM_SDK_PLAYTEST",
+    "sdk-fixture-explore": "THRUM_SDK_EXPLORE",
+}
 # The SDK's own unit tests, one of which plays a match for `thrum mcp`.
 TESTS = "THRUM_SDK_TESTS"
 

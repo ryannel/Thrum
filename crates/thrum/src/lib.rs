@@ -21,6 +21,7 @@ mod content;
 mod data;
 #[cfg(feature = "dev")]
 mod dev;
+pub mod doors3d;
 mod entity;
 mod error;
 mod frame;
@@ -71,6 +72,7 @@ mod weather;
 pub use choice::Choice;
 pub use content::{Content, ContentType, Id, test_id};
 pub use data::{Component, Data, Event, PhaseType, Resource, SceneType};
+pub use doors3d::{Door3d, DoorUse, DoorUsed3d, Doors3d};
 pub use entity::family::{Family, Part};
 pub use entity::{Attach, Detach, Entities, Entity, Reparenting, Spawn};
 pub use error::{Diagnostic, Error, Result};
@@ -345,7 +347,8 @@ pub mod prelude {
         SoilAsset, Space3d, Spot3d, Spring, Terrain, Tether3d, Weld3d, physics3d,
     };
     pub use crate::{
-        Goal3d, Going, Noises3d, Noticed3d, Senses3d, Walkable3d, Walker3d, Walkers3d, walkers3d,
+        Door3d, DoorUse, DoorUsed3d, Doors3d, Goal3d, Going, Noises3d, Noticed3d, Senses3d,
+        Walkable3d, Walker3d, Walkers3d, doors3d, walkers3d,
     };
     #[cfg(feature = "multiplayer")]
     pub use crate::{

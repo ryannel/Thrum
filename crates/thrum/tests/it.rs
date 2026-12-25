@@ -16,6 +16,9 @@ mod camera_follow;
 mod camera_rig;
 mod camera_zoom;
 mod cars3d;
+mod doors3d;
+#[cfg(feature = "multiplayer")]
+mod doors3d_match;
 mod draw3d;
 mod draw_shapes;
 #[cfg(all(feature = "dev", feature = "play"))]
