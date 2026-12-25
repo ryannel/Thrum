@@ -369,6 +369,7 @@ What else it keeps to:
   from the caster height map was tried, and moved shaded valley ground by only 1 to 4 display codes.
 - Walls and roofs of less than 15 cm can let daylight through where they meet, in rooms of more than 10 m. In a hall of
   20 m by 16 with 5 cm walls it was 5 to 12 pixels of a picture of 128² (December 2026).
-- The view volume knows nothing of rooms, so mist indoors is lit by the outdoor sky. Lamps do not light the air.
+- The air knows nothing of rooms, so mist indoors is lit by the outdoor sky. In a room that is all but dark, someone who
+  looks towards a low Sun sees its haze as a soft glow on the wall in front of it. Lamps do not light the air.
 - A mirror or second camera gets the clear 32³ volume, without fog. Water adds the fog's reflected sunlight to its own
   mirror through `SceneSurface::reflected_medium_sun`.
