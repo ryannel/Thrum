@@ -142,8 +142,10 @@ fn cloud_span(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) -> CloudSpan {
 // through much thin cloud, and what lies behind the first tenth of the light is hardly seen.
 fn cloud_step_share(seen: f32, depth: f32) -> f32 {
     let behind = 4.0 - 3.0 * smoothstep(0.004, 0.12, seen);
-    // A ray that has just met a cloud takes its edge at the usual step.
-    return behind * select(1.0, clamp(0.15 / max(depth, 1e-4), 1.0, 2.5), depth > 0.0);
+    // A ray that has just met a cloud takes its edge at the usual step, and a plume all of its
+    // crumpled skin: there neighbouring rays part, and the picture shows it as contour lines.
+    if WEATHER_SHARED_KEYS || depth == 0.0 { return behind; }
+    return behind * clamp(0.15 / max(depth, 1e-4), 1.0, 2.5);
 }
 
 fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
@@ -307,7 +309,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
             }
             let middle = distance + 0.5 * wide;
             let footprint = max(middle * pixel_angle, 0.5 * wide);
-            if cloud_full_column(air_camera + ray * middle, footprint).x == 0.0 {
+            if cloud_leaves_clear(air_camera + ray * middle, footprint) {
                 distance += wide;
                 continue;
             }
