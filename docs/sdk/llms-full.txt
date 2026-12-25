@@ -13080,7 +13080,13 @@ the world is right again at once, and the picture makes little of it:
   to where it belongs in about a third of a second. A thing your rule puts somewhere else at once goes there at once.
 - **You hear of an event once.** A frame function reads an event as soon as it happens here. When the tick is played
   again it is not told a second time, even if the bounce now comes a little sooner or further on, so a sound plays once
-  and a burst bursts once.
+  and a burst bursts once. It is known as the same one by who and what is in it. A `Num`, a place or a rotation may
+  differ. A whole number, a `bool` or an enum may not: a blow for 12 that was guessed at 10 is heard again. Send such a
+  value as a `Num`, or read it from the world.
+- **A shot stays the shot it was.** Its number, the `Entity`, can change when another player turns out to have fired
+  just before. Its place, look, trail, mark and sound go with it, and an event you read names it by its number now. An
+  `Entity` that you keep in a `Screen` value is not put right. Look things up in each picture, or keep one that
+  `confirmed()` gave you.
 - **Another scene and a save wait for the host.** Neither can be taken back.
 
 Now and then a screen has heard a bounce that never came. That is no loss for a bounce, and it is for a goal. What must

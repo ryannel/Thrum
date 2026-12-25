@@ -1032,6 +1032,18 @@ impl Speaker {
         fraction
     }
 
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn renumber(
+        &mut self,
+        renumbered: &crate::game::multiplayer::prediction::births::Renumbered,
+    ) {
+        self.walls.renumber(renumbered);
+        #[cfg(feature = "sound")]
+        if let Some(output) = &mut self.output {
+            output.renumber(renumbered);
+        }
+    }
+
     /// Start a picture: what was shown for the last one is forgotten.
     pub(crate) fn begin(&mut self) {
         self.queued.clear();
