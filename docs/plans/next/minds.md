@@ -220,10 +220,11 @@ What only `minds` shows, such as an order's line (`#[track_caller]`), is kept in
 
 Slices 1, "Somebody finds the way", and 2, "A square of two hundred", are built. `examples/walkers3d-sdk` is their proof:
 a house whose one visitor is barred again and again, the square, and the town that costs are measured on. So are 3, "A
-guard who looks and listens", and 4, `thrum new night --template stealth`, whose ladder waits for slice 7. Their
-proof is the chapter's own guard, which the engine's tests play in the cloister, and the template's tests. [Doors](../../sdk/doors.md) of slice 7 are built too. A doorway is a gate whose number its ground
-keeps, a door that somebody found shut is walled up for him alone, and his way is then found on that ground. Six guards
-in the example's manor are their proof.
+guard who looks and listens", and 4, `thrum new night --template stealth`, whose ladder waits for slice 7. Their proof
+is the chapter's own guard, which the engine's tests play in the cloister, and the template's tests.
+[Doors](../../sdk/doors.md) of slice 7 are built too. A doorway is a gate whose number its ground keeps, a door that
+somebody found shut is walled up for him alone, and his way is then found on that ground. Six guards in the example's
+manor are their proof.
 
 5. **A herd.** `Choice`, `take_place`, `wander`, `flee`, `keeps_with`. *Proof:* twenty deer and three marks for ten
    minutes: each grazes three quarters of the time and drinks, never two at a mark, and they are together again within a

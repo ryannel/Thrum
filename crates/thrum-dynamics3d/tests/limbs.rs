@@ -21,50 +21,54 @@ fn v(x: f32, y: f32, z: f32) -> Vector3 {
 /// A person of 1.8 m with the arms down, feet on the ground.
 fn person() -> Vec<Limb> {
     use LimbKind::*;
-    let limb = |kind, above, from: [f32; 3], to: [f32; 3], radius| Limb {
+    let limb = |kind, above, side: N, from: [f32; 3], to: [f32; 3], radius| Limb {
         kind,
         above,
-        from: v(from[0], from[1], from[2]),
-        to: v(to[0], to[1], to[2]),
+        from: Vector3::new(side * n(from[0]), n(from[1]), n(from[2])),
+        to: Vector3::new(side * n(to[0]), n(to[1]), n(to[2])),
         radius: n(radius),
     };
     let mut limbs = vec![
-        limb(Hips, 0, [0.0, 0.92, 0.0], [0.0, 1.02, 0.0], 0.13),
-        limb(Belly, 0, [0.0, 1.05, 0.0], [0.0, 1.18, 0.0], 0.12),
-        limb(Chest, 1, [0.0, 1.22, 0.0], [0.0, 1.42, 0.0], 0.14),
-        limb(Head, 2, [0.0, 1.5, 0.0], [0.0, 1.72, -0.02], 0.09),
+        limb(Hips, 0, N::ONE, [0.0, 0.92, 0.0], [0.0, 1.02, 0.0], 0.13),
+        limb(Belly, 0, N::ONE, [0.0, 1.05, 0.0], [0.0, 1.18, 0.0], 0.12),
+        limb(Chest, 1, N::ONE, [0.0, 1.22, 0.0], [0.0, 1.42, 0.0], 0.14),
+        limb(Head, 2, N::ONE, [0.0, 1.5, 0.0], [0.0, 1.72, -0.02], 0.09),
     ];
-    for side in [-1.0, 1.0] {
+    for side in [-N::ONE, N::ONE] {
         let arm = u8::try_from(limbs.len()).expect("few");
         limbs.push(limb(
             UpperArm,
             2,
-            [side * 0.2, 1.42, 0.0],
-            [side * 0.23, 1.14, 0.0],
+            side,
+            [0.2, 1.42, 0.0],
+            [0.23, 1.14, 0.0],
             0.05,
         ));
         limbs.push(limb(
             Forearm,
             arm,
-            [side * 0.23, 1.14, 0.0],
-            [side * 0.24, 0.8, -0.05],
+            side,
+            [0.23, 1.14, 0.0],
+            [0.24, 0.8, -0.05],
             0.04,
         ));
     }
-    for side in [-1.0, 1.0] {
+    for side in [-N::ONE, N::ONE] {
         let leg = u8::try_from(limbs.len()).expect("few");
         limbs.push(limb(
             Thigh,
             0,
-            [side * 0.1, 0.92, 0.0],
-            [side * 0.1, 0.5, -0.01],
+            side,
+            [0.1, 0.92, 0.0],
+            [0.1, 0.5, -0.01],
             0.07,
         ));
         limbs.push(limb(
             Shin,
             leg,
-            [side * 0.1, 0.5, -0.01],
-            [side * 0.1, 0.05, 0.0],
+            side,
+            [0.1, 0.5, -0.01],
+            [0.1, 0.05, 0.0],
             0.05,
         ));
     }
@@ -86,23 +90,24 @@ struct World {
 impl World {
     /// A floor, and a stair of eight steps that comes down to it along -Z from Z 0.
     fn new() -> Self {
-        let slab = |at: Vector3, half: [f32; 3]| {
+        let slab = |at: Vector3, half: Vector3| {
             let half = [
-                v(half[0], 0.0, 0.0),
-                v(0.0, half[1], 0.0),
-                v(0.0, 0.0, half[2]),
+                Vector3::new(half.x, N::ZERO, N::ZERO),
+                Vector3::new(N::ZERO, half.y, N::ZERO),
+                Vector3::new(N::ZERO, N::ZERO, half.z),
             ];
             PieceBuilder::default()
                 .solid_box(0, at, half)
                 .expect("a box")
         };
-        let mut pieces = vec![slab(v(0.0, -0.5, 0.0), [60.0, 0.5, 60.0])];
-        for step in 0..8_u8 {
-            let high = 0.09 * f32::from(step + 1);
-            let at = 0.15 + 0.3 * f32::from(step);
-            pieces.push(slab(v(0.0, high, at), [1.5, high, 0.15]));
+        let mut pieces = vec![slab(v(0.0, -0.5, 0.0), v(60.0, 0.5, 60.0))];
+        for step in 0..8 {
+            let high = n(0.09) * N::from_i32(step + 1);
+            let at = n(0.15) + n(0.3) * N::from_i32(step);
+            let half = Vector3::new(n(1.5), high, n(0.15));
+            pieces.push(slab(Vector3::new(N::ZERO, high, at), half));
         }
-        pieces.push(slab(v(0.0, 0.72, 4.4), [1.5, 0.72, 2.0]));
+        pieces.push(slab(v(0.0, 0.72, 4.4), v(1.5, 0.72, 2.0)));
         Self {
             limbs: person(),
             fallen: Vec::new(),
@@ -140,8 +145,8 @@ impl World {
         bodies.clear();
         joints.clear();
         for (id, states, age) in &mut self.fallen {
-            let seconds = f32::from(u16::try_from(*age).expect("short")) / 60.0;
-            let left = (n(0.5) - n(seconds)) / n(0.4);
+            let seconds = N::from_i32(i32::try_from(*age).expect("short")) / N::from_i32(60);
+            let left = (n(0.5) - seconds) / n(0.4);
             let tone = left.max(N::ZERO).min(N::ONE);
             let made = (N::ONE, tone, self.settings.tick);
             let states = &states[..limbs.len()];
