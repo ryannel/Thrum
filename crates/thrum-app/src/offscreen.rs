@@ -65,6 +65,10 @@ pub(crate) async fn open_metal(
     Ok(opened)
 }
 
+/// How long one frame may take to come back from the GPU, which others on the machine may keep busy
+/// for many seconds. A frame that is given up on ends the game for whoever plays it through a tool.
+const FRAME_WAIT: Duration = Duration::from_secs(30);
+
 /// Failure to prepare or drive an offscreen game.
 #[derive(Debug)]
 pub enum OffscreenError {
@@ -612,6 +616,56 @@ impl<G: Game> Offscreen<G> {
             self.game.observe_frame(sample);
         }
         Ok(sample)
+    }
+
+    /// Wait until the GPU has finished every submitted frame, give the game the picture it asked for
+    /// if one of them holds it, and return the samples that came back, whose timestamps may be a
+    /// frame behind.
+    /// # Errors
+    /// Returns a GPU completion failure, or a frame that never finishes.
+    pub fn finish_frames(&mut self) -> Result<Vec<FrameSample>, OffscreenError> {
+        self.device
+            .poll(wgpu::PollType::Wait {
+                submission_index: None,
+                timeout: Some(FRAME_WAIT),
+            })
+            .map_err(|error| {
+                OffscreenError::Frame(FrameError::gpu("offscreen frame wait", error))
+            })?;
+        let samples = self.retire(|host| host.pending_frames() == 0)?;
+        if let Some((id, image)) = self.picture.collect(&mut self.host) {
+            self.game.observe_picture(id, image);
+        }
+        Ok(samples)
+    }
+
+    /// Wait only until the next frame can be prepared, while the GPU still draws the last one.
+    /// # Errors
+    /// Returns a GPU completion failure, or a frame that never finishes.
+    pub fn wait_for_slot(&mut self) -> Result<Vec<FrameSample>, OffscreenError> {
+        self.retire(FrameHost::has_free_slot)
+    }
+
+    fn retire(
+        &mut self,
+        enough: impl Fn(&FrameHost<G::World, G::Scene>) -> bool,
+    ) -> Result<Vec<FrameSample>, OffscreenError> {
+        let mut samples = Vec::new();
+        let started = Instant::now();
+        loop {
+            while let Some(sample) = self.completed().map_err(OffscreenError::Frame)? {
+                samples.push(sample);
+            }
+            if enough(&self.host) {
+                return Ok(samples);
+            }
+            if started.elapsed() > FRAME_WAIT {
+                return Err(OffscreenError::Frame(FrameError::InvalidState(
+                    "the frame's GPU slot did not retire",
+                )));
+            }
+            std::thread::sleep(Duration::from_micros(200));
+        }
     }
 
     /// Number of ordinary GPU frames still in flight.

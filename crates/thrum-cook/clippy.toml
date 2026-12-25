@@ -1,0 +1,36 @@
+# The workspace's own settings, from the clippy.toml at the root: Clippy reads only the nearest file.
+avoid-breaking-exported-api = false
+allow-unwrap-in-tests = true
+allow-print-in-tests = true
+allow-dbg-in-tests = false
+pass-by-value-size-limit = 256
+too-many-lines-threshold = 200
+
+# Their errors do not say which file or which program: thrum-cook's src/fs.rs has each of them with a name in its error.
+disallowed-methods = [
+    { path = "std::fs::read", reason = "its error names no file: use crate::fs" },
+    { path = "std::fs::read_to_string", reason = "its error names no file: use crate::fs" },
+    { path = "std::fs::read_dir", reason = "its error names no file: use crate::fs" },
+    { path = "std::fs::write", reason = "its error names no file: use crate::fs" },
+    { path = "std::fs::copy", reason = "its error names no file: use crate::fs" },
+    { path = "std::fs::rename", reason = "its error names no file: use crate::fs" },
+    { path = "std::fs::hard_link", reason = "its error names no file: use crate::fs" },
+    { path = "std::fs::create_dir", reason = "its error names no file: use crate::fs" },
+    { path = "std::fs::create_dir_all", reason = "its error names no file: use crate::fs" },
+    { path = "std::fs::remove_file", reason = "its error names no file: use crate::fs" },
+    { path = "std::fs::remove_dir", reason = "its error names no file: use crate::fs" },
+    { path = "std::fs::remove_dir_all", reason = "its error names no file: use crate::fs" },
+    { path = "std::fs::metadata", reason = "its error names no file: use crate::fs" },
+    { path = "std::fs::symlink_metadata", reason = "its error names no file: use crate::fs" },
+    { path = "std::fs::canonicalize", reason = "its error names no file: use crate::fs" },
+    { path = "std::fs::set_permissions", reason = "its error names no file: use crate::fs" },
+    { path = "std::fs::File::open", reason = "its error names no file: use crate::fs::open" },
+    { path = "std::fs::File::create", reason = "its error names no file: use crate::fs::create" },
+    { path = "std::fs::File::create_new", reason = "its error names no file: use crate::fs::open_as" },
+    { path = "std::fs::OpenOptions::open", reason = "its error names no file: use crate::fs::open_as" },
+    { path = "std::path::Path::canonicalize", reason = "its error names no file: use crate::fs::canonicalize" },
+    { path = "std::path::Path::metadata", reason = "its error names no file: use crate::fs::metadata" },
+    { path = "std::process::Command::spawn", reason = "its error names no program: use crate::fs::Run" },
+    { path = "std::process::Command::status", reason = "its error names no program: use crate::fs::Run" },
+    { path = "std::process::Command::output", reason = "its error names no program: use crate::fs::Run" },
+]

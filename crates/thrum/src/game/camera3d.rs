@@ -22,6 +22,8 @@ pub(super) struct Picture<'a> {
     pub(super) state: &'a State,
     pub(super) runtime: &'a GameRuntime<Authority>,
     pub(super) page: &'a PublicationPage,
+    /// The world's ticks in a second.
+    pub(super) rate: u32,
     /// How far the player's look turns the camera, in radians to the left and up.
     pub(super) turn: Option<[f32; 2]>,
     pub(super) alpha: f32,
@@ -29,10 +31,12 @@ pub(super) struct Picture<'a> {
     pub(super) viewport: Option<[f32; 2]>,
     /// The height of the scene's level ground.
     pub(super) ground: Option<f32>,
-    /// The scene is new to this screen.
-    pub(super) entering: bool,
+    /// Nothing drawn before belongs in this one: the scene is new to this screen, or a shot begins.
+    pub(super) cut: bool,
     /// The picture stands alone, with nothing before it to ease from.
     pub(super) snap: bool,
+    /// How many seconds the world went on since the last picture, if that leads up to this one.
+    pub(super) went: Option<f32>,
 }
 
 /// What the camera was before and after its first settle, for a frame function's edits.
@@ -71,6 +75,8 @@ impl Picture<'_> {
             middle: None,
             reach: std::array::from_fn(|axis| (high[axis] - low[axis]) / 2.0),
             snap: false,
+            velocity: [0.0; 3],
+            moved: self.went,
         })
     }
 
@@ -97,21 +103,29 @@ impl Picture<'_> {
         // The rig settles before frame functions dress anything, so it follows the world.
         let stood = standing.showing(self.alpha, None);
         let pose = stood.place::<Transform3d>(handle, entity)?.pose;
+        let ends = standing.ends::<Transform3d>(handle, entity);
+        #[expect(clippy::cast_precision_loss, reason = "a rate is a small number")]
+        let rate = self.rate as f32;
+        let way = ends.now.position - ends.from.position;
         // The middle of the body, which stands clear of everything solid.
         let middle = standing.read::<Collider3d>(handle).and_then(|body| {
-            let at = standing.ends::<Transform3d>(handle, entity).now;
             let part = body.parts().first()?;
-            Some((part.centre(at) - at.position).f32())
+            Some((part.centre(ends.now) - ends.now.position).f32())
         });
         let jumped = standing.any_carrier(entity, |entity| {
             screen.pending_camera_cuts.contains(&entity)
         });
         let replaced = mine && screen.submitted_camera_character != Some(entity);
+        // What a match lets this screen run ahead moves by the screen's own clock.
+        let ahead = standing.predicted() == Some(entity);
+        let moved = |went: f32| if ahead && went > 0.0 { self.dt } else { went };
         Some(Followed {
             pose,
             middle,
             reach: [0.0; 3],
             snap: replaced || jumped,
+            velocity: way.f32().map(|axis| axis * rate),
+            moved: self.went.map(moved),
         })
     }
 
@@ -135,8 +149,9 @@ pub(super) fn settle_before_frame(
     if let Some(viewport) = picture.viewport {
         camera.observe_viewport(viewport);
     }
+    camera.see_through(screen.value::<crate::Lens>().map_or(0.0, |lens| lens.bow()));
     let before = camera;
-    let cut = picture.settle(&mut camera, screen, picture.dt) || picture.entering;
+    let cut = picture.settle(&mut camera, screen, picture.dt) || picture.cut;
     screen.set_value(camera);
     Some(Settled {
         before,
@@ -183,8 +198,15 @@ pub(super) fn finish_after_frame(
     if let Some(near) = models.near(view) {
         view.near = view.near.min(near);
     }
+    if let Some(mut lens) = screen.value::<crate::Lens>() {
+        lens.settle(screen.seconds_f64, screen.comfort().flashes);
+        screen.set_value(lens);
+    }
     screen.view3d = Some(view);
     screen.view3d_cuts += u64::from(cut);
     camera.advance(picture.dt);
     screen.set_value(camera);
 }
+
+#[cfg(test)]
+mod tests;

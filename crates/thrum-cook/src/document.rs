@@ -42,12 +42,36 @@ pub(crate) fn open(path: &Path) -> Result<gltf::Gltf, CookError> {
         path: Some(path.into()),
         source,
     };
-    let bytes = std::fs::read(path).map_err(|error| import(gltf::Error::Io(error)))?;
+    let bytes = crate::fs::read(path).map_err(|error| import(gltf::Error::Io(error)))?;
     match parse(&bytes) {
         Ok((document, _)) => Ok(document),
         Err(CookError::MeshImport { source, .. }) => Err(import(source)),
         Err(error) => Err(error),
     }
+}
+
+/// The buffers of the document at `path`. One in a file of its own that cannot be read is named.
+pub(crate) fn buffers(
+    document: &gltf::Document,
+    blob: Option<Vec<u8>>,
+    path: &Path,
+) -> Result<Vec<gltf::buffer::Data>, gltf::Error> {
+    let folder = path.parent().unwrap_or(Path::new(""));
+    gltf::import_buffers(document, Some(folder), blob).map_err(|error| {
+        if !matches!(error, gltf::Error::Io(_)) {
+            return error;
+        }
+        let mut files = document
+            .buffers()
+            .filter_map(|buffer| match buffer.source() {
+                gltf::buffer::Source::Uri(uri) if !uri.starts_with("data:") => {
+                    crate::material::beside(folder, uri)
+                }
+                _ => None,
+            });
+        let named = files.find_map(|file| crate::fs::read(file).err());
+        named.map_or(error, gltf::Error::Io)
+    })
 }
 
 /// Run an importer. A file that breaks a rule it relied on is that file's failure: the tool, and

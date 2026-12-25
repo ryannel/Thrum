@@ -1,6 +1,5 @@
-// RAY-TRACING / LIGHTING WP2 (seam ruling 3):
-// Hardware ray-batch provider. Traces a batch of RayBatchRequest records through
-// `ray_hit_radiance_raw` (from hit_radiance.wgsl) and writes physical radiance,
+// Traces a batch of RayBatchRequest records through `ray_hit_radiance_raw` (from
+// hit_radiance.wgsl), whatever answers a ray on this device, and writes physical radiance,
 // hit distance and front/back-face classification to RayBatchResult.
 //
 // Expects:

@@ -952,6 +952,16 @@ pub(crate) struct TickInputs {
 }
 
 impl TickInputs {
+    /// Whether it has something for the rules that run in a pause.
+    pub(crate) fn admits_in_a_pause(&self) -> bool {
+        !self.pause.is_empty()
+            || self.scene.is_some()
+            || !self.commands.is_empty()
+            || !self.replies.is_empty()
+            || !self.roster.is_empty()
+            || self.admits_settings_or_edit()
+    }
+
     pub(crate) fn admits_settings_or_edit(&self) -> bool {
         #[cfg(feature = "dev")]
         if self.edit.is_some() {

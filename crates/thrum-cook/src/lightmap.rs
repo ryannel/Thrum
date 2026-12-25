@@ -206,7 +206,7 @@ pub fn request_layout(store: &Cas, request: &LayoutRequest) -> Result<LayoutRepo
     let key = layout_key(request)?;
     let folder = cache_folder(store.store().root());
     let record = folder.join(key.to_hex());
-    if let Ok(bytes) = std::fs::read(&record)
+    if let Ok(bytes) = crate::fs::read(&record)
         && let Ok(digest) = <[u8; 32]>::try_from(bytes.as_slice())
     {
         let product = ContentHash::from_bytes(digest);
@@ -224,10 +224,10 @@ pub fn request_layout(store: &Cas, request: &LayoutRequest) -> Result<LayoutRepo
     let bytes = build(store.store(), request)?;
     LightmapLayout::open(&bytes)?;
     let product = store.put(&bytes)?;
-    std::fs::create_dir_all(&folder)?;
+    crate::fs::create_dir_all(&folder)?;
     let temporary = folder.join(format!(".{}.tmp", key.to_hex()));
-    std::fs::write(&temporary, product.as_bytes())?;
-    std::fs::rename(&temporary, &record)?;
+    crate::fs::write(&temporary, product.as_bytes())?;
+    crate::fs::rename(&temporary, &record)?;
     Ok(LayoutReport {
         key,
         product,

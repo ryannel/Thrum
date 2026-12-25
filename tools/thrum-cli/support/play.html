@@ -118,6 +118,8 @@ if (window.thrumToolsUrl) {
     let incoming = "";
     // The first exchange says that this page is new, so that nobody waits for what the last one took along.
     let joined = false;
+    // When there was last something to send or to answer. A tool that just asked soon asks again.
+    let traffic = 0;
     async function exchangeDev() {
         try {
             if (window.thrum?.exchangeDev) {
@@ -140,6 +142,7 @@ if (window.thrumToolsUrl) {
                     : {headers: {"X-Thrum-Dev": "poll", ...news}, cache: "no-store"});
                 joined ||= report.ok;
                 incoming = report.ok ? await report.text() : "";
+                if (incoming || outgoing) traffic = performance.now();
                 const update = report.headers.get("X-Thrum-Generation");
                 if (update) {
                     lastReport = performance.now();
@@ -150,7 +153,7 @@ if (window.thrumToolsUrl) {
         // Consume queued input now. Poll at the usual rate when idle.
         if (reloading) return;
         if (incoming) void exchangeDev();
-        else setTimeout(exchangeDev, 15);
+        else setTimeout(exchangeDev, performance.now() - traffic < 1000 ? 4 : 15);
     }
     exchangeDev();
 }
@@ -192,7 +195,7 @@ if (window.thrumSound) {
     try {
         const { AudioHandle } = await import("./sound/audio.mjs");
         const mix = await fetch("./sound/mix.wasm");
-        window.thrumAudio = await AudioHandle.create(await mix.arrayBuffer(), { emitters: 48 });
+        window.thrumAudio = await AudioHandle.create(await mix.arrayBuffer(), { emitters: 48, echo: true });
         window.thrumSoundTap = Number(new URLSearchParams(location.search).get("sound-tap") || 0);
         let opening;
         const openSound = () => {

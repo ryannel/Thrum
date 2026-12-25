@@ -294,9 +294,10 @@ fn sun_path(point: vec3<f32>, toward_sun: vec3<f32>) -> SunPathSample {
         world_light_fixture::prepare_scene(gpu, frame, Some(overlay), None, scene).await;
     host.capture_pixels().expect("submit the standard look");
     let drawn = host.resolved_look().to_string();
-    let bounce = "bounced light off (the sky, the ground and the water fill every image";
+    let bounce = "bounced light probes traced in a shader";
     assert!(drawn.contains(bounce), "{drawn}");
-    assert!(drawn.contains("reflections screen-space"), "{drawn}");
+    let reflections = "reflections off (the sky, the ground and the water fill every image";
+    assert!(drawn.contains(reflections), "{drawn}");
 }
 
 fn fill_fog(surface: &thrum_render::contribution::SceneSurface<'_>) {

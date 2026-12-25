@@ -125,7 +125,8 @@ One tick, in the order it happens:
   which runs everywhere, and `AppleTile`, which needs Metal, unified memory and transient storage.
 - **Every method records what was asked, what was chosen and why.** Ray structures, ambient occlusion, Sun shadow and
   bounced light each have one selection, made when the scene is prepared: asking for `Probes` without ray queries gives
-  `Screen` and the reason. Only one ambient occlusion method runs, because two would darken a surface twice.
+  probes whose rays a shader traces, and the reason. Only one ambient occlusion method runs, because two would darken a
+  surface twice.
 - **Hardware that is experimental in wgpu is opt-in at launch** (`capabilities/hardware.rs`): mesh stages, ray queries,
   Metal shader libraries and pipeline archives. A path earns a default by a paired measurement ([the hardware-native
   decision](decisions/HARDWARE-NATIVE-ENGINE.md)).
@@ -312,8 +313,8 @@ One tick, in the order it happens:
 - **An interruption does not replay the past.** Each stretch of output is an epoch. A one-shot that had not started when
   its epoch ended is reported as `Interrupted` and is not played late. Emitters and music resume from the current state.
   Every play reports a `Fate`, so a silent sound has a reason.
-- **Unknown geometry is not a clear path.** A room query that has incomplete coverage says so, and the mix falls back to
-  distance alone ([sound](../SOUND.md)).
+- **A place's echo is said, not measured.** The game describes it, no scene geometry enters the mix, and a mix without
+  one gives the same bits as before ([sound](../SOUND.md)).
 
 ## C12 Budgets, evidence and acceptance — T2 with all owners
 

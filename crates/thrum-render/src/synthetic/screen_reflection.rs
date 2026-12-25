@@ -582,11 +582,9 @@ pub(super) struct ScreenReflection {
 }
 
 impl ScreenReflection {
-    pub(super) const KNOB: &str = "reflection loads";
-
     pub(super) fn new(pipelines: Pipelines) -> Self {
         let settings = QualitySettings::new(vec![QualityKnob {
-            name: Self::KNOB.into(),
+            name: "reflection loads".into(),
             effect: "Image loads one reflected ray may spend; fewer also leave out rough surfaces, and zero all of them",
             value: MARCH_BUDGET,
             range: 0..=MARCH_BUDGET,

@@ -1,5 +1,5 @@
-//! Characters who find their own way: [`Walker3d`] is told where to go, and [`step`] finds the way
-//! over the level, steers everybody clear of each other and moves them.
+//! Characters with a mind of their own: [`Walker3d`] is told where to go, and [`step`] finds the way
+//! over the level, steers everybody clear of each other, moves them and looks and listens for them.
 //! ```
 //! use thrum::prelude::*;
 //! const GROUND: Layer = Layer::new("ground");
@@ -15,22 +15,33 @@
 //! # Game::new("Square").scene(square).test().unwrap();
 //! ```
 
+use std::panic::Location;
+
 use crate::{
     Body3d, Collider3d, Entity, Layer, Layers, Num, Params, Players, Query, Result, Seconds, Tick,
     Transform3d, Vec3, Without, num,
 };
 
 mod ground;
+mod notice;
+mod orders;
+mod senses;
+mod told;
 mod walk;
 mod walkable;
+#[cfg(feature = "dev")]
+pub(crate) mod words;
 
 pub use ground::WalkersGround3d;
 pub(crate) use ground::take_over;
+pub use senses::{Noises3d, Noticed3d, Senses3d};
 pub use walkable::{Walkable3d, WalkableLoan, Workers};
 
 use ground::On;
+use orders::{Leg, Mind, Order};
+use told::{Aside, Told};
 
-/// Where an order sends a walker: a place, or an entity, whose place it follows.
+/// Where an order sends a walker: a place, an entity, whose place it follows, or what somebody noticed.
 /// ```
 /// use thrum::prelude::*;
 /// assert_eq!(Goal3d::from(vec3(1, 0, 2)), Goal3d::Place(vec3(1, 0, 2)));
@@ -49,6 +60,24 @@ pub enum Goal3d {
     /// const PREY: fn(Entity) -> Goal3d = Goal3d::Entity;
     /// ```
     Entity(Entity),
+    /// Whom or what somebody noticed: to within a metre of whom he sees, and to the place of anybody or
+    /// anything else, which he does not forget on the way.
+    /// ```
+    /// use thrum::prelude::*;
+    /// const THIEF: fn(Noticed3d) -> Goal3d = Goal3d::Noticed;
+    /// ```
+    Noticed(Noticed3d),
+}
+
+impl Goal3d {
+    /// The place it is, unless an entity has to be asked.
+    const fn place(&self) -> Option<Vec3> {
+        match self {
+            Self::Place(place) => Some(*place),
+            Self::Entity(_) => None,
+            Self::Noticed(noticed) => Some(noticed.place),
+        }
+    }
 }
 
 impl From<Vec3> for Goal3d {
@@ -60,6 +89,12 @@ impl From<Vec3> for Goal3d {
 impl From<Entity> for Goal3d {
     fn from(entity: Entity) -> Self {
         Self::Entity(entity)
+    }
+}
+
+impl From<Noticed3d> for Goal3d {
+    fn from(noticed: Noticed3d) -> Self {
+        Self::Noticed(noticed)
     }
 }
 
@@ -161,7 +196,7 @@ pub struct Walker3d {
     /// Whether more layers were named than there is room for.
     crowded: bool,
     room: Num,
-    order: Option<Goal3d>,
+    order: Option<Order>,
     runs_there: bool,
     /// Whether the next order is to be run, as a rule said before giving it.
     hurries: bool,
@@ -183,6 +218,10 @@ pub struct Walker3d {
     slow: u8,
     /// How many people away what does not give is, when it is held up by that.
     shut: Option<u8>,
+    /// Where a round or a search has come to, and the memory that waits for him to get there.
+    leg: Leg,
+    mind: Mind,
+    notes: Aside<Told>,
 }
 
 impl Default for Walker3d {
@@ -219,6 +258,9 @@ impl Walker3d {
             left: Num::ZERO,
             slow: 0,
             shut: None,
+            leg: Leg::NONE,
+            mind: Mind::NONE,
+            notes: Told::NONE,
         }
     }
 
@@ -274,28 +316,30 @@ impl Walker3d {
         self
     }
 
-    /// Walk to a place, or to within a metre of an entity, and stand there.
+    /// Walk to a place, or to within a metre of an entity or of whom he sees, and stand there.
     /// ```
     /// use thrum::prelude::*;
     /// fn come(mut walkers: Query<&mut Walker3d>) {
     ///     for walker in &mut walkers { walker.walk_to(vec3(0, 0, 5)); }
     /// }
     /// ```
+    #[track_caller]
     pub fn walk_to(&mut self, goal: impl Into<Goal3d>) {
         let runs = std::mem::take(&mut self.hurries);
-        self.go(goal.into(), runs);
+        self.obey(Order::Go(goal.into()), runs, Location::caller());
     }
 
-    /// Run to a place, or to within a metre of an entity, and stand there.
+    /// Run to a place, or to within a metre of an entity or of whom he sees, and stand there.
     /// ```
     /// use thrum::prelude::*;
     /// fn chase(mut dogs: Query<&mut Walker3d>, thief: Entity) {
     ///     for dog in &mut dogs { dog.run_to(thief); }
     /// }
     /// ```
+    #[track_caller]
     pub fn run_to(&mut self, goal: impl Into<Goal3d>) {
         self.hurries = false;
-        self.go(goal.into(), true);
+        self.obey(Order::Go(goal.into()), true, Location::caller());
     }
 
     /// Have the order that follows be run and not walked.
@@ -315,9 +359,12 @@ impl Walker3d {
     ///     for walker in &mut walkers { walker.stop(); }
     /// }
     /// ```
+    #[track_caller]
     pub fn stop(&mut self) {
         self.hurries = false;
-        if self.order.take().is_some() {
+        if self.order.is_some() {
+            self.given_up(Location::caller());
+            self.order = None;
             if self.going != Going::Falling {
                 self.going = Going::Arrived;
             }
@@ -328,7 +375,7 @@ impl Walker3d {
     }
 
     /// Look toward a place whatever it does, also when only the place it is sent to changes, which is the
-    /// same order. An order to somebody, or one given after [`Self::stop`], ends it.
+    /// same order. Another order, or one given after [`Self::stop`], ends it.
     /// ```
     /// use thrum::prelude::*;
     /// fn watch(walker: &mut Walker3d, door: Vec3) { walker.stop(); walker.face(door); }
@@ -394,28 +441,6 @@ impl Walker3d {
         self.order.is_some() && self.runs_there
     }
 
-    fn go(&mut self, goal: Goal3d, runs: bool) {
-        let same = match (self.order, goal) {
-            (Some(Goal3d::Place(_)), Goal3d::Place(_)) => true,
-            (Some(Goal3d::Entity(old)), Goal3d::Entity(new)) => old == new,
-            _ => false,
-        };
-        if !same {
-            self.face = None;
-            self.fresh = true;
-            self.set_off();
-        } else if let Goal3d::Place(place) = goal
-            && self.goal.distance(place) > ground::STEP
-        {
-            self.set_off();
-        }
-        if runs != self.runs_there {
-            self.fresh = true;
-        }
-        self.runs_there = runs;
-        self.order = Some(goal);
-    }
-
     fn set_off(&mut self) {
         if self.going != Going::Falling {
             self.going = Going::Walking;
@@ -435,6 +460,11 @@ impl Walker3d {
         self.order.filter(|_| !self.stands())?;
         let size = walk::size(self, collider, at).ok()?;
         ground.way_from(size, &self.on, at.position, self.goal)
+    }
+
+    /// Whether its order ends a metre short of somebody.
+    fn meets(&self) -> bool {
+        self.order.is_some_and(|order| order.meets())
     }
 
     /// Stand from now on where it is, at its goal or as near as any way leads.
@@ -494,8 +524,8 @@ impl Walkers3d {
 
 /// The walkers' step, named once in a scene's rules after the rules that give orders and before
 /// `physics3d::step`. It takes in what has changed in the level, finds the ways asked for, steers
-/// everybody and moves them. A rule before it reads how orders went a tick ago, and a rule after it
-/// sees where people are now.
+/// everybody, moves them, and then looks and listens for whoever has [`Senses3d`]. A rule before it
+/// reads how orders went and what was noticed a tick ago, and a rule after it sees where people are now.
 /// ```
 /// use thrum::prelude::*;
 /// const GROUND: Layer = Layer::new("ground");
@@ -509,24 +539,51 @@ impl Walkers3d {
 /// Game::new("Yard").scene(yard).test().unwrap().step().unwrap();
 /// ```
 /// # Errors
-/// A walker has no standing capsule, or a scene has a fifth sort of walker.
+/// A walker has no standing capsule, a scene has a fifth sort of walker, or an order names a mark that is
+/// not set.
 #[expect(
     clippy::needless_pass_by_value,
     reason = "the SDK lends rule parameters by value"
 )]
 pub fn step(
-    mut walkers: Walkers<'_, '_, '_, '_, '_>,
+    mut walkers: Walkers<'_, '_, '_, '_, '_, '_>,
     others: Others<'_, '_, '_, '_>,
+    mut watchers: Watchers<'_, '_, '_, '_>,
     places: Query<'_, &Transform3d, Without<Walker3d>>,
     footing: Footing<'_>,
     players: Players<'_>,
     tick: Tick,
 ) -> Result {
-    walk::step(&mut walkers, &others, &places, footing, players, tick)
+    let Footing {
+        mut ground,
+        mut noises,
+        settings,
+        level,
+        family,
+        random,
+        workers,
+    } = footing;
+    let world = walk::World {
+        level: &level,
+        family: &family,
+        settings: *settings,
+        random: &random,
+        workers,
+        tick,
+    };
+    walk::step(&mut walkers, &others, &places, &mut ground, &world, players)?;
+    notice::step(
+        &mut walkers,
+        &others,
+        &mut watchers,
+        &mut noises,
+        (&level, &family),
+        tick,
+    )
 }
 
 /// The step's walkers, whose references each have a lifetime of their own.
-type Walkers<'t, 'a, 'b, 'c, 'd> = Query<
+type Walkers<'t, 'a, 'b, 'c, 'd, 'e> = Query<
     't,
     (
         Entity,
@@ -534,6 +591,7 @@ type Walkers<'t, 'a, 'b, 'c, 'd> = Query<
         &'b mut Transform3d,
         &'c Collider3d,
         Option<&'d Body3d>,
+        Option<&'e mut Senses3d>,
     ),
 >;
 
@@ -541,8 +599,20 @@ type Walkers<'t, 'a, 'b, 'c, 'd> = Query<
 type Others<'t, 'a, 'b, 'c> =
     Query<'t, (Entity, &'a Transform3d, &'b Collider3d, Option<&'c Body3d>), Without<Walker3d>>;
 
-/// What the step walks on: the ground, the level it is made of, the scene's settings and the workers
-/// that make it.
+/// Whoever has senses and does not walk, such as a camera on a wall.
+type Watchers<'t, 'a, 'b, 'c> = Query<
+    't,
+    (
+        Entity,
+        &'a Transform3d,
+        &'b mut Senses3d,
+        Option<&'c Collider3d>,
+    ),
+    Without<Walker3d>,
+>;
+
+/// What the step walks on and hears: the ground, the level it is made of, the noises, the scene's
+/// settings, its chances and the workers that make the ground.
 #[doc(hidden)]
 ///
 /// ```
@@ -552,8 +622,11 @@ type Others<'t, 'a, 'b, 'c> =
 #[derive(Params)]
 pub struct Footing<'t> {
     ground: crate::ResMut<'t, WalkersGround3d>,
+    noises: crate::ResMut<'t, Noises3d>,
     settings: crate::Res<'t, Walkers3d>,
     level: crate::Level3d<'t>,
+    family: crate::Family<'t>,
+    random: crate::Random,
     workers: Workers,
 }
 
@@ -562,7 +635,7 @@ pub(crate) fn unstepped(rule: &str) -> crate::Error {
     crate::Error::refused(
         "T0627",
         rule,
-        "the scene has walkers, and none of its rules is walkers3d::step",
+        "the scene has walkers, senses or noises, and none of its rules is walkers3d::step",
         "Name walkers3d::step in scene.rules, after the rules that give orders and before physics3d::step.",
     )
 }

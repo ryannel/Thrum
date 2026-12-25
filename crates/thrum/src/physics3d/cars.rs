@@ -7,7 +7,7 @@ use thrum_core::{
     StableId,
     profile::{Number as N, StateDecode, StateEncode},
 };
-use thrum_dynamics3d::{BodyEntry, CarEntry, ContactPartner};
+use thrum_dynamics3d::{BodyEntry, BodyKind, CarEntry, ContactPartner, Wish};
 
 use super::{STEP3D_NAME, from_point, refused};
 use crate::{
@@ -72,6 +72,8 @@ pub struct Car {
     wheel: Option<Model>,
     /// Whether a step has had it.
     known: bool,
+    /// What the last step was asked, which used it up. A tool reads it.
+    asked: Wish,
 }
 
 /// One wheel of a [`Car`], as the last step left it.
@@ -122,6 +124,7 @@ impl Car {
             given: thrum_dynamics3d::Car::new(across, along, radius),
             wheel: None,
             known: false,
+            asked: Wish::default(),
         }
     }
 
@@ -255,7 +258,7 @@ impl Car {
     /// fn chase(mut cars: Query<&mut Car>) { for car in &mut cars { car.drive(1, 0, 0.2); } }
     /// ```
     pub fn drive(&mut self, gas: impl Into<Num>, brake: impl Into<Num>, steer: impl Into<Num>) {
-        self.given.wish = thrum_dynamics3d::Wish {
+        self.given.wish = Wish {
             gas: gas.into().0,
             brake: brake.into().0,
             steer: steer.into().0,
@@ -346,8 +349,9 @@ impl Car {
         }
         Self {
             given: car,
+            wheel: self.wheel,
             known: true,
-            ..*self
+            asked: self.given.wish,
         }
     }
 }
@@ -420,7 +424,7 @@ impl Car {
 }
 
 /// What to do about a car that cannot be.
-const REMEDY: &str = "A Car needs a dynamic Body3d with a Collider3d on its own entity. Its sizes, its travel, its top speed and its time to 100 km/h are above zero, its grip is zero or more, and what it keeps and how steady it is are from 0 to 1.";
+const REMEDY: &str = "A Car needs a dynamic Body3d with a Collider3d on its own entity, for as long as it is there. Its sizes, its travel, its top speed and its time to 100 km/h are above zero, its grip is zero or more, and what it keeps and how steady it is are from 0 to 1.";
 
 /// What the step keeps of the cars between calls: work, and nothing a later tick depends on.
 #[derive(Default)]
@@ -429,28 +433,43 @@ pub(super) struct Scratch {
     moved: Vec<(Entity, Car)>,
 }
 
+/// The place of a body among these. The cars come in the bodies' order, so it is looked for from
+/// the last one's place on, and only then from the start.
+fn place(bodies: &[BodyEntry], from: usize, id: StableId) -> Option<usize> {
+    let (before, after) = bodies.split_at(from);
+    let find = |bodies: &[BodyEntry]| bodies.iter().position(|body| body.id == id);
+    find(after).map(|at| from + at).or_else(|| find(before))
+}
+
 impl Scratch {
-    /// Take in every car, in the order that `write` gives them back.
+    /// Take in every car, in the order that `write` gives them back. `placed` are the bodies, by
+    /// their places in order, that a rule put somewhere else.
     pub(super) fn gather(
         &mut self,
         cars: &Query<'_, (Entity, &mut Car)>,
         bodies: &[BodyEntry],
+        placed: &[usize],
         scale: impl Fn(usize) -> N,
     ) -> crate::Result {
         self.entries.clear();
+        let mut from = 0;
         for (entity, car) in cars {
             let id = StableId(entity.0);
             let refuse = |why: String| {
                 let why = format!("its Car: {why}");
                 refused(STEP3D_NAME, Some(entity), &why, REMEDY)
             };
-            let Some(at) = bodies.iter().position(|body| body.id == id) else {
+            let Some(at) = place(bodies, from, id) else {
                 return Err(refuse("it has no Body3d".into()));
             };
+            from = at;
+            let body = &bodies[at].body;
+            if body.kind() != BodyKind::Dynamic {
+                return Err(refuse("its Body3d is not dynamic".into()));
+            }
             let mut sized = car.sized(scale(at));
-            if !car.known {
-                // One that is put into the world at speed already rolls at it.
-                let body = &bodies[at].body;
+            if !car.known || placed.binary_search(&at).is_ok() {
+                // One that is put into the world, or elsewhere in it, already rolls at its speed.
                 sized.roll(-body.turn.unrotate(body.linear).z);
             }
             sized.check().map_err(|why| refuse(why.to_string()))?;
@@ -480,11 +499,16 @@ impl Car {
         self.given.encode(writer.digest);
         self.wheel.write(writer);
         self.known.write(writer);
+        let asked = &self.asked;
+        for part in [asked.gas, asked.brake, asked.steer] {
+            part.encode(writer.digest);
+        }
+        asked.handbrake.encode(writer.digest);
     }
 }
 
 impl Data for Car {
-    const SCHEMA: &'static str = "thrum::physics3d::Car(thrum-dynamics3d car, wheel, known)";
+    const SCHEMA: &'static str = "thrum::physics3d::Car(thrum-dynamics3d car, wheel, known, asked)";
     const MAX_ENCODED_BYTES: usize = <Option<Model> as Data>::MAX_ENCODED_BYTES.saturating_add(512);
 
     fn same_encoding(&self, other: &Self) -> bool {
@@ -506,13 +530,18 @@ impl Data for Car {
             given: thrum_dynamics3d::Car::decode(reader.0).map_err(|_| InvalidData)?,
             wheel: reader.field("wheel")?,
             known: reader.field("known")?,
+            asked: Wish {
+                gas: reader.field::<Num>("gas")?.0,
+                brake: reader.field::<Num>("brake")?.0,
+                steer: reader.field::<Num>("steer")?.0,
+                handbrake: reader.field("handbrake")?,
+            },
         })
     }
 
     #[cfg(feature = "dev")]
     fn dev_read(&self) -> crate::dev::FieldValue {
-        let car = &self.given;
-        let wish = &car.wish;
+        let (car, asked) = (&self.given, &self.asked);
         let mut seen = serde_json::json!({
             "speed": self.speed().dev_read(),
             "drift": self.drift().dev_read(),
@@ -521,10 +550,10 @@ impl Data for Car {
             "steered_degrees": Num(car.steered() * DEGREES).dev_read(),
             "wheels": wheels_seen(car),
             "asked": {
-                "gas": Num(wish.gas).dev_read(),
-                "brake": Num(wish.brake).dev_read(),
-                "steer": Num(wish.steer).dev_read(),
-                "handbrake": wish.handbrake,
+                "gas": Num(asked.gas).dev_read(),
+                "brake": Num(asked.brake).dev_read(),
+                "steer": Num(asked.steer).dev_read(),
+                "handbrake": asked.handbrake,
             },
             "driven": format!("{:?}", car.driven),
             "gears": car.gears,

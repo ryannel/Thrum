@@ -341,6 +341,9 @@ pub(crate) struct ReloadHandoff {
     /// What the resources had worked out, which the new code need not do again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     made: Vec<Vec<u8>>,
+    /// The screen's clock, so that what moves by it goes on from where it was.
+    #[serde(default)]
+    seconds: f64,
 }
 
 impl ReloadHandoff {
@@ -353,6 +356,7 @@ impl ReloadHandoff {
             level: None,
             level_refused: None,
             made: Vec::new(),
+            seconds: 0.0,
         }
     }
 }
@@ -522,6 +526,7 @@ impl TestGame {
             level: None,
             level_refused: None,
             made: self.authority.state.resources.hand_over(&self.level3d()),
+            seconds: self.screen.seconds_f64,
         })
     }
 
@@ -751,6 +756,7 @@ impl Game {
     ) -> Result<(TestGame, ReloadOutcome)> {
         let first = (self.first)();
         let mut handoff = handoff;
+        let seconds = handoff.seconds;
         crate::walkers3d::take_over(std::mem::take(&mut handoff.made));
         #[cfg(feature = "dev")]
         let (level, refused) = (handoff.level.take(), handoff.level_refused.take());
@@ -768,6 +774,9 @@ impl Game {
             .reload_outcome
             .take()
             .expect("reload entry records outcome");
+        if outcome.kept_world {
+            game.screen.set_clock(seconds);
+        }
         #[cfg(feature = "dev")]
         if outcome.kept_world {
             let refused = level.map_or(refused, |level| {

@@ -7,7 +7,6 @@
 use std::path::Path;
 #[cfg(target_os = "macos")]
 use std::{
-    cell::Cell,
     path::PathBuf,
     time::{Duration, Instant},
 };
@@ -21,7 +20,7 @@ use thrum_render::{
     },
     present::SurfaceProfile,
     runtime::{CaptureLimits, FrameConfig, FrameHost, SurfaceOutput},
-    synthetic::{JITTER_FRAMES, OUTPUT_FORMAT},
+    synthetic::OUTPUT_FORMAT,
 };
 
 #[cfg(target_os = "macos")]
@@ -168,8 +167,6 @@ pub(super) type Host = FrameHost<StillWorld, SkyScene>;
 pub(super) struct Still {
     extent: [u32; 2],
     settle: u32,
-    /// Frames submitted so far, which is where the sub-pixel sample positions have got to.
-    submitted: Cell<u32>,
     /// Where held frames are presented, in place of the window's drawable.
     output: Option<wgpu::TextureView>,
 }
@@ -200,7 +197,6 @@ impl Still {
         Self {
             extent,
             settle,
-            submitted: Cell::new(0),
             output,
         }
     }
@@ -251,7 +247,6 @@ impl Still {
                 })
                 .map_err(|error| AwaitDrawnError::Device(format!("{error:?}")))?;
             if submitted {
-                self.submitted.set(self.submitted.get().wrapping_add(1));
                 return Ok(());
             }
             if Instant::now() >= deadline {
@@ -306,12 +301,8 @@ impl Still {
             drain(host)?;
             return Ok(pixels);
         }
-        // Start every picture at the first sample position with no history, so it does not
-        // depend on what was drawn, or for how many frames, while the content loaded.
-        while !self.submitted.get().is_multiple_of(JITTER_FRAMES) {
-            self.draw(host)?;
-            drain(host)?;
-        }
+        // Start every picture with no history, so it does not depend on what was drawn, or for how
+        // many frames, while the content loaded.
         host.invalidate_history();
         for _ in 1..self.settle {
             self.draw(host)?;

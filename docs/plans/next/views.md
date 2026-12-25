@@ -249,10 +249,10 @@ At 2 m all ten Sun layers are shared, in 20 maps and 212 MB. At 8 m eight, in 28
 
 - **A shared layer is centred between the two** and wider by half their distance, so its texels grow by a quarter at
   most. Change its radius only when a view leaves the slack, or shadows swim. A layer is named by Sun, centre, radius
-  and size, for item 7 of the roadmap too.
+  and size, for item 6 of the roadmap too.
 - **The layers that part first are the dear ones,** drawn four times. Try first to draw them once while they serve one
   of two views: that leaves 16 maps at 8 m and 15 at 30. Look at a near shadow's outline in motion before keeping it.
-- **Probes keep one budget:** 2,000 are brought up to date in a picture, whoever they are for. So parting costs 38 MB
+- **Probes keep one budget:** 2,000 are brought up to date in a picture, whoever they are for. So parting costs 24 MB
   and no time, and light that changes settles at half the pace.
 - **Sizes follow the pane's scale.** A quarter draws everything half as large, so a layer of 1,024² is as sharp there,
   and four quarters far apart hold what one whole view does. Any other pane has the window's scale and keeps 2,048².

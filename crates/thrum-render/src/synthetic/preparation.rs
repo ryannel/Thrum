@@ -20,7 +20,7 @@ use super::{
 use crate::abi::AbiError;
 use crate::atmosphere::{AtmospherePrepared, CloudPrepared, ground_band};
 use crate::binding;
-use crate::capabilities::LampShadowMethod;
+use crate::capabilities::{GlobalIlluminationFallback, LampShadowMethod, RayProvider};
 use crate::light::{DIRECTIONAL_BYTES, ENVIRONMENT_BYTES};
 use crate::pass_key::PipelineRole;
 use crate::records::{CloudField, ClusterHead, LocalSource};
@@ -39,7 +39,7 @@ impl PreparedSynthetic {
         capabilities.recipe().map_err(RenderError::Recipe)?;
         let mut admission = scene.ray_admission(capabilities);
         loop {
-            match Box::pin(Self::prepare_candidate(
+            match Box::pin(Self::prepare_admitted(
                 capabilities,
                 queue,
                 scene,
@@ -62,6 +62,47 @@ impl PreparedSynthetic {
         }
     }
 
+    /// Prepare the scene with the rays it is admitted to. One whose probes a shader would light is
+    /// prepared without them where the device makes nothing of that shader.
+    pub(super) async fn prepare_admitted(
+        capabilities: &DeviceCapabilities,
+        queue: &wgpu::Queue,
+        scene: &SyntheticScene,
+        lighting: FrameLighting,
+        exposure: f32,
+        internal: Option<MeshSelection>,
+        mut retained_ray_meshes: Option<RetainedRayMeshes>,
+        admission: RayStructureSelection,
+    ) -> Result<Self, RenderError> {
+        let asks = matches!(
+            scene.global_illumination,
+            crate::capabilities::GlobalIlluminationRequest::Probes { .. }
+        );
+        let mut without_probes = false;
+        loop {
+            match Box::pin(Self::prepare_candidate(
+                capabilities,
+                queue,
+                scene,
+                lighting,
+                exposure,
+                internal.clone(),
+                retained_ray_meshes.take(),
+                admission,
+                without_probes,
+            ))
+            .await
+            {
+                Err(RenderError::RayPreparation | RenderError::Gpu(_))
+                    if asks && !without_probes && admission != RayStructureSelection::Enabled =>
+                {
+                    without_probes = true;
+                }
+                result => return result,
+            }
+        }
+    }
+
     #[expect(
         clippy::too_many_lines,
         reason = "one finite pipeline preparation transaction keeps the layouts and validation together"
@@ -75,6 +116,7 @@ impl PreparedSynthetic {
         internal: Option<MeshSelection>,
         retained_ray_meshes: Option<RetainedRayMeshes>,
         ray_structure_selection: RayStructureSelection,
+        without_probes: bool,
     ) -> Result<Self, RenderError> {
         let culling_selection = CullingSelection::resolve(scene.camera_culling, capabilities);
         let camera_mode = culling_selection.resolved;
@@ -103,20 +145,22 @@ impl PreparedSynthetic {
             scene.lamp_shadows,
             ray_structure_selection,
         );
-        let probe_admission =
-            if !atmosphere_lit && ray_structure_selection == RayStructureSelection::Enabled {
-                RayStructureSelection::PreparationFailed
-            } else {
-                ray_structure_selection
-            };
         let mut global_illumination = crate::capabilities::GlobalIlluminationSelection::resolve(
             scene.global_illumination,
-            probe_admission,
+            ray_structure_selection,
+            if !atmosphere_lit {
+                Some(GlobalIlluminationFallback::NoSky)
+            } else if without_probes {
+                Some(GlobalIlluminationFallback::NotMade)
+            } else {
+                None
+            },
         )?;
         let mut reflections = crate::capabilities::ReflectionsSelection::resolve(scene.reflections);
         let probes_enabled = global_illumination.probes();
+        let probe_structure = global_illumination.ray_provider == Some(RayProvider::Hardware);
         let hit_radiance_selection = crate::capabilities::HitRadianceSelection::resolve(
-            scene.ray_hit_radiance || scene.view.traced_reflection() || probes_enabled,
+            scene.ray_hit_radiance || scene.view.traced_reflection() || probe_structure,
             ray_structure_selection,
         );
         let ambient_selection = crate::capabilities::AmbientOcclusionSelection::resolve(
@@ -160,7 +204,7 @@ impl PreparedSynthetic {
             ambient_enabled,
             soft_sun: soft_sun_enabled,
             lamp_shadows: shadow_selection.lamps,
-            bounce: global_illumination.screen_bounce().then_some(
+            bounce: global_illumination.screen_bounce.then_some(
                 ambient_selection.method
                     != Some(crate::capabilities::AmbientOcclusionMethod::ScreenSpace),
             ),
@@ -246,8 +290,7 @@ impl PreparedSynthetic {
         let needs_structure = traced_forward
             || scene.ray_structure
             || scene.view.traced_geometry()
-            || hit_radiance_selection.enabled
-            || probes_enabled;
+            || hit_radiance_selection.enabled;
         let ray_structure_selection = if needs_structure {
             ray_structure_selection
         } else if ray_structure_selection == RayStructureSelection::Enabled {
@@ -269,6 +312,11 @@ impl PreparedSynthetic {
         } else {
             None
         };
+        let ray_tree =
+            (global_illumination.ray_provider == Some(RayProvider::Compute)).then(|| {
+                mesh_arena.enable_ray_shapes();
+                raytrace::SceneTree::new(device, instance_count)
+            });
         // Separate locals keep the scopes in stack order even on an early return.
         let internal_scope = ray_structure
             .is_some()
@@ -962,6 +1010,7 @@ impl PreparedSynthetic {
             SdrToneStage::new(
                 device,
                 PipelineRole::Display.pipeline_key(generation, SYNTHETIC_REVISION),
+                scene.lens,
             )
             .with_prepared_draws(prepared_draws)
         };
@@ -993,8 +1042,13 @@ impl PreparedSynthetic {
         } else {
             None
         };
-        let hit_radiance = (hit_radiance_selection.enabled && ray_structure.is_some())
-            .then(|| raytrace::HitRadianceState::new(device, queue, cloud.is_some()));
+        let hit_radiance = if ray_tree.is_some() {
+            Some(RayProvider::Compute)
+        } else {
+            (hit_radiance_selection.enabled && ray_structure.is_some())
+                .then_some(RayProvider::Hardware)
+        }
+        .map(|provider| raytrace::HitRadianceState::new(device, queue, provider, cloud.is_some()));
         let traced_view = (scene.view.traced_geometry() && ray_structure.is_some())
             .then(|| Box::new(raytrace::TracedView::new(device, &view_layout)));
         let traced_reflection_view = if scene.view.traced_reflection()
@@ -1065,7 +1119,9 @@ impl PreparedSynthetic {
             pipeline_error = scope.pop().await.or(pipeline_error);
         }
         #[cfg(feature = "creation-counters")]
-        if probes_enabled && capabilities.fail_probe_volume_preparation {
+        if (global_illumination.ray_provider)
+            .is_some_and(|provider| capabilities.fails_probes_by.contains(&provider))
+        {
             return Err(RenderError::RayPreparation);
         }
         #[cfg(feature = "creation-counters")]
@@ -1117,6 +1173,7 @@ impl PreparedSynthetic {
             queue: queue.clone(),
             live_materials,
             ray_structure,
+            ray_tree,
             hit_radiance,
             hit_radiance_selection,
             traced_view,
@@ -1124,7 +1181,7 @@ impl PreparedSynthetic {
             ray_structure_selection,
             shadow_selection,
             lamp_shadows,
-            lamp_light_groups: std::sync::OnceLock::new(),
+            still_light_groups: std::sync::OnceLock::new(),
             soft_sun,
             ambient,
             ambient_selection,
@@ -1323,15 +1380,15 @@ struct LightFeatures {
     lamp_shadows: Option<LampShadowMethod>,
     /// The bounce's bindings; `Some(true)` when its frame is bound apart.
     bounce: Option<bool>,
-    /// LIGHTING's probe volume read bindings (slots 35..=39).
+    /// LIGHTING's probe volume read bindings (slots 35..=37).
     probes: bool,
     /// LIGHTING's screen-space reflection bindings (slots 40..=43).
     reflections: bool,
 }
 
 /// The light step's layout. What the picture can best do without gives way until its images fit
-/// one pass of this device: first the bounce the camera sees, which tints contacts, and then the
-/// reflections. A scene lit by probes keeps both, because a device that traces has images to spare.
+/// one pass of this device: first the bounce of what the camera sees, and then the reflections. The
+/// probes stay, because without their light a room is dark or a sealed one is lit by the sky.
 fn fit_lights(
     limits: &wgpu::Limits,
     shadows: bool,
@@ -1339,7 +1396,7 @@ fn fit_lights(
     features: &mut LightFeatures,
 ) -> Result<(forward::Weather, Vec<wgpu::BindGroupLayoutEntry>, usize), RenderError> {
     let mut laid = forward_layout(limits, shadows, air_shadow, *features);
-    if laid.is_err() && !features.probes && features.bounce.take().is_some() {
+    if laid.is_err() && features.bounce.take().is_some() {
         laid = forward_layout(limits, shadows, air_shadow, *features);
     }
     if laid.is_err() && std::mem::take(&mut features.reflections) {

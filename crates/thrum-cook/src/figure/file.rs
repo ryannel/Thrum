@@ -95,7 +95,7 @@ pub(crate) fn motions<'p>(
 ) -> std::collections::BTreeSet<PathBuf> {
     let mut found = std::collections::BTreeSet::new();
     for path in sources.filter(|path| is_figure(path)) {
-        let Ok(text) = std::fs::read_to_string(root.join(path)) else {
+        let Ok(text) = crate::fs::read_to_string(root.join(path)) else {
             continue;
         };
         // A file that cannot be read is told of when its model is.
@@ -103,8 +103,10 @@ pub(crate) fn motions<'p>(
             continue;
         };
         let folder = path.parent().unwrap_or(Path::new(""));
-        let beside = |motion: &String| crate::material::beside(folder, motion);
-        found.extend(figure.motion.iter().filter_map(beside));
+        let lent = figure.motion.iter();
+        let lent = lent.filter_map(|motion| crate::material::beside(folder, motion));
+        // A model that names itself is refused as it is read, and not left out.
+        found.extend(lent.filter(|lent| self::path(lent) != path));
     }
     found
 }

@@ -9,9 +9,11 @@ use crate::{
 
 pub(crate) mod authored;
 pub(crate) mod check;
+mod hit_stop;
 mod phase;
 mod players;
 mod program;
+pub use hit_stop::{HitStop, StillRequests};
 pub use phase::{Phase, PhaseMut, PhaseRequests, SceneRequests, Scenes};
 pub use players::{PlayerLine, PlayerSpawn, SpawnCallback};
 #[cfg(feature = "multiplayer")]
@@ -112,6 +114,8 @@ pub(crate) struct Definition {
     pub(crate) sky: Option<crate::Sky>,
     pub(crate) ground: Option<crate::Ground>,
     pub(crate) acoustics: Option<crate::Acoustics>,
+    /// The lens the scene starts with, and the text the display draws it with.
+    pub(crate) lens: Option<(crate::Lens, crate::frame::lens::Glass)>,
     pub(crate) music: Option<crate::MusicAsset>,
     pub(crate) background: Option<crate::Color>,
     pub(crate) lighting: Option<crate::Lighting2d>,
@@ -125,12 +129,14 @@ impl Definition {
         !self.tiles.is_empty() || self.level_limit.is_some()
     }
 
-    /// Whether the scene says it shows a 3D world: a `Camera3d`, a sky, a ground or acoustics.
+    /// Whether the scene says it shows a 3D world: a `Camera3d`, a sky, a ground, acoustics or
+    /// a lens.
     pub(crate) fn is_3d(&self) -> bool {
         self.camera3d.is_some()
             || self.sky.is_some()
             || self.ground.is_some()
             || self.acoustics.is_some()
+            || self.lens.is_some()
     }
 
     pub(crate) fn level_limit(&self) -> usize {
@@ -492,6 +498,18 @@ impl<S: SceneType> Scene<S> {
     /// ```
     pub fn acoustics(&mut self, acoustics: crate::Acoustics) {
         self.definition.acoustics = Some(acoustics);
+    }
+
+    /// See this 3D scene through a lens: a vignette, film grain, colour fringes, bent lines and the
+    /// exposure. The screen's `Screen<Lens>` changes it while the scene runs. Put `Lens::clean()` in
+    /// a scene where only something that happens changes it.
+    ///
+    /// ```
+    /// let mut scene = thrum::Scene::<()>::default();
+    /// scene.lens(thrum::Lens::clean().vignette(0.4).grain(0.4));
+    /// ```
+    pub fn lens(&mut self, lens: crate::Lens) {
+        self.definition.lens = Some((lens, crate::frame::lens::glass()));
     }
 
     /// Choose the music this scene starts: on entry the screen's `Screen<Music>` says it.

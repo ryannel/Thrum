@@ -79,7 +79,7 @@ pub fn watch_when<Permit>(
     on_cycle: impl FnMut(&WatchEvent),
 ) -> Result<(), CookError> {
     // FSEvents reports canonical paths (for example /private/var for /var).
-    let root = source.canonicalize()?;
+    let root = crate::fs::canonicalize(source)?;
     watch_with_registration(cooker, &root, stop, admit, on_cycle, |root, sender| {
         let mut watcher = notify::recommended_watcher(move |event| {
             sender.send(Notice::Event(event)).ok();

@@ -133,7 +133,7 @@ if (window.thrumSound) {
     try {
         const { AudioHandle } = await import("./sound/audio.mjs");
         const mix = await take("sound/mix.wasm");
-        window.thrumAudio = await AudioHandle.create(await mix.arrayBuffer(), { emitters: 48 });
+        window.thrumAudio = await AudioHandle.create(await mix.arrayBuffer(), { emitters: 48, echo: true });
         window.thrumSoundTap = Number(new URLSearchParams(location.search).get("sound-tap") || 0);
         let opening;
         const openSound = () => {

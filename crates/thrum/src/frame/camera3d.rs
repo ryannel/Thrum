@@ -158,6 +158,8 @@ pub struct Camera3d {
     /// How far it has lately moved and turned in a picture, as [`View::way_to`] gives it.
     pace: [f32; 2],
     viewport: Option<[f32; 2]>,
+    /// The bend of the lens this picture is seen through.
+    bend: f32,
 }
 
 /// What a damped camera follows, and where it has come to.
@@ -204,6 +206,8 @@ pub(crate) struct View {
     /// Vertical field of view in degrees.
     pub(crate) fov: f32,
     pub(crate) near: f32,
+    /// How far the lens bows straight lines outward, as [`Lens::bend`](crate::Lens) has it.
+    pub(crate) bend: f32,
 }
 
 impl View {
@@ -228,10 +232,13 @@ impl View {
         if -seen.z < self.near {
             return None;
         }
-        let scale = extent[1] * 0.5 / (self.fov.to_radians() * 0.5).tan() / -seen.z;
+        let scale = 1.0 / (self.fov.to_radians() * 0.5).tan() / -seen.z;
+        let wide = extent[0] / extent[1];
+        let flat = [seen.x * scale, -seen.y * scale];
+        let [across, down] = super::lens::bent(self.bend, flat, wide.hypot(1.0));
         Some([
-            seen.x.mul_add(scale, extent[0] * 0.5),
-            (-seen.y).mul_add(scale, extent[1] * 0.5),
+            (across + wide) * extent[1] * 0.5,
+            (down + 1.0) * extent[1] * 0.5,
         ])
     }
 
@@ -242,6 +249,7 @@ impl View {
             rotation: self.rotation.slerp(to.rotation, fraction),
             fov: blend(self.fov, to.fov),
             near: blend(self.near, to.near),
+            bend: to.bend,
         }
     }
 
@@ -264,6 +272,11 @@ pub(crate) struct Followed {
     pub(crate) reach: [f32; 3],
     /// Land on it with no ease: it was teleported, or it is a new character.
     pub(crate) snap: bool,
+    /// Its velocity in the last tick, for a camera that lands behind it on its way.
+    pub(crate) velocity: [f32; 3],
+    /// How long it has moved since the last picture, in seconds: not at all while the world stands
+    /// still, however many pictures show it. `None` when the last picture does not lead up to this.
+    pub(crate) moved: Option<f32>,
 }
 
 /// What stands about a camera in the scene.
@@ -392,9 +405,11 @@ impl Camera3d {
                 rotation: Quat::IDENTITY,
                 fov: 50.0,
                 near: 0.1,
+                bend: 0.0,
             },
             pace: [0.0; 2],
             viewport: None,
+            bend: 0.0,
         }
     }
 
@@ -750,6 +765,7 @@ impl Camera3d {
             shown: self.shown,
             pace: self.pace,
             viewport: self.viewport,
+            bend: self.bend,
             cut: ease.is_none(),
             track: None,
             ease,
@@ -779,7 +795,8 @@ impl Camera3d {
     }
 
     /// The line from the camera through a point of the screen, for picking what is under the
-    /// pointer. The point is in the pixels `Pointer::position` gives, from the top left.
+    /// pointer. The point is in the pixels `Pointer::position` gives, from the top left. A lens that
+    /// bends the picture bends the line with it.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -790,8 +807,11 @@ impl Camera3d {
     pub fn ray(&self, point: [f32; 2]) -> Ray3d {
         let extent = self.viewport.unwrap_or(DEFAULT_EXTENT);
         let reach = (self.shown.fov.to_radians() * 0.5).tan();
-        let across = (point[0] / extent[0]).mul_add(2.0, -1.0) * reach * extent[0] / extent[1];
-        let up = (point[1] / extent[1]).mul_add(-2.0, 1.0) * reach;
+        let wide = extent[0] / extent[1];
+        let across = (point[0] / extent[0]).mul_add(2.0, -1.0) * wide;
+        let up = (point[1] / extent[1]).mul_add(-2.0, 1.0);
+        let flat = super::lens::unbent(self.bend, [across, up], wide.hypot(1.0));
+        let [across, up] = flat.map(|axis| axis * reach);
         let along = (self.shown.rotation * Point::new(across, up, -1.0)).normalize_or(Point::NEG_Z);
         let to_vec = |[x, y, z]: [f32; 3]| vec3(x, y, z);
         Ray3d {
@@ -818,6 +838,12 @@ impl Camera3d {
 
     pub(crate) fn observe_viewport(&mut self, extent: [f32; 2]) {
         self.viewport = Some(extent);
+    }
+
+    /// See the next picture through a lens with this bend.
+    pub(crate) fn see_through(&mut self, bend: f32) {
+        self.bend = bend;
+        self.shown.bend = bend;
     }
 
     /// Whether two cameras stand and move alike, whatever each is doing now.
@@ -863,6 +889,7 @@ impl Camera3d {
     pub(crate) fn carry_view(&mut self, from: &Self) {
         self.turn = from.turn;
         self.shown = from.shown;
+        self.bend = from.bend;
         self.pace = from.pace;
         self.shake = self.shake.or(from.shake);
         self.kicks.carry(&from.kicks);
@@ -909,9 +936,11 @@ impl Camera3d {
         }
         if self.rig == Rig::Chase {
             let turns = self.damping.num().float();
-            let chase = match (&followed, chase.filter(|_| !(snap || jumped))) {
-                (Some(followed), chase) => Some(Chase::go_on(chase, followed, turns, dt)),
-                (None, chase) => chase,
+            // What moves it is the world's own time, so a picture that shows a tick again keeps it.
+            let last = chase.filter(|_| !jumped);
+            let chase = match &followed {
+                Some(followed) => Some(Chase::go_on(last, followed, turns)),
+                None => last,
             };
             if let Some(mut chase) = chase {
                 view = chase.view(self, track.middle.map(Point::from_array), room);
@@ -1148,6 +1177,7 @@ impl Camera3d {
             rotation,
             fov: finite(self.fov, 50.0).clamp(1.0, 170.0),
             near: finite(self.near, 0.1).clamp(0.001, 100.0),
+            bend: self.bend,
         }
     }
 
@@ -1192,7 +1222,7 @@ impl Camera3d {
     }
 }
 
-fn finite(value: f32, otherwise: f32) -> f32 {
+pub(super) fn finite(value: f32, otherwise: f32) -> f32 {
     if value.is_finite() { value } else { otherwise }
 }
 

@@ -2364,10 +2364,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
 
     /// Let this frame take the qualities that were asked for since the last one.
     fn commit_qualities(&mut self) {
-        self.prepared.commit_lamp_quality();
+        self.prepared.commit_part_qualities();
         if let Some(scene) = self.prepared.three_d_mut() {
-            scene.commit_hit_radiance_quality();
-            scene.commit_reflection_quality();
             scene.commit_atmosphere_quality();
             scene.commit_sun_penumbra_quality();
             scene.commit_ambient_quality();

@@ -266,7 +266,7 @@ fn promote_code(
             use std::io::Write as _;
             let _reported = writeln!(
                 std::io::stderr().lock(),
-                "code reload: {why}; the game opens again in a new window"
+                "code reload: {why}; the game opens again"
             );
         }
         json!({"restart":true,"diagnostic":why})
@@ -384,10 +384,12 @@ impl Promotion {
             "kept"
         };
         let mut reply = json!({"reloaded":reloaded,"world":world,"tick":status["tick"],"digest":status["result"]["digest"],
-            "adapter":status["result"]["adapter"],"assets":status["result"]["assets"],"recording":status["result"]["recording"],
-            "compiled_units":self.units.len(),"units":self.units,"rules_clippy_runs":u32::from(self.checked_by.is_some()),
+            "compiled_units":self.units.len(),"rules_clippy_runs":u32::from(self.checked_by.is_some()),
             "step_ms":{"cook_ms":cook_ms,"check_ms":self.check_ms,"compile_ms":self.compile_ms,
             "handoff_ms":elapsed(self.handoff),"total_ms":elapsed(started)}});
+        if reloaded.contains(&"assets") {
+            reply["assets"] = status["result"]["assets"].clone();
+        }
         if !self.units.is_empty() {
             reply["compiled_by"] = if self.direct.is_some() {
                 "rustc"
@@ -407,8 +409,22 @@ impl Promotion {
         if let Some(message) = said.into_iter().find_map(Value::as_str) {
             reply["reason"] = message.into();
         }
-        if !outcome.is_null() {
-            reply["handoff"] = outcome.clone();
+        // The rest of what the game said is in the fields above, or in `status`.
+        for (name, usual) in [
+            ("loaded_by", json!("memory")),
+            ("setting_clamps", json!([])),
+        ] {
+            let said = &outcome[name];
+            let way = said.get("way").unwrap_or(said);
+            if !said.is_null() && *way != usual {
+                reply["handoff"][name] = said.clone();
+            }
+        }
+        for time in reply["step_ms"].as_object_mut().into_iter().flatten() {
+            // A tenth of a millisecond is as well as anybody can compare two saves.
+            if let Some(ms) = time.1.as_f64() {
+                *time.1 = ((ms * 10.).round() / 10.).into();
+            }
         }
         reply
     }
@@ -469,6 +485,14 @@ impl AgentGame {
         self.live
             .as_ref()
             .map(|live| (std::sync::Arc::clone(&self.watch), live.drawn))
+    }
+
+    /// Whether a save waits that a reload would bring in. Pictures and models show by themselves.
+    pub(crate) fn save_waits(&self) -> bool {
+        self.live.as_ref().is_some_and(|live| {
+            let published = changes::Check::Published;
+            live.changes.verify(&live.accepted, published).is_err()
+        })
     }
 
     pub(crate) fn reload(&mut self) -> Value {

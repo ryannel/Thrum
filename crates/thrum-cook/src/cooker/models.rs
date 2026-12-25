@@ -44,7 +44,7 @@ impl Cooker {
             Arc::clone(model)
         } else {
             let root = &self.config.source;
-            let bytes = std::fs::read(root.join(path))?;
+            let bytes = crate::fs::read(root.join(path))?;
             if ContentHash::of(&bytes) != hash {
                 return Err(CookError::SourceChanged);
             }

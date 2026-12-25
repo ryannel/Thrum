@@ -416,6 +416,11 @@ impl Source {
             }
             Thing::Piece { system, .. } => json!({"kind": "scenery", "system": system}),
             Thing::System(system) if **system == *thrum_land_gpu::OWNER => ground(game, of),
+            Thing::System(system) if **system == *thrum_land_gpu::GRASS => {
+                let mut told = ground(game, of);
+                told["kind"] = "grass".into();
+                told
+            }
             Thing::System(system) => {
                 let mut told = json!({"kind": "scenery", "system": &**system});
                 let poured = of.at.filter(|_| **system == *"water");

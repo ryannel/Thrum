@@ -1,6 +1,5 @@
 use std::{
     collections::{HashMap, HashSet},
-    fs,
     path::Path,
 };
 
@@ -27,16 +26,16 @@ pub(super) fn record(
         .as_f64()
         .ok_or("missing jitter calibration")?;
     let on = take(device, queue, capabilities, derived)?;
-    fs::write(
+    super::keep(
         output,
-        serde_json::to_vec(&json!({
+        &json!({
             "target": "mac-metal", "adapter": format!("{:?}", capabilities.adapter()),
             "ticks": TICKS, "crowd_rows": COUNT, "chosen_band": ORDER_BAND, "derived_band": derived,
             "derivation": "90th percentile of tick-to-tick pair sort-difference changes at exact-sort reversals on consecutive overlapping ticks, rounded up to 0.01 world units. Reversal-conditioned samples avoid counting ordinary one-way motion as jitter.",
             "pair_rule": "Compare rank changes in renderer-retained slot order for all near same-layer pairs with both identities present on the previous tick. Independent sweep over present rectangles and prior ranks.",
             "overlap": "Positive screen overlap of two committed axis-aligned sprite rectangles clipped to the whole-crowd camera; both arms report true-order errors against the chosen positive band.",
             "off": off, "on": on,
-        }))?,
+        }),
     )?;
     if (ORDER_BAND - derived).abs() > 1e-10 {
         return Err(format!("set Crowd band to measured value {derived}").into());

@@ -117,7 +117,7 @@ pub(crate) fn listed(
 }
 
 fn record(root: &Path, name: &str, path: &Path) -> Result<(Value, Model), CookError> {
-    let bytes = std::fs::read(path)?;
+    let bytes = crate::fs::read(path)?;
     let (model, size, gaits, cloths) = guarded(|| {
         let model = Model::read(root, path.strip_prefix(root).unwrap_or(path), &bytes)?;
         let size = crate::mesh::measure(path, &model)?;
@@ -205,6 +205,28 @@ mod tests {
         let refused = records(root.path(), vec![broken]).expect("readable");
         let refused = refused.expect_err("broken").to_string();
         assert!(refused.contains("broken.glb:1:1: T0619"), "{refused}");
+    }
+
+    #[test]
+    fn a_model_that_cannot_be_read_is_named_with_the_file_that_is_missing() {
+        let root = thrum_test_support::Scratch::new("sdk-model-unread");
+        let gone = root.join("gone.glb");
+        let read = records(root.path(), vec![gone.clone()]).expect_err("no such file");
+        let told = format!("could not read {}: ", gone.display());
+        assert!(read.to_string().starts_with(&told), "{read}");
+        let asked = crate::sdk_figure(root.path(), &gone).expect_err("no such file");
+        assert!(asked.to_string().contains(&told), "{asked}");
+        // The file beside it, and not the model that is there.
+        let mut lift = ModelWriter::default();
+        lift.node(Node::new("deck", None, [0.0; 3]));
+        lift.part(Part::cuboid([0.0; 3], [1.0, 0.1, 0.5]), None);
+        lift.write_gltf(root.path(), "lift").expect("write");
+        std::fs::remove_file(root.join("lift.bin")).expect("its buffer");
+        let refused = records(root.path(), vec![root.join("lift.gltf")]).expect("readable");
+        let refused = refused.expect_err("no buffer").to_string();
+        for part in ["lift.gltf:1:1: T0619", "could not read ", "lift.bin: "] {
+            assert!(refused.contains(part), "{part:?} is not in: {refused}");
+        }
     }
 
     /// Files that the `gltf` crate parses, and whose readers it would stop.

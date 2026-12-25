@@ -351,7 +351,8 @@ pub(super) fn solid() -> Outcome {
     // A game's generated catalog does this when it lists a model.
     crate::__derive::link_models();
     let game = Game::new("Solid").scene(scene_solid).test()?;
-    let mut shown = Shown::new(game, &device()?)?;
+    let device = device()?;
+    let mut shown = Shown::new(game, &device)?;
     let sky = shown.things([160, 3])?;
     assert_eq!(sky[0]["kind"], "sky", "{sky:?}");
     let ground = shown.things([160, 178])?;
@@ -392,5 +393,19 @@ pub(super) fn solid() -> Outcome {
     let refused = shown.ask(json!({"request": "pixel", "x": 4_000, "y": 2}))?;
     let refused = refused["error"].as_str().unwrap_or_default();
     assert!(refused.contains("320"), "{refused}");
+
+    // A lens that bows the picture outward shows the post farther out than it stands.
+    let bent = |scene: &mut Scene| {
+        scene_solid(scene);
+        scene.lens(Lens::clean().bend(1.0));
+    };
+    let beside = [307, 90];
+    let through = shown.things(beside)?;
+    assert_eq!(through[0]["kind"], "ground", "{through:?}");
+    let game = Game::new("Bent").scene(bent).test()?;
+    let through = Shown::new(game, &device)?.things(beside)?;
+    assert_eq!(through[0]["asset"], "looks/post", "{through:?}");
+    let right = through[0]["box"][2].as_f64().expect("a box");
+    assert!((307.0..320.0).contains(&right), "{through:?}");
     Ok(())
 }

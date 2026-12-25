@@ -720,7 +720,8 @@ impl Changes {
         let mut unknown = None;
         let mut walks = false;
         let mut check = |column: Column| {
-            walks |= column.type_id == TypeId::of::<crate::Walker3d>();
+            walks |= column.type_id == TypeId::of::<crate::Walker3d>()
+                || column.type_id == TypeId::of::<crate::Senses3d>();
             if !columns.iter().any(|known| known.key == column.key) {
                 unknown.get_or_insert(column.name);
             }

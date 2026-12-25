@@ -131,7 +131,7 @@ impl Loader {
                             self.open_map(source, role, srgb, &map, confirmed, opened)?;
                         maps[slot] = Some(hash);
                         profile = Some(resolved);
-                        if slot == 0 && self.ray_hit_radiance_demand {
+                        if slot == 0 && self.rays.colours() {
                             mean = mean_colour(source, &map);
                         }
                     }

@@ -11,7 +11,7 @@ use thrum_core::{
 use super::TestGame;
 use crate::{
     Body2d, Body3d, Collider2d, Collider3d, Component, Entity, Ground, Light2d, Light3d, Model,
-    ModelClip, Shape2d, Sound, Sprite, Transform2d, Transform3d,
+    ModelClip, Num, Shape2d, Sound, Sprite, Transform2d, Transform3d,
     data::Stored,
     frame::model::Solid,
     rule::access::{Bindings, Column},
@@ -28,11 +28,23 @@ const CAMERA: &str = "Say scene.camera(Camera3d::looking_at([0.0, 8.0, 12.0], [0
 /// How many metres under a ground that is only drawn a solid thing is when it fell through it.
 const FALLEN: i32 = 3;
 
+/// A solid thing that was on a ground that is only drawn, or over it.
+#[derive(Clone, Copy)]
+struct Above {
+    who: Handle,
+    /// The last tick it was seen there.
+    tick: u64,
+    /// Whether it was seen just under the ground since. What a rule puts far below at once is not.
+    sinking: bool,
+}
+
 /// What the maker was told, and the page the world was last looked at.
 #[derive(Default)]
 pub(super) struct Idle {
     told: std::collections::BTreeSet<(&'static str, usize)>,
     seen: Option<(SnapshotId, u64)>,
+    /// What was above the ground, by its slot in the world.
+    above: std::collections::BTreeMap<u32, Above>,
     /// The input context the screen was last looked at in.
     context: Option<crate::InputContext>,
 }
@@ -250,11 +262,13 @@ impl<'a> Watch<'a> {
         }));
     }
 
-    /// Say that something solid fell through a ground that is only drawn.
+    /// Say that something solid fell through a ground that is only drawn: it was above, and within a
+    /// second it is well below. What lives below, dives, or is put there was meant to be there.
     fn fallen(
         &self,
         handle: Handle,
         ground: &Ground,
+        [tick, second]: [u64; 2],
         idle: &mut Idle,
         lines: &mut Vec<String>,
     ) -> bool {
@@ -265,10 +279,34 @@ impl<'a> Watch<'a> {
                 })
                 .ok()
         });
-        let under = place
-            .and_then(|at| Some(at.y < ground.height_at(at)? - FALLEN))
-            .unwrap_or(false);
-        if !under || !self.has::<Collider3d>(handle) {
+        let Some(height) = place.and_then(|at| Some(at.y - ground.height_at(at)?)) else {
+            return false;
+        };
+        if !self.has::<Collider3d>(handle) {
+            return false;
+        }
+        // A thing that stands on the ground by its feet is a little under it as soon as it falls.
+        if height >= -Num::ratio(1, 4) {
+            let above = Above {
+                who: handle,
+                tick,
+                sinking: false,
+            };
+            idle.above.insert(handle.slot, above);
+            return false;
+        }
+        let above = idle.above.get_mut(&handle.slot);
+        let Some(above) = above.filter(|above| above.who == handle) else {
+            return false;
+        };
+        if height >= Num::from(-FALLEN) {
+            above.sinking = true;
+            return false;
+        }
+        let soon = tick
+            .checked_sub(above.tick)
+            .is_some_and(|ticks| ticks <= second);
+        if !(above.sinking && soon) {
             return false;
         }
         lines.extend(idle.once("Ground", self.scene, || {
@@ -369,16 +407,20 @@ impl TestGame {
         } else {
             page.visit(|handle, _| look(handle));
         }
-        // A ground without a layer is only drawn. Whatever moved below it since the last page fell.
+        // A ground without a layer is only drawn, and what moves may fall through it.
         let drawn = self.views.get(scene).and_then(|view| view.ground.as_ref());
         if let Some(ground) = drawn.filter(|ground| ground.layer.is_none())
             && !idle.told.contains(&("Ground", scene))
         {
             let moved = page.dirty().component::<Stored<Transform3d>>();
+            let now = [
+                self.runtime.tick(),
+                u64::from(self.authority.program.rate()),
+            ];
             let _told = moved
                 .iter()
                 .filter_map(|&slot| page.handle(slot))
-                .any(|handle| watch.fallen(handle, ground, idle, &mut lines));
+                .any(|handle| watch.fallen(handle, ground, now, idle, &mut lines));
         }
         self.idle.seen = Some(endpoint);
         lines

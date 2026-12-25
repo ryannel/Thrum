@@ -22,6 +22,7 @@ use crate::{
 };
 
 mod flooded;
+mod grass;
 mod image;
 mod shapes;
 mod shown;
@@ -31,6 +32,8 @@ mod terrain;
 mod water;
 
 pub(crate) use flooded::Flooded;
+#[cfg(feature = "play")]
+pub(crate) use grass::Grown;
 pub use soil::{MapAsset, Noise, Soil, SoilAsset};
 pub use terrain::Terrain;
 pub use water::{GroundPoint, Water, WaterAt};
@@ -1171,13 +1174,15 @@ impl<'t> Level3d<'t> {
         })
     }
 
+    /// Whether a solid piece is seen as well. A box that a rule adds is not.
+    pub(crate) fn drawn(&self, piece: usize) -> bool {
+        let source = &self.built.sources[piece];
+        source.entry.is_none() || !matches!(source.solid, Solid::Box(..))
+    }
+
     /// How much of the way between two points a ball can go before it meets something that is both
     /// solid and drawn, from none to one.
     pub(crate) fn clear_way(&self, from: Vec3, to: Vec3, radius: Num) -> Num {
-        let shows = |piece: usize| {
-            let source = &self.built.sources[piece];
-            source.entry.is_none() || !matches!(source.solid, Solid::Box(..))
-        };
         let mut way = Num::ONE;
         // A view from outside the world has nothing to meet.
         let _ = self.built.index.each_approach(
@@ -1185,7 +1190,7 @@ impl<'t> Level3d<'t> {
             point(to - from),
             u64::MAX,
             |found| {
-                if shows(found.id.piece) {
+                if self.drawn(found.id.piece) {
                     way = way.min(Num(found.hit));
                 }
             },

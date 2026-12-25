@@ -77,7 +77,7 @@ async function until(what, done) {
 /** A handle with a loop that is heard, or one that has no output yet. */
 async function sounding({ open = true } = {}) {
     said.length = 0;
-    const handle = await AudioHandle.create(module, { emitters: 48 });
+    const handle = await AudioHandle.create(module, { emitters: 48, echo: true });
     const sound = handle.addSound(effect);
     const loop = handle.startEmitter(sound, { volume: 0.5 });
     if (open) {

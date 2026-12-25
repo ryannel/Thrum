@@ -107,6 +107,25 @@ pub struct SoilLook {
     pub metal: f32,
     /// Whether it lies on cliffs, where its pictures are laid from the side.
     pub cliff: bool,
+    /// The grass that stands on it.
+    pub grass: Option<GrassLook>,
+}
+
+/// The grass that stands on a soil.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GrassLook {
+    /// How tall it is, in metres.
+    pub height: f32,
+    /// Of the blades that a thick meadow has, how many there are.
+    pub thick: f32,
+    /// How much of it has died and dried, from 0 to 1.
+    pub dry: f32,
+    /// The colour of what is green of it.
+    pub leaf: [f32; 3],
+    /// Flowers a square metre, and their colour.
+    pub flowers: f32,
+    /// The colour of a flower.
+    pub petals: [f32; 3],
 }
 
 /// A land and how each of its soils looks, in its soils' order.
@@ -124,12 +143,64 @@ impl Shown {
     }
 }
 
+/// The air near the ground as a picture shows it, by the rule that a game's own rules read.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Air {
+    /// The mean wind along x and z, in metres a second.
+    pub wind: [f32; 2],
+    /// How far it has carried the air since a time long gone, in metres.
+    pub travel: [f64; 2],
+    /// Seconds since then, for what swings by itself.
+    pub seconds: f64,
+    /// Three waves of gusts, each of so many whole cycles along x and along z in [`Self::TILE`]
+    /// metres, with its share of the wind.
+    pub gusts: [[f32; 3]; 3],
+}
+
+impl Air {
+    /// Metres after which the gusts begin again.
+    pub const TILE: f64 = 1_024.0;
+    /// Seconds after which what swings by itself does.
+    pub(crate) const BEAT: f64 = 64.0;
+
+    /// What the mean wind is multiplied by at a point along x and z, as `breeze.wgsl` has it.
+    #[must_use]
+    pub fn gust(&self, at: [f64; 2]) -> f64 {
+        let from = [0, 1].map(|axis| (at[axis] - self.travel[axis]) / Self::TILE);
+        self.gusts.iter().fold(1.0, |gust, &wave| {
+            let [x, z, share] = wave.map(f64::from);
+            let turns = (x * from[0] + z * from[1]).rem_euclid(1.0);
+            gust + share * (turns * std::f64::consts::TAU).sin()
+        })
+    }
+}
+
+/// A stretch of the way that somebody went through grass, which parts round it.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct Walker {
+    /// Where the stretch begins and ends, along x and z.
+    pub from: [f32; 2],
+    /// Where it ends.
+    pub to: [f32; 2],
+    /// The height of the feet.
+    pub height: f32,
+    /// How far to either side grass is pressed aside, in metres.
+    pub wide: f32,
+    /// How much of that is left, from 1 while somebody stands there to 0.
+    pub left: f32,
+    /// Nothing.
+    pub padding: f32,
+}
+
 #[derive(Debug, Default)]
 struct State {
     shown: Option<Shown>,
     patient: bool,
     withheld: Option<u32>,
     stands: Option<[f32; 2]>,
+    air: Air,
+    walkers: Arc<[Walker]>,
 }
 
 /// What a picture is to draw, and how.
@@ -138,6 +209,8 @@ pub(crate) struct Asked {
     pub(crate) patient: bool,
     pub(crate) withheld: Option<u32>,
     pub(crate) stands: Option<[f32; 2]>,
+    pub(crate) air: Air,
+    pub(crate) walkers: Arc<[Walker]>,
 }
 
 /// Tells a [`Ground`](crate::Ground) what to draw, from the next picture on.
@@ -166,6 +239,16 @@ impl Feed {
         self.state().stands = at;
     }
 
+    /// Let this air blow over the grass in the next picture.
+    pub fn blow(&self, air: Air) {
+        self.state().air = air;
+    }
+
+    /// Let the grass part round these in the next picture, the first ones first.
+    pub fn part(&self, walkers: impl Into<Arc<[Walker]>>) {
+        self.state().walkers = walkers.into();
+    }
+
     pub(crate) fn asked(&self) -> Asked {
         let state = self.state();
         Asked {
@@ -173,6 +256,8 @@ impl Feed {
             patient: state.patient,
             withheld: state.withheld,
             stands: state.stands,
+            air: state.air,
+            walkers: Arc::clone(&state.walkers),
         }
     }
 

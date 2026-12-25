@@ -263,6 +263,7 @@ impl Source {
         if let Some(outdoors) = &self.outdoors {
             outdoors.show(&self.game.borrow_mut(), source.tick)?;
         }
+        solids.show_grass(&self.game.borrow_mut(), source, alpha);
         let mut frame = solids.frame(&self.game.borrow_mut(), extent)?;
         frame.view = frame.view.with_picture_seconds(seconds);
         if let Some(drawn) = &self.drawn3d {

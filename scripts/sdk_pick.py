@@ -3,7 +3,7 @@
 
 `sdk_pick.py <offscreen|chrome-webgpu|person> --output FOLDER [--work FOLDER]` makes the fixture games with this
 checkout's tool, which put one of everything into a 3D scene and a 2D one, and asks for a pixel of each: a skinned
-walker, a cut-out leaf and the hole beside it, a turning mill, smoke before a box, the ground's soil, a
+walker, a cut-out leaf and the hole beside it, a turning mill, smoke before a box, the ground's soil and its grass, a
 decal, a trail, a line, a lamp's glow, the interface, a tile, a sprite and see-through shapes. The line of
 Rust in each answer must be the one the fixture marks with a name. `person` moves a mouse over the game's
 page instead, picks three moving things, reads the tools page beside it and films both. It opens no window:
@@ -128,7 +128,8 @@ def the_yard(mcp, output):
 
     # A card of leaves is only there where its picture is green, and the wall shows through the rest.
     left, top = seen((-3.45, 1.25, 0), extent)
-    right, bottom = seen((-2.55, 0.4, 0), extent)
+    # Above the blades.
+    right, bottom = seen((-2.55, 0.65, 0), extent)
     found = {"leaf": 0, "wall": 0}
     for step in range(48):
         at = [left + (right - left) * (step % 8) // 7, top + (bottom - top) * (step // 8) // 5]
@@ -152,8 +153,20 @@ def the_yard(mcp, output):
     puff = smoke["things"][kinds.index("particles")]
     yard.check(puff["made"] in marked("smoke") and puff["asset"] == "effects/smoke", smoke)
     yard.check(smoke["things"][-1]["made"] in marked("chimney"), smoke)
-    yard.expect("ground", seen((-0.2, 0, 4.4), extent), "ground", kind="ground", soil="thrum/grass")
-    yard.expect("pond", seen((4.5, -0.3, 2), extent), "pond", kind="water", water="lake")
+    # Blades that the wind moves stand on the ground's soil, and between them is the ground.
+    found = set()
+    for step in range(24):
+        name = f"soil {step}"
+        front = yard.pixel(name, seen((-0.6 + step * 0.06, 0, 4.4), extent))["things"][0]
+        yard.check(front["made"] in marked("ground") and front["soil"] == "thrum/grass", name, front)
+        found.add(front["kind"])
+        if len(found) == 2:
+            break
+    yard.check(found == {"grass", "ground"}, found)
+    # Behind the blades on its near bank.
+    ponds = [yard.pixel(f"pond {row}", seen((4.6, -0.1, 1.9 - row * 0.15), extent)) for row in range(8)]
+    ponds = [answer["things"][0] for answer in ponds if answer["things"][0]["kind"] == "water"]
+    yard.check(ponds and ponds[0]["water"] == "lake" and ponds[0]["made"] in marked("pond"), "pond", ponds)
     glow = yard.pixel("glow", seen((2.4, 0, 0.6), extent))
     yard.check(glow["lit_by"][0]["prefab"] == "lantern", glow)
     yard.expect("lantern", seen((3, 1.65, 0), extent), "lantern", kind="model", prefab="lantern")

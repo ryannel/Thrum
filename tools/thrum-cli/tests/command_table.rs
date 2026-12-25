@@ -16,7 +16,7 @@ use thrum_cli::{
 
 /// Exact built-in `thrum help` output (`core` entries + trailing newline).
 const BUILTIN_HELP: &str = "\
-usage: thrum new <folder> [--template 2d|platformer|top-down|3d|3d-empty|first-person|multiplayer]
+usage: thrum new <folder> [--template 2d|platformer|top-down|3d|3d-empty|first-person|stealth|multiplayer]
        thrum run [--mac|--web|--ios] [--scene <name>] [--record <file>|--replay <file>]
        thrum run --offscreen [--scene <name>]
        thrum serve [--port <port>|--bind <address>]
@@ -36,6 +36,8 @@ usage: thrum new <folder> [--template 2d|platformer|top-down|3d|3d-empty|first-p
        thrum figure [<model>] [--message-format text|json]
        thrum get [--message-format text|json]
        thrum editor [<package>]
+       thrum view <model.glb|model.gltf> [<picture.png>] [--message-format text|json]
+       thrum view <model.glb|model.gltf> --window|--web|--offscreen
 ";
 
 fn run_mcp_session(

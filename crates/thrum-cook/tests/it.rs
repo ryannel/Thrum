@@ -1,5 +1,10 @@
 //! The package's integration tests, one module a file, built into one program. Declare a new test file here.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "a failed test names its own line"
+)]
+
 mod font_support;
 mod sheet_support;
 

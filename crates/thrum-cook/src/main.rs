@@ -47,8 +47,8 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
     match args.first().map(String::as_str) {
         Some("demo") => {
             let source = arg(1)?;
-            std::fs::create_dir_all(source.join("meshes"))?;
-            std::fs::create_dir_all(source.join("textures"))?;
+            thrum_cook::fs::create_dir_all(source.join("meshes"))?;
+            thrum_cook::fs::create_dir_all(source.join("textures"))?;
             demo::write_grid_gltf(&source.join("meshes"), "terrain", 64, 0.3)?;
             demo::write_checker_png(&source.join("textures/checker.png"), 256, [200, 60, 40])?;
             demo::write_cloud_volume(&source.join("cloud.tvol"), 64, 1)?;

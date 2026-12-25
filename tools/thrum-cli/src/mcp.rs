@@ -23,7 +23,9 @@ use crate::{
 
 pub(crate) mod arguments;
 mod beside;
+mod brief;
 mod experiment;
+use experiment::small;
 pub(crate) use experiment::{motion, retain};
 pub(crate) mod schemas;
 pub(super) mod trace;
@@ -148,6 +150,8 @@ fn tool_result(name: &str, mut result: Value) -> Value {
     let failed = result.get("error").is_some() || result["success"] == false;
     if failed {
         result = refusal::shaped(result);
+    } else {
+        brief::answer(name, &mut result);
     }
     let png = match name {
         "picture" => result.get_mut("result"),
@@ -159,7 +163,7 @@ fn tool_result(name: &str, mut result: Value) -> Value {
     .and_then(|picture| picture.remove("png"));
     let mut pictures = Vec::new();
     pictures.extend(png);
-    if name == "experiment"
+    if matches!(name, "experiment" | "inspect")
         && !failed
         && let Some(Value::Array(images)) =
             result.as_object_mut().and_then(|row| row.remove("images"))
@@ -459,7 +463,8 @@ impl<'a> Session<'a> {
             "picture"
                 if input.get("costs").is_some_and(|v| v != false)
                     || input.get("step").is_some_and(|v| v != 0)
-                    || input.get("gpu").is_some() =>
+                    || input.get("gpu").is_some()
+                    || input["small"] == true =>
             {
                 return self.picture(&input);
             }
@@ -483,6 +488,17 @@ impl<'a> Session<'a> {
                     input["section"].as_str(),
                     input["name"].as_str(),
                 )?);
+            }
+            "inspect" if input["picture"] == true => {
+                let here = crate::view::Here {
+                    directory: self.game,
+                    environment: self.environment,
+                    json: true,
+                };
+                let file = input["path"].as_str().ok_or_else(|| {
+                    Refusal::new("invalid-argument", "a picture needs the path of a model")
+                })?;
+                return crate::view::document(here, file);
             }
             "inspect" => return Ok(crate::inspect::run_mcp(self.game, &input)),
             "log" => {
@@ -515,7 +531,7 @@ impl<'a> Session<'a> {
         let action = input["operation"].as_str().unwrap_or_default();
         let request = match (name, action) {
             (
-                "status" | "entities" | "entity" | "resource" | "input" | "picture"
+                "status" | "entities" | "entity" | "minds" | "resource" | "input" | "picture"
                 | "watch_entity" | "pixel",
                 _,
             ) => name,
@@ -639,6 +655,11 @@ impl<'a> Session<'a> {
             };
             let report = self.read_costs(session, submission, Duration::from_secs(2))?;
             picture["costs"] = report.get("result").cloned().unwrap_or(report);
+        }
+        if input["small"] == true
+            && let Some(png) = picture["result"]["png"].as_str()
+        {
+            picture["result"]["png"] = small(png)?.into();
         }
         Ok(picture)
     }

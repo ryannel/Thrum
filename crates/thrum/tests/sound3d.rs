@@ -370,3 +370,33 @@ fn a_frame_function_cannot_change_acoustics_its_scene_never_said() {
     assert!(refused.starts_with("T0218"), "{refused}");
     assert!(game(true).test().is_ok());
 }
+
+/// What is heard of one tick, a metre in front of the ear, from the frame it starts in.
+fn a_tick_in(place: Acoustics) -> Vec<[f32; 2]> {
+    let mut range = Range::new(move |scene| scene.acoustics(place.clone()));
+    drop(play_for(&mut range.game, 40));
+    range.say(|audio| {
+        audio.play(TICK).at([0.0, 1.6, -1.0]).radius(100.0);
+    });
+    let heard = play_for(&mut range.game, 70).samples;
+    let start = heard.iter().position(|frame| frame[0] != 0.0);
+    heard[start.expect("a tick")..].to_vec()
+}
+
+#[test]
+fn the_slopes_of_a_valley_answer_when_its_size_says() {
+    let answer = |place: Acoustics| {
+        let heard = a_tick_in(place);
+        // The tick itself lasts 480 frames.
+        heard[2_000..].iter().position(|frame| frame[0] != 0.0)
+    };
+    let near = |found: Option<usize>, frame: usize| {
+        let found = found.expect("an answer") + 2_000;
+        assert!(found.abs_diff(frame) <= 1, "{found} for {frame}");
+    };
+    // There and back at 343 metres a second.
+    near(answer(Acoustics::valley()), 33_586);
+    near(answer(Acoustics::valley().size(60)), 16_793);
+    assert_eq!(answer(Acoustics::open()), None);
+    assert_eq!(answer(Acoustics::valley().echo(0.0)), None);
+}

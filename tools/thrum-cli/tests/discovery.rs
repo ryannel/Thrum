@@ -85,7 +85,7 @@ fn every_tool_argument_is_described_with_its_choices_and_shape() {
     assert_eq!(missing, Vec::<String>::new());
     // A client reads this list into every conversation, so it stays short.
     let size = json!(tools).to_string().len();
-    assert!(size < 25_500, "tools/list is {size} bytes");
+    assert!(size < 26_000, "tools/list is {size} bytes");
 }
 
 #[test]
@@ -274,6 +274,9 @@ fn exit_codes_tell_a_missing_game_from_a_refused_one() {
         ("cloth person cape", 2, "invalid-command"),
         ("figure", 3, "no-game"),
         ("figure person cape", 2, "invalid-command"),
+        ("view", 2, "invalid-command"),
+        ("view a.glb b.png c", 2, "invalid-command"),
+        ("view absent.glb", 1, "io-error"),
         ("inspect absent.glb", 1, "io-error"),
         ("inspect", 0, ""),
         ("help", 0, ""),

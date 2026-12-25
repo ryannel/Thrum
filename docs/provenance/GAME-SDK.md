@@ -114,4 +114,5 @@ offline. The Chrome run also opens its own headless Chrome over the DevTools pip
 
 The nine sounds in `tools/thrum-cli/templates/3d/assets/sounds/` and
 `tools/thrum-cli/templates/first-person/assets/sounds/` are our own. A short Python script wrote them as sums of sines and
-filtered noise with `wave`, from no recording and no other work.
+filtered noise with `wave`, from no recording and no other work. Another such script wrote the six in
+`tools/thrum-cli/templates/stealth/assets/sounds/`.

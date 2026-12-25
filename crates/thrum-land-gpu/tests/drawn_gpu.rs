@@ -11,10 +11,18 @@ use thrum_core::{
 use thrum_land::{Heights, Land, Noise, Number, Soil};
 use thrum_land_gpu::{Feed, Ground, MadeSoil, Pictures, Shown, SoilLook};
 use thrum_render::{
-    extract::{ExtractReport, RenderExtractor, SourceTick},
+    abi::MaterialRecord,
+    atmosphere::AtmosphereFrame,
+    capabilities::{DeviceCapabilities, GlobalIlluminationRequest, HardwareRequest, RayProvider},
+    contribution::{
+        SceneContribution as _, SceneContributions, SecondaryViewRequest, ViewAir, ViewClipPlane,
+    },
+    extract::{ExtractReport, RenderExtractor, RenderRow, SourceTick},
     runtime::{FrameConfig, FrameError, FrameHost, FrameWorld, SceneFrame, SceneSource},
     synthetic::{FrameLighting, PhotometricEnvironment, SyntheticScene, SyntheticView},
 };
+
+use crate::beside::Beside;
 
 const PAGE: SourceTick = SourceTick {
     epoch: 1,
@@ -81,11 +89,16 @@ impl FrameWorld for Still {
     }
 }
 
-/// Whatever camera and Sun the test holds.
-struct Camera(Arc<Mutex<(SyntheticView, FrameLighting)>>);
+/// Whatever camera and Sun the test holds, and what stands on the ground.
+type Held = Arc<Mutex<(SyntheticView, FrameLighting)>>;
+struct Camera(Held, Vec<RenderRow>);
 impl SceneSource<SourceTick> for Camera {
     fn extract(&self, into: &mut RenderExtractor, page: &SourceTick) -> ExtractReport {
-        into.extract(*page, [0.0; 3], |_| {})
+        into.extract(*page, [0.0; 3], |rows| {
+            for row in &self.1 {
+                rows.push_row(*row);
+            }
+        })
     }
     fn frame(
         &self,
@@ -99,36 +112,36 @@ impl SceneSource<SourceTick> for Camera {
     }
 }
 
-struct Stage {
+pub(crate) struct Stage {
     host: FrameHost<Still, Camera>,
-    camera: Arc<Mutex<(SyntheticView, FrameLighting)>>,
-    feed: Feed,
+    camera: Held,
+    pub(crate) feed: Feed,
     extent: [u32; 2],
     frames: u32,
 }
 
-/// A thousand metres of hills, of a soil that lies everywhere and one that lies where it is steep.
-fn land(seed: u32) -> Arc<Land> {
+/// So many metres of hills, of a soil that lies everywhere and one that lies where it is steep.
+fn land(across: u16) -> Arc<Land> {
     let n = Number::literal;
     let height = move |x: Number, z: Number| {
-        let noise = Noise::new(seed);
-        noise.hills(x, z, n(190.0)) * n(34.0) + noise.hills(z, x, n(23.0)) * n(1.8)
+        const HILLS: Noise = Noise::new(9);
+        HILLS.hills(x, z, n(190.0)) * n(34.0) + HILLS.hills(z, x, n(23.0)) * n(1.8)
     };
     let steep = Soil {
         steep: Some([n(0.35), n(0.6)]),
         ..Soil::default()
     };
     let land = Land::new(
-        [1_024; 2],
+        [i32::from(across); 2],
         n(1.0),
-        [n(-512.0); 2],
+        [n(f32::from(across) * -0.5); 2],
         Heights::Rule(Box::new(height)),
         vec![Soil::default(), steep],
     );
     Arc::new(land.expect("land"))
 }
 
-fn soil(pictures: Pictures, colour: [f32; 3]) -> SoilLook {
+pub(crate) fn soil(pictures: Pictures, colour: [f32; 3]) -> SoilLook {
     SoilLook {
         pictures,
         covers: 2.5,
@@ -137,49 +150,94 @@ fn soil(pictures: Pictures, colour: [f32; 3]) -> SoilLook {
         roughness: 0.9,
         metal: 0.0,
         cliff: false,
+        grass: None,
     }
 }
 
 impl Stage {
     fn new(test: &str, extent: [u32; 2], soils: [SoilLook; 2]) -> Option<Self> {
+        let shown = Shown {
+            land: land(1_024),
+            soils: soils.into(),
+        };
+        Self::of(test, extent, shown)
+    }
+
+    pub(crate) fn of(test: &str, extent: [u32; 2], shown: Shown) -> Option<Self> {
         let opened = thrum_test_support::open(
             test,
             Some(wgpu::Backend::Metal),
             thrum_test_support::Profile::Portable,
             &thrum_test_support::Restriction::default(),
         )?;
+        let device = (&opened.capabilities, &opened.queue);
+        let bounce = GlobalIlluminationRequest::Off;
+        Some(Self::on(device, extent, shown, bounce, LIGHT, Vec::new()))
+    }
+
+    fn on(
+        (capabilities, queue): (&DeviceCapabilities, &wgpu::Queue),
+        extent: [u32; 2],
+        shown: Shown,
+        bounce: GlobalIlluminationRequest,
+        light: FrameLighting,
+        rows: Vec<RenderRow>,
+    ) -> Self {
         let feed = Feed::default();
-        feed.show(Some(Shown {
-            land: land(9),
-            soils: soils.into(),
-        }));
-        let mut scene = SyntheticScene::grid(1).expect("scene");
+        feed.show(Some(shown));
+        let slots = u32::try_from(rows.len()).expect("few").max(1);
+        let mut scene = SyntheticScene::grid(slots).expect("scene");
         scene.sun_shadows = true;
-        scene.instances[0].deactivate();
-        let camera = Arc::new(Mutex::new((scene.view, LIGHT)));
+        scene.global_illumination = bounce;
+        scene.materials[0] = MaterialRecord {
+            base_rgba: [0.8, 0.8, 0.8, 1.0],
+            ..MaterialRecord::default()
+        };
+        for instance in &mut scene.instances {
+            instance.deactivate();
+        }
+        let camera = Arc::new(Mutex::new((scene.view, light)));
         let config = FrameConfig {
             render_extent: extent,
             surface: None,
         };
         let mut host = pollster::block_on(FrameHost::new(
-            &opened.capabilities,
-            &opened.queue,
+            capabilities,
+            queue,
             config,
             Still,
-            Camera(Arc::clone(&camera)),
+            Camera(Arc::clone(&camera), rows),
             scene,
             1.0 / 12_000.0,
         ))
         .expect("host");
         host.set_scene_contribution(Box::new(Ground::new(feed.clone())))
             .expect("ground");
-        Some(Self {
+        Self {
             host,
             camera,
             feed,
             extent,
             frames: 0,
-        })
+        }
+    }
+
+    /// Light it by this from the next picture on.
+    pub(crate) fn light(&mut self, light: FrameLighting) {
+        self.camera.lock().expect("camera").1 = light;
+    }
+
+    /// Have the picture give way: so many hundredths of the blades from the next picture on. A
+    /// capture takes no control that was set since the last frame, so the ground begins with it.
+    pub(crate) fn blades(&mut self, share: u32) {
+        let mut ground = Ground::new(self.feed.clone());
+        let steps = ground.quality_knobs()[0].governor_steps;
+        assert!(steps.expect("steps").contains(&share));
+        ground.set_quality_knob("grass", share).expect("a share");
+        ground.commit_quality_knobs();
+        self.host
+            .set_scene_contribution(Box::new(ground))
+            .expect("ground");
     }
 
     fn look(&self, eye: [f32; 3], target: [f32; 3]) {
@@ -193,13 +251,13 @@ impl Stage {
                 .expect("camera");
     }
 
-    fn picture(&mut self, eye: [f32; 3], target: [f32; 3]) -> Vec<u8> {
+    pub(crate) fn picture(&mut self, eye: [f32; 3], target: [f32; 3]) -> Vec<u8> {
         self.look(eye, target);
         self.host.capture_pixels().expect("picture")
     }
 
-    /// Draw a frame as a game does. What it kept from the last one it keeps for the next, and a
-    /// picture is made with that but leaves nothing kept itself.
+    /// Draw a frame as a game does. What it kept from the last one it keeps for the next. A
+    /// [picture](Self::picture) reads and leaves nothing kept.
     fn frame(&mut self) {
         self.frames += 1;
         let now = Duration::from_millis(16) * self.frames;
@@ -207,6 +265,18 @@ impl Stage {
         while self.host.pending_frames() > 0 {
             self.host.poll_completed().expect("frame");
         }
+    }
+
+    /// The next frame, as a player sees it.
+    fn shown(&mut self) -> Vec<u8> {
+        self.host.enable_submitted_capture(1).expect("tap");
+        self.frame();
+        let image = thrum_test_support::wait::until("the frame", Duration::from_secs(5), || {
+            self.host.poll_completed().expect("frame");
+            self.host.try_submitted_image().expect("image")
+        });
+        self.host.disable_submitted_capture();
+        image.rgba
     }
 }
 
@@ -226,7 +296,7 @@ fn black(picture: &[u8]) -> usize {
 }
 
 /// How many pixels of two pictures are farther apart than this, of 255.
-fn changed(before: &[u8], after: &[u8], by: u8) -> usize {
+pub(crate) fn changed(before: &[u8], after: &[u8], by: u8) -> usize {
     let pairs = before
         .as_chunks::<4>()
         .0
@@ -295,14 +365,89 @@ fn a_change_of_level_does_not_show() {
     assert!(changed(&before, &stage.picture(eye, target), 12) > 1_000);
 }
 
+/// How high the ground is at the origin.
+fn middle() -> f32 {
+    f32::from_bits(land(2).height(1, 1).to_bits())
+}
+
+/// Four walls that stand deep in the hills and a roof, round the origin. The hills are the floor.
+fn hut() -> Vec<RenderRow> {
+    let parts = [
+        ([0.0, 6.2, 0.0], [4.2, 0.2, 4.2]),
+        ([0.0, 0.0, -4.0], [4.2, 6.1, 0.2]),
+        ([0.0, 0.0, 4.0], [4.2, 6.1, 0.2]),
+        ([-4.0, 0.0, 0.0], [0.2, 6.1, 4.2]),
+        ([4.0, 0.0, 0.0], [0.2, 6.1, 4.2]),
+    ];
+    let ground = f64::from(middle());
+    let row = |(([x, y, z], half), slot): (([f64; 3], [f32; 3]), u32)| {
+        RenderRow::new(slot, 1, u128::from(slot) + 1, [x, y + ground, z], 0)
+            .with_turn([0.0, 0.0, 0.0, 1.0], half)
+    };
+    parts.into_iter().zip(0..).map(row).collect()
+}
+
+/// The hills stop the light that comes from below, for the hardware's rays and for a shader's.
 #[test]
-fn the_ground_keeps_no_shade_from_where_it_lay_before() {
-    let grass = soil(Pictures::Made(MadeSoil::Grass), [1.0; 3]);
-    let rock = soil(Pictures::Made(MadeSoil::Rock), [1.0; 3]);
-    let open = || {
-        let stage = Stage::new("ground shade", [640, 360], [grass.clone(), rock.clone()])?;
+fn a_hut_whose_floor_is_the_hills_is_dark() {
+    let name = "a hut on the hills";
+    let Some(gpu) = thrum_test_support::gpu(name, Some(wgpu::Backend::Metal)) else {
+        return;
+    };
+    let ground = middle();
+    let noon = AtmosphereFrame::new([0.2, 0.95, 0.2], 100_000.0, [1.0; 3], ground + 2.0, 1);
+    let noon = FrameLighting::Atmosphere(noon.expect("a day"));
+    let hardware = HardwareRequest::parse("ray-query").expect("ray queries");
+    for (rays, recipe, requests) in [
+        (RayProvider::Compute, "portable", &[][..]),
+        (RayProvider::Hardware, "apple-tile", &hardware),
+    ] {
+        let restriction = thrum_test_support::Restriction::default();
+        let profile = thrum_test_support::Profile::Portable;
+        let opened = gpu
+            .fresh_adapter()
+            .device_with_hardware(profile, &restriction, 1, requests);
+        let Ok((_, queue, capabilities)) = opened else {
+            thrum_test_support::skip(name, "this device's hardware traces no rays");
+            continue;
+        };
+        let capabilities = capabilities.with_recipe_override(recipe).expect("recipe");
+        let clay = soil(Pictures::None, [0.6, 0.6, 0.6]);
+        let shown = Shown {
+            land: land(128),
+            soils: [clay.clone(), clay].into(),
+        };
+        let mut stage = Stage::on(
+            (&capabilities, &queue),
+            [160, 90],
+            shown,
+            GlobalIlluminationRequest::Probes { reach: 2.0 },
+            noon,
+            hut(),
+        );
+        let traced = stage.host.global_illumination_selection().ray_provider;
+        assert_eq!(traced, Some(rays));
         stage.feed.wait(true);
-        // Eleven degrees up, so the hills shade one another and their own far sides.
+        let at = |[x, y, z]: [f32; 3]| [x, ground + y, z];
+        let mean = |picture: &[u8]| {
+            let pixels = picture.as_chunks::<4>().0;
+            let sum: usize = pixels.iter().map(|pixel| usize::from(pixel[0])).sum();
+            sum / pixels.len()
+        };
+        let inside = mean(&stage.picture(at([3.0, 4.0, 3.0]), at([-3.0, 3.0, -3.0])));
+        let outside = mean(&stage.picture(at([0.0, 30.0, 30.0]), at([0.0, 0.0, 0.0])));
+        println!("{rays:?}: inside {inside} of 255, outside {outside}");
+        assert!(outside > 60 && inside < 6, "{rays:?}: {inside}, {outside}");
+    }
+}
+
+/// Two stages of the same ground under a Sun eleven degrees up, so that the hills shade one another
+/// and their own far sides: one to live, and one to open where the first ends up.
+fn low_sun(test: &str) -> Option<[Stage; 2]> {
+    let soils = [MadeSoil::Grass, MadeSoil::Rock].map(|made| soil(Pictures::Made(made), [1.0; 3]));
+    let open = || {
+        let mut stage = Stage::new(test, [640, 360], soils.clone())?;
+        stage.feed.wait(true);
         let low = PhotometricEnvironment {
             toward_sun: [0.8, 0.2, 0.55],
             sun_lux: 60_000.0,
@@ -310,20 +455,90 @@ fn the_ground_keeps_no_shade_from_where_it_lay_before() {
             ambient_lux: [9_000.0; 3],
             background_radiance: [0.0, 30_000.0, 0.0],
         };
-        stage.camera.lock().expect("camera").1 = FrameLighting::Photometric(low);
+        stage.light(FrameLighting::Photometric(low));
         Some(stage)
     };
-    let (Some(mut lived), Some(mut fresh)) = (open(), open()) else {
+    Some([open()?, open()?])
+}
+
+/// The camera stays, so its maps stay too while the ends of the ground's rings go by under them.
+const STAYS: ([f32; 3], [f32; 3]) = ([0.0, 70.0, 0.0], [0.0, 10.0, -140.0]);
+
+#[test]
+fn the_ground_keeps_no_shade_from_where_it_lay_before() {
+    let Some([mut lived, mut fresh]) = low_sun("ground shade") else {
         return;
     };
-    // The camera stays, so its maps stay too while the ends of the rings go by under them.
-    let (eye, target) = ([0.0, 70.0, 0.0], [0.0, 10.0, -140.0]);
+    let (eye, target) = STAYS;
     lived.look(eye, target);
     for step in 0_u8..40 {
         lived.feed.stand(Some([0.0, 30.0 - 2.0 * f32::from(step)]));
         lived.frame();
     }
     fresh.feed.stand(Some([0.0, -48.0]));
-    let old = changed(&lived.picture(eye, target), &fresh.picture(eye, target), 12);
+    fresh.look(eye, target);
+    let old = changed(&lived.shown(), &fresh.shown(), 12);
     assert!(old <= 40, "{old} pixels of 230,400 after a walk");
+}
+
+/// A capture draws into the Sun's maps too, and the ground then takes itself for drawn. Each of
+/// these steps is too short for a far map to be drawn again, but together they are a long walk.
+#[test]
+fn a_walk_that_only_captures_saw_leaves_no_shade_behind() {
+    const STEPS: u8 = 100;
+    let Some([mut lived, mut fresh]) = low_sun("captured ground shade") else {
+        return;
+    };
+    let (eye, target) = STAYS;
+    lived.look(eye, target);
+    for _ in 0..4 {
+        lived.feed.stand(Some([0.0, 30.0]));
+        lived.frame();
+    }
+    for step in 1..=STEPS {
+        lived.feed.stand(Some([0.0, 30.0 - 0.5 * f32::from(step)]));
+        lived.host.render_once().expect("capture");
+    }
+    fresh.feed.stand(Some([0.0, 30.0 - 0.5 * f32::from(STEPS)]));
+    fresh.look(eye, target);
+    let old = changed(&lived.shown(), &fresh.shown(), 12);
+    assert!(old <= 20, "{old} pixels of 230,400 after a walk");
+}
+
+#[test]
+fn a_view_beside_the_picture_has_the_ground_above_its_plane() {
+    let grass = soil(Pictures::Made(MadeSoil::Grass), [1.0; 3]);
+    let rock = soil(Pictures::Made(MadeSoil::Rock), [1.0; 3]);
+    let Some(mut stage) = Stage::new("ground beside", [480, 270], [grass, rock]) else {
+        return;
+    };
+    stage.feed.wait(true);
+    let beside = Beside::default();
+    let asked = Arc::clone(&beside.asked);
+    let ground = Ground::new(stage.feed.clone());
+    let both = SceneContributions::new(vec![Box::new(ground), Box::new(beside)]);
+    stage
+        .host
+        .set_scene_contribution(Box::new(both))
+        .expect("both");
+    let (eye, target) = ([0.0, 70.0, 0.0], [0.0, 10.0, -140.0]);
+    let whole = stage.picture(eye, target);
+    let mut through = |plane: Option<ViewClipPlane>| {
+        let camera = stage.camera.lock().expect("camera").0;
+        let request = SecondaryViewRequest::new(&camera, stage.extent, plane, ViewAir::Camera);
+        *asked.lock().expect("asked") = Some(request.expect("a view"));
+        stage.picture(eye, target)
+    };
+    // The same camera sees the same ground there, with its soils and its light. Nothing is behind
+    // it in such a view, and what is not covered is black.
+    let same = through(None);
+    let other = changed(&whole, &same, 24);
+    println!("{} pixels of sky, {other} of 129,600 differ", green(&whole));
+    assert!(black(&whole) == 0 && green(&whole) < 60_000);
+    assert!(black(&same).abs_diff(green(&whole)) < 400);
+    assert!(other < green(&whole) + 3_000, "{other} pixels");
+    // Above a level plane there is less of it, and some.
+    let above = through(ViewClipPlane::new([0.0, 1.0, 0.0, -6.0]).ok());
+    let left = black(&above);
+    assert!(left > black(&same) + 5_000 && left < 120_000, "{left}");
 }

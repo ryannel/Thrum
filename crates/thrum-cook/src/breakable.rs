@@ -44,7 +44,7 @@ pub struct BreakableReport {
 }
 
 fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, CookError> {
-    serde_json::from_slice(&std::fs::read(path)?)
+    serde_json::from_slice(&crate::fs::read(path)?)
         .map_err(|e| CookError::Source(format!("{}: {e}", path.display())))
 }
 

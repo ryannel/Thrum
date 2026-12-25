@@ -325,7 +325,7 @@ impl Props {
         let state = &game.authority.state;
         let time = (
             state.tick_number(source.tick),
-            alpha,
+            state.way_through(alpha),
             game.authority.program.rate(),
         );
         for piece in pieces(&state.level3d, time) {

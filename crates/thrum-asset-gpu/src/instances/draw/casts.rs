@@ -21,8 +21,7 @@ impl State {
             let was = before.and_then(|before| before.cast);
             match (before, was, now.cast) {
                 (Some(before), Some(was), Some(is))
-                    if !self.astray
-                        && before.life == now.life
+                    if before.life == now.life
                         && before.model == now.model
                         && before.shape == now.shape =>
                 {

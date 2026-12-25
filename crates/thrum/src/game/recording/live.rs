@@ -37,6 +37,8 @@ struct Mark {
     digest: u64,
     observations: usize,
     tool_hold: Option<bool>,
+    /// The screen's clock, so that the same ticks draw the same pictures.
+    seconds: f64,
     pending: Vec<super::super::screen_events::Observation>,
 }
 
@@ -114,10 +116,14 @@ impl TestGame {
             digest,
             observations: live.observations,
             tool_hold: self.screen.tool_hold,
+            seconds: self.screen.seconds_f64,
             // These observations belong to the approach. The next commit
             // will take them, so retain the bounded pending prefix only.
             pending: self.screen_events.clone(),
         });
+        // A figure's stride and what swings on it begin anew, as they do when the world goes back or
+        // a save comes in, so that the turn from here looks the same each time.
+        self.sample_figures();
         Ok(
             json!({"mark":format!("{tick}-{digest:016x}"),"digest":format!("{digest:016x}"),"limit":limit}),
         )
@@ -130,6 +136,7 @@ impl TestGame {
             digest,
             observations,
             tool_hold,
+            seconds,
             ..
         } = self
             .trace_live
@@ -152,6 +159,8 @@ impl TestGame {
             .ok_or_else(|| Error::invalid("rewind", "the mark is outside the rewind window"))?;
         self.rewind(span)?;
         self.screen.tool_hold = tool_hold;
+        self.screen.set_clock(seconds);
+        self.sample_figures();
         if let Some(link) = &mut self.dev_link {
             link.actions.clear();
             link.pending_actions.clear();
@@ -612,11 +621,13 @@ mod retention {
         assert!(live.dev_mark().is_err());
         live.screen.requested_pause.set(None);
         live.observe_input(|| crate::game::screen_events::ScreenEvent::Hover([1., 2.]));
+        live.screen.set_clock(4.5);
         let mark = live.dev_mark()?;
         let before = live.digest();
         live.trace_live.as_mut().unwrap().observations = super::MAX_OBSERVATIONS;
         live.step_ticks(3)?;
         let after = live.digest();
+        live.screen.set_clock(4.75);
         live.observe_input(|| crate::game::screen_events::ScreenEvent::Hover([3., 4.]));
         assert!(live.dev_rewind(Some("another mark")).is_err());
         assert_eq!(live.digest(), after);
@@ -628,6 +639,10 @@ mod retention {
             crate::game::screen_events::ScreenEvent::Hover([1., 2.])
         );
         assert_eq!(live.digest(), before);
+        // What moves by the screen's clock is where it was, and a save leaves it there.
+        assert_eq!(live.screen.seconds_f64, 4.5);
+        let (next, _) = game().start_for_reload(live.take_reload_handoff()?)?;
+        assert_eq!(next.screen.seconds_f64, 4.5);
         assert!(live.recording_fragment(2, 0, None).is_err());
         live.step_ticks(3)?;
         assert_eq!(live.digest(), after);

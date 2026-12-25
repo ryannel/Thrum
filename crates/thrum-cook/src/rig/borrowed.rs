@@ -117,7 +117,7 @@ pub(crate) fn borrow(
 ) -> Result<(), CookError> {
     let of = file::path(path);
     let place = root.join(&of);
-    let text = match std::fs::read_to_string(&place) {
+    let text = match crate::fs::read_to_string(&place) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
         Err(error) => return Err(error.into()),
@@ -136,6 +136,10 @@ pub(crate) fn borrow(
             let reason = format!("it borrows motion from {motion:?}, and there is no such file");
             refuse(motion, reason, "Write its path from this file's folder")
         })?;
+        if found == path {
+            let reason = format!("{motion:?} is this model itself, whose clips it has already");
+            return Err(refuse(motion, reason, "Take it out of `motion`"));
+        }
         let (lender, _) = crate::mesh::open(&root.join(&found))?;
         for animation in lender.animations() {
             let name = animation.name().map_or("", str::trim);

@@ -191,7 +191,9 @@ impl Game {
                     let (_, scene) = scene.as_ref().ok()?;
                     scene.label.rsplit("::").next()
                 });
-                crate::error::unknown_name("scene", label, known)
+                // A bracket with no name before it is shown as it was typed.
+                let asked = if label.is_empty() { text } else { label };
+                crate::error::unknown_name("scene", asked, known)
             })?;
         if index == 0 && !text.contains('(') {
             Ok((self.first)())
@@ -356,6 +358,11 @@ mod tests {
             }
             assert!(!said.contains("Expected opening"), "{said}");
         }
+        let nameless = refusal("(3)");
+        assert!(
+            nameless.contains("(3): no scene by that name"),
+            "{nameless}"
+        );
         assert!(refusal("Ended").contains("none were given"));
         assert!(refusal("Ended(score: \"three\")").contains("field score"));
         let value = described().authored_value(example).expect("the example");

@@ -5,6 +5,9 @@
 //! the car points to where it goes, so a slide shows the car's side. The car moves a little in the
 //! picture as its speed changes, against the brakes and out of a bend. And the view widens with the
 //! speed.
+//!
+//! It goes on by the time that the car has moved, not by the time between two pictures. So a pause
+//! holds the picture as it is, and a tool that steps the world sees what the driver would.
 use std::f32::consts::PI;
 
 use glam::{EulerRot, Quat, Vec3 as Point};
@@ -55,42 +58,47 @@ fn kept(time: f32, dt: f32) -> f32 {
     if time > 0.0 { (-dt / time).exp() } else { 0.0 }
 }
 
+/// The heading that the frame turns to: part of the way from where the car points to where it goes.
+fn toward(points: f32, velocity: Point) -> f32 {
+    let goes = Point::new(velocity.x, 0.0, velocity.z);
+    let [slow, moving] = MOVES;
+    let share = ((goes.length() - slow) / (moving - slow)).clamp(0.0, 1.0);
+    if share == 0.0 {
+        return points;
+    }
+    let slide = shortest((-goes.x).atan2(-goes.z) - points);
+    // One that goes sideways or backward is looked at from behind.
+    points + slide * slide.cos().max(0.0) * share * TOWARD
+}
+
 impl Chase {
-    /// The state after a picture's time. With none before, it lands where it would come to rest.
-    pub(super) fn go_on(last: Option<Self>, followed: &Followed, turns: f32, dt: f32) -> Self {
+    /// The state after the car has moved on. With none before, it lands where it would come to rest
+    /// behind a car that keeps its velocity.
+    pub(super) fn go_on(last: Option<Self>, followed: &Followed, turns: f32) -> Self {
         let at = Point::from_array(followed.pose.position);
         let forward = Point::from_array(followed.pose.rotation.forward().f32());
         let level = Point::new(forward.x, 0.0, forward.z);
         // One that stands on its nose keeps the heading it had.
         let points = (level.length() > 0.2).then(|| (-forward.x).atan2(-forward.z));
         let hill = forward.y.clamp(-1.0, 1.0).asin().clamp(-STEEPEST, STEEPEST);
-        let Some(last) = last else {
+        let (Some(last), Some(dt)) = (last, followed.moved) else {
+            let velocity = Point::from_array(followed.velocity);
             return Self {
                 at,
-                yaw: points.unwrap_or(0.0),
+                yaw: shortest(toward(points.unwrap_or(0.0), velocity)),
                 tip: hill,
-                ..Self::default()
+                velocity,
+                before: velocity,
+                drawn_in: 0.0,
             };
         };
-        let dt = dt.max(0.0);
         if dt < 1e-6 {
             return Self { at, ..last };
         }
         let measured = (at - last.at) / dt;
         let velocity = measured + (last.velocity - measured) * kept(MEASURES, dt);
         let before = velocity + (last.before - velocity) * kept(REMEMBERS, dt);
-        let points = points.unwrap_or(last.yaw);
-        let goes = Point::new(velocity.x, 0.0, velocity.z);
-        let [slow, moving] = MOVES;
-        let share = ((goes.length() - slow) / (moving - slow)).clamp(0.0, 1.0);
-        let slide = if share > 0.0 {
-            shortest((-goes.x).atan2(-goes.z) - points)
-        } else {
-            0.0
-        };
-        // One that goes sideways or backward is looked at from behind.
-        let toward = points + slide * slide.cos().max(0.0) * share * TOWARD;
-        let turn = shortest(toward - last.yaw);
+        let turn = shortest(toward(points.unwrap_or(last.yaw), velocity) - last.yaw);
         Self {
             at,
             yaw: shortest(last.yaw + turn * (1.0 - kept(turns, dt))),
@@ -140,6 +148,7 @@ impl Chase {
             rotation,
             fov,
             near,
+            bend: camera.bend,
         }
     }
 }

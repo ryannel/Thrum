@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::{Entity, Layers, Level3d, vec3};
+use crate::{Entity, Layers, Level3d, Num, vec3};
 
 use super::{EntityVoice, place::Ear};
 
@@ -12,13 +12,69 @@ use super::{EntityVoice, place::Ear};
 /// ```
 /// use thrum::prelude::*;
 /// const ROCK: Layer = Layer::new("rock");
-/// fn quarry(scene: &mut Scene) { scene.acoustics(Acoustics::open().walls(ROCK)); }
+/// fn quarry(scene: &mut Scene) { scene.acoustics(Acoustics::valley().walls(ROCK)); }
 /// ```
 #[derive(Clone, Debug, Default)]
 pub struct Acoustics {
     /// The layers that muffle, or every layer.
     walls: Option<Layers>,
+    echo: Option<Echo>,
 }
+
+/// What a place gives back of the sounds in it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Echo {
+    /// Metres to the nearest wall or slope.
+    pub(crate) size: f32,
+    /// The gain of the first answer.
+    pub(crate) answers: f32,
+    /// How loud the tail is against its sound.
+    pub(crate) wash: f32,
+    /// Seconds in which the tail falls by 60 decibels.
+    pub(crate) tail: f32,
+    /// Hertz above which an answer loses its treble.
+    pub(crate) treble: f32,
+    /// How far an answer is spread out in time, from 0 for a bare wall to 1 for a wooded slope.
+    pub(crate) ragged: f32,
+}
+
+const ROOM: Echo = Echo {
+    size: 3.0,
+    answers: 0.35,
+    wash: 0.5,
+    tail: 0.5,
+    treble: 6_000.0,
+    ragged: 0.3,
+};
+const HALL: Echo = Echo {
+    size: 14.0,
+    answers: 0.3,
+    wash: 0.5,
+    tail: 2.2,
+    treble: 5_000.0,
+    ragged: 0.4,
+};
+const CAVE: Echo = Echo {
+    size: 9.0,
+    answers: 0.45,
+    wash: 0.7,
+    tail: 3.5,
+    treble: 3_500.0,
+    ragged: 0.6,
+};
+const VALLEY: Echo = Echo {
+    size: 120.0,
+    answers: 0.5,
+    // Quiet, so that each slope is heard by itself.
+    wash: 0.1,
+    tail: 2.5,
+    treble: 2_500.0,
+    ragged: 0.4,
+};
+/// The nearest and farthest that `size` puts the walls, in metres.
+const SIZES: [f32; 2] = [1.0, 170.0];
+/// The shortest and longest a tail lasts, in seconds, however large the place.
+const TAILS: [f32; 2] = [0.15, 8.0];
 
 impl Acoustics {
     /// Open air: no echo, and every layer of the level muffles what is behind it. A scene that
@@ -29,7 +85,95 @@ impl Acoustics {
     /// fn outside(mut acoustics: Screen<Acoustics>) { *acoustics = Acoustics::open(); }
     /// ```
     pub const fn open() -> Self {
-        Self { walls: None }
+        Self {
+            walls: None,
+            echo: None,
+        }
+    }
+
+    const fn with(echo: Echo) -> Self {
+        Self {
+            walls: None,
+            echo: Some(echo),
+        }
+    }
+
+    /// A valley: the nearest slope answers a shot after 0.7 seconds, the others after it, each from
+    /// its own side and the later the duller.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn river(scene: &mut Scene) { scene.acoustics(Acoustics::valley().size(150)); }
+    /// ```
+    pub const fn valley() -> Self {
+        Self::with(VALLEY)
+    }
+
+    /// A furnished room of six metres: close, short and a little dull.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn kitchen(scene: &mut Scene) { scene.acoustics(Acoustics::room()); }
+    /// ```
+    pub const fn room() -> Self {
+        Self::with(ROOM)
+    }
+
+    /// A hall or a church, whose tail lasts two seconds.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn nave(scene: &mut Scene) { scene.acoustics(Acoustics::hall()); }
+    /// ```
+    pub const fn hall() -> Self {
+        Self::with(HALL)
+    }
+
+    /// A cave: loud, dull and long.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn grotto(scene: &mut Scene) { scene.acoustics(Acoustics::cave().echo(0.6)); }
+    /// ```
+    pub const fn cave() -> Self {
+        Self::with(CAVE)
+    }
+
+    /// How loud the echo is: 0.5 for half as loud as the place gives it, 0 for none, and at most 2.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _carpeted = Acoustics::room().echo(0.5);
+    /// ```
+    #[must_use]
+    pub fn echo(mut self, loud: f32) -> Self {
+        let loud = if loud.is_finite() {
+            loud.clamp(0.0, 2.0)
+        } else {
+            0.0
+        };
+        if let Some(echo) = &mut self.echo {
+            echo.answers = (echo.answers * loud).min(1.0);
+            echo.wash = (echo.wash * loud).min(1.0);
+        }
+        self
+    }
+
+    /// How far off the nearest wall or slope is, from 1 to 170 metres. The first echo comes when a
+    /// sound has gone there and back, and a larger place rings for longer.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _small = Acoustics::cave().size(4);
+    /// ```
+    #[must_use]
+    pub fn size(mut self, metres: impl Into<Num>) -> Self {
+        let metres = metres.into().float().clamp(SIZES[0], SIZES[1]);
+        if let Some(echo) = &mut self.echo {
+            echo.tail = (echo.tail * metres / echo.size).clamp(TAILS[0], TAILS[1]);
+            echo.size = metres;
+        }
+        self
     }
 
     /// Only these layers of the level muffle, so glass or a hedge on another lets sound through.
@@ -42,6 +186,13 @@ impl Acoustics {
     pub fn walls(mut self, layers: impl Into<Layers>) -> Self {
         self.walls = Some(layers.into());
         self
+    }
+
+    /// What the place gives back, if anything.
+    #[cfg(feature = "sound")]
+    pub(super) fn gives_back(&self) -> Option<Echo> {
+        self.echo
+            .filter(|echo| echo.answers > 0.0 || echo.wash > 0.0)
     }
 
     /// Whether the level stands between an ear and a place.

@@ -4,8 +4,8 @@ use glam::{Mat4, Vec3};
 use wgpu::util::DeviceExt;
 
 use super::{
-    MOTION_FORMAT, OffscreenTarget, PreparedSynthetic, REACTIVE_FORMAT, RasterCamera, RenderError,
-    SCENE_FORMAT, camera_culling, caster_box, forward::CameraDraw,
+    LensPicture, MOTION_FORMAT, OffscreenTarget, PreparedSynthetic, REACTIVE_FORMAT, RasterCamera,
+    RenderError, SCENE_FORMAT, camera_culling, caster_box, forward::CameraDraw,
 };
 use crate::{
     contribution::{AfterOpaqueKind, ContributionFrame, EffectCadence, SceneContribution},
@@ -63,6 +63,7 @@ impl PreparedSynthetic {
     ) -> Result<(SolidPick, Shaken), RenderError> {
         self.check_target(target)?;
         let drawn = target.drawn;
+        let pixel = LensPicture::pixel_behind(self.display.bend(), pixel, extent);
         let on = across(pixel, extent, drawn);
         probes.on(target.extent(), on);
         let view = self.pending_view.as_ref().unwrap_or(&self.view_sample);
@@ -400,7 +401,8 @@ impl PreparedSynthetic {
                     )?;
                 }
                 let bounds = contribution.thing_bounds(&thing).and_then(|filled| {
-                    screen_box(look.view.view_proj, box_corners(filled), extent)
+                    let flat = screen_box(look.view.view_proj, box_corners(filled), extent)?;
+                    Some(LensPicture::box_before(self.display.bend(), flat, extent))
                 });
                 if let [Some(black), Some(white)] = places {
                     probes.layer(thing, bounds, [black, white]);
@@ -491,6 +493,7 @@ impl PreparedSynthetic {
             _ => contribution?.thing_bounds(thing),
         }?;
         let view = self.pending_view.as_ref().unwrap_or(&self.view_sample);
-        screen_box(view.view_proj_columns(), box_corners(filled), extent)
+        let flat = screen_box(view.view_proj_columns(), box_corners(filled), extent)?;
+        Some(LensPicture::box_before(self.display.bend(), flat, extent))
     }
 }

@@ -19,7 +19,7 @@ allowed_workspace_dependencies = ["thrum-render"]
 
 [packages.thrum-audio]
 manifest = "crates/thrum-audio/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-audio-format", "thrum-core", "thrum-sim3d", "thrum-test-support"]
+allowed_workspace_dependencies = ["thrum-audio-format", "thrum-test-support"]
 
 [packages.thrum-audio-format]
 manifest = "crates/thrum-audio-format/Cargo.toml"
@@ -212,6 +212,10 @@ allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.dale]
 manifest = "examples/dale/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-engine"]
+
+[packages.meadow]
+manifest = "examples/meadow/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.valley]

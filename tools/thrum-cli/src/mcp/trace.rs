@@ -213,7 +213,7 @@ impl Session<'_> {
             None
         };
         if let Some([x, y]) = pointed(query) {
-            let mut pixel = replay.wire("pixel", json!({"x": x, "y": y, "parts": false}))?;
+            let mut pixel = replay.wire("pixel", json!({"x": x, "y": y}))?;
             if let Some(message) = pixel["error"].as_str() {
                 return Err(message.to_owned().into());
             }
