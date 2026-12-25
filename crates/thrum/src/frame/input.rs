@@ -284,6 +284,14 @@ pub(crate) struct ScreenInput {
     pub(crate) press_once: bool,
     pub(crate) touch: super::touch::TouchState,
     pub(crate) physical: bool,
+    /// Where the scene has every player start to look.
+    first_look: Option<FirstLook>,
+    /// How far a [`Heading`] of a map stands from what its devices have turned, in degrees.
+    turned_headings: Vec<(&'static str, &'static str, f64)>,
+    /// Whether the scene has turned a look, which rules hear of though nobody touched a device yet.
+    pub(crate) aimed: bool,
+    /// Whether the camera has the view for a while, and no hand turns a look.
+    pub(crate) looks_held: bool,
     pub(crate) context: InputContext,
     epoch: u64,
     paused: bool,
@@ -300,6 +308,13 @@ pub(crate) struct ScreenInput {
     /// The hands of everybody else who shares this picture, in the order they sat down. What this
     /// screen does to its own devices, such as opening a menu over play, it does to theirs.
     pub(crate) friends: Vec<Friend>,
+}
+
+/// Where a scene has its players start to look: how far to the left and up, in degrees.
+#[derive(Clone, Copy)]
+pub(crate) struct FirstLook {
+    pub(crate) look: super::aim::LiveLook,
+    pub(crate) degrees: [f32; 2],
 }
 
 /// Somebody else who plays in this picture, with devices of their own.
@@ -338,6 +353,10 @@ impl Default for ScreenInput {
             press_once: false,
             touch: super::touch::TouchState::default(),
             physical: false,
+            first_look: None,
+            turned_headings: Vec::new(),
+            aimed: false,
+            looks_held: false,
             context: InputContext::PLAY,
             epoch: 0,
             paused: false,
@@ -356,7 +375,7 @@ impl Default for ScreenInput {
 impl ScreenInput {
     /// New hands for somebody who sits down at this screen.
     pub(crate) fn for_a_friend(&self) -> Self {
-        Self {
+        let mut hands = Self {
             context: self.context,
             paused: self.paused,
             aims: self.aims.at_rest(),
@@ -364,7 +383,62 @@ impl ScreenInput {
             remap: std::cell::RefCell::new(self.remap.borrow().shared()),
             press_once: self.press_once,
             ..Self::default()
+        };
+        hands.look_first(self.first_look);
+        hands
+    }
+
+    /// A scene begins, and says where its players start to look or nothing of it.
+    pub(crate) fn begin_scene(&mut self, first_look: Option<FirstLook>) {
+        self.hold_looks(false);
+        self.look_first(first_look);
+        for friend in &mut self.friends {
+            friend.input.look_first(first_look);
         }
+    }
+
+    /// Whether a camera shows something else, so that no hand here turns a look.
+    pub(crate) fn hold_looks(&mut self, held: bool) {
+        self.looks_held = held;
+        for friend in &mut self.friends {
+            friend.input.looks_held = held;
+        }
+    }
+
+    fn look_first(&mut self, first_look: Option<FirstLook>) {
+        self.first_look = first_look;
+        let Some(FirstLook { look, degrees }) = first_look else {
+            return;
+        };
+        self.aimed = true;
+        if self.aims.begin(look.map, look.field, degrees) {
+            return;
+        }
+        // A heading is counted by everything that turns it, so it keeps how far it is from there.
+        let now = look.on_device(self).yaw.signed_turns().float();
+        let left = f64::from(degrees[0]) - f64::from(now) * 360.0;
+        let known = self.turned_headings.iter_mut();
+        let known = known
+            .into_iter()
+            .find(|(map, field, _)| (*map, *field) == (look.map, look.field));
+        match known {
+            Some((_, _, right)) => *right -= left,
+            None => self.turned_headings.push((look.map, look.field, -left)),
+        }
+    }
+
+    /// Go on looking where the last build's player looked. Their devices say nothing until touched.
+    #[cfg(all(
+        feature = "dev",
+        feature = "play",
+        any(target_os = "macos", target_arch = "wasm32")
+    ))]
+    pub(crate) fn carry_looks(&mut self, from: &Self) {
+        self.aims.carry_on(&from.aims);
+        self.zooms.carry_on(&from.zooms);
+        self.turned_headings.clone_from(&from.turned_headings);
+        (self.look_raw, self.heading) = (from.look_raw, from.heading);
+        self.aimed = false;
     }
 
     /// The devices of the first person here, or of a friend by their place in the list of people.
@@ -398,10 +472,15 @@ impl ScreenInput {
         friend.map(|friend| &friend.input)
     }
 
-    /// Whether anybody who plays in this picture has touched a device. Nobody has yet in a build
-    /// that a saved edit has just made.
+    /// Whether the devices of anybody who plays in this picture have something to say. They have
+    /// not yet in a build that a saved edit has just made.
     pub(crate) fn anybody_played(&self) -> bool {
-        self.physical || self.friends.iter().any(|friend| friend.input.physical)
+        self.speaks() || self.friends.iter().any(|friend| friend.input.speaks())
+    }
+
+    /// Whether this person's devices have anything to say to the rules.
+    pub(crate) const fn speaks(&self) -> bool {
+        self.physical || self.aimed
     }
 
     pub(crate) fn key(&mut self, key: Key, pressed: bool) -> bool {
@@ -471,13 +550,15 @@ impl ScreenInput {
 
     /// Turn the look of each stick for the frame's elapsed time.
     pub(crate) fn turn_sticks(&mut self, dt: f32) {
-        self.pad.turn(dt);
-        self.aims.turn_sticks(
-            &self.pad.reading.axes,
-            dt,
-            self.context,
-            &self.remap.borrow(),
-        );
+        if !self.looks_held {
+            self.pad.turn(dt);
+            self.aims.turn_sticks(
+                &self.pad.reading.axes,
+                dt,
+                self.context,
+                &self.remap.borrow(),
+            );
+        }
         self.hold_zooms(dt);
         for friend in &mut self.friends {
             friend.input.turn_sticks(dt);
@@ -734,7 +815,8 @@ impl ScreenInput {
 
     pub(crate) fn touch_move(&mut self, id: u64, pos: [f32; 2]) {
         self.physical = true;
-        if let Some([delta_deg, down_deg]) = self.touch.moved(id, pos) {
+        let turned = self.touch.moved(id, pos);
+        if let Some([delta_deg, down_deg]) = turned.filter(|_| !self.looks_held) {
             self.aims.turn(
                 LookSource::Touch,
                 [f64::from(delta_deg), -f64::from(down_deg)],
@@ -774,7 +856,7 @@ impl ScreenInput {
 
     /// Turn the looks by the captured pointer's movement, right and down.
     pub(crate) fn movement(&mut self, [dx, dy]: [f32; 2]) {
-        if self.captured {
+        if self.captured && !self.looks_held {
             self.aims
                 .turn_mouse([dx, dy], self.context, &self.remap.borrow());
             self.physical = true;
@@ -1186,6 +1268,13 @@ impl<'a> DeviceInput<'a> {
     }
 
     fn heading(&self, field: &Field<'_>) -> Angle {
+        let turned = self.screen.turned_headings.iter();
+        let turned = turned.filter(|(map, name, _)| (*map, *name) == (field.map, field.name));
+        let turned: f64 = turned.map(|(_, _, right)| right).sum();
+        self.own_heading(field) + degrees_angle(turned)
+    }
+
+    fn own_heading(&self, field: &Field<'_>) -> Angle {
         let (mouse, axes) = look_sources(field.bindings);
         let remap = self.screen.remap.borrow();
         let look = field.key.and_then(|key| remap.look(key));

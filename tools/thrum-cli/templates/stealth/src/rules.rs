@@ -409,7 +409,7 @@ fn throw(
                 velocity: ahead * THROW + Vec3::UP * 5,
                 lies: None,
             };
-            let hand = at.position + Vec3::UP * num(1.4) + ahead * num(0.4);
+            let hand = at.position + Vec3::UP * 1.4 + ahead * 0.4;
             let stone = Model::sphere(0.06).material(WALL);
             entities.spawn((Transform3d::from(hand), stone, pebble));
             heard.send(Heard::Throw);
@@ -440,12 +440,12 @@ fn fly(
             at.position = to;
             continue;
         };
-        at.position = hit.mover_position + hit.normal * num(0.01);
-        if hit.normal.y > num(0.5) {
+        at.position = hit.mover_position + hit.normal * 0.01;
+        if hit.normal.y > 0.5 {
             pebble.lies = Some(Timer::after(tick, seconds(4)));
         }
         let into = pebble.velocity.dot(hit.normal);
-        pebble.velocity = (pebble.velocity - hit.normal * into * 2) * num(0.3);
+        pebble.velocity = (pebble.velocity - hit.normal * into * 2) * 0.3;
         noises.make(at.position, CLATTER);
         heard.send(Heard::Clatter);
     }
@@ -458,7 +458,7 @@ fn hand(
     mut doors: Doors3d,
 ) {
     for (player, at, thief) in &mut thieves {
-        let eyes = at.position + Vec3::UP * num(1.5);
+        let eyes = at.position + Vec3::UP * 1.5;
         let door = doors.ahead(eyes, at.rotation.forward(), ARM);
         thief.reaches = door.as_ref().map(|(entity, _)| *entity);
         if input.of(*player).hand.pressed
@@ -496,7 +496,7 @@ fn carry(
     for (thief, at) in &thieves {
         for (bell, place) in &bells {
             let to = place.position - at.position;
-            if vec3(to.x, 0, to.z).length() < num(1.3) {
+            if vec3(to.x, 0, to.z).length() < 1.3 {
                 night.carried = Some(tick.in_scene());
                 let side = Transform3d::at(-0.42, 0.55, -0.1);
                 entities.attach(bell).to(thief).keep_local(side);
