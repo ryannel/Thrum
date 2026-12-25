@@ -15,7 +15,8 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 - **A 3D game can be written with the public crate.** `thrum new --template 3d`, `first-person` or `stealth` starts a
   small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, built-in
   shapes and materials, [glTF models](../sdk/models.md) with their materials and clips, [people who
-  walk](../sdk/figures.md) with planted feet as a rule moves them, [cloaks that swing](../sdk/cloth.md), a look that
+  walk](../sdk/figures.md) with planted feet as a rule moves them, [wave, carry, aim and
+  fall](../sdk/acting.md), [cloaks that swing](../sdk/cloth.md), a look that
   turns with the mouse, a stick or a finger, levels, [hills with soils](../sdk/worlds.md) where grass stands by itself,
   characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are knocked over as in 2D. A
   first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick. A course can hang in the
@@ -92,10 +93,10 @@ designer, and as a player's machine. Their findings set this order.
 | Interface | Icons, grids, scrolling lists, a place of one's choosing, names and health over heads, a name typed in | A game with a hotbar, an inventory and names over heads, played by pad alone |
 | Village | A model as solid as it looks, and a whole place from one Blender file | A guard walks through a modelled gate; a house moved in the file moves in the running game |
 | Online | Play that answers at once for a car, a ball or a shot, and room for more than four | A car shown within two pictures of the key at 100 ms there and back |
-| People | Waving, holding, looking, aiming, flinching and falling ([design](next/people.md)) | A person takes a torch, looks at who passes, is hit and falls down a stair, in one take |
 | Made in code | Rings, tapers, shapes turned and swept, and brick, boards, tiles and paper on any shape, with no file | The second newcomer's house again, in fewer lines, looking papered and boarded |
 | Outdoors | Woods, rain that falls and wets, boats and crates that float ([design](next/world.md)) | A shed in a storm: dry floor, wet yard; a boat on a lake that climbs two metres |
 | Surfaces | A maker's own surface and picture shaders in 3D, textures on built-in shapes, and glass | A dissolve, an outline and a window at dusk, each in under thirty lines |
+| Faces | A mouth and eyes that move: the shapes of a face from its file, set by a frame function | A person says a line and blinks, near the camera, on the Mac and in Chrome |
 
 River Gun, which patches the engine today, then builds without its patches.
 

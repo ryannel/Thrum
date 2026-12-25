@@ -79,13 +79,16 @@ struct SourceSet {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SourceStance {
-    name: String,
+    pub(crate) name: String,
     #[serde(default)]
-    idle: Option<String>,
+    pub(crate) idle: Option<String>,
     #[serde(default)]
-    gaits: Vec<SourceGait>,
+    pub(crate) gaits: Vec<SourceGait>,
+    /// Gaits that go backwards. Only a figure has them.
+    #[serde(skip)]
+    pub(crate) back: Vec<SourceGait>,
     #[serde(default)]
-    turns: Vec<String>,
+    pub(crate) turns: Vec<String>,
 }
 
 /// An activity mapped to a clip, played as a loop, once or, in a figure, by the height climbed, and
@@ -442,7 +445,7 @@ pub(crate) fn assemble(
         .chain(source.stances.iter().map(|s| SourceSet {
             idle: s.idle.clone(),
             gaits: s.gaits.clone(),
-            back: Vec::new(),
+            back: s.back.clone(),
             turns: s.turns.clone(),
         }))
         .collect();

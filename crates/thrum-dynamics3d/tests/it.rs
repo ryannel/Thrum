@@ -6,6 +6,7 @@ mod contacts;
 mod fast;
 mod floor;
 mod joints;
+mod limbs;
 mod sensors_and_events;
 mod stack_and_sleep;
 mod trial;

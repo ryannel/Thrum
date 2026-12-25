@@ -4,7 +4,7 @@
 use glam::{Quat, Vec3};
 use thrum_asset::animation::JointTransform;
 
-use super::{Motion, Step, Use, Used, above, globals, named};
+use super::{Motion, Step, Use, Used, globals, parts::arms};
 use crate::locomotion::Skeleton;
 
 /// Its name says nothing else and holds no poses: they are written here.
@@ -40,14 +40,7 @@ pub(super) fn written<'m, 'c>(
     let place = |joint: usize| stood[joint].w_axis.truncate();
     let across = Vec3::Y.cross(front);
     let side = |chain: &[usize; 3]| (place(chain[2]) - place(chain[0])).dot(across);
-    let mut arms = arms(skeleton);
-    arms.sort_by(|a, b| {
-        let to = |arm: &[usize; 3]| place(arm[0]).dot(across);
-        to(a).total_cmp(&to(b))
-    });
-    if arms.len() != 2 {
-        arms.clear();
-    }
+    let arms = arms(skeleton, &stood, front);
     let hips = 0.5 * (place(one[0]) + place(other[0]));
     let cover = COVER * length;
     let went = HOLDS * cover;
@@ -64,7 +57,7 @@ pub(super) fn written<'m, 'c>(
             reach(skeleton, &mut frame, *leg, (to, front), true);
         }
         for (index, arm) in arms.iter().enumerate() {
-            let (up, back) = way(phase + if index == 0 { 0.5 } else { 0.0 });
+            let (up, back) = way(phase + if index == 1 { 0.5 } else { 0.0 });
             let long =
                 place(arm[0]).distance(place(arm[1])) + place(arm[1]).distance(place(arm[2]));
             let most = went.min(0.8 * long);
@@ -78,6 +71,7 @@ pub(super) fn written<'m, 'c>(
     };
     Some(Used {
         index: usize::MAX,
+        set: 0,
         kind: Use::Climb,
         clip: &CLIP,
         frames: (0..FRAMES).map(frame).collect(),
@@ -100,28 +94,6 @@ fn way(phase: f32) -> (f32, f32) {
     let free = (phase - HOLDS) / (1.0 - HOLDS);
     let up = free * free * (3.0 - 2.0 * free);
     (up, (free * std::f32::consts::PI).sin())
-}
-
-/// The arms by the names of their hands: the upper arm, the forearm and the hand.
-fn arms(skeleton: &Skeleton) -> Vec<[usize; 3]> {
-    let hand = |joint: usize| named(skeleton, joint, &["hand", "wrist"]);
-    let chain = |joint: usize| {
-        let forearm = above(skeleton, joint).filter(|&up| !hand(up))?;
-        // A finger's name can hold its hand's.
-        let mut up = above(skeleton, forearm);
-        let upper = up?;
-        while let Some(joint) = up {
-            if hand(joint) {
-                return None;
-            }
-            up = above(skeleton, joint);
-        }
-        Some([upper, forearm, joint])
-    };
-    (1..skeleton.joints.len())
-        .filter(|&joint| hand(joint))
-        .filter_map(chain)
-        .collect()
 }
 
 /// Bring the end of a chain of two bones to `to`, or as near as it goes, with its middle joint

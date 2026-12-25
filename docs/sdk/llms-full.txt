@@ -4112,7 +4112,8 @@ little more to draw than its triangles.
 
 Each clip in the file is a constant in the model's own module: `Run` in `fox.glb` is
 `art::fox::RUN`. A model stands still until something names a clip. A person or an animal that walks
-needs no clip named: give it a [`Figure`](figures.md), which chooses its gait and plants its feet.
+needs no clip named: give it a [`Figure`](figures.md), which chooses its gait and plants its feet, and
+[plays clips over its walk](acting.md).
 
 For a thing that always moves, name the clip where you make it:
 
@@ -5160,7 +5161,7 @@ Its hands and feet follow the clip and do not find the rungs. Set your rungs as 
 reaches; the template's person climbs 0.6 metres in one round of hers. For a model on two legs without a
 climb, the tool writes one, hand over hand, that goes up by 0.6 of the leg's length in a round.
 
-While a rule or a frame
+[Waving, crouching, carrying, aiming and falling](acting.md) have a chapter of their own. While a rule or a frame
 function [plays a clip](models.md#play-a-clip) on the model, that clip has the whole body; `model.rest()`
 gives the legs back.
 
@@ -5180,6 +5181,7 @@ figure walks with by name:
 | Falling | `Fall`, `Falling`, `Jump_Loop`, `Jump_Idle` |
 | Landing | `Land`, `Landing`, `Jump_Land`, `Jump_End` |
 | Climbing | `Climb`, `Climbing` |
+| [A stance](acting.md#wave-crouch-and-roll) | An idle and a gait that share another word: `Crouch_Idle` and `Crouch_Walk` |
 
 `Walking` counts as `Walk`. Capitals, `_Loop`, and an exporter's prefix such as `Armature|` do not
 matter. Of `Walk_A` and `Walk_B` it takes the first by letter. Any other word makes a clip of its own:
@@ -5231,10 +5233,15 @@ Figure(
     fall: "Airborne",
     land: "Touchdown",
     climb: "Ladder",
+    stances: { "SNEAKING": (idle: "Lurk", gaits: ["Creep"]) },
+    sockets: { "BACK": "spine_03" },
 )
 ```
 
-A name that no clip has is [T0625](errors.md), with its line.
+`stances` name ways to stand and go, and `sockets` name bones that carry things. Both become constants of the model:
+`art::person::SNEAKING` and `art::person::BACK`, for [people who act](acting.md).
+
+A name that no clip or bone has is [T0625](errors.md), with its line.
 
 ## Borrow motion from another file
 
@@ -5291,6 +5298,12 @@ it came down and the `gap` between it and the ground, in metres.
 
 ## When a step looks wrong
 
+`thrum mcp` finds the bad one. Its `figure` tool with `worst: 5` gives the five worst steps of the last eight seconds of
+play: whose foot, the clip, how far it slid and how far it was off the ground, each with its tick. To see one again,
+[go back](compare.md#go-to-any-tick-of-the-play) to a second before it with `time` and
+`{"operation":"go","tick":1140}`, step 60 ticks and take a `picture`. The figure needs that second to walk into the step
+as it did. Without `worst` the tool tells how the last picture had every figure.
+
 | What you see | Usual cause |
 |---|---|
 | It skates | The rule moves faster than the fastest gait can go. Compare your speed with `art::person::RUN.pace()`, and add a faster gait. |
@@ -5304,6 +5317,282 @@ it came down and the `gap` between it and the ground, in metres.
 | It slides along with its legs still | A rule or a frame function plays a clip on its model. Call `model.rest()`. |
 | It walks backwards or sideways when it should turn | The rule does not face it the way it goes. Call `at.face(go)`. |
 | A distant one skates | Small in the picture, a figure plays its gait and does not place its feet. |
+
+# Have people wave, carry, aim and fall
+
+A [`Figure`](figures.md) walks by itself. This chapter gives it things to do on the way: a wave, a crouch, a torch
+in its hand, somebody to look at, a rifle to aim, a blow to take and a stair to fall down. Your rules say what it does.
+The figure does it without a jump, and its feet stay where they stand.
+
+The third-person template's person has a clip for each of these, except a rifle.
+
+## Wave, crouch and roll
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+use art::person;
+
+#[derive(Actions)]
+struct Acts {
+    #[bind(Key::C, Pad::EAST)]
+    crouch: Button,
+    #[bind(Key::G, Pad::NORTH)]
+    wave: Button,
+}
+
+fn act(mut people: Query<(&Player, &mut Figure)>, input: Inputs<Acts>, tick: Tick) {
+    for (player, figure) in &mut people {
+        let acts = input.of(*player);
+        figure.stance = if acts.crouch.held { person::CROUCHED } else { Stance::UPRIGHT };
+        if acts.wave.pressed {
+            figure.play(person::WAVE, tick);
+        }
+    }
+}
+```
+
+| Say | And the figure |
+|---|---|
+| `figure.play(clip, tick)` | Plays the clip once over its walk: the back, the head and the arms do it and the legs go on. A wave, a swing, a reload. |
+| `figure.perform(clip, tick)` | Plays it once with the whole body, legs too. A roll, a lunge, a vault. |
+| `figure.rest()` | Breaks off what either began. |
+| `figure.stance = person::CROUCHED` | Stands and goes by that stance's own idle and gaits until you say `Stance::UPRIGHT`. |
+| `model.play(clip, tick)` on its `Model` | Plays over and over with the whole body, or once and holds its end, until `model.rest()`. Sitting, digging, dead. |
+
+- Call `play` and `perform` in the one tick where it happens. Each call starts the clip again. `figure.acts(tick)` says
+  whether the last one is still going. Both take a clip's [`.speed(1.5)`](models.md#play-a-clip).
+- **A clip decides nothing.** When a blow lands 0.3 seconds into a swing, start a `Timer` with it. The steps of a roll
+  come from your rule too: the figure never moves its entity.
+- **A stance needs an idle and a gait** with its word in their names: `Crouch_Idle` and `Crouch_Walk` make `CROUCHED`,
+  `Idle_Torch` and `Walk_Torch` make `TORCH`. When the names say something else,
+  [say it in the `.figure.ron`](figures.md#say-which-clip-is-which).
+
+## Hold a torch
+
+A hand is a part of the figure's prefab. What it holds is attached to that part:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+use art::person;
+
+const HAND: Part = Part::new("hand");
+
+prefabs! {
+    const HERO: Prefab = "hero";
+    const TORCH: Prefab = "torch";
+}
+
+fn prefabs(game: Game) -> Game {
+    let hero = (Transform3d::ORIGIN, Model::new(art::PERSON), Figure::new());
+    let light = Light3d::point(Color::rgb(1.0, 0.7, 0.4), 8.0);
+    let torch = (Transform3d::ORIGIN, Model::new(art::TORCH), light);
+    game.prefab(HERO, PrefabDef::new(hero).part(HAND, person::RIGHT_HAND))
+        .prefab(TORCH, torch)
+}
+
+fn take(mut entities: Entities, mut figures: Query<&mut Figure>, hero: Entity, torch: Entity) {
+    let hand = entities.part(hero, HAND);
+    entities.attach(torch).to(hand).keep_local(Transform3d::ORIGIN);
+    if let Some(figure) = figures.get_mut(hero) {
+        figure.right_arm = Some(person::CARRY);
+    }
+}
+
+fn throw(mut entities: Entities, mut figures: Query<&mut Figure>, hero: Entity, torch: Entity) {
+    entities.detach(torch).keep_world();
+    if let Some(figure) = figures.get_mut(hero) {
+        figure.right_arm = None;
+    }
+}
+```
+
+- **The catalog has `RIGHT_HAND`, `LEFT_HAND` and `HEAD` for every person,** each a `Socket`, and one for every other
+  place that [a `.figure.ron` names](figures.md#say-which-clip-is-which): a back, a belt, a saddle.
+- **What it holds lies in the palm.** Its `-z` points the way the fingers do and its `y` the way the thumb does. Give
+  `keep_local` another transform to change the grip.
+- **`right_arm` and `left_arm` hold an arm in a clip's first pose** while the rest of the body walks, waves or crouches.
+  Leave them at `None` for a thing that swings with the arm.
+- **Everything on the thing goes with the hand,** in every picture: its lamp, its sound, its own parts. On its way into
+  the hand and out of it, it does not jump.
+- **To your rules the hand is where it is while the figure stands,** whatever the arm does. So a thing that is let go
+  falls from the height of a hand. Give it a [`Body3d`](bodies.md) in the same tick to throw it. Measure a sword's
+  reach from who swings it.
+
+## Look at who passes, and aim
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+use art::soldier;
+
+const PEOPLE: Layer = Layer::new("people");
+
+#[derive(Component)]
+struct Guard;
+
+fn watch(space: Space3d, mut guards: Query<(Entity, &Transform3d, &mut Figure), With<Guard>>) {
+    for (guard, at, figure) in &mut guards {
+        let near = space.within(at.position, 8).on(PEOPLE);
+        let passes = near.iter().find(|near| near.entity != guard);
+        figure.look_at(passes.map(|near| near.entity));
+    }
+}
+
+fn cover(mut guards: Query<&mut Figure, With<Guard>>, thief: Single<Entity, With<Player>>) {
+    for figure in &mut guards {
+        figure.right_arm = Some(soldier::AIM);
+        figure.left_arm = Some(soldier::AIM);
+        figure.aim_at(*thief);
+    }
+}
+```
+
+`look_at` turns the neck and the head as far as they go, 70 degrees to each side. It takes an entity, a point of the
+world, or an `Option` of either, and `None` lets go. Another figure is looked in the face. What passes behind is watched
+on the side it was on.
+
+`aim_at` turns the back too, and with it the arms that are held in a pose. Give them a pose that points straight ahead.
+With one clip on both arms, the left hand stays on what the right one holds. The aim reaches 70 degrees to each side:
+turn the entity with `at.face(..)` for the rest.
+
+## Take a blow
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Event)]
+struct Hurt {
+    who: Entity,
+    push: Vec3,
+}
+
+fn hurt(blows: Events<Hurt>, mut shown: Shown<Model>) {
+    for blow in blows.read() {
+        shown.of(blow.who).flinch(blow.push);
+    }
+}
+```
+
+`flinch` bends the back the way the push went and lets it swing upright, over whatever else the figure does. 2 metres a
+second is a slap and 6 a club. It belongs to the screen, like a flash, so call it in a frame function. A rule that
+knocks somebody back moves the entity.
+
+## Fall, and get up again
+
+A `Ragdoll` beside the figure lets it fall. Its limbs come from the model's own skeleton:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+use art::person;
+
+#[derive(Component)]
+struct Walks {
+    velocity: Vec3,
+}
+
+#[derive(Event)]
+struct Blow {
+    who: Entity,
+    at: Vec3,
+    push: Vec3,
+}
+
+fn guard() -> impl Spawn {
+    let body = (Model::new(art::PERSON), Figure::new(), Ragdoll::new(person::LIMBS));
+    (Transform3d::ORIGIN, body.0, body.1, body.2, Walks { velocity: Vec3::ZERO })
+}
+
+fn strike(blows: Events<Blow>, mut guards: Query<(&Walks, &mut Ragdoll)>) {
+    for blow in blows.read() {
+        if let Some((walks, body)) = guards.get_mut(blow.who) {
+            body.fall(walks.velocity);
+            body.push(blow.at, blow.push);
+        }
+    }
+}
+
+fn walk(mut guards: Query<(&mut Transform3d, &Walks, &mut Ragdoll)>, tick: Tick) {
+    for (at, walks, body) in &mut guards {
+        if body.is_up() {
+            at.position += walks.velocity * tick.dt();
+        } else if body.is_still() {
+            body.rise();
+        }
+    }
+}
+
+fn yard(scene: &mut Scene) {
+    scene.rules((walk, strike, physics3d::step));
+}
+```
+
+- **`fall(velocity)`** hands the body to the physics step at the speed it walked, limbs and all. For half a second its
+  muscles still curl it up, as somebody who is hit does. `Ragdoll::new(..).limp_after(0)` drops it like a cloth.
+- **`push(at, impulse)`** strikes the limb nearest to a point, in newton seconds: 50 is a shove and 100 a kick. It works
+  on one who is down already, and does nothing to one who stands and is not told to fall.
+- **`rise()`** has it get up from its back or its front, however it lies, in `Ragdoll::RISE` seconds. It then faces the
+  way it got up.
+- **While it is not up, leave its walking be.** The step puts the entity on the ground under its hips. A `Walker3d`
+  waits by itself, sees nothing and hears nothing, and goes on with its order once it is up.
+- **It falls on what is there:** the level, crates, doors and other people, whom it pushes. A contact names the entity
+  and not the limb.
+- **What it held, it still holds.** Detach it in the tick of the fall and give it a `Body3d`, and it drops.
+- It is saved, rewound and replayed with everything else.
+- **Forty can fall at once.** They cost the step 3 to 4 milliseconds of an M3 Max while they move, 7 in the worst tick
+  when they fall in one tight heap, and nothing once they lie still.
+
+## Hear every step
+
+`Footsteps` has each foot that came down since the last picture, and what it came down on:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+use art::{marks, sounds};
+
+const STONE: Layer = Layer::new("stone");
+
+fn steps(steps: Footsteps, mut audio: Audio, mut draw: Draw3d) {
+    for step in steps.read() {
+        let stone = step.under.layer == Some(STONE);
+        let sound = if stone { sounds::CLICK } else { sounds::THUD };
+        let loud = 0.2 + 0.1 * step.speed.f32() + 0.1 * step.fell.f32();
+        audio.play(sound).at(step.place).volume(loud.min(1.0));
+        if step.under.soil == Some(SoilAsset::MUD) {
+            let print = draw.decal(marks::SHOE, step.place, step.normal);
+            print.size(0.12).towards(step.facing);
+        }
+    }
+}
+```
+
+`under` names the layer, the [soil](worlds.md) of a terrain and the entity where it is one. `speed` is how fast the
+figure went, and `fell` how fast it came down when it lands from a jump. Each foot is told once, however many pictures a
+second there are, and feet behind the camera are too. For a noise that guards hear, use
+[`Noises3d`](minds.md#a-guard-who-looks-and-listens) in a rule.
+
+## Find what went wrong
+
+In a test, `game.screen().figure(entity)` says by `act` what the last picture had it doing, and
+[`model_pose`](testing.md) of what it holds says where the hand is.
+
+| What you see | Usual cause |
+|---|---|
+| It does nothing, and [T0626](errors.md) is in the terminal | The clip, the stance, the socket or the limbs are of another model. Use the constants of its own module. |
+| It waves for ever, or stays at the start of the wave | A rule calls `play` in every tick. Call it where the wave begins. |
+| Its legs slide while it acts | `perform` and `model.play` have the whole body. Use `figure.play` for what it does while it walks. |
+| The arm does not hold its pose | A clip that moves that arm has it until the clip is over. |
+| It aims past its target | The pose does not point straight ahead, or the target is more than 70 degrees to the side. |
+| It falls through the floor or hangs in the air | The scene's rules lack `physics3d::step`, or the floor is only drawn: give it a layer. |
+| It slides about while it lies | A rule goes on moving it. Ask `body.is_up()` first. |
 
 # Give somebody a cloak
 
@@ -5868,7 +6157,7 @@ the wrong way round, and a strength or a friction below zero in the same way.
 
 ## What is not built
 
-Ropes, ragdolls and craft that fly are not built. [Cars](cars.md) are. In 2D there are no joints.
+Ropes and craft that fly are not built. [Cars](cars.md) are, and [people who fall](acting.md#fall-and-get-up-again). In 2D there are no joints.
 
 [Run on the Mac, in Chrome and on the simulator](run.md)
 
@@ -11732,6 +12021,7 @@ A client reads the list of tools into every conversation, so that list leaves so
 | `inspect` | Look a model file over, with `picture` for [a sheet of it](view.md) |
 | `takes` | [Keep, compare, mark and restore turns](compare.md#record-a-turn-as-motion), and [keep what was just played](compare.md#keep-what-was-just-played) |
 | `minds` | [What characters have in mind](minds.md#see-what-they-think-and-test-it), in words |
+| `figure` | What the last picture had each `Figure` doing: its clip, and how far each planted foot slid or hung in the air. `worst` adds [the worst steps of the last eight seconds](figures.md#when-a-step-looks-wrong), each with its tick |
 | `frame_costs` | [A picture's cost again](why.md#read-what-a-frame-cost), or costs for every later picture |
 | `profile`, `watch_entity`, `events`, `unsubscribe` | Follow every rule's time, or one entity, tick by tick. `events` drains the rows. Stop with the `id` that began it |
 | `network` | In a match, read the link or make it worse: delay, jitter and loss |
@@ -14611,6 +14901,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Follow a car with the camera | `Camera3d::chasing_my_character()` | [Drive a car](cars.md#show-it) |
 | Zoom with the wheel, a trackpad or two fingers | A `Zoom` field in the action map | [Read the player's controls](input.md#zoom-with-a-wheel-a-trackpad-or-two-fingers) |
 | Read how far a trigger is pulled | A `Pull` field in the action map | [Read the player's controls](input.md) |
+| Have somebody flinch, fall or get up | `shown.of(who).flinch(push)`, and `Ragdoll` beside the `Figure` | [Have people act](acting.md#take-a-blow) |
 | Hang a door that people open, lock it, or have a guard kick it in | `Door3d` on the leaf and `doors3d::step` | [A door](doors.md) |
 | Hang a loose door, a chain or a hook on a line | `Hinge3d`, `Ball3d` or `Tether3d` beside the body | [Doors, chains and cranes](joints.md) |
 | Find what a ray or a line of sight meets | `space.ray(from, to).first_hit()` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
@@ -14639,6 +14930,10 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Show smoke, a flash, a tracer or a bullet hole in 3D | `Draw3d::burst` with an effect file | [Make a 3D game feel good](feel.md) |
 | Kick the camera for a shot or a landing in 3D | `camera.kick(Kick::up(1.5))` on `Screen<Camera3d>` | [Make a 3D game feel good](feel.md) |
 | Make a person or an animal walk | A `Figure` beside its `Model` | [Make a person walk](figures.md) |
+| Have somebody wave, reload or roll | `figure.play`, `figure.perform` and `figure.stance` | [Have people act](acting.md#wave-crouch-and-roll) |
+| Put a torch or a sword in a hand | A prefab's part with the model's own `Socket`: `PrefabDef::new(hero).part(HAND, RIGHT_HAND)`, and `figure.right_arm` | [Have people act](acting.md#hold-a-torch) |
+| Look at who passes, or aim | `figure.look_at`, `figure.aim_at` | [Have people act](acting.md#look-at-who-passes-and-aim) |
+| Hear and mark each footstep | `Footsteps` in a frame function | [Have people act](acting.md#hear-every-step) |
 | Give somebody a cloak that swings | A mesh called Cloak in the model's file, which becomes a `ClothPart` | [Give somebody a cloak](cloth.md) |
 | Stop the world for a moment when a blow lands | `HitStop` in the rule | [Make a 3D game feel good](feel.md) |
 | Darken, grain, bend or dazzle the picture | `scene.lens(..)` and `Screen<Lens>` | [Make a 3D game feel good](feel.md) |
@@ -14788,6 +15083,12 @@ shows its section first.
 | ladder, climbing, climb a wall, climbing animation | `Figure`, whose `climbing` your rule sets | [Make a person walk](figures.md#jump-ride-and-climb) |
 | HDR display, extended dynamic range, EDR | `Look::standard()`: highlights go above white on a Mac screen that can, and nowhere else | [Light a 3D scene](light3d.md#the-look) |
 | locomotion, walk cycle, foot placement, foot ik, foot planting, feet on slopes, foot sliding, humanoid, animal, quadruped, horse, walking animation, run animation, idle animation | `Figure` | [Make a person walk](figures.md) |
+| animation layer, avatar mask, upper body animation, upper body mask, emote, montage, reload, crouch, crouching, dodge, dodge roll | `Figure::play`, `Figure::perform`, `Figure::stance` | [Have people act](acting.md#wave-crouch-and-roll) |
+| bone attachment, bone socket, hand socket, socket on a model, attach to a bone, equip, weapon in hand, sword in the hand, hold an item, inverse kinematics, IK, two bone IK, hand IK | `PrefabDef::part(HAND, RIGHT_HAND)`, `Figure::right_arm` | [Have people act](acting.md#hold-a-torch) |
+| head tracking, head look, look at the player with the head, aim at a target with the arms, aim offset, aim constraint | `Figure::look_at`, `Figure::aim_at` | [Have people act](acting.md#look-at-who-passes-and-aim) |
+| hit reaction, flinch | `ShownModel::flinch(push)` | [Have people act](acting.md#take-a-blow) |
+| foot event, animation event, animation notify, footprint, sound of a step | `Footsteps` | [Have people act](acting.md#hear-every-step) |
+| ragdoll, limp body, death animation, knockout, fall over | `Ragdoll::fall(velocity)`, `Ragdoll::rise()` | [Have people act](acting.md#fall-and-get-up-again) |
 | cloth, cloth simulation, cape, cloak | `ClothPart`, a mesh whose name begins with Cloak | [Give somebody a cloak](cloth.md) |
 | navmesh, navigation mesh, NavigationAgent3D, NavMeshAgent, nav agent, pathfinding, crowd, steering, path finding, follow a path, move to a point, follow the player, chase the player, companion, NavigationServer3D, obstacle avoidance, avoidance, navigation obstacle, crowd avoidance | `Walker3d::walk_to`, `Walkable3d::way` | [Characters with a mind of their own](minds.md) |
 | enemy AI, NPC, AI perception, line of sight, vision cone, stealth, patrol, guard, AI, enemy, enemies, monster, boss, hearing, game AI, intelligent enemies, AI partner | `Senses3d::sees` beside a `Walker3d` | [Characters with a mind of their own](minds.md#a-guard-who-looks-and-listens) |
@@ -14920,7 +15221,7 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 
 | Not built | What there is instead | Chapter |
 |---|---|---|
-| ragdoll, limp body, active ragdoll | Play a clip of falling, or set a `Body3d` loose in the person's place | [Doors, chains and cranes](joints.md#what-is-not-built) |
+| active ragdoll, keep balance after a push, stagger | `Ragdoll` falls limp and gets up again. A blow that fells nobody is `ShownModel::flinch` | [Have people act](acting.md#take-a-blow) |
 | flag, curtain, sail, skirt, cloth on a line | `ClothPart`, for a cloak that a person wears | [Give somebody a cloak](cloth.md) |
 | rope, cable, soft body, jelly, squash physics, spring bones, hair physics | `Tether3d` holds a thing within a length, short links with `Ball3d` make a chain, and a cloak swings | [Doors, chains and cranes](joints.md) |
 | destruction, destructible mesh, fracture, breakable walls, shatter | Joints that break, or a rule that puts pieces in the place of the whole | [Doors, chains and cranes](joints.md) |
@@ -14931,9 +15232,9 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 | buoyancy, floating body, boat, sailing ship | `level.water(point)` gives a rule the height, depth and current to push a body with | [Weather, lakes and rivers](outdoors.md#wade-swim-and-float) |
 | aircraft, airplane, aeroplane, plane physics, aerodynamics, helicopter, hovercraft, drone, flight model | Push a `Body3d` from a rule | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
 | motorbike, bicycle, tank tracks, train | A `Car` has four wheels | [Drive a car](cars.md) |
-| inverse kinematics, IK, IK chain, two bone IK, look at bone, hand IK, aim offset, eyes that follow, eye tracking, head look, look at the player with the head, aim at a target with the arms, procedural animation, bone attachment, bone socket, socket on a model, sword in the hand, attach to a bone | A `Figure` plants its feet on slopes and steps by itself. Hands, eyes and other limbs follow the clip, and nothing is fixed to one of them | [Make a person walk](figures.md) |
-| animation graph, blend tree, animation layer, upper body mask, animation state machine, additive animation, animator controller | A `Figure` blends standing, walking and running by itself. A rule plays one clip at a time, blended out of the last | [Make a person walk](figures.md) |
-| animation event, animation notify, root motion, motion matching, retargeting editor, animation retargeting | Read `Model::finished` or a `Timer` in a rule, which moves the person. A figure borrows clips from another file with the same bones | [Make a person walk](figures.md#borrow-motion-from-another-file) |
+| IK chain, look at bone, eyes that follow, eye tracking, procedural animation, a hand on a wall, both hands on different things | A `Figure` plants its feet, turns its head and back to what it looks or aims at, and keeps its left hand on what the right one holds. The eyes and the fingers follow the clip | [Have people act](acting.md#look-at-who-passes-and-aim) |
+| animation graph, blend tree, animation state machine, additive animation, animator controller | A `Figure` blends standing, walking and running by itself, with one stance, one clip over it and a pose for each arm. A rule says which | [Have people act](acting.md#wave-crouch-and-roll) |
+| root motion, motion matching, retargeting editor, animation retargeting | A `Timer` in a rule, which moves the person. A figure borrows clips from another file with the same bones | [Make a person walk](figures.md#borrow-motion-from-another-file) |
 | facial animation, lip sync, blend shape, morph target, shape key | Joints in the head | [Show models from files](models.md#what-a-model-may-have) |
 | character creator, body builder, avatar customisation | Models from files | [Get art and sound](art.md) |
 | machine learning, ML agents, neural network, reinforcement learning, language model, LLM, chatbot | A crate of your own, from a frame function | [Pin the SDK in your game](manifest.md#use-cargo-as-you-always-do) |
@@ -14942,7 +15243,7 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 | ladder for characters, cover system, formation, squad tactics, cover shooter, take cover, snap to cover | Walkers walk, climb steps and go round. They [open doors](doors.md) and use no ladder | [Characters with a mind of their own](minds.md) |
 | slow motion, time scale, bullet time, rewind time, time travel | `HitStop` holds the world for a moment, and rules may scale their own speeds | [Make a 3D game feel good](feel.md#stop-for-a-blow) |
 | fog of war, unit selection, select units, building placement | Components, and rules that ask `Space3d` what is near | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
-| coyote time, jump buffering, double jump, wall jump, dash, crouch, crouching, prone, crawl, dodge, dodge roll, ledge grab, vault, mantle, parkour, wall run, grappling hook, jetpack, glide, aim assist, auto aim, lock onto a target, target lock, combo input, key combo, input buffer, input sequence, fighting game inputs | A rule of your own beside the move, with a `Cooldown` or a count in a component | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
+| coyote time, jump buffering, double jump, wall jump, dash, prone, crawl, ledge grab, vault, mantle, parkour, wall run, grappling hook, jetpack, glide, aim assist, auto aim, lock onto a target, target lock, combo input, key combo, input buffer, input sequence, fighting game inputs | A rule of your own beside the move, with a `Cooldown` or a count in a component | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
 | inventory, quest system, ability system, crafting, stats system, loot table, skill tree, talent tree, tech tree, experience points, XP, economy, shop, upgrades system, quest, quest log, journal | Components, resources and records in content files, with rules of your own | [Write your first rule](rules.md#read-records-from-content-files) |
 
 ## Words, screens and sound
@@ -15182,6 +15483,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0623 | A 3D scene has weather or water, and the program compiles the engine's own crate without the part that draws it. | Depend on the one crate `thrum`, which has every part ([the manifest](manifest.md)), or turn on the `outdoors` feature of `thrum-engine`. |
 | T0624 | An entity has a `Figure` and a model that cannot walk. The model stands still. | Give it a rigged glTF with legs, a clip named `Idle` and one named `Walk` or `Run` ([figures](figures.md)). |
 | T0625 | A `.figure.ron` says something that cannot be followed: a field it does not have, a clip that no file has, a file of motion for another skeleton, or the model's own file as one of motion. | Correct the line it names. `thrum figure` lists the clips, and [borrowed motion](figures.md#borrow-motion-from-another-file) needs the same bones in the same pose. |
+| T0626 | A `Figure` is told to play, hold or stand by something of another model, a `Socket` or a `Ragdoll` is of another model than the figure it is on, or a `Ragdoll` has no `Figure` beside it. The figure does without. | Use the constants in its own model's module of `src/art.rs` ([people who act](acting.md)). |
 | T0627 | A scene has a `Walker3d` or a `Senses3d` and its rules do not name the walkers' step. | Add `walkers3d::step` after the rules that give orders ([characters with a mind](minds.md)). |
 | T0628 | A `Walker3d` has no upright capsule to say how big it is, or a body that only forces move, or it or a `Senses3d` names more than four layers. | Give it `Collider3d::capsule(radius, height).standing()`, and a body that is `Body3d::kinematic()` or none. |
 | T0629 | A scene has a fifth sort of walker. | Give walkers one of four sizes and sets of layers. Sizes within a tenth of each other are one, and a size asked of `Walkable3d` counts too. |
@@ -20372,6 +20674,25 @@ Turn it on the surface, counterclockwise in radians, so that no two look alike.
 fn turned(decal: thrum::DecalDraw) { decal.turn(1.2); }
 ```
 
+### `DecalDraw::towards`
+
+```rust
+pub fn towards(self, way: impl Into<[f32; 3]>) -> Self
+```
+
+Lay its top the way of a direction of the world, along the surface: a footprint the way that
+the foot points, a skid the way that it went. [`turn`](Self::turn) turns it from there.
+
+```rust
+use thrum::prelude::*;
+const PRINT: SpriteAsset = SpriteAsset::new("marks/shoe");
+fn prints(steps: Footsteps, mut draw: Draw3d) {
+    for step in steps.read() {
+        draw.decal(PRINT, step.place, step.normal).size(0.12).towards(step.facing);
+    }
+}
+```
+
 ### `DecalDraw::lasting`
 
 ```rust
@@ -22190,6 +22511,9 @@ fn show(mut ui: Ui, mut name: Screen<String>) {
 ```rust
 pub struct Figure {
     pub climbing: bool,
+    pub stance: Stance,
+    pub right_arm: Option<ModelClip>,
+    pub left_arm: Option<ModelClip>,
     /* private fields */
 }
 ```
@@ -22209,7 +22533,10 @@ fn arrive(mut entities: Entities) {
 }
 ```
 
-Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `Default`, `PartialEq`.
+It does things while it goes: it [`play`](Self::play)s a clip over its walk, holds an arm in a
+pose, looks at who passes and aims.
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `Default`, `From<Fields>`, `From<Figure>`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
 
 ### `Figure::new`
 
@@ -22222,6 +22549,117 @@ figure's.
 
 ```rust
 let _figure = thrum::Figure::new();
+```
+
+### `Figure::play`
+
+```rust
+pub fn play(&mut self, clip: impl Into<Play>, tick: Tick)
+```
+
+Play a clip once over the walk: the back, the head and the arms do it, and the legs go on. A
+wave, a swing, a reload. Each call starts it again, so call it in the one tick where it
+happens. An arm that the clip does not move goes on holding what it [holds](Self::right_arm).
+
+A clip decides nothing. When a blow lands 0.3 seconds into a swing, start a
+[`Timer`](crate::Timer) with it.
+
+```rust
+use thrum::prelude::*;
+const WAVE: ModelClip = ModelClip::new("person", "Wave", 1.6);
+#[derive(Actions)]
+struct Walk { #[bind(Key::G)] wave: Button }
+fn greet(mut people: Query<(&Player, &mut Figure)>, input: Inputs<Walk>, tick: Tick) {
+    for (player, figure) in &mut people {
+        if input.of(*player).wave.pressed { figure.play(WAVE, tick); }
+    }
+}
+```
+
+### `Figure::perform`
+
+```rust
+pub fn perform(&mut self, clip: impl Into<Play>, tick: Tick)
+```
+
+Play a clip once with the whole body, legs and all, and then go on. A roll, a lunge, a vault.
+The feet are where the clip has them, and the rules move the entity, as ever.
+
+```rust
+use thrum::prelude::*;
+const ROLL: ModelClip = ModelClip::new("person", "Roll", 0.9);
+fn dodge(figure: &mut Figure, tick: Tick) { figure.perform(ROLL.speed(1.3), tick); }
+```
+
+### `Figure::acts`
+
+```rust
+pub fn acts(&self, tick: Tick) -> bool
+```
+
+Whether a clip that [`play`](Self::play) or [`perform`](Self::perform) began is not over.
+
+```rust
+use thrum::prelude::*;
+const RELOAD: ModelClip = ModelClip::new("person", "Reload", 2.0);
+fn reload(figure: &mut Figure, tick: Tick) {
+    if !figure.acts(tick) { figure.play(RELOAD, tick); }
+}
+```
+
+### `Figure::rest`
+
+```rust
+pub fn rest(&mut self)
+```
+
+Break off what [`play`](Self::play) or [`perform`](Self::perform) began.
+
+```rust
+use thrum::prelude::*;
+fn startle(figure: &mut Figure) { figure.rest(); }
+```
+
+### `Figure::look_at`
+
+```rust
+pub fn look_at(&mut self, target: impl Into<LookTarget>)
+```
+
+Turn the neck and the head to an entity or a point, as far as they go: 70 degrees to each
+side. A figure is looked in the face. What passes behind is watched on the side it was on.
+`None` lets go, and so does an entity that is gone.
+
+```rust
+use thrum::prelude::*;
+const PEOPLE: Layer = Layer::new("people");
+fn notice(space: Space3d, mut guards: Query<(Entity, &Transform3d, &mut Figure), With<Guard>>) {
+    for (guard, at, figure) in &mut guards {
+        let near = space.within(at.position, 8).on(PEOPLE);
+        let near = near.iter().find(|near| near.entity != guard);
+        figure.look_at(near.map(|near| near.entity));
+    }
+}
+```
+
+### `Figure::aim_at`
+
+```rust
+pub fn aim_at(&mut self, target: impl Into<LookTarget>)
+```
+
+Turn the chest to an entity or a point, and with it the arms that hold something, so that
+what they hold in a pose that points straight ahead points there. It reaches 70 degrees to
+each side: turn the entity for the rest. The head looks along, unless it
+[looks](Self::look_at) at something else.
+
+```rust
+use thrum::prelude::*;
+const AIM: ModelClip = ModelClip::new("person", "Aim", 0.1);
+fn cover(guard: &mut Figure, thief: Entity) {
+    guard.right_arm = Some(AIM);
+    guard.aim_at(thief);
+}
 ```
 
 ### `Figure::on`
@@ -22248,6 +22686,7 @@ There are more than four layers.
 ```rust
 pub struct FigureLook {
     pub clip: String,
+    pub act: Option<String>,
     pub speed: f32,
     pub facing: [f32; 3],
     pub in_air: bool,
@@ -22310,6 +22749,73 @@ fn skates(foot: &thrum::FootLook) -> bool { foot.planted && foot.slide > 0.01 }
 ```
 
 Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+## `thrum::Footstep`
+
+```rust
+pub struct Footstep {
+    pub who: Entity,
+    pub foot: usize,
+    pub place: Vec3,
+    pub normal: Vec3,
+    pub facing: Vec3,
+    pub speed: Num,
+    pub fell: Num,
+    pub under: Underfoot,
+}
+```
+
+One foot of a [`Figure`](crate::Figure) that came down.
+
+```rust
+use thrum::prelude::*;
+const STONE: Layer = Layer::new("stone");
+const CLICKS: [SoundAsset; 2] = [SoundAsset::new("stone_1"), SoundAsset::new("stone_2")];
+const SOFT: [SoundAsset; 2] = [SoundAsset::new("grass_1"), SoundAsset::new("grass_2")];
+const PRINT: SpriteAsset = SpriteAsset::new("marks/shoe");
+fn steps(steps: Footsteps, mut audio: Audio, mut draw: Draw3d) {
+    for step in steps.read() {
+        let sounds = if step.under.layer == Some(STONE) { &CLICKS } else { &SOFT };
+        let loud = 0.2 + 0.1 * step.speed.f32() + 0.2 * step.fell.f32();
+        audio.play_any(sounds).at(step.place).volume(loud.min(1.0));
+        if step.under.soil == Some(SoilAsset::MUD) {
+            draw.decal(PRINT, step.place, step.normal).size(0.12).towards(step.facing);
+        }
+    }
+}
+```
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+## `thrum::Footsteps`
+
+```rust
+pub struct Footsteps(_);
+```
+
+The feet that came down since the last picture: a frame argument. Every foot is in it once,
+however many pictures a second there are. A figure far from the camera has its steps too.
+
+```rust
+use thrum::prelude::*;
+const STEP: SoundAsset = SoundAsset::new("step");
+fn heard(steps: Footsteps, mut audio: Audio) {
+    for step in steps.read() { audio.play(STEP).at(step.place).volume(0.4); }
+}
+```
+
+### `Footsteps::read`
+
+```rust
+pub fn read(&self) -> impl Iterator<Item = &Footstep>
+```
+
+Go through them, those of one figure in the order in which they came down.
+
+```rust
+use thrum::prelude::*;
+fn count(steps: Footsteps) -> usize { steps.read().count() }
+```
 
 ## `thrum::Found`
 
@@ -26018,6 +26524,45 @@ is named in the screen's diagnostics.
 let _few = thrum::Lighting2d::ambient(thrum::Color::NIGHT).lights(16);
 ```
 
+## `thrum::Limbs`
+
+```rust
+pub struct Limbs {
+    /* private fields */
+}
+```
+
+The limbs that a model falls with, as the asset catalog has them for each model with legs and a
+head. [`Ragdoll::new`] takes them.
+
+```rust
+use thrum::prelude::*;
+const LIMBS: Limbs = Limbs::new("post", &[
+    [0.0, 0.0, 0.0, 0.9, 0.0, 0.0, 1.0, 0.0, 0.12],
+    [3.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.7, 0.0, 0.1],
+]);
+let _ = Ragdoll::new(LIMBS);
+```
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Limbs::new`
+
+```rust
+pub const fn new(model: &'static str, limbs: &[[f32; 9]]) -> Self
+```
+
+Name a model's limbs. The catalog writes this: for each what it is, the one it hangs from,
+both its ends in metres from the ground under a model that stands, and how thick it is.
+
+```rust
+const HIPS: thrum::Limbs =
+    thrum::Limbs::new("post", &[[0.0, 0.0, 0.0, 0.9, 0.0, 0.0, 1.0, 0.0, 0.12]]);
+```
+
+#### Panics
+Something other than the catalog wrote it, and it is no body's.
+
 ## `thrum::LineDraw`
 
 ```rust
@@ -26976,6 +27521,25 @@ either way. One stop up is twice the light.
 ```rust
 let _gloomy = thrum::Look::standard().exposure(-1.0);
 ```
+
+## `thrum::LookTarget`
+
+```rust
+pub struct LookTarget(_);
+```
+
+What a figure looks or aims at: an entity, a point of the world, or nothing. An `Option` of
+either is one too.
+
+```rust
+use thrum::prelude::*;
+fn watch(guard: &mut Figure, thief: Option<Entity>, door: Vec3) {
+    guard.look_at(thief);
+    guard.aim_at(door);
+}
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `From<Entity>`, `From<Option<T>>`, `From<Vec3>`, `PartialEq`.
 
 ## `thrum::Map`
 
@@ -32969,6 +33533,188 @@ fn count<'a>(query: Query<'a, <&'static Health as QueryData>::For<'a>>) -> u32 {
 }
 ```
 
+## `thrum::Ragdoll`
+
+```rust
+pub struct Ragdoll {
+    /* private fields */
+}
+```
+
+A body that can fall: while it is down its limbs are the physics step's, and else the entity is
+as its rules have it.
+
+Give it to an entity with a [`Figure`](crate::Figure), with the limbs from its model's module of
+the asset catalog. [`fall`](Self::fall) lets it go at the speed it had, [`push`](Self::push)
+strikes it, and [`rise`](Self::rise) has it get up from however it lies. From one to the other
+its picture never jumps. While it is not [up](Self::is_up) the entity's `Transform3d` is the
+ground under its hips, which `physics3d::step` writes, so leave its walking be. A `Body3d` that
+it has is out of the world until then.
+
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Walks(Vec3);
+#[derive(Event)] struct Blow { who: Entity, at: Vec3, push: Vec3 }
+fn guard() -> impl Spawn {
+    (Transform3d::ORIGIN, Model::new(PERSON), Figure::new(), Ragdoll::new(LIMBS), Walks(Vec3::ZERO))
+}
+fn struck(blows: Events<Blow>, mut guards: Query<(&Walks, &mut Ragdoll)>) {
+    for blow in blows.read() {
+        if let Some((walks, body)) = guards.get_mut(blow.who) {
+            body.fall(walks.0);
+            body.push(blow.at, blow.push);
+        }
+    }
+}
+fn come_round(mut guards: Query<&mut Ragdoll>) {
+    for body in &mut guards {
+        if body.is_still() { body.rise(); }
+    }
+}
+```
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Ragdoll::RISE`
+
+```rust
+pub const RISE: Seconds
+```
+
+How long one takes to get up.
+```rust
+assert!(thrum::Ragdoll::RISE > thrum::Seconds::ZERO);
+```
+
+### `Ragdoll::new`
+
+```rust
+pub fn new(limbs: Limbs) -> Self
+```
+
+One that is up, with its model's limbs from the asset catalog.
+```rust
+use thrum::prelude::*;
+assert!(Ragdoll::new(LIMBS).is_up());
+```
+
+### `Ragdoll::limp_after`
+
+```rust
+pub fn limp_after(self, seconds: impl Into<Num>) -> Self
+```
+
+How long its muscles go on after it falls: half a second unless this says otherwise. They
+curl it up, so that it goes down like somebody who was hit. At none it drops like a cloth.
+```rust
+use thrum::prelude::*;
+let _asleep = Ragdoll::new(LIMBS).limp_after(0);
+```
+
+### `Ragdoll::fall`
+
+```rust
+pub fn fall(&mut self, velocity: Vec3)
+```
+
+Fall, going at `velocity` in metres a second: the one it walked at. One that is down goes on
+falling as it does.
+```rust
+use thrum::prelude::*;
+fn trip(body: &mut Ragdoll, velocity: Vec3) { body.fall(velocity); }
+```
+
+### `Ragdoll::push`
+
+```rust
+pub fn push(&mut self, at: Vec3, impulse: Vec3)
+```
+
+Strike the limb nearest to a point of the world, in newton seconds: a shove has 50, and a
+kick 100. It does nothing to one that is up and is not told to fall in the same tick. Those
+of one tick add up where the last one is.
+```rust
+use thrum::prelude::*;
+fn shot(body: &mut Ragdoll, velocity: Vec3, hit: &Hit3d) {
+    body.fall(velocity);
+    body.push(hit.point, -hit.normal * 40);
+}
+```
+
+### `Ragdoll::rise`
+
+```rust
+pub fn rise(&mut self)
+```
+
+Get up from however it lies. It turns the way it gets up, and stands after
+[`RISE`](Self::RISE). One that is up already stays so.
+```rust
+use thrum::prelude::*;
+fn revive(body: &mut Ragdoll) { if body.is_still() { body.rise(); } }
+```
+
+### `Ragdoll::is_up`
+
+```rust
+pub fn is_up(&self) -> bool
+```
+
+Whether it is on its feet, so that rules may walk it. It is not while it gets up.
+```rust
+use thrum::prelude::*;
+let mut body = Ragdoll::new(LIMBS);
+body.fall(Vec3::ZERO);
+assert!(!body.is_up());
+```
+
+### `Ragdoll::is_down`
+
+```rust
+pub fn is_down(&self) -> bool
+```
+
+Whether it is down, and not getting up.
+```rust
+fn dropped(body: &thrum::Ragdoll) -> bool { body.is_down() }
+```
+
+### `Ragdoll::is_still`
+
+```rust
+pub fn is_still(&self) -> bool
+```
+
+Whether it lies and no longer moves.
+```rust
+fn may_rise(body: &thrum::Ragdoll) -> bool { body.is_still() }
+```
+
+### `Ragdoll::seconds`
+
+```rust
+pub fn seconds(&self) -> Num
+```
+
+For how many seconds it fell and moved, or has been getting up. It stops counting once the
+body lies still, and is none while it is up.
+```rust
+use thrum::prelude::*;
+fn stunned(body: &Ragdoll) -> bool { body.is_down() && body.seconds() < 3 }
+```
+
+### `Ragdoll::hips`
+
+```rust
+pub fn hips(&self) -> Option<Vec3>
+```
+
+Where its hips are while it is down, for a camera or a rescuer.
+```rust
+use thrum::prelude::*;
+fn aid(body: &Ragdoll, at: &Transform3d) -> Vec3 { body.hips().unwrap_or(at.position) }
+```
+
 ## `thrum::Random`
 
 ```rust
@@ -35762,6 +36508,25 @@ use thrum::prelude::*;
 fn recoil(gun: &mut thrum::ShownModel) { gun.kick(Kick::back(0.05).up(4.0)); }
 ```
 
+### `ShownModel::flinch`
+
+```rust
+pub fn flinch(&mut self, push: impl Into<[f32; 3]>)
+```
+
+Bend a [`Figure`](crate::Figure)'s back as a blow does, and let it swing upright again over
+what else it does. `push` is the way the blow went, in metres a second along the world's
+axes: 2 is a slap and 6 a club. It moves the picture alone. What a blow does to the figure's
+place, its walk or its health is a rule's.
+
+```rust
+use thrum::prelude::*;
+#[derive(Event)] struct Struck { who: Entity, push: Vec3 }
+fn hurt(blows: Events<Struck>, mut shown: Shown<Model>) {
+    for blow in blows.read() { shown.of(blow.who).flinch(blow.push); }
+}
+```
+
 ### `ShownModel::turn_y`
 
 ```rust
@@ -36962,6 +37727,62 @@ Read and consume a press of it.
 ```rust
 use thrum::prelude::*;
 fn drink(mut ui: Ui) { if ui.slot(SpriteAsset::new("items/potion")).clicked() { /* ask for it */ } }
+```
+
+## `thrum::Socket`
+
+```rust
+pub struct Socket {
+    /* private fields */
+}
+```
+
+A place on a figure's body that carries things: a hand, the head, or a joint that the model's
+`.figure.ron` names. The asset catalog has a constant for each.
+
+Give it to a part of the figure's prefab, and attach what it holds to that part. The part is
+where the place is while the figure stands, which is what rules see. A picture has it, and
+everything on it, where the figure's body has it.
+
+```rust
+use thrum::prelude::*;
+const RIGHT_HAND: Socket =
+    Socket::new("person", "RIGHT_HAND", [0.2, 0.9, -0.1], [0.0, 0.0, 0.0, 1.0]);
+const HAND: Part = Part::new("hand");
+fn hero() -> PrefabDef {
+    PrefabDef::new((Transform3d::ORIGIN, Model::new(PERSON), Figure::new()))
+        .part(HAND, RIGHT_HAND)
+}
+```
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`, `Spawn`.
+
+### `Socket::new`
+
+```rust
+pub const fn new(model: &'static str, name: &'static str, [x, y, z]: [f32; 3], [i, j, k, real]: [f32; 4]) -> Self
+```
+
+Name a place of a model in the asset catalog, and say where it is while the figure stands and
+how it is turned there, as a unit quaternion. The catalog writes this.
+
+```rust
+const HEAD: thrum::Socket =
+    thrum::Socket::new("person", "HEAD", [0.0, 1.6, 0.0], [0.0, 0.0, 0.0, 1.0]);
+```
+
+### `Socket::place`
+
+```rust
+pub fn place(&self) -> Transform3d
+```
+
+Where it is on a figure that stands, which a part has that is spawned with this alone. Give it
+too to a part that has more: `(HAND.place(), HAND, Reach(2))`.
+
+```rust
+use thrum::prelude::*;
+assert_eq!(RIGHT_HAND.place().position, vec3(0.2, 0.9, -0.1));
 ```
 
 ## `thrum::Soil`
@@ -38184,6 +39005,52 @@ fn faded(look: &thrum::SpriteLook) -> bool { look.alpha < 1.0 }
 ```
 
 Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+## `thrum::Stance`
+
+```rust
+pub struct Stance {
+    /* private fields */
+}
+```
+
+A way that a figure stands and goes, such as crouched. The asset catalog has a constant for each
+that the model has clips for.
+
+```rust
+use thrum::prelude::*;
+const CROUCHED: Stance = Stance::new("person", "CROUCHED");
+fn sneak(figure: &mut Figure, low: bool) {
+    figure.stance = if low { CROUCHED } else { Stance::UPRIGHT };
+}
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `PartialEq`.
+
+### `Stance::UPRIGHT`
+
+```rust
+pub const UPRIGHT: Self
+```
+
+Its own `Idle` and gaits, which every figure has.
+
+```rust
+use thrum::prelude::*;
+assert_eq!(Figure::new().stance, Stance::UPRIGHT);
+```
+
+### `Stance::new`
+
+```rust
+pub const fn new(model: &'static str, name: &'static str) -> Self
+```
+
+Name a stance of a model in the asset catalog. The catalog writes this.
+
+```rust
+const CROUCHED: thrum::Stance = thrum::Stance::new("person", "CROUCHED");
+```
 
 ## `thrum::StandardLobby`
 
@@ -44232,6 +45099,26 @@ Describe a card and check whether it was chosen.
 fn show(mut ui: thrum::Ui) { let _ = ui.card("Heal", "Restore health").key(2).chosen(); }
 ```
 
+## `thrum::Underfoot`
+
+```rust
+pub struct Underfoot {
+    pub layer: Option<Layer>,
+    pub entity: Option<Entity>,
+    pub soil: Option<SoilAsset>,
+}
+```
+
+What a foot came down on.
+
+```rust
+use thrum::prelude::*;
+const WOOD: Layer = Layer::new("wood");
+fn creaks(under: &thrum::Underfoot) -> bool { under.layer == Some(WOOD) }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Default`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
 ## `thrum::Unheard`
 
 ```rust
@@ -45973,7 +46860,8 @@ physics3d::step, contacts))`. Forces a rule applies before it act in the same ti
 a rule after it reads that tick's [`Contact3d`]s. It moves every body a tick, meets
 the level's solid pieces, and writes each body's place and turn to its entity's
 `Transform3d`. The joints between the bodies, as a [`Hinge3d`], are solved in it too, and it
-says with a [`Broke3d`] which of them broke. So are the wheels of a [`Car`].
+says with a [`Broke3d`] which of them broke. So are the wheels of a [`Car`], and the limbs of
+a [`Ragdoll`] that is down.
 
 A body that no step can move, as one that fell out of the world, stops the game with the
 entity and the reason.
