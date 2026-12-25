@@ -231,6 +231,14 @@ struct Session<'a> {
     heard: Option<crate::listen::Own>,
 }
 
+/// What `start` says of the slots of a game that was given none.
+const OWN_SLOTS: &str = "saves of this game's own, begun empty and removed when it stops. To keep them give `start` a folder as `slots`, or `player` for the player's own";
+
+/// Whether `start` asks for the saves, settings and controls of the person who plays this game.
+fn plays_with_the_players(input: &Value) -> bool {
+    input["slots"] == "player"
+}
+
 /// What a game is started for, beyond what a call can ask.
 #[derive(Default)]
 struct Purpose<'b> {
@@ -1061,6 +1069,7 @@ impl<'a> Session<'a> {
         command
             .game_args
             .extend(self.environment.sound_tap.iter().cloned());
+        command.players_slots = plays_with_the_players(input);
         command.game_args.extend(self.players_things(input));
     }
 
@@ -1207,6 +1216,13 @@ impl<'a> Session<'a> {
         };
         self.generation += 1;
         let tools = game.tools.address.clone();
+        let slots = game.slots().map(|(folder, own)| {
+            let mut slots = json!({"folder": folder});
+            if own {
+                slots["note"] = OWN_SLOTS.into();
+            }
+            slots
+        });
         self.running = Some(Connection::Owned(Box::new(game)));
         let first = crate::stages::time("open_ms", || {
             if mode == Mode::Mac {
@@ -1243,6 +1259,9 @@ impl<'a> Session<'a> {
                     "status": status,
                     "step_ms": crate::stages::taken(),
                 });
+                if let Some(slots) = slots {
+                    out["slots"] = slots;
+                }
                 if let Some(ticket) = out["status"]["result"]["ticket"].as_str() {
                     out["ticket"] = Value::from(ticket);
                 }
@@ -1259,7 +1278,8 @@ impl<'a> Session<'a> {
     fn players_things(&self, input: &Value) -> Vec<String> {
         let mut arguments = Vec::new();
         let asked = input["slots"].as_str().map(|folder| self.game.join(folder));
-        if let Some(slots) = asked.as_ref().or(self.slots.as_ref()) {
+        let named = asked.as_ref().or(self.slots.as_ref());
+        if let Some(slots) = named.filter(|_| !plays_with_the_players(input)) {
             arguments.extend(["--thrum-slot-directory".into(), slots.display().to_string()]);
         }
         if let Some(sound) = input["sound"].as_bool() {
@@ -1529,5 +1549,7 @@ mod tests {
         let kept = session.players_things(&json!({"sound": false}));
         assert_eq!(kept, [folder[0], "/session", "--thrum-sound", "off"]);
         assert_eq!(session.players_things(&json!({"slots": "fresh"})), folder);
+        // The player's own folder is for the launch to find.
+        assert_eq!(session.players_things(&json!({"slots": "player"})), [""; 0]);
     }
 }

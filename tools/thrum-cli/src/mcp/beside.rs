@@ -332,7 +332,7 @@ impl Session<'_> {
             } else {
                 "mcp-beside"
             });
-            other.slots = self.same_saves(input)?;
+            other.slots = self.same_saves()?;
             let mut input = input.clone();
             if let Some(fields) = input.as_object_mut() {
                 // Each side writes to its own.
@@ -435,19 +435,17 @@ impl Session<'_> {
     }
 
     /// The saves that the first side started with, copied for the second to start with too.
-    fn same_saves(&self, input: &Value) -> Result<Option<PathBuf>> {
+    fn same_saves(&self) -> Result<Option<PathBuf>> {
         let Some(Connection::Owned(game)) = &self.running else {
             return Ok(None);
         };
-        let (mut from, to) = game.saves_beside();
-        if let Some(folder) = input["slots"].as_str() {
-            from = self.game.join(folder);
-        }
-        if to.exists() {
-            fs::remove_dir_all(&to)?;
-        }
-        for file in catalog::files(&from)? {
-            let copy = to.join(file.strip_prefix(&from)?);
+        let Some((from, _)) = game.slots() else {
+            return Ok(None);
+        };
+        let to = game.slots_beside();
+        fs::create_dir_all(&to)?;
+        for file in catalog::files(from)? {
+            let copy = to.join(file.strip_prefix(from)?);
             fs::create_dir_all(copy.parent().ok_or("a save has no folder")?)?;
             fs::copy(&file, copy)?;
         }

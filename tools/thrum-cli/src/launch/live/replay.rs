@@ -83,6 +83,7 @@ impl AgentGame {
             native: None,
             code_unconfirmed: false,
             session,
+            slots: None,
             live: None,
         };
         replay.wait_for_link()?;

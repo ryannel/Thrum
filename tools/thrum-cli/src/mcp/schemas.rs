@@ -266,7 +266,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 (
                     "slots",
                     text(
-                        "The folder for saves. Default: the player's own in a window, else one under target.",
+                        "The folder for saves, or `player` for the player's own. Default: a new empty one, removed when the game stops.",
                     ),
                     false,
                 ),

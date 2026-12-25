@@ -14,6 +14,8 @@ use std::{
     time::Duration,
 };
 
+use serde_json::Value;
+
 use crate::{
     Result,
     args::{GameCommand, Mode, Page},
@@ -198,6 +200,8 @@ pub(super) struct AgentGame {
     // Until a complete receipt, never infer what is running from disk.
     code_unconfirmed: bool,
     session: Session,
+    /// Where this game keeps its saves, where the tool chose it.
+    slots: Option<PathBuf>,
     live: Option<live::Live>,
 }
 
@@ -208,11 +212,15 @@ impl AgentGame {
             .map_or(Ok(None), |child| child.0.try_wait())
     }
 
-    /// The folder this game keeps its saves in, and one for another version of it to start with a
-    /// copy of them.
-    pub(crate) fn saves_beside(&self) -> (PathBuf, PathBuf) {
-        let output = self.session.0.parent().unwrap_or(&self.session.0);
-        (output.join("slots"), output.join("mcp-beside/slots"))
+    /// The folder this game keeps its saves in, and whether that is removed when it stops.
+    pub(crate) fn slots(&self) -> Option<(&Path, bool)> {
+        let slots = self.slots.as_deref()?;
+        Some((slots, slots.starts_with(&self.session.0)))
+    }
+
+    /// A folder, removed with this game, for another version of it to keep its saves in.
+    pub(crate) fn slots_beside(&self) -> PathBuf {
+        self.session.0.join("slots-beside")
     }
 
     /// Where a Web game's page is served.
@@ -267,22 +275,19 @@ fn launch_game(
     browser: &tools_page::Browser,
     editor: bool,
 ) -> Result<AgentGame> {
+    let session = Session::new(output)?;
+    let slots = slots_of(command, &cargo.game["name"], output, &session);
     let own_slots;
-    let command = if command.mode == Mode::Offscreen
-        && command.replay.is_none()
-        && !(command.game_args.iter()).any(|arg| arg == "--thrum-slot-directory")
-    {
-        // A run without a window keeps what it saves from one start to the next, and apart from
-        // the player's own.
-        let mut with_slots = command.clone();
-        let slots = output.join("slots").display().to_string();
-        with_slots
-            .game_args
-            .extend(["--thrum-slot-directory".into(), slots]);
-        own_slots = with_slots;
-        &own_slots
-    } else {
-        command
+    let command = match &slots {
+        Some(slots) if named_slots(command).is_none() => {
+            let mut with_slots = command.clone();
+            with_slots
+                .game_args
+                .extend([SLOTS.into(), slots.display().to_string()]);
+            own_slots = with_slots;
+            &own_slots
+        }
+        _ => command,
     };
     let is_web = command.mode == Mode::Web;
     // Keep the same edition from compilation through admission. Data
@@ -291,7 +296,6 @@ fn launch_game(
         .then(|| live::Live::new(cargo, command, output))
         .transpose()?;
     let edition = live.as_ref().map(|live| &live.accepted);
-    let session = Session::new(output)?;
     let executable = || {
         if is_web
             && let Some(edition) = edition
@@ -401,8 +405,48 @@ fn launch_game(
         native: native_parts,
         code_unconfirmed: false,
         session,
+        slots,
         live,
     })
+}
+
+const SLOTS: &str = "--thrum-slot-directory";
+
+/// The folder for saves that a game's own arguments name.
+fn named_slots(command: &GameCommand) -> Option<&String> {
+    let mut arguments = command.game_args.iter();
+    arguments.find(|argument| *argument == SLOTS)?;
+    arguments.next()
+}
+
+/// Where a game keeps its saves, settings and controls. `None` leaves it to the game: a window's own
+/// folder, a page's storage, or nothing for a replay.
+fn slots_of(
+    command: &GameCommand,
+    package: &Value,
+    output: &Path,
+    session: &Session,
+) -> Option<PathBuf> {
+    if let Some(named) = named_slots(command) {
+        return Some(named.into());
+    }
+    if command.replay.is_some() {
+        return None;
+    }
+    match command.mode {
+        // Where a window's game keeps them (`saves_of` in crates/thrum/src/game/play/mac.rs).
+        Mode::Offscreen | Mode::Mac if command.players_slots => {
+            let home = std::env::home_dir()?;
+            let games = home.join("Library/Application Support/Thrum");
+            Some(games.join(package.as_str()?))
+        }
+        // Agents play at the same time as each other and as the player, so each game of theirs
+        // begins with empty slots of its own, removed with it.
+        Mode::Offscreen | Mode::Mac if command.mcp => Some(session.0.join("slots")),
+        // A run without a window keeps what it saves from one start to the next.
+        Mode::Offscreen => Some(output.join("slots")),
+        _ => None,
+    }
 }
 
 /// A replay reproduces a recording's digests only under the rules that made it, so a trace of one
@@ -418,7 +462,7 @@ fn recorded_under(recording: &Path, current: &str) -> Result<()> {
                     .next()
                     .unwrap_or_default()
             });
-    let recorded = serde_json::from_slice::<serde_json::Value>(header)
+    let recorded = serde_json::from_slice::<Value>(header)
         .ok()
         .and_then(|run| run["rules"].as_str().map(str::to_owned));
     match recorded {
@@ -865,7 +909,7 @@ fn game_binary(
             .as_array()
             .into_iter()
             .flatten()
-            .filter_map(serde_json::Value::as_str)
+            .filter_map(Value::as_str)
             .find(|path| Path::new(path).extension().is_some_and(|ext| ext == "wasm"))
     } else {
         artifact["executable"].as_str()

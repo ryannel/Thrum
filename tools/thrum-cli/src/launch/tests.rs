@@ -42,3 +42,55 @@ fn an_example_of_the_repository_reloads_its_saves() {
     assert_eq!(startup_jobs(&example, &command(Mode::Mac)), None);
     assert!(!development(&example, &command(Mode::Ios)));
 }
+
+/// Agents play at the same time as each other and as the player.
+#[test]
+fn an_agents_game_has_slots_of_its_own_unless_it_names_some() {
+    use super::{GameCommand, Mode, SLOTS, Session, slots_of};
+    use serde_json::json;
+
+    let scratch = thrum_test_support::Scratch::new("own-slots");
+    let output = scratch.path();
+    let package = json!("marble");
+    let sessions = [(); 2].map(|()| Session::new(output).expect("a session"));
+    let agent = |mode| GameCommand {
+        mode,
+        mcp: true,
+        ..GameCommand::default()
+    };
+    for mode in [Mode::Offscreen, Mode::Mac] {
+        let [first, second] = sessions
+            .each_ref()
+            .map(|session| slots_of(&agent(mode), &package, output, session).expect("slots"));
+        assert_ne!(first, second);
+        for slots in [first, second] {
+            assert!(!slots.exists());
+            assert!(sessions.iter().any(|session| slots.starts_with(&session.0)));
+        }
+    }
+    let of = |command: &GameCommand| slots_of(command, &package, output, &sessions[0]);
+    let players = GameCommand {
+        players_slots: true,
+        ..agent(Mode::Offscreen)
+    };
+    assert!(of(&players).is_some_and(|slots| slots.ends_with("Thrum/marble")));
+    let named = GameCommand {
+        game_args: vec![SLOTS.into(), "/saves".into()],
+        ..agent(Mode::Mac)
+    };
+    assert_eq!(of(&named), Some("/saves".into()));
+    // A person's run without a window goes on with what the last one saved, and a window's game,
+    // a page and a replay find theirs without the tool.
+    let person = |mode| GameCommand {
+        mode,
+        ..GameCommand::default()
+    };
+    assert_eq!(of(&person(Mode::Offscreen)), Some(output.join("slots")));
+    assert_eq!(of(&person(Mode::Mac)), None);
+    assert_eq!(of(&agent(Mode::Web)), None);
+    let replay = GameCommand {
+        replay: Some("play.run".into()),
+        ..agent(Mode::Offscreen)
+    };
+    assert_eq!(of(&replay), None);
+}
