@@ -149,6 +149,9 @@ Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocat
   sample takes in the difference between the probe and up to six beside it that it sees and that see it. All probes of a
   sweep send their rays the same ways, or that difference is mostly noise. Rejected: taking a part of the neighbours'
   light itself, because light then crept through a room at a fraction of its pace, and each bounce came half as strong.
+- **How far a probe sees is a mean of its samples, and at first the near ones count for most.** A new probe has met
+  few walls, and a plain mean of those would let daylight past the corner of a room for the first pictures. After eight
+  samples the mean is plain, or a probe would go on seeing a door for long after it opened.
 - **Light is stored as its square root.** The fifth root of the paper makes a mean of noisy samples darker than the
   light is.
 - **A probe beside a wall stands straight out from it**, at 15% of the spacing, or in the middle of a tighter gap. In the

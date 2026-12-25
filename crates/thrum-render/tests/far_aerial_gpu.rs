@@ -163,12 +163,31 @@ fn check_bank(
         * 3;
     for (i, q) in queries.iter().enumerate() {
         let start = 3 * i;
-        // A planar sea can extend past the air's horizon. Its
-        // transport ends at the last volume sample even on a sky ray.
-        let end = if q[1] > 32_000. { at } else { start };
-        for j in 0..2 {
-            for c in 0..3 {
-                let expected = ordinary[end + j][c];
+        // Land and a level sea reach past the volume. Their air is the
+        // volume's to its end and never thins from there on. Along a level
+        // ray it thickens at every step that is more than a metre long.
+        let beyond = q[1] > 32_000.;
+        let thicker = if q[0] < 1e-6 && q[1] > 32_001. {
+            0.999
+        } else {
+            1.000_001
+        };
+        for c in 0..3 {
+            if beyond {
+                let before = &ground[(start - 3).max(at)..];
+                assert!(
+                    ground[start][c] <= before[0][c] * thicker
+                        && ground[start + 1][c] >= before[1][c] * 0.999_999,
+                    "{q:?} channel {c}: {:?} and {:?} after {:?} and {:?}",
+                    ground[start],
+                    ground[start + 1],
+                    before[0],
+                    before[1]
+                );
+                continue;
+            }
+            for j in 0..2 {
+                let expected = ordinary[start + j][c];
                 assert!(
                     (ground[start + j][c] - expected).abs() <= 2e-5 * (1. + expected.abs()),
                     "{q:?} product {j} channel {c}"

@@ -162,6 +162,13 @@ impl Witness {
         self.volume_center(&self.scatter[pixels * (self.grid[2] as usize - 1)..])
     }
 
+    /// What the air lets by and its night glow, without the last layer, which holds the light of the air
+    /// past the volume.
+    pub(crate) fn lets_by(&self) -> &[u8] {
+        let pixels = (self.grid[0] * self.grid[1]) as usize * 8;
+        &self.transmission[..pixels * (self.grid[2] as usize - 1)]
+    }
+
     pub(crate) fn volume_center(&self, layer: &[u8]) -> [f32; 4] {
         // Both volume axes have even sizes. The centre pixel samples the
         // arithmetic mean of these four half-float texels with the linear sampler.
