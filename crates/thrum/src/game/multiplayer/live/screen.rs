@@ -4,7 +4,7 @@ use thrum_network::session::Settings;
 use super::{MatchTicket, RunningGame, guest_link, mode_identity};
 use crate::{
     Error, Result, TestGame,
-    game::multiplayer::{SessionState, drive, screen::Intent, world::MatchWorld},
+    game::multiplayer::{SessionState, closing, drive, screen::Intent, world::MatchWorld},
 };
 
 impl RunningGame {
@@ -25,7 +25,7 @@ impl RunningGame {
             Some(Intent::Leave) => {
                 self.screen.session.courier = None;
                 self.screen.session.last_ask = None;
-                self.return_home(now)
+                self.return_home()
             }
             Some(Intent::Host) if self.screen.session.service.is_some() => Ok(()),
             Some(Intent::Host) => {
@@ -44,7 +44,7 @@ impl RunningGame {
                             }
                             *self = Self::listen_on(opening, self.take_solo(), identity, true)?;
                         }
-                        Err(error) => self.hosting_failed(&error),
+                        Err(error) => self.hosting_failed(did_not_start(&error)),
                     }
                 }
                 Ok(())
@@ -95,15 +95,19 @@ impl RunningGame {
         token: Option<thrum_network::session::PlayerToken>,
     ) -> Result {
         let ticket = MatchTicket::read(text.trim())
-            .and_then(|ticket| guest_link(&ticket.carrier).map(|link| (ticket, link)));
+            .map_err(|_| closing::NOT_A_TICKET)
+            .and_then(|ticket| {
+                let link = guest_link(&ticket.carrier).map_err(|_| closing::NO_NETWORK)?;
+                Ok((ticket, link))
+            });
         match ticket {
             Ok((ticket, link)) => {
-                self.return_home(now)?;
+                self.return_home()?;
                 if let Some(identity) = self.match_identity {
                     if let Err(error) =
                         self.save_session_home(mode_identity(identity, ticket.windowed))
                     {
-                        self.close_session(&error);
+                        self.close_session(did_not_start(&error));
                         self.screen.session.last_ticket = Some(text);
                         return Ok(());
                     }
@@ -113,8 +117,8 @@ impl RunningGame {
                     }
                 }
             }
-            Err(error) => {
-                self.close_session(&error);
+            Err(why) => {
+                self.close_session(why.into());
                 self.screen.session.last_ticket = Some(text);
             }
         }
@@ -122,24 +126,22 @@ impl RunningGame {
     }
 
     /// Leave the solo game running, with its lobby saying why there is no match.
-    fn close_session(&mut self, error: &Error) {
+    fn close_session(&mut self, reason: String) {
         self.screen.outbox_closed = true;
-        self.screen.session.state = SessionState::Closed {
-            reason: error.to_string(),
-        };
+        self.screen.session.state = SessionState::Closed { reason };
     }
 
     #[cfg(target_os = "macos")]
-    fn hosting_failed(&mut self, error: &Error) {
-        self.close_session(error);
+    fn hosting_failed(&mut self, reason: String) {
+        self.close_session(reason);
         self.screen.session.last_ask = Some(Intent::Host);
     }
 
     /// The match lost the socket it runs on, so its host is back in their own game.
     #[cfg(target_os = "macos")]
-    pub(super) fn carrier_failed(&mut self, now: u64, error: &Error) -> Result {
-        self.return_home(now)?;
-        self.hosting_failed(error);
+    pub(super) fn carrier_failed(&mut self) -> Result {
+        self.return_home()?;
+        self.hosting_failed(closing::NO_SOCKET.into());
         Ok(())
     }
 
@@ -150,19 +152,16 @@ impl RunningGame {
         *game
     }
 
-    fn return_home(&mut self, now: u64) -> Result {
+    /// Leave whatever match there is and go back to the solo game. Everybody else hears of it now: the players
+    /// of a host that the match has ended, and a host that this player's seat is free.
+    fn return_home(&mut self) -> Result {
         let mut game = match std::mem::replace(self, Self::Switching) {
             Self::Solo(game) => game,
             #[cfg(target_os = "macos")]
-            Self::Listen(mut listen) => {
-                listen.session.stop();
-                let tick = listen.session.world().game.committed_tick();
-                listen.session.advance(now, tick);
-                Box::new(restore_home(listen.session.into_world())?)
-            }
+            Self::Listen(listen) => Box::new(restore_home(listen.session.into_world())?),
             Self::Guest(mut guest) => {
                 let mut session = guest.session.take().expect("guest session");
-                let _ = session.goodbye(now);
+                session.leave();
                 Box::new(restore_home(session.into_world())?)
             }
             Self::Switching => unreachable!("match role is being replaced"),
@@ -177,6 +176,14 @@ impl RunningGame {
         *self = Self::Solo(game);
         Ok(())
     }
+}
+
+/// A match the game itself cannot run is its makers' to mend, so the player reads the reason as they wrote it.
+fn did_not_start(error: &Error) -> String {
+    format!(
+        "The match did not start. Tell the game's makers: {}.",
+        error.why()
+    )
 }
 
 fn restore_home(mut world: MatchWorld) -> Result<TestGame> {

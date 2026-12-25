@@ -513,7 +513,7 @@ fn game_folder(directory: &Path, saved: Option<&str>) -> Result<PathBuf> {
         return Err(String::from_utf8_lossy(&said.stderr).trim().into());
     }
     let workspace = serde_json::from_slice(&said.stdout)?;
-    let game = game_beside(&workspace, &fs::canonicalize(&directory)?, saved);
+    let game = game_beside(&workspace, &fs::canonicalize(directory)?, saved);
     let refusal = || Refusal::new("no-game", "the game must depend on thrum");
     Ok(game.ok_or_else(refusal)?.to_owned())
 }

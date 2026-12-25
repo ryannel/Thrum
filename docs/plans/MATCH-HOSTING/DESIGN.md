@@ -11,7 +11,7 @@ A player presses **Host** and gets eight characters, or a link that carries them
 types the code in the app, and is in the same match. Nobody types an address or installs a certificate, and the player
 who asked does not run the host on their own machine.
 
-It runs on one operator's machine. Nothing is hosted for the public today, and deploying it is the owner's decision.
+It runs on one operator's machine. Nothing is hosted for the public, and nothing hosted is planned.
 
 ## Shape
 
@@ -22,7 +22,6 @@ It runs on one operator's machine. Nothing is hosted for the public today, and d
 | `src/http.rs`, `rates.rs` | One bounded HTTP request per connection, and counts for each address |
 | `src/invite.rs` | Drawing and reading codes |
 | `src/log.rs` | A bounded log that no host or request ever waits for |
-| `src/google_cloud.rs` and its folder | The launcher that keeps matches across a restart, against a local stand-in |
 | `deploy/` | The container recipe, and `proxy/`, a reference HTTPS proxy in Go |
 
 The player's side is in the SDK (`crates/thrum/src/game/multiplayer/`): `courier.rs` sends the requests, and
@@ -63,7 +62,7 @@ host keep the other side (`crates/thrum/src/game/multiplayer/live/contract.rs`),
 - **The first line of output is the report,** within three seconds. Nothing else is sent to start the match.
 - **End when empty, and at the longest time.** Empty means no seat is held, and a player away within the grace period
   still holds one. So the last player's lost connection does not end the match while they are coming back.
-- **Closing standard input is the only stop.** The host tells its players the match was stopped and exits within five
+- **Closing standard input is the service's stop.** The host does the same for Ctrl-C and a request to end its process. It tells its players the match was stopped and exits within five
   seconds. The operating system closes the pipe when the service dies, so a crash stops the hosts too.
 - **Never depend on the output being read.** The service may be dead, and that is just when the host must still say
   goodbye. A line that cannot be written is dropped.
@@ -79,10 +78,15 @@ stop wait. That wait must be over the host's five seconds and under the containe
   a host can be reached another way without a new code. It is good for as long as its match. The SDK keeps its own copy
   of the 32 characters.
 - **A code never issued and one that ended look the same,** or guessing would teach something.
-- **Wrong codes are counted for each address** and, at ten a minute, every resolve from it is refused, a right code
+- **A home network counts as one client.** Limits count an IPv4 address, or the first 64 bits of an IPv6 one, since a home
+  or a phone has all the addresses under those (`client` in `lib.rs`, `network` in the proxy). A full table forgets its
+  oldest client and never refuses a new one.
+- **Wrong codes are counted for each client** and, at ten a minute, every resolve from it is refused, a right code
   included. Otherwise a guesser would learn by the change of answer.
 - **Matches in use counts everything that holds a place:** hosts that are starting, and ports in the range that another
-  process holds. The place is taken before the host starts, so two requests for the last one get one match.
+  process holds. The place is taken before the host starts, so two requests for the last one get one match. Only a
+  create tries the ports. `health` answers from what the last one found, so asking for it costs nothing and holds nobody
+  up.
 - **An address header is believed only from a proxy the operator named,** and only its last entry. A header with no
   proxy address is refused when the service starts.
 - **A ticket is never logged.** Whoever holds it can join. The launcher reads each host line whole and drops one that
@@ -113,18 +117,6 @@ on any other architecture before hosting there.
 The operator's package is one folder with the service, the recipe and the game's exported `host/`. Nothing is compiled
 as its image is built and nothing outside it is read, so an operator needs no copy of the engine.
 
-## The Google Cloud launcher
-
-This launcher starts a host on its own machine and lets a match outlive a restart of the service. It speaks to a
-stand-in on this Mac: `CloudConfig` refuses any address that is not loopback, and there is no sign-in. It proves the
-bookkeeping and nothing about Google Cloud.
-
-- **Write first, then ask.** The place, the names and the request id are saved before the machine is requested. A lost
-  reply is retried with the same id, so it cannot start two.
-- **Not knowing counts as in use.** A place is free only when the machine is confirmed gone.
-- **A saved code is not proof of a live match.** On every resolve the machine and its supervisor must both confirm the
-  same host before the ticket is given out.
-
 ## Decisions
 
 - **One host process for each match.** A crash or a slow match touches nobody else, and ending the process cleans
@@ -141,8 +133,7 @@ bookkeeping and nothing about Google Cloud.
 
 - **A match ends with its host, and the one-machine launcher's hosts end with the service.** A killed container ends
   everything at once, with no reason given to players.
-- **IPv6 clients are counted by full address.** Someone with a whole network of them gets a new allowance from each.
-- **Each count table holds 65,536 addresses for a minute.** When one is full, new addresses are refused.
+- **Each count table holds 65,536 clients.** Someone with more networks than that can push out the others' counts.
 - **One package hosts one game.** Matches are never made between strangers, and a saved run is not carried to a later
   match.
 

@@ -8,7 +8,7 @@ pub const MAX_MESSAGE_BYTES: usize = 64 * 1024;
 const MAGIC: [u8; 4] = *b"ENG1";
 const MAJOR: u16 = 1;
 
-/// First-version message kinds; all other ordinals are reserved, 10 and 14 among them.
+/// First-version message kinds. All other ordinals are reserved: 4, 8 and 10 to 14 named messages nothing sends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Kind {
@@ -18,24 +18,14 @@ pub enum Kind {
     Welcome = 2,
     /// Explicit negotiation or application rejection.
     Reject = 3,
-    /// Client has verified required gameplay content.
-    ContentReady = 4,
     /// Begin an exact baseline image transfer.
     BaselineBegin = 5,
     /// One numbered baseline image chunk.
     BaselineChunk = 6,
     /// Finish the baseline image transfer.
     BaselineEnd = 7,
-    /// Confirm atomic admission of the complete baseline.
-    BaselineAck = 8,
     /// Bounded player command records.
     InputBatch = 9,
-    /// Clock sample and optional application acknowledgement.
-    Clock = 11,
-    /// Explicit session teardown.
-    Close = 12,
-    /// Staging acknowledgement for one baseline chunk.
-    BaselineChunkAck = 13,
     /// Committed deterministic sets and input margin.
     AdmittedSets = 15,
     /// Ordered deterministic action.
@@ -54,15 +44,10 @@ impl TryFrom<u8> for Kind {
             1 => Self::Hello,
             2 => Self::Welcome,
             3 => Self::Reject,
-            4 => Self::ContentReady,
             5 => Self::BaselineBegin,
             6 => Self::BaselineChunk,
             7 => Self::BaselineEnd,
-            8 => Self::BaselineAck,
             9 => Self::InputBatch,
-            11 => Self::Clock,
-            12 => Self::Close,
-            13 => Self::BaselineChunkAck,
             15 => Self::AdmittedSets,
             16 => Self::Command,
             17 => Self::MatchEnded,

@@ -1,9 +1,9 @@
 use std::collections::VecDeque;
 
 use super::{
-    ControllerView, DigestPart, Disposition, EndReason, Input, MAX_PENDING, NoPrediction, PROTOCOL,
-    PlayerToken, PredictedController, PredictionEvent, Refusal, ResultEvent, Roster, SLOTS,
-    SessionError, Settings, World,
+    Close, ControllerView, DigestPart, Disposition, EndReason, Input, MAX_PENDING, NoPrediction,
+    PROTOCOL, PlayerToken, PredictedController, PredictionEvent, Refusal, ResultEvent, Roster,
+    SLOTS, SessionError, Settings, World,
     clock::{Clock, INITIAL_BUFFER, Lead, Playout, Skip, Stall},
     frame,
     prediction::Prediction,
@@ -94,7 +94,6 @@ pub struct Client<W: World, Codec, P: PredictedController<W> = NoPrediction> {
     stale: u64,
     pending_fault: Option<Fault>,
     awaiting_repair: bool,
-    leaving: bool,
     baseline: Option<Baseline>,
     ending: Option<(EndReason, u64)>,
     clock: Option<Clock>,
@@ -208,7 +207,6 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
             stale: 0,
             pending_fault: None,
             awaiting_repair: false,
-            leaving: false,
             baseline: None,
             ending: None,
             clock: None,
@@ -270,34 +268,17 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         self.stale
     }
 
-    /// Ask the host to release the slot rather than retaining it for rejoin.
-    ///
-    /// # Errors
-    /// The client has no slot, or the link could not accept goodbye yet.
-    pub fn goodbye(&mut self, now: u64) -> Result<(), SessionError> {
-        if !self.active() || self.settings.is_none() || self.leaving {
-            return Err(SessionError::Closed);
+    /// Leave the match, at any stage of it. The link closes at once with a code that tells the host nobody is
+    /// coming back, so it frees the seat rather than keeping it for a rejoin.
+    pub fn leave(&mut self) {
+        let code = Close::Left as u32;
+        self.link.close(code);
+        if self.active() {
+            self.terminate(
+                ClientState::Closed(CloseReason::Local(code)),
+                Disposition::Uncertain,
+            );
         }
-        wire::send(
-            &self.link,
-            Lane::Reliable,
-            self.connection.header(Kind::Close, 0, 0),
-            &[],
-            now.saturating_sub(self.origin) / 1_000,
-            &mut self.scratch,
-        )
-        .map_err(|error| {
-            if error == thrum_transport::LinkError::Full {
-                SessionError::Full
-            } else {
-                SessionError::Closed
-            }
-        })?;
-        self.leaving = true;
-        if let Some(prediction) = &mut self.prediction {
-            prediction.suspend(true);
-        }
-        Ok(())
     }
 
     /// Limit this client's redundant frames within the host's advertised maximum.
@@ -438,7 +419,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
     /// # Errors
     /// The action is unencodable, the command/result capacity is full or the match ended.
     pub fn command(&mut self, value: &W::Action) -> Result<u64, SessionError> {
-        if !self.active() || self.ending.is_some() || self.leaving {
+        if !self.active() || self.ending.is_some() {
             return Err(SessionError::Closed);
         }
         if self.replica.waiting_commands.len()
@@ -570,7 +551,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         }
         while let Some(event) = self.link.event() {
             if let Event::Closed(reason) = event {
-                self.terminate(ClientState::Closed(reason), Disposition::Uncertain);
+                self.lost(reason);
                 return Ok(());
             }
         }
@@ -582,9 +563,6 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         let Some(settings) = self.settings else {
             return Ok(());
         };
-        if self.leaving {
-            return Ok(());
-        }
         if self.replica.own_present {
             self.send_commands(send_time);
         }
@@ -622,7 +600,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
             && self.world().tick() == tick
         {
             self.terminate(ClientState::Ended(reason, tick), Disposition::NotCommitted);
-            self.link.close(wire::RESPONSE_CLOSE);
+            self.link.close(Close::Complete as u32);
             return Ok(());
         }
 
@@ -680,6 +658,29 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         }
     }
 
+    /// The link closed. Before the welcome a host that is full or has ended may say so in the close alone, and
+    /// that means what its refusal does.
+    fn lost(&mut self, reason: CloseReason) {
+        let refusal = if self.settings.is_some() {
+            None
+        } else {
+            match &reason {
+                CloseReason::Full => Some(Refusal::Full),
+                CloseReason::Peer(code) => match Close::from_code(*code) {
+                    Some(Close::Full) => Some(Refusal::Full),
+                    Some(Close::Ended) => Some(Refusal::Ended),
+                    _ => None,
+                },
+                _ => None,
+            }
+        };
+        if let Some(refusal) = refusal {
+            self.terminate(ClientState::Refused(refusal), Disposition::Refused);
+        } else {
+            self.terminate(ClientState::Closed(reason), Disposition::Uncertain);
+        }
+    }
+
     fn terminate(&mut self, state: ClientState, disposition: Disposition) {
         if !matches!(state, ClientState::Ended(..)) {
             self.clock = None;
@@ -727,7 +728,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
                         ClientState::Closed(CloseReason::Protocol),
                         Disposition::Uncertain,
                     );
-                    self.link.close(wire::PROTOCOL_CLOSE);
+                    self.link.close(Close::Protocol as u32);
                 }
                 if !self.active() {
                     return;
@@ -748,14 +749,12 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
                     if Connection::default().matches(message.header)
                         && message.header.acknowledged_sequence == 0 =>
                 {
-                    let refusal = match message.payload {
-                        [1] => Refusal::Protocol,
-                        [2] => Refusal::RuleSet,
-                        [3] => Refusal::Full,
-                        _ => return None,
+                    let [refusal] = message.payload else {
+                        return None;
                     };
+                    let refusal = Refusal::from_byte(*refusal)?;
                     self.terminate(ClientState::Refused(refusal), Disposition::Refused);
-                    self.link.close(wire::RESPONSE_CLOSE);
+                    self.link.close(Close::Complete as u32);
                     Some(())
                 }
                 _ => None,
@@ -891,6 +890,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         self.seed = Some(seed);
         self.settings = Some(settings);
         if let Some(prediction) = &mut self.prediction {
+            prediction.follow(settings);
             prediction.suspend(self.connection.epoch != header.connection_epoch);
         }
         self.connection = Connection {
@@ -1219,7 +1219,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
             &mut self.scratch,
         ) {
             Ok(()) | Err(thrum_transport::LinkError::NotOpen) => {}
-            Err(_) => self.link.close(wire::PROTOCOL_CLOSE),
+            Err(_) => self.link.close(Close::Protocol as u32),
         }
     }
 }
