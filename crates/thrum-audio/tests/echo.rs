@@ -1,6 +1,9 @@
 //! What a place gives back of the placed sounds in it.
 
-use thrum_audio::{Config, Echo, Handle, Listener, Mix, Place, Play, VoiceSettings};
+use thrum_audio::{
+    Config, Echo, Handle, Listener, Mix, Place, Play, VoiceSettings,
+    diagnostics::{Digest, TurningRun},
+};
 use thrum_test_support::allocations::count;
 
 use crate::support::{audio, mono, pull, steps};
@@ -170,4 +173,25 @@ fn a_place_becomes_another_without_a_step_or_an_allocation() {
     }
     // The wave itself moves by 0.0027 a frame.
     steps(&all, 0.02);
+}
+
+#[test]
+fn the_echo_of_a_turning_camera_is_the_same_everywhere() {
+    for frames in [128, 512] {
+        let mut run = TurningRun::echoing().expect("a run");
+        let mut digest = Digest::default();
+        let mut buffer = vec![0.0; frames * 2];
+        loop {
+            let count = run.pull(&mut buffer);
+            if count == 0 {
+                break;
+            }
+            digest.write(&buffer[..count * 2]);
+        }
+        assert_eq!(
+            format!("{:016x}", digest.finish()),
+            include_str!("echoing.digest").trim(),
+            "the arithmetic changed; Chrome must agree with the new digest"
+        );
+    }
 }
