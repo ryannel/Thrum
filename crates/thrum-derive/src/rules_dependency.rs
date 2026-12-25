@@ -218,6 +218,11 @@ fn defining_crate(alias: &str) -> Result<(String, PathBuf), String> {
 
 pub(super) fn resolve(alias: &Ident) -> syn::Result<TokenStream> {
     let spelling = alias.to_string();
+    // An editor expands this in a program that is no compiler, for the types alone.
+    if env::var_os("THRUM_EDITOR").is_some() {
+        let none = quote!(::core::option::Option::None);
+        return Ok(quote!((#spelling, (#none, #none, #none))));
+    }
     let (name, root) = defining_crate(spelling.trim_start_matches("r#"))
         .map_err(|error| syn::Error::new(alias.span(), error))?;
     let sources = super::rules_sources::dependency(&root)

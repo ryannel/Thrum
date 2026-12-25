@@ -115,6 +115,7 @@ const ACTION: &str = "An action of that map.";
 const PATH: &str = "The field's path, such as [\"position\", \"x\"].";
 const ENTITY: &str = "An entity's ID from `entities`.";
 const SMALL: &str = "Half the width and height: a quarter of the tokens.";
+const SIDE: &str = "Which version.";
 const GPU: &str = "Time GPU passes. Default true.";
 
 fn tool(
@@ -142,7 +143,34 @@ pub(crate) fn builtin_tools() -> Vec<(&'static str, McpEntry)> {
     tools.extend(world_tools());
     tools.extend(change_tools());
     tools.extend(measure_tools());
+    for (name, entry) in &mut tools {
+        if ONE_SIDED.contains(name) {
+            entry.input_schema["properties"]["side"] = choice(SIDE, &["a", "b"]);
+        }
+    }
     tools
+}
+
+/// The tools that look at, or change, one of two versions of a game.
+const ONE_SIDED: [&str; 9] = [
+    "status", "entities", "entity", "resource", "settings", "edit", "picture", "pixel", "log",
+];
+
+fn beside() -> Value {
+    object(
+        "A second version of the game, to step with this one.",
+        &json!({
+            "set": {"type": "object", "additionalProperties": true, "description": "Other settings, by key."},
+            "source": text("The game at a commit, such as HEAD."),
+            "take": text("A take's ID or label, played by its own rules. This side gets its start and inputs."),
+        }),
+        &[],
+    )
+}
+
+fn watch() -> Value {
+    json!({"type": "array", "maxItems": 4, "description": "With `beside`, what to compare after each tick, such as {\"resource\":\"Climb\"} or {\"component\":\"Hero\"}.",
+        "items": {"type": "object", "additionalProperties": true}})
 }
 
 fn session_tools() -> Vec<(&'static str, McpEntry)> {
@@ -204,6 +232,13 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                     false,
                 ),
                 ("join", text("A match's ticket to join with."), false),
+                ("beside", beside(), false),
+                (
+                    "take",
+                    text("A take's ID or label, to play by its own rules."),
+                    false,
+                ),
+                ("watch", watch(), false),
                 (
                     "tools_url",
                     text(
@@ -489,6 +524,11 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                 (
                     "pad",
                     texts("Pad buttons to press together: SOUTH, START, DPAD_UP, RIGHT_TRIGGER."),
+                    false,
+                ),
+                (
+                    "with_pad",
+                    whole("Which pad, where several play at one screen.", 1, Some(4)),
                     false,
                 ),
                 (

@@ -113,6 +113,11 @@ impl Mesh {
                 groups,
                 start..end,
                 [Vec3::new(-r, base, -r), Vec3::new(r, top, r)],
+                if habit == Habit::FarPine {
+                    0.0
+                } else {
+                    0.5 * top * top
+                },
             );
         }
     }
@@ -124,6 +129,7 @@ fn cluster(
     groups: &mut Vec<Group>,
     geometry: std::ops::Range<u32>,
     crown: [Vec3; 2],
+    sway: f32,
 ) {
     let mut lo = Vec3::splat(f32::INFINITY);
     let mut hi = Vec3::splat(f32::NEG_INFINITY);
@@ -140,7 +146,7 @@ fn cluster(
             geometry,
             instances: start..records.len() as u32,
             bounds,
-            caster: true,
+            sway: sway * plants.iter().map(|p| p.scale).fold(0.0, f32::max),
         });
     } else {
         let extent = hi - lo;
@@ -148,8 +154,8 @@ fn cluster(
         let split = plants.len() / 2;
         plants.select_nth_unstable_by(split, |a, b| a.position[axis].total_cmp(&b.position[axis]));
         let (a, b) = plants.split_at_mut(split);
-        cluster(a, records, groups, geometry.clone(), crown);
-        cluster(b, records, groups, geometry, crown);
+        cluster(a, records, groups, geometry.clone(), crown, sway);
+        cluster(b, records, groups, geometry, crown, sway);
     }
 }
 
@@ -193,7 +199,7 @@ mod tests {
         let mut roots = Vec::new();
         let mut instances = Vec::new();
         for group in groups {
-            assert!(group.caster && !group.geometry.is_empty());
+            assert!(!group.geometry.is_empty());
             assert!((1..=8).contains(&group.instances.len()));
             for id in group.instances {
                 instances.push(id);

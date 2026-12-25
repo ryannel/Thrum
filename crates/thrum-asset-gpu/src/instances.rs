@@ -11,8 +11,8 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use thrum_render::contribution::{
-    ContributionFrame, RayInstances, SceneSurface, SecondaryShadowCascade, SecondaryViewFrame,
-    ShadowBounds,
+    CasterChanges, ContributionFrame, RayInstances, SceneSurface, SecondaryShadowCascade,
+    SecondaryViewFrame, ShadowBounds,
 };
 
 use crate::load::ResidentSet;
@@ -405,10 +405,12 @@ pub(crate) trait BoundInstances: wgpu::WasmNotSend {
     fn draw_shadow(
         &self,
         index: Option<usize>,
-        cascade: Option<SecondaryShadowCascade>,
+        cascade: Option<&SecondaryShadowCascade>,
         pass: &mut wgpu::RenderPass<'_>,
     ) -> usize;
     fn shadow_bounds(&self) -> Option<ShadowBounds>;
+    /// Say which copies do not cast where the last submitted frame had them.
+    fn caster_changes(&self, changes: &mut CasterChanges);
     fn ray_instances(&self, instances: &mut RayInstances<'_>);
     fn submitted(&self, history_advanced: bool);
 }

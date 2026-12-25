@@ -27,6 +27,8 @@ pub(crate) fn inject_readback(
     assert!(matches!(enabled.phase, super::Phase::Rendering));
     assert!(enabled.names.len() > 1);
     assert_eq!(enabled.completion.ready(), Ok(true));
+    std::mem::swap(&mut enabled.cleared, &mut enabled.collected_cleared);
+    enabled.cleared.clear();
     let bytes: Vec<_> = (0..enabled.names.len())
         .flat_map(pair)
         .flat_map(u64::to_le_bytes)

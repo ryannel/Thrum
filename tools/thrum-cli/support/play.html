@@ -224,11 +224,35 @@ async function mountPanel(game) {
         document.querySelector("#game-settings").hidden = false;
     } finally { URL.revokeObjectURL(script); }
 }
+// The player's menu asks for the whole screen, which a browser gives only just after a key or a
+// click. While the game has it, a tap of Escape is the game's and a held one leaves.
+const tellFullScreen = () => window.thrum?.fullScreen?.(
+    document.fullscreenEnabled ? document.fullscreenElement !== null : undefined);
+document.addEventListener("fullscreenchange", tellFullScreen);
+let knowsPage = false, askedFullScreen;
+async function followFullScreen() {
+    if (!knowsPage && window.thrum) {
+        knowsPage = true;
+        tellFullScreen();
+    }
+    const wants = window.thrum?.wantsFullScreen?.();
+    if (wants === askedFullScreen) return;
+    askedFullScreen = wants;
+    if (wants === undefined) return;
+    try {
+        if (wants) {
+            await document.documentElement.requestFullscreen({navigationUI: "hide"});
+            await navigator.keyboard?.lock?.(["Escape"]);
+        } else await document.exitFullscreen();
+    } catch { /* The browser said no, and the game hears how the page stands. */ }
+    tellFullScreen();
+}
 function frame(now) {
     try {
         size();
         if (window.thrumError) throw window.thrumError;
         if (!window.thrumManual) window.thrum?.frame(now);
+        followFullScreen();
         if (!panel && window.thrum) mountPanel(window.thrum).catch(fail);
         panel?.refresh();
         if (document.pointerLockElement === canvas && !window.thrum?.wantsPointer()) {
@@ -315,6 +339,17 @@ for (const [type, phase] of [["pointerdown", 0], ["pointermove", 1], ["pointerup
             (event.clientX - box.left) * devicePixelRatio, (event.clientY - box.top) * devicePixelRatio);
     });
 }
+canvas.addEventListener("wheel", (event) => {
+    if (event.ctrlKey || !window.thrum?.wheel) return;
+    const notch = [1, 40, 400][event.deltaMode];
+    const box = canvas.getBoundingClientRect();
+    // Where nothing in the game scrolls, the page that the game stands in does.
+    if (window.thrum.wheel(
+        (event.clientX - box.left) * devicePixelRatio, (event.clientY - box.top) * devicePixelRatio,
+        -event.deltaX * notch, -event.deltaY * notch)) event.preventDefault();
+}, {passive: false});
+// The right button is the game's, as a key is.
+canvas.addEventListener("contextmenu", (event) => event.preventDefault());
 document.addEventListener("pointerlockchange", () =>
     window.thrum?.pointer(2, document.pointerLockElement === canvas ? 1 : 0, 0));
 canvas.addEventListener("mouseleave", (event) => {

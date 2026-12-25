@@ -11,12 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{
-    TaskResult, command, python_cpu_only, python_executable, selection::suites::Selection,
-};
-
-/// The external game rules suite, which has a step and a build folder of its own.
-pub(crate) const GAME_RULES: &str = "test_game_rules.py";
+use crate::{TaskResult, command, python_executable, selection::suites::Selection};
 
 /// The SDK book's suite. The check runs it as the step that also compiles the book's examples.
 const SDK_GUIDES: &str = "test_sdk_guides.py";
@@ -45,12 +40,6 @@ fn python_args<'a>(name: &'a str, only: &[&'a str]) -> Vec<&'a str> {
         args.extend(["-k", case]);
     }
     args
-}
-
-/// Runs one Python suite by itself.
-pub(crate) fn python(name: &str) -> TaskResult {
-    writeln!(std::io::stdout().lock(), "==> script suite: {name}")?;
-    python_cpu_only(&python_args(name, &[]))
 }
 
 /// One suite's command: Python, or node for a page's suite.
@@ -89,7 +78,7 @@ pub(crate) fn run(chosen: &Selection, all: bool) -> TaskResult {
         .is_ok_and(|output| output.status.success());
     let (names, skipped): (Vec<String>, Vec<String>) = discover(Path::new("."))?
         .into_iter()
-        .filter(|name| ![GAME_RULES, SDK_GUIDES].contains(&name.as_str()) && chosen.includes(name))
+        .filter(|name| name != SDK_GUIDES && chosen.includes(name))
         .partition(|name| node || Path::new(name).extension().is_none_or(|ext| ext != "mjs"));
     for name in skipped {
         writeln!(

@@ -65,7 +65,7 @@ impl SceneContribution for MainOnly {
     fn draw_secondary_shadow(
         &self,
         _: usize,
-        _: SecondaryShadowCascade,
+        _: &SecondaryShadowCascade,
         _: &mut wgpu::RenderPass<'_>,
     ) {
         panic!("main-only contribution received view Sun draw");

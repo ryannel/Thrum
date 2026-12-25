@@ -13,6 +13,7 @@ pub(super) fn start(
     handoff: ReloadHandoff,
 ) -> crate::Result<(TestGame, ReloadOutcome)> {
     next.description.save_setup = running.storage.hand_on();
+    next.description.save_setup.options = running.options_now();
     next.start_for_reload(handoff)
 }
 
@@ -98,6 +99,7 @@ pub(super) fn replace(
     }
     next.screen.tool_hold = current.screen.tool_hold;
     next.screen.input.aims.carry_on(&current.screen.input.aims);
+    next.carry_seats(current);
     next.screen.input.touch.visible |= current.screen.input.touch.visible;
     next.screen.input.device = current.screen.input.device;
     next.storage.carry_on(&mut current.storage);

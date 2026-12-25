@@ -295,6 +295,10 @@ fn legacy_format_one_without_screen_events_preserves_every_digest() -> Result {
     for tick in legacy["ticks"].as_array_mut().unwrap() {
         tick.as_object_mut().unwrap().remove("screen_events");
     }
+    // Nor did one from then say where its actions sit or which settings had moved.
+    for newer in ["actions", "moved"] {
+        legacy.as_object_mut().unwrap().remove(newer);
+    }
     std::fs::write(&file, legacy.to_string()).unwrap();
     assert_eq!(play(0).play_recording(&file)?.digest(), game.digest());
     let json = play(0).trace_input(thrum::Recording::read(file)?, 3, None, [640, 480])?;

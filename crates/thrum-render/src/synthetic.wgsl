@@ -256,7 +256,7 @@ fn cascade_receiver(index: u32, receiver: ShadowReceiver, size: f32) -> CascadeR
     let footprint = max(abs(gradient.x), abs(gradient.y)) * (0.25 / size);
     let normal_bias = 1.0 - clamp(dot(receiver.normal, light.direction_to_light.xyz), 0.0, 1.0);
     let bias = clamp(footprint, metrics.w, 8.0 * metrics.w) + 0.25 * metrics.w * normal_bias;
-    let epsilon = max(0.06 * metrics.y * metrics.z, 4e-7);
+    let epsilon = max(0.06 * metrics.y * metrics.z, shadows.height_support.w);
     let tolerance = surface_tolerance_per_uv(gradient, 1.0 / (size * metrics.y * metrics.z));
     return CascadeReceiver(uv, p.z, gradient, bias, epsilon, metrics.z, metrics.y, tolerance);
 }
@@ -438,7 +438,10 @@ fn cascade_visibility(index: u32, receiver: ShadowReceiver) -> f32 {
     if any(local.uv < vec2(0.0)) || any(local.uv > vec2(1.0)) || local.depth < 0.0 || local.depth > 1.0 {
         return 1.0;
     }
-    let maximum_gap = max(0.0, 1.0 - local.depth) / local.metres_to_depth;
+    // A map holds a caster above its range at the range's end, so ask how far the casters
+    // really go. The search layer that follows from it is coarse enough to measure that gap.
+    let maximum_gap = max(0.0, shadows.height_support.z
+        - dot(receiver.position, light.direction_to_light.xyz));
     var gap_bound = maximum_gap;
     if shadows.height_support.y > 1e-6 {
         gap_bound = min(maximum_gap, max(0.0, shadows.height_support.x - receiver.position.y)

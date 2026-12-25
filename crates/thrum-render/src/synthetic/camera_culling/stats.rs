@@ -45,11 +45,11 @@ pub struct CullingCounts {
     /// Occlusion's depth prepass list (last frame's visible set in view).
     /// Zero for Frustum.
     pub prepass: u32,
-    /// Instances listed for the Sun's depth layers, each layer's added up. A
-    /// scene that culls no casters draws `active` into every one of
-    /// `sun_layers`.
+    /// Instances listed for the Sun's depth layers this frame drew, each
+    /// layer's added up. A scene that culls no casters reports none.
     pub casters: u32,
-    /// The Sun's depth layers that have a list of their own.
+    /// The Sun's depth layers this frame drew. The others still held what they
+    /// should.
     pub sun_layers: u32,
 }
 
@@ -70,6 +70,8 @@ struct CountedDraws {
     /// Argument records the frame wrote. Later ones are left from frames that
     /// drew more buckets.
     records: u32,
+    /// For each Sun list, how many depth layers the frame drew from it.
+    sun_layers: [u32; super::super::shadow::kept::SHEETS],
 }
 
 /// One Sun list that is counted, and how many depth layers are drawn from it.
@@ -310,6 +312,15 @@ impl OffscreenTarget {
                 .visibility
                 .as_ref()
                 .map_or(0, crate::visibility::VisibilityPrepared::live_records),
+            sun_layers: std::array::from_fn(|list| {
+                let sun = stats.suns.get(list);
+                let layers = scene
+                    .shadow
+                    .as_ref()
+                    .zip(sun)
+                    .filter(|(shadow, sun)| shadow.kept().draws(sun.list));
+                layers.map_or(0, |(_, sun)| sun.layers)
+            }),
         });
         stats.mapping.store(PENDING, Ordering::Release);
         let mapping = Arc::clone(&stats.mapping);
@@ -362,12 +373,13 @@ impl OffscreenTarget {
                         drawn: count(0),
                         prepass: if stats.lists > 1 { count(1) } else { 0 },
                         casters: (stats.lists..)
-                            .zip(&stats.suns)
-                            .map(|(at, sun)| {
-                                count(usize::try_from(at).unwrap_or(0)).saturating_mul(sun.layers)
+                            .zip(frame.sun_layers)
+                            .take(stats.suns.len())
+                            .map(|(at, layers)| {
+                                count(usize::try_from(at).unwrap_or(0)).saturating_mul(layers)
                             })
                             .fold(0, u32::saturating_add),
-                        sun_layers: stats.suns.iter().map(|sun| sun.layers).sum(),
+                        sun_layers: frame.sun_layers.iter().sum(),
                     }
                 })
             });

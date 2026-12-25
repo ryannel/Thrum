@@ -38,6 +38,13 @@ pub enum Unheard {
     /// assert_eq!(thrum::Unheard::NoDevice.name(), "no device");
     /// ```
     NoDevice,
+    /// It was played on a [`Spot3d`](crate::Spot3d) of an entity that has no place in 3D, or that
+    /// went longer ago than an event is kept.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Unheard::Nowhere.name(), "nowhere");
+    /// ```
+    Nowhere,
 }
 
 impl Unheard {
@@ -52,6 +59,7 @@ impl Unheard {
             Self::TooMany => "too many at once",
             Self::OutOfRange => "out of range",
             Self::NoDevice => "no device",
+            Self::Nowhere => "nowhere",
         }
     }
 }
@@ -63,6 +71,7 @@ impl std::fmt::Display for Unheard {
             Self::TooMany => "too many were sounding at once",
             Self::OutOfRange => "it was out of range",
             Self::NoDevice => "no device was playing sound",
+            Self::Nowhere => "the entity it was on has no place",
         })
     }
 }

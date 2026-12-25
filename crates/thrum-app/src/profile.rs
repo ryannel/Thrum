@@ -12,6 +12,9 @@ mod window;
 #[cfg(any(target_os = "macos", target_arch = "wasm32", test))]
 pub(crate) use window::ProfileWindow;
 
+/// Whether this program carries the profiler.
+#[cfg(any(target_os = "macos", target_arch = "wasm32", test))]
+const CARRIED: bool = cfg!(feature = "panel");
 const TOGGLE: &str = "profiler.enabled";
 const TABLE: &str = "profiler.rows";
 
@@ -27,6 +30,9 @@ pub fn declare(controls: &mut Controls) -> Result<(), ControlError> {
 
 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 pub(crate) fn enabled(controls: &Controls) -> Option<bool> {
+    if !CARRIED {
+        return None;
+    }
     controls
         .find(TOGGLE)
         .map(|id| matches!(controls.value(id), thrum_controls::Value::Flag(true)))
@@ -34,6 +40,9 @@ pub(crate) fn enabled(controls: &Controls) -> Option<bool> {
 
 #[cfg(target_os = "macos")]
 pub(crate) fn revision(controls: &Controls) -> u64 {
+    if !CARRIED {
+        return 0;
+    }
     controls
         .find(TOGGLE)
         .map_or(0, |id| controls.revision_of(id))

@@ -12,7 +12,11 @@ const BETWEEN: Duration = Duration::from_millis(12);
 /// And of one that has long been left alone. A saved asset or shader shows within this time.
 const RESTING: Duration = Duration::from_millis(250);
 
-pub(super) fn run(game: Hosted, extent: [u32; 2]) -> Result<(), Box<dyn std::error::Error>> {
+pub(super) fn run(
+    game: Hosted,
+    extent: [u32; 2],
+    density: Option<f64>,
+) -> Result<(), Box<dyn std::error::Error>> {
     let OpenedDevice {
         device,
         queue,
@@ -21,6 +25,7 @@ pub(super) fn run(game: Hosted, extent: [u32; 2]) -> Result<(), Box<dyn std::err
     } = pollster::block_on(open_device(&game))?;
     let rate = u64::from(game.rate());
     let mut output = Offscreen::new(game.still(), &device, &capabilities, &queue, extent)?;
+    super::at_density(&mut output, extent, density)?;
     let step = Duration::from_nanos(1_000_000_000_u64.div_ceil(rate));
     let mut elapsed = Duration::ZERO;
     // Frames drawn since a tool last asked for something.

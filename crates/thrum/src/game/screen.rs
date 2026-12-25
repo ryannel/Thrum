@@ -26,6 +26,8 @@ pub(super) struct SceneView {
     pub(super) background: crate::Color,
     pub(super) context: crate::InputContext,
     pub(super) lighting: Option<crate::Lighting2d>,
+    /// Somebody plays here. Any pad works a scene that is all menus.
+    pub(super) players: bool,
     pub(super) max_particles: usize,
     pub(super) has_max_particles: bool,
     pub(super) label: &'static str,
@@ -76,6 +78,7 @@ impl SceneView {
         screen.speaker.get_mut().drop_travelling();
         let looks = screen.looks.get_mut();
         looks.particles = None;
+        looks.drawn3d = None;
         looks.models.still();
         // A shader's values are this screen's, and a scene entered again starts at zero.
         if screen.with_value::<crate::ShaderInputs, _>(|slot| slot.is_some()) {
@@ -125,17 +128,46 @@ impl TestGame {
             self.screen.set_value(context);
             self.screen.input.context(context);
             self.input_scene = Some(entry);
+            self.screen.seats.seating.enter_scene();
         }
         self.sync_touch_bindings();
     }
 
-    /// Keep this screen's aims for every map a rule or a frame function reads.
-    pub(super) fn watch_aims(&mut self) {
-        let local = self.frames.iter().flatten().flat_map(|frame| &frame.aims);
-        self.screen
-            .input
-            .aims
-            .watch(self.authority.program.input.aims().chain(local.copied()));
+    /// Keep this screen's aims for every map a rule or a frame function reads, and the maps
+    /// themselves for the menu that lists them.
+    pub(super) fn watch_actions(&mut self) {
+        let shared = self.authority.program.input.actions();
+        let local = self
+            .frames
+            .iter()
+            .flatten()
+            .flat_map(|frame| &frame.actions);
+        let input = &mut self.screen.input;
+        input.maps.clear();
+        for map in shared.chain(local.copied()) {
+            if !input.maps.iter().any(|known| known.name == map.name) {
+                input.maps.push(map);
+            }
+        }
+        input.aims.watch(input.maps.iter().copied());
+    }
+
+    /// The platform took the pointer for this screen, or gave it back.
+    pub(super) fn pointer_captured(&mut self, captured: bool) {
+        let wanted = self.wants_pointer();
+        self.screen.input.captured(captured, wanted);
+    }
+
+    /// Say what of the picture this game gives its player to change.
+    pub(super) fn describe_window(&mut self) {
+        let cameras = [
+            std::any::TypeId::of::<crate::Camera2d>(),
+            std::any::TypeId::of::<crate::Camera3d>(),
+        ];
+        let mut frames = self.frames.iter().flatten();
+        let window = self.screen.window.get_mut();
+        window.shakes = frames.any(|frame| cameras.iter().any(|kind| frame.takes_screen(*kind)));
+        window.lit = self.views.iter().any(|view| view.camera3d.is_some());
     }
 
     /// Whether an aim holds the pointer, and so reads the mouse's raw movement.
@@ -192,15 +224,18 @@ impl TestGame {
     }
 
     pub(crate) fn screen_key(&mut self, key: Key, pressed: bool) {
-        self.observe_input(|| Raw::Key(format!("{key:?}"), pressed));
-        if self.screen.input.key(key, pressed) {
+        let Some((place, down)) = self.hand_key(key, pressed) else {
+            return;
+        };
+        self.observe_input_at(place, || Raw::Key(format!("{key:?}"), pressed));
+        if down {
             self.screen.interface.get_mut().key(key);
         }
     }
 
     /// Take a reading of this screen's pad, and work a modal with its new presses.
     pub(crate) fn screen_pad(&mut self, reading: crate::__derive::PadReading) {
-        self.observe_pad(reading);
+        self.observe_pad(0, reading);
         for (intent, down) in self.screen.input.pad(reading) {
             if down {
                 self.screen.interface.get_mut().key(intent.key());
@@ -348,9 +383,8 @@ impl TestGame {
     #[cfg_attr(
         not(feature = "multiplayer"),
         expect(
-            clippy::unused_self,
             clippy::unnecessary_wraps,
-            reason = "a match screen reads its seat and the pause setting"
+            reason = "in a match not everybody may pause"
         )
     )]
     fn hold_player(&self) -> Option<crate::Player> {
@@ -366,7 +400,7 @@ impl TestGame {
                 pausing == Pausing::Anyone || (pausing == Pausing::Host && player.seat() == 0);
             return may.then_some(player);
         }
-        Some(crate::Player::FIRST)
+        Some(self.first_here())
     }
 
     /// Ask for this screen's modal hold while the world's record of it differs
@@ -501,6 +535,26 @@ impl TestGame {
         Some(pause)
     }
 
+    /// Write what the frame functions saved, and what the player chose.
+    fn keep_what_was_asked(&mut self) -> Result {
+        let saves = std::mem::take(self.screen.save_requests.get_mut());
+        self.save_committed_requests(saves);
+        #[cfg(feature = "multiplayer")]
+        for (slot, reason) in self.screen.match_saves.refused.get_mut().drain(..) {
+            self.storage.fail(slot.name(), reason);
+        }
+        self.persist_settings()?;
+        self.persist_bindings();
+        Ok(())
+    }
+
+    fn move_camera_on(&mut self, dt: f32) {
+        if let Some(mut camera) = self.screen.value::<crate::Camera2d>() {
+            camera.advance(dt);
+            self.screen.set_value(camera);
+        }
+    }
+
     pub(super) fn draw_sample(
         &mut self,
         dt: f32,
@@ -519,6 +573,7 @@ impl TestGame {
         self.screen.input.turn_sticks(dt);
         #[cfg(feature = "dev")]
         self.screen.input.reads.clear();
+        self.screen.seats.seating.pass(dt);
         #[cfg(feature = "multiplayer")]
         self.prepare_lobby_picture();
         let state = &self.authority.state;
@@ -529,6 +584,7 @@ impl TestGame {
         } else {
             self.camera_turn(self.screen.value().as_ref())
         };
+        let world_is_theirs = self.changes_the_world();
         let world = self.runtime.read();
         let screen = &mut self.screen;
         #[cfg(feature = "multiplayer")]
@@ -537,7 +593,7 @@ impl TestGame {
         // A clip or a flash outlasts its picture, so its slot is freed with its entity;
         // a slot only this picture dressed is freed at the next picture's start.
         looks.dressing.retain(|entity, dressing| {
-            dressing.playing.is_none() && dressing.flash_until.is_none()
+            dressing.playing.is_none() && dressing.flash.is_none()
                 || world.handle(entity.stable()).is_some()
         });
         // A scene can draw as many sprites in a picture as it can hold entities.
@@ -624,6 +680,10 @@ impl TestGame {
         );
         let settled3d =
             picture3d.and_then(|picture| super::camera3d::settle_before_frame(screen, picture));
+        screen
+            .asked_options
+            .get_mut()
+            .clone_from(&self.inputs.settings);
         screen.draw(
             &mut self.frames[frame_scene],
             state,
@@ -639,7 +699,14 @@ impl TestGame {
                 &self.authority.program.content,
                 &self.authority.program.prefabs,
             ),
+            crate::frame::menu::Offered {
+                local: &self.local_settings,
+                shared: &self.shared_settings,
+                world_is_theirs,
+            },
         )?;
+        // What the menu changed about the world goes to its next tick.
+        self.inputs.settings = std::mem::take(self.screen.asked_options.get_mut());
         // A frame function that edited the rig, cut, retargeted or shook lands
         // in the picture that made the call.
         super::camera::finish_after_frame(
@@ -661,10 +728,11 @@ impl TestGame {
             super::camera3d::finish_after_frame(settled3d, &mut self.screen, picture);
         }
         let max_particles = self.views[frame_scene].max_particles;
+        self.settle_drawn3d(&page, [alpha, dt], effective_viewport, max_particles);
         settle_drawing(
             &mut self.screen,
             effective_viewport,
-            max_particles,
+            (!space).then_some(max_particles),
             &self.effects,
         );
         report_sprite_limit(&mut self.screen, self.hosted);
@@ -677,30 +745,19 @@ impl TestGame {
             state,
             &self.runtime,
             &page,
+            self.frames_events.as_ref(),
             [alpha, dt],
             self.hosted,
         );
         self.gather_lights(&page, alpha);
-        if space {
-            self.gather_lamps(&page, alpha);
-        }
+        self.gather_lamps(&page, alpha);
         if !self.hosted {
             self.gather_sprite_poses(&page, alpha);
         }
         self.tell_idle();
-        let saves = std::mem::take(self.screen.save_requests.get_mut());
-        self.save_committed_requests(saves);
-        #[cfg(feature = "multiplayer")]
-        for (slot, reason) in self.screen.match_saves.refused.get_mut().drain(..) {
-            self.storage.fail(slot.name(), reason);
-        }
-        self.persist_settings()?;
-        self.persist_bindings();
-        let screen = &mut self.screen;
-        if let Some(mut camera) = screen.value::<crate::Camera2d>() {
-            camera.advance(dt);
-            screen.set_value(camera);
-        }
+        self.keep_what_was_asked()?;
+        self.move_camera_on(dt);
+        self.grant_seat_wishes();
         let requested = self.ask_for_pause();
         if let Some(queues) = queues {
             self.observe_frame_outputs(&queues, requested);
@@ -1022,7 +1079,7 @@ impl TestScreen<'_> {
     /// ```
     pub fn pointer_captured(&mut self, captured: bool) {
         self.0.observe_input(|| Raw::Captured(captured));
-        self.0.screen.input.captured(captured);
+        self.0.pointer_captured(captured);
     }
 
     /// Offer a pointer click, with the option for the platform to capture on that gesture.
@@ -1053,7 +1110,8 @@ impl TestScreen<'_> {
     }
 
     /// Read the sounds this screen's pictures played that were not heard since the last read, and
-    /// why. A test without a mix knows which were out of range or past a limit of zero.
+    /// why. A test without a mix knows which were out of range, past a limit of zero or on
+    /// an entity with no place.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -1310,6 +1368,86 @@ impl TestScreen<'_> {
             .map_or_else(Vec::new, |p| p.settled.clone())
     }
 
+    /// Read the live particles of the last 3D picture, all of them, whether the camera sees them or
+    /// not.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const DUST: EffectAsset = EffectAsset::new("effects/dust");
+    /// let mut game = Game::new("Yard").scene(|scene: &mut Scene| {
+    ///     scene.camera(Camera3d::default());
+    ///     scene.each_frame(|mut draw: Draw3d| { draw.burst(DUST, vec3(0, 1, 0)); });
+    /// }).test().unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// assert_eq!(game.screen().particles3d()[0].at, [0.0, 1.0, 0.0]);
+    /// ```
+    pub fn particles3d(&self) -> Vec<crate::DrawnParticle3d> {
+        let looks = self.0.screen.looks.borrow();
+        let settled = looks.particles.iter().flat_map(|all| &all.settled3d);
+        settled.map(|settled| settled.drawn.clone()).collect()
+    }
+
+    /// Read the bursts of the last 3D picture that still have a particle alive.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const DUST: EffectAsset = EffectAsset::new("effects/dust");
+    /// let mut game = Game::new("Yard").scene(|scene: &mut Scene| {
+    ///     scene.camera(Camera3d::default());
+    ///     scene.each_frame(|mut draw: Draw3d| { draw.burst(DUST, vec3(0, 1, 0)); });
+    /// }).test().unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// assert_eq!(game.screen().bursts3d()[0].effect, DUST);
+    /// ```
+    pub fn bursts3d(&self) -> Vec<crate::DrawnBurst3d> {
+        let looks = self.0.screen.looks.borrow();
+        let groups = looks.particles.iter().flat_map(|all| &all.groups);
+        groups
+            .filter(|group| group.burst)
+            .map(|group| crate::DrawnBurst3d {
+                effect: group.effect,
+                at: group.place.at,
+            })
+            .collect()
+    }
+
+    /// Read the tracers, trails and lines of the last 3D picture.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Lab").scene(|scene: &mut Scene| {
+    ///     scene.camera(Camera3d::default());
+    ///     scene.each_frame(|mut draw: Draw3d| { draw.line([0.0; 3], [0.0, 2.0, 0.0]); });
+    /// }).test().unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// assert_eq!(game.screen().lines3d()[0].points, [[0.0; 3], [0.0, 2.0, 0.0]]);
+    /// ```
+    pub fn lines3d(&self) -> Vec<crate::DrawnLine3d> {
+        let looks = self.0.screen.looks.borrow();
+        let drawn = looks.drawn3d.iter();
+        drawn
+            .flat_map(|drawn| drawn.ribbons.iter().map(|line| line.read(&drawn.joints)))
+            .collect()
+    }
+
+    /// Read the decals of the last 3D picture, the oldest first.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const HOLE: SpriteAsset = SpriteAsset::new("marks/hole");
+    /// let mut game = Game::new("Range").scene(|scene: &mut Scene| {
+    ///     scene.camera(Camera3d::default());
+    ///     scene.each_frame(|mut draw: Draw3d| { draw.decal(HOLE, [0.0; 3], Vec3::UP); });
+    /// }).test().unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// assert_eq!(game.screen().decals()[0].normal, [0.0, 1.0, 0.0]);
+    /// ```
+    pub fn decals(&self) -> Vec<crate::DrawnDecal> {
+        let looks = self.0.screen.looks.borrow();
+        let shown = looks.drawn3d.iter().flat_map(|drawn| &drawn.shown_decals);
+        shown.map(|decal| decal.drawn).collect()
+    }
+
     /// Count of particle births skipped because the scene's `max_particles` limit was full.
     ///
     /// ```
@@ -1443,7 +1581,8 @@ impl TestScreen<'_> {
 
     /// Read every lamp the last 3D picture shows, where it shows it: each entity's
     /// [`Light3d`](crate::Light3d) at its pose between ticks, as a frame function dressed it, up to
-    /// the count of the game's [`Look`](crate::Look).
+    /// the count of the game's [`Look`](crate::Look), and the lights that
+    /// [`Draw3d::light`](crate::Draw3d::light) drew.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -1456,7 +1595,7 @@ impl TestScreen<'_> {
     ///     .unwrap();
     /// game.screen().picture(true).unwrap();
     /// let lamps = game.screen().lights3d();
-    /// assert_eq!((lamps[0].entity, lamps[0].at), (lamp, [2.0, 4.0, 0.0]));
+    /// assert_eq!((lamps[0].entity, lamps[0].at), (Some(lamp), [2.0, 4.0, 0.0]));
     /// ```
     pub fn lights3d(&self) -> Vec<crate::LightLook3d> {
         self.0.screen.looks.borrow().lamps.lights.clone()
@@ -1572,20 +1711,61 @@ impl TestScreen<'_> {
         ))
     }
 
+    /// Give a slider, a toggle or a choice a value by the words a player reads: `"40%"`, `"Off"`,
+    /// `"Very hard"`. A slider also takes its number, `"0.4"`.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn menu(mut ui: Ui, mut mix: Screen<Mix>) { ui.slider("Music", &mut mix.music, 0.0..=1.0); }
+    /// let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(menu)).test().unwrap();
+    /// game.screen().set("Music", "40%").unwrap();
+    /// assert_eq!(game.screen().shown("Music").as_deref(), Some("40%"));
+    /// ```
+    /// # Errors
+    /// The control is absent, blocked by a modal, ambiguous, or disabled, it cannot have that value,
+    /// or the picture could not be drawn.
+    pub fn set(&mut self, label: &str, value: &str) -> Result {
+        self.work(TestTarget::Label(label.to_owned()), Some(value))
+    }
+
+    /// The value a slider, a toggle or a choice shows, as a player reads it.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn menu(mut ui: Ui, mut on: Screen<bool>) { ui.toggle("Subtitles", &mut on); }
+    /// let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(menu)).test().unwrap();
+    /// assert_eq!(game.screen().shown("Subtitles").as_deref(), Some("Off"));
+    /// ```
+    pub fn shown(&mut self, label: &str) -> Option<String> {
+        self.observe_interface().ok()?;
+        let interface = self.0.screen.interface.borrow();
+        let mut controls = interface.controls();
+        controls
+            .find(|control| control.label == label)?
+            .works
+            .shown()
+    }
+
     fn activate(&mut self, target: TestTarget) -> Result {
+        self.work(target, None)
+    }
+
+    fn work(&mut self, target: TestTarget, value: Option<&str>) -> Result {
         self.observe_interface()?;
         let game = &mut *self.0;
         let interface = game.screen.interface.get_mut();
-        let id = target.resolve(interface)?;
+        let (id, edit) = target.resolve(interface, value)?;
         // The layout id contains a host-sized ordinal and cannot travel
         // between a native recording and a browser replay.
-        game.observe_input(|| match &target {
-            TestTarget::Label(text) => Raw::ClickLabel(text.clone()),
-            TestTarget::Key(text, _) => Raw::ChooseKey(text.clone()),
+        game.observe_input(|| match (&target, value) {
+            (TestTarget::Label(text), Some(value)) => Raw::SetValue(text.clone(), value.to_owned()),
+            (TestTarget::Label(text), None) => Raw::ClickLabel(text.clone()),
+            (TestTarget::Key(text, _), _) => Raw::ChooseKey(text.clone()),
         });
         game.screen.interface.get_mut().test_activation = Some(TestActivation {
             target,
             id,
+            edit,
             consumed: false,
         });
 
@@ -1634,6 +1814,7 @@ impl TestScreen<'_> {
                 Element::Text(label, ..) => label.contains(text),
                 Element::Control(control) => {
                     control.label.contains(text)
+                        || control.works.says(text)
                         || control
                             .detail
                             .as_ref()
@@ -1699,7 +1880,9 @@ impl TestScreen<'_> {
         let touch = (!modal)
             .then(|| self.0.screen.input.touch.buttons_on(points))
             .flatten();
-        Display::cut_text(&self.0.theme, (size, density), groups, touch.as_ref())
+        let larger = self.0.screen.comfort().text_size.times();
+        let theme = self.0.theme.scale(self.0.theme.scale * larger);
+        Display::cut_text(&theme, (size, density), groups, touch.as_ref())
     }
 
     /// Each text, title and control's label in the current picture, with the look it is drawn in,
@@ -1894,6 +2077,62 @@ impl TestGame {
         }
     }
 
+    /// Settle what `Draw3d` drew, now that the view and every pose are final.
+    fn settle_drawn3d(
+        &mut self,
+        page: &thrum_core::sim::PublicationPage,
+        [alpha, dt]: [f32; 2],
+        viewport: Option<[f32; 2]>,
+        most_particles: usize,
+    ) {
+        use crate::frame::{draw3d, particle::Particles};
+        let screen = &mut self.screen;
+        let looks = screen.looks.get_mut();
+        let Some(mut drawn) = looks.drawn3d.take() else {
+            return;
+        };
+        let mut particles = looks.particles.take().unwrap_or_default();
+        let uses = screen.with_value::<draw3d::UsesDraw3d, _>(|uses| {
+            uses.map(|uses| (uses.settle, uses.thrown.get(), uses.shapes.borrow().clone()))
+        });
+        if let (Some((settle, thrown, shapes)), Some(view)) = (uses, screen.view3d) {
+            let looks = screen.looks.borrow();
+            let standing =
+                screen.standing(&self.authority.state, &self.runtime, Source::Page(page));
+            let level = self.authority.state.level3d.view(None, crate::Num::ZERO);
+            settle(
+                &mut drawn,
+                &mut particles,
+                &draw3d::Settling {
+                    now: screen.seconds_f64,
+                    dt,
+                    eye: view.eye,
+                    showing: standing.showing(alpha, Some(&looks)),
+                    events: self.frames_events.as_ref(),
+                    most_particles,
+                    amount: thrown * screen.with_value::<Particles, _>(Particles::share),
+                    effects: &self.effects,
+                    // A test reads all that there is, and a host draws what the picture shows.
+                    sight: viewport
+                        .filter(|_| self.hosted)
+                        .map(|extent| draw3d::Settling::sight(view, extent)),
+                    shapes: &shapes,
+                    level,
+                    roofs: self.hosted.then(|| draw3d::roof::Roofs::new(level)),
+                },
+            );
+        }
+        let looks = screen.looks.get_mut();
+        for line in drawn.take_notices() {
+            if self.hosted {
+                crate::notice::say(&line);
+            }
+            screen.diagnostics.push(line);
+        }
+        looks.particles = Some(particles);
+        looks.drawn3d = Some(drawn);
+    }
+
     /// Gather a 3D picture's lamps, as [`Self::gather_lights`] does a 2D one's.
     #[expect(
         clippy::print_stderr,
@@ -1901,6 +2140,9 @@ impl TestGame {
     )]
     fn gather_lamps(&mut self, page: &thrum_core::sim::PublicationPage, alpha: f32) {
         let state = &self.authority.state;
+        if self.views[state.scene].camera3d.is_none() {
+            return;
+        }
         let screen = &mut self.screen;
         let mut lamps = std::mem::take(&mut screen.looks.get_mut().lamps);
         let looks = screen.looks.borrow();
@@ -1910,14 +2152,18 @@ impl TestGame {
             (!state.tree.is_disabled(entity))
                 .then(|| showing.shown::<crate::Transform3d>(handle, entity))?
         };
-        let diagnostic = lamps.gather(&crate::frame::light3d::LightScene3d {
-            label: self.views[state.scene].label,
-            page,
-            eye: screen.view3d.map_or([0.0; 3], |view| view.eye),
-            limit: self.look.lamps as usize,
-            models: &looks.models,
-            place: &place,
-        });
+        let drawn = looks.drawn3d.as_ref();
+        let diagnostic = lamps.gather(
+            &crate::frame::light3d::LightScene3d {
+                label: self.views[state.scene].label,
+                page,
+                eye: screen.view3d.map_or([0.0; 3], |view| view.eye),
+                limit: self.look.lamps as usize,
+                models: &looks.models,
+                place: &place,
+            },
+            drawn.map_or(&[], |drawn| &drawn.shown_lights),
+        );
         drop(looks);
         screen.looks.get_mut().lamps = lamps;
         if let Some(message) = diagnostic {
@@ -1969,22 +2215,23 @@ impl TestGame {
             .standing(&self.authority.state, &self.runtime, source)
     }
 }
-/// Settle the shapes and particles a picture's frame functions drew.
+/// Settle the shapes a picture's frame functions drew, and a 2D picture's particles.
 fn settle_drawing(
     screen: &mut crate::frame::ScreenState,
     viewport: Option<[f32; 2]>,
-    max_particles: usize,
+    max_particles: Option<usize>,
     effects: &std::collections::BTreeMap<u128, crate::frame::particle::EffectSpec>,
 ) {
     let camera = screen.value::<crate::Camera2d>().unwrap_or_default();
     let view = crate::frame::shape::ShapeView::from_camera(camera, viewport);
-    let amount =
-        screen.with_value::<crate::frame::particle::Particles, _>(|p| p.map_or(1.0, |p| p.amount));
+    let amount = screen.with_value(crate::frame::particle::Particles::share);
     let now = screen.seconds_f64;
     let looks = screen.looks.get_mut();
     let remaining = looks.sprite_limit.saturating_sub(looks.sprites.len());
     looks.shapes.settle(view, remaining);
-    looks.settle_particles(now, max_particles, amount, effects);
+    if let Some(max_particles) = max_particles {
+        looks.settle_particles(now, max_particles, amount, effects);
+    }
 }
 
 /// Give the speaker what this picture's world and frame functions sound like.
@@ -1993,6 +2240,7 @@ fn finish_sound(
     state: &crate::runtime::State,
     runtime: &thrum_core::sim::GameRuntime<crate::runtime::Authority>,
     page: &thrum_core::sim::PublicationPage,
+    events: Option<&EventRing>,
     [alpha, dt]: [f32; 2],
     hosted: bool,
 ) {
@@ -2044,6 +2292,10 @@ fn finish_sound(
         let carried = showing.standing.carried_by(held.iter().copied());
         speaker.in_hand(held.into_iter().chain(carried));
     }
+    speaker.find_spots(&|spot| {
+        let spotted = showing.spot(spot, events)?;
+        Some((spotted.at, spotted.held.is_some()))
+    });
     speaker.finish(state, page, &stands, &music, around);
     for line in speaker.take_notices() {
         if hosted {
@@ -2060,6 +2312,8 @@ fn finish_sound(
 fn report_sprite_limit(screen: &mut crate::frame::ScreenState, hosted: bool) {
     let looks = screen.looks.get_mut();
     let limit = looks.sprite_limit;
+    let unfit = looks.particles.as_mut();
+    let unfit = unfit.map_or_else(Vec::new, |particles| particles.unfit_notices());
     for message in [
         looks.limit_diagnostic(),
         looks.shapes.limit_diagnostic(limit),
@@ -2071,6 +2325,7 @@ fn report_sprite_limit(screen: &mut crate::frame::ScreenState, hosted: bool) {
     ]
     .into_iter()
     .flatten()
+    .chain(unfit)
     {
         if hosted {
             eprintln!("{message}");

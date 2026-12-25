@@ -12,8 +12,9 @@ fn scene() -> SyntheticScene {
     let mut scene = SyntheticScene::grid(3).expect("three slots");
     scene.sun_shadows = true;
     scene.view = SyntheticView::perspective(
-        [44.0, 85.0, 90.0],
-        [0.0, 35.0, 0.0],
+        // Close above the pyramid's tip, so that it is among what every map can shade.
+        [44.0, 54.0, 90.0],
+        [0.0, 4.0, 0.0],
         [0.0, 1.0, 0.0],
         1.0,
         16.0 / 9.0,

@@ -27,12 +27,22 @@ use crate::{
 /// Tells a test which build it is in, for the line it prints when it must be listed.
 const CONFIGURATION_ENV: &str = "THRUM_TEST_CONFIGURATION";
 
-/// How much of the CPU tests a run takes.
+/// Gives the setup script of the cases that start the SDK's programs the build that has them: its folder,
+/// then one Cargo argument a line.
+const FEATURE_BUILD_ENV: &str = "THRUM_FEATURE_BUILD";
+
+/// The name of that setup script in `.config/nextest.toml`, and the package it takes the programs from.
+const SDK_PROGRAMS: &str = "sdk-programs";
+const SDK: &str = "thrum-engine";
+
+/// Which of the feature lines a run builds beside the workspace.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Depth {
-    /// `./dev quick` and `./dev check`: every case but those that build an SDK fixture first.
+    /// `./dev quick`: none.
+    Quick,
+    /// `./dev check`: those of the chosen packages that don't wait for `./dev check-all`.
     Check,
-    /// `./dev check-all`: every case.
+    /// `./dev check-all`: every line.
     All,
 }
 
@@ -201,12 +211,12 @@ fn accounted_for<'a>(
         && declared_tests(&root.join(&target.source)) == isize::try_from(known.len()).ok()
 }
 
-/// The nextest filter of the cases a CPU run leaves out: the listed device cases of `binaries`'
-/// packages and, short of [`Depth::All`], the cases that build an SDK fixture first.
+/// The nextest filter of the cases a CPU run leaves out: the listed device cases of `names` and, without the
+/// build that has the SDK's programs, the cases that start one.
 fn filter(
     inventory: &Inventory,
     names: Option<&BTreeSet<String>>,
-    depth: Depth,
+    has_programs: bool,
     also: &[TestCase],
 ) -> Result<String, Box<dyn Error>> {
     let mut left_out: Vec<String> = Vec::new();
@@ -214,10 +224,10 @@ fn filter(
     left_out.extend(crate::device_tests::nextest_filters(
         device.iter().chain(also),
     ));
-    if depth != Depth::All {
+    if !has_programs {
         let config = std::fs::read_to_string(".config/nextest.toml")?;
         left_out.extend(
-            sdk_fixture_filters(&config)
+            starting_programs(&config)
                 .into_iter()
                 .map(|filter| format!("({filter})")),
         );
@@ -229,16 +239,15 @@ fn filter(
     })
 }
 
-/// The filters of the cases for which cargo-nextest first runs a separate SDK build.
-fn sdk_fixture_filters(config: &str) -> Vec<String> {
+/// The filters of the cases that start a program of the SDK.
+fn starting_programs(config: &str) -> Vec<String> {
     let mut filters = Vec::new();
     let mut last = None;
     for line in config.lines() {
         if let Some(filter) = line.strip_prefix("filter = '") {
             last = filter.strip_suffix('\'');
         } else if let Some(setup) = line.strip_prefix("setup = \"")
-            && setup.starts_with("sdk-")
-            && setup.contains("fixture")
+            && setup.strip_suffix('"') == Some(SDK_PROGRAMS)
         {
             filters.extend(last.take().map(str::to_owned));
         }
@@ -269,13 +278,18 @@ pub(crate) fn run(
         )?;
         return Ok(());
     }
+    let programs = match FeatureBuild::of(root, graph, &inventory, names, depth)? {
+        Some(build) if build.packages.contains(SDK) => Some(build.named()?),
+        _ => None,
+    };
     // The targets that don't say `test = false`. Naming one, as `--lib`, builds it in every package.
     args.extend(["--tests".into(), "-E".into()]);
-    args.push(filter(&inventory, names, depth, &[])?);
+    args.push(filter(&inventory, names, programs.is_some(), &[])?);
     // A package may have test targets and no case in them.
     args.push("--no-tests=pass".into());
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    record.nextest(root, &args, &[])
+    let env = programs.as_deref().map(|build| (FEATURE_BUILD_ENV, build));
+    record.nextest(root, &args, env.as_slice())
 }
 
 /// The feature lines a run covers, as one build with all their features on.
@@ -303,9 +317,12 @@ impl FeatureBuild {
         let (mut variants, mut features) = (Vec::new(), Vec::new());
         let mut targets = BTreeSet::new();
         for line in &MainTierList::read(root)?.features {
-            if names.is_some_and(|names| !names.contains(&line.package))
-                || (line.cpu_later && depth != Depth::All)
-            {
+            let now = match depth {
+                Depth::Quick => false,
+                Depth::Check => !line.cpu_later,
+                Depth::All => true,
+            };
+            if !now || names.is_some_and(|names| !names.contains(&line.package)) {
                 continue;
             }
             let package = graph
@@ -340,6 +357,15 @@ impl FeatureBuild {
             packages,
             variants: variants.join(" "),
         }))
+    }
+
+    /// The value of [`FEATURE_BUILD_ENV`] that names this build.
+    fn named(&self) -> Result<String, Box<dyn Error>> {
+        let folder = lane::folder(FEATURES_FOLDER)?;
+        let folder = folder
+            .to_str()
+            .ok_or("the build folder's path is not text")?;
+        Ok(format!("{folder}\n{}", self.args.join("\n")))
     }
 }
 
@@ -381,7 +407,7 @@ pub(crate) fn run_feature_lines(
     let mut args = build.args;
     args.extend([
         "-E".into(),
-        filter(&inventory, Some(&build.packages), depth, &ran)?,
+        filter(&inventory, Some(&build.packages), true, &ran)?,
         "--no-tests=pass".into(),
     ]);
     writeln!(
@@ -565,27 +591,22 @@ mod tests {
     }
 
     #[test]
-    fn a_cpu_run_leaves_out_listed_device_cases_and_sdk_builds() {
-        let config = "filter = 'package(a) & test(/^x::/)'\nsetup = \"sdk-dev-fixtures\"\n\
-                      filter = 'package(b)'\nsetup = \"thrum-cli-warm-launch\"\n\
-                      filter = 'package(c)'\nsetup = \"sdk-match-dev-fixture\"\n";
-        assert_eq!(
-            sdk_fixture_filters(config),
-            ["package(a) & test(/^x::/)", "package(c)"]
-        );
+    fn a_cpu_run_leaves_out_listed_device_cases_and_those_that_start_a_program_it_lacks() {
+        let config = "filter = 'package(a) & test(/^x::/)'\nsetup = \"sdk-programs\"\n\
+                      filter = 'package(b)'\nsetup = \"thrum-cli-warm-launch\"\n";
+        assert_eq!(starting_programs(config), ["package(a) & test(/^x::/)"]);
+        let config = std::fs::read_to_string("../../.config/nextest.toml").unwrap();
+        assert_eq!(starting_programs(&config).len(), 1);
         let inventory = Inventory::parse(
             "sdk::it\tdraws\tworkspace\nsdk\tnew\tfeature:sdk:dev\nother\tshows\tworkspace\n",
         )
         .unwrap();
         let sdk = BTreeSet::from(["sdk".to_owned()]);
         assert_eq!(
-            filter(&inventory, Some(&sdk), Depth::All, &[]).unwrap(),
+            filter(&inventory, Some(&sdk), true, &[]).unwrap(),
             "not ((binary_id(=sdk) & (test(=new))) | (binary_id(=sdk::it) & (test(=draws))))"
         );
         let none = BTreeSet::from(["plain".to_owned()]);
-        assert_eq!(
-            filter(&inventory, Some(&none), Depth::All, &[]).unwrap(),
-            "all()"
-        );
+        assert_eq!(filter(&inventory, Some(&none), true, &[]).unwrap(), "all()");
     }
 }

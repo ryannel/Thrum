@@ -682,6 +682,7 @@ impl SceneContext<'_> {
                     range: 0..1,
                     view: target.forward_depth_for(self.observation.is_some()),
                     clear: 0.0,
+                    renewed: false,
                 }),
                 self.generation,
                 self.timings.as_deref_mut(),

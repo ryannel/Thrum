@@ -42,9 +42,9 @@ use thrum_asset::AssetError;
 use thrum_asset::animation::{LocomotionSet, Skeleton};
 
 pub use body::{
-    Animator, BEND_SECONDS, Body, ClipPhase, HYSTERESIS, LAND_HEIGHT, LEAN_SHARE, MAX_LEAN,
-    OVERREACH_SHARE, OVERREACH_SLACK, PACE_HALF_LIFE, Playback, PoseReport, RELEASE_SECONDS,
-    SETTLE_HALF_LIFE, START_SHARE, STEP_HEIGHT, STEP_SECONDS, TURN_START,
+    Animator, BEND_SECONDS, Body, ClipPhase, Foothold, HYSTERESIS, LAND_HEIGHT, LEAN_SHARE,
+    MAX_LEAN, OVERREACH_SHARE, OVERREACH_SLACK, PACE_HALF_LIFE, Playback, PoseReport,
+    RELEASE_SECONDS, SETTLE_HALF_LIFE, START_SHARE, STEP_HEIGHT, STEP_SECONDS, TURN_START,
 };
 pub use ground::{
     BODY_HALF_LIFE, DROP_HALF_LIFE, EXTENSION_SHARE, FOOT_TILT_LIMIT, GROUND_HALF_LIFE, Ground,
@@ -208,7 +208,16 @@ pub struct Locomotion {
     stance: ground::Stance,
     reach: f32,
     landings: Vec<Vec3>,
+    /// How much higher the ball of each foot is than its heel then.
+    strikes: Vec<f32>,
     hinges: Vec<Vec3>,
+    /// Where the heel and the ball of each foot are from its ankle as the body stands, over the
+    /// floor. None for a set whose feet are their joints.
+    soles: Vec<[Vec3; 2]>,
+    /// The place between the tops of the legs, on the floor.
+    hips: Vec3,
+    /// The last joint that hangs from each, or the last of all where they do not follow it.
+    lasts: Vec<usize>,
     stances: Vec<Label>,
     activities: Vec<Label>,
 }
@@ -248,10 +257,15 @@ impl Locomotion {
             stance: ground::Stance::default(),
             reach: 0.0,
             landings: Vec::new(),
+            strikes: Vec::new(),
             hinges: Vec::new(),
+            soles: Vec::new(),
+            hips: Vec3::ZERO,
+            lasts: Vec::new(),
             stances: Vec::new(),
             activities: Vec::new(),
         };
+        locomotion.lasts = lasts(&locomotion.parents);
         locomotion.stances = locomotion
             .set
             .stances()
@@ -269,7 +283,7 @@ impl Locomotion {
         locomotion.eases = locomotion.find_eases();
         locomotion.hinges = locomotion.find_hinges();
         locomotion.stance = locomotion.find_stance();
-        locomotion.landings = locomotion.find_landings();
+        (locomotion.landings, locomotion.strikes) = locomotion.find_landings();
         Ok(locomotion)
     }
 
@@ -434,27 +448,48 @@ impl Locomotion {
             .iter()
             .map(|l| leg::reach(&pose, l))
             .fold(0.0, f32::max);
-        let homes = legs
+        let tops = legs
+            .iter()
+            .map(|l| pose.model_position(l.chain()[0] as usize))
+            .sum::<Vec3>();
+        #[expect(clippy::cast_precision_loss, reason = "at most eight feet")]
+        let count = legs.len().max(1) as f32;
+        self.hips = (tops / count).with_y(0.0);
+        let homes: Vec<Vec3> = legs
             .iter()
             .map(|l| pose.model_position(l.foot() as usize))
             .collect();
+        if !self.set.soles().is_empty() {
+            let flat = |(leg, home): (usize, &Vec3)| {
+                body::soles(self, leg, &pose).map(|point| (point - *home).with_y(0.0))
+            };
+            self.soles = homes.iter().enumerate().map(flat).collect();
+        }
         ground::Stance::of(homes, self.forward, self.reach)
     }
 
     /// Where each loop's clip puts each foot when its contact starts, in model space, loop by
     /// loop in leg order.
-    fn find_landings(&self) -> Vec<Vec3> {
+    fn find_landings(&self) -> (Vec<Vec3>, Vec<f32>) {
         let legs = self.set.legs();
         let mut out = Vec::with_capacity(self.set.loops().len() * legs.len());
+        let mut strikes = Vec::with_capacity(out.capacity());
         let mut pose = Pose::default();
         for index in 0..self.set.loops().len() {
             for (i, l) in legs.iter().enumerate() {
                 sample::sample(self, index, self.set.contact(index, i).start, &mut pose);
                 pose.globals(&self.parents);
                 out.push(pose.model_position(l.foot() as usize));
+                let [heel, ball] = body::soles(self, i, &pose);
+                strikes.push(ball.y - heel.y);
             }
         }
-        out
+        (out, strikes)
+    }
+
+    /// How much higher the ball of `leg`'s foot is than its heel as loop `index` lands it.
+    pub(crate) fn strike(&self, index: usize, leg: usize) -> f32 {
+        self.strikes[index * self.set.legs().len() + leg]
     }
 
     /// Where loop `index`'s clip puts `leg`'s foot when its contact starts, in model space.
@@ -464,6 +499,22 @@ impl Locomotion {
 
     pub(crate) fn stance(&self) -> &ground::Stance {
         &self.stance
+    }
+
+    /// Where the heel and the ball of `leg`'s foot are from its ankle as the body stands, over the
+    /// floor, or `None` for a set whose feet are their joints.
+    pub(crate) fn sole(&self, leg: usize) -> Option<[Vec3; 2]> {
+        self.soles.get(leg).copied()
+    }
+
+    /// The place between the tops of the legs, on the floor.
+    pub(crate) fn hips(&self) -> Vec3 {
+        self.hips
+    }
+
+    /// The last joint that hangs from each joint.
+    pub(crate) fn lasts(&self) -> &[usize] {
+        &self.lasts
     }
 
     /// The longest leg's reach in model space.
@@ -519,6 +570,33 @@ impl Locomotion {
     }
 }
 
+/// The last joint that hangs from each: those between hang from it too, but in a skeleton whose
+/// joints are in another order, where it is the last of all.
+pub(crate) fn lasts(parents: &[Option<usize>]) -> Vec<usize> {
+    let count = parents.len();
+    let mut lasts: Vec<usize> = (0..count).collect();
+    for joint in (0..count).rev() {
+        if let Some(parent) = parents[joint] {
+            lasts[parent] = lasts[parent].max(lasts[joint]);
+        }
+    }
+    let within = |joint: usize, above: usize| {
+        let mut joint = Some(joint);
+        while let Some(here) = joint.filter(|here| *here != above) {
+            joint = parents[here];
+        }
+        joint.is_some()
+    };
+    let ordered = |joint: &usize| (*joint..=lasts[*joint]).all(|below| within(below, *joint));
+    let whole: Vec<bool> = (0..count).map(|joint| ordered(&joint)).collect();
+    for (last, whole) in lasts.iter_mut().zip(whole) {
+        if !whole {
+            *last = count - 1;
+        }
+    }
+    lasts
+}
+
 /// A pose in model space: each joint's local transform and its model-space matrix.
 #[derive(Clone, Debug, Default)]
 pub struct Pose {
@@ -542,7 +620,17 @@ impl Pose {
 
     /// Recompute every model-space matrix from the local transforms.
     pub fn globals(&mut self, parents: &[Option<usize>]) {
-        for (i, parent) in parents.iter().enumerate() {
+        self.globals_of(parents, 0..=parents.len().saturating_sub(1));
+    }
+
+    /// The same for `joints` alone, whose parents outside them have theirs.
+    pub(crate) fn globals_of(
+        &mut self,
+        parents: &[Option<usize>],
+        joints: std::ops::RangeInclusive<usize>,
+    ) {
+        for i in joints.take_while(|joint| *joint < parents.len()) {
+            let parent = parents[i];
             let local = Mat4::from_scale_rotation_translation(
                 self.scales[i],
                 self.rotations[i],

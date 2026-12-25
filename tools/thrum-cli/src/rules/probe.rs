@@ -252,9 +252,9 @@ pub(crate) fn build(
         (messages(&mut command(None)?)?, None)
     };
     let mut links = BTreeSet::new();
-    if let Some(set) = cargo.engine_set(None, Stage::Making)? {
-        links.extend(set.searches());
-    }
+    let set = cargo.engine_set(None, Stage::Making)?;
+    links.extend(set.iter().flat_map(Set::searches));
+    crate::editor::learn(cargo, set.as_ref(), &artifacts);
     let mut library = extra;
     for artifact in &artifacts {
         if artifact["reason"] == "build-script-executed" {
@@ -427,5 +427,22 @@ pub(crate) fn messages_or(
         }
         return Err(refuse(&messages, message));
     }
+    remove_old_objects(&messages);
     Ok(messages)
+}
+
+/// Remove the object files that a build left behind when it made the same crates again.
+fn remove_old_objects(messages: &[Value]) {
+    let made = messages.iter().filter(|message| message["fresh"] == false);
+    let files = made.filter_map(|message| message["filenames"][0].as_str());
+    // Only incremental builds leave any, and Cargo keeps what those need in the same folder.
+    let profiles: BTreeSet<_> = files
+        .filter_map(|file| {
+            let mut folders = Path::new(file).ancestors();
+            folders.find(|folder| folder.join("incremental").is_dir())
+        })
+        .collect();
+    for profile in profiles {
+        engine::remove_old_objects(profile);
+    }
 }

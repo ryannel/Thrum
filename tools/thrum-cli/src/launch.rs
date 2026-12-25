@@ -68,7 +68,14 @@ pub(crate) fn run(
     if command.mode == Mode::Web {
         let wasm = build(cargo, digest, Mode::Web, dev)?;
         let watch = cargo.assets.watch(cargo.directory, cargo.legacy, true)?;
-        return web::serve(cargo, command, output, &wasm, &watch, dev);
+        return web::serve(
+            cargo,
+            command,
+            output,
+            &wasm,
+            &watch,
+            dev.then_some(browser),
+        );
     }
     if command.mode == Mode::Ios {
         return ios::run(cargo, command, output, digest, dev, browser, ios_env);
@@ -187,6 +194,13 @@ impl AgentGame {
             .map_or(Ok(None), |child| child.0.try_wait())
     }
 
+    /// The folder this game keeps its saves in, and one for another version of it to start with a
+    /// copy of them.
+    pub(crate) fn saves_beside(&self) -> (PathBuf, PathBuf) {
+        let output = self.session.0.parent().unwrap_or(&self.session.0);
+        (output.join("slots"), output.join("mcp-beside/slots"))
+    }
+
     /// Where a Web game's page is served.
     pub(super) fn page(&self) -> Option<&str> {
         self.web.as_ref().map(|server| server.address.as_str())
@@ -217,15 +231,13 @@ pub(super) fn agent_game(
     cargo: &Cargo<'_>,
     command: &GameCommand,
     output: &Path,
+    browser: &tools_page::Browser,
 ) -> Result<AgentGame> {
     launch_game(
         cargo,
         command,
         output,
-        &tools_page::Browser {
-            unattended: true,
-            ..tools_page::Browser::default()
-        },
+        &browser.for_agent(),
         editor(cargo, command),
     )
 }
@@ -311,13 +323,14 @@ fn launch_game(
         if let Some(live) = &live {
             live.verify_start()?;
         }
-        let (tools, server) = web::development(cargo, command, &session, &executable, &watch)?;
+        let (tools, server) =
+            web::development(cargo, command, &session, &executable, &watch, browser)?;
         let child = (command.mcp && command.page == Page::Launcher)
             .then(|| chrome(&session, &server.address))
             .transpose()?;
         (tools, Some(server), child)
     } else {
-        let marker = if command.trace_size.is_some() {
+        let marker = if command.trace_size.is_some() || command.apart.is_some() {
             &session.0
         } else {
             cargo.directory

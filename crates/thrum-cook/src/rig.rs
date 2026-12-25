@@ -15,7 +15,7 @@ use std::path::Path;
 
 use glam::{Mat3, Mat4, Quat, Vec3};
 use thrum_asset::animation::{
-    CLIP_MAGIC, Clip, Joint, JointTransform, LocomotionParts, LoopRole, MAX_JOINTS, NAME_BYTES,
+    CLIP_MAGIC, Clip, Joint, JointTransform, LocomotionParts, LoopRecord, MAX_JOINTS, NAME_BYTES,
     ROOT_PARENT, SKIN_MAGIC, Skeleton, Skin, SkinVertex, SkinnedProduct,
 };
 use thrum_asset::layout::{Submesh, mesh_tag};
@@ -26,6 +26,8 @@ use crate::animation::{AnimationCookReport, influences};
 use crate::cloth::{Cloth, ClothFound, only_a_figure};
 use crate::material::Model;
 use crate::write::ContainerWriter;
+
+pub(crate) mod borrowed;
 
 /// Version of this recipe: the BLAKE3 digest of the pinned products
 /// `cooker_identity_golden_model_rig` cooks.
@@ -60,6 +62,8 @@ pub(crate) struct ClipName {
     pub(crate) name: String,
     /// Index of the glTF animation.
     animation: usize,
+    /// The file it is borrowed from, by its place in [`Model::motion`], when it is not the model's.
+    from: Option<usize>,
 }
 
 /// A joint: a node that moves, or one that a joint hangs from.
@@ -128,7 +132,7 @@ impl Layout {
             bones: vec![false; count],
         };
         let animations: Vec<_> = document.animations().collect();
-        for clip in clips {
+        for clip in clips.iter().filter(|clip| clip.from.is_none()) {
             for channel in animations[clip.animation].channels() {
                 if channel.target().property() != gltf::animation::Property::MorphTargetWeights {
                     marks.animated[channel.target().node().index()] = true;
@@ -270,6 +274,7 @@ pub(crate) fn clips(document: &gltf::Gltf, notes: &mut Vec<String>) -> Vec<ClipN
         clips.push(ClipName {
             name,
             animation: index,
+            from: None,
         });
     }
     if clips.is_empty() {
@@ -321,7 +326,7 @@ pub(crate) fn found_cloths(path: &Path, model: &Model) -> Result<Vec<ClothFound>
     if model.cloths.is_empty() {
         return Ok(Vec::new());
     }
-    if let Some(why) = crate::figure::lacks(model.clips.iter().map(|clip| &*clip.name)) {
+    if let Some(why) = crate::figure::lacks(&model.clip_names(), model.figure.as_ref()) {
         let left = |name: &String| ClothFound::left(name, only_a_figure(why));
         return Ok(model.cloths.iter().map(left).collect());
     }
@@ -345,15 +350,23 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Rig, CookError> {
     let skeleton = Skeleton::encode(&joints);
     let rig = Skeleton::open(ProductBytes::copy_from(&skeleton))?;
     let binding = [*rig.binding().as_bytes()];
-    let (skin, drawn_by) = skin(
+    let (skinned, drawn_by) = skin(
         &document, &buffers, model, &layout, &bound, &binding, &mut notes,
     )?;
-    let sampled = sampled(&document, &buffers, &layout, &model.clips);
+    let lenders = borrowed::lenders(model, &document, &layout)?;
+    let sampled = sampled(&document, &buffers, &layout, &lenders, &model.clips);
     let names = names(&document, &layout);
-    let gaits = figure(&names, &joints, &model.clips, &sampled);
+    let skin = Skin::open(ProductBytes::copy_from(&skinned))?;
+    let gaits = figure(&names, &joints, skin.vertices(), model, &sampled);
     let figure = match &gaits {
         None => None,
-        Some(Gaits { set, missing, .. }) => {
+        Some(Gaits {
+            set,
+            missing,
+            notes: left,
+            ..
+        }) => {
+            notes.extend(left.iter().cloned());
             let reason = missing.iter();
             notes.extend(reason.map(|reason| format!("a Figure cannot walk it: {reason}")));
             Some(crate::figure::encode(set)?)
@@ -372,7 +385,7 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Rig, CookError> {
         .collect::<Vec<_>>();
     let moving = SkinnedProduct::with_clips(
         rig,
-        Skin::open(ProductBytes::copy_from(&skin))?,
+        skin,
         clips
             .iter()
             .map(|clip| Clip::open(ProductBytes::copy_from(clip)))
@@ -408,7 +421,7 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Rig, CookError> {
     }
     Ok(Rig {
         skeleton,
-        skin,
+        skin: skinned,
         clips,
         figure,
         cloths,
@@ -422,13 +435,32 @@ fn sampled(
     document: &gltf::Gltf,
     buffers: &[gltf::buffer::Data],
     layout: &Layout,
+    lenders: &[borrowed::Lender],
     clips: &[ClipName],
 ) -> Vec<(f32, Vec<JointTransform>)> {
-    let animations: Vec<_> = document.animations().collect();
-    clips
-        .iter()
-        .map(|clip| sample(&animations[clip.animation], buffers, layout))
-        .collect()
+    let tracks = |clip: &ClipName| tracks_of(document, buffers, layout, lenders, clip);
+    let sampled = clips.iter().map(|clip| sample(&tracks(clip), layout));
+    sampled.collect()
+}
+
+/// What moves in one clip, from the file that has it.
+fn tracks_of(
+    document: &gltf::Gltf,
+    buffers: &[gltf::buffer::Data],
+    layout: &Layout,
+    lenders: &[borrowed::Lender],
+    clip: &ClipName,
+) -> Vec<Track> {
+    let lender = clip.from.and_then(|index| lenders.get(index));
+    let from = lender.map_or(document, |lender| &lender.document);
+    let Some(animation) = from.animations().nth(clip.animation) else {
+        return Vec::new();
+    };
+    let own = |node: usize| layout.joint_of.get(&node).copied();
+    lender.map_or_else(
+        || tracks(&animation, buffers, own),
+        |lender| lender.tracks(&animation),
+    )
 }
 
 /// What a figure found in a model whose clips are named like one's.
@@ -438,6 +470,14 @@ pub(crate) struct Gaits {
     paces: BTreeMap<String, f32>,
     /// Why the set only stands, when it does.
     pub(crate) missing: Option<String>,
+    /// What each clip was chosen for, by its place in the model.
+    pub(crate) uses: Vec<(usize, crate::figure::Use)>,
+    /// How the feet of each clip slide by themselves.
+    pub(crate) slides: BTreeMap<usize, crate::figure::step::Slide>,
+    /// The clips it goes without, one sentence each.
+    pub(crate) notes: Vec<String>,
+    /// The joints' names.
+    pub(crate) names: Vec<String>,
 }
 
 impl Gaits {
@@ -448,16 +488,24 @@ impl Gaits {
 }
 
 /// The gaits of a model, or `None` when its clips are not named for an idle and a gait.
-pub(crate) fn gaits(path: &Path, clips: &[ClipName]) -> Result<Option<Gaits>, CookError> {
-    if crate::figure::chosen(clips.iter().map(|clip| &*clip.name)).is_none() {
+pub(crate) fn gaits(path: &Path, model: &Model) -> Result<Option<Gaits>, CookError> {
+    if crate::figure::lacks(&model.clip_names(), model.figure.as_ref()).is_some() {
         return Ok(None);
     }
     let (document, buffers) = crate::mesh::open(path)?;
-    let layout = Layout::read(&document, clips);
-    let (joints, _) = joints(&document, &buffers, &layout, &mut Vec::new())?;
-    let sampled = sampled(&document, &buffers, &layout, clips);
+    let layout = Layout::read(&document, &model.clips);
+    let mut notes = Vec::new();
+    let (joints, bound) = joints(&document, &buffers, &layout, &mut notes)?;
+    let skeleton = Skeleton::open(ProductBytes::copy_from(&Skeleton::encode(&joints)))?;
+    let binding = [*skeleton.binding().as_bytes()];
+    let (skin, _) = skin(
+        &document, &buffers, model, &layout, &bound, &binding, &mut notes,
+    )?;
+    let skin = Skin::open(ProductBytes::copy_from(&skin))?;
+    let lenders = borrowed::lenders(model, &document, &layout)?;
+    let sampled = sampled(&document, &buffers, &layout, &lenders, &model.clips);
     let names = names(&document, &layout);
-    Ok(figure(&names, &joints, clips, &sampled))
+    Ok(figure(&names, &joints, skin.vertices(), model, &sampled))
 }
 
 /// Each joint's name in the file, or one of its own where the file has none that can be kept.
@@ -479,11 +527,14 @@ fn names(document: &gltf::Gltf, layout: &Layout) -> Vec<String> {
 fn figure(
     names: &[String],
     joints: &[Joint],
-    clips: &[ClipName],
+    vertices: &[SkinVertex],
+    model: &Model,
     sampled: &[(f32, Vec<JointTransform>)],
 ) -> Option<Gaits> {
     use crate::figure::{Motion, Use, chosen, find, standing, title};
-    let chosen = chosen(clips.iter().map(|clip| &*clip.name))?;
+    let clips = &model.clips;
+    // A name that nobody has was refused as the model was read.
+    let chosen = chosen(&model.clip_names(), model.figure.as_ref()).ok()??;
     let skeleton = crate::locomotion::Skeleton {
         names: names.to_vec(),
         joints: joints.to_vec(),
@@ -497,12 +548,13 @@ fn figure(
             poses,
         })
         .collect();
-    match find(&skeleton, &motions, &chosen) {
-        Ok(set) => {
+    match find(&skeleton, vertices, &motions, &chosen) {
+        Ok(crate::figure::Found { set, slides, notes }) => {
             let pace = |&(clip, _): &(usize, Use)| {
                 let name = &clips[clip].name;
                 let own = title(name);
-                let mut gaits = set.loops.iter().filter(|l| l.role() == LoopRole::Travel);
+                let goes = |l: &&LoopRecord| l.role().goes() && !l.reversed();
+                let mut gaits = set.loops.iter().filter(goes);
                 let gait = gaits.find(|record| record.name() == own)?;
                 Some((name.clone(), gait.own_speed()))
             };
@@ -510,11 +562,19 @@ fn figure(
                 paces: chosen.iter().filter_map(pace).collect(),
                 set,
                 missing: None,
+                uses: chosen,
+                slides,
+                notes,
+                names: skeleton.names,
             })
         }
         Err(reason) => Some(Gaits {
             set: standing(&skeleton, &motions, &chosen).ok()?,
             paces: BTreeMap::new(),
+            uses: chosen,
+            slides: BTreeMap::new(),
+            notes: Vec::new(),
+            names: skeleton.names,
             missing: Some(match reason {
                 // Its maker reads this, and never named a locomotion set.
                 CookError::Source(why) => match why.strip_prefix("locomotion: ") {
@@ -866,21 +926,20 @@ enum Keys {
     Stretch(Vec<Vec3>),
 }
 
-/// How long each clip plays.
+/// How long each clip of `model` plays.
 pub(crate) fn seconds(
     document: &gltf::Gltf,
     buffers: &[gltf::buffer::Data],
-    clips: &[ClipName],
-) -> Vec<f32> {
-    if clips.is_empty() {
-        return Vec::new();
+    model: &Model,
+) -> Result<Vec<f32>, CookError> {
+    if model.clips.is_empty() {
+        return Ok(Vec::new());
     }
-    let layout = Layout::read(document, clips);
-    let animations: Vec<_> = document.animations().collect();
-    clips
-        .iter()
-        .map(|clip| span(&tracks(&animations[clip.animation], buffers, &layout)).1)
-        .collect()
+    let layout = Layout::read(document, &model.clips);
+    let lenders = borrowed::lenders(model, document, &layout)?;
+    let tracks = |clip| tracks_of(document, buffers, &layout, &lenders, clip);
+    let clips = model.clips.iter();
+    Ok(clips.map(|clip| span(&tracks(clip)).1).collect())
 }
 
 /// When a clip starts, how long it lasts and how many steps it is sampled in. A clip of one
@@ -899,12 +958,12 @@ fn span(tracks: &[Track]) -> (f32, f32, usize) {
 fn tracks(
     animation: &gltf::Animation<'_>,
     buffers: &[gltf::buffer::Data],
-    layout: &Layout,
+    joint_of: impl Fn(usize) -> Option<usize>,
 ) -> Vec<Track> {
     use gltf::animation::util::ReadOutputs;
     let mut tracks = Vec::new();
     for channel in animation.channels() {
-        let Some(&joint) = layout.joint_of.get(&channel.target().node().index()) else {
+        let Some(joint) = joint_of(channel.target().node().index()) else {
             continue;
         };
         let reader = channel.reader(|buffer| buffers.get(buffer.index()).map(|data| &data.0[..]));
@@ -933,18 +992,13 @@ fn tracks(
 }
 
 /// How long a clip lasts and its poses, joints in palette order.
-fn sample(
-    animation: &gltf::Animation<'_>,
-    buffers: &[gltf::buffer::Data],
-    layout: &Layout,
-) -> (f32, Vec<JointTransform>) {
-    let tracks = tracks(animation, buffers, layout);
-    let (start, seconds, steps) = span(&tracks);
+fn sample(tracks: &[Track], layout: &Layout) -> (f32, Vec<JointTransform>) {
+    let (start, seconds, steps) = span(tracks);
     let mut poses = Vec::with_capacity((steps + 1) * (layout.bones.len() + 1));
     for step in 0..=steps {
         let at = start + seconds * step as f32 / steps.max(1) as f32;
         let mut locals: Vec<Local> = layout.bones.iter().map(|bone| bone.still).collect();
-        for track in &tracks {
+        for track in tracks {
             track.apply(at, &mut locals[track.joint - 1]);
         }
         poses.push(JointTransform::IDENTITY);

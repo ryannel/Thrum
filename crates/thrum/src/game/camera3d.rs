@@ -4,7 +4,7 @@
 //! functions, so that they read this picture's view, and again after them when one changed the
 //! rig. Nothing here touches the world.
 use crate::{
-    Camera3d, Collider3d, Transform3d,
+    Camera3d, Collider3d, Entity, Transform3d,
     frame::{
         ScreenState,
         camera::Target,
@@ -43,12 +43,50 @@ pub(super) struct Settled {
 }
 
 impl Picture<'_> {
+    /// The middle of several people, and how far they stand from it.
+    fn between(self, people: &[Entity], screen: &ScreenState) -> Option<Followed> {
+        let standing = screen.standing(self.state, self.runtime, Source::Page(self.page));
+        let stood = standing.showing(self.alpha, None);
+        let mut ends: Option<[[f32; 3]; 2]> = None;
+        let mut pose = None;
+        for &entity in people {
+            let Some(handle) = self.runtime.handle(entity.stable()) else {
+                continue;
+            };
+            let Some(place) = stood.place::<Transform3d>(handle, entity) else {
+                continue;
+            };
+            let at = place.pose.position;
+            pose.get_or_insert(place.pose);
+            let [low, high] = ends.unwrap_or([at; 2]);
+            ends = Some([
+                std::array::from_fn(|axis| low[axis].min(at[axis])),
+                std::array::from_fn(|axis| high[axis].max(at[axis])),
+            ]);
+        }
+        let ([low, high], mut pose) = ends.zip(pose)?;
+        pose.position = std::array::from_fn(|axis| f32::midpoint(low[axis], high[axis]));
+        Some(Followed {
+            pose,
+            middle: None,
+            reach: std::array::from_fn(|axis| (high[axis] - low[axis]) / 2.0),
+            snap: false,
+        })
+    }
+
     fn followed(self, camera: &Camera3d, screen: &mut ScreenState) -> Option<Followed> {
         let player = screen.player.unwrap_or(crate::Player::FIRST);
         let (entity, mine) = match camera.target {
             Target::Point => return None,
             Target::Entity(entity) => (entity, false),
             Target::Character => (self.state.roster.get(player)?.character?, true),
+            Target::Us(_) => {
+                let people = super::camera::ours(screen, self.state);
+                if people.len() > 1 {
+                    return self.between(&people, screen);
+                }
+                (*people.first()?, true)
+            }
         };
         if mine {
             screen.drawn_camera_character = Some(entity);
@@ -72,6 +110,7 @@ impl Picture<'_> {
         Some(Followed {
             pose,
             middle,
+            reach: [0.0; 3],
             snap: replaced || jumped,
         })
     }
@@ -134,7 +173,7 @@ pub(super) fn finish_after_frame(
     let steady = camera.view();
     screen.heard3d = Some(steady);
     camera.apply_kicks(screen.seconds_f64);
-    camera.apply_shake(screen.seconds);
+    camera.apply_shake(screen.seconds, screen.shake());
     let mut view = camera.view();
     let sway = screen
         .sway

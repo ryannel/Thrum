@@ -2,6 +2,8 @@
 //! and link.
 
 mod engine;
+mod objects;
+mod release;
 
 use std::{
     env::{var, var_os},
@@ -10,7 +12,8 @@ use std::{
     process::{Command, ExitCode},
 };
 
-use engine::{CONTENTS, Checkout, Fit, NEXT_WRAPPER, Result, Set, Stage};
+use engine::{BUILD, CONTENTS, Checkout, Fit, NEXT_WRAPPER, Set, Stage};
+use release::Result;
 
 fn main() -> ExitCode {
     // The engine's own build runs this program in place of the compiler.
@@ -49,10 +52,13 @@ fn find() -> Result<()> {
         cargo: said("CARGO")?.into(),
         // The tool puts a program of its own in the wrapper's place, and names it here.
         wrapper: var_os(NEXT_WRAPPER).or_else(|| var_os("RUSTC_WRAPPER")),
-        home: engine::home(|name| var_os(name))?,
+        home: release::home(|name| var_os(name))?,
         shows: false,
+        here: var(BUILD).is_ok_and(|asked| asked == "source"),
     };
-    let checkout = Checkout::around(Path::new(&said("CARGO_MANIFEST_DIR")?))?;
+    println!("cargo::rerun-if-env-changed=THRUM_HOME");
+    println!("cargo::rerun-if-env-changed={BUILD}");
+    let checkout = Checkout::around(Path::new(&said("CARGO_MANIFEST_DIR")?), &fit.home)?;
     let mut sets = vec![checkout.set(&fit)?];
     if fit.aborts() && !fit.ships() {
         // Cargo's tests unwind whatever the profile says, and every other game uses this one.
@@ -84,7 +90,6 @@ fn find() -> Result<()> {
     // sccache does not look into those folders, so a changed engine has to change a flag too.
     let marks: Vec<_> = sets.iter().map(|set| &*set.mark).collect();
     println!("cargo::rustc-cfg=thrum_set=\"{}\"", marks.join("-"));
-    println!("cargo::rerun-if-env-changed=THRUM_HOME");
     Ok(())
 }
 

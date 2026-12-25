@@ -1,8 +1,9 @@
 //! Each `Aim` this screen's player turns, kept between ticks and ahead of them.
 
 use super::{
+    actions::ActionMap,
     input::{InputContext, ScreenActions, ScreenInput, degrees_angle},
-    pad::{self, FieldBinding, Remap},
+    pad::{self, Remap},
 };
 use crate::{Action, Aim, Angle, input::aim::AimLimits};
 
@@ -33,32 +34,6 @@ impl LookSource {
             ("Pad", "RIGHT_STICK") => Self::RightStick,
             _ => return None,
         })
-    }
-}
-
-/// An action map that declares an `Aim`.
-#[doc(hidden)]
-///
-/// ```
-/// fn maps(aims: &[thrum::__derive::AimMap]) -> usize { aims.len() }
-/// ```
-#[derive(Clone, Copy)]
-pub struct AimMap {
-    map: &'static str,
-    context: Option<InputContext>,
-    fields: &'static [FieldBinding],
-}
-
-impl AimMap {
-    pub(crate) fn of<A: ScreenActions>() -> Option<Self> {
-        A::FIELDS
-            .iter()
-            .any(|field| field.aim.is_some())
-            .then(|| Self {
-                map: crate::names::type_name::<A>(),
-                context: A::CONTEXT,
-                fields: A::FIELDS,
-            })
     }
 }
 
@@ -105,17 +80,17 @@ pub(crate) struct Aims(Vec<Turned>);
 
 impl Aims {
     /// Start keeping the aims of these maps. A map already kept stays where it is.
-    pub(crate) fn watch(&mut self, maps: impl Iterator<Item = AimMap>) {
+    pub(crate) fn watch(&mut self, maps: impl Iterator<Item = ActionMap>) {
         for map in maps {
             for field in map.fields {
                 let Some(limits) = field.aim else { continue };
-                if self.find(map.map, field.name).is_some() {
+                if self.find(map.name, field.name).is_some() {
                     continue;
                 }
                 self.0.push(Turned {
-                    map: map.map,
+                    map: map.name,
                     field: field.name,
-                    key: format!("{}.{}", map.map, field.name),
+                    key: map.key(field),
                     context: map.context,
                     limits,
                     bindings: field.bindings,
@@ -124,6 +99,17 @@ impl Aims {
                 });
             }
         }
+    }
+
+    /// The same looks for somebody new, who has turned none of them.
+    pub(crate) fn at_rest(&self) -> Self {
+        let looks = self.0.iter().map(|aim| Turned {
+            key: aim.key.clone(),
+            yaw: 0.0,
+            pitch: aim.limits.hold_degrees(0.0),
+            ..*aim
+        });
+        Self(looks.collect())
     }
 
     /// Carry on from where another build of the same maps was looking.

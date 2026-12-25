@@ -85,7 +85,7 @@ fn every_tool_argument_is_described_with_its_choices_and_shape() {
     assert_eq!(missing, Vec::<String>::new());
     // A client reads this list into every conversation, so it stays short.
     let size = json!(tools).to_string().len();
-    assert!(size < 24_000, "tools/list is {size} bytes");
+    assert!(size < 25_500, "tools/list is {size} bytes");
 }
 
 #[test]
@@ -191,7 +191,8 @@ fn every_command_describes_itself_and_answers_in_one_failure_shape() {
     let commands: Value = serde_json::from_str(&commands).unwrap();
     assert_eq!(commands["success"], true);
     assert_eq!(commands["exit_codes"].as_array().unwrap().len(), 5);
-    let endless = ["run", "serve", "mcp"];
+    // Three go on until they are stopped, and an editor gets Cargo's own lines.
+    let no_document = ["run", "serve", "mcp", "editor"];
     for command in commands["commands"].as_array().unwrap() {
         let name = command["name"].as_str().unwrap();
         for words in [&[name, "--help"][..], &["help", name]] {
@@ -204,7 +205,7 @@ fn every_command_describes_itself_and_answers_in_one_failure_shape() {
             }
             assert!(help.contains("exit codes:"), "{help}");
         }
-        assert_eq!(command["json"], !endless.contains(&name), "{name}");
+        assert_eq!(command["json"], !no_document.contains(&name), "{name}");
         // A line that no command understands is refused alike, in JSON when it was asked for.
         let (code, told, errors) = thrum(&[name, "--bogus", "--message-format", "json"]);
         assert_eq!(
@@ -269,7 +270,10 @@ fn exit_codes_tell_a_missing_game_from_a_refused_one() {
         ("docs watr", 2, "unknown-name"),
         ("describe nothing", 2, "unknown-name"),
         ("cloth", 3, "no-game"),
+        ("get", 3, "no-game"),
         ("cloth person cape", 2, "invalid-command"),
+        ("figure", 3, "no-game"),
+        ("figure person cape", 2, "invalid-command"),
         ("inspect absent.glb", 1, "io-error"),
         ("inspect", 0, ""),
         ("help", 0, ""),
