@@ -139,7 +139,7 @@ use cluster_gpu::ClusterCompute;
 pub(crate) use contributed::CONTRIBUTION_COMPUTE;
 #[cfg(target_os = "macos")]
 pub use display::mac_backing_grid_requested;
-pub use display::{DisplayOverlay, SdrToneMap};
+pub use display::{DisplayOverlay, LensPicture, LensShader, SdrToneMap};
 pub(crate) use display::{
     PreToneInput, PreToneViews, PreparedPreToneInput, SdrToneStage, ToneOutput,
 };
@@ -220,6 +220,9 @@ pub struct SyntheticScene {
     pub camera_culling: CullMode,
     /// Optional immutable unit equatorial directions with incident lux in w.
     pub star_catalogue: Option<&'static [[f32; 4]]>,
+    /// The text of a lens, for a scene that some pictures look through one at. A view says what it
+    /// does with [`SyntheticView::with_lens`].
+    pub lens: Option<LensShader>,
     /// Each instance slot's stable mesh choice. A live selection prepares the
     /// newest committed geometry on reconstruction. `None` draws the unit cube.
     pub meshes: Option<Arc<SyntheticMeshes>>,
@@ -354,6 +357,7 @@ impl SyntheticScene {
             sun_shadows: false,
             camera_culling: CullMode::Direct,
             star_catalogue: None,
+            lens: None,
             meshes: None,
             aloft_mesh_rows: Vec::new(),
             applied: None,
@@ -491,6 +495,7 @@ impl SyntheticScene {
             reflections: crate::capabilities::ReflectionsRequest::Off,
             camera_culling: CullMode::Direct,
             star_catalogue: None,
+            lens: None,
             meshes: None,
             aloft_mesh_rows: Vec::new(),
             applied: None,
@@ -1385,13 +1390,10 @@ impl PreparedSynthetic {
         if drawn != output && !self.supports_render_scale() {
             return Err(RenderError::UnsupportedRenderScale);
         }
-        // Nothing drawn before a cut is seen after it, not even in where the samples lie, so a view
-        // that is cut to twice is the same picture twice.
-        if scene.view.history_reset() {
-            self.jitter_phase = 0;
-        }
         let view = if scene.view.jitter_enabled() || scene.view.reconstruction() {
-            scene.view.at_jitter_phase(self.jitter_phase, drawn)
+            scene
+                .view
+                .at_jitter_phase(self.phase_of(&scene.view), drawn)
         } else {
             scene.view
         };
@@ -1536,6 +1538,7 @@ impl PreparedSynthetic {
                 self.atmosphere.is_some(),
             ),
         );
+        self.display.look_through(queue, view.lens());
         if let Some(lamps) = &mut self.lamp_shadows {
             lamps.update(queue, &scene.local_lights, view.eye());
         }
@@ -1587,6 +1590,16 @@ impl PreparedSynthetic {
                 .as_ref()
                 .is_some_and(SyntheticView::history_reset),
         )
+    }
+
+    /// Where in the sequence of sample positions a view is drawn. Nothing drawn before a cut is seen
+    /// after it, not even in where the samples lie, so a view cut to twice is the same picture twice.
+    fn phase_of(&self, view: &SyntheticView) -> u32 {
+        if view.history_reset() {
+            0
+        } else {
+            self.jitter_phase
+        }
     }
 
     pub(crate) fn pending_jitter_phase(&self) -> Option<u32> {
@@ -1826,9 +1839,7 @@ impl PreparedSynthetic {
     }
 
     pub(crate) fn write_display_headroom(&self, queue: &wgpu::Queue, headroom: f32) {
-        if let Some(stage) = &self.display.edr {
-            stage.write_headroom(queue, headroom);
-        }
+        self.display.write_headroom(queue, headroom);
     }
 
     /// `depth` says that the scene was recorded with a copy of its depth, whose graph the surface

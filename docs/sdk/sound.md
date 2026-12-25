@@ -130,7 +130,7 @@ fn engines(cars: Query<'_, (Entity, &Car)>, mut shown: Shown<'_, Sound>) {
 ```rust
 use thrum::prelude::*;
 
-const CLIFF: SoundAsset = SoundAsset::new("sounds/shot_far");
+const SHOT: SoundAsset = SoundAsset::new("sounds/shot");
 const STEPS: [SoundAsset; 2] = [SoundAsset::new("sounds/step_1"), SoundAsset::new("sounds/step_2")];
 const ROCK: Layer = Layer::new("rock");
 
@@ -140,7 +140,9 @@ struct Step {
 }
 
 #[derive(Event)]
-struct Bang;
+struct Bang {
+    at: Vec3,
+}
 
 #[derive(Component)]
 struct Door {
@@ -148,7 +150,7 @@ struct Door {
 }
 
 fn quarry(scene: &mut Scene) {
-    scene.acoustics(Acoustics::open().walls(ROCK));
+    scene.acoustics(Acoustics::valley().walls(ROCK));
     scene.each_frame(noises);
 }
 
@@ -162,9 +164,9 @@ fn noises(
     for step in steps.read() {
         audio.play_any(&STEPS).at(step.at).radius(15.0).pitch_between(0.95, 1.05);
     }
-    // A cliff 120 metres off answers as if from twice as far, 0.7 seconds later.
-    for _ in bangs.read() {
-        audio.play(CLIFF).at([90.0, 10.0, -222.0]).radius(900.0).muffled(0.0).travels();
+    // A shot across the valley arrives late, and the slopes answer it.
+    for bang in bangs.read() {
+        audio.play(SHOT).at(bang.at).radius(900.0).travels();
     }
     // Each door has the `Sound` of the machine behind it.
     for (entity, door) in &doors {
@@ -185,8 +187,44 @@ scene has 16.
   door, a crate or anything else that is an entity, which the level does not know.
 - `.travels()` makes a sound arrive late, as thunder does: 343 metres take a second. At most 128 wait at once, and
   they go with the scene. One played at more than twice its radius is out of range at once.
-- A scene that does not say `scene.acoustics` is open, with every layer a wall. `Screen<Acoustics>` changes it while a
-  scene that says it runs.
+- A scene that does not say `scene.acoustics` is open, with every layer a wall and no echo. `Screen<Acoustics>` changes
+  it while a scene that says it runs.
+
+## Give a place its echo
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Resource)]
+struct Ground {
+    indoors: bool,
+}
+
+fn farm(scene: &mut Scene) {
+    scene.acoustics(Acoustics::valley().size(150));
+    scene.each_frame(indoors);
+}
+
+fn indoors(ground: Res<Ground>, mut place: Screen<Acoustics>) {
+    *place = if ground.indoors { Acoustics::room() } else { Acoustics::valley().size(150) };
+}
+```
+
+| Place | What comes back |
+|---|---|
+| `Acoustics::open()` | Nothing |
+| `Acoustics::room()` | A furnished room of six metres: short and close, half a second |
+| `Acoustics::hall()` | A hall or a church, two seconds |
+| `Acoustics::cave()` | Loud, dull and long, three and a half seconds |
+| `Acoustics::valley()` | The first slope after 0.7 seconds, then the others from their own sides, each duller |
+
+- `.echo(0.5)` makes it half as loud, and `.echo(0.0)` silences it.
+- `.size(150)` is how many metres off the nearest wall or slope is, up to 170. The first echo comes when a sound has
+  gone there and back, 343 metres in a second, and a larger place rings for longer.
+- Every sound with a place echoes, loops too. One without a place, such as a menu's click, stays dry. A far shot is
+  mostly echo, as it is outdoors.
+- A change takes half a second, so walking through a door needs no care.
+- The place is yours to say. The engine does not measure the level.
 
 ## Make the music follow the fight
 

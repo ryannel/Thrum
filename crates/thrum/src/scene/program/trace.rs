@@ -206,8 +206,12 @@ impl RuleTrace {
         if scene != c.state.scene {
             return;
         }
-        let reason = if c.state.paused() && (phase.is_none() || phase == c.state.phase) {
+        let reason = if phase.is_some() && phase != c.state.phase {
+            "inactive_phase"
+        } else if c.state.paused() {
             "paused"
+        } else if c.state.rules_wait() {
+            "hit_stop"
         } else {
             "inactive_phase"
         };

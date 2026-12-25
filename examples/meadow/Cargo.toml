@@ -1,0 +1,27 @@
+[package]
+name = "meadow"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "A meadow in the wind, with hay, flowers and a dry bank, seen on foot, on the run, on a turn and from the air"
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "meadow"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+thrum = { package = "thrum-engine", path = "../../crates/thrum", features = ["outdoors"] }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

@@ -903,6 +903,15 @@ fn compile(
     })
 }
 
+/// Compile the display text that a lens lends.
+pub(crate) fn compile_lens(
+    device: &impl ShaderDevice,
+    label: &str,
+    source: &str,
+) -> PipelineInput<wgpu::ShaderModule> {
+    compile(device, label, source.into())
+}
+
 pub(crate) fn compile_sprite_hook(
     device: &impl ShaderDevice,
     label: &str,

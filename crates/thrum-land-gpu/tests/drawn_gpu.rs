@@ -14,7 +14,9 @@ use thrum_render::{
     abi::MaterialRecord,
     atmosphere::AtmosphereFrame,
     capabilities::{DeviceCapabilities, GlobalIlluminationRequest, HardwareRequest, RayProvider},
-    contribution::{SceneContributions, SecondaryViewRequest, ViewAir, ViewClipPlane},
+    contribution::{
+        SceneContribution as _, SceneContributions, SecondaryViewRequest, ViewAir, ViewClipPlane,
+    },
     extract::{ExtractReport, RenderExtractor, RenderRow, SourceTick},
     runtime::{FrameConfig, FrameError, FrameHost, FrameWorld, SceneFrame, SceneSource},
     synthetic::{FrameLighting, PhotometricEnvironment, SyntheticScene, SyntheticView},
@@ -88,7 +90,8 @@ impl FrameWorld for Still {
 }
 
 /// Whatever camera and Sun the test holds, and what stands on the ground.
-struct Camera(Arc<Mutex<(SyntheticView, FrameLighting)>>, Vec<RenderRow>);
+type Held = Arc<Mutex<(SyntheticView, FrameLighting)>>;
+struct Camera(Held, Vec<RenderRow>);
 impl SceneSource<SourceTick> for Camera {
     fn extract(&self, into: &mut RenderExtractor, page: &SourceTick) -> ExtractReport {
         into.extract(*page, [0.0; 3], |rows| {
@@ -109,10 +112,10 @@ impl SceneSource<SourceTick> for Camera {
     }
 }
 
-struct Stage {
+pub(crate) struct Stage {
     host: FrameHost<Still, Camera>,
-    camera: Arc<Mutex<(SyntheticView, FrameLighting)>>,
-    feed: Feed,
+    camera: Held,
+    pub(crate) feed: Feed,
     extent: [u32; 2],
     frames: u32,
 }
@@ -138,7 +141,7 @@ fn land(across: u16) -> Arc<Land> {
     Arc::new(land.expect("land"))
 }
 
-fn soil(pictures: Pictures, colour: [f32; 3]) -> SoilLook {
+pub(crate) fn soil(pictures: Pictures, colour: [f32; 3]) -> SoilLook {
     SoilLook {
         pictures,
         covers: 2.5,
@@ -147,11 +150,20 @@ fn soil(pictures: Pictures, colour: [f32; 3]) -> SoilLook {
         roughness: 0.9,
         metal: 0.0,
         cliff: false,
+        grass: None,
     }
 }
 
 impl Stage {
     fn new(test: &str, extent: [u32; 2], soils: [SoilLook; 2]) -> Option<Self> {
+        let shown = Shown {
+            land: land(1_024),
+            soils: soils.into(),
+        };
+        Self::of(test, extent, shown)
+    }
+
+    pub(crate) fn of(test: &str, extent: [u32; 2], shown: Shown) -> Option<Self> {
         let opened = thrum_test_support::open(
             test,
             Some(wgpu::Backend::Metal),
@@ -159,10 +171,6 @@ impl Stage {
             &thrum_test_support::Restriction::default(),
         )?;
         let device = (&opened.capabilities, &opened.queue);
-        let shown = Shown {
-            land: land(1_024),
-            soils: soils.into(),
-        };
         let bounce = GlobalIlluminationRequest::Off;
         Some(Self::on(device, extent, shown, bounce, LIGHT, Vec::new()))
     }
@@ -214,6 +222,24 @@ impl Stage {
         }
     }
 
+    /// Light it by this from the next picture on.
+    pub(crate) fn light(&mut self, light: FrameLighting) {
+        self.camera.lock().expect("camera").1 = light;
+    }
+
+    /// Have the picture give way: so many hundredths of the blades from the next picture on. A
+    /// capture takes no control that was set since the last frame, so the ground begins with it.
+    pub(crate) fn blades(&mut self, share: u32) {
+        let mut ground = Ground::new(self.feed.clone());
+        let steps = ground.quality_knobs()[0].governor_steps;
+        assert!(steps.expect("steps").contains(&share));
+        ground.set_quality_knob("grass", share).expect("a share");
+        ground.commit_quality_knobs();
+        self.host
+            .set_scene_contribution(Box::new(ground))
+            .expect("ground");
+    }
+
     fn look(&self, eye: [f32; 3], target: [f32; 3]) {
         #[expect(
             clippy::cast_precision_loss,
@@ -225,7 +251,7 @@ impl Stage {
                 .expect("camera");
     }
 
-    fn picture(&mut self, eye: [f32; 3], target: [f32; 3]) -> Vec<u8> {
+    pub(crate) fn picture(&mut self, eye: [f32; 3], target: [f32; 3]) -> Vec<u8> {
         self.look(eye, target);
         self.host.capture_pixels().expect("picture")
     }
@@ -270,7 +296,7 @@ fn black(picture: &[u8]) -> usize {
 }
 
 /// How many pixels of two pictures are farther apart than this, of 255.
-fn changed(before: &[u8], after: &[u8], by: u8) -> usize {
+pub(crate) fn changed(before: &[u8], after: &[u8], by: u8) -> usize {
     let pairs = before
         .as_chunks::<4>()
         .0
@@ -420,7 +446,7 @@ fn a_hut_whose_floor_is_the_hills_is_dark() {
 fn low_sun(test: &str) -> Option<[Stage; 2]> {
     let soils = [MadeSoil::Grass, MadeSoil::Rock].map(|made| soil(Pictures::Made(made), [1.0; 3]));
     let open = || {
-        let stage = Stage::new(test, [640, 360], soils.clone())?;
+        let mut stage = Stage::new(test, [640, 360], soils.clone())?;
         stage.feed.wait(true);
         let low = PhotometricEnvironment {
             toward_sun: [0.8, 0.2, 0.55],
@@ -429,7 +455,7 @@ fn low_sun(test: &str) -> Option<[Stage; 2]> {
             ambient_lux: [9_000.0; 3],
             background_radiance: [0.0, 30_000.0, 0.0],
         };
-        stage.camera.lock().expect("camera").1 = FrameLighting::Photometric(low);
+        stage.light(FrameLighting::Photometric(low));
         Some(stage)
     };
     Some([open()?, open()?])

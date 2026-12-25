@@ -339,6 +339,21 @@ pub(crate) fn gains(settings: VoiceSettings, listener: Listener) -> [f32; 2] {
     pan_gains.map(|scale| gain * scale)
 }
 
+/// What a voice gives the echo of its place, before the sample's own level. It falls as the square
+/// root of what is heard directly, so a far sound is mostly echo. A sound with no place has none.
+pub(crate) fn send(settings: VoiceSettings, listener: Listener) -> f32 {
+    settings.place.map_or(0.0, |place| {
+        let distance = offsets(place, listener).1.sqrt();
+        let near = (1.0 - distance / f64::from(place.radius)).max(0.0);
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "linear gain is within 0 to 1"
+        )]
+        let near = near as f32;
+        heard_volume(settings) * near
+    })
+}
+
 /// The corner of a placed sound's low-pass beside the listener, in hertz.
 const OPEN_CORNER: f64 = 20_000.0;
 /// The corner behind a wall, in hertz.

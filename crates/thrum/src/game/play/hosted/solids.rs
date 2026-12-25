@@ -80,6 +80,7 @@ pub(super) struct Solids {
     /// Places for the lights that frame functions draw, which take none from the scene's lamps.
     drawn_lamps: usize,
     look: Look,
+    lens: Option<crate::frame::lens::Glass>,
     reconstruction: Reconstruction,
     retained: RefCell<Retained>,
     /// The look last told to `status`.
@@ -338,6 +339,13 @@ impl Solids {
         self.retained.borrow().lands.is_some() == Lands::needed(game)
     }
 
+    /// Tell the grass of a picture what blows over it and who walks through it.
+    pub(super) fn show_grass(&self, game: &TestGame, source: SourceTick, alpha: f32) {
+        if let Some(lands) = &mut self.retained.borrow_mut().lands {
+            lands.show_grass(game, source, alpha);
+        }
+    }
+
     /// What draws the hills it stands on, for a game with some.
     pub(super) fn hills(&self) -> Option<thrum_land_gpu::Ground> {
         self.retained.borrow().lands.as_ref().map(Lands::ground)
@@ -346,7 +354,7 @@ impl Solids {
     /// Whether `game` asks for the look this scene was prepared with.
     #[cfg(all(feature = "dev", target_os = "macos"))]
     pub(super) fn draws(&self, game: &TestGame) -> bool {
-        self.asked == game.look
+        self.asked == game.look && self.lens.is_some() == glass(game).is_some()
     }
 
     /// Whether the picture gives way otherwise, or on another display, than at the last call.
@@ -418,6 +426,7 @@ impl Solids {
                 0
             },
             look: game.look.drawn(),
+            lens: glass(game),
             reconstruction,
             #[cfg(feature = "dev")]
             reported: RefCell::new(None),
@@ -487,6 +496,7 @@ impl Solids {
         let lamps = self.asked.lamps as usize + self.drawn_lamps;
         scene.local_lights = vec![SyntheticPointLight::DARK; lamps];
         scene.star_catalogue = Some(&STARS);
+        scene.lens = self.lens;
         self.look.request(&mut scene)?;
         scene.sun_shadows = true;
         // What the camera or a layer of the Sun's shadows cannot see is not drawn, so a picture costs
@@ -575,6 +585,11 @@ impl Solids {
                 if retained.materials[slot] != model.material {
                     retained.materials[slot] = model.material;
                     retained.changed.push(handle.slot);
+                }
+                if ends.from != ends.now
+                    && let Some(lands) = &mut retained.lands
+                {
+                    lands.moved(entity, &model);
                 }
                 if new_tick && jumped.has(entity) {
                     retained.cuts[slot] = retained.cuts[slot].wrapping_add(1);
@@ -832,8 +847,11 @@ impl Solids {
                 .with_value(|picture: Option<&crate::frame::menu::PictureOptions>| {
                     picture.map_or(0.0, crate::frame::menu::PictureOptions::stops)
                 });
-        let exposure = self.asked.exposure + brighter;
-        let mut seen = device_picture::meter_daylight(&seen, exposure, DARKEST_EV)?;
+        let lens = game.screen.value::<crate::Lens>().filter(|_| shown);
+        let lens = lens.unwrap_or_default();
+        let exposure = self.asked.exposure + brighter + lens.stops();
+        let mut seen = device_picture::meter_daylight(&seen, exposure, DARKEST_EV)?
+            .with_lens(lens.picture(view.bend, game.screen.seconds_f64))?;
         // By day the sky outshines every star, and a view with none does not draw their pass.
         if sky.toward_sun()[1] < 0.0 {
             seen = seen
@@ -853,6 +871,11 @@ impl Solids {
             lighting: FrameLighting::Atmosphere(self.look.light(air)?),
         })
     }
+}
+
+/// What draws the lens of a game that has one in some scene.
+fn glass(game: &TestGame) -> Option<crate::frame::lens::Glass> {
+    game.views.iter().find_map(|view| Some(view.lens?.1))
 }
 
 /// What the scene's ground is made of, where it is level to the horizon.

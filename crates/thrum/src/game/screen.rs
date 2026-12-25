@@ -22,6 +22,7 @@ pub(super) struct SceneView {
     pub(super) sky: crate::Sky,
     pub(super) ground: Option<crate::Ground>,
     pub(super) acoustics: crate::Acoustics,
+    pub(super) lens: Option<(crate::Lens, crate::frame::lens::Glass)>,
     pub(super) music: Option<crate::MusicAsset>,
     pub(super) background: crate::Color,
     pub(super) context: crate::InputContext,
@@ -74,6 +75,7 @@ impl SceneView {
             screen.set_value(camera);
             screen.set_value(self.sky);
             screen.set_value(self.acoustics.clone());
+            screen.set_value(self.lens.map_or_else(crate::Lens::clean, |(lens, _)| lens));
         }
         screen.speaker.get_mut().drop_travelling();
         let looks = screen.looks.get_mut();
@@ -483,6 +485,23 @@ impl TestGame {
         }
     }
 
+    /// Tell the maker once that a blow which stops the world stops a match for everybody.
+    #[cfg(feature = "multiplayer")]
+    fn tell_of_hit_stop(&mut self) {
+        let pause = self.authority.state.pause.as_ref();
+        if self.match_screen.is_none()
+            || !pause.is_some_and(|pause| pause.still > 0 || pause.stood)
+            || !self.screen.told.insert("hit stop")
+        {
+            return;
+        }
+        let message = "stop.hold(..) holds the world for everybody in this match, and the others see it a round trip late, as a jerk. In a match, use a kick and a flash on the screens of the two who fight.";
+        if self.hosted {
+            crate::notice::say(message);
+        }
+        self.screen.diagnostics.push(message.to_owned());
+    }
+
     #[expect(
         clippy::print_stderr,
         reason = "publish the game-maker diagnostic in the hosted game"
@@ -573,6 +592,8 @@ impl TestGame {
         });
         let queues = self.queues_before_frame();
         self.record_pending_command_waits();
+        #[cfg(feature = "multiplayer")]
+        self.tell_of_hit_stop();
         self.prepare_save_picture();
         self.screen.input.turn_sticks(dt);
         #[cfg(feature = "dev")]
@@ -625,9 +646,10 @@ impl TestGame {
             scene_entered: TickNumber(state.scene_entered),
             phase_time: state.phase_clock.time(rate),
         };
-        let adjacent = !state.paused() && page.previous_id().is_some();
+        let adjacent = !state.rules_wait() && page.previous_id().is_some();
         let alpha =
             sample_alpha.unwrap_or_else(|| (screen.since_tick / tick.dt().float()).clamp(0.0, 1.0));
+        let alpha = state.way_through(alpha);
         let frame = Frame::sample(tick, alpha, adjacent, screen.seconds, dt);
         screen.shader_clocks = [frame.seconds(), frame.in_scene()];
         let empty = EventRing::default();

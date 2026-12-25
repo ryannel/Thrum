@@ -10,35 +10,28 @@ use std::{
 };
 
 use thrum_audio::{
-    BlockFeed, Config, CrowdConfig, DEFAULT_FORWARD, EmitterId, Handle, Listener, MusicId, Place,
-    Play, SoundId, SpatialConfig, SpatialMode, VoiceSettings,
+    BlockFeed, Config, CrowdConfig, DEFAULT_FORWARD, Echo, EmitterId, Handle, Listener, MusicId,
+    Place, Play, SoundId, SpatialConfig, SpatialMode, VoiceSettings,
     output::{AppleOutput, OutputMode},
 };
 
-// Analytic wall at z=2. The CPU fixture tests the same routes with solid
-// boxes and independently obstructs each side passage on its approach.
-enum Door {
-    Open,
-    Short,
-    Long,
-    Shut,
-    Unloaded,
-}
-
-impl thrum_audio::RoomScene for Door {
-    fn openings(&self) -> Option<&[[f32; 3]]> {
-        match self {
-            Self::Unloaded => None,
-            Self::Short => Some(&[[-5., 0., 2.], [3., 0., 2.]]),
-            Self::Long => Some(&[[-5., 0., 2.]]),
-            _ => Some(&[]),
-        }
-    }
-
-    fn clear(&self, from: [f32; 3], to: [f32; 3]) -> Option<bool> {
-        // Side legs end or begin at an open point in the partition.
-        Some(matches!(self, Self::Open) || (from[2] - 2.) * (to[2] - 2.) >= 0.)
-    }
+/// What a place of this name gives back, or nothing outside.
+fn place(name: &str) -> Option<Echo> {
+    let [size, answers, wash, tail, treble, ragged] = match name {
+        "chamber" => [3.0, 0.35, 0.5, 0.5, 6_000.0, 0.3],
+        "hall" => [14.0, 0.3, 0.5, 2.2, 5_000.0, 0.4],
+        "cave" => [9.0, 0.45, 0.7, 3.5, 3_500.0, 0.6],
+        "valley" => [120.0, 0.5, 0.1, 2.5, 2_500.0, 0.4],
+        _ => return None,
+    };
+    Some(Echo {
+        size,
+        answers,
+        wash,
+        tail,
+        treble,
+        ragged,
+    })
 }
 
 struct Room {
@@ -161,7 +154,6 @@ impl Room {
                     self.emitter = Some(id);
                     id
                 };
-                self.handle.update_room(id, &Door::Unloaded);
                 self.handle.update();
                 writeln!(
                     io::stdout().lock(),
@@ -229,9 +221,8 @@ impl Room {
                     position: [-4.0, 0.0, z],
                     radius: 12.0,
                 });
-                let id = if let Some(id) = self.emitter {
+                if let Some(id) = self.emitter {
                     self.handle.teleport_emitter(id, place);
-                    id
                 } else {
                     let id = self.handle.start_emitter(
                         self.motor,
@@ -241,9 +232,7 @@ impl Room {
                         },
                     )?;
                     self.emitter = Some(id);
-                    id
-                };
-                self.handle.update_room(id, &Door::Unloaded);
+                }
                 self.pass = Some((z, -4.0));
                 writeln!(
                     io::stdout().lock(),
@@ -275,7 +264,6 @@ impl Room {
                 });
                 if let Some(id) = self.emitter {
                     self.handle.move_emitter(id, place);
-                    self.handle.update_room(id, &Door::Unloaded);
                 } else {
                     self.emitter = Some(self.handle.start_emitter(
                         self.motor,
@@ -286,43 +274,19 @@ impl Room {
                     )?);
                 }
             }
-            "outside" | "open" | "shut" | "side" | "long" | "unload" => {
-                self.pass = None;
-                let door = match action {
-                    "shut" => Door::Shut,
-                    "side" => Door::Short,
-                    "long" => Door::Long,
-                    "unload" => Door::Unloaded,
-                    _ => Door::Open,
-                };
-                self.handle.set_listener(Listener {
-                    position: if action == "outside" {
-                        [0., 0., 3.]
-                    } else {
-                        [0.; 3]
+            "outside" | "chamber" | "hall" | "cave" | "valley" => {
+                self.handle.set_echo(place(action));
+                self.event += 1;
+                self.handle.play(Play {
+                    settings: VoiceSettings {
+                        place: Some(Place {
+                            position: [0.0, 0.0, -1.0],
+                            radius: 40.0,
+                        }),
+                        ..VoiceSettings::default()
                     },
-                    ..Default::default()
+                    ..Play::new(self.knock, self.event)
                 });
-                let place = Some(Place {
-                    position: [0., 0., 4.],
-                    radius: 12.,
-                });
-                let id = if let Some(id) = self.emitter {
-                    self.handle.move_emitter(id, place);
-                    id
-                } else {
-                    let id = self.handle.start_emitter(
-                        self.motor,
-                        VoiceSettings {
-                            place,
-                            ..Default::default()
-                        },
-                    )?;
-                    self.emitter = Some(id);
-                    id
-                };
-                let path = self.handle.update_room(id, &door);
-                writeln!(io::stdout().lock(), "room {path:?}")?;
             }
             "park" => {
                 self.pass = None;
@@ -420,7 +384,7 @@ fn write_tap(output: &AppleOutput, path: &Path) -> Result<(), Box<dyn Error>> {
 pub(super) fn run() -> Result<(), Box<dyn Error>> {
     let args = Args::parse()?;
     let (mut handle, mix) = Handle::new(Config {
-        rooms: Some(thrum_audio::RoomConfig::default()),
+        echo: true,
         spatial: Some(SpatialConfig::default()),
         crowd: Some(CrowdConfig::default()),
         one_shots: 6,
@@ -462,7 +426,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     if !args.script {
         writeln!(
             io::stdout().lock(),
-            "Enter knock, chime, crowd, distant, stream, left, center, right, stereo, headphones, front, rear, turn, outside, open, shut, side, long, unload, park, disco, swamp, layers, L, silence, or quit."
+            "Enter knock, chime, crowd, distant, stream, left, center, right, stereo, headphones, front, rear, turn, outside, chamber, hall, cave, valley, park, disco, swamp, layers, L, silence, or quit."
         )?;
         thread::spawn(move || {
             for line in io::stdin().lock().lines() {

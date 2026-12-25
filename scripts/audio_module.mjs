@@ -22,7 +22,7 @@ for (const bytes of products) {
     pointer += bytes.length;
 }
 const run = mode.replace(/-bits$/, '');
-if (run === 'reference' || run === 'turning') {
+if (['reference', 'turning', 'echoing'].includes(run)) {
     const frames = Number(pullSize);
     if (!Number.isInteger(frames) || frames < 1 || frames > 4096) {
         throw new Error('expected a pull size in 1 to 4096');
@@ -48,5 +48,5 @@ if (run === 'reference' || run === 'turning') {
         console.log(hash.toString(16).padStart(16, '0'));
     }
 } else {
-    throw new Error('expected reference or turning, either with -bits');
+    throw new Error('expected reference, turning or echoing, any with -bits');
 }

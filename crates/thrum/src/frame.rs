@@ -8,6 +8,7 @@ pub(crate) mod figure;
 pub(crate) mod held;
 pub(crate) mod input;
 pub(crate) mod kick;
+pub(crate) mod lens;
 pub(crate) mod light;
 pub(crate) mod light3d;
 pub(crate) mod look;
@@ -1208,6 +1209,9 @@ pub(crate) struct ScreenState {
     pub(crate) tool_hold: Option<bool>,
     pub(crate) player: Option<crate::Player>,
     pub(crate) warned_commands: HashMap<usize, crate::input::command::Message>,
+    /// What the maker is told once.
+    #[cfg(feature = "multiplayer")]
+    pub(crate) told: std::collections::HashSet<&'static str>,
     pub(crate) diagnostics: Vec<String>,
     pub(crate) replies: RefCell<Vec<crate::input::offer::Reply>>,
     pub(crate) outbox: RefCell<VecDeque<crate::input::command::Message>>,
@@ -1310,6 +1314,10 @@ impl ScreenState {
         if let Some(mut camera) = self.value::<crate::Camera3d>() {
             camera.still();
             self.set_value(camera);
+        }
+        if let Some(mut lens) = self.value::<crate::Lens>() {
+            lens.still();
+            self.set_value(lens);
         }
     }
 

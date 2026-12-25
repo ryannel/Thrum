@@ -88,6 +88,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.scene.view = self
             .view_with_history_reset(&frame_scene.view)
             .without_jitter();
+        let cut = self.scene.view.camera_cut();
         if self.prepared.reconstruction() != crate::synthetic::Reconstruction::Off {
             // This detached endpoint oracle owns no submitted temporal sample.
             // The real T2 tap instead captures the ordinary reconstructed frame.
@@ -148,6 +149,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 capture: true,
             });
         self.update_interface(Some(self.render_extent), None)?;
+        self.prepared.hold_probes(&self.queue, cut);
         // A capture shows the scene as it is now, whichever frames came before it. What it draws is
         // never committed, so the next recording draws every map whole too. It has to: the
         // contribution may take the casters of a capture for the last ones drawn.

@@ -13,6 +13,7 @@ use crate::{
     BlockFeed, Config, CrowdConfig, EmitterId, Error, Handle, HeadphoneFallback, HeadphoneSupport,
     HeadphoneUnavailable, Listener, Mix, MusicId, Place, Play, PlayNumber, SoundId, SpatialConfig,
     SpatialMode, VoiceSettings, Volumes,
+    handle::CONTROLS,
     mix::{Command, StateChange, music::Selection, snapshot::Snapshot},
     samples::{Clip, Samples},
     tracks::{Data, Progressive, Track, Tracks},
@@ -109,6 +110,7 @@ impl Receiver {
                     self.snapshot.volumes = volumes;
                     self.snapshot.buses = buses;
                 }
+                StateChange::Echo(echo) => self.snapshot.echo = echo,
                 StateChange::Music(music) => self.snapshot.music = Some(music),
                 StateChange::Emitter(index, voice, _) => self.snapshot.emitters[index] = voice,
             }
@@ -162,10 +164,7 @@ extern "C" fn audio_web_init(
     knee: f32,
     emitter_margin: f32,
     music_layers: usize,
-    rooms: bool,
-    delay_frames: u32,
-    speed: f32,
-    send: f32,
+    echo: bool,
     spatial: bool,
     headphones_requested: bool,
     headphones_support: u32,
@@ -175,12 +174,7 @@ extern "C" fn audio_web_init(
     speech_priority: i32,
 ) -> bool {
     let config = Config {
-        rooms: rooms.then_some(crate::RoomConfig {
-            speed,
-            delay_frames,
-            send,
-            ..crate::RoomConfig::default()
-        }),
+        echo,
         spatial: spatial.then_some(SpatialConfig {
             mode: if headphones_requested {
                 SpatialMode::Headphones
@@ -236,7 +230,7 @@ extern "C" fn audio_web_init(
             }),
             rows: vec![
                 [0; WORDS];
-                (commands + config.emitters + 3)
+                (commands + config.emitters + CONTROLS)
                     .max(config.emitters + MUSIC_CHECKPOINT_ROWS)
                     .max(outcomes)
                     + 1
@@ -512,16 +506,20 @@ extern "C" fn audio_web_set_emitter(slot: usize, id: u64) {
     });
 }
 
+/// Say the echo in the settings: size, answers, wash, tail, treble and ragged.
 #[unsafe(no_mangle)]
-extern "C" fn audio_web_room(slot: usize, id: u64, kind: u32, length: f64) {
-    use crate::RoomPath;
-    let path = match kind {
-        1 => RoomPath::Direct(length),
-        2 if length.is_finite() && length >= 0. => RoomPath::Opening(length),
-        3 => RoomPath::Occluded(length),
-        _ => RoomPath::Unknown,
-    };
-    with_web(|web| web.connection.handle.apply_room(EmitterId(slot, id), path));
+extern "C" fn audio_web_echo(some: bool) {
+    with_web(|web| {
+        let [size, answers, wash, tail, treble, ragged, ..] = web.settings;
+        web.connection.handle.set_echo(some.then_some(crate::Echo {
+            size,
+            answers,
+            wash,
+            tail,
+            treble,
+            ragged,
+        }));
+    });
 }
 
 #[unsafe(no_mangle)]
@@ -721,7 +719,8 @@ extern "C" fn audio_web_page_snapshot() -> usize {
             revision,
             &StateChange::Volumes(requested.volumes, requested.buses),
         );
-        let mut count = 2;
+        rows[2] = wire::state(revision, &StateChange::Echo(requested.echo));
+        let mut count = 3;
         if let Some(change) = &requested.music {
             rows[count] = wire::state(revision, &StateChange::Music(change.clone()));
             count += 1;
@@ -1006,7 +1005,7 @@ extern "C" fn audio_web_worklet_frame(commands: usize, snapshot: usize, epoch: u
         let connection = &mut web.connection;
         assert!(commands <= connection.commands - connection.mix.web_pending());
         if snapshot > 0 {
-            assert!(snapshot <= connection.emitters + 3);
+            assert!(snapshot <= connection.emitters + CONTROLS);
             receiver.restore(
                 &mut connection.mix,
                 epoch,

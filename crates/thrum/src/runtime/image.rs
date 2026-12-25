@@ -172,19 +172,32 @@ impl super::State {
     fn write_pending(&self, sink: &mut Digest<'_>) {
         use crate::{Data, data::DataWriter};
         // 0: no pause record; 1: a record with no modal hold, as before holds;
-        // 2: a record whose modal holds follow it.
-        let tag: u8 = match &self.pause {
-            None => 0,
-            Some(pause) if pause.holds.is_empty() => 1,
-            Some(_) => 2,
+        // 2: a record whose modal holds follow it. 3 and 4 are 1 and 2 with the ticks still to
+        // stand for a blow after them.
+        let still = self
+            .pause
+            .as_ref()
+            .is_some_and(|pause| pause.still > 0 || pause.stood);
+        let holds = self
+            .pause
+            .as_ref()
+            .is_some_and(|pause| !pause.holds.is_empty());
+        let tag: u8 = match (&self.pause, holds) {
+            (None, _) => 0,
+            (Some(_), false) => 1,
+            (Some(_), true) => 2,
         };
-        tag.encode(sink);
+        (tag + if still { 2 } else { 0 }).encode(sink);
         if let Some(pause) = &self.pause {
             pause.game_tick.encode(sink);
             pause.by.write(&mut DataWriter::new(sink));
             write_list(sink, &pause.waiting_joins);
-            if tag == 2 {
+            if holds {
                 write_list(sink, &pause.holds);
+            }
+            if still {
+                pause.still.encode(sink);
+                pause.stood.encode(sink);
             }
         }
         self.held.is_some().encode(sink);
@@ -368,10 +381,12 @@ fn read_pause(
     reader: &mut StateReader<'_>,
     tick: u64,
 ) -> Result<Option<super::PauseState>, StateDecodeError> {
-    let holds = match u8::decode(reader)? {
+    let (holds, still) = match u8::decode(reader)? {
         0 => return Ok(None),
-        1 => false,
-        2 => true,
+        1 => (false, false),
+        2 => (true, false),
+        3 => (false, true),
+        4 => (true, true),
         _ => return Err(StateDecodeError::Invalid),
     };
     let game_tick = u64::decode(reader)?;
@@ -383,6 +398,8 @@ fn read_pause(
         by: read_data(reader)?,
         waiting_joins: read_list(reader, crate::player::SEAT_COUNT)?,
         holds: Vec::new(),
+        still: 0,
+        stood: false,
     };
     if holds {
         pause.holds = read_list(reader, crate::player::SEAT_COUNT)?;
@@ -395,6 +412,13 @@ fn read_pause(
             seen |= bit;
         }
         if pause.holds.is_empty() {
+            return Err(StateDecodeError::Invalid);
+        }
+    }
+    if still {
+        pause.still = u16::decode(reader)?;
+        pause.stood = bool::decode(reader)?;
+        if pause.still == 0 && !pause.stood {
             return Err(StateDecodeError::Invalid);
         }
     }

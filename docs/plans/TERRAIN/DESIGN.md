@@ -36,7 +36,8 @@ somebody needs it. A scene can stand on it (`scene.ground`), and it can be loade
 
 ### Layered ground
 
-`examples/dale` is a valley a kilometre long of four soils, one of them painted, to judge all of this in.
+`examples/dale` is a valley a kilometre long of four soils, one of them painted, to judge all of this in. `examples/meadow`
+is rolling ground for judging grass: its scene takes the wind, the clouds, the Sun and how fast one goes through it.
 
 - **`Land`** (`crates/thrum-land/src/land.rs`) is heights by tiles and the soils that lie on them. The same heights and the
   same rules answer the game's questions (`Level3d::soil_at`), what characters stand on and the picture. Where a rule pours
@@ -62,6 +63,54 @@ somebody needs it. A scene can stand on it (`scene.ground`), and it can be loade
 - **One uniform buffer in the fragment.** A page in Chrome gives a stage twelve, and a scene with water and clouds has
   eleven before its ground. A thirteenth leaves the page black, and a Mac says nothing.
 
+### Grass
+
+What is said of a soil's grass is in `crates/thrum/src/level3d/grass.rs`, and `thrum-land-gpu` draws it. Nothing is placed or
+kept: the device picks the blades afresh for each picture, in the frame's compute step.
+
+- **Blocks** (`grass.rs`) are 8 by 8 tiles of about a metre on the nearest pages, within 105 m and in view. The processor
+  lists some hundreds of them.
+- **Tiles** (`grass_tiles` in `grow.wgsl`) that no grass grows on or nobody sees go no further. Each other tile asks for
+  bunches of 64 places, by its distance.
+- **Blades** (`grass_blades`) stand on the ground as it is drawn, slid towards the coarser page and all. One takes its soil by
+  how much there is of each, its colour and height from its tuft and from the same blotches that tint the ground, and its lean
+  from the wind and from who walks by. 40 bytes each go to one of four lists by how tall it is on the screen, and flowers to a
+  fifth.
+- **Drawing** (`blades.wgsl`) is five indirect draws of strips, of five stretches down to one, before the ground that they
+  hide.
+- **Light** on a blade is its own near by and that of a whole meadow far off, and each is worked out by itself: a normal half
+  way between the two may face no light and turn the blade black. The fewer blades a slower machine draws, the more of theirs
+  is the meadow's, as it is on the ground between them.
+- **Width** is a pixel at the least. A picture drawn smaller than it is shown has fewer pixels to put together again, so there
+  a blade is as much broader, or it would break into beads.
+
+The wind is the one that rules read: `Air::gust` and `grass_gust` are the same three waves, and tests hold both to
+`Weather::wind_at`. Waves a few metres long and each blade's own swing ride on it, which rules do not know of. Whoever moves
+leaves a trail for 1.8 seconds (`Trodden` in `crates/thrum/src/game/play/hosted/lands/meadow.rs`), and blades lean out of the
+last 32 stretches of all the trails near by.
+
+Grass costs one to two milliseconds of an M3 Max's graphics time at 1920 by 1080. These are medians of whole pictures of
+`examples/dale` before there was grass and after, taken by turns while the machine was busy (24 December 2026). The two
+targets draw different pictures, so compare along a row.
+
+| View | Mac before | Mac after | Chrome before | Chrome after |
+|---|---|---|---|---|
+| Walking at noon | 16.6 | 18.3 | 11.4 | 12.1 |
+| Running, seen from behind, low Sun ahead | 18.3 | 20.6 | 13.4 | 13.2 at 85 hundredths of the size |
+| 20 m up at noon | 14.0 | 15.9 | 9.0 | 10.5 |
+| 60 m up at noon | 14.0 | 15.4 | 9.2 | 10.1 |
+
+- **At eye height** the device picks blades in 0.3 ms and draws them in about 0.8. The rest is the ground's own look.
+- **From above** there are few blades. What costs is that slopes and rock are read from the side and tint and lumps are worked
+  out for every pixel.
+- **The governor** takes 0.4 ms back with 60 hundredths of the blades and 0.9 ms with 35. In Chrome the running view passed what
+  60 pictures a second leave, and the governor's first step is the picture's size.
+- **The next millisecond** is in how a pixel of ground reads the light that surrounds it (the probe volume), 2.9 ms while walking.
+  Every surface of a scene pays that and not grass alone.
+- **Blades are not drawn by mesh stages, and that has not been tried.** The blades are half of what grass costs at eye height, a
+  launch has to ask for those stages, and the one time they were timed here they were slower
+  ([mesh shading](../MESH-SHADING/DESIGN.md)).
+
 ### Pages of cooked ground
 
 Code here is in `crates/thrum-asset-gpu/src/`.
@@ -85,6 +134,7 @@ discarded frame leaves the old one.
 | Heights that things stand on | the game's level, or the host's `FixedLevel` |
 | What a soil is and where it lies | the `Terrain` in the game's level |
 | Pages and painted pictures of layered ground | `thrum_land_gpu::Ground`, for as long as the scene is drawn |
+| How many blades of grass a picture draws | the `grass` quality control of `thrum_land_gpu::Ground`, which the governor steps through 100, 60 and 35 hundredths as part of `GivesWay::Outdoors` |
 | Levels, errors, neighbours and stitches | cooked content and `CookedConfig` |
 | The level drawn this frame | the renderer, published as `GroundSelection` |
 | Material of the ground | the placement, or the host's material hook |
@@ -110,6 +160,24 @@ page, so the same number is found on both sides of every edge and no hole opens 
 lumps lies over near and far ground alike at the same places, so nothing in it changes as ground comes near. A soil's own
 picture is cut in lozenges, each from another part of it, because sixty metres up a repeat shows as a grid. A soil given
 `.steep` is laid from the side on a cliff, where one laid from above is drawn out.
+
+**Grass thins by rank, and nothing fades.** Every tile has one endless list of places, spread evenly however many are taken from
+its start (a sequence of low discrepancy). A tile takes as many as its distance asks for, so the same blades stay and the last
+ones come and go, and each grows from nothing. Rings with a density each were rejected, because a ring's edge travels over the
+ground with the camera.
+
+**Far grass is a colour and a normal, from one function.** `grass_canopy` says what standing grass throws back: more along the
+ground than straight up, yellow light through the blades with the Sun ahead, no glare. The ground takes it over where blades
+thin out, far blades take it too, and painted pages keep how much grass they have beside their colour, so the light on them is
+found when they are drawn. A test compares the colour of a meadow from 1.7 m and from 70 m up, under five Suns.
+
+**Cliffs are read from the side.** A page is painted from above, so on a steep slope its texels are long. There it is read as
+coarsely across as they are long, its normals are those of a wider piece of the slope, and one more size of blocks is laid from
+the side when it is drawn.
+
+**What is seen along shows less.** A blotch that is round on a rock face is a streak to who looks along it, and no filter helps,
+because that is what a flat pattern does. On real rock what stands out hides what is dark. So the less squarely ground is seen,
+the nearer its lights, darks and lumps come to their mean, and rock that a page has painted takes that mean from the page.
 
 **Cracks are closed by shared edges, not skirts.** Neighbours must have the same points along a shared edge. A stitch
 does that, or every level keeps the full fine edge and needs no stitch. Skirts hide the crack and break picking and
@@ -164,6 +232,11 @@ to a level of its own (`examples/v1-game/src/navigation.rs`).
   river and tile layout. Layered ground does not draw it.
 - **There is no digging or overhang, and no more than 2,048 cells a side.** A `Terrain` has one height at a point, and
   every machine makes all of it. [Large worlds](../next/worlds.md) holds what comes next.
+- **Grass stands on the finest pages alone**, which reach 110 cells. On cells of a quarter of a metre that is 27 m.
+- **Grass throws no shadow** on anything but itself, and that one is worked out from how deep in it a point lies.
+- **Grass stands under water too**, where a river or a lake covers a soil that grows it. Ground with a `.shore` has none
+  there.
+- **No blades stand in a view that the scene draws again**, such as a lake's mirror on a Mac. The ground there wears the
+  colour and light of a whole meadow, as far ground does.
 - **Light that comes back from layered ground has the first soil's colour.** So does a reflection of ground outside the
-  picture, but for a view that the scene draws again, such as a lake's mirror on a Mac: the ground is in those with all its
-  soils.
+  picture, but for a view that the scene draws again: the ground is in those with all its soils.
