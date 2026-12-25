@@ -74,8 +74,10 @@ impl Scope {
             packages,
             examples: BTreeSet::new(),
             suites: suites::select_read(root, graph, &outside),
+            // A chapter that the change takes away has no examples to compile.
             chapters: outside
                 .iter()
+                .filter(|path| root.join(path).is_file())
                 .filter_map(|path| path.strip_prefix("docs/sdk/")?.strip_suffix(".md"))
                 .map(|chapter| format!("{chapter}.md"))
                 .collect(),

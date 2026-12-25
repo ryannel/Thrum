@@ -21,11 +21,13 @@ chapters go on from there: [compare two versions of a game](compare.md) and
 Two tools answer with no game running, and so do the commands of the same
 name. Nothing here needs the engine's source.
 
-- **Can a game do this?** Call `describe` with `{"section":"capabilities","name":"split screen"}`, in
-  any words. It answers `yes`, with what to use and a line of code, `no`, with what there is instead,
-  or `nearest`, with the rows that share the most words. `not_answered` holds the words of yours that
-  the answer does not speak for: ask for those in another word. `describe` with `{}` returns an index of
-  what there is to ask about. The document has a `schema_version`.
+- **Can a game do this?** Call `describe` with `{"name":"split screen"}`, in any words. It answers `yes`,
+  with what to use and a line of code, or `no`, with what there is instead. A question can have both: read
+  each row. `partly` is a yes to some of your words, and `not_answered` holds the others: ask for those in
+  another word. `nearest` rows only share words with yours and answer nothing. A `note` says when each row
+  speaks for a part of the question and none for the parts together. `describe` with
+  `{"section":"capabilities"}` lists every task and everything not built by name, and with `{}` returns an
+  index of all there is to ask about. The document has a `schema_version`.
 - **What is this called, and what does it do?** `docs` looks up one thing by name: a chapter, an SDK
   item, an error code, a command or a tool. Call `docs` with `{"name":"Query"}`, `{"name":"T0305"}` or
   `{"name":"rules#draw-random-numbers"}`. An answer stays under 4 KB. A long chapter answers with its
@@ -63,7 +65,6 @@ Each tool describes its own arguments, and `docs` with `{"name":"tool:picture"}`
 | Pause, step, or go back to a marked tick | `time` |
 | Read the world | `status`, `entities`, `entity`, `resource` |
 | Change the running world, not the source | `edit`, `settings` |
-| Look a model file over | `inspect`, with `picture` for a sheet of it |
 | Read the game's errors | `log` |
 | Play it a thousand times | [`playtest`](testing.md#play-it-a-thousand-times) |
 | Learn why | [`trace_input`](why.md#trace-a-key-press-or-touch) for a tick, [`pixel`](why.md#ask-what-a-pixel-is) for what a place in the picture is, or what the person points at |
@@ -88,6 +89,7 @@ A client reads the list of tools into every conversation, so that list leaves so
 
 | Tool | What it is for |
 |---|---|
+| `inspect` | Look a model file over, with `picture` for [a sheet of it](view.md) |
 | `takes` | [Keep, compare, mark and restore turns](compare.md#record-a-turn-as-motion) |
 | `minds` | [What characters have in mind](minds.md#see-what-they-think-and-test-it), in words |
 | `frame_costs` | [A picture's cost again](why.md#read-what-a-frame-cost), or costs for every later picture |

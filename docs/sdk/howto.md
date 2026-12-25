@@ -135,121 +135,168 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 
 ## Words from other engines
 
-Searching for one, as in `thrum docs --search raycast`, shows its section first.
+The names that other engines and plain speech have for things. Searching for one, as in `thrum docs --search raycast`,
+shows its section first.
 
 | Elsewhere | In Thrum | Chapter |
 |---|---|---|
-| restitution, bounciness, elasticity | `.bounce(b)` on a body or a layer | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
-| physics material, physic material, surface friction | `LAYER.friction(f).bounce(b)` | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
+| restitution, bounciness, elasticity, bounce, bouncy ball | `.bounce(b)` on a body or a layer | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
+| physics material, physic material, surface friction, friction, slippery floor, ice | `LAYER.friction(f).bounce(b)` | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
 | moving platform, elevator, lift, animatable body | `Body3d::kinematic()` | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
 | skybox, height fog, void | `Sky::open`, `Sky::over_clouds` | [Light a 3D scene](light3d.md#what-is-below) |
-| rigidbody, rigid body, physics body, static body | `Body3d`, `Body2d` | [Rigid bodies](bodies.md#give-a-prefab-a-body) |
-| torque, add force, apply force, angular velocity | `Body3d::push_at`, `push`, `set_spin` | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
-| collision, collision event, on collision enter, manifold | `Contact3d`, `Contact2d` | [Rigid bodies](bodies.md#read-a-contact) |
-| collider, box collider, sphere collider, capsule collider, compound collider | `Collider3d`, `Collider2d` | [Rigid bodies](bodies.md#give-a-prefab-a-body) |
+| rigidbody, rigid body, physics body, static body, physics, physics engine, physics simulation, 2D physics, 3D physics, dynamic body, falling object, PhysX, Box2D, Rapier, Jolt, mass, weight, density, sleeping body, body | `Body3d`, `Body2d` | [Rigid bodies](bodies.md#give-a-prefab-a-body) |
+| torque, add force, apply force, angular velocity, force, impulse, push, knockback, throw an object, explosion force | `Body3d::push_at`, `push`, `set_spin` | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
+| collision, collision event, on collision enter, manifold, collide, hit detection, contact point | `Contact3d`, `Contact2d` | [Rigid bodies](bodies.md#read-a-contact) |
+| collider, box collider, sphere collider, capsule collider, compound collider, hitbox, hurtbox, collision shape, polygon collider, CollisionShape3D | `Collider3d`, `Collider2d` | [Rigid bodies](bodies.md#give-a-prefab-a-body) |
 | gravity, zero gravity, gravity in another direction | `Physics3d::set_gravity`, and `.gravity_scale(share)` for one body | [Rigid bodies](bodies.md) |
-| trigger, sensor, trigger zone, overlap event, area3d | `.sensor()` | [Rigid bodies](bodies.md#bodies-in-3d) |
-| raycast, ray cast, linecast, spherecast, shapecast, hitscan | `space.ray`, `space.sweep_sphere` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
-| character controller, character body, move and slide, kinematic character | `Move3d`, `Space3d::move_shape` | [Levels and character moves in 3D](levels3d.md#move-a-character) |
-| hinge, joint, constraint, ball joint, slider joint, slider, fixed joint, distance joint | `Hinge3d`, `Ball3d`, `Slide3d`, `Weld3d`, `Tether3d` | [Doors, chains and cranes](joints.md) |
-| car, vehicle, drivable car, VehicleBody3D, wheel collider, suspension, throttle, drift | `Car`, `Pull` | [Drive a car](cars.md) |
-| game object, gameobject, node, actor, instantiate | An entity from a `Prefab`, spawned with `Spawn` | [Make things from prefabs](prefabs.md#declare-a-prefab-and-spawn-it) |
-| parent, child, scene graph | `Attach`, `Family` | [Make things from prefabs](prefabs.md#attach-and-detach-things) |
-| system, script, MonoBehaviour, behaviour script, fixed update | A rule: `scene.rules(..)` | [Write your first rule](rules.md) |
-| global, singleton, autoload | A `Resource` | [Write your first rule](rules.md#keep-state-in-components-and-resources) |
-| signal, message bus | An `Event` | [Write your first rule](rules.md#tell-later-rules-what-happened) |
-| state machine, game state | `#[derive(Phase)]` | [Write your first rule](rules.md#split-a-scene-into-phases) |
-| delta time, deltatime, frame time | `tick.dt()` | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
-| quaternion, euler, rotation | `Angle`, `Rot3` | [Numbers, time and space](numbers.md#turn-with-angle) |
+| trigger, sensor, trigger zone, overlap event, area3d, touch zone, pickup, collectible, coin, power up | `.sensor()` | [Rigid bodies](bodies.md#bodies-in-3d) |
+| raycast, ray cast, linecast, spherecast, shapecast, hitscan, line trace, ray query, shape cast | `space.ray`, `space.sweep_sphere` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
+| character controller, character body, move and slide, kinematic character, wall slide, stairs, slopes | `Move3d`, `Space3d::move_shape` | [Levels and character moves in 3D](levels3d.md#move-a-character) |
+| jump, jumping, player movement, movement, move the player, walk, walking, sprint | `Move2d` in 2D and `Move3d` in 3D, from a rule that reads the stick | [Levels and character moves in 3D](levels3d.md#move-a-character) |
+| overlap sphere, overlap circle, nearest enemy, find the nearest, proximity, distance check, interact, interact with an object, press E to use | `space.nearest`, `space.within` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
+| continuous collision detection, CCD, tunnelling, tunneling, fast moving object | `Body3d`: a fast one is swept along its way by itself. In 2D nothing stops two small ones | [Rigid bodies](bodies.md#fast-bodies-in-3d) |
+| hinge, joint, constraint, ball joint, slider joint, fixed joint, distance joint, spring joint, motor, door, swinging door, open a door, chain, crane, drawbridge | `Hinge3d`, `Ball3d`, `Slide3d`, `Weld3d`, `Tether3d` | [Doors, chains and cranes](joints.md) |
+| car, vehicle, drivable car, VehicleBody3D, wheel collider, suspension, throttle, drift, drive, driving, driving game, racing game, racing, race car, kart, truck, traffic, handbrake | `Car`, `Pull` | [Drive a car](cars.md) |
+| tag, tags, find by tag, group of entities, filter entities | `Query` with `With<T>` | [Write your first rule](rules.md#read-entities-with-queries) |
+| game object, gameobject, node, actor, instantiate, spawn, spawning, spawner, spawn point, enemy wave, wave spawner, wave of enemies, create an object, clone | An entity from a `Prefab`, spawned with `Spawn` | [Make things from prefabs](prefabs.md#declare-a-prefab-and-spawn-it) |
+| despawn, destroy, delete an object, remove an entity, queue_free | `Entities::despawn` | [Make things from prefabs](prefabs.md#despawn-things) |
+| many enemies, thousands of enemies, swarm, how many entities, entity limit | `Game::max_entities` | [Characters with a mind of their own](minds.md#what-it-costs) |
+| multithreading, job system, parallel query, threads, Burst, multi core, parallel rules, parallel systems | `Query::par_each` inside a rule. The rules of a scene run one after another | [Write your first rule](rules.md#read-entities-with-queries) |
+| parent, child, scene graph, hierarchy, attach an object, carry an object | `Attach`, `Family` | [Make things from prefabs](prefabs.md#attach-and-detach-things) |
+| system, script, MonoBehaviour, behaviour script, fixed update, update loop, game loop, fixed timestep, gameplay code, system order, run condition, run a rule only sometimes | A rule: `scene.rules(..)` | [Write your first rule](rules.md) |
+| global, singleton, autoload, score, lives, global variable, game manager, GameInstance | A `Resource` | [Write your first rule](rules.md#keep-state-in-components-and-resources) |
+| signal, message bus, event, delegate, callback, observer, message | An `Event` | [Write your first rule](rules.md#tell-later-rules-what-happened) |
+| scene, scenes, change scene, load a scene, switch scenes, load a level, next level, level select, restart the level, SceneManager | `Scenes::go_to`, `Scenes::restart` | [Write your first rule](rules.md#describe-a-game-and-its-scenes) |
+| damage, health, hit points, death, dying, respawn | A `Component` of your own that a rule changes, and `Entities::respawn` | [Write your first rule](rules.md#keep-state-in-components-and-resources) |
+| state machine, game state, round, phase, level flow | `#[derive(Phase)]` | [Write your first rule](rules.md#split-a-scene-into-phases) |
+| delta time, deltatime, frame time, time step, elapsed time, timestep | `tick.dt()` | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
+| vector, Vector2, Vector3, math, maths, trigonometry, sine, fixed point, determinism, deterministic, lockstep, f32, decimal number, floating point | `Num`, `Vec2`, `Vec3` | [Numbers, time and space](numbers.md#count-with-num) |
+| quaternion, euler, rotation, rotate, turn an object, look at, facing | `Angle`, `Rot3` | [Numbers, time and space](numbers.md#turn-with-angle) |
 | mouse wheel, scroll wheel, mouse scroll delta, pinch, magnify gesture | `Zoom`, `Mouse::wheel()`, `Mouse::WHEEL_UP` | [Read the player's controls](input.md#zoom-with-a-wheel-a-trackpad-or-two-fingers) |
-| gamepad, controller, joystick | `Pad` | [Read the player's controls](input.md#support-game-pads) |
+| input, keyboard, keyboard input, key press, key binding, mouse, mouse input, mouse button, input action, input map, InputMap, Enhanced Input, WASD, arrow keys, Shift, shift key, modifier key, function key, arrow key movement, controls | `#[derive(Actions)]`, with `#[bind(Keys::WASD)]` on a field | [Read the player's controls](input.md#bind-keys-to-an-action) |
+| gamepad, controller, joystick, game pad, Xbox controller, PlayStation controller, DualSense, analog stick, analogue stick, dpad | `Pad` | [Read the player's controls](input.md#support-game-pads) |
 | reconnect, disconnect, rejoin, dropped player | `Away`, `PlayerAway`, `PlayerBack` | [Play the same game alone or together](multiplayer.md) |
 | peer to peer, P2P, listen server | `thrum run --host`: one player's machine is the host | [Play the same game alone or together](multiplayer.md) |
-| couch co-op, local multiplayer, drop-in, second controller | `LocalPlayers`, `LocalSeats` | [Play together at one screen](together.md) |
-| hud, canvas, widget, menu | `Ui` | [Show a game's interface](interface.md) |
-| full screen, window size, resolution, 4K | `PauseMenu` offers full screen, and a picture has as many pixels as its window | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
-| pause menu, settings menu, options screen, preferences, key bindings screen, accessibility | `PauseMenu`, `Options` | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
-| checkbox, switch, dropdown, combo box, spinner, volume slider | `ui.toggle`, `ui.choice`, `ui.slider` | [Show a game's interface](interface.md#offer-the-games-own-options) |
+| local player, my character, own player, own character, which player am I | `Me::character`, `Me::player` | [Make a 3D game feel good](feel.md#kick-the-camera) |
+| couch co-op, local multiplayer, drop-in, second controller, same screen, shared screen, two players on one keyboard, hot seat | `LocalPlayers`, `LocalSeats` | [Play together at one screen](together.md) |
+| UI scale, text size, bigger text | `Theme::scale`, and the player's own `Accessibility` | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
+| button, buttons, UI button, menu button, clickable button, menu navigation with a pad, focus | `Ui::button` | [Show a game's interface](interface.md#make-a-menu-of-your-own) |
+| title screen, main menu, start screen, start menu, game over, game over screen, result screen, victory screen | `Ui::page` in a scene of its own | [Show a game's interface](interface.md#make-a-title-page-and-result-page) |
+| button prompt, button glyph, controls hint, input prompt | `Ui::prompt` | [Show a game's interface](interface.md#show-which-button-does-what) |
+| notification, toast, announcement, message on screen | `Ui::banner` | [Show a game's interface](interface.md) |
+| subtitles, closed captions, captions | `Ui::text` on a `Panel`, with a `#[toggle]` to hide them | [Show a game's interface](interface.md#offer-the-games-own-options) |
+| difficulty, easy mode, difficulty setting | `Game::options` with a `#[choice]` | [Show a game's interface](interface.md#offer-the-games-own-options) |
+| aspect ratio, letterbox, black bars, virtual resolution, pixel perfect, pixel perfect camera | `Camera2d::exactly`, `Camera2d::fit` | [Levels and character moves in 2D](levels.md#keep-the-camera-inside-the-level) |
+| hud, canvas, widget, menu, UI, GUI, user interface, interface, text on screen, on-screen text, text, uGUI, UMG, UI Toolkit, popup, modal, confirmation | `Ui` | [Show a game's interface](interface.md) |
+| full screen, window size, resolution, 4K, windowed mode, resize the window, window resizing, resizable window | `PauseMenu` offers full screen, and a picture has as many pixels as its window | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
+| pause menu, settings menu, options screen, preferences, key bindings screen, accessibility, pause, pause the game, pause button, pause screen, options menu, settings, comfort settings | `PauseMenu`, `Options` | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
+| checkbox, switch, dropdown, combo box, spinner, volume slider, slider, toggle, radio button, select box | `ui.toggle`, `ui.choice`, `ui.slider` | [Show a game's interface](interface.md#offer-the-games-own-options) |
 | scroll view, scroll rect, list view | `Ui::page` and `Ui::modal`: one too tall for the picture scrolls by itself | [Show a game's interface](interface.md#say-what-is-there-and-where) |
-| directional light, skybox, ambient | `Sky`, whose Sun lights the scene | [Light a 3D scene](light3d.md#the-sky) |
-| point light, spot light, spotlight | `Light3d` | [Light a 3D scene](light3d.md#lamps) |
-| mesh, primitive, cube, sphere | `Model::cuboid`, `Model::sphere` and the like | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
-| material, emissive, emission, glowing material, metal | `Material::matte`, `Material::metal`, `Material::glowing` | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
+| directional light, skybox, ambient, sun, sunlight, sky, sky light, ambient light, sky dome | `Sky`, whose Sun lights the scene | [Light a 3D scene](light3d.md#the-sky) |
+| point light, spot light, spotlight, light, lights, lamp, lighting, torch, flashlight, lantern, candle, flickering light, OmniLight3D, light source, headlight, taillight, street light | `Light3d` | [Light a 3D scene](light3d.md#lamps) |
+| frustum culling, culling, view culling, GPU culling | `Model`: one out of the picture is skipped by itself, on the graphics processor | [Make a 3D scene](scenes3d.md) |
+| instancing, GPU instancing, MultiMesh, batching, draw call batching, static batching, instanced mesh | `Model`: things that show the same one are drawn together by themselves | [Make a 3D scene](scenes3d.md) |
+| physics interpolation, frame interpolation, interpolation between ticks, jitter | `Pose3d`, `Pose2d`: every picture is drawn between two ticks by itself | [Make a 3D scene](scenes3d.md#read-where-a-thing-is-drawn) |
+| mesh, primitive, cube, sphere, shape, box, cylinder, capsule, cone, 3D shape, primitive shape | `Model::cuboid`, `Model::sphere` and the like | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
+| material, emissive, emission, glowing material, metal, color, color of an object, roughness, gold, shiny surface, PBR material, StandardMaterial3D, neon sign | `Material::matte`, `Material::metal`, `Material::glowing` | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
 | playerprefs, persistence, serialize | `#[derive(Save)]` | [Save progress and replays](saves.md#choose-what-a-save-keeps) |
-| particle, particle system, GPUParticles3D, CPUParticles2D, Niagara, VFX, spark, smoke, explosion, fire, emitter | `Draw3d::burst` and `Draw3d::emit`, in 2D `Draw2d::burst` | [Make a 3D game feel good](feel.md#show-a-burst-a-stream-and-a-flash-of-light) |
+| particle, particle system, GPUParticles3D, CPUParticles2D, Niagara, VFX, spark, smoke, explosion, fire, emitter, dust, muzzle flash, confetti, embers, visual effect, effects, magic effect, spray | `Draw3d::burst` and `Draw3d::emit`, in 2D `Draw2d::burst` | [Make a 3D game feel good](feel.md#show-a-burst-a-stream-and-a-flash-of-light) |
 | decal, bullet hole, scorch mark, blood splat | `Draw3d::decal` | [Make a 3D game feel good](feel.md#draw-tracers-trails-and-bullet-holes) |
-| trail renderer, tracer, line renderer, beam, laser | `Draw3d::trail`, `Draw3d::tracer`, `Draw3d::line` | [Make a 3D game feel good](feel.md#draw-tracers-trails-and-bullet-holes) |
+| shoot, shooting, shooter, gun, weapon, bullet, projectile, missile, ammo | `space.ray` for what hits at once, a `Prefab` with a `Body3d` for what flies, `Draw3d::tracer` to show it | [Make a 3D game feel good](feel.md#draw-tracers-trails-and-bullet-holes) |
+| melee, sword, sword fighting, punch, combat, fighting game | `Model::play` for the swing, `space.within` for whom it reaches, `HitStop` for the blow | [Make a 3D game feel good](feel.md#stop-for-a-blow) |
+| trail renderer, tracer, line renderer, beam, laser, skid mark, tyre track | `Draw3d::trail`, `Draw3d::tracer`, `Draw3d::line` | [Make a 3D game feel good](feel.md#draw-tracers-trails-and-bullet-holes) |
 | ambient occlusion, SSAO, HBAO, contact shade, contact shadow | `Contact`, on in every 3D game | [Light a 3D scene](light3d.md#the-look) |
 | global illumination, GI, Lumen, SDFGI, indirect light, bounced light, radiosity | `Look::bounce`, on in every 3D game | [Light a 3D scene](light3d.md#light-that-bounces) |
-| reflection, screen space reflection, SSR, reflection probe | `Look::reflections`, on in every 3D game | [Light a 3D scene](light3d.md#the-look) |
+| reflection, screen space reflection, SSR, reflection probe, reflective floor, shiny floor | `Look::reflections`, on in every 3D game | [Light a 3D scene](light3d.md#the-look) |
 | bloom, glow | `Look::bloom`, and `Sprite::glow` in 2D | [Light a 3D scene](light3d.md#the-look) |
 | ray tracing, hardware ray tracing, RTX | `Look::standard()` traces bounced light by itself on a Mac that can | [Light a 3D scene](light3d.md#light-that-bounces) |
-| anti aliasing, antialiasing, TAA, MSAA, FXAA, MetalFX, DLSS, FSR, upscaling, dynamic resolution | `Edges`, and `Look::gives_way` for what gives way when a device is slow | [Light a 3D scene](light3d.md#when-a-device-cannot-keep-up) |
-| tone mapping, auto exposure, eye adaptation | `Look::exposure` | [Light a 3D scene](light3d.md#the-eye) |
-| shadow, shadow map, cascaded shadow, shadow casting light | The Sun's and the Moon's by themselves, and `Look::lamp_shadows` for lamps | [Light a 3D scene](light3d.md#lamps) |
-| day night cycle, time of day, sunrise, sunset, dusk, night sky, moon, star | `Sky::sun`, `Sky::dusk()` and `Sky::night()`, changed through `Screen<Sky>` | [Light a 3D scene](light3d.md#the-time-of-day) |
-| fog, haze, mist, atmosphere, aerial perspective | `Sky::haze` | [Light a 3D scene](light3d.md#the-sky) |
-| volumetric cloud, cloud, weather system, wind zone | `Weather` | [Weather, lakes and rivers](outdoors.md#choose-the-weather) |
-| water, lake, river, swimming, swim, stream | `Water::lake`, `Water::river`, and `Level3d::water` for a rule | [Weather, lakes and rivers](outdoors.md#pour-a-lake) |
+| anti aliasing, antialiasing, TAA, MSAA, FXAA, MetalFX, DLSS, FSR, upscaling, dynamic resolution, resolution scale, render scale, supersampling, graphics settings, quality settings, graphics quality, low end device | `Edges`, and `Look::gives_way` for what gives way when a device is slow | [Light a 3D scene](light3d.md#when-a-device-cannot-keep-up) |
+| tone mapping, auto exposure, eye adaptation, HDR, exposure, brightness | `Look::exposure` | [Light a 3D scene](light3d.md#the-eye) |
+| shadow, shadow map, cascaded shadow, shadow casting light, soft shadow, real time shadow, dynamic shadow, cast shadows | The Sun's and the Moon's by themselves, and `Look::lamp_shadows` for lamps | [Light a 3D scene](light3d.md#lamps) |
+| day night cycle, time of day, sunrise, sunset, dusk, night sky, moon, star, night, night time, sun position | `Sky::sun`, `Sky::dusk()` and `Sky::night()`, changed through `Screen<Sky>` | [Light a 3D scene](light3d.md#the-time-of-day) |
+| fog, haze, mist, atmosphere, aerial perspective, foggy | `Sky::haze` | [Light a 3D scene](light3d.md#the-sky) |
+| volumetric cloud, cloud, weather system, wind zone, weather, dynamic weather, wind, windy, storm, breeze, overcast | `Weather` | [Weather, lakes and rivers](outdoors.md#choose-the-weather) |
+| water, lake, river, swimming, swim, stream, pond, float in water | `Water::lake`, `Water::river`, and `Level3d::water` for a rule | [Weather, lakes and rivers](outdoors.md#pour-a-lake) |
 | water quality, water shader, caustics, mirror in water | `Look::water` with a `WaterDetail` | [Weather, lakes and rivers](outdoors.md) |
-| terrain, landscape, heightmap, height map, heightfield | `Terrain::shaped`, `Terrain::from_heights` | [Hills with soils](worlds.md) |
-| terrain layer, splat map, terrain texture, terrain painting | `Soil`, by slope, height or a painted map | [Hills with soils](worlds.md) |
-| grass, meadow, flower | `Soil::grass`, `Soil::flowers` | [Hills with soils](worlds.md#let-grass-stand-on-it) |
-| noise, perlin noise, simplex noise, procedural generation, procedural level | `Noise` for a ground, `Random` in a rule that builds with `LevelMut3d` | [Hills with soils](worlds.md#shape-the-ground) |
-| random number, RNG, random seed, seeded random, dice | `Random` | [Write your first rule](rules.md#draw-random-numbers) |
-| PBR, normal map, roughness map, metallic, glTF, GLB, textured model, model texture, texture | `Model::new` with a `ModelAsset`, drawn with the file's own materials | [Show models from files](models.md#what-a-model-may-have) |
-| skeletal animation, skinned mesh, animation clip, animation blending, crossfade | `Model::play` with a `ModelClip` | [Show models from files](models.md#play-a-clip) |
-| ladder, climbing, climb a wall | `Figure`, whose `climbing` your rule sets | [Make a person walk](figures.md#jump-ride-and-climb) |
+| terrain, landscape, heightmap, height map, heightfield, hill, mountain, island, valley, ground, open landscape, import a heightmap | `Terrain::shaped`, `Terrain::from_heights` | [Hills with soils](worlds.md) |
+| terrain layer, splat map, terrain texture, terrain painting, snow on a mountain, snow on the ground, snowy mountain, snowy ground, sand, mud, gravel, ground texture | `Soil`, by slope, height or a painted map | [Hills with soils](worlds.md) |
+| grass, meadow, flower, lawn, field of grass, wild flowers | `Soil::grass`, `Soil::flowers` | [Hills with soils](worlds.md#let-grass-stand-on-it) |
+| noise, perlin noise, simplex noise, procedural generation, procedural level, procedural, procedural world, random level, random dungeon, dungeon generator, roguelike, maze | `Noise` for a ground, `Random` in a rule that builds with `LevelMut3d` | [Hills with soils](worlds.md#shape-the-ground) |
+| random number, RNG, random seed, seeded random, dice, random, randomness, chance, probability, shuffle | `Random` | [Write your first rule](rules.md#draw-random-numbers) |
+| PBR, normal map, roughness map, metallic, glTF, GLB, textured model, model texture, texture, model, 3D model, import a model, load a model, model from Blender | `Model::new` with a `ModelAsset`, drawn with the file's own materials | [Show models from files](models.md#what-a-model-may-have) |
+| skeletal animation, skinned mesh, animation clip, animation blending, crossfade, animation, animate, animate a model, 3D animation, character animation, play an animation, attack animation, rig, rigged model, skeleton, AnimationClip | `Model::play` with a `ModelClip` | [Show models from files](models.md#play-a-clip) |
+| ladder, climbing, climb a wall, climbing animation | `Figure`, whose `climbing` your rule sets | [Make a person walk](figures.md#jump-ride-and-climb) |
 | HDR display, extended dynamic range, EDR | `Look::standard()`: highlights go above white on a Mac screen that can, and nowhere else | [Light a 3D scene](light3d.md#the-look) |
-| locomotion, walk cycle, foot placement, foot ik, foot planting, feet on slopes, foot sliding, humanoid | `Figure` | [Make a person walk](figures.md) |
+| locomotion, walk cycle, foot placement, foot ik, foot planting, feet on slopes, foot sliding, humanoid, animal, quadruped, horse, walking animation, run animation, idle animation | `Figure` | [Make a person walk](figures.md) |
 | cloth, cloth simulation, cape, cloak | `ClothPart`, a mesh whose name begins with Cloak | [Give somebody a cloak](cloth.md) |
-| navmesh, navigation mesh, NavigationAgent3D, NavMeshAgent, nav agent, pathfinding, crowd, steering | `Walker3d::walk_to`, `Walkable3d::way` | [Characters with a mind of their own](minds.md) |
-| enemy AI, NPC, AI perception, line of sight, vision cone, stealth, patrol, guard | `Senses3d::sees` beside a `Walker3d` | [Characters with a mind of their own](minds.md#a-guard-who-looks-and-listens) |
-| first person, first person shooter, FPS controller, view model, held weapon | `Camera3d::eyes_of_my_character()`, `ShownModel::hold_at` | [Make a 3D game feel good](feel.md#hold-something-in-first-person) |
-| third person, orbit camera, follow camera, spring arm, SpringArm3D, Cinemachine | `Camera3d::orbiting_my_character()`, `Camera3d::following_my_character()` | [Make a 3D scene](scenes3d.md) |
-| screen shake, camera shake | `Camera3d::shake`, `Camera2d::shake` | [Make a 3D game feel good](feel.md#kick-the-camera) |
+| navmesh, navigation mesh, NavigationAgent3D, NavMeshAgent, nav agent, pathfinding, crowd, steering, path finding, follow a path, move to a point, follow the player, chase the player, companion, NavigationServer3D, obstacle avoidance, avoidance, navigation obstacle, crowd avoidance | `Walker3d::walk_to`, `Walkable3d::way` | [Characters with a mind of their own](minds.md) |
+| enemy AI, NPC, AI perception, line of sight, vision cone, stealth, patrol, guard, AI, enemy, enemies, monster, boss, hearing, game AI, intelligent enemies, AI partner | `Senses3d::sees` beside a `Walker3d` | [Characters with a mind of their own](minds.md#a-guard-who-looks-and-listens) |
+| recoil, weapon sway, aim down sights, reload, swap weapons | `HeldModel::sway`, `HeldModel::turn`, `camera.kick(Kick::up(1.5))` | [Make a 3D game feel good](feel.md#raise-it-aim-it-and-swap-it) |
+| first person, first person shooter, FPS controller, view model, held weapon, FPS, first person camera | `Camera3d::eyes_of_my_character()`, `ShownModel::hold_at` | [Make a 3D game feel good](feel.md#hold-something-in-first-person) |
+| third person, orbit camera, follow camera, spring arm, SpringArm3D, Cinemachine, camera, 3D camera, camera follow, camera collision, camera arm, top down camera, camera behind the player | `Camera3d::orbiting_my_character()`, `Camera3d::following_my_character()`. Neither goes into a wall | [Make a 3D scene](scenes3d.md) |
+| camera zoom, zoom, zoom in, field of view, FOV | `Camera2d::zoom`, `Camera3d::fov` | [Make a 3D scene](scenes3d.md#cameras) |
+| 2D camera, camera, camera bounds, camera limits, dead zone, look ahead, camera smoothing, confine the camera | `Camera2d::inside_level`, `Camera2d::dead_zone`, `Camera2d::look_ahead`, `Camera2d::damping` | [Levels and character moves in 2D](levels.md#keep-the-camera-inside-the-level) |
+| screen flash, damage flash, fade to black, screen fade, fade out | `Lens::flash`, and `Lens::exposure` for darker and darker. Both in 3D | [Make a 3D game feel good](feel.md#look-through-a-lens) |
+| screen shake, camera shake, shake | `Camera3d::shake`, `Camera2d::shake` | [Make a 3D game feel good](feel.md#kick-the-camera) |
 | hit stop, hit pause, freeze frame | `HitStop` | [Make a 3D game feel good](feel.md#stop-for-a-blow) |
 | vignette, film grain, chromatic aberration, lens distortion | `Lens` | [Make a 3D game feel good](feel.md#look-through-a-lens) |
-| mouse picking, pick an object, click on an object, screen to world, project ray | `Camera3d::ray` with the `Pointer` | [Read the player's controls](input.md#read-the-pointer) |
-| tilemap, tile map, TileMapLayer, tileset | `Tilemap`, `Tileset` | [Levels and character moves in 2D](levels.md) |
+| mouse picking, pick an object, click on an object, screen to world, project ray, click on a thing, select an object with the mouse | `Camera3d::ray` with the `Pointer` | [Read the player's controls](input.md#read-the-pointer) |
+| level, levels, room, level design, map of a level | `Tilemap` in 2D, `LevelMut3d` in 3D | [Levels and character moves in 2D](levels.md) |
+| platformer, platform game, 2D platformer, top down shooter, top down game, twin stick, survivors like, bullet hell | `thrum new arena --template platformer`, `--template top-down` | [Make a game from a template](new.md) |
+| grid movement, grid based, square grid, chess, tile based movement | `Level2d::solid_at`, `Tilemap::glyph_at` | [Levels and character moves in 2D](levels.md#ask-the-level-about-a-place) |
+| tilemap, tile map, TileMapLayer, tileset, tiles, tile, tile level, 2D level | `Tilemap`, `Tileset` | [Levels and character moves in 2D](levels.md) |
 | z index, sorting layer, draw order, sprite order | `Sprite::layer` | [Add your first sprite](sprites.md) |
-| one way platform, jump through platform | `Tileset::one_way` | [Levels and character moves in 2D](levels.md#give-each-glyph-a-meaning) |
-| sprite animation, sprite sheet, atlas, flipbook, AnimatedSprite2D, SpriteRenderer | `Sprite` | [Add your first sprite](sprites.md) |
+| one way platform, jump through platform, one way collision | `Tileset::one_way` | [Levels and character moves in 2D](levels.md#give-each-glyph-a-meaning) |
+| background color, clear color | `Scene::background` | [Write your first rule](rules.md) |
+| how many sprite sheets, sprite sheet limit, eight sprite sheets | `SpriteAsset`: as many as you like, which a scene holds in seven groups of one sampling and one `unit` | [Add your first sprite](sprites.md#how-sheets-share-a-scenes-slots) |
+| sprite animation, sprite sheet, atlas, flipbook, AnimatedSprite2D, SpriteRenderer, animation, sprite, sprites, 2D sprite, 2D animation, draw an image, image, spritesheet, frame animation, pixel art | `Sprite` | [Add your first sprite](sprites.md) |
+| transparent sprite, opacity, alpha, sprite alpha, fade a sprite, tint a sprite, flash a sprite, hit flash, transparency in 2D, transparent picture | `ShownSprite::alpha`, `ShownSprite::tint`, `ShownSprite::flash` | [Add your first sprite](sprites.md#how-alpha-blends) |
+| draw a line, draw a circle, draw a shape, rectangle, circle, vector graphics, draw_line | `Draw2d::line`, `Draw2d::rect`, `Draw2d::circle` | [Add effects](effects.md#draw-rectangles-lines-discs-and-rings) |
 | 2D light, 2D lighting, Light2D, PointLight2D, CanvasModulate | `Light2d`, `Lighting2d` | [Light a scene at night](lights.md) |
-| custom shader, fragment shader, sprite shader, WGSL | In 2D `Scene::shader`, with numbers from `ShaderInputs` | [Add effects](effects.md#shade-a-scenes-sprites) |
-| rumble, force feedback, controller vibration | `Rumble` | [Read the player's controls](input.md#support-game-pads) |
-| touch control, touch screen, virtual joystick, mobile control | `#[bind(Touch::stick())]` | [Read the player's controls](input.md#add-touch-controls) |
+| custom shader, fragment shader, sprite shader, WGSL, 2D shader, shader, shaders | In 2D `Scene::shader`, with numbers from `ShaderInputs` | [Add effects](effects.md#shade-a-scenes-sprites) |
+| rumble, force feedback, controller vibration, haptics, haptic feedback, vibration, vibrate | `Rumble` shakes a game pad | [Read the player's controls](input.md#support-game-pads) |
+| touch control, touch screen, virtual joystick, mobile control, touch, touch input, virtual button, tap, multitouch, mobile input | `#[bind(Touch::stick())]` | [Read the player's controls](input.md#add-touch-controls) |
 | rebinding, rebind, remap, key remapping, input remapping | `Bindings` | [Read the player's controls](input.md#let-the-player-remap-controls) |
-| mouse look, mouse capture, pointer lock | `Aim`, `PointerCapture` | [Read the player's controls](input.md#look-up-down-and-around) |
-| spatial sound, spatial audio, 3D sound, positional audio, AudioSource, AudioStreamPlayer3D | `Sound` on a thing, `PlaySound::at` | [Give a game sound](sound.md#hear-a-3d-scene) |
+| teleport, warp, move at once | `Transform2d::teleport`, `Transform3d::teleport` | [Numbers, time and space](numbers.md#move-turn-and-size-an-entity-with-transform2d) |
+| mouse look, mouse capture, pointer lock, hide the cursor, lock the mouse, aim at the mouse, aiming, twin stick aiming, mouse grab, capture the mouse | `Aim`, `PointerCapture` | [Read the player's controls](input.md#look-up-down-and-around) |
+| sound, sounds, audio, sound effect, SFX, footstep, voice line, play audio, AudioStreamPlayer | `PlaySound`, `Sound` | [Give a game sound](sound.md) |
+| volume, master volume, mute, music volume | `PauseMenu`, whose Sound page has them | [Give a game sound](sound.md#let-the-player-set-the-volume) |
+| pitch, random pitch, sound variation, voice limit | `PlaySound::pitch_between`, `PlaySound::limit` | [Give a game sound](sound.md#play-a-sound-when-something-happens) |
+| spatial sound, spatial audio, 3D sound, positional audio, AudioSource, AudioStreamPlayer3D, AudioListener, 3D audio, pan sound left and right | `Sound` on a thing, `PlaySound::at` | [Give a game sound](sound.md#hear-a-3d-scene) |
 | audio occlusion, sound occlusion, muffled sound, low pass filter | `Acoustics`: walls muffle by themselves, and `.muffled(0.7)` says it by hand | [Give a game sound](sound.md#hear-a-3d-scene) |
 | reverb, reverb zone, echo | `Acoustics` | [Give a game sound](sound.md#give-a-place-its-echo) |
-| music, streamed music, adaptive music, soundtrack, crossfade music | `Music` with a `MusicAsset` | [Give a game sound](sound.md#add-sounds-and-music) |
-| netcode, rollback, client prediction, lag compensation, online multiplayer, networking, replication, RPC, NetworkVariable | `Multiplayer::players`, and the rules as they are | [Play the same game alone or together](multiplayer.md) |
-| dedicated server, headless server, match host | `thrum serve`, `thrum export --server` | [Ship a game and host its matches](ship.md#try-a-host-with-no-window) |
-| join code, party code, invite link | `Session::invite` | [Invite friends to a match](invites.md) |
-| save game, save slot, autosave, checkpoint | `Slot`, `Saves::save` | [Save progress and replays](saves.md) |
+| music, streamed music, adaptive music, soundtrack, crossfade music, background music, dynamic music, interactive music, loop music, fade music | `Music` with a `MusicAsset` | [Give a game sound](sound.md#add-sounds-and-music) |
+| netcode, rollback, client prediction, lag compensation, online multiplayer, networking, replication, RPC, NetworkVariable, multiplayer, multiplayer game, online, online play, online game, network, networked game, co-op, PvP, versus, latency, lag, state sync, LAN, LAN game, play over the internet, internet play, how many players, number of players, player count, maximum players | `Multiplayer::players(1..=4)`, and the rules as they are | [Play the same game alone or together](multiplayer.md) |
+| headless, headless mode, no window, run without a window, offscreen rendering | `thrum run --offscreen`, `thrum shot frame.png` | [Run on the Mac, in Chrome and on the simulator](run.md#run-with-no-window) |
+| dedicated server, headless server, match host, server, run a server | `thrum serve`, `thrum export --server` | [Ship a game and host its matches](ship.md#try-a-host-with-no-window) |
+| join code, party code, invite link, link to join, join by a link | `Session::invite` | [Invite friends to a match](invites.md) |
+| save version, migrate a save, old saves, save migration | `#[derive(Save)]`, with `#[save(version = 2)]` | [Save progress and replays](saves.md#change-what-a-save-holds) |
+| save game, save slot, autosave, checkpoint, save, saving, save file, load a save, load game, save progress, saving progress | `Slot`, `Saves::save` | [Save progress and replays](saves.md) |
 | replay file, demo recording | `Recording` | [Save progress and replays](saves.md) |
-| unit test, headless test, continuous integration, bot, automated playtest, monte carlo | `TestGame`, `Playtest` | [Test a game with no window](testing.md) |
+| simulate lag, lag simulation, test a match, bad connection | `Link::delayed` in a `TestMatch` | [Play the same game alone or together](multiplayer.md#test-a-match) |
+| MCP, MCP server, AI agent, coding agent, AI assistant, automation, control the game from a script | `thrum mcp` | [Look into a running game with an agent](agent.md) |
+| unit test, headless test, continuous integration, bot, automated playtest, monte carlo, test, testing, automated test, test the game, CI, regression test | `TestGame`, `Playtest` | [Test a game with no window](testing.md) |
 | hot reload, live reload, live coding, play mode | `thrum run` | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | screenshot, promotional picture, gameplay film, trailer | `thrum shot frame.png`, or a folder for a film | [Run on the Mac, in Chrome and on the simulator](run.md) |
-| profiler, performance, frame rate, slow frame, FPS counter, 60 fps | `thrum tools` | [Tune a running game](tools.md#find-out-what-is-slow) |
+| profiler, performance, frame rate, slow frame, FPS counter, 60 fps, optimization, optimize, frame budget, GPU time, how fast it runs, draw call count, benchmark, memory use, memory usage, memory profiler, show FPS, FPS overlay, FPS display | `thrum tools` | [Tune a running game](tools.md#find-out-what-is-slow) |
 | breakpoint, debugger, step through a frame | `thrum trace --live --tick 42`, `thrum mcp` | [Look into a running game with an agent](agent.md) |
 | tuning variable, cvar, tweakable, SerializeField, export variable | `#[derive(Settings)]` | [Tune a running game](tools.md) |
-| coroutine, wait for seconds, invoke later | `Timer`, `Cooldown` | [Numbers, time and space](numbers.md) |
-| ScriptableObject, data asset, data table, JSON file, custom resource | `#[derive(ContentType)]` | [Write your first rule](rules.md#read-records-from-content-files) |
+| coroutine, wait for seconds, invoke later, timer, countdown, delay, wait, stopwatch, alarm, cooldown, after a delay, timed event | `Timer`, `Cooldown` | [Numbers, time and space](numbers.md) |
+| ScriptableObject, data asset, data table, custom resource, config file, data driven, item database, enemy stats, RON | `#[derive(Content)]`, with one RON file a record. JSON is not read | [Write your first rule](rules.md#read-records-from-content-files) |
 | PackedScene, prefab variant, scene inheritance | `Prefab::variant` | [Make things from prefabs](prefabs.md) |
-| set active, object pool, object pooling, disable an entity | `Entities::disable` | [Write your first rule](rules.md) |
-| ECS, entity component system | `Entity`, `Component` and `Query` | [Write your first rule](rules.md) |
-| turn based, card game, vote, quiz | `Offer`, `Offers` | [Read the player's controls](input.md#deal-each-player-a-hand-of-choices) |
-| smooth damp, easing, interpolation | `Spring`, `Num::lerp` | [Make a 3D game feel good](feel.md) |
-| progress bar, health bar | `Ui::bar` | [Show a game's interface](interface.md#show-status-over-play) |
-| custom font, TTF, label | `Theme::font`, `Ui::text` | [Show a game's interface](interface.md#choose-how-it-all-looks) |
-| web build, browser game, HTML5, WASM, WebAssembly, WebGPU, itch.io | `thrum export --web` | [Ship a game and host its matches](ship.md#the-web-folder) |
-| iPhone, iPad, iOS, App Store, Xcode | `thrum export --ios` | [Ship a game and host its matches](ship.md#the-xcode-project) |
-| macOS app, Mac build | `thrum export --mac` | [Ship a game and host its matches](ship.md#the-mac-app) |
-| fullscreen, vsync, 120 Hz, ProMotion, frame rate cap | `PauseMenu`, whose Picture page has them | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
+| set active, object pool, object pooling, disable an entity, pooling | `Entities::disable` | [Write your first rule](rules.md) |
+| rule parameters, too many parameters, more than eight parameters, bundle of parameters, SystemParam | `#[derive(Params)]` | [Write your first rule](rules.md#bundle-parameters-a-rule-needs) |
+| array, list, list in a component, string, string in a component, collection | `List<Num, 8>`, `Text<16>` | [Numbers, time and space](numbers.md#keep-a-list-in-world-data-with-list) |
+| ECS, entity component system, component, entity, query, archetype, DOTS | `Entity`, `Component` and `Query` | [Write your first rule](rules.md) |
+| turn based, card game, vote, quiz, board game, card, choose an upgrade, level up choice | `Offer`, `Offers` | [Read the player's controls](input.md#deal-each-player-a-hand-of-choices) |
+| smooth damp, easing, interpolation, lerp, interpolate, smooth movement, ease | `Spring`, `Num::lerp` | [Make a 3D game feel good](feel.md) |
+| progress bar, health bar, stamina bar, loading bar | `Ui::bar` | [Show a game's interface](interface.md#show-status-over-play) |
+| custom font, TTF, label, font, fonts, typeface, Chinese text, Japanese text, Korean text, UI theme, theme, dark mode, UI style | `Theme::font`, with a font that has your script's letters, and the rest of `Theme` for colours and panels | [Show a game's interface](interface.md#choose-how-it-all-looks) |
+| web build, browser game, HTML5, WASM, WebAssembly, WebGPU, itch.io, browser, web, web game, web page, play in the browser, web export, HTML, embed in a website, iframe | `thrum export --web` | [Ship a game and host its matches](ship.md#the-web-folder) |
+| iPhone, iPad, iOS, App Store, Xcode, mobile export, mobile, mobile game, phone, phone game, tablet, TestFlight | `thrum export --ios` | [Ship a game and host its matches](ship.md#the-xcode-project) |
+| macOS app, Mac build, export, desktop app, desktop game, standalone build, release build, distribute the game, publish the game, macOS | `thrum export --mac` | [Ship a game and host its matches](ship.md#the-mac-app) |
+| vsync, 120 Hz, ProMotion, frame rate cap, high refresh rate, refresh rate, 144 Hz, 120 fps, 120fps, unlock the frame rate, battery, power saving, low power mode | `PauseMenu`, whose Picture page has them | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
 | add-on, addon, plugin, third party library, crate | `cargo add` | [Pin the SDK in your game](manifest.md#use-cargo-as-you-always-do) |
-| free assets, 3D models to download, texture library, sound library, AI generated art | `thrum view stump.glb` looks a file over, and the chapter names the places | [Get art and sound](art.md) |
+| free assets, 3D models to download, texture library, sound library, AI generated art, art, assets, where to get art | `thrum view stump.glb` looks a file over, and the chapter names the places | [Get art and sound](art.md) |
 
 [What is not built](not-built.md)

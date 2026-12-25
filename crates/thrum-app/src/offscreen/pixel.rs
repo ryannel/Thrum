@@ -421,7 +421,11 @@ impl<G: Game> Offscreen<G> {
     /// Refuses a pixel outside the picture, and returns the failure to draw.
     pub fn pick_pixel(&mut self, pixel: [u32; 2], now: Duration) -> Result<Picked, PixelError> {
         let started = Instant::now();
-        self.host.ask_pick(PickAsk { id: SESSION, pixel });
+        self.host.ask_pick(PickAsk {
+            id: SESSION,
+            pixel,
+            interface: None,
+        });
         loop {
             self.draw_at(now)?;
             if let Some(answer) = self.host.take_pick() {

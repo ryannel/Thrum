@@ -814,6 +814,8 @@ impl Game {
                 )
                 .map_err(|reason| Error::invalid("recording", reason))?;
                 authority.state = restored;
+                #[cfg(feature = "dev")]
+                candidate.give_makers(&mut authority.state, &image.made);
                 authority.state.presentation = visible;
                 *authority.operation.get_mut().expect("operation") = Operation::Tick;
                 runtime.publish_initial(&mut authority, &mut candidate);
@@ -837,6 +839,8 @@ impl Game {
                 match attempt {
                     Ok(restored) => {
                         authority.state = restored;
+                        #[cfg(feature = "dev")]
+                        candidate.give_makers(&mut authority.state, &handoff.image.made);
                         authority.state.presentation = visible;
                         *authority.operation.get_mut().expect("operation") = Operation::Tick;
                         runtime.publish_initial(&mut authority, &mut candidate);

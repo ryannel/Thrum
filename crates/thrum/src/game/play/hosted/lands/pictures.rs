@@ -69,7 +69,7 @@ impl Cooked {
     }
 
     pub(super) fn pictures(&self, soil: SoilAsset) -> Option<&Arc<SoilPictures>> {
-        self.held.get(soil.name()?).map(|held| &held.pictures)
+        self.held.get(soil.label()?).map(|held| &held.pictures)
     }
 
     /// Read whatever these soils need that is new. It is true when a picture is another one.
@@ -78,7 +78,7 @@ impl Cooked {
         let named = soils.iter().map(|soil| soil.made_of);
         let names: Vec<_> = named
             .filter(|soil| !made(soil))
-            .filter_map(SoilAsset::name)
+            .filter_map(SoilAsset::label)
             .collect();
         if names.is_empty() {
             return false;
