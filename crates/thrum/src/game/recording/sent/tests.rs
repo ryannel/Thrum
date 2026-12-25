@@ -58,7 +58,7 @@ fn climbed() -> Vec<u8> {
 fn packed(bytes: &[u8]) -> Vec<u8> {
     let mut file = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff];
     file.extend(miniz_oxide::deflate::compress_to_vec(bytes, 9));
-    file.extend([0; 4]);
+    file.extend(super::checksum(bytes).to_le_bytes());
     file.extend(u32::try_from(bytes.len()).expect("short").to_le_bytes());
     file
 }
@@ -105,11 +105,21 @@ fn a_play_is_doubted_under_other_rules_and_refused_by_another_game() {
 
 #[test]
 fn a_damaged_file_says_so() {
+    // As every program that packs with gzip reckons it.
+    assert_eq!(super::checksum(b"123456789"), 0xcbf4_3926);
     let file = packed(&climbed());
-    for cut in [5, 12, file.len() / 2] {
-        let damaged = Recording::from_bytes(&file[..cut])
-            .err()
-            .expect("a refusal");
-        assert!(damaged.to_string().contains("damaged"), "{damaged}");
+    let cut = [5, 12, file.len() / 2, file.len() - 1].map(|cut| file[..cut].to_vec());
+    let flipped = (10..file.len()).step_by(97).map(|at| {
+        let mut file = file.clone();
+        file[at] ^= 4;
+        file
+    });
+    for damaged in cut.into_iter().chain(flipped) {
+        let why = Recording::from_bytes(&damaged).err().expect("a refusal");
+        let why = why.to_string();
+        assert!(
+            why.contains("damaged") && why.contains("sent again"),
+            "{why}"
+        );
     }
 }

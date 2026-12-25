@@ -14,6 +14,7 @@ use crate::{
     args::GameCommand,
     catalog,
     engine::{Set, Stage},
+    own::Turn,
     refusal::Refusal,
     rules::{Cargo, has_kind, probe::messages, text},
     source, tools_page,
@@ -77,6 +78,7 @@ pub(super) fn build_app(
     let lib_name = text(target, "name")?.replace('-', "_");
     let pkg_name = text(cargo.game, "name")?;
 
+    let _turn = turn(cargo, &IosBuild::RUN)?;
     let (rlib, links) = build_ios_rlib(cargo, pkg_name, digest, dev, &IosBuild::RUN)?;
     fs::create_dir_all(work)?;
     let staticlib = link_ios_staticlib(cargo, &lib_name, &rlib, &links, work, &IosBuild::RUN)?;
@@ -97,6 +99,12 @@ impl IosBuild<'_> {
     };
 }
 
+/// Wait for the folder this build writes its library into, which the link after it reads.
+fn turn(cargo: &Cargo<'_>, build: &IosBuild<'_>) -> Result<Turn> {
+    let folder = Path::new(text(cargo.metadata, "target_directory")?);
+    Turn::wait(&folder.join(build.target))
+}
+
 /// The game's library linked with its start function, as a static library for one iPhone target.
 pub(crate) fn export_staticlib(
     cargo: &Cargo<'_>,
@@ -111,6 +119,7 @@ pub(crate) fn export_staticlib(
         .find(|target| has_kind(target, "lib") || has_kind(target, "rlib"))
         .ok_or("the game must declare a library target (src/lib.rs with pub fn game() -> Game) to export for the iPhone")?;
     let lib_name = text(target, "name")?.replace('-', "_");
+    let _turn = turn(cargo, build)?;
     let (rlib, links) = build_ios_rlib(cargo, text(cargo.game, "name")?, digest, false, build)?;
     fs::create_dir_all(work)?;
     link_ios_staticlib(cargo, &lib_name, &rlib, &links, work, build)
@@ -548,7 +557,7 @@ pub(super) fn run(
     let mut edits = Edits::new(cargo)?;
     let mut generation: u64 = 0;
     loop {
-        if let Some(edition) = edits.ready(cargo, output, command, &watch)? {
+        if let Some(edition) = edits.ready(cargo, output, command, &watch, &session)? {
             match edition {
                 Ok((rebuilt_app, assets)) => {
                     let handoff_path = tools

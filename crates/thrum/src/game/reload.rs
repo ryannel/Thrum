@@ -1,6 +1,8 @@
 //! World image handoff, shape comparison, and setting range clamping for live code reload.
 
 use std::collections::BTreeMap;
+#[cfg(feature = "dev")]
+use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 use thrum_core::{
@@ -349,6 +351,10 @@ pub(crate) struct ReloadHandoff {
     #[cfg(feature = "dev")]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     held: Vec<super::dev::holds::Held>,
+    /// The save slots that hold something from after this tick, which the game went back to.
+    #[cfg(feature = "dev")]
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    saved_later: BTreeSet<String>,
     /// The screen's clock, so that what moves by it goes on from where it was.
     #[serde(default)]
     seconds: f64,
@@ -369,6 +375,8 @@ impl ReloadHandoff {
             made: Vec::new(),
             #[cfg(feature = "dev")]
             held: Vec::new(),
+            #[cfg(feature = "dev")]
+            saved_later: BTreeSet::new(),
             seconds,
         }
     }
@@ -390,6 +398,8 @@ impl ReloadHandoff {
             level_refused: None,
             made: Vec::new(),
             held: Vec::new(),
+            #[cfg(feature = "dev")]
+            saved_later: BTreeSet::new(),
             seconds: 0.0,
         }
     }
@@ -562,6 +572,8 @@ impl TestGame {
             made: self.authority.state.resources.hand_over(&self.level3d()),
             #[cfg(feature = "dev")]
             held: self.held_by_the_tool(),
+            #[cfg(feature = "dev")]
+            saved_later: self.storage.saved_later(),
             seconds: self.screen.seconds_f64,
         })
     }
@@ -814,6 +826,8 @@ impl Game {
         let (level, refused) = (handoff.level.take(), handoff.level_refused.take());
         #[cfg(feature = "dev")]
         let held = std::mem::take(&mut handoff.held);
+        #[cfg(feature = "dev")]
+        let saved_later = std::mem::take(&mut handoff.saved_later);
         let mut game = self.start_with_entry(
             first,
             0,
@@ -833,6 +847,7 @@ impl Game {
             #[cfg(feature = "dev")]
             {
                 game.held_before = held;
+                game.storage.go_on_with(saved_later, &game.authority.state);
             }
         }
         #[cfg(feature = "dev")]

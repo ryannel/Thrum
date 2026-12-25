@@ -133,12 +133,12 @@ impl Browser {
     }
 
     /// Keep the slot's value under another name when it is next written, and say which.
-    pub(crate) fn keep_aside(&self, slot: Slot) -> String {
+    pub(crate) fn keep_aside(&self, slot: Slot, why: super::Aside) -> String {
         let mut state = self.state.lock().expect("browser slots");
         if let Some(kept) = state.aside.get(slot.name()) {
             return kept.clone();
         }
-        let base = format!("{}.unreadable", slot.name());
+        let base = format!("{}.{}", slot.name(), why.word());
         let kept = std::iter::once(base.clone())
             .chain((2..=u32::MAX).map(|count| format!("{base}-{count}")))
             .find(|name| !state.slots.contains_key(name))

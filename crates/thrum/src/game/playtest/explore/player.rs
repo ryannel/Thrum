@@ -6,14 +6,15 @@ use std::{
     path::Path,
     sync::{
         Arc, Mutex, PoisonError,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::Instant,
 };
 
 use thrum_playtest::{
     explore::{
-        Archive, Ask, Dice, Fault, Guide, Hands, Said, Set, Shown, Skip, Spot, Stretch, Temper,
+        Archive, Ask, Dice, Fault, Guide, Hands, Moment, Said, Set, Shown, Skip, Spot, Stretch,
+        Temper,
     },
     protocol::FailureKind,
 };
@@ -21,7 +22,7 @@ use thrum_playtest::{
 use super::{
     crew::NO_ATTEMPT,
     hands::{self, Habits},
-    sight::{Body, Eyes, Kind, Reading},
+    sight::{Aim, Body, Eyes, Kind, Reading},
     world::World,
 };
 use crate::{
@@ -79,6 +80,8 @@ pub(super) struct Beat {
     pub(super) attempt: AtomicU64,
     pub(super) after: AtomicU64,
     pub(super) since: AtomicU64,
+    /// Whether it draws the screen after that tick, and does not play one.
+    pub(super) drawing: AtomicBool,
 }
 
 impl Default for Beat {
@@ -87,6 +90,19 @@ impl Default for Beat {
             attempt: AtomicU64::new(NO_ATTEMPT),
             after: AtomicU64::new(0),
             since: AtomicU64::new(0),
+            drawing: AtomicBool::new(false),
+        }
+    }
+}
+
+impl Beat {
+    /// The attempt this is in, if it is part of the search, and how far that is.
+    pub(super) fn moment(&self) -> Moment {
+        let attempt = self.attempt.load(Ordering::Relaxed);
+        Moment {
+            attempt: Some(attempt).filter(|attempt| *attempt != NO_ATTEMPT),
+            after: self.after.load(Ordering::Relaxed),
+            drawing: self.drawing.load(Ordering::Relaxed),
         }
     }
 }
@@ -99,6 +115,8 @@ pub(super) struct Trouble {
     pub(super) line: Option<String>,
     pub(super) at: Option<[f32; 3]>,
     pub(super) after: u64,
+    /// Whether it broke as the screen was drawn after that tick, and not in the next one.
+    pub(super) drawing: bool,
 }
 
 /// A look at the world on the way.
@@ -145,6 +163,22 @@ pub(super) struct Plan<'a> {
     pub(super) breaks: Option<&'a Skip>,
 }
 
+impl<'a> Plan<'a> {
+    /// The plan of somebody who only goes where others went.
+    const fn nothing(habits: &'a Habits) -> Self {
+        Self {
+            number: 0,
+            temper: Temper::Careful,
+            ticks: 0,
+            seed: 0,
+            habits,
+            script: None,
+            guide: None,
+            breaks: None,
+        }
+    }
+}
+
 /// A way through the game from the start of a world.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Way {
@@ -160,6 +194,7 @@ impl Way {
 }
 
 /// What came of a way played from the start.
+#[derive(Default)]
 pub(super) struct Walked {
     pub(super) digest: String,
     pub(super) ticks: u64,
@@ -170,6 +205,9 @@ pub(super) struct Walked {
 }
 
 type Goal = (String, Condition);
+
+/// What becomes of a part of a play that may break.
+type Broken<T> = std::result::Result<T, Trouble>;
 
 pub(super) struct Player {
     make: fn() -> Game,
@@ -184,6 +222,8 @@ pub(super) struct Player {
     slowly: bool,
     /// What the game's own scenarios call a goal.
     goals: Vec<Goal>,
+    /// What the caller calls one, unless a scenario has it by that name.
+    asked: Option<Aim>,
 }
 
 /// Held by an attempt that has to be played alone.
@@ -207,6 +247,19 @@ pub(super) fn listen_for_panics() {
     }));
 }
 
+/// Do something of the search's own, and make an error of a panic in it. A thread that ended without
+/// a word would be waited for.
+pub(super) fn or_say<T>(work: impl FnOnce() -> Result<T>) -> Result<T> {
+    catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| {
+        let (what, line) = PANICKED.take().unwrap_or_default();
+        let line = line.map_or_else(String::new, |line| format!(", at {line}"));
+        Err(crate::Error::invalid(
+            "the search",
+            format!("it panicked: {what}{line}"),
+        ))
+    })
+}
+
 impl Player {
     pub(super) fn new(
         make: fn() -> Game,
@@ -226,6 +279,7 @@ impl Player {
             began,
             slowly: false,
             goals: Vec::new(),
+            asked: None,
         }
     }
 
@@ -254,6 +308,9 @@ impl Player {
                 test.scene = told.scene.take();
             }
         }
+        let asked = self.ask.goal.as_deref();
+        let own = |asked: &&str| self.goals.iter().all(|(name, _)| name != asked);
+        self.asked = asked.filter(own).map(Aim::read);
         let (mut world, _) = game.start_play(&mut test, &self.ask.settings)?;
         // There is a game on every core already.
         world
@@ -296,7 +353,7 @@ impl Player {
             let met = met(game).unwrap_or(false);
             (name.as_str(), met)
         });
-        reading.add_goals(met);
+        reading.add_goals(met, self.asked.as_ref());
         let at = game.player_at(&known.body, &self.eyes).map(|(_, at)| at);
         Look {
             reading,
@@ -348,10 +405,11 @@ impl Player {
         self.slowly = false;
         if let Err(trouble) = ended {
             let broke = matches!(trouble.fault, Fault::Broke(_));
+            let ticked = !trouble.drawing;
             run.played.trouble = Some(trouble);
             if broke {
                 // The tick that broke is part of what was played, or the play would not show it.
-                if let Some(last) = run.played.hands.last_mut() {
+                if let Some(last) = run.played.hands.last_mut().filter(|_| ticked) {
                     last.ticks += 1;
                 }
                 // A panic can leave a lock of the game's poisoned. The next attempt has another.
@@ -371,13 +429,14 @@ impl Player {
         watching: &mut impl Watching,
         bounds: &Bounds,
         run: &mut Run,
-    ) -> std::result::Result<(), Trouble> {
+    ) -> Broken<()> {
         let known = Arc::clone(&self.known);
         // A screen that offers nothing to press when an attempt begins mostly offers nothing until
         // the game is somewhere else, and drawing it takes longer than a tick.
         let place = |game: &TestGame| (game.authority.state.scene, game.authority.state.phase);
         let mut here = place(game);
-        let mut screen = known.screen || !game.offered_labels().is_empty();
+        let began = run.here.map(|here| here.state);
+        let mut screen = known.screen || !self.offered(game, plan, run)?.is_empty();
         let mut script = plan.script.unwrap_or_default().iter();
         let mut led = Led {
             guide: plan.guide,
@@ -391,28 +450,25 @@ impl Player {
                 next.fresh = run.played.ticks == 0;
                 next
             } else {
-                let habits = plan.habits;
-                let dice = &mut run.dice;
                 if !screen && here != place(game) {
                     here = place(game);
-                    screen = !game.offered_labels().is_empty();
+                    screen = !self.offered(game, plan, run)?.is_empty();
                 }
+                let (habits, dice) = (plan.habits, &mut run.dice);
                 let mut stretch =
                     hands::choose(&known.controls, habits, plan.temper, &self.held, dice);
                 if screen {
-                    stretch.shown = Self::something_to_press(game, dice, known.screen);
+                    let labels = self.offered(game, plan, run)?;
+                    stretch.shown = something_to_press(&labels, &mut run.dice, known.screen);
                 }
                 stretch.fresh = run.played.ticks == 0;
                 stretch
             };
             let ticks = u64::from(stretch.ticks).min(plan.ticks - run.played.ticks);
             run.begin_stretch(&stretch);
-            self.take_up(game, &stretch)
-                .map_err(|why| broke(FailureKind::Refused, why.to_string(), None, run))?;
+            self.take_up(game, &stretch, run)?;
             for _ in 0..ticks {
-                if let Some(skip) = plan.breaks.filter(|skip| skip.after == run.played.ticks) {
-                    return Err(broke(skip.how, skip.what.clone(), None, run));
-                }
+                stop_short(plan, run, false)?;
                 self.tick(game, run)?;
                 run.at = run.entity.and_then(|entity| game.stands_at(entity));
                 run.feet.step(run.at, known.height);
@@ -455,6 +511,10 @@ impl Player {
                 }
             }
         }
+        // Nobody may begin again at what is new here, and its picture may break as well.
+        if plan.script.is_none() && run.here.map(|here| here.state) != began {
+            self.offered(game, plan, run)?;
+        }
         Ok(())
     }
 
@@ -473,7 +533,7 @@ impl Player {
         };
         let from = run.at;
         run.begin_stretch(&rest);
-        if self.take_up(game, &rest).is_err() {
+        if self.take_up(game, &rest, run).is_err() {
             return trouble;
         }
         for _ in 0..rest.ticks {
@@ -501,63 +561,32 @@ impl Player {
         Trouble { fault, ..trouble }
     }
 
-    fn take_up(&mut self, game: &mut TestGame, stretch: &Stretch) -> Result {
+    fn take_up(&mut self, game: &mut TestGame, stretch: &Stretch, run: &Run) -> Broken<()> {
         if stretch.fresh {
             game.hold_on();
             self.held.clear();
         }
         if let Some(shown) = &stretch.shown {
-            game.work_screen(shown)?;
+            self.may_break(run, true, || game.work_screen(shown))?;
         }
         if !stretch.again {
             let known = Arc::clone(&self.known);
-            game.hold_all(&known.controls, &mut self.held, &stretch.sets)?;
+            game.hold_all(&known.controls, &mut self.held, &stretch.sets)
+                .map_err(|why| broke(FailureKind::Refused, why.to_string(), None, run))?;
         }
         Ok(())
     }
 
-    /// A label on the screen to press, or a place for the pointer.
-    fn something_to_press(game: &mut TestGame, dice: &mut Dice, points: bool) -> Option<Shown> {
-        let labels = game.offered_labels();
-        if !labels.is_empty() && dice.chance(0.6) {
-            return Some(Shown::Click(labels[dice.below(labels.len())].clone()));
-        }
-        #[expect(clippy::cast_possible_truncation, reason = "a share needs no more")]
-        let share = |dice: &mut Dice| dice.share() as f32;
-        (points && dice.chance(0.6)).then(|| Shown::Point([share(dice), share(dice)]))
+    /// Draw the screen, and say what it offers to press.
+    fn offered(&mut self, game: &mut TestGame, plan: &Plan<'_>, run: &Run) -> Broken<Vec<String>> {
+        stop_short(plan, run, true)?;
+        let (labels, _) = self.may_break(run, true, || game.offered_labels())?;
+        Ok(labels)
     }
 
     /// Run one tick, and say what broke in it.
-    fn tick(&mut self, game: &mut TestGame, run: &mut Run) -> std::result::Result<(), Trouble> {
-        self.beat.after.store(run.played.ticks, Ordering::Relaxed);
-        if self.slowly {
-            let attempt = self.beat.attempt.load(Ordering::Relaxed);
-            say(&Said::At(Some(attempt), run.played.ticks));
-        }
-        let began = Instant::now();
-        let now = (began - self.began).as_millis();
-        self.beat
-            .since
-            .store(u64::try_from(now).unwrap_or(0).max(1), Ordering::Release);
-        let stepped = catch_unwind(AssertUnwindSafe(|| game.step()));
-        let took = u64::try_from(began.elapsed().as_nanos()).unwrap_or(u64::MAX);
-        self.beat.since.store(0, Ordering::Release);
-        // The panic of a rule comes back as an error that names the rule. The line is the hook's.
-        let first = PANICKED.take();
-        match (stepped, first) {
-            (Ok(Ok(())), _) => {}
-            (Ok(Err(why)), None) => {
-                return Err(broke(FailureKind::Refused, why.to_string(), None, run));
-            }
-            (Ok(Err(why)), Some((_, line))) => {
-                return Err(broke(FailureKind::Panicked, why.to_string(), line, run));
-            }
-            (Err(_), first) => {
-                let (what, line) =
-                    first.unwrap_or_else(|| ("a panic with no message".into(), None));
-                return Err(broke(FailureKind::Panicked, what, line, run));
-            }
-        }
+    fn tick(&mut self, game: &mut TestGame, run: &mut Run) -> Broken<()> {
+        let ((), took) = self.may_break(run, false, || game.step())?;
         if took > run.played.slowest.0 {
             run.played.slowest = (took, run.played.ticks);
         }
@@ -565,28 +594,56 @@ impl Player {
         Ok(())
     }
 
+    /// Run the game's own code, a tick or its frame functions, and say what broke in it or how many
+    /// nanoseconds it took. Whoever watches the beat stops the program if it never ends.
+    fn may_break<T>(
+        &self,
+        run: &Run,
+        drawing: bool,
+        work: impl FnOnce() -> Result<T>,
+    ) -> Broken<(T, u64)> {
+        if self.slowly {
+            say(&Said::At(Moment {
+                after: run.played.ticks,
+                drawing,
+                ..self.beat.moment()
+            }));
+        }
+        watched(&self.beat, self.began, run, drawing, work)
+    }
+
+    /// Begin the world with this seed. The rules that make it may break, and they may do so for one
+    /// seed in a hundred.
+    fn begin_or_break(&mut self, seed: u64) -> Broken<TestGame> {
+        let (beat, began) = (Arc::clone(&self.beat), self.began);
+        let run = Run::new(&Plan::nothing(&Habits::default()));
+        watched(&beat, began, &run, false, || self.begin(seed)).map(|(game, _)| game)
+    }
+
+    /// The start of a world with a seed of its own, for an attempt that begins there.
+    pub(super) fn start_elsewhere(&mut self, seed: u64, plan: &Plan<'_>) -> Broken<World> {
+        stop_short(plan, &Run::new(plan), false)?;
+        self.beat.attempt.store(plan.number, Ordering::Relaxed);
+        let game = self.begin_or_break(seed);
+        self.beat.attempt.store(NO_ATTEMPT, Ordering::Relaxed);
+        let mut game = game?;
+        game.hold_on();
+        let world = game.keep_world();
+        self.game = Some(game);
+        Ok(world)
+    }
+
     /// Play a part of a way as it was played before.
     fn follow(
         &mut self,
         hands: &[Stretch],
-        each: &mut dyn FnMut(&mut Self, &mut TestGame, u64) -> std::result::Result<(), Trouble>,
-    ) -> std::result::Result<(), Trouble> {
+        each: &mut dyn FnMut(&mut Self, &mut TestGame, u64) -> Broken<()>,
+    ) -> Broken<()> {
         let mut game = self.game.take().expect("a game with a world in it");
-        let nothing = Habits::default();
-        let mut run = Run::new(&Plan {
-            number: 0,
-            temper: Temper::Careful,
-            ticks: 0,
-            seed: 0,
-            habits: &nothing,
-            script: None,
-            guide: None,
-            breaks: None,
-        });
+        let mut run = Run::new(&Plan::nothing(&Habits::default()));
         for stretch in hands {
             run.begin_stretch(stretch);
-            self.take_up(&mut game, stretch)
-                .map_err(|why| broke(FailureKind::Refused, why.to_string(), None, &run))?;
+            self.take_up(&mut game, stretch, &run)?;
             for _ in 0..stretch.ticks {
                 self.tick(&mut game, &mut run)?;
                 each(self, &mut game, run.played.slowest.0)?;
@@ -598,27 +655,39 @@ impl Player {
     }
 
     /// Play a way from the start of its world in a game that has played nothing else, and say what
-    /// came of it. The recording holds at most the last `last` ticks.
+    /// came of it. The recording holds at most the last `last` ticks. `draws` has the screen drawn
+    /// after every tick, for a way to where that breaks.
     pub(super) fn walk(
         &mut self,
         way: &Way,
         record: Option<(&Path, u64)>,
         looks: bool,
+        draws: bool,
     ) -> Result<Walked> {
-        let mut game = self.begin(way.seed)?;
+        let mut walked = Walked::default();
+        let mut game = match self.begin_or_break(way.seed) {
+            Ok(game) => game,
+            Err(trouble) => {
+                walked.trouble = Some(trouble);
+                return Ok(walked);
+            }
+        };
         game.hold_on();
         let from = record.map_or(0, |(_, last)| way.ticks().saturating_sub(last));
         if let Some((file, _)) = record.filter(|_| from == 0) {
             game.record_to_file(file)?;
         }
-        let mut walked = Walked {
-            digest: String::new(),
-            ticks: 0,
-            trouble: None,
-            looks: Vec::new(),
-            took: Vec::new(),
-        };
         let mut feet = Feet::default();
+        let nothing = Habits::default();
+        let run = Run::new(&Plan::nothing(&nothing));
+        let picture = |player: &Self, game: &mut TestGame| {
+            let drawn = player.may_break(&run, true, || game.offered_labels());
+            drawn.map(drop)
+        };
+        if draws && let Err(trouble) = picture(self, &mut game) {
+            walked.trouble = Some(trouble);
+            return Ok(walked);
+        }
         self.game = Some(game);
         let done = {
             let walked = &mut walked;
@@ -636,7 +705,7 @@ impl Player {
                         walked.looks.push(player.look(game, feet.stands));
                     }
                 }
-                Ok(())
+                if draws { picture(player, game) } else { Ok(()) }
             })
         };
         if let Err(mut trouble) = done {
@@ -841,7 +910,69 @@ fn broke(kind: FailureKind, what: String, line: Option<String>, run: &Run) -> Tr
         line,
         at: run.at,
         after: run.played.ticks,
+        drawing: false,
     }
+}
+
+/// Run the game's own code while somebody watches that it comes to an end.
+fn watched<T>(
+    beat: &Beat,
+    since: Instant,
+    run: &Run,
+    drawing: bool,
+    work: impl FnOnce() -> Result<T>,
+) -> Broken<(T, u64)> {
+    beat.after.store(run.played.ticks, Ordering::Relaxed);
+    beat.drawing.store(drawing, Ordering::Relaxed);
+    // An old panic that nobody asked about is not this one.
+    let _old = PANICKED.take();
+    let began = Instant::now();
+    let now = (began - since).as_millis();
+    beat.since
+        .store(u64::try_from(now).unwrap_or(0).max(1), Ordering::Release);
+    let done = catch_unwind(AssertUnwindSafe(work));
+    let took = u64::try_from(began.elapsed().as_nanos()).unwrap_or(u64::MAX);
+    beat.since.store(0, Ordering::Release);
+    // The panic of a rule comes back as an error that names the rule. The line is the hook's.
+    let (kind, what, line) = match (done, PANICKED.take()) {
+        (Ok(Ok(done)), _) => return Ok((done, took)),
+        (Ok(Err(why)), None) => (FailureKind::Refused, why.to_string(), None),
+        (Ok(Err(why)), Some((_, line))) => (FailureKind::Panicked, why.to_string(), line),
+        (Err(_), first) => {
+            let (what, line) = first.unwrap_or_else(|| ("a panic with no message".into(), None));
+            (FailureKind::Panicked, what, line)
+        }
+    };
+    let what = if drawing && kind == FailureKind::Panicked {
+        format!("as the screen was drawn: {what}")
+    } else {
+        what
+    };
+    Err(Trouble {
+        drawing,
+        ..broke(kind, what, line, run)
+    })
+}
+
+/// Stop short of what is known to end the program or never to end.
+fn stop_short(plan: &Plan<'_>, run: &Run, drawing: bool) -> Broken<()> {
+    let here = |skip: &&Skip| skip.after == run.played.ticks && skip.drawing == drawing;
+    plan.breaks.filter(here).map_or(Ok(()), |skip| {
+        Err(Trouble {
+            drawing,
+            ..broke(skip.how, skip.what.clone(), None, run)
+        })
+    })
+}
+
+/// A label on the screen to press, or a place for the pointer.
+fn something_to_press(labels: &[String], dice: &mut Dice, points: bool) -> Option<Shown> {
+    if !labels.is_empty() && dice.chance(0.6) {
+        return Some(Shown::Click(labels[dice.below(labels.len())].clone()));
+    }
+    #[expect(clippy::cast_possible_truncation, reason = "a share needs no more")]
+    let share = |dice: &mut Dice| dice.share() as f32;
+    (points && dice.chance(0.6)).then(|| Shown::Point([share(dice), share(dice)]))
 }
 
 fn is_nowhere(at: [f32; 3]) -> bool {
@@ -850,7 +981,7 @@ fn is_nowhere(at: [f32; 3]) -> bool {
 }
 
 /// Refuse a world in which something stands nowhere.
-fn nowhere(game: &TestGame, run: &Run) -> std::result::Result<(), Trouble> {
+fn nowhere(game: &TestGame, run: &Run) -> Broken<()> {
     // Every one of a crowd would cost as much as the tick. The player is looked at each time.
     let checked = run.played.ticks.is_multiple_of(LOOK * 8);
     let found = run
@@ -865,6 +996,7 @@ fn nowhere(game: &TestGame, run: &Run) -> std::result::Result<(), Trouble> {
             line: None,
             at: run.at.filter(|at| !is_nowhere(*at)),
             after: run.played.ticks,
+            drawing: false,
         })
     })
 }
@@ -947,6 +1079,7 @@ impl Bounds {
             // Where it left says where the edge or the hole is. Where it is now does not.
             at: run.inside,
             after: run.played.ticks,
+            drawing: false,
         })
     }
 }

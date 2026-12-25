@@ -47,10 +47,21 @@ impl Search {
                 ));
             }
         }
+        let goal = given["goal"].as_str().map(str::trim);
+        if goal.is_some_and(|goal| {
+            goal.split('=')
+                .next()
+                .is_none_or(|word| word.trim().is_empty())
+        }) {
+            return Err(bad(
+                "goal",
+                "names a word of the game, as in `phase=Cleared` or `Climb.lit`",
+            ));
+        }
         Ok(Some(Self {
             seed: given["first_seed"].as_u64().unwrap_or(0),
             ticks: given["ticks"].as_u64().unwrap_or(TICKS),
-            goal: given["goal"].as_str().map(str::to_owned),
+            goal: goal.map(str::to_owned),
         }))
     }
 }
@@ -80,6 +91,7 @@ pub(super) fn search(
         }
         let folder = build::target(cargo)?.join("explore");
         fs::create_dir_all(&folder)?;
+        let _alone = alone(&folder)?;
         let version = version(directory, &offered.rules)?;
         let before = put_aside(&folder, &version)?;
         let ask = Ask {
@@ -150,13 +162,27 @@ fn version(directory: &Path, rules: &str) -> Result<String> {
     Ok(digest[..12].to_owned())
 }
 
+/// Hold this folder until the search is over. Two at once would write each other's plays.
+fn alone(folder: &Path) -> Result<std::fs::File> {
+    let lock = fs::create(folder.join("lock"))?;
+    match lock.try_lock() {
+        Ok(()) => Ok(lock),
+        Err(std::fs::TryLockError::WouldBlock) => Err(
+            "another search of this game is running, and each writes its plays and maps to target/explore. Ask again when that one is done"
+                .into(),
+        ),
+        Err(std::fs::TryLockError::Error(why)) => Err(why.into()),
+    }
+}
+
 /// Clear the last search's pictures and plays, and put aside what it found if it was of another
 /// version. Gives back what this search is to be compared with.
 fn put_aside(folder: &Path, version: &str) -> Result<Option<PathBuf>> {
     let (last, before) = (folder.join("kept.json"), folder.join("before.json"));
     let read = fs::read(&last).ok();
     let kept = read.and_then(|read| serde_json::from_slice::<Kept>(&read).ok());
-    if kept.is_some_and(|kept| kept.version != version) {
+    // One that cannot be read is put aside too, so that the search can say so.
+    if last.exists() && kept.is_none_or(|kept| kept.version != version) {
         fs::rename(&last, &before)?;
     }
     for entry in fs::read_dir(folder)? {
@@ -213,5 +239,23 @@ fn shorten(value: &mut Value, directory: &Path) {
             }
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{alone, fs};
+
+    #[test]
+    fn a_second_search_of_a_game_is_refused_while_the_first_runs() {
+        let name = format!("thrum-explore-alone-{}", std::process::id());
+        let folder = std::env::temp_dir().join(name);
+        fs::create_dir_all(&folder).unwrap();
+        let first = alone(&folder).unwrap();
+        let why = alone(&folder).unwrap_err().to_string();
+        assert!(why.contains("another search of this game is running"));
+        drop(first);
+        assert!(alone(&folder).is_ok());
+        fs::remove_dir_all(&folder).unwrap();
     }
 }

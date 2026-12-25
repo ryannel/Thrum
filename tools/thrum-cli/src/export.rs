@@ -25,6 +25,7 @@ use crate::{
     catalog, editor,
     engine::Stage,
     metadata,
+    own::Turn,
     rules::{self, Cargo, has_kind, probe::messages, text},
     source,
 };
@@ -250,6 +251,16 @@ impl Plan<'_> {
         Ok(copied + fs::copy(&self.catalog, destination.join("catalog.json"))?)
     }
 
+    /// Wait for the folder this export's build writes into, until what it made has been copied.
+    pub(super) fn turn(&self, target: ExportTarget) -> Result<Turn> {
+        let folder = Path::new(text(self.cargo.metadata, "target_directory")?);
+        Turn::wait(&folder.join(if target == ExportTarget::Web {
+            triple(target)
+        } else {
+            "release"
+        }))
+    }
+
     /// The path of the one binary or library Cargo reported for the game's package.
     pub(super) fn built(
         &self,
@@ -457,6 +468,7 @@ fn mac(plan: &Plan<'_>, folder: &Path) -> Result<Value> {
     build
         .args(["-p", text(plan.cargo.game, "name")?, "--bin", &binary])
         .env("THRUM_SDK_CONTENT_JSON", plan.content()?);
+    let turn = plan.turn(ExportTarget::Mac)?;
     let executable = plan.built(&mut build, "bin", None)?;
     let package = text(plan.cargo.game, "name")?;
     let app = folder.join(format!("{package}.app"));
@@ -464,6 +476,7 @@ fn mac(plan: &Plan<'_>, folder: &Path) -> Result<Value> {
     fs::create_dir_all(contents.join("MacOS"))?;
     let program = contents.join("MacOS").join(&binary);
     fs::copy(&executable, &program)?;
+    drop(turn);
     let store_bytes = plan.native_store(&contents.join("Resources"))?;
     fs::write(
         contents.join("Info.plist"),

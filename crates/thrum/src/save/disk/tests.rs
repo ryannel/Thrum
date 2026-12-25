@@ -3,6 +3,7 @@ use std::path::Path;
 use thrum_test_support::Scratch;
 
 use super::{Disk, free_name, put_back, replace};
+use crate::save::Aside;
 
 fn text(path: &Path) -> String {
     std::fs::read_to_string(path).expect("test fixture")
@@ -39,9 +40,9 @@ fn a_kept_file_never_takes_the_name_of_another() {
         (2, "best.unreadable-3.save"),
     ] {
         std::fs::write(&path, round.to_string()).unwrap();
-        let kept = disk.keep_aside(&path);
+        let kept = disk.keep_aside(&path, Aside::Unreadable);
         assert_eq!(kept, folder.join(name));
-        assert_eq!(disk.keep_aside(&path), kept);
+        assert_eq!(disk.keep_aside(&path, Aside::Unreadable), kept);
         assert_eq!(text(&path), round.to_string(), "not moved before a write");
         disk.write(path.clone(), *b"new");
         while disk.completed().is_empty() {
@@ -66,7 +67,7 @@ fn a_write_that_fails_leaves_the_old_file_under_its_own_name() {
     // The new file cannot be made, as on a full disk.
     let next = folder.join(format!(".best.save-{}.tmp", std::process::id()));
     std::fs::create_dir(&next).unwrap();
-    let aside = free_name(&path);
+    let aside = free_name(&path, "unreadable");
     replace(&path, b"new", Some(&aside)).unwrap_err();
     assert_eq!(text(&path), "old");
     assert!(!aside.exists());
@@ -100,7 +101,7 @@ fn whatever_holds_the_name_is_kept() {
     std::fs::write(path.join("inside"), "old").unwrap();
     let disk = Disk::default();
     disk.read(&path, 99).unwrap_err();
-    let kept = disk.keep_aside(&path);
+    let kept = disk.keep_aside(&path, Aside::Unreadable);
     disk.write(path.clone(), *b"new");
     drop(disk);
     assert_eq!(text(&path), "new");
