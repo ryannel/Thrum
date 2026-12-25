@@ -43,7 +43,11 @@ struct WoodCard {
     output.lean = plant.lean;
     let choice = wood_choose(wood_unturned(toward, plant.turn.xy));
     output.views = choice.views;
-    output.shares = choice.shares;
+    // The smaller it is on the screen, the more of it is the nearest view alone.
+    let rows = transpose(view.unjittered_view_proj);
+    let tall = reach.y * length(rows[1].xyz) / max(length(away), 1e-3);
+    let alone = pow(choice.shares, vec3(mix(9.0, 1.0, smoothstep(0.012, 0.05, tall))));
+    output.shares = alone / (alone.x + alone.y + alone.z);
     output.more = plant.more;
     return output;
 }

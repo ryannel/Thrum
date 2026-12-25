@@ -203,7 +203,7 @@ impl Eye {
     }
 
     /// How far off a square lies: from its nearest point.
-    fn off(&self, bounds: ShadowBounds) -> f32 {
+    pub(super) fn off(&self, bounds: ShadowBounds) -> f32 {
         let [low, high] = bounds.corners().map(Vec3::from);
         self.at.distance(self.at.clamp(low, high))
     }

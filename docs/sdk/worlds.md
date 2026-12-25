@@ -193,7 +193,8 @@ fn fellable(level: Level3d, mut entities: Entities) {
 }
 ```
 
-`thrum mcp` shows for each planting how many stand and why others do not. If trees lean over a path, keep a wider strip of it
+`trace` in [`thrum mcp`](agent.md) lists for each planting how many stand, and how many places it left out for water, a
+slope, a clearing, a solid piece or another planting. If trees lean over a path, keep a wider strip of it
 clear: `apart` and `keep_clear` measure from trunk to trunk, not from leaf to leaf. In a model's leaves, a material with
 `alphaMode` `MASK` that is `doubleSided` is lit as a leaf is, with the Sun coming through it from behind.
 

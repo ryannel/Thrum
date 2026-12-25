@@ -157,6 +157,9 @@ impl Runs {
     }
 }
 
+/// How many of the far squares are drawn from the nearest on, to hide what stands behind them.
+const HIDES: usize = 96;
+
 /// One planting on the device.
 struct Live {
     /// Its own, as no other planting has had.
@@ -273,6 +276,7 @@ impl Live {
         self.swayed.clear();
         self.leans[0].fill(Vec2::ZERO);
         let (mut whole, mut thinning, mut cards) = (Vec::new(), Vec::new(), Vec::new());
+        let mut far = Vec::new();
         for (index, square) in self.stand.squares.iter().enumerate() {
             let seen = square.bounds.overlaps_clip(frame.view_proj);
             if !stand::is_near(eye, square, &kind) {
@@ -285,7 +289,7 @@ impl Live {
                     }
                 }
                 if seen {
-                    stand::add(&mut self.cards.still, square.plants.clone());
+                    far.push((eye.off(square.bounds), square.plants.clone()));
                 }
                 continue;
             }
@@ -352,8 +356,16 @@ impl Live {
             eye.at
                 .distance_squared(glam::Vec4::from(row.place).truncate())
         };
-        for rows in [&mut whole, &mut thinning] {
+        for rows in [&mut whole, &mut thinning, &mut cards] {
             rows.sort_unstable_by(|a, b| off(a).total_cmp(&off(b)));
+        }
+        far.sort_unstable_by(|(a, _), (b, _)| a.total_cmp(b));
+        // The rest stand behind these, and are few runs in the order of the buffer.
+        if let Some((_, behind)) = far.split_at_mut_checked(HIDES) {
+            behind.sort_unstable_by_key(|(_, plants)| plants.start);
+        }
+        for (_, plants) in far {
+            stand::add(&mut self.cards.still, plants);
         }
         let mut then = |rows: &[Row], runs: &mut Vec<Range<u32>>| {
             let first = count(self.written.len());
@@ -638,12 +650,16 @@ impl SceneContribution for Wood {
                             })
                         });
                 }
-                let cards = if lights {
-                    programs.light_cards()
-                } else {
-                    programs.fill_cards()
-                };
-                for plants in live.cards.of(live) {
+            }
+            let cards = if lights {
+                programs.light_cards()
+            } else {
+                programs.fill_cards()
+            };
+            for near in [true, false] {
+                for live in &self.live {
+                    let [still, leaning] = live.cards.of(live);
+                    let plants = if near { leaning } else { still };
                     live.resident.draw_cards(pass, plants, SHADED, Some(cards));
                 }
             }

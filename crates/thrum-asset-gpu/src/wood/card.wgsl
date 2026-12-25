@@ -53,34 +53,31 @@ fn wood_met(at: vec3<f32>, along: vec3<f32>, size: vec4<f32>, choice: WoodChoice
         let reach = wood_reach(size, one.toward);
         let facing = dot(along, one.toward);
         if abs(facing) < 1e-3 { continue; }
-        // Where the ray passes the middle of this view, and then the depth that it shows there.
+        // Where the ray passes the middle of this view, and then the depth that it shows there. A texel as
+        // large as what the second step would move by does without it.
+        let steps = select(2u, 1u, level >= 2.0);
         var deep = 0.0;
         var place = vec2(0.0);
         var shown = vec4(0.0);
-        for (var step = 0u; step < 2u; step++) {
+        var colour = vec4(0.0);
+        for (var step = 0u; step < steps; step++) {
             let point = at + along * (dot(middle + one.toward * deep - at, one.toward) / facing) - middle;
             place = vec2(dot(point, one.right) / reach.x, dot(point, one.up) / reach.y);
             let uv = place * vec2(0.5, -0.5) + 0.5;
+            colour = textureSampleLevel(base_textures, material_sampler, uv, i32(layer), level);
+            if colour.a < 0.02 { break; }
             shown = textureSampleLevel(normal_textures, material_sampler, uv, i32(layer), level);
-            if step == 0u {
-                let kept = textureSampleLevel(base_textures, material_sampler, uv, i32(layer), level).a;
-                if kept < 0.02 { continue; }
-                deep = (shown.z / kept * 2.0 - 1.0) * reach.z;
-            }
+            deep = (shown.z / colour.a * 2.0 - 1.0) * reach.z;
         }
-        if any(abs(place) > vec2(1.0)) { continue; }
-        let uv = place * vec2(0.5, -0.5) + 0.5;
-        let colour = textureSampleLevel(base_textures, material_sampler, uv, i32(layer), level);
-        if colour.a < 0.02 { continue; }
+        if colour.a < 0.02 || any(abs(place) > vec2(1.0)) { continue; }
         let tilt = clamp(shown.xy / colour.a * 2.0 - 1.0, vec2(-1.0), vec2(1.0));
         let out = sqrt(max(1.0 - dot(tilt, tilt), 0.0));
-        let depth = (shown.z / colour.a * 2.0 - 1.0) * reach.z;
         seen.colour += colour.rgb * share;
         seen.cover += colour.a * share;
         seen.leaf += shown.w * share;
         seen.normal += (one.right * tilt.x + one.up * tilt.y + one.toward * out) * (colour.a * share);
         seen.at += (middle + one.right * place.x * reach.x + one.up * place.y * reach.y
-            + one.toward * depth) * (colour.a * share);
+            + one.toward * deep) * (colour.a * share);
     }
     if seen.cover > 0.0 {
         let encoded = seen.colour / seen.cover;

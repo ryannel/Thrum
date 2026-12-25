@@ -187,6 +187,8 @@ fn open_turns(hosted: Hosted, prepare: &serde_json::Value) -> Result<(Turns, Str
     } = pollster::block_on(open_device(&hosted))?;
     let rate = u64::from(hosted.rate());
     let mut offscreen = Offscreen::new(hosted.offscreen(), &device, &capabilities, &queue, output)?;
+    // The world waits for its files, and two programs would start it at different pictures.
+    super::settle(&mut offscreen, Duration::ZERO)?;
     offscreen.set_timing_requested(true);
     let scale = RenderScale::STEPS
         .into_iter()
