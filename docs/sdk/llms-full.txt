@@ -5008,7 +5008,8 @@ model](models.md) of your own, foot at its origin, or shapes put together with `
   look: a model saved again, another colour or another crown stands where the last did. Water poured over some takes them
   away, and they are back when it goes.
 - **A solid one is like any other solid piece.** Whoever lands on a planted stone stands on it, and `ground_height` over
-  a trunk is the height of its top. For the ground under it, send a [ray](levels3d.md#ask-what-is-near-in-sight-and-underfoot) down `.on(GROUND)`.
+  a trunk is the height of its top. For the ground under it, send
+  [a ray](levels3d.md#ask-what-is-near-in-sight-and-underfoot) down `.on(GROUND)`.
 - **The second sort** fills the gaps that the first left, and grows where that stood if it goes. Grass stays under both as
   the soil says.
 - **They lean in the wind** that `weather.wind_at` reads, so the gust that lifts a kite crosses the trees under it.
