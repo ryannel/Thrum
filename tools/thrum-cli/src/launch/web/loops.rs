@@ -11,8 +11,9 @@
 
 /// The engine's function that reads the clock. It returns the rounds until its next call.
 pub(in crate::launch) const LOOK: &str = "thrum_look";
-/// The rounds before the first call.
-const ROUNDS: u8 = 64;
+/// The rounds before the first call. One more would need a second byte, or the program reads it as a
+/// number below zero, which is four thousand million rounds.
+const ROUNDS: u8 = 63;
 
 /// The same program with the loops of these crates counted, or nothing if it can't be read.
 pub(super) fn counted(wasm: &[u8], crates: &[String]) -> Option<Vec<u8>> {
@@ -383,7 +384,7 @@ mod tests {
             "the package's loop"
         );
         assert_eq!(
-            rounds(&[2, 0x7f, 1, 0x41, 0, 0x0b, 0x7f, 1, 0x41, 64, 0x0b]),
+            rounds(&[2, 0x7f, 1, 0x41, 0, 0x0b, 0x7f, 1, 0x41, 63, 0x0b]),
             1
         );
         assert_eq!(sections(&counted).map(|all| all.len()), Some(6));

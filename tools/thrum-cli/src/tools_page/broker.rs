@@ -31,7 +31,14 @@ pub(super) struct Broker {
     pub(super) voice: Voice,
     /// The rule that has not come back, so that the game answers nothing.
     hang: Option<Hang>,
+    /// Somebody watches the game's program, and will say what became of it.
+    pub(super) watched: bool,
+    /// Since when that program answers nothing more.
+    lost: Option<Instant>,
 }
+
+/// How long to wait for what became of a program that closed its link.
+const BECOMES: Duration = Duration::from_secs(1);
 
 /// A rule that does not come back, and since when.
 struct Hang {
@@ -94,7 +101,7 @@ impl Broker {
                     &route.client,
                     route.id,
                     "no-answer",
-                    "the game's page was replaced or closed before it answered. Read status before asking again for something that changes the game",
+                    "the game was closed or replaced before it answered, or its page is busy with something that does not end. Read status before asking again for something that changes the game",
                 );
             } else if agent {
                 self.reject(&route.client, route.id, "not-attached", AWAY);
@@ -186,13 +193,35 @@ impl Broker {
         }
     }
 
+    /// The game's program closed its link. What ended it is known a moment later, and answers those
+    /// who asked for something.
+    pub(super) fn lose(&mut self) {
+        if self.watched {
+            self.heard = None;
+            self.lost = Some(Instant::now());
+        } else {
+            self.disconnect();
+        }
+    }
+
+    /// Nobody said what became of the program, so those who asked hear that it is gone.
+    pub(super) fn give_up(&mut self) -> bool {
+        let gone = self.lost.is_some_and(|lost| lost.elapsed() > BECOMES);
+        if gone {
+            self.disconnect();
+        }
+        gone
+    }
+
     pub(super) fn disconnect(&mut self) {
+        self.lost = None;
         self.hang = None;
         self.observation = None;
         self.heard = None;
         self.outgoing.clear();
         for observer in self.clients.values_mut() {
-            observer.events.clear();
+            // An answer that waits to be read still answers. The rest was about that game.
+            observer.events.retain(|event| event["id"].is_number());
             observer.events.push_back(json!({"event": "disconnected"}));
         }
         self.abandon(|_| true);
@@ -508,6 +537,38 @@ mod tests {
             let mut outside = self.clients.iter().filter(|(name, _)| *name != "mcp");
             outside.any(|(_, client)| client.seen > then)
         }
+    }
+
+    #[test]
+    fn whoever_asked_a_program_that_a_rule_ended_hears_of_the_rule() {
+        let ask = json!({"client": "mcp", "requests": [{"id": 7, "request": "step"}]});
+        let fault = json!({"error": "T0307: rule walk", "error_code": "T0307"});
+        let mut broker = Broker {
+            watched: true,
+            ..Broker::default()
+        };
+        broker.heard();
+        broker.poll(&ask, true).unwrap();
+        broker.lose();
+        assert!(!broker.give_up(), "what ended it may still be said");
+        assert_eq!(broker.take_events("mcp").unwrap().len(), 0);
+        // The program starts again before anybody read the answer.
+        broker.fail(&fault);
+        broker.disconnect();
+        let told = broker.take_events("mcp").unwrap();
+        assert_eq!(
+            (&told[0]["id"], &told[0]["error"]),
+            (&json!(7), &fault["error"])
+        );
+
+        broker.heard();
+        broker.poll(&ask, true).unwrap();
+        assert_eq!(broker.outgoing().len(), 1);
+        broker.lose();
+        broker.lost = Some(Instant::now() - BECOMES * 2);
+        assert!(broker.give_up());
+        let told = broker.take_events("mcp").unwrap();
+        assert_eq!(told.back().unwrap()["error_code"], "no-answer");
     }
 
     #[test]

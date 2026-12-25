@@ -110,6 +110,7 @@ impl Program {
             started: 0,
             over: None,
         }));
+        bridge.watch_program(true);
         let stop = Arc::new(AtomicBool::new(false));
         let watch = thread::Builder::new().name("game watch".into()).spawn({
             let (held, stop, bridge) = (Arc::clone(&held), Arc::clone(&stop), bridge.clone());
@@ -117,6 +118,7 @@ impl Program {
                 while !stop.load(Ordering::Relaxed) {
                     lock(&held).look(&bridge);
                     bridge.show_waiting();
+                    bridge.give_up();
                     thread::sleep(LOOK);
                 }
             }
@@ -169,6 +171,7 @@ impl Drop for Program {
         let held = &mut *lock(&self.held);
         let _stopped = held.child.kill();
         let _waited = held.child.wait();
+        self.bridge.watch_program(false);
     }
 }
 

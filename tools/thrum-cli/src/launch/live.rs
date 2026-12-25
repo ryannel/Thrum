@@ -80,12 +80,18 @@ impl Live {
     }
 
     /// A program that was started again has the shaders of its build. Give it those saved since.
-    fn give_again(&mut self, host: &AgentGame) -> Result<()> {
+    fn give_again(&mut self, host: &mut AgentGame) -> Result<()> {
+        // Whatever was saved, a rule that hangs would keep it out.
+        if let Some(program) = &host.program {
+            program.free()?;
+        }
         let started = host.program.as_ref().map_or(0, Program::started_again);
         if started == self.started {
             return Ok(());
         }
         self.started = started;
+        // It waits for a correction, which may be the code that it has.
+        host.code_unconfirmed = true;
         connected(&host.tools.bridge)?;
         if let Some(shaders) = &self.native_shaders {
             request(

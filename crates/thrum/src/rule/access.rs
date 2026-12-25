@@ -757,7 +757,7 @@ impl Signature {
             if !present(column.key) {
                 return Err(Error::refused(
                     "T0234",
-                    format!("{rule}, {name}, {player:?}, {entity:?}"),
+                    format!("{rule}, {name}, {player:?}, entity {entity}"),
                     format!("the character lacks {}", column.name),
                     "Spawn or possess a character with the control function's components.",
                 ));
@@ -774,7 +774,7 @@ impl Signature {
                 {
                     return Err(Error::refused(
                         "T0237",
-                        format!("{rule}, {query}, {player:?}, {entity:?}"),
+                        format!("{rule}, {query}, {player:?}, entity {entity}"),
                         format!(
                             "the query reaches its own character's {} and one access writes",
                             column.name
@@ -794,7 +794,7 @@ impl Signature {
         disabled: bool,
         present: impl Fn(ComponentKey) -> bool,
     ) -> Result {
-        self.validate_projection(rule, || format!("{entity:?}"), disabled, present)
+        self.validate_projection(rule, || format!("entity {entity}"), disabled, present)
     }
 
     pub(crate) fn validate_projection(

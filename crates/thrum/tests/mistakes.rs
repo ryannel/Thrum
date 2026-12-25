@@ -205,7 +205,7 @@ fn conflicting<M>(name: &str, rules: impl Rules<M> + 'static) -> Result {
             "parameter 1",
             "parameter 2",
             "Health",
-            "Entity(1)",
+            "entity 1",
             "writes",
             "disjoint",
         ],
@@ -255,7 +255,7 @@ fn runtime_rejects_query_aliasing_when_the_component_set_exists() -> Result {
             "parameter 1",
             "parameter 2",
             "Health",
-            "Entity(1)",
+            "entity 1",
             "disjoint",
         ],
     );

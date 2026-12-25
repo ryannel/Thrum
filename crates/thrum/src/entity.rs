@@ -1426,7 +1426,7 @@ impl Changes {
                         if !self.knows(entity) || self.family_retired.contains(&entity) {
                             return Err(Error::refused(
                                 "T0313",
-                                format!("{entity:?}"),
+                                format!("entity {entity}"),
                                 "attachment needs a live or reserved entity",
                                 "Use a handle that has not been despawned.",
                             ));

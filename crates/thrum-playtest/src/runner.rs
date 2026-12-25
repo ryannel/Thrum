@@ -273,6 +273,10 @@ impl Worker {
         thread::spawn(move || {
             for line in lines(output) {
                 let Some(answer) = line.strip_prefix(MARK) else {
+                    // An answer begins on a line of its own, and may leave an empty one before it.
+                    if line.is_empty() {
+                        continue;
+                    }
                     let mut printed = held(&printed);
                     printed.lines += 1;
                     if printed.first.len() < SHOWN {

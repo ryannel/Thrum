@@ -643,7 +643,7 @@ pub(crate) fn spatial_error(error: thrum_sim2d::QueryError) -> Error {
 fn collider_error(entity: Entity) -> Error {
     Error::refused(
         "T0310",
-        format!("Collider2d of {entity:?}"),
+        format!("Collider2d of entity {entity}"),
         "its place or its size is outside what Space2d covers",
         "Use finite numbers up to 16,777,216 units, and no negative size.",
     )

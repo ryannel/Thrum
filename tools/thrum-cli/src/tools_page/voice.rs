@@ -72,13 +72,15 @@ impl Voice {
             if let Ok(notice) = serde_json::from_str::<String>(notice) {
                 self.notice(notice);
             }
-        } else {
+        } else if !line.is_empty() || self.shows {
             if output && self.shows {
                 let _shown = writeln!(io::stdout().lock(), "{line}");
             } else {
                 show(line);
             }
-            keep(&mut self.printed, &mut self.next, FEW, line.to_owned());
+            if !line.is_empty() {
+                keep(&mut self.printed, &mut self.next, FEW, line.to_owned());
+            }
         }
     }
 

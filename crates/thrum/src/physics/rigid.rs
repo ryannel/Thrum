@@ -195,7 +195,10 @@ pub(crate) fn refused(
     remedy: &'static str,
 ) -> Error {
     let step = step.trim_start_matches("thrum::");
-    let object = entity.map_or_else(|| step.to_owned(), |entity| format!("{step}, {entity:?}"));
+    let object = entity.map_or_else(
+        || step.to_owned(),
+        |entity| format!("{step}, entity {entity}"),
+    );
     Error::refused("T0252", object, why, remedy)
 }
 

@@ -2307,11 +2307,11 @@ impl TestGame {
                     handle,
                     |stored| stored.0,
                 )
-                .map_err(|error| Error::invalid(format!("{entity:?}"), error.to_string()));
+                .map_err(|error| Error::invalid(format!("entity {entity}"), error.to_string()));
         }
         Err(Error::refused(
             "T0502",
-            format!("{entity:?} and {}", type_name::<T>()),
+            format!("entity {entity} and {}", type_name::<T>()),
             "entity is gone or lacks the component",
             "Use a live entity that holds the requested component.",
         ))

@@ -33,6 +33,13 @@ impl Session<'_> {
             errors.push(crate::refusal::document(why.as_ref()));
             answer = Ok(json!({}));
         }
+        // Every call that met the same failure has it. Here it is said once.
+        let mut told = std::collections::BTreeSet::new();
+        errors.retain(|row| {
+            row["error"]
+                .as_str()
+                .is_none_or(|why| told.insert(why.to_owned()))
+        });
         let mut answer = answer?;
         // A failure that answered a request was told there. This is the rest.
         for fault in answer["faults"].take().as_array_mut().into_iter().flatten() {

@@ -374,7 +374,7 @@ fn failed_layer_rebuild_does_not_leak_positions_into_a_retry() -> Result {
     assert!(
         refused
             .to_string()
-            .contains(&format!("Collider2d of {prop:?}")),
+            .contains(&format!("Collider2d of entity {prop}")),
         "{refused}"
     );
     assert_eq!(game.digest(), before);

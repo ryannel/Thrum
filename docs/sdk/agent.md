@@ -113,7 +113,7 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 [`log!`](rules.md#say-something-from-a-rule) under `said`, and under `printed` what came from a `println!` or
 a `dbg!`. Each line of the source has one row, however often it spoke:
 
-```json
+```text
 {"errors":[],"said":[{"at":"src/rules.rs:11:9","rule":"casks::rules::leak","times":180,"ticks":[1,90],
  "last":[{"tick":90,"entity":"1","text":"holds 4"},{"tick":90,"entity":"c","text":"holds 7"}]}]}
 ```

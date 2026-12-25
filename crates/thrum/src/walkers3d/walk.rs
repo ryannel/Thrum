@@ -143,7 +143,7 @@ pub(super) fn size(
 fn unfit(entity: Entity, why: &str) -> Error {
     Error::refused(
         "T0628",
-        format!("walkers3d::step, {entity:?}"),
+        format!("walkers3d::step, entity {entity}"),
         format!("a Walker3d {why}"),
         "Give it Collider3d::capsule(radius, height).standing(), which says how big it is.",
     )
@@ -351,7 +351,7 @@ impl Scratch {
             let sort = sort.ok_or_else(|| {
                 Error::refused(
                     "T0629",
-                    format!("walkers3d::step, {entity:?}"),
+                    format!("walkers3d::step, entity {entity}"),
                     format!(
                         "a body {} m wide and {} m high is a fifth sort of walker in this scene",
                         (radius * 2).f32(),
@@ -1132,7 +1132,7 @@ fn say_no_way(entity: Entity, goal: Vec3, why: impl FnOnce() -> String) {
         let [x, y, z] = goal.f32().map(|axis| (axis * 100.0).round() / 100.0);
         let why = why();
         crate::notice::say(&format!(
-            "{entity:?} finds no way to ({x}, {y}, {z}): {why}."
+            "Entity {entity} finds no way to ({x}, {y}, {z}): {why}."
         ));
     }
 }

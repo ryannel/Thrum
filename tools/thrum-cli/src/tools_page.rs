@@ -106,6 +106,23 @@ impl Bridge {
         }
     }
 
+    /// Whether somebody watches the game's program, and says with [`Bridge::failed`] what ended it.
+    pub(super) fn watch_program(&self, watched: bool) {
+        self.0.lock().expect("tools broker").watched = watched;
+    }
+
+    /// The game's program closed its link.
+    fn lose(&self) {
+        self.0.lock().expect("tools broker").lose();
+        self.1.notify_all();
+    }
+
+    pub(super) fn give_up(&self) {
+        if self.0.lock().expect("tools broker").give_up() {
+            self.1.notify_all();
+        }
+    }
+
     pub(super) fn reset(&self) {
         self.0.lock().expect("tools broker").disconnect();
         self.1.notify_all();
@@ -427,7 +444,7 @@ fn native(
         if let Err(error) = native_session(&mut client, bridge, address, stop, browser) {
             let _reported = writeln!(io::stderr().lock(), "tools game link: {error}");
         }
-        bridge.reset();
+        bridge.lose();
     }
     Ok(())
 }
