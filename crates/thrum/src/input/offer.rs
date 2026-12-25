@@ -26,24 +26,51 @@ pub struct OfferId {
 
 #[cfg(feature = "multiplayer")]
 impl OfferId {
-    pub(crate) fn match_bytes(self, index: u64) -> [u8; 24] {
+    pub(crate) fn match_bytes(self, card: CardAt) -> [u8; 24] {
         let mut bytes = [0; 24];
         bytes[..8].copy_from_slice(&self.entry.to_le_bytes());
         bytes[8..16].copy_from_slice(&self.ordinal.to_le_bytes());
-        bytes[16..].copy_from_slice(&index.to_le_bytes());
+        bytes[16..20].copy_from_slice(&card.index.to_le_bytes());
+        bytes[20..].copy_from_slice(&card.mark.to_le_bytes());
         bytes
     }
 
-    pub(crate) fn match_choice(bytes: &[u8]) -> Option<(Self, usize)> {
-        let (id, index) = bytes.split_at_checked(16)?;
+    pub(crate) fn match_choice(bytes: &[u8]) -> Option<(Self, CardAt)> {
+        let (id, card) = bytes.split_at_checked(16)?;
+        let (index, mark) = card.split_at_checked(4)?;
         let (entry, ordinal) = id.split_at_checked(8)?;
         Some((
             Self {
                 entry: u64::from_le_bytes(entry.try_into().ok()?),
                 ordinal: u64::from_le_bytes(ordinal.try_into().ok()?),
             },
-            usize::try_from(u64::from_le_bytes(index.try_into().ok()?)).ok()?,
+            CardAt {
+                index: u32::from_le_bytes(index.try_into().ok()?),
+                mark: u32::from_le_bytes(mark.try_into().ok()?),
+            },
         ))
+    }
+}
+
+/// A card of a player's hand as an answer names it: its place, and a mark of what is on it. The hand a player saw
+/// can differ from the host's when it was dealt in a world played ahead, and then the place alone would name
+/// another card.
+#[cfg(feature = "multiplayer")]
+#[derive(Clone, Copy)]
+pub(crate) struct CardAt {
+    index: u32,
+    mark: u32,
+}
+
+#[cfg(feature = "multiplayer")]
+impl CardAt {
+    fn new(index: usize, card: &dyn crate::runtime::Value) -> Option<Self> {
+        let mut digest = Digest::default();
+        card.encode_value(&mut digest);
+        #[expect(clippy::cast_possible_truncation, reason = "half tells cards apart")]
+        let mark = digest.finish() as u32;
+        let index = u32::try_from(index).ok()?;
+        Some(Self { index, mark })
     }
 }
 
@@ -723,7 +750,7 @@ impl Book {
     }
 
     #[cfg(feature = "multiplayer")]
-    pub(crate) fn reply_index(&self, reply: &Reply) -> Option<u64> {
+    pub(crate) fn reply_card(&self, reply: &Reply) -> Option<CardAt> {
         let (offer, hand) = self.front(reply.player, reply.kind())?;
         if offer.id != reply.offer {
             return None;
@@ -733,14 +760,17 @@ impl Book {
             .as_ref()?
             .iter()
             .position(|card| card.equals(reply.choice()))?;
-        u64::try_from(index).ok()
+        CardAt::new(index, reply.choice())
     }
 
     #[cfg(feature = "multiplayer")]
-    pub(crate) fn reply_at(&self, player: Player, offer: OfferId, index: usize) -> Option<Reply> {
+    pub(crate) fn reply_at(&self, player: Player, offer: OfferId, card: CardAt) -> Option<Reply> {
         let entry = self.entries.iter().find(|entry| entry.id == offer)?;
         let hand = entry.hands.iter().find(|hand| hand.player == player)?;
-        let choice = Arc::clone(hand.cards.as_ref()?.get(index)?);
+        let choice = Arc::clone(hand.cards.as_ref()?.get(card.index as usize)?);
+        if CardAt::new(card.index as usize, choice.as_ref())?.mark != card.mark {
+            return None;
+        }
         let reply = Reply {
             player,
             offer,

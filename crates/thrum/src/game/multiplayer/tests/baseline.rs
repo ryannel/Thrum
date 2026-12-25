@@ -594,6 +594,7 @@ fn a_reliable_command_reaches_the_committed_world_once_over_a_conditioned_link()
     }
     assert!(receipt.is_some());
     assert_eq!(receipt, committed);
+    client.settle();
     let guest = client.world();
     let at = guest.tick();
     assert_eq!(digests.get(&at), Some(&guest.digest()));

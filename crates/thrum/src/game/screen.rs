@@ -490,6 +490,7 @@ impl TestGame {
     fn tell_of_hit_stop(&mut self) {
         let pause = self.authority.state.pause.as_ref();
         if self.match_screen.is_none()
+            || self.screen.prediction.whole.on()
             || !pause.is_some_and(|pause| pause.still > 0 || pause.stood)
             || !self.screen.told.insert("hit stop")
         {
@@ -611,6 +612,7 @@ impl TestGame {
         };
         let world_is_theirs = self.changes_the_world();
         let world = self.runtime.read();
+        let confirmed = self.screen.confirmed_state(&self.history);
         let screen = &mut self.screen;
         #[cfg(feature = "multiplayer")]
         screen.prediction.draw(dt);
@@ -647,8 +649,7 @@ impl TestGame {
             phase_time: state.phase_clock.time(rate),
         };
         let adjacent = !state.rules_wait() && page.previous_id().is_some();
-        let alpha =
-            sample_alpha.unwrap_or_else(|| (screen.since_tick / tick.dt().float()).clamp(0.0, 1.0));
+        let alpha = sample_alpha.unwrap_or_else(|| screen.way_through(tick));
         let alpha = state.way_through(alpha);
         let frame = Frame::sample(tick, alpha, adjacent, screen.seconds, dt);
         screen.shader_clocks = [frame.seconds(), frame.in_scene()];
@@ -716,6 +717,7 @@ impl TestGame {
         screen.draw(
             &mut self.frames[frame_scene],
             state,
+            confirmed,
             self.authority.program.names(),
             self.frames_events.as_ref().unwrap_or(&empty),
             committed,

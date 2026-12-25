@@ -40,6 +40,9 @@ impl Data for Rot3 {
     }
 
     fn write(&self, writer: &mut DataWriter<'_, '_>) {
+        if writer.no_measures {
+            return;
+        }
         match self.0 {
             Orientation::Yaw(angle) => angle.write(writer),
             Orientation::Tilt(quaternion) => {

@@ -423,6 +423,12 @@ impl Roster {
             .filter(|seat| seat.player == player)
     }
 
+    /// The seats up to the last that anybody holds.
+    pub(crate) fn seated(&self) -> usize {
+        let last = self.seats.iter().rposition(Option::is_some);
+        last.map_or(0, |seat| seat + 1)
+    }
+
     pub(crate) fn iter(&self) -> impl Iterator<Item = Occupant> + '_ {
         self.seats.iter().flatten().copied()
     }
@@ -558,32 +564,45 @@ impl Players<'_> {
     }
 }
 
-/// One saved value for each occupied seat, with departed values retained for the tick.
-#[derive(Data)]
-struct SeatValues<T> {
-    players: [Option<Player>; SEAT_COUNT],
-    values: [T; SEAT_COUNT],
-}
+/// The seats every game has kept its values for since matches held four. The values of these are written as they
+/// always were, whoever sits there, and those of further seats behind them once somebody does.
+pub(crate) const FIRST_SEATS: usize = 4;
 
 /// One saved value for each occupied seat, with departed values retained for the tick.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Debug, PartialEq)]
 ///
 /// ```
 /// let values = thrum::PerPlayer::<u32>::default();
 /// assert!(values.iter().next().is_none());
 /// ```
 pub struct PerPlayer<T: Data> {
-    seats: SeatValues<T>,
+    /// Who sits in each seat and their value: the first four seats, and as many more as have been needed.
+    seats: Vec<(Option<Player>, T)>,
     departed: Vec<(Player, T)>,
+}
+
+/// Set on the count of departed values when further seats than the first four follow it.
+const FURTHER: u64 = 1 << 63;
+
+// Every tick copies the world's resources, and a copy that has the room allocates none.
+impl<T: Data> Clone for PerPlayer<T> {
+    fn clone(&self) -> Self {
+        Self {
+            seats: self.seats.clone(),
+            departed: self.departed.clone(),
+        }
+    }
+
+    fn clone_from(&mut self, source: &Self) {
+        self.seats.clone_from(&source.seats);
+        self.departed.clone_from(&source.departed);
+    }
 }
 
 impl<T: Data + Default> Default for PerPlayer<T> {
     fn default() -> Self {
         Self {
-            seats: SeatValues {
-                players: [None; SEAT_COUNT],
-                values: std::array::from_fn(|_| T::default()),
-            },
+            seats: (0..FIRST_SEATS).map(|_| (None, T::default())).collect(),
             departed: Vec::new(),
         }
     }
@@ -597,20 +616,35 @@ impl<T: Data + Default> Data for PerPlayer<T> {
     const SAVED_ID: u128 = crate::__derive::schema_id(Self::SCHEMA, &[T::SAVED_ID, 2]);
 
     fn same_encoding(&self, other: &Self) -> bool {
-        self.seats.same_encoding(&other.seats)
+        let alike = |left: &(Option<Player>, T), right: &(Option<Player>, T)| {
+            left.0 == right.0 && left.1.same_encoding(&right.1)
+        };
+        self.seats.len() == other.seats.len()
+            && std::iter::zip(&self.seats, &other.seats).all(|(left, right)| alike(left, right))
             && self.departed.len() == other.departed.len()
-            && self
-                .departed
-                .iter()
-                .zip(&other.departed)
+            && std::iter::zip(&self.departed, &other.departed)
                 .all(|(left, right)| left.same_encoding(right))
     }
 
     fn write(&self, writer: &mut crate::__derive::DataWriter<'_, '_>) {
-        self.seats.write(writer);
-        u64::try_from(self.departed.len())
-            .expect("departure count fits")
-            .write(writer);
+        let (first, further) = self.seats.split_at(FIRST_SEATS);
+        for (player, _) in first {
+            player.write(writer);
+        }
+        for (_, value) in first {
+            value.write(writer);
+        }
+        let departed = u64::try_from(self.departed.len()).expect("departure count fits");
+        if further.is_empty() {
+            departed.write(writer);
+        } else {
+            (departed | FURTHER).write(writer);
+            (further.len() as u64).write(writer);
+            for (player, value) in further {
+                player.write(writer);
+                value.write(writer);
+            }
+        }
         for departure in &self.departed {
             departure.write(writer);
         }
@@ -621,8 +655,25 @@ impl<T: Data + Default> Data for PerPlayer<T> {
     ) -> Result<Self, crate::__derive::InvalidData> {
         use crate::__derive::InvalidData;
 
-        let seats = SeatValues::read(reader)?;
-        let count = usize::try_from(u64::read(reader)?).map_err(|_| InvalidData)?;
+        let mut players = [None; FIRST_SEATS];
+        for player in &mut players {
+            *player = Option::<Player>::read(reader)?;
+        }
+        let mut seats = Vec::with_capacity(FIRST_SEATS);
+        for player in players {
+            seats.push((player, T::read(reader)?));
+        }
+        let count = u64::read(reader)?;
+        if count & FURTHER != 0 {
+            let further = usize::try_from(u64::read(reader)?).map_err(|_| InvalidData)?;
+            if !(1..=SEAT_COUNT - FIRST_SEATS).contains(&further) {
+                return Err(InvalidData);
+            }
+            for _ in 0..further {
+                seats.push((Option::<Player>::read(reader)?, T::read(reader)?));
+            }
+        }
+        let count = usize::try_from(count & !FURTHER).map_err(|_| InvalidData)?;
         let bytes = count
             .checked_mul(size_of::<(Player, T)>())
             .ok_or(InvalidData)?;
@@ -707,17 +758,21 @@ impl<T: Data + Default> Data for PerPlayer<T> {
         if new_tick {
             self.departed.clear();
         }
-        for seat in 0..SEAT_COUNT {
+        let seated = players.0.seated().max(FIRST_SEATS);
+        while self.seats.len() < seated {
+            self.seats.push((None, T::default()));
+        }
+        for (seat, (holder, value)) in self.seats.iter_mut().enumerate() {
             let current = players.0.occupant(seat).map(|entry| entry.player);
-            if current == self.seats.players[seat] {
+            if current == *holder {
                 continue;
             }
-            if let Some(leaver) = self.seats.players[seat] {
-                let value = std::mem::take(&mut self.seats.values[seat]);
-                self.departed.push((leaver, value));
+            if let Some(leaver) = *holder {
+                self.departed.push((leaver, std::mem::take(value)));
             }
-            self.seats.players[seat] = current;
+            *holder = current;
         }
+        self.seats.truncate(seated);
     }
 }
 
@@ -729,11 +784,7 @@ fn player_value<T: Data>(player: Player, value: &T) -> crate::dev::FieldValue {
 impl<T: Data> PerPlayer<T> {
     #[cfg(feature = "dev")]
     fn dev_player(&self, seat: &str) -> Option<Player> {
-        self.seats
-            .players
-            .get(seat.parse::<usize>().ok()?)
-            .copied()
-            .flatten()
+        self.seats.get(seat.parse::<usize>().ok()?)?.0
     }
 
     /// The current player's value.
@@ -744,8 +795,8 @@ impl<T: Data> PerPlayer<T> {
     /// }
     /// ```
     pub fn get(&self, player: Player) -> Option<&T> {
-        (self.seats.players.get(player.seat())? == &Some(player))
-            .then(|| &self.seats.values[player.seat()])
+        let (holder, value) = self.seats.get(player.seat())?;
+        (*holder == Some(player)).then_some(value)
     }
 
     /// The current player's value, for a rule to change.
@@ -756,8 +807,8 @@ impl<T: Data> PerPlayer<T> {
     /// }
     /// ```
     pub fn get_mut(&mut self, player: Player) -> Option<&mut T> {
-        (self.seats.players.get(player.seat())? == &Some(player))
-            .then(|| &mut self.seats.values[player.seat()])
+        let (holder, value) = self.seats.get_mut(player.seat())?;
+        (*holder == Some(player)).then_some(value)
     }
 
     /// The value this player held before leaving in the current tick.
@@ -781,9 +832,7 @@ impl<T: Data> PerPlayer<T> {
     /// ```
     pub fn iter(&self) -> impl Iterator<Item = (Player, &T)> {
         self.seats
-            .players
             .iter()
-            .zip(&self.seats.values)
             .filter_map(|(player, value)| Some(((*player)?, value)))
     }
 
@@ -796,9 +845,7 @@ impl<T: Data> PerPlayer<T> {
     /// ```
     pub fn iter_mut(&mut self) -> impl Iterator<Item = (Player, &mut T)> {
         self.seats
-            .players
-            .iter()
-            .zip(&mut self.seats.values)
+            .iter_mut()
             .filter_map(|(player, value)| Some(((*player)?, value)))
     }
 }

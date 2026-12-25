@@ -11,6 +11,7 @@ use thrum_network::{
 };
 
 use super::{ACTION_BYTES, Frame, OfferedFrame};
+use crate::input::offer::CardAt;
 
 const SAMPLE: u32 = 1;
 const PAUSE: u32 = 2;
@@ -157,15 +158,15 @@ impl ActionWire<Sample> for Wire {
 }
 
 impl Sample {
-    pub(crate) fn offer_reply(offer: crate::OfferId, index: u64) -> Self {
+    pub(crate) fn offer_reply(offer: crate::OfferId, card: CardAt) -> Self {
         Self {
             schema: OFFER_REPLY,
-            bytes: SmallVec::from_slice(&offer.match_bytes(index)),
+            bytes: SmallVec::from_slice(&offer.match_bytes(card)),
             value: None,
         }
     }
 
-    pub(crate) fn admitted_reply(&self) -> Option<(crate::OfferId, usize)> {
+    pub(crate) fn admitted_reply(&self) -> Option<(crate::OfferId, CardAt)> {
         if self.schema != OFFER_REPLY {
             return None;
         }

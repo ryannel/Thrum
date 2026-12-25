@@ -1,0 +1,465 @@
+//! A guest's world, played ahead of its match and taken back when a guess was wrong.
+//!
+//! The session says when to guess, how many guesses to take back and which to keep. This is what a guess is to a game:
+//! an ordinary tick whose rules may ask nothing of the machine, and whose screen hears of each thing once.
+use std::{any::TypeId, collections::VecDeque, time::Duration};
+
+use thrum_core::sim::InputFrame;
+use thrum_network::session::{PlayedAhead, SLOTS};
+
+use super::{
+    Result,
+    prediction::{told, whole::Stood},
+    world::MatchWorld,
+};
+use crate::{
+    Component, Entity, Error, TestGame, Transform2d, Transform3d,
+    input::frame::session::{Sample, admitted},
+    player::TickInputs,
+    runtime::{EventBuffers, Transition},
+};
+
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Instant;
+#[cfg(target_arch = "wasm32")]
+use web_time::Instant;
+
+/// The last ticks whose cost is kept. Their middle one speaks for all, so that a stall of the machine does not.
+const COSTS: usize = 32;
+
+/// What a tick of this world costs here.
+pub(super) enum Cost {
+    /// By the machine's clock.
+    Measured {
+        last: VecDeque<Duration>,
+        /// Time spent going back, which the next tick pays for.
+        owed: Duration,
+    },
+    /// A test's own word, in microseconds.
+    Said(f64),
+}
+
+impl Default for Cost {
+    fn default() -> Self {
+        Self::Measured {
+            last: VecDeque::new(),
+            owed: Duration::ZERO,
+        }
+    }
+}
+
+impl Cost {
+    #[expect(clippy::cast_precision_loss, reason = "a tick is not years long")]
+    pub(super) fn said(cost: crate::Seconds) -> Self {
+        Self::Said(cost.ticks(1_000_000) as f64)
+    }
+
+    pub(super) fn micros(&self) -> f64 {
+        match self {
+            Self::Said(micros) => *micros,
+            Self::Measured { last, .. } => {
+                let mut last: Vec<_> = last.iter().copied().collect();
+                last.sort_unstable();
+                last.get(last.len() / 2)
+                    .map_or(0.0, |cost| cost.as_secs_f64() * 1e6)
+            }
+        }
+    }
+
+    fn stepped(&mut self, took: Duration) {
+        if let Self::Measured { last, owed } = self {
+            if last.len() == COSTS {
+                last.pop_front();
+            }
+            last.push_back(took + std::mem::take(owed));
+        }
+    }
+
+    fn went_back(&mut self, took: Duration) {
+        if let Self::Measured { owed, .. } = self {
+            *owed += took;
+        }
+    }
+}
+
+/// What came of a guess, held until the match bears it out.
+pub(super) struct Guess {
+    events: EventBuffers,
+    digest: Option<u64>,
+}
+
+/// What a guest needs to play ahead besides its world.
+#[derive(Default)]
+pub(super) struct Guesses {
+    pub(super) cost: Cost,
+    held: VecDeque<Guess>,
+    /// The first control line that only the whole world can answer, and what in it asks for that.
+    pub(super) waits: Option<(&'static str, String)>,
+    /// The choice that a maker was last told of.
+    #[cfg(feature = "dev")]
+    pub(super) told: Option<bool>,
+    /// Each confirmed tick with its world's digest, for a test that compares machines.
+    pub(super) endpoints: Option<VecDeque<(u64, u64)>>,
+}
+
+impl Guesses {
+    /// What this guest plays ahead of its host, and why no more.
+    pub(super) fn explain(&self, ahead: PlayedAhead, alone: bool) -> String {
+        let ms = |micros: f64| format!("{:.2} ms", micros / 1e3);
+        let ticks = ahead.ticks + 1;
+        let Some(cost) = ahead.tick_cost else {
+            return "Nothing is played ahead of the host: this game keeps too few ticks of history to go back over."
+                .to_owned();
+        };
+        let (bill, allowed) = (ms(cost * ticks as f64), ms(ahead.allowance));
+        let cost = ms(cost);
+        if ahead.world {
+            return format!(
+                "The whole world is played ahead of the host: a tick costs {cost} here, so a wrong guess costs {bill} for its {ticks} ticks, and {allowed} are allowed."
+            );
+        }
+        let dear = format!(
+            "a tick of the whole world costs {cost} here, and a wrong guess would cost {bill} for its {ticks} ticks, where {allowed} are allowed"
+        );
+        match &self.waits {
+            Some((rule, more)) if !alone => format!(
+                "Nothing is played ahead of the host: {dear}, and {rule} takes {more}, so a character cannot be played ahead alone."
+            ),
+            _ if alone => {
+                format!("Only this player's character is played ahead of the host: {dear}.")
+            }
+            _ => format!(
+                "Nothing is played ahead of the host: {dear}, and no control line is to be run alone."
+            ),
+        }
+    }
+
+    pub(super) fn retain(&mut self, tick: u64, digest: u64) {
+        let Some(endpoints) = &mut self.endpoints else {
+            return;
+        };
+        if endpoints.len() >= 512 {
+            endpoints.pop_front();
+        }
+        endpoints.push_back((tick, digest));
+    }
+}
+
+impl MatchWorld {
+    /// Step once, and learn what it cost.
+    pub(super) fn timed(&mut self, step: impl FnOnce(&mut Self) -> Result) -> Result {
+        let started = Instant::now();
+        let stepped = step(self);
+        self.guesses.cost.stepped(started.elapsed());
+        stepped
+    }
+
+    /// Whether this copy of the world can go back over as many ticks as a match lets it guess.
+    pub(super) fn can_go_back(&self) -> bool {
+        let rate = self.game.authority.program.rate();
+        !self.is_authority()
+            && self.game.history_ticks.get() as u64 > super::prediction_ticks(rate) + 1
+    }
+
+    pub(super) fn guess_once(&mut self, frames: &[InputFrame<Sample>; SLOTS]) -> Result {
+        if !self.game.screen.prediction.whole.on() {
+            let screen = &mut self.game.screen;
+            screen.prediction.play_whole(self.game.runtime.tick());
+            screen.predicted_events.early = true;
+        }
+        let input = TickInputs {
+            frames: Box::new(
+                frames
+                    .each_ref()
+                    .map(|frame| admitted(frame.axes, &frame.actions)),
+            ),
+            ..TickInputs::default()
+        };
+        self.game.guess(&input)?;
+        let game = &mut self.game;
+        game.screen.prediction.whole.guesses();
+        game.candidate
+            .events
+            .discard_prefix::<crate::CharacterSpawned>(game.candidate.carried_arrivals);
+        self.guesses.held.push_back(Guess {
+            events: std::mem::take(&mut game.candidate.events),
+            digest: self.guesses.endpoints.as_ref().map(|_| game.digest()),
+        });
+        Ok(())
+    }
+
+    pub(super) fn go_back(&mut self, ticks: u64) -> Result {
+        let started = Instant::now();
+        let ticks = usize::try_from(ticks).expect("a bounded number of guesses");
+        self.game.take_back(ticks)?;
+        self.guesses.held.clear();
+        self.guesses.cost.went_back(started.elapsed());
+        Ok(())
+    }
+
+    /// Count the oldest guess as the match's own tick. Not when something waits to read the world as it stood then:
+    /// a save the game keeps by itself, a recording or a tool.
+    pub(super) fn keep_guess(&mut self, tick: u64) -> bool {
+        #[cfg(feature = "dev")]
+        if self.game.dev_link.is_some() {
+            return false;
+        }
+        if self.game.storage.keeps_progress() || self.game.recording.is_some() {
+            return false;
+        }
+        let Some(Guess { mut events, digest }) = self.guesses.held.pop_front() else {
+            return false;
+        };
+        if let Some(digest) = digest {
+            self.guesses.retain(tick, digest);
+        }
+        self.game.screen.prediction.whole.keeps();
+        self.game.settle_told(tick);
+        self.game.screen.predicted_events.certain(&events, |_| 0);
+        if !self.game.hosted {
+            self.game.authority.events.collect(&mut events);
+        }
+        true
+    }
+
+    /// Take the picture's place between the last two ticks, and the page it is drawn from.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_precision_loss,
+        reason = "a fraction of a tick"
+    )]
+    pub(super) fn show_ahead(&mut self, position: Option<f64>) {
+        let game = &mut self.game;
+        let whole = &mut game.screen.prediction.whole;
+        if whole.on() {
+            let last = game.runtime.tick().saturating_sub(1) as f64;
+            whole.sample(position.map_or(1.0, |at| (at - last).clamp(0.0, 1.0) as f32));
+            game.publish_screen_page();
+        }
+    }
+
+    /// Tell a maker what this guest plays ahead, for the tools at any time and in the terminal when it is less than
+    /// everything.
+    #[cfg(feature = "dev")]
+    pub(super) fn tell_what_is_ahead(&mut self, ahead: Option<PlayedAhead>) {
+        let Some(ahead) = ahead.filter(|_| self.game.my_player().is_ok()) else {
+            return;
+        };
+        let why = self.guesses.explain(ahead, self.controller_rules.is_some());
+        if self.guesses.told.replace(ahead.world) != Some(ahead.world)
+            && !ahead.world
+            && self.game.hosted
+        {
+            crate::notice::say(&why);
+        }
+        let net = &mut self.game.match_network;
+        net.taken_back = self.game.screen.predicted_events.told.taken_back();
+        net.whole = ahead.world;
+        net.why = why;
+    }
+
+    /// The world is the match's again and no more.
+    pub(super) fn stop_playing_ahead(&mut self) {
+        if self.game.screen.prediction.whole.on() {
+            let screen = &mut self.game.screen;
+            screen.prediction.whole.stop();
+            screen.predicted_events.early = self.controller_rules.is_some();
+            self.game.hear_from_here();
+        }
+    }
+}
+
+impl TestGame {
+    /// Step a tick that may be taken back.
+    fn guess(&mut self, input: &TickInputs) -> Result {
+        self.step_unpublished(input)?;
+        // Nothing takes back a scene that has begun: its picture, its music, its menus. It waits for the match's word.
+        if matches!(self.candidate.transition, Some(Transition::Scene(..))) {
+            self.history
+                .rewind(&mut self.runtime, &mut self.authority, 1)
+                .map_err(crate::game::history_error)?;
+            self.screen.prediction.whole.undid();
+            return Err(Error::invalid("guess", "another scene waits for the host"));
+        }
+        self.candidate.offer_notices.clear();
+        self.show_tick();
+        self.sync_input_state();
+        Ok(())
+    }
+
+    pub(in crate::game) fn step_unpublished(&mut self, input: &TickInputs) -> Result {
+        self.candidate
+            .discard_levels_before(self.history.oldest_tick());
+        let result = self.history.step_unpublished(
+            &mut self.runtime,
+            &mut self.authority,
+            &mut self.candidate,
+            input,
+        );
+        self.candidate.end_motion();
+        result.map(drop).map_err(crate::game::history_error)
+    }
+
+    fn take_back(&mut self, ticks: usize) -> Result {
+        let tick = self.runtime.tick();
+        let scene_entry = self.authority.state.scene_entry;
+        let now = self.places();
+        // One tick first, for how fast everything went.
+        self.rewind_guesses(1)?;
+        let last = self.places();
+        let mut steps = 1;
+        if ticks > 1 {
+            self.rewind_guesses(ticks - 1)?;
+            steps = 2;
+        }
+        let stood = Stood {
+            two: paired(&last.0, &now.0),
+            three: paired(&last.1, &now.1),
+        };
+        let whole = &mut self.screen.prediction.whole;
+        whole.go_back(tick, scene_entry, stood, steps);
+        self.passed = (ticks == 1).then_some(last);
+        let tick = self.runtime.tick();
+        self.screen.predicted_events.told.play_again(tick);
+        Ok(())
+    }
+
+    fn rewind_guesses(&mut self, ticks: usize) -> Result {
+        self.history
+            .rewind(&mut self.runtime, &mut self.authority, ticks)
+            .map_err(crate::game::history_error)
+    }
+
+    /// Where everything with a place of its own stands, in entity order.
+    fn places(&mut self) -> Places {
+        self.candidate.entities_valid = false;
+        self.candidate.list_entities(&self.runtime.read());
+        (self.placed::<Transform2d>(), self.placed::<Transform3d>())
+    }
+
+    fn placed<T: Component + Copy>(&self) -> Vec<(Entity, T)> {
+        let world = self.runtime.read();
+        let column = self.authority.program.bindings().try_read::<T>();
+        let Some(Ok(column)) = column.map(|permit| world.column(permit)) else {
+            return Vec::new();
+        };
+        let place = |&(entity, handle): &(Entity, thrum_core::Handle)| {
+            Some((entity, column.at_slot(handle.slot)?.0))
+        };
+        self.candidate.entities.iter().filter_map(place).collect()
+    }
+
+    /// Give the screen what a tick of a world played ahead has for it, once.
+    fn show_tick(&mut self) {
+        let tick = self.runtime.tick();
+        let whole = &mut self.screen.prediction.whole;
+        whole.jumps(self.authority.state.cuts.iter().copied());
+        // The world is on its way back to where the screen last had it.
+        if let Some(there) = whole.waits_for() {
+            if tick + 1 == there {
+                self.passed = Some(self.places());
+            } else if tick >= there {
+                let now = self.places();
+                let last = self.passed.take().unwrap_or_default();
+                let now = Stood {
+                    two: paired(&last.0, &now.0),
+                    three: paired(&last.1, &now.1),
+                };
+                let entry = self.authority.state.scene_entry;
+                let rate = self.authority.program.rate();
+                self.screen.prediction.whole.arrive(entry, rate, &now);
+            }
+        }
+        if self.screen.prediction.whole.reaches(tick) {
+            self.sample_figures();
+        }
+        self.tell_tick(tick);
+    }
+
+    fn tell_tick(&mut self, tick: u64) {
+        let near = told::near(self.authority.program.rate());
+        let entering = matches!(self.candidate.transition, Some(Transition::Scene(..)));
+        if entering {
+            self.screen.predicted_events.reset();
+        }
+        let told = &mut self.screen.predicted_events.told;
+        for &entity in &self.authority.state.cuts {
+            if self.runtime.handle(entity.stable()).is_some()
+                && told.tell(tick, TypeId::of::<Jump>(), mark(entity), near)
+            {
+                self.screen.pending_pose_cuts.insert(entity);
+            }
+        }
+        let Some(events) = &mut self.frames_events else {
+            return;
+        };
+        if entering {
+            let before = events.counts_through(tick.checked_sub(1));
+            for callback in &mut self.frames[self.authority.state.scene] {
+                callback.enter_scene(tick, &before);
+            }
+        }
+        let skip = self.candidate.unseen_from();
+        let news = self.candidate.events.select(|kind, index| {
+            index >= skip(kind)
+                && told.tell(tick, kind, self.candidate.events.mark(kind, index), near)
+        });
+        self.screen.predicted_events.deliver(news);
+        events.note_departed(
+            tick,
+            self.authority.program.rate() as usize,
+            &self.candidate.departed,
+        );
+    }
+
+    /// Show a tick of the match itself, and pass what it bears out to what waited for that.
+    pub(in crate::game) fn show_confirmed_tick(&mut self) {
+        self.show_tick();
+        self.settle_told(self.runtime.tick());
+        self.screen
+            .predicted_events
+            .certain(&self.candidate.events, self.candidate.unseen_from());
+    }
+
+    fn settle_told(&mut self, tick: u64) {
+        let near = told::near(self.authority.program.rate());
+        self.screen.predicted_events.told.settle(tick, near);
+    }
+
+    /// The screen's functions hear of ticks from the world's own again, after the ones they have.
+    fn hear_from_here(&mut self) {
+        let tick = self.runtime.tick();
+        if let Some(events) = &mut self.frames_events {
+            let lost = events.truncate(tick);
+            let restored = events.counts_through(Some(tick));
+            for callback in self.frames.iter_mut().flatten() {
+                callback.rewind(tick, &restored, lost);
+            }
+        }
+    }
+}
+
+/// Everything with a place in 2D and in 3D, in entity order.
+pub(in crate::game) type Places = (Vec<(Entity, Transform2d)>, Vec<(Entity, Transform3d)>);
+
+/// Marks a jump among the things a screen is told.
+struct Jump;
+
+/// Entities are counted from one, so the low half of an identity tells them apart.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the low half is what counts"
+)]
+const fn mark(entity: Entity) -> u64 {
+    entity.0 as u64
+}
+
+/// Where each thing stood at the last tick and stands now. One that is new stood where it is.
+fn paired<T: Copy>(last: &[(Entity, T)], now: &[(Entity, T)]) -> Vec<(Entity, [T; 2])> {
+    now.iter()
+        .map(|&(entity, now)| {
+            let index = last.binary_search_by_key(&entity, |row| row.0);
+            (entity, [index.map_or(now, |index| last[index].1), now])
+        })
+        .collect()
+}

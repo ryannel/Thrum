@@ -40,6 +40,15 @@ enum Phase {
     Terminal(Option<u8>),
 }
 
+/// A player's order, in the sequence it was given.
+struct Ordered<A> {
+    sequence: u64,
+    /// The tick the player's screen stood at. The order commits after it.
+    by: u64,
+    action: A,
+    bytes: usize,
+}
+
 struct Peer<A> {
     link: Link,
     local_close: Option<u32>,
@@ -47,7 +56,7 @@ struct Peer<A> {
     slot: Option<usize>,
     phase: Phase,
     deadline: u64,
-    commands: VecDeque<(u64, A, usize)>,
+    commands: VecDeque<Ordered<A>>,
     command_sequence: u64,
     held: u64,
     offered: u64,
@@ -439,12 +448,7 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             Phase::Baseline { bytes, .. } => bytes.len(),
             _ => 0,
         };
-        sets + image
-            + peer
-                .commands
-                .iter()
-                .map(|(_, _, bytes)| *bytes)
-                .sum::<usize>()
+        sets + image + peer.commands.iter().map(|order| order.bytes).sum::<usize>()
     }
 
     /// Begin authoritative pacing. Negotiation can be polled in the lobby.
@@ -623,12 +627,12 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
                 && let Some(peer) = self.peers.iter_mut().find(|peer| peer.slot == Some(slot))
             {
                 while admitted.actions.len() < input_batch::MAX_ACTIONS {
-                    let Some((sequence, action, _)) = peer.commands.pop_front() else {
+                    let Some(order) = peer.commands.pop_front_if(|order| order.by < tick) else {
                         break;
                     };
-                    admitted.actions.push(action);
-                    results[slot].last_command = sequence;
-                    peer.last_command_committed = sequence;
+                    admitted.actions.push(order.action);
+                    results[slot].last_command = order.sequence;
+                    peer.last_command_committed = order.sequence;
                     results[slot].commands += 1;
                 }
             }
@@ -903,7 +907,6 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             }
             (Lane::Reliable, Kind::Command)
                 if header.acknowledged_sequence == 0
-                    && header.server_tick == 0
                     && peer.slot.is_some_and(|slot| self.ready(slot)) =>
             {
                 self.command(peer, message)
@@ -1114,8 +1117,14 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
         {
             return None;
         }
-        peer.commands
-            .push_back((sequence, action, message.payload.len()));
+        // Nobody sees further than a screen may play ahead.
+        let furthest = self.world.tick() + self.settings.prediction_ticks() as u64;
+        peer.commands.push_back(Ordered {
+            sequence,
+            by: message.header.server_tick.min(furthest),
+            action,
+            bytes: message.payload.len(),
+        });
         peer.command_sequence = sequence;
         Some(())
     }

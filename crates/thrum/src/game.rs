@@ -986,6 +986,8 @@ impl Game {
             #[cfg(feature = "multiplayer")]
             match_screen: None,
             #[cfg(feature = "multiplayer")]
+            passed: None,
+            #[cfg(feature = "multiplayer")]
             lobby_start,
             #[cfg(feature = "multiplayer")]
             lobby_selector,
@@ -1465,6 +1467,9 @@ pub struct TestGame {
     match_identity: Option<thrum_core::sim::RuleSetIdentity>,
     #[cfg(feature = "multiplayer")]
     match_screen: Option<multiplayer::MatchScreen>,
+    /// Where everything stood a tick before the one a world played ahead is on its way back to.
+    #[cfg(feature = "multiplayer")]
+    passed: Option<multiplayer::ahead::Places>,
     #[cfg(feature = "multiplayer")]
     lobby_start: Option<ValueRef>,
     #[cfg(feature = "multiplayer")]
@@ -1984,6 +1989,14 @@ impl TestGame {
     // A replay, like a replica, steps the input it was given. It must not
     // sample the screen, read the local save slot, or re-admit commands.
     fn step_admitted(&mut self, input: &TickInputs) -> Result {
+        // Several ticks of a world played ahead go by for each picture of it.
+        #[cfg(feature = "multiplayer")]
+        if self.screen.prediction.whole.on() {
+            self.step_unpublished(input)?;
+            self.collect_step_events();
+            self.sync_input_state();
+            return Ok(());
+        }
         self.candidate
             .discard_levels_before(self.history.oldest_tick());
         let result = self.history.step(
@@ -2001,9 +2014,18 @@ impl TestGame {
 
     fn collect_step_events(&mut self) {
         self.record_offer_notices();
-        self.record_pose_cuts();
-        self.sample_figures();
-        self.collect_frame_events();
+        #[cfg(feature = "multiplayer")]
+        let ahead = self.screen.prediction.whole.on();
+        #[cfg(not(feature = "multiplayer"))]
+        let ahead = false;
+        if ahead {
+            #[cfg(feature = "multiplayer")]
+            self.show_confirmed_tick();
+        } else {
+            self.record_pose_cuts();
+            self.sample_figures();
+            self.collect_frame_events();
+        }
         // The entry already published these. They return at the head of the
         // first running tick's events so the scene's rules can read them.
         self.candidate
@@ -2045,28 +2067,19 @@ impl TestGame {
                 callback.enter_scene(tick, &before);
             }
         }
-        let skip = |kind| {
-            if entering {
-                // This tick contains outgoing rules as well as scene entry.
-                self.candidate
-                    .outgoing_events
-                    .iter()
-                    .find(|(outgoing, _)| *outgoing == kind)
-                    .map_or(0, |(_, count)| *count)
-            } else if kind == TypeId::of::<crate::CharacterSpawned>() {
-                self.candidate.carried_arrivals
-            } else {
-                0
-            }
-        };
+        let skip = self.candidate.unseen_from();
         let capacity = self.authority.program.rate() as usize;
         #[cfg(feature = "multiplayer")]
         if let Some(ranges) = &self.candidate.control_emissions {
             let confirmed =
                 self.screen
                     .predicted_events
-                    .confirmed(tick, &self.candidate.events, ranges, skip);
+                    .confirmed(tick, &self.candidate.events, ranges, &skip);
             events.push(tick, capacity, &confirmed, &self.candidate.departed, |_| 0);
+            let screen = &mut self.screen.predicted_events;
+            if screen.early {
+                screen.certain(&self.candidate.events, skip);
+            }
             return;
         }
         events.push(

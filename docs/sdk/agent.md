@@ -84,7 +84,7 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `reload` | Apply saved game code, content, shaders and art in a started solo game. |
 | `trace_input` | [Read a turn's controls](#read-the-controls-for-a-turn) in one request, or follow a single tick through UI, rules and screen changes with optional pictures. `costs` adds the replayed picture's cost report. |
 | `profile` | Start or stop timing rules and frame passes. Start with `operation` of `start`, then drain samples with `events` while the game commits ticks and submits pictures. Stop with the subscription ID. |
-| `network` | In a match, read (`operation: "get"`) or set (`operation: "set"`) one-way `delay_ms`, `jitter_ms`, and `loss_ppm` (optionally for a `seat` on the host) and read live RTT, loss, ticks ahead, and corrections. |
+| `network` | In a match, read (`operation: "get"`) or set (`operation: "set"`) one-way `delay_ms`, `jitter_ms`, and `loss_ppm` (optionally for a `seat` on the host) and read live RTT, loss, ticks ahead and corrections. On a guest, `ahead` says whether [the whole world is played ahead](multiplayer.md#what-answers-at-once) and why. |
 | `log` | Drain coded dev-link errors since the last log read. For an engine scene, also the saved files it refuses. |
 
 ## Play as a player does
@@ -847,7 +847,7 @@ list of nested field names.
 | `step` | `ticks` | Acknowledgement after stepping |
 | `mark` | — | A paused solo cursor, digest and maximum rewind distance in ticks |
 | `rewind` | `mark?` | Digest and distance rewound to the most recent mark |
-| `network` | — | Current link conditions and live RTT, loss, ticks-ahead and corrections |
+| `network` | — | Current link conditions, live RTT, loss, ticks ahead, corrections and events taken back, and what a guest plays `ahead` and why |
 | `set_network` | `delay_ms?`, `jitter_ms?`, `loss_ppm?`, `seat?` | Updated link conditions and live metrics |
 | `take_reload_handoff` | — | Serialized solo world image and scene-entry handoff, with the committed pause state, digest and seed |
 | `code_reload` | `library`, `pass` | Validate a checked native game candidate before handing over the world. |

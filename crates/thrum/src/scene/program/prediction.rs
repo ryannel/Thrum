@@ -28,6 +28,8 @@ pub(crate) struct Reads {
 pub(crate) struct ControllerRules {
     scenes: Vec<Vec<(usize, Arc<Mutex<Step>>)>>,
     reads: Vec<Reads>,
+    /// The first control function that a copy of its character alone cannot answer, and what in it asks for more.
+    waits: Option<(&'static str, String)>,
     names: Arc<Names>,
     content: Arc<crate::content::Catalog>,
     rate: u32,
@@ -37,12 +39,20 @@ impl Program {
     pub(crate) fn controller_rules(&self) -> ControllerRules {
         let mut scenes = vec![Vec::new(); self.scenes.len()];
         let mut reads: Vec<_> = (0..scenes.len()).map(|_| Reads::default()).collect();
+        let mut waits = None;
         for (id, slot) in self.slots.iter().enumerate() {
             let step = slot.step.lock().expect("registered step");
             let Step::Main(scene, _, rule) = &*step else {
                 continue;
             };
             if !rule.control || rule.unpredicted {
+                continue;
+            }
+            if let Some(more) = std::iter::once(&rule.invoke.signature)
+                .chain(rule.conditions.iter().map(|condition| &condition.signature))
+                .find_map(|signature| signature.needs_the_world())
+            {
+                waits.get_or_insert_with(|| (rule.invoke.name, more.to_owned()));
                 continue;
             }
             scenes[*scene].push((id, Arc::clone(&slot.step)));
@@ -65,6 +75,7 @@ impl Program {
         ControllerRules {
             scenes,
             reads,
+            waits,
             names: Arc::clone(&self.names),
             content: Arc::clone(&self.content),
             rate: self.rate,
@@ -75,6 +86,10 @@ impl Program {
 impl ControllerRules {
     pub(crate) fn reads(&self, scene: usize) -> &Reads {
         &self.reads[scene]
+    }
+
+    pub(crate) fn waits(&self) -> Option<&(&'static str, String)> {
+        self.waits.as_ref()
     }
 
     pub(crate) fn enabled(&self) -> bool {

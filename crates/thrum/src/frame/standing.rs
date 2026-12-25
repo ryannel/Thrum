@@ -154,6 +154,13 @@ pub(crate) trait Placed: Transform {
         prediction: &crate::game::multiplayer::prediction::Presentation,
         entity: Entity,
     ) -> Option<Self::Pose>;
+    /// Where the screen has an entity that was put right, for its place in the world.
+    #[cfg(feature = "multiplayer")]
+    fn eased(
+        whole: &crate::game::multiplayer::prediction::whole::Whole,
+        entity: Entity,
+        pose: Self::Pose,
+    ) -> Option<Self::Pose>;
     fn sample(at: Self, from: Self, alpha: f32) -> Self::Pose;
     /// What stands at `own` on a parent as it is shown, in the world.
     fn stand(parent: Option<&Stood<Self>>, own: Self::Pose) -> Stood<Self>;
@@ -399,32 +406,78 @@ impl<'a> Standing<'a> {
         Jumped { cuts, carried }
     }
 
-    /// The player's own character in a match, which its screen draws ahead of the world.
+    /// What this screen shows elsewhere than between the world's two ticks: in a match, the player's own
+    /// character when it alone is played ahead, or what was put right in a world that all is.
     #[cfg_attr(
         not(feature = "multiplayer"),
         expect(clippy::unused_self, reason = "only a match predicts")
     )]
-    pub(crate) fn predicted(self) -> Option<Entity> {
+    pub(crate) fn predicted(self) -> impl Iterator<Item = Entity> + use<'a> {
         #[cfg(feature = "multiplayer")]
-        return self.prediction.entity();
+        return self.prediction.places();
         #[cfg(not(feature = "multiplayer"))]
-        None
+        std::iter::empty()
     }
 
-    /// How this screen runs the player's own character in a match.
+    /// Whether this screen, and not the match, says when the entity moves.
+    #[cfg_attr(
+        not(feature = "multiplayer"),
+        expect(
+            unused_variables,
+            clippy::unused_self,
+            reason = "only a match predicts"
+        )
+    )]
+    pub(crate) fn leads(self, entity: Entity) -> bool {
+        #[cfg(feature = "multiplayer")]
+        return self.prediction.whole.on() || self.prediction.entity() == Some(entity);
+        #[cfg(not(feature = "multiplayer"))]
+        false
+    }
+
+    /// How this screen runs a character ahead of its match.
     #[cfg(all(feature = "multiplayer", feature = "play"))]
     pub(crate) fn runs(
         self,
-    ) -> Option<(
-        Entity,
-        crate::game::multiplayer::prediction::presentation::Run,
-    )> {
-        self.prediction.run()
+        handle: Handle,
+        entity: Entity,
+        alpha: f32,
+    ) -> Option<crate::game::multiplayer::prediction::presentation::Run> {
+        let whole = &self.prediction.whole;
+        if whole.on() {
+            let ends = self.ends::<Transform3d>(handle, entity);
+            return Some(crate::game::multiplayer::prediction::presentation::Run {
+                tick: self.tick(),
+                from: ends.from,
+                to: ends.now,
+                alpha,
+                cut: self.cut(entity),
+                corrections: whole.corrections(entity),
+            });
+        }
+        let (own, run) = self.prediction.run()?;
+        (own == entity).then_some(run)
     }
 
     #[cfg(feature = "play")]
     pub(crate) const fn state(self) -> &'a State {
         self.state
+    }
+
+    /// Where this screen has an entity that a world played ahead was put right about, for its place in the world.
+    #[cfg_attr(
+        not(feature = "multiplayer"),
+        expect(
+            unused_variables,
+            clippy::unused_self,
+            reason = "only a match predicts"
+        )
+    )]
+    fn eases<T: Placed>(self, entity: Entity, pose: T::Pose) -> Option<T::Pose> {
+        #[cfg(feature = "multiplayer")]
+        return T::eased(&self.prediction.whole, entity, pose);
+        #[cfg(not(feature = "multiplayer"))]
+        None
     }
 
     /// The pose this screen runs the entity to, ahead of the world.
@@ -538,7 +591,7 @@ impl Showing<'_> {
             pose
         } else {
             let (own, origin) = standing.origin::<T>(entity, handle);
-            match origin {
+            let own = match origin {
                 Origin::OnParent(from) => T::sample(own, from, self.alpha),
                 Origin::Elsewhere(from) if carries => {
                     // It comes on to its parent as the screen shows that, from the same place there.
@@ -555,6 +608,13 @@ impl Showing<'_> {
                     on = None;
                     T::sample(now, from, self.alpha)
                 }
+            };
+            match standing.eases::<T>(entity, own) {
+                Some(eased) => {
+                    carries = true;
+                    eased
+                }
+                None => own,
             }
         };
         let place = T::stand(on, own);
@@ -590,6 +650,15 @@ impl Placed for Transform2d {
         entity: Entity,
     ) -> Option<Pose2d> {
         prediction.pose2d(entity)
+    }
+
+    #[cfg(feature = "multiplayer")]
+    fn eased(
+        whole: &crate::game::multiplayer::prediction::whole::Whole,
+        entity: Entity,
+        pose: Pose2d,
+    ) -> Option<Pose2d> {
+        whole.pose2d(entity, pose)
     }
 
     fn sample(at: Self, from: Self, alpha: f32) -> Pose2d {
@@ -691,6 +760,15 @@ impl Placed for Transform3d {
         entity: Entity,
     ) -> Option<Pose3d> {
         prediction.pose3d(entity)
+    }
+
+    #[cfg(feature = "multiplayer")]
+    fn eased(
+        whole: &crate::game::multiplayer::prediction::whole::Whole,
+        entity: Entity,
+        pose: Pose3d,
+    ) -> Option<Pose3d> {
+        whole.pose3d(entity, pose)
     }
 
     fn sample(at: Self, from: Self, alpha: f32) -> Pose3d {

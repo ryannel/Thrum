@@ -4,6 +4,7 @@ use std::{
     sync::Arc,
 };
 
+use super::told::Told;
 use crate::{Player, runtime::EventBuffers};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -73,6 +74,13 @@ pub(crate) struct ScreenEmissions {
     shown: HashSet<Emission>,
     queue: VecDeque<(u64, EventBuffers)>,
     serial: u64,
+    /// The screen of a guest, which hears of some events before the match has borne them out.
+    pub(crate) early: bool,
+    /// What this screen heard of ticks that a world played ahead may still take back.
+    pub(crate) told: Told,
+    /// What the match has borne out, for the functions that wait for its word.
+    certain: VecDeque<(u64, EventBuffers)>,
+    certain_serial: u64,
 }
 
 impl ScreenEmissions {
@@ -85,14 +93,38 @@ impl ScreenEmissions {
                     .find(|entry| entry.kind == kind && (entry.start..entry.end).contains(&index))
                     .is_some_and(|entry| self.shown.insert(entry.key(batch.tick, index)))
             });
-            if next.lengths().any(|(_, count)| count != 0) {
-                self.serial += 1;
-                self.queue.push_back((self.serial, next));
-                if self.queue.len() > UNDRAWN {
-                    self.queue.pop_front();
-                }
+            self.deliver(next);
+        }
+    }
+
+    /// Let the frame functions hear of these at their next picture.
+    pub(crate) fn deliver(&mut self, news: EventBuffers) {
+        if news.lengths().any(|(_, count)| count != 0) {
+            self.serial += 1;
+            self.queue.push_back((self.serial, news));
+            if self.queue.len() > UNDRAWN {
+                self.queue.pop_front();
             }
         }
+    }
+
+    /// The match has borne out all of these.
+    pub(crate) fn certain(&mut self, events: &EventBuffers, skip: impl Fn(TypeId) -> usize) {
+        if events.lengths().any(|(kind, count)| count > skip(kind)) {
+            self.certain_serial += 1;
+            let events = events.select(|kind, index| index >= skip(kind));
+            self.certain.push_back((self.certain_serial, events));
+            if self.certain.len() > UNDRAWN {
+                self.certain.pop_front();
+            }
+        }
+    }
+
+    pub(crate) fn append_certain<E: crate::Event>(&self, after: &mut u64, output: &mut Vec<E>) {
+        for (_, events) in self.certain.iter().filter(|(serial, _)| *serial > *after) {
+            output.extend_from_slice(events.read::<E>());
+        }
+        *after = self.certain_serial;
     }
 
     pub(crate) fn confirmed(
@@ -124,6 +156,8 @@ impl ScreenEmissions {
     pub(crate) fn reset(&mut self) {
         self.shown.clear();
         self.queue.clear();
+        self.told.forget();
+        self.certain.clear();
         // Keep the presentation cursor monotone across baseline repair.
     }
 }

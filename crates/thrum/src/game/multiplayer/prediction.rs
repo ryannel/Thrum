@@ -1,4 +1,6 @@
 mod emissions;
+pub(crate) mod told;
+pub(crate) mod whole;
 pub(crate) use emissions::{Range as EmissionRange, ScreenEmissions};
 pub(crate) mod presentation;
 pub(crate) use presentation::Presentation;
@@ -255,6 +257,17 @@ macro_rules! shown_pose {
                 game.get::<crate::$transform>(entity)?;
                 let live = "an entity with a transform is alive";
                 let handle = game.runtime.handle(entity.stable()).expect(live);
+                let whole = &game.screen.prediction.whole;
+                if whole.on()
+                    && let Some(page) = game.runtime.latest()
+                    && page.id().tick == game.runtime.tick()
+                {
+                    // A page holds what its pictures draw, and a game can draw nothing that has a place.
+                    let showing = game.standing(&page).showing(whole.alpha(), None);
+                    if let Some(stood) = showing.place::<crate::$transform>(handle, entity) {
+                        return Ok(stood.pose);
+                    }
+                }
                 // This reads the committed world, which can be ahead of the last page.
                 let showing = game.committed().showing(1.0, None);
                 let stood = showing.place::<crate::$transform>(handle, entity);

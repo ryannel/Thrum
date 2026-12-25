@@ -442,6 +442,8 @@ pub struct FrameContext<'a> {
     trace: Option<&'a HandlerTrace>,
     pub(crate) frame: Frame,
     pub(crate) world: &'a State,
+    /// What the host of a match last confirmed, where the world is played ahead of it.
+    pub(crate) confirmed: Option<&'a State>,
     pub(crate) names: &'a crate::scene::Names,
     pub(crate) events: &'a EventRing,
     pub(crate) committed_tick: u64,
@@ -771,12 +773,14 @@ impl<T: Data> FrameArgument for Res<'_, T> {
         context: &'a FrameContext<'_>,
         _: &EventCursor,
     ) -> Result<Res<'a, T>> {
-        context.world.resource::<T>().map(Res::new).ok_or_else(|| {
+        let confirmed = context.confirmed.and_then(State::resource::<T>);
+        let value = context.world.resource::<T>().ok_or_else(|| {
             Error::invalid(
                 crate::names::type_name::<T>(),
                 "the published world has no such resource",
             )
-        })
+        })?;
+        Ok(Res::guessed(value, confirmed))
     }
 }
 
@@ -890,6 +894,11 @@ pub struct FrameEvents<E> {
     events: Vec<E>,
     #[cfg(feature = "multiplayer")]
     predicted_through: u64,
+    /// Those the match has borne out, on a screen that hears of some before.
+    #[cfg(feature = "multiplayer")]
+    certain: Vec<E>,
+    #[cfg(feature = "multiplayer")]
+    certain_through: u64,
     tick: Option<u64>,
     read: u64,
     branch: u64,
@@ -901,6 +910,10 @@ impl<E> Default for FrameEvents<E> {
             events: Vec::new(),
             #[cfg(feature = "multiplayer")]
             predicted_through: 0,
+            #[cfg(feature = "multiplayer")]
+            certain: Vec::new(),
+            #[cfg(feature = "multiplayer")]
+            certain_through: 0,
             tick: None,
             read: 0,
             branch: 0,
@@ -939,7 +952,18 @@ impl<E: Event> FrameArgument for Events<'_, E> {
         context
             .predicted_events
             .append(&mut scratch.predicted_through, &mut scratch.events);
-        Ok(Events(&scratch.events, missed))
+        #[cfg(feature = "multiplayer")]
+        {
+            scratch.certain.clear();
+            context
+                .predicted_events
+                .append_certain(&mut scratch.certain_through, &mut scratch.certain);
+            let certain = context.predicted_events.early;
+            let certain = certain.then_some(scratch.certain.as_slice());
+            Ok(Events(&scratch.events, missed, certain))
+        }
+        #[cfg(not(feature = "multiplayer"))]
+        Ok(Events(&scratch.events, missed, None))
     }
 }
 
@@ -1132,6 +1156,31 @@ impl EventRing {
         reusable.events.copy_events(events, skip);
         departed.clone_into(&mut reusable.departed);
         self.ticks.push_back(reusable);
+    }
+
+    /// Note where what went in a tick last stood. The tick may have been played before.
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn note_departed(
+        &mut self,
+        tick: u64,
+        capacity: usize,
+        departed: &[(crate::Entity, crate::Transform3d)],
+    ) {
+        let place = self.ticks.partition_point(|known| known.tick < tick);
+        if let Some(known) = self.ticks.get_mut(place)
+            && known.tick == tick
+        {
+            departed.clone_into(&mut known.departed);
+        } else if !departed.is_empty() && place == self.ticks.len() {
+            self.push(tick, capacity, &EventBuffers::default(), departed, |_| 0);
+        } else if !departed.is_empty() {
+            let went = EventTick {
+                tick,
+                events: EventBuffers::default(),
+                departed: departed.to_vec(),
+            };
+            self.ticks.insert(place, went);
+        }
     }
 
     fn read<E: Event>(
@@ -1327,9 +1376,37 @@ impl ScreenState {
         self.set_clock(self.seconds_f64 + f64::from(dt));
     }
 
+    /// How far a picture with no word of its own is from the last tick to this one.
+    pub(crate) fn way_through(&self, tick: Tick) -> f32 {
+        #[cfg(feature = "multiplayer")]
+        if self.prediction.whole.on() {
+            return self.prediction.whole.alpha();
+        }
+        (self.since_tick / tick.dt().float()).clamp(0.0, 1.0)
+    }
+
+    /// The world as the host of a match last confirmed it, on a screen that shows it further on.
+    #[cfg_attr(
+        not(feature = "multiplayer"),
+        expect(clippy::unused_self, reason = "only a match is confirmed")
+    )]
+    pub(crate) fn confirmed_state<'a, R>(
+        &self,
+        history: &'a thrum_core::sim::RuntimeHistory<State, R>,
+    ) -> Option<&'a State> {
+        #[cfg(feature = "multiplayer")]
+        let guessed = self.prediction.whole.guessed();
+        #[cfg(not(feature = "multiplayer"))]
+        let guessed = 0;
+        (guessed != 0).then(|| history.state_behind(guessed))?
+    }
+
     /// How many seconds the world went on from the last picture to this one, which is none while it
     /// stands still, or `None` when what the last one showed does not lead up to this.
     pub(crate) fn world_went(&mut self, frame: Frame, timeline: u64) -> Option<f32> {
+        // A world played ahead of its match goes over the same ticks again, which its pictures do not.
+        #[cfg(feature = "multiplayer")]
+        let timeline = timeline.wrapping_sub(self.prediction.whole.retaken());
         #[expect(clippy::cast_precision_loss, reason = "ticks of months are exact")]
         let now = frame.tick.number.0 as f64 - f64::from(frame.behind);
         let (branch, last) = self.shown_world.replace((timeline, now))?;
@@ -1464,6 +1541,7 @@ impl ScreenState {
         &mut self,
         callbacks: &mut [FrameCallback],
         world: &State,
+        confirmed: Option<&State>,
         names: &crate::scene::Names,
         events: &EventRing,
         tick: u64,
@@ -1507,6 +1585,7 @@ impl ScreenState {
                 trace: self.trace.as_deref(),
                 frame,
                 world,
+                confirmed,
                 names,
                 events,
                 committed_tick: tick,

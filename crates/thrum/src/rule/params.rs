@@ -460,11 +460,31 @@ unsafe impl Param for Entity {
 /// #[derive(Resource)] struct Score(u32);
 /// fn score(score: Res<Score>) -> u32 { score.0 }
 /// ```
-pub struct Res<'t, T: Data>(&'t T);
+pub struct Res<'t, T: Data>(&'t T, Option<&'t T>);
 
 impl<'t, T: Data> Res<'t, T> {
     pub(crate) fn new(value: &'t T) -> Self {
-        Self(value)
+        Self(value, None)
+    }
+
+    /// The value, and what it was when the host last confirmed it.
+    pub(crate) fn guessed(value: &'t T, confirmed: Option<&'t T>) -> Self {
+        Self(value, confirmed)
+    }
+
+    /// The value as the host of a match last confirmed it, for a picture that must never take anything back,
+    /// such as the score on the board. A guest's world is played ahead of the host, and a goal in it can still turn
+    /// out to be a miss. Everywhere else, in a rule too, this is the value itself.
+    ///
+    /// ```
+    /// use thrum::{Res, Resource, Ui};
+    /// #[derive(Resource)] struct Score(u32);
+    /// fn board(mut ui: Ui<'_>, score: Res<'_, Score>) {
+    ///     ui.top(|ui| ui.text(format!("{}", score.confirmed().0)));
+    /// }
+    /// ```
+    pub fn confirmed(&self) -> &T {
+        self.1.unwrap_or(self.0)
     }
 }
 
@@ -538,7 +558,7 @@ unsafe impl<T: Data> Param for Res<'_, T> {
         Ok(())
     }
     fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Res<'t, T> {
-        Res(state.as_ref().expect("resource was prepared"))
+        Res::new(state.as_ref().expect("resource was prepared"))
     }
 }
 
@@ -591,7 +611,11 @@ unsafe impl<T: crate::Resource> Param for ResMut<'_, T> {
 /// #[derive(Event)] struct Scored;
 /// fn scored(events: Events<Scored>) -> bool { events.read().next().is_some() }
 /// ```
-pub struct Events<'t, E: Event>(pub(crate) &'t [E], pub(crate) u32);
+pub struct Events<'t, E: Event>(
+    pub(crate) &'t [E],
+    pub(crate) u32,
+    pub(crate) Option<&'t [E]>,
+);
 
 impl<E: Event> Events<'_, E> {
     /// Traverse events in send order.
@@ -602,6 +626,21 @@ impl<E: Event> Events<'_, E> {
     /// ```
     pub fn read(&self) -> std::slice::Iter<'_, E> {
         self.0.iter()
+    }
+
+    /// The events that the host of a match has confirmed since the last picture, for what cannot be taken back
+    /// once it is shown: a goal's fanfare, a kill on the board.
+    ///
+    /// A guest's world is played ahead of the host. [`read`](Self::read) gives an event as soon as it happens there,
+    /// which is what a shot or a bounce should sound by. This gives each one later, by the time a message takes
+    /// there and back, and gives none that did not happen. Everywhere else, in a rule too, the two are the same.
+    /// ```
+    /// use thrum::{Event, Events};
+    /// #[derive(Event)] struct Goal;
+    /// fn cheers(goals: Events<Goal>) -> usize { goals.confirmed().len() }
+    /// ```
+    pub fn confirmed(&self) -> std::slice::Iter<'_, E> {
+        self.2.unwrap_or(self.0).iter()
     }
 
     /// Count how many events of this type the frame's bounded history missed.
@@ -656,7 +695,7 @@ unsafe impl<E: Event> Param for Events<'_, E> {
         Ok(())
     }
     fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Events<'t, E> {
-        Events(state, 0)
+        Events(state, 0, None)
     }
 }
 impl<E: Event> ReadOnly for Events<'_, E> {}

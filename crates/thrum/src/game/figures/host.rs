@@ -843,7 +843,11 @@ impl Host for People {
         let tick = standing.tick();
         for (&entity, person) in &mut self.bodies {
             #[cfg(feature = "multiplayer")]
-            if let Some((_, run)) = standing.runs().filter(|(own, _)| *own == entity) {
+            if let Some(run) = person
+                .samples
+                .back()
+                .and_then(|last| standing.runs(last.build.handle, entity, picture.showing.alpha))
+            {
                 person.run(entity, &self.gaits, &picture, run);
                 person.turn(entity, picture.showing, turning);
                 continue;

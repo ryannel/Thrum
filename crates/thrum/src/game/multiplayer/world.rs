@@ -94,6 +94,7 @@ pub(super) struct MatchWorld {
     role: Role,
     local_stay: Option<crate::Player>,
     profile_send: Option<ProfileSend>,
+    pub(super) guesses: super::ahead::Guesses,
 }
 
 /// This machine's profiles on their way to the host.
@@ -181,8 +182,12 @@ impl MatchWorld {
     }
 
     pub(super) fn new(game: TestGame, identity: RuleSetIdentity, limit: usize, role: Role) -> Self {
-        let controller_rules = matches!(role, Role::Replica { .. })
-            .then(|| game.authority.program.controller_rules())
+        let controller_rules =
+            matches!(role, Role::Replica { .. }).then(|| game.authority.program.controller_rules());
+        let waits = controller_rules
+            .as_ref()
+            .and_then(|rules| rules.waits().cloned());
+        let controller_rules = controller_rules
             .filter(crate::scene::ControllerRules::enabled)
             .map(std::sync::Arc::new);
         let mut world = Self {
@@ -193,7 +198,9 @@ impl MatchWorld {
             role,
             local_stay: matches!(role, Role::Listen).then_some(crate::Player::FIRST),
             profile_send: None,
+            guesses: super::ahead::Guesses::default(),
         };
+        world.guesses.waits = waits;
         world.game.match_screen = Some(match role {
             Role::Listen => super::MatchScreen::Seated(0),
             Role::Headless => super::MatchScreen::NoWindow,
@@ -213,6 +220,7 @@ impl MatchWorld {
         world.game.screen.match_saves.role = role.screen_saves();
         if world.controller_rules.is_some() {
             world.game.candidate.control_emissions = Some(Vec::new());
+            world.game.screen.predicted_events.early = true;
         }
         #[cfg(feature = "dev")]
         {
@@ -287,9 +295,16 @@ impl MatchWorld {
         if self.local_stay.is_none() && player.is_some() {
             self.local_stay = player;
             self.profile_send = None;
-            self.confirm_owned_saves();
+            // A world played ahead has things in it that may not come to be. Its next confirmed tick is soon.
+            if !self.game.screen.prediction.whole.on() {
+                self.confirm_owned_saves();
+            }
         }
         player.filter(|player| Some(*player) == self.local_stay)
+    }
+
+    pub(super) const fn is_authority(&self) -> bool {
+        self.role.is_authority()
     }
 
     fn confirm_owned_saves(&mut self) {
@@ -328,6 +343,7 @@ impl TestGame {
         self.screen.reset_pose_cuts();
         self.screen.prediction = super::prediction::Presentation::default();
         self.screen.predicted_events.reset();
+        self.passed = None;
         self.sampler.resume(&self.authority.state.input);
         self.sync_input_state();
     }
@@ -346,24 +362,28 @@ impl World for MatchWorld {
     }
 
     fn step(&mut self, frames: &[InputFrame<Sample>; SLOTS], events: RosterEvents) -> Result {
-        #[cfg(feature = "dev")]
-        self.game.__dev_pump();
-        let windowed = matches!(
-            self.role,
-            Role::Listen
-                | Role::Replica {
-                    windowed_host: true
-                }
-        );
-        self.game.commit_session_input(frames, events, windowed)?;
-        let saves = std::mem::take(&mut self.game.candidate.save_requests);
-        if self.role.is_authority() {
-            self.game.save_committed_requests(saves);
+        self.timed(|world| world.commit(frames, events))?;
+        if self.guesses.endpoints.is_some() {
+            self.guesses
+                .retain(self.game.committed_tick(), self.game.digest());
         }
-        self.confirm_owned_saves();
-        #[cfg(feature = "dev")]
-        self.game.publish_dev_tick();
         Ok(())
+    }
+
+    fn step_cost(&self) -> Option<f64> {
+        self.can_go_back().then(|| self.guesses.cost.micros())
+    }
+
+    fn guess(&mut self, frames: &[InputFrame<Sample>; SLOTS]) -> Result {
+        self.timed(|world| world.guess_once(frames))
+    }
+
+    fn take_back(&mut self, ticks: u64) -> Result {
+        self.go_back(ticks)
+    }
+
+    fn keep(&mut self, tick: u64) -> bool {
+        self.keep_guess(tick)
     }
 
     fn digest(&self) -> u64 {
@@ -400,6 +420,28 @@ impl World for MatchWorld {
 }
 
 impl MatchWorld {
+    /// Commit a tick of the match.
+    fn commit(&mut self, frames: &[InputFrame<Sample>; SLOTS], events: RosterEvents) -> Result {
+        #[cfg(feature = "dev")]
+        self.game.__dev_pump();
+        let windowed = matches!(
+            self.role,
+            Role::Listen
+                | Role::Replica {
+                    windowed_host: true
+                }
+        );
+        self.game.commit_session_input(frames, events, windowed)?;
+        let saves = std::mem::take(&mut self.game.candidate.save_requests);
+        if self.role.is_authority() {
+            self.game.save_committed_requests(saves);
+        }
+        self.confirm_owned_saves();
+        #[cfg(feature = "dev")]
+        self.game.publish_dev_tick();
+        Ok(())
+    }
+
     /// Leave the match for the solo world kept from before it, with the progress this player has made since.
     #[cfg(feature = "play")]
     pub(super) fn go_home(mut self, tick: u64, image: &[u8]) -> Result<TestGame> {

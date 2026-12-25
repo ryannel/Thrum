@@ -357,6 +357,8 @@ trait EventsBuffer: Send + Sync {
     fn copy_from(&mut self, other: &dyn EventsBuffer, skip: usize);
     #[cfg(feature = "multiplayer")]
     fn select(&self, keep: &mut dyn FnMut(usize) -> bool) -> Box<dyn EventsBuffer>;
+    #[cfg(feature = "multiplayer")]
+    fn mark(&self, index: usize) -> u64;
     fn clone_box(&self, skip: usize) -> Box<dyn EventsBuffer>;
 }
 
@@ -394,6 +396,14 @@ impl<E: Event> EventsBuffer for Vec<E> {
                 .collect::<Vec<_>>(),
         )
     }
+    #[cfg(feature = "multiplayer")]
+    fn mark(&self, index: usize) -> u64 {
+        let mut digest = Digest::default();
+        let mut writer = DataWriter::new(&mut digest);
+        writer.no_measures = true;
+        self[index].write(&mut writer);
+        digest.finish()
+    }
     fn clone_box(&self, skip: usize) -> Box<dyn EventsBuffer> {
         Box::new(self[skip..].to_vec())
     }
@@ -426,6 +436,13 @@ impl EventBuffers {
                 .map(|(kind, events)| (*kind, events.select(&mut |index| keep(*kind, index))))
                 .collect(),
         )
+    }
+
+    /// Who and what one event is of, without its measures: where, how fast, how much.
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn mark(&self, kind: TypeId, index: usize) -> u64 {
+        let events = self.0.iter().find(|(id, _)| *id == kind);
+        events.map_or(0, |(_, events)| events.mark(index))
     }
 
     pub(crate) fn lengths(&self) -> impl Iterator<Item = (TypeId, usize)> + '_ {
@@ -1092,6 +1109,25 @@ impl Candidate {
     /// scene that ends are on their way out.
     pub(crate) fn lists_world(&self, world: &WorldRead<'_>) -> bool {
         self.entities_at == Some((world.instance(), world.lives()))
+    }
+
+    /// How many events of each kind at the head of this tick are not for the screen's functions of the scene it
+    /// left the game in: the outgoing scene's, and arrivals its entry has told of.
+    pub(crate) fn unseen_from(&self) -> impl Fn(TypeId) -> usize + '_ {
+        let entering = matches!(self.transition, Some(Transition::Scene(..)));
+        move |kind| {
+            if entering {
+                // This tick contains outgoing rules as well as scene entry.
+                self.outgoing_events
+                    .iter()
+                    .find(|(outgoing, _)| *outgoing == kind)
+                    .map_or(0, |(_, count)| *count)
+            } else if kind == TypeId::of::<crate::CharacterSpawned>() {
+                self.carried_arrivals
+            } else {
+                0
+            }
+        }
     }
 
     pub(crate) fn end_motion(&mut self) {

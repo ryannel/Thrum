@@ -350,6 +350,8 @@ pub struct DataWriter<'a, 'storage> {
     pub(crate) digest: &'a mut Digest<'storage>,
     content_ids: Option<&'a mut dyn FnMut(std::any::TypeId, u128)>,
     pub(crate) save_tick: Option<crate::Tick>,
+    /// Leave out every measure, a number with a fraction or an angle, and write who and what alone.
+    pub(crate) no_measures: bool,
 }
 
 impl<'a, 'storage> DataWriter<'a, 'storage> {
@@ -358,6 +360,7 @@ impl<'a, 'storage> DataWriter<'a, 'storage> {
             digest,
             content_ids: None,
             save_tick: None,
+            no_measures: false,
         }
     }
 
@@ -369,6 +372,7 @@ impl<'a, 'storage> DataWriter<'a, 'storage> {
             digest,
             content_ids: Some(visit),
             save_tick: None,
+            no_measures: false,
         }
     }
 
