@@ -180,10 +180,28 @@ impl PartialEq for Parts {
     }
 }
 
+/// What a part was before there were hulls. One without a hull is still written as it was, so a
+/// collider keeps the name it had, and every run that was kept of a game with one still holds.
+const BEFORE_HULLS: u128 = {
+    let solid = schema_id(
+        concat!(
+            module_path!(),
+            "::SolidSphere(Num) Capsule(Num, Num) Cuboid(Vec3)"
+        ),
+        &[
+            Num::SCHEMA_ID,
+            Num::SCHEMA_ID,
+            Num::SCHEMA_ID,
+            Vec3::SCHEMA_ID,
+        ],
+    );
+    schema_id(Part::SCHEMA, &[solid, Vec3::SCHEMA_ID, Rot3::SCHEMA_ID])
+};
+
 // Only the parts in use are written, so a plain collider costs a plain collider's bytes.
 impl Data for Parts {
     const SCHEMA: &'static str = "thrum::space3d::Parts(u8, [Part])";
-    const SCHEMA_ID: u128 = schema_id(Self::SCHEMA, &[Part::SCHEMA_ID]);
+    const SCHEMA_ID: u128 = schema_id(Self::SCHEMA, &[BEFORE_HULLS]);
     const MAX_ENCODED_BYTES: usize = 1 + MAX_PARTS * Part::MAX_ENCODED_BYTES;
 
     fn same_encoding(&self, other: &Self) -> bool {

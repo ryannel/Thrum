@@ -101,7 +101,7 @@ impl LevelCamera {
         });
         let Some((place, tall, near)) = found else {
             log::warn!(
-                "the level {:?} has no camera {:?} now; run thrum assets",
+                "the level {:?} has no camera {:?} now; run thrum check --cook",
                 self.level,
                 self.name
             );
@@ -424,7 +424,7 @@ impl Plan {
             return refused(
                 format!("level {name:?}"),
                 "src/art.world holds no such level".to_owned(),
-                "Save it as assets/<name>.level.glb and run thrum assets.",
+                "Save it as assets/<name>.level.glb and run thrum check --cook.",
             );
         };
         let mut told = Vec::new();

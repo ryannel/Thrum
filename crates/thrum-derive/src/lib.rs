@@ -55,7 +55,7 @@ pub fn data(input: TokenStream) -> TokenStream {
 /// Declare data attached to an entity.
 ///
 /// It brings `Clone`, `Copy`, `PartialEq` and `Debug`, so derive none of them beside it.
-#[proc_macro_derive(Component)]
+#[proc_macro_derive(Component, attributes(data))]
 pub fn component(input: TokenStream) -> TokenStream {
     derive_data(input, Some("Component"))
 }
@@ -775,10 +775,11 @@ fn expand_data_with(
                     .map(|(ty, member)| quote!(reader.field::<#ty>(stringify!(#member))?)),
             );
             let variants = vec![(quote!(Self), fields)];
+            let declared = declared(fields)?;
             (
                 quote!(#(::thrum::Data::write(&self.#members, writer);)*),
                 construct,
-                quote!(#fields),
+                quote!(#declared),
                 variants,
             )
         }
@@ -945,6 +946,32 @@ fn plain_phases(variants: &[(Tokens, &Fields)]) -> Tokens {
             ::std::vec![#(#plain),*]
         }
     }
+}
+
+/// The fields as the identity of a type names them. `#[data(was = bool)]` on a field of the engine
+/// says that its type took the place of another and is written as that one was, so every world that
+/// was kept is still one of the same type.
+fn declared(fields: &Fields) -> syn::Result<Fields> {
+    let mut declared = fields.clone();
+    for field in &mut declared {
+        let mut was = None;
+        for attr in field
+            .attrs
+            .iter()
+            .filter(|attr| attr.path().is_ident("data"))
+        {
+            attr.parse_nested_meta(|meta| {
+                if !meta.path.is_ident("was") {
+                    return Err(meta.error("expected the type that a field was"));
+                }
+                was = Some(meta.value()?.parse::<syn::Type>()?);
+                Ok(())
+            })?;
+        }
+        field.attrs.retain(|attr| !attr.path().is_ident("data"));
+        field.ty = was.unwrap_or_else(|| field.ty.clone());
+    }
+    Ok(declared)
 }
 
 /// The type that writes and reads this data in place of its derived fields.

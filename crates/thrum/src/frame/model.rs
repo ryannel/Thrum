@@ -51,6 +51,7 @@ pub(crate) enum Solid {
 pub struct Model {
     pub(crate) solid: Solid,
     pub(crate) size: Vec3,
+    #[data(was = bool)]
     pub(crate) standing: Stand,
     /// How far the shape is turned from its own ahead to its entity's.
     pub(crate) turn: Angle,
