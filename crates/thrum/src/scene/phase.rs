@@ -127,7 +127,7 @@ unsafe impl Param for Scenes<'_> {
 /// `Option<Phase<Stage>>`, which is `None` in a scene without them.
 /// ```
 /// use thrum::prelude::*;
-/// #[derive(Phase, PartialEq)] enum Stage { Play, Lost }
+/// #[derive(Phase)] enum Stage { Play, Lost }
 /// fn sink(stage: Option<Phase<Stage>>, mut camera: Screen<Camera3d>) {
 ///     if stage.is_some_and(|stage| stage.is(Stage::Lost)) {
 ///         camera.roll = 20.0;

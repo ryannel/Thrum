@@ -8,7 +8,9 @@ A menu takes the keys and the pad for itself. You need to say nothing for these 
 
 - The focus begins on the first control and goes where an eye would go: up, down, left and right to the nearest
   one that way. `Pad::SOUTH` and Enter press it, `Pad::EAST` and Escape cancel.
-- A direction that is held goes on. What is cut off or greyed out is never chosen.
+- In a menu that [fades or slides in](interface.md#let-things-move-fade-and-answer), the first control has the focus as
+  soon as it can be seen, unless the player has moved on by then.
+- A direction that is held goes on. What is cut off, greyed out or faded away is never chosen.
 - A menu, a page or a list of buttons too tall for the picture keeps its size and scrolls: by a wheel, a
   finger, the keys and a pad. Its title stays, and the control with the focus is always in sight.
 - A finger, a pointer, the keys and a pad may be used in turn. The marks on prompts follow the last one.
@@ -320,6 +322,10 @@ fn shop(mut ui: Ui<'_>, coins: Screen<'_, u32>, mut outbox: Outbox<'_>) {
 The first words of `ui.tile` are what the button is called to tests, agents and a player who can't see it.
 A button takes a picture before its words with `.icon(picture)`.
 
+All of a list is laid out again whenever it scrolls or something in it changes, also what is out of sight. On a
+Mac a hundred tiles like these take about a millisecond and a thousand take 14, so give a longer list pages or a
+search.
+
 ## Let the player write a name
 
 `ui.field` is a line to write in. It changes a `String` that you keep:
@@ -343,8 +349,10 @@ fn who(mut ui: Ui<'_>, mut name: Screen<'_, String>, mut outbox: Outbox<'_>) {
 - With a keyboard the player types as soon as the field has the focus. The arrows, Home, End, backspace and
   pasting work, and none of it reaches the hero.
 - On a phone the system's own keyboard comes up when the field is touched, and the menu moves up so that the field stays
-  in sight above it.
-- With a pad, `Pad::SOUTH` opens a sheet of letters.
+  in sight above it. Held sideways, a phone has less than half of its picture left then, and a logo over the field
+  scrolls away until the player is done.
+- With a pad, `Pad::SOUTH` opens a sheet of letters. `Pad::EAST` puts it away with what was written, and so does a letter
+  typed on a keyboard, which goes into the field.
 - `.entered()` says that the player is done: Enter, or Done on a phone or on the sheet. A `FieldView` also has
   `.changed()`, `.enabled(false)` and `.key(..)`. `.most(letters)` is 32 unless it says so, and `.hint(words)` stands
   there faintly while nothing is written.

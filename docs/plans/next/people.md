@@ -65,6 +65,10 @@ Birds do not fly yet.
 5. **An arm that holds a pose keeps to the body and not to the world.** A torch in a held arm sways with the chest by a few centimetres at a walk, as a
    real one does, and a full glass would spill.
 6. **Who gets up does it in one of two ways,** from the back or from the front, and holds on to nothing. On a stair a hand can go into a step.
+7. **Rules find who lies as if he stood.** His `Collider3d` stays upright, so a ray does not meet the limbs, and the chapter has a rule put him on
+   another layer.
+8. **Somebody less than half a metre tall may never lie still.** At a third of a person's size ten falls of ten came to rest within 2.5 seconds, at a
+   quarter one took 15, and at a sixth two or more went on for 20.
 
 ## The shape
 ```text
@@ -153,7 +157,7 @@ Records are from `git show c719b002b^:docs/plans/ANIMATION/LOG.md` (11 and 14 De
 | All processor work of a picture in headless Chrome, 1, 50 and 200 people of 67 joints | 1.4, 3.3 and 6.1 ms | The same day, `thrum mcp`'s `host.wall_ns`, load 56 to 65 |
 | The same with cloaks, which follow the bones on small figures | 1.7, 15.6 and 20.2 ms | The same day, load 45 to 55 |
 | Two hundred people who act, half of 24 joints and half of 67: arms held, sticks carried, looking, aiming and waving | 0.8 ms a tick, 6.2 ms of processor and 7.0 ms of graphics a picture on the Mac; 1.2, 7.5 and 7.7 ms in headless Chrome | 25 December, 960 by 540, load 41 to 44 |
-| Forty who fall at once, 480 limbs, while they move | 3.0 ms a tick, 4.1 at the worst; in one tight heap 3.4 and 7.0 | 25 December, release build on the Mac, the least of 40 runs |
+| Forty who fall at once, 480 limbs, while they move | 3.0 ms a tick, 4.1 at the worst; in one tight heap 3.4 and 7.0. Chrome was not timed | 25 December, release build on the Mac, the least of 40 runs |
 
 A foot that stands asks for no ground, which is most of what a person cost before. The SDK builds no pose texture, so small figures use `MidPose` on
 the processor. Mac, iPhone and Chrome run the same code and clips. The windowless match host carries `Figure` as data and loads no clips.

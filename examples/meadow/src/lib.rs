@@ -57,7 +57,6 @@ fn film(
     place: Res<'_, Meadow>,
     mut camera: Screen<'_, Camera3d>,
 ) {
-    let walker = walker.into_inner();
     let [x, y, z] = walker.position;
     let ahead = walker.rotation.rotate(vec3(0, 0, -1)).f32();
     let from = |far: f32, up: f32| [x + ahead[0] * far, y + up, z + ahead[2] * far];

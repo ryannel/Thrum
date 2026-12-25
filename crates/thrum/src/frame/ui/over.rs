@@ -228,11 +228,16 @@ impl<'a> Ui<'a> {
         content: impl FnOnce(&mut Self) -> R,
     ) -> OverView<'a> {
         let thing = thing.into().0;
-        // The thing itself tells its label from the others, whatever order they come in.
+        // The thing itself tells its label from the others, whatever order they come in. Two over one
+        // thing are told apart by their own.
         let ordinal = match thing {
             Thing::Entity(entity)
             | Thing::Spot(Spot3d(crate::frame::spot::Spot::On(entity, _))) => {
-                usize::try_from(key_id(entity.0) >> 1).ok()
+                let own = key_id(entity.0);
+                let mut state = self.state.borrow_mut();
+                let count = state.labelled.entry(own).or_default();
+                *count += 1;
+                Some(own.wrapping_add(*count))
             }
             _ => None,
         };

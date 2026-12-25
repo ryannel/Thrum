@@ -844,6 +844,7 @@ shader_catalog! {
     AtmosphereDfg => crate::atmosphere::reflection::dfg_source();
     ProbeVolumeGenerate => crate::synthetic::probe_volume::step_wgsl(&[
         wgsl!("synthetic/raytrace/batch_records.wgsl"),
+        wgsl!("synthetic/probe_volume/grid.wgsl"),
         wgsl!("synthetic/probe_volume/generate.wgsl"),
     ]);
     ProbeRays => probe_rays(RayProvider::Hardware);
@@ -851,6 +852,7 @@ shader_catalog! {
     ProbeVolumeBlend => crate::synthetic::probe_volume::step_wgsl(&[
         wgsl!("synthetic/raytrace/batch_records.wgsl"),
         wgsl!("synthetic/probe_volume/atlas.wgsl"),
+        wgsl!("synthetic/probe_volume/grid.wgsl"),
         wgsl!("synthetic/probe_volume/blend.wgsl"),
     ]);
     ProbeVolumeWrite => crate::synthetic::probe_volume::step_wgsl(&[

@@ -365,16 +365,23 @@ fn cooker_identity_golden_sound() {
             (ProductKind::Sound, "effect"),
             (ProductKind::Sound, "knock"),
             (ProductKind::Sound, "slower"),
+            (ProductKind::Sound, "hum"),
         ],
         |source| {
             write_wav(&source.join("effect.wav"), 48_000, &SHORT);
             write_wav(&source.join("slower.wav"), 24_000, &UNEVEN);
+            // It sounds at both of its ends, which meet, so it may be played round and round.
+            let hum: Vec<_> = (0..1_024)
+                .map(|at| 8_000 - (at % 64 - 32_i16).abs() * 400)
+                .collect();
+            write_wav(&source.join("hum.wav"), 24_000, &hum);
             fs::write(source.join("knock.standin.ron"), b"Knock()").expect("stand-in");
         },
         &[
             "23a186147c113c8fa19a3eed7d7f7fd08399c2c971b256308c72086dde1106f2",
             "35c584634e7b97f605adb5f763d9759b4e8666f0a9fee947e9b4295cbdb85b3d",
             "2447bf8bac3bd2184a38a3cde3402c3c8b7b3ee799e82c76562b6f0c60bcf5ae",
+            "36bcf35a13307a02be14873967725846870124401d3930ebf4575d53fb7e9211",
         ],
     );
 }

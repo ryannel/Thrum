@@ -7,6 +7,7 @@ pub(super) mod holds;
 mod minds;
 mod moments;
 mod people;
+mod pictures;
 #[cfg(all(
     feature = "play",
     any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
@@ -163,43 +164,15 @@ impl TestGame {
                 starts,
                 size,
             } = &request
-                && self.hosted
-                && self
-                    .dev_link
-                    .as_ref()
-                    .is_some_and(|link| link.picture.is_none())
+                && self.ask_picture(dev::PictureAsk {
+                    id,
+                    step: *step,
+                    show: dev::Layers::of(show),
+                    fresh: *fresh,
+                    starts: *starts,
+                    size: *size,
+                })
             {
-                let (step, show, fresh) = (*step, dev::Layers::of(show), *fresh);
-                let (starts, size) = (*starts, *size);
-                let ready = self
-                    .check_picture_steps(step)
-                    .and_then(|()| self.check_layers(show))
-                    .and_then(|()| self.size_pictures(size));
-                if let Err(error) = ready {
-                    let response = json!({"id": id, "tick": self.runtime.tick(), "error": error.to_string(), "error_code": error.code()});
-                    self.dev_link
-                        .as_mut()
-                        .expect("attached tool")
-                        .send(&response);
-                    continue;
-                }
-                if starts {
-                    self.start_bodies();
-                }
-                let link = self.dev_link.as_mut().expect("attached tool");
-                link.picture = Some(id);
-                link.picture_steps = step;
-                link.picture_shows = show;
-                #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
-                {
-                    link.walking = false;
-                    link.fresh = fresh || size.is_some();
-                }
-                #[cfg(not(all(
-                    feature = "play",
-                    any(target_os = "macos", target_arch = "wasm32")
-                )))]
-                let _ = fresh;
                 continue;
             }
             if let Request::CodeReload { library, pass } = request {
@@ -311,7 +284,7 @@ impl TestGame {
         not(feature = "multiplayer"),
         expect(clippy::unused_self, reason = "a match alone has somebody else to ask")
     )]
-    fn check_picture_steps(&self, step: u32) -> Result {
+    pub(super) fn check_picture_steps(&self, step: u32) -> Result {
         if step == 0 {
             return Ok(());
         }
@@ -380,7 +353,7 @@ impl TestGame {
     }
 
     /// Refuse to draw what the game has nothing of.
-    fn check_layers(&self, wanted: dev::Layers) -> Result {
+    pub(super) fn check_layers(&self, wanted: dev::Layers) -> Result {
         let has = self.layers();
         if wanted.minds && !has.minds {
             let why = "minds draws what a 3D game's Walker3d and Senses3d have in mind, and no rule of this game has either";
@@ -503,6 +476,7 @@ impl TestGame {
             };
             link.send(&response);
             link.flush();
+            self.begin_pictures();
         }
     }
 
@@ -951,7 +925,7 @@ impl TestGame {
             Request::ReloadEngineShaders => self.dev_reload_engine_shaders(id),
             Request::Picture { .. } => Err(Error::invalid(
                 "dev picture",
-                "a picture needs a running renderer and no other outstanding picture",
+                "a picture needs a running renderer, and at most 64 of them wait",
             )),
             Request::Pixel(pointed) => self.ask_pixel(id, &pointed),
             Request::WatchPointing => self.watch_pointing(id),

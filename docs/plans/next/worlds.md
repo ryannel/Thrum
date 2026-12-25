@@ -120,7 +120,7 @@ fn ripen(here: Here, mut beds: Query<(&Home, &mut Bed)>) {
 a `Site`, written `(x: 640, z: -220, radius: 30)`, and `pitch` reads its record with `camps.get(here.record())`.
 
 ## Scatter woods and stones
-[`level.plant`](world.md#plant-a-wood) covers the whole ground, and works for stones:
+[`level.plant`](../../sdk/worlds.md#plant-a-wood) covers the whole ground, and works for stones. `.on` and `.painted` are new:
 
 ```rust
 fn woods(mut level: LevelMut3d) {

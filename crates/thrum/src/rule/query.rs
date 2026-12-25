@@ -332,6 +332,21 @@ impl<T: Component, F: Filter> std::ops::Deref for Single<'_, &T, F> {
     }
 }
 
+/// Where a frame function sees something drawn, which is no component of the world.
+impl<F: Filter> std::ops::Deref for Single<'_, &Pose2d, F> {
+    type Target = Pose2d;
+    fn deref(&self) -> &Pose2d {
+        self.item
+    }
+}
+
+impl<F: Filter> std::ops::Deref for Single<'_, &Pose3d, F> {
+    type Target = Pose3d;
+    fn deref(&self) -> &Pose3d {
+        self.item
+    }
+}
+
 impl<T: WritableComponent, F: Filter> std::ops::Deref for Single<'_, &mut T, F> {
     type Target = T;
     fn deref(&self) -> &T {

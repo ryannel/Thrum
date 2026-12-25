@@ -420,6 +420,71 @@ fn seen(x: f32, y: f32, z: f32) -> [u32; 2] {
     [160.0 + x * scale, 90.0 - (y - 1.0) * scale].map(|axis| axis as u32)
 }
 
+#[cfg(feature = "outdoors")]
+const PLANTED: u32 = here!() + 4;
+#[cfg(feature = "outdoors")]
+fn plant(mut level: LevelMut3d<'_>) {
+    level.load(&Terrain::flat(64), LAID);
+    level.plant(Plants::of(Model::cone(2, 6)).apart(12));
+}
+#[cfg(feature = "outdoors")]
+fn plant_a_file(mut level: LevelMut3d<'_>) {
+    level.load(&Terrain::flat(64), LAID);
+    level.plant(Plants::of(Model::new(POST_FILE).height(6)).apart(12));
+}
+
+/// A tree of a wood is named by the line that planted it, whether a shape or a maker's own file.
+#[cfg(feature = "outdoors")]
+pub(super) fn wood() -> Outcome {
+    // A game's generated catalog does this when it lists a model.
+    crate::__derive::link_models();
+    let seen_from_above = |scene: &mut Scene| {
+        scene.camera(Camera3d::looking_at([0.0, 60.0, 0.1], [0.0, 0.0, 0.0]).fov(60.0));
+    };
+    let shapes = Game::new("Wood").scene(move |scene: &mut Scene| {
+        seen_from_above(scene);
+        scene.on_enter(plant);
+    });
+    names_a_tree(shapes, "shape", "cone", PLANTED)?;
+    let files = Game::new("Wood").scene(move |scene: &mut Scene| {
+        seen_from_above(scene);
+        scene.on_enter(plant_a_file);
+    });
+    names_a_tree(files, "asset", "looks/post", PLANTED + 5)
+}
+
+#[cfg(feature = "outdoors")]
+fn names_a_tree(game: Game, of: &str, name: &str, line: u32) -> Outcome {
+    let game = game.test()?;
+    let near = |at: &&Transform3d| at.position.x.f32().hypot(at.position.z.f32());
+    let mut woods = game.authority.state.level3d.woods();
+    let (_, wood) = woods.next().ok_or("no wood")?;
+    let place = wood
+        .places()
+        .iter()
+        .min_by(|a, b| near(a).total_cmp(&near(b)));
+    let place = place.ok_or("no tree")?.position.f32();
+    drop(woods);
+    // From 60 m over it, half way up the tree.
+    let scale = 90.0 / 30.0_f32.to_radians().tan() / 57.0;
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a place in the picture"
+    )]
+    let pixel = [160.0 + place[0] * scale, 90.0 + place[2] * scale].map(|axis| axis as u32);
+    let things = Shown::new(game, &device()?)?.things(pixel)?;
+    let tree = &things[0];
+    assert_eq!(tree["kind"], "plant", "{things:?}");
+    assert_eq!(tree[of], name, "{things:?}");
+    assert!(made_at(tree, line), "{things:?}");
+    assert!(
+        tree["box"].is_array() && tree["piece"].is_u64(),
+        "{things:?}"
+    );
+    Ok(())
+}
+
 pub(super) fn solid() -> Outcome {
     // A game's generated catalog does this when it lists a model.
     crate::__derive::link_models();

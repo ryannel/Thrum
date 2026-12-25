@@ -64,7 +64,7 @@ pub(super) fn serve(
         {
             return Err("the game server stopped unexpectedly".into());
         }
-        if let Some(rebuilt) = edits.ready(cargo, output, options, watch)? {
+        if let Some(rebuilt) = edits.ready(cargo, output, options, watch, &session)? {
             let next = generation + 1;
             let root = session.0.join(next.to_string());
             let rebuilt = rebuilt.and_then(|(wasm, assets)| {
@@ -268,6 +268,7 @@ pub(super) fn development(
     Ok((tools.expect("MCP uses the dev link"), server))
 }
 
+/// Make the page's module of this session's `wasm`, which then goes: the page loads what was made.
 fn bind(cargo: &Cargo<'_>, wasm: &Path, root: &Path, compact: bool) -> Result<()> {
     fs::create_dir_all(root)?;
     let version = crate::source::wasm_bindgen_version(cargo.metadata, cargo.game)?;
@@ -286,6 +287,7 @@ fn bind(cargo: &Cargo<'_>, wasm: &Path, root: &Path, compact: bool) -> Result<()
         .arg(root)
         .arg(wasm)
         .run()?;
+    let _removed = fs::remove_file(wasm);
     if !status.success() {
         return Err("wasm-bindgen refused the game. See its error above".into());
     }

@@ -418,7 +418,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
             "status",
-            "The committed tick, scene, phase, pause state, what this game supports, and `sound`: what plays, the loops near, what was not heard and why.",
+            "The tick, scene, phase, pause state, what this game supports, and `sound`: what plays, the loops near, what was not heard and why.",
             vec![],
             &[],
         ),
@@ -788,7 +788,7 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
             "trace_input",
-            "Explain one committed tick: its input, each rule that ran or why it did not, what it matched and changed, and what was drawn. With ticks, only a live game's controls and changes.",
+            "Explain one tick: its input, each rule that ran or why it did not, what it matched and changed, and what was drawn. With ticks, only a live game's controls and changes.",
             vec![
                 ("tick", whole("Which tick.", 1, None), true),
                 ("ticks", whole("How many live ticks.", 1, Some(120)), false),
@@ -812,7 +812,7 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
                 ("step", whole("First step a paused solo game this many ticks.", 0, Some(120)), false),
                 ("show", choices("Draw characters' minds, or joints and wheels, over a 3D game.", &["minds", "physics"]), false),
                 ("small", flag(SMALL), false),
-                ("size", pair("Width and height in pixels from now on. Offscreen only."), false),
+                ("size", pair("Pixels across and down from now on. Offscreen only."), false),
                 ("costs", flag("Add this frame's costs."), false),
                 ("gpu", flag(GPU), false),
             ],
@@ -884,6 +884,6 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
             vec![("wait_ms", whole("Wait this long for the first row. Default 0.", 0, Some(3000)), false)],
             &[],
         ),
-        tool("log", "The game's errors since the last call, and saved files that an engine scene refuses.", vec![], &[]),
+        tool("log", "The game's errors since the last call, and files an engine scene refuses.", vec![], &[]),
     ]
 }

@@ -43,10 +43,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         ray_batch_results[idx] = RayBatchResult(sky_rad, req.reach, 0u, 0.0, 0.0, sky);
         return;
     }
+    let motion = sample.motion << RAY_MET_MOTION_SHIFT;
     if !sample.front_face && !sample.sheet {
-        ray_batch_results[idx] = RayBatchResult(vec3<f32>(0.0), sample.distance, 2u, 0.0, 0.0, sky);
+        ray_batch_results[idx] = RayBatchResult(vec3<f32>(0.0), sample.distance, 2u | motion, 0.0, 0.0, sky);
         return;
     }
     ray_batch_results[idx] = RayBatchResult(sample.radiance, sample.distance,
-        select(3u, 1u, sample.front_face), sample.lamps, sample.bounced, sky);
+        select(3u, 1u, sample.front_face) | motion, sample.lamps, sample.bounced, sky);
 }

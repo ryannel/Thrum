@@ -1,0 +1,27 @@
+[package]
+name = "woods"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "A wood with a river, a cabin and a kite, walked through, stood in under a gale and seen from a far hill"
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "woods"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+thrum = { package = "thrum-engine", path = "../../crates/thrum", features = ["outdoors"] }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

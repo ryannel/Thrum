@@ -353,5 +353,5 @@ pub(crate) use wire::VERSION;
 
 pub(crate) use wire::{
     Address, Connection, CostOperation, EntityWatch, Envelope, Group, Layers, PendingCodeReload,
-    Pointed, Request,
+    PictureAsk, Pointed, Request,
 };

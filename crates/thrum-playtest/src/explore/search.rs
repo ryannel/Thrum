@@ -7,7 +7,7 @@ use std::{
     thread,
 };
 
-use super::{Ask, Explored, Said, Skip};
+use super::{Ask, Explored, Moment, Said, Skip};
 use crate::{
     Runner, RunnerError,
     protocol::{FailureKind, MARK},
@@ -25,12 +25,13 @@ impl Runner {
     /// played again up to that tick, which it repeats exactly, and goes on without it.
     ///
     /// # Errors
-    /// The worker could not be started, or the game ends it before there is anything to search.
+    /// The worker could not be started, the game ends it before there is anything to search, or the
+    /// search cannot go on.
     pub fn search(&self, mut ask: Ask, heard: impl Fn(&Said)) -> Result<Explored, RunnerError> {
         loop {
             let mut searching = Searching::start(self, &ask)?;
-            let (mut round, mut at) = ([0; 2], None);
-            let mut hung = None;
+            let (mut round, mut at) = ([0; 2], None::<Moment>);
+            let mut hung = None::<Moment>;
             for said in &searching.said {
                 let said = said.map_err(RunnerError::Garbled)?;
                 heard(&said);
@@ -40,8 +41,10 @@ impl Runner {
                         return Ok(*explored);
                     }
                     Said::Round(attempts) => (round, at) = (attempts, None),
-                    Said::At(attempt, after) => at = Some((attempt, after)),
-                    Said::Hung(attempt, after) => hung = Some((attempt, after)),
+                    Said::At(moment) => at = Some(moment),
+                    Said::Hung(moment) => hung = Some(moment),
+                    // What the program itself gives up on, it would give up on again.
+                    Said::Failed(why) => return Err(RunnerError::Failed(why)),
                     Said::Far { .. } => {}
                 }
             }
@@ -49,7 +52,8 @@ impl Runner {
             let (how, broke, what) = match (hung, at) {
                 (Some(hung), _) => {
                     let wait = ask.stuck_after;
-                    let what = format!("the tick had not finished after {wait} seconds");
+                    let doing = if hung.drawing { "drawing" } else { "the tick" };
+                    let what = format!("{doing} had not finished after {wait} seconds");
                     (FailureKind::Stuck, hung, what)
                 }
                 (None, Some(at)) => (FailureKind::Stopped, at, words),
@@ -60,11 +64,9 @@ impl Runner {
                 }
                 (None, None) => return Err(RunnerError::NoStart(words)),
             };
-            let (Some(attempt), after) = broke else {
-                return Err(RunnerError::NoStart(format!(
-                    "after {} ticks: {what}",
-                    broke.1
-                )));
+            let after = broke.after;
+            let Some(attempt) = broke.attempt else {
+                return Err(RunnerError::NoStart(format!("after {after} ticks: {what}")));
             };
             if ask.skip.len() >= 2 * AGAIN {
                 return Err(RunnerError::NoStart(format!(
@@ -76,6 +78,7 @@ impl Runner {
             ask.skip.push(Skip {
                 attempt,
                 after,
+                drawing: broke.drawing,
                 how,
                 what,
             });

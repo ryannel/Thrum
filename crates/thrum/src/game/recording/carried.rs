@@ -189,6 +189,24 @@ impl TestGame {
         })
     }
 
+    /// Whether the tick just made was made before, by the same input and with the same world.
+    pub(in crate::game) fn went_as_it_did(&self) -> bool {
+        let before = self.runtime.tick().checked_sub(1);
+        before.is_some_and(|before| self.goes_over(before))
+    }
+
+    /// Whether what this game made of its last tick is known already, and what comes next too.
+    pub(in crate::game) fn stands_in_the_past(&self) -> bool {
+        self.goes_over(self.runtime.tick())
+    }
+
+    /// Whether the input after `tick` is one that was played already, under these rules.
+    fn goes_over(&self, tick: u64) -> bool {
+        self.carried.as_ref().is_some_and(|carried| {
+            carried.same_rules && !carried.strayed() && carried.at(tick).is_some()
+        })
+    }
+
     /// Whether the world stands at the end of a recorded turn, with nothing more to play.
     pub(in crate::game) fn stands_at_the_end(&self) -> bool {
         self.carry_waits() && !self.is_carrying()

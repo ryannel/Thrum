@@ -96,12 +96,12 @@ impl Disk {
     }
 
     /// Move the file at `path` out of the way of its next write, and say where it will be.
-    pub(crate) fn keep_aside(&self, path: &Path) -> PathBuf {
+    pub(crate) fn keep_aside(&self, path: &Path, why: super::Aside) -> PathBuf {
         let mut state = self.state();
         if let Some(kept) = state.aside.get(path) {
             return kept.clone();
         }
-        let kept = free_name(path);
+        let kept = free_name(path, why.word());
         state.aside.insert(path.to_owned(), kept.clone());
         kept
     }
@@ -185,7 +185,12 @@ fn replace(path: &Path, bytes: &[u8], aside: Option<&Path>) -> std::io::Result<(
 /// one takes its first name.
 fn keep(path: &Path, aside: &Path) -> std::io::Result<Option<PathBuf>> {
     let aside = if aside.symlink_metadata().is_ok() {
-        free_name(path)
+        let word = aside.file_stem().and_then(|stem| stem.to_str());
+        let word = word.and_then(|stem| stem.rsplit_once('.'));
+        let word = word.map_or("kept", |(_, word)| {
+            word.trim_end_matches(|at: char| at.is_ascii_digit() || at == '-')
+        });
+        free_name(path, word)
     } else {
         aside.to_owned()
     };
@@ -209,7 +214,7 @@ fn put_back(kept: &Path, path: &Path) {
 }
 
 /// `best.save` is kept as `best.unreadable.save`, or `best.unreadable-2.save` when that name is taken.
-fn free_name(path: &Path) -> PathBuf {
+fn free_name(path: &Path, word: &str) -> PathBuf {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
     let kind = path.extension().unwrap_or_default().to_string_lossy();
     (1..=u32::MAX)
@@ -219,7 +224,7 @@ fn free_name(path: &Path) -> PathBuf {
             } else {
                 format!("-{count}")
             };
-            path.with_file_name(format!("{stem}.unreadable{count}.{kind}"))
+            path.with_file_name(format!("{stem}.{word}{count}.{kind}"))
         })
         .find(|name| name.symlink_metadata().is_err())
         .expect("an unused file name")

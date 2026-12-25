@@ -5,7 +5,9 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
-use thrum_review::{Marker, MarkerPoint, ResolvedMarker, Sequence, TakeStore};
+use thrum_review::{
+    CaptureRef, FrameInput, Marker, MarkerPoint, ResolvedMarker, Sequence, TakeStore,
+};
 
 use super::{
     super::Purpose,
@@ -104,9 +106,34 @@ pub(crate) fn thing_at(events: &[thrum_review::TakeEvent], point: Option<MarkerP
     told.map_or(Value::Null, |event| event.payload["what"].clone())
 }
 
+/// The frame of a moment that nothing drew: the tick alone.
+fn unpictured_frame(offset: u64, tick: u64) -> FrameInput {
+    FrameInput {
+        offset,
+        capture: CaptureRef {
+            session: 0,
+            submission: 0,
+            device_generation: 0,
+            world_epoch: "0".to_owned(),
+            timeline: 0,
+        },
+        older_tick: tick,
+        newer_tick: tick,
+        fraction: 1.0,
+        drawn_publication: None,
+        view: "main".to_owned(),
+        // The size that a replay draws it at.
+        extent: [960, 540],
+        camera: None,
+        elapsed_ms: None,
+        picture_png: None,
+    }
+}
+
 impl Session<'_> {
     /// Keep the last seconds of the running game as a take, with its picture as it is now, and
-    /// answer with the marker of that tick. The game goes on meanwhile.
+    /// answer with the marker of that tick. The game goes on meanwhile. What was played is worth
+    /// keeping without a picture too, so a game that cannot take one is kept as it stands.
     pub(crate) fn keep_moment(&mut self, moment: &Moment<'_>) -> Result<Value> {
         let mut replies = self
             .batch(vec![
@@ -117,7 +144,7 @@ impl Session<'_> {
             ])?
             .into_iter();
         let mut next = || replies.next().expect("one reply for each request");
-        let (mut picture, status) = (checked(next())?, checked(next())?);
+        let (mut picture, status) = (next(), checked(next())?);
         let (settings, points) = (checked(next())?, next());
         if status["result"]["in_match"] == true {
             return Err(Refusal::new(
@@ -126,10 +153,13 @@ impl Session<'_> {
             )
             .into());
         }
+        let unpictured = picture["error"].as_str().map(str::to_owned);
         let picture = picture["result"].take();
-        let tick = picture["newer_tick"]
-            .as_u64()
-            .ok_or("the picture names no tick")?;
+        let tick = match &unpictured {
+            None => picture["newer_tick"].as_u64(),
+            Some(_) => status["tick"].as_u64(),
+        };
+        let tick = tick.ok_or("the game names no tick")?;
         let world = checked(
             self.wire("moment", json!({"tick": tick, "seconds": moment.seconds}))?,
         )?["result"]
@@ -159,7 +189,11 @@ impl Session<'_> {
             .map(|what| json!({"event": "pointed", "tick": what["tick"], "what": what}))
             .into_iter()
             .collect();
-        let mut frame = paused_frame(tick - from, &picture, None)?;
+        let mut frame = if unpictured.is_some() {
+            unpictured_frame(tick - from, tick)
+        } else {
+            paused_frame(tick - from, &picture, None)?
+        };
         frame.elapsed_ms = Some(0.0);
         let label = moment
             .label
@@ -196,6 +230,7 @@ impl Session<'_> {
             "seconds": seconds,
             "pointed": thing_at(&opened.events, None),
             "take": take,
+            "no_picture": unpictured,
             "says": format!("Kept the last {seconds} s"),
         }))
     }
