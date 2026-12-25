@@ -10695,10 +10695,15 @@ was, brings the save in, pictures the same tick again and says what differs:
   little that it counts as nothing.
 - `world` lists the resource and component fields that differ, with the value
   `before` and `after`. What a save added has no `before`, and what it removed no
-  `after`: `{"what":"hero Poisoned","entity":"…","before":{"left":3}}`. When a field
-  changed on several entities of a prefab, one row names the first and counts the
-  `entities`. A row such as `{"what":"gull","went":1}` counts those that came or went. In
-  a world of more than 512 entities the last row says how many were `not_compared`.
+  `after`. When a field changed on several entities of a prefab, one row names the
+  first and counts the `entities`. Other rows count the entities that `came` or `went`.
+  In a world of more than 512 entities the last row says how many were `not_compared`.
+
+```text
+{"what": "hero Poisoned", "entity": "0000000000000000000000000000000c", "before": {"left": 3}},
+{"what": "gull", "went": 1},
+{"what": "entities", "not_compared": 94}
+```
 
 A look, a shader or a colour shows at the paused tick. A rule shows after it has
 run, so give `experiment` the ticks to play, `{"frames":[30]}`, or
