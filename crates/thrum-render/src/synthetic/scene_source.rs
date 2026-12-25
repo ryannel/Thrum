@@ -597,8 +597,7 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
             )
         };
         format!(
-            "{source}\nconst AMBIENT_SHADOWED_AIR: bool = {air_shadow};\nconst AMBIENT_TRACED: bool = {};\n{transmission}\n{closure}{}{}{}{}",
-            variant.occlusion == Some(AmbientOcclusionMethod::Traced),
+            "{source}\nconst AMBIENT_SHADOWED_AIR: bool = {air_shadow};\n{transmission}\n{closure}{}{}{}{}",
             wgsl!("synthetic/forward/ambient_output.wgsl"),
             wgsl!("synthetic/raytrace/ambient_common.wgsl"),
             wgsl!("synthetic/raytrace/ambient_forward.wgsl"),
@@ -1010,14 +1009,10 @@ mod ambient_occlusion_selection {
                     assert_eq!(source.matches(&format!("{name}(")).count(), 2);
                 }
             }
-            // The methods share one forward source; traced differs only in its flag (the
-            // silhouette search is traced-only) and the appended receiver.
-            let screen_flag = "const AMBIENT_TRACED: bool = false;";
-            assert_eq!(screen.matches(screen_flag).count(), 1);
+            // The methods share one forward source, and traced appends its receiver.
             assert_eq!(
                 traced,
-                screen.replace(screen_flag, "const AMBIENT_TRACED: bool = true;")
-                    + wgsl!("synthetic/raytrace/ambient_receiver.wgsl")
+                screen + wgsl!("synthetic/raytrace/ambient_receiver.wgsl")
             );
         }
     }

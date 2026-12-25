@@ -1,6 +1,6 @@
 //! What a player sees of the light that bounces and of daylight at the edges of a room, put in
-//! numbers: a flat ceiling takes light without patches, a lawn darkens evenly at dusk, and no
-//! daylight comes through the joints of a closed room.
+//! numbers: a flat ceiling takes light without patches, a lawn darkens evenly at dusk, no daylight
+//! comes through the joints of a closed room, and the ground is dark where a round foot meets it.
 use super::probe_volume_gpu::{
     Draw, EXTENT, base_scene, both_ways, closed_white_room, cube, linear_lum, portable_device, rgb,
     sky_light,
@@ -212,5 +212,84 @@ fn no_daylight_comes_through_the_joints_of_a_closed_room_gpu() {
                 "daylight at {place:?} in a closed room turned by {turned}, the Sun at {bearing} and {height} up: {light:.3}"
             );
         }
+    }
+}
+
+/// A ball of 35 cm that stands on open ground under an even sky, as the foot of a capsule does. A
+/// place `d` from where it touches loses `r³ / (d² + r²)^1.5` of the sky to it. The ball is made of
+/// slabs, because the scene of these tests draws nothing but boxes.
+#[test]
+fn the_ground_darkens_towards_a_round_foot_gpu() {
+    const BALL: f32 = 0.35;
+    let Some(gpu) = portable_device("the ground at a foot") else {
+        return;
+    };
+    let mut scene = base_scene([0.0, 1.35, 2.6], [0.0, 0.08, 0.22], false);
+    scene.view = SyntheticView::perspective(
+        [0.0, 1.35, 2.6],
+        [0.0, 0.08, 0.22],
+        [0.0, 1.0, 0.0],
+        0.34,
+        1.0,
+        0.05,
+        80.0,
+    )
+    .unwrap();
+    scene.sun_shadows = false;
+    scene.materials = vec![MaterialRecord {
+        base_rgba: [0.5, 0.5, 0.5, 1.0],
+        ..Default::default()
+    }];
+    scene.instances = vec![cube(
+        0,
+        0,
+        Vec3::new(0.0, -0.5, 0.0),
+        Vec3::new(20.0, 0.5, 20.0),
+    )];
+    for slab in 0..18_u16 {
+        let [low, middle, high] =
+            [0.0, 0.5, 1.0].map(|part| ((f32::from(slab) + part) * 10.0).to_radians());
+        let [low, high] = [low, high].map(|angle| BALL * (1.0 - angle.cos()));
+        // Five squares, each turned a fifth of a quarter from the last, are round to within 7%.
+        let half = BALL * middle.sin() * 0.757;
+        for turned in 0..5_u16 {
+            let turn = Mat3::from_rotation_y((f32::from(turned) * 18.0).to_radians());
+            let slot = u32::try_from(scene.instances.len()).unwrap();
+            let mut row = InstanceRecord::identity(slot, 0);
+            let halves = [half, 0.5 * (high - low), half];
+            for (axis, half) in halves.into_iter().enumerate() {
+                let along = turn.col(axis);
+                row.current[axis][..3].copy_from_slice(&(along * half).to_array());
+                row.normal[axis][..3].copy_from_slice(&(along / half).to_array());
+            }
+            row.current[3][1] = f32::midpoint(low, high);
+            row.previous = row.current;
+            scene.instances.push(row);
+        }
+    }
+    let light = FrameLighting::Photometric(PhotometricEnvironment {
+        toward_sun: [0.0, 1.0, 0.0],
+        sun_lux: 0.0,
+        sun_colour: [1.0; 3],
+        ambient_lux: [40_000.0; 3],
+        background_radiance: [0.0; 3],
+    });
+    let mut open = scene.clone();
+    open.ambient_occlusion = crate::capabilities::AmbientOcclusionRequest::Off;
+    let [shaded, open] = [scene, open].map(|scene| {
+        let mut draw = Draw::new(&gpu, scene, light);
+        let bytes = draw.settle(48);
+        [0.14, 0.2, 0.3].map(|d| linear_lum(rgb(&draw.scene.view, &bytes, Vec3::new(0.0, 0.0, d))))
+    });
+    println!("under an open sky {open:.3?}, beside the ball {shaded:.3?}");
+    for ((d, shaded), open) in [0.14_f32, 0.2, 0.3].into_iter().zip(shaded).zip(open) {
+        let seen = 1.0 - (BALL / d.hypot(BALL)).powi(3);
+        let found = shaded / open;
+        println!("{d} m from the foot: {found:.2} of the sky, and {seen:.2} is right");
+        assert!((0.1..0.9).contains(&open), "exposed: {open:.3}");
+        assert!(
+            (found - seen).abs() < 0.12,
+            "{d} m from a round foot the ground has {found:.2} of the sky, not {seen:.2}"
+        );
     }
 }
