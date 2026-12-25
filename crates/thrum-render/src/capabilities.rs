@@ -168,20 +168,27 @@ pub enum GlobalIlluminationMethod {
     Probes,
 }
 
-/// Why a request resolved to less than it asked for.
+/// Why a request resolved to other than it asked for.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GlobalIlluminationFallback {
-    /// The scene's ray structure was not admitted, for the reason given.
+    /// The scene's ray structure was not admitted, for the reason given, so a shader traces the
+    /// probes' rays.
     RayStructure(RayStructureSelection),
+    /// The scene has no sky, whose light the probes carry indoors.
+    NoSky,
+    /// The probe volume could not be made on this device.
+    NotMade,
     /// The scene's other light fills every image that one pass of this device may read.
     NoImageLeft,
 }
 
-/// The ray provider lighting the scene's probe volume.
+/// What traces the rays that light the scene's probe volume.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RayProvider {
     /// Hardware ray queries through the scene's acceleration structure.
     Hardware,
+    /// A compute shader, through trees of boxes that the engine keeps of the scene. Any device can.
+    Compute,
 }
 
 /// The global illumination selection of the prepared scene.
@@ -195,17 +202,21 @@ pub struct GlobalIlluminationSelection {
     pub method: Option<GlobalIlluminationMethod>,
     /// The ray provider lighting probes when `method == Some(GlobalIlluminationMethod::Probes)`.
     pub ray_provider: Option<RayProvider>,
-    /// Why the method is less than was asked for.
+    /// Whether the bounce of what the camera sees is drawn: all there is of
+    /// [`GlobalIlluminationMethod::Screen`], and the tint of contacts beside the probes.
+    pub screen_bounce: bool,
+    /// Why the method or its rays are not what was asked for.
     pub fallback: Option<GlobalIlluminationFallback>,
 }
 
 impl GlobalIlluminationSelection {
-    /// Resolve a request against the scene's ray admission. Run once, before
-    /// any candidate allocates; a reach that is not a positive finite distance
-    /// is refused.
+    /// Resolve a request against the scene's ray admission. A shader traces the probes' rays where
+    /// the hardware does not, unless `without` says why there can be no probes at all. Run once,
+    /// before any candidate allocates; a reach that is not a positive finite distance is refused.
     pub(crate) fn resolve(
         requested: GlobalIlluminationRequest,
         admission: RayStructureSelection,
+        without: Option<GlobalIlluminationFallback>,
     ) -> Result<Self, crate::error::RenderError> {
         let (reach, preferred) = match requested {
             GlobalIlluminationRequest::Off => return Ok(Self::default()),
@@ -219,43 +230,38 @@ impl GlobalIlluminationSelection {
         if !reach.is_finite() || reach <= 0.0 {
             return Err(crate::error::RenderError::InvalidLighting);
         }
-        if preferred == GlobalIlluminationMethod::Probes {
-            if admission == RayStructureSelection::Enabled {
-                return Ok(Self {
-                    requested,
-                    reach: Some(reach),
-                    method: Some(GlobalIlluminationMethod::Probes),
-                    ray_provider: Some(RayProvider::Hardware),
-                    fallback: None,
-                });
+        let (method, ray_provider, fallback) = match (preferred, without) {
+            (GlobalIlluminationMethod::Screen, _) => (preferred, None, None),
+            (GlobalIlluminationMethod::Probes, Some(reason)) => {
+                (GlobalIlluminationMethod::Screen, None, Some(reason))
             }
-            return Ok(Self {
-                requested,
-                reach: Some(reach),
-                method: Some(GlobalIlluminationMethod::Screen),
-                ray_provider: None,
-                fallback: Some(GlobalIlluminationFallback::RayStructure(admission)),
-            });
-        }
+            (GlobalIlluminationMethod::Probes, None) => match admission {
+                RayStructureSelection::Enabled => (preferred, Some(RayProvider::Hardware), None),
+                reason => (
+                    preferred,
+                    Some(RayProvider::Compute),
+                    Some(GlobalIlluminationFallback::RayStructure(reason)),
+                ),
+            },
+        };
         Ok(Self {
             requested,
             reach: Some(reach),
-            method: Some(GlobalIlluminationMethod::Screen),
-            ray_provider: None,
-            fallback: None,
+            method: Some(method),
+            ray_provider,
+            screen_bounce: true,
+            fallback,
         })
     }
 
-    /// Prepare nothing, because the light step has no image left for the bounce.
+    /// Leave out the bounce of what the camera sees, because the light step has no image left for
+    /// it. Probes stay without it.
     pub(crate) fn give_way(&mut self) {
-        if self.method.take().is_some() {
+        self.screen_bounce = false;
+        if self.method == Some(GlobalIlluminationMethod::Screen) {
+            self.method = None;
             self.fallback = Some(GlobalIlluminationFallback::NoImageLeft);
         }
-    }
-
-    /// Whether the prepared scene draws the screen-space bounce.
-    pub(crate) fn screen_bounce(self) -> bool {
-        self.method.is_some()
     }
 
     /// Whether the prepared scene runs the probe volume.
@@ -555,13 +561,6 @@ struct RayFailure {
 }
 
 /// Enabled GPU capabilities and identity for one device generation.
-#[cfg_attr(
-    all(feature = "creation-counters", target_os = "macos"),
-    expect(
-        clippy::struct_excessive_bools,
-        reason = "device capability flags and forced test-fault switches are independent booleans"
-    )
-)]
 #[derive(Clone, Debug)]
 pub struct DeviceCapabilities {
     /// The generation's pipeline creation authority, minted once here and
@@ -586,7 +585,7 @@ pub struct DeviceCapabilities {
     #[cfg(feature = "creation-counters")]
     pub(crate) fail_traced_pipeline_internal: bool,
     #[cfg(feature = "creation-counters")]
-    pub(crate) fail_probe_volume_preparation: bool,
+    pub(crate) fails_probes_by: &'static [RayProvider],
 }
 
 impl DeviceCapabilities {
@@ -748,7 +747,7 @@ impl DeviceCapabilities {
             #[cfg(feature = "creation-counters")]
             fail_traced_pipeline_internal: false,
             #[cfg(feature = "creation-counters")]
-            fail_probe_volume_preparation: false,
+            fails_probes_by: &[],
         }
     }
 
@@ -887,12 +886,12 @@ impl DeviceCapabilities {
         self
     }
 
-    /// Inject a probe-volume preparation failure so candidate preparation drops
-    /// the probe candidate and falls back to `Screen`.
+    /// Fail the preparation of a probe volume whose rays one of `providers` traces, so that the
+    /// next one is tried, and none after the last.
     #[cfg(feature = "creation-counters")]
     #[must_use]
-    pub fn with_probe_volume_preparation_failure(mut self) -> Self {
-        self.fail_probe_volume_preparation = true;
+    pub fn with_failing_probe_volumes(mut self, providers: &'static [RayProvider]) -> Self {
+        self.fails_probes_by = providers;
         self
     }
 
@@ -1097,10 +1096,10 @@ mod global_illumination_selection {
     fn off_resolves_to_nothing_on_every_admission() {
         for admission in ADMISSIONS {
             assert_eq!(
-                GlobalIlluminationSelection::resolve(Off, admission).unwrap(),
+                GlobalIlluminationSelection::resolve(Off, admission, None).unwrap(),
                 GlobalIlluminationSelection::default()
             );
-            assert!(!GlobalIlluminationSelection::default().screen_bounce());
+            assert!(!GlobalIlluminationSelection::default().screen_bounce);
         }
     }
 
@@ -1110,39 +1109,48 @@ mod global_illumination_selection {
     fn screen_resolves_to_screen_on_both_mac_recipes_and_the_portable_recipe() {
         for admission in [Enabled, UnsupportedRecipe, MissingRayQuery, NotRequested] {
             let request = super::GlobalIlluminationRequest::Screen { reach: 1.5 };
-            let selection = GlobalIlluminationSelection::resolve(request, admission).unwrap();
+            let selection = GlobalIlluminationSelection::resolve(request, admission, None).unwrap();
             assert_eq!(selection.requested, request);
             assert_eq!(selection.reach, Some(1.5));
             assert_eq!(selection.method, Some(Screen));
             assert_eq!(selection.fallback, None);
-            assert!(selection.screen_bounce());
+            assert!(selection.screen_bounce);
         }
     }
 
     #[test]
-    fn probes_resolve_to_hardware_when_admitted_and_screen_otherwise() {
+    fn a_shader_traces_the_probes_rays_where_the_hardware_is_not_admitted() {
         for admission in ADMISSIONS {
             let request = Probes { reach: 2.0 };
-            let selection = GlobalIlluminationSelection::resolve(request, admission).unwrap();
+            let selection = GlobalIlluminationSelection::resolve(request, admission, None).unwrap();
             assert_eq!(selection.requested, request);
             assert_eq!(selection.reach, Some(2.0));
-            if admission == Enabled {
-                assert_eq!(
-                    selection.method,
-                    Some(super::GlobalIlluminationMethod::Probes)
-                );
-                assert_eq!(selection.ray_provider, Some(super::RayProvider::Hardware));
-                assert_eq!(selection.fallback, None);
-                assert!(selection.probes());
+            assert!(selection.probes() && selection.screen_bounce);
+            let (provider, fallback) = if admission == Enabled {
+                (super::RayProvider::Hardware, None)
             } else {
-                assert_eq!(selection.method, Some(Screen));
-                assert_eq!(selection.ray_provider, None);
-                assert_eq!(
-                    selection.fallback,
-                    Some(GlobalIlluminationFallback::RayStructure(admission))
-                );
-                assert!(!selection.probes());
-            }
+                let reason = GlobalIlluminationFallback::RayStructure(admission);
+                (super::RayProvider::Compute, Some(reason))
+            };
+            assert_eq!(selection.ray_provider, Some(provider));
+            assert_eq!(selection.fallback, fallback);
+
+            let why = Some(GlobalIlluminationFallback::NoSky);
+            let mut without =
+                GlobalIlluminationSelection::resolve(request, admission, why).unwrap();
+            assert_eq!(without.method, Some(Screen));
+            assert_eq!((without.ray_provider, without.fallback), (None, why));
+
+            // The probes stay where there is no image for the bounce of what the camera sees.
+            let mut selection = selection;
+            selection.give_way();
+            assert!(selection.probes() && !selection.screen_bounce);
+            without.give_way();
+            assert_eq!(without.method, None);
+            assert_eq!(
+                without.fallback,
+                Some(GlobalIlluminationFallback::NoImageLeft)
+            );
         }
     }
 
@@ -1155,7 +1163,7 @@ mod global_illumination_selection {
             ] {
                 for admission in ADMISSIONS {
                     assert!(matches!(
-                        GlobalIlluminationSelection::resolve(request, admission),
+                        GlobalIlluminationSelection::resolve(request, admission, None),
                         Err(crate::error::RenderError::InvalidLighting)
                     ));
                 }

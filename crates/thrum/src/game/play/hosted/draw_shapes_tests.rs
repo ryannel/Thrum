@@ -118,12 +118,13 @@ fn render_scene(
     assets.verify(&game)?;
     let cooked = assets.store.clone().map(Into::into);
     let mut host = Offscreen::new(
-        Hosted::new(game, assets, cooked)?,
+        Hosted::new(game, assets, cooked)?.offscreen(),
         &device.device,
         &device.capabilities,
         &device.queue,
         extent,
     )?;
+    super::super::mac::settle(&mut host, Duration::ZERO)?;
     for frame in 0..4 {
         host.step_at(Duration::from_millis(100 * frame))?;
         super::super::mac::wait_frames(&mut host)?;
@@ -742,12 +743,13 @@ fn check_live_reload(device: &OpenedDevice, output: &std::path::Path, log: &mut 
         assets.verify(&game)?;
         let cooked = assets.store.clone().map(Into::into);
         let mut host = Offscreen::new(
-            Hosted::new(game, assets, cooked)?,
+            Hosted::new(game, assets, cooked)?.offscreen(),
             &device.device,
             &device.capabilities,
             &device.queue,
             EXTENT,
         )?;
+        super::super::mac::settle(&mut host, Duration::ZERO)?;
         for frame in 0..2 {
             host.step_at(Duration::from_millis(100 * frame))?;
             super::super::mac::wait_frames(&mut host)?;
@@ -757,6 +759,7 @@ fn check_live_reload(device: &OpenedDevice, output: &std::path::Path, log: &mut 
         let reloaded_game = proof::game_with_capacity(None, scene, 512).test()?;
         reloaded_assets.verify(&reloaded_game)?;
         super::reload::install_program(host.host_mut(), reloaded_game, reloaded_assets, false)?;
+        super::super::mac::settle(&mut host, Duration::from_millis(100))?;
         for frame in 2..6 {
             host.step_at(Duration::from_millis(100 * frame))?;
             super::super::mac::wait_frames(&mut host)?;
@@ -803,7 +806,6 @@ fn opened(folder: &str) -> Outcome<(PathBuf, OpenedDevice, String)> {
 
 #[cfg(target_os = "macos")]
 #[test]
-#[ignore = "device: cooks a sheet and reads submitted Metal pixels for drawn shapes"]
 fn draw_shapes_on_metal() -> Outcome {
     let (output, device, mut log) = opened("thrum-draw-shapes")?;
     check_rects(&device, &output, &mut log)?;
@@ -822,7 +824,6 @@ fn draw_shapes_on_metal() -> Outcome {
 
 #[cfg(target_os = "macos")]
 #[test]
-#[ignore = "device: reads submitted Metal pixels of 3D scenes and of attached things"]
 fn draw_scenes_3d_on_metal() -> Outcome {
     let (output, device, mut log) = opened("thrum-draw-scenes-3d")?;
     scene3d::check(&device, &output, &mut log)?;
@@ -834,7 +835,6 @@ fn draw_scenes_3d_on_metal() -> Outcome {
 
 #[cfg(all(target_os = "macos", feature = "outdoors"))]
 #[test]
-#[ignore = "device: a new test program compiles the cloud shaders for up to a minute; then it takes 5 s"]
 fn a_storm_closes_the_sky_on_metal() -> Outcome {
     let (output, device, _) = opened("thrum-draw-weather")?;
     outdoors::check_weather(&device, &output)
@@ -842,14 +842,12 @@ fn a_storm_closes_the_sky_on_metal() -> Outcome {
 
 #[cfg(all(target_os = "macos", feature = "outdoors"))]
 #[test]
-#[ignore = "device: measures cards under a deck in submitted Metal pixels"]
 fn cards_get_the_light_of_the_sky_above_them_on_metal() -> Outcome {
     cards::check()
 }
 
 #[cfg(all(target_os = "macos", feature = "outdoors"))]
 #[test]
-#[ignore = "device: measures the ground through a turn of the weather in submitted Metal pixels"]
 fn a_closing_sky_darkens_the_ground_evenly_on_metal() -> Outcome {
     cards::check_a_turn()
 }

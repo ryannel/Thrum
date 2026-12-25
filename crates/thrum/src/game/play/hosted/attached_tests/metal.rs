@@ -174,7 +174,7 @@ fn play(
 fn host(device: &OpenedDevice, game: Game, assets: Assets) -> Outcome<Offscreen<Hosted>> {
     let cooked = assets.store.clone().map(Into::into);
     let mut host = Offscreen::new(
-        Hosted::new(game.test()?, assets, cooked)?,
+        Hosted::new(game.test()?, assets, cooked)?.offscreen(),
         &device.device,
         &device.capabilities,
         &device.queue,
@@ -226,7 +226,11 @@ fn follows_its_dressed_parent(device: &OpenedDevice) -> Outcome {
         scene.each_frame(dress);
     })?;
     // Pictures of a sheet still loading are not judged.
-    for millis in [0, 100, 200, 300] {
+    turret_at(&mut host, 0)?;
+    while host.host().world().waits() {
+        turret_at(&mut host, 0)?;
+    }
+    for millis in [100, 200, 300] {
         turret_at(&mut host, millis)?;
     }
     for (millis, offset, at) in [

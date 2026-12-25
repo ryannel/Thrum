@@ -234,8 +234,6 @@ impl Traced {
 }
 
 impl LampShadows {
-    pub(super) const KNOB: &str = "lamp maps";
-
     /// `instances` is the layout of the group that holds the casters' rows and meshes.
     pub(super) fn new(
         device: &DeviceSite,
@@ -244,7 +242,7 @@ impl LampShadows {
         instances: &wgpu::BindGroupLayout,
     ) -> Self {
         let settings = QualitySettings::new(vec![QualityKnob {
-            name: Self::KNOB.into(),
+            name: "lamp maps".into(),
             effect: "Lamp shadow maps made again for each picture",
             value: 8,
             range: 1..=u32::try_from(MAPS).expect("a small count"),
@@ -286,10 +284,6 @@ impl LampShadows {
             // Drawing decides later which of the maps would come out as they are.
             Source::Drawn(drawn) => queue.write_buffer(&drawn.maps, 0, bytemuck::bytes_of(&maps)),
         }
-    }
-
-    pub(super) fn commit(&mut self) -> QualityInvalidation {
-        self.settings.commit()
     }
 
     /// What a contribution's pipelines need to draw on the faces round a lamp, where faces are drawn.

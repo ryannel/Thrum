@@ -40,6 +40,10 @@ fn yard(scene: &mut Scene) {
 Only a scene with a `Camera3d` shows its level. Without one, or in a 2D game, the level is solid and not
 drawn, and `thrum check` and the log say so.
 
+Bodies slide and bounce on a piece as its layer says: `GROUND.friction(0.02)` is ice and `GROUND.bounce(0.8)` rubber,
+in the place of `GROUND` in any of these calls. [Ice, rubber and a moving deck](bodies.md#ice-rubber-and-a-moving-deck)
+gives the rules.
+
 A box is solid exactly. A sphere, a capsule and a cylinder are solid by a mesh of flat sides whose
 corners lie on the round, from 12 sides for a small one to 64 for a large one. A ramp is a box that
 faces up its slope: `Transform3d::at(0, 1, -6).facing(vec3(0, 1, -2))`. A [model from a file](models.md) is

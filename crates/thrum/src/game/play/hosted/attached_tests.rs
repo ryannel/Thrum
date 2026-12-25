@@ -5,7 +5,6 @@ mod metal;
 
 #[cfg(target_os = "macos")]
 #[test]
-#[ignore = "device: reads submitted Metal pixels of attached shapes"]
 fn parts_on_metal() -> metal::Outcome {
     metal::parts()
 }

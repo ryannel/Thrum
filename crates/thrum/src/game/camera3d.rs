@@ -31,8 +31,8 @@ pub(super) struct Picture<'a> {
     pub(super) viewport: Option<[f32; 2]>,
     /// The height of the scene's level ground.
     pub(super) ground: Option<f32>,
-    /// The scene is new to this screen.
-    pub(super) entering: bool,
+    /// Nothing drawn before belongs in this one: the scene is new to this screen, or a shot begins.
+    pub(super) cut: bool,
     /// The picture stands alone, with nothing before it to ease from.
     pub(super) snap: bool,
     /// How many seconds the world went on since the last picture, if that leads up to this one.
@@ -149,8 +149,9 @@ pub(super) fn settle_before_frame(
     if let Some(viewport) = picture.viewport {
         camera.observe_viewport(viewport);
     }
+    camera.see_through(screen.value::<crate::Lens>().map_or(0.0, |lens| lens.bow()));
     let before = camera;
-    let cut = picture.settle(&mut camera, screen, picture.dt) || picture.entering;
+    let cut = picture.settle(&mut camera, screen, picture.dt) || picture.cut;
     screen.set_value(camera);
     Some(Settled {
         before,
@@ -196,6 +197,10 @@ pub(super) fn finish_after_frame(
     models.settle(Hand { view, sway }, screen.seconds_f64);
     if let Some(near) = models.near(view) {
         view.near = view.near.min(near);
+    }
+    if let Some(mut lens) = screen.value::<crate::Lens>() {
+        lens.settle(screen.seconds_f64, screen.comfort().flashes);
+        screen.set_value(lens);
     }
     screen.view3d = Some(view);
     screen.view3d_cuts += u64::from(cut);

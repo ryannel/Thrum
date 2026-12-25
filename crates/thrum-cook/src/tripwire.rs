@@ -12,6 +12,8 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
+use crate::fs::Run as _;
+
 /// Same-class runs a metric needs before it is checked.
 pub const MIN_HISTORY: usize = 3;
 
@@ -208,7 +210,7 @@ pub fn check(history: &[Run], run: &Run, rules: &[Rule]) -> Verdict {
 
 /// Read a history file; a missing file is an empty history and malformed lines are skipped.
 pub fn load_history(path: &Path) -> Vec<Run> {
-    std::fs::read_to_string(path).map_or_else(
+    crate::fs::read_to_string(path).map_or_else(
         |_| Vec::new(),
         |text| text.lines().filter_map(Run::parse).collect(),
     )
@@ -219,11 +221,8 @@ pub fn load_history(path: &Path) -> Vec<Run> {
 /// # Errors
 /// I/O failure.
 pub fn append(path: &Path, run: &Run) -> std::io::Result<()> {
-    use std::io::Write as _;
-    let mut file = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)?;
+    use std::{fs::File, io::Write as _};
+    let mut file = crate::fs::open_as(path, File::options().create(true).append(true))?;
     writeln!(file, "{}", run.line())
 }
 
@@ -232,12 +231,12 @@ pub fn load_average() -> f64 {
     let read = |program: &str, args: &[&str]| {
         std::process::Command::new(program)
             .args(args)
-            .output()
+            .run_and_read()
             .ok()
             .and_then(|output| String::from_utf8(output.stdout).ok())
     };
     // macOS `vm.loadavg` is "{ 1.23 4.56 7.89 }"; Linux /proc/loadavg starts with the 1-minute value.
-    let text = std::fs::read_to_string("/proc/loadavg")
+    let text = crate::fs::read_to_string("/proc/loadavg")
         .ok()
         .or_else(|| read("sysctl", &["-n", "vm.loadavg"]))
         .unwrap_or_default();
@@ -250,7 +249,7 @@ pub fn load_average() -> f64 {
 pub fn this_run(metrics: Vec<(String, f64)>) -> Run {
     let revision = std::process::Command::new("git")
         .args(["rev-parse", "--short", "HEAD"])
-        .output()
+        .run_and_read()
         .ok()
         .and_then(|output| String::from_utf8(output.stdout).ok())
         .map_or_else(|| "unknown".to_owned(), |text| text.trim().to_owned());

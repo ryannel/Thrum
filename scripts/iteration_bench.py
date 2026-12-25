@@ -63,8 +63,17 @@ LOOK = """fn shade_sprite(sample: SpriteSample) -> vec4<f32> {
 """
 
 
+def extent(picture: dict[str, Any]) -> tuple[int, int]:
+    """How wide and high a PNG in a reply is, from its header."""
+    header = base64.b64decode(picture["data"][:32])
+    return int.from_bytes(header[16:20], "big"), int.from_bytes(header[20:24], "big")
+
+
 class Game:
     """One `thrum mcp` session in a game's folder."""
+
+    # What the last reply shows an agent.
+    content: list[dict[str, Any]] = []
 
     def __init__(self, tool: str, folder: Path, environment: dict[str, str]) -> None:
         self.log = open(f"{folder}.log", "w", encoding="utf-8")
@@ -74,7 +83,7 @@ class Game:
         )
 
     def call(self, name: str, **arguments: Any) -> tuple[dict[str, Any], str]:
-        """Return a tool's reply, and the digest of the picture in it."""
+        """Return a tool's reply, and the digest of the last picture in it."""
         assert self.process.stdin and self.process.stdout
         request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                    "params": {"name": name, "arguments": arguments}}
@@ -85,12 +94,12 @@ class Game:
             raise RuntimeError(f"thrum mcp ended during {name}; its log is {self.log.name}")
         reply = json.loads(line)
         result = reply.get("result", reply)
-        content = result.get("content", [])
+        content = self.content = result.get("content", [])
         if "error" in reply or result.get("isError"):
             text = " ".join(item.get("text", "") for item in content)
             raise RuntimeError(f"{name} was refused: {text or reply}")
-        picture = "".join(item["data"] for item in content if item["type"] == "image")
-        digest = hashlib.sha256(base64.b64decode(picture)).hexdigest() if picture else ""
+        pictures = [item["data"] for item in content if item["type"] == "image"]
+        digest = hashlib.sha256(base64.b64decode(pictures[-1])).hexdigest() if pictures else ""
         return result.get("structuredContent") or {}, digest
 
     def close(self) -> None:
@@ -192,7 +201,8 @@ def measure(options: argparse.Namespace, scratch: Path) -> list[dict[str, Any]]:
         seconds = time.monotonic() - started
         if picture == before:
             raise RuntimeError(f"the picture did not show the {what}")
-        loaded = (reply.get("handoff") or {}).get("loaded_by") or {}
+        # It says how only when it was not the usual way.
+        loaded = (reply.get("handoff") or {}).get("loaded_by") or {"way": "memory"}
         checked = reply.get("rules_checked_by")
         how = [reply.get("compiled_by"), checked and f"rules by {checked}", loaded.get("way")]
         row(what, seconds, reply.get("step_ms", {}), ", ".join(filter(None, how)))

@@ -50,6 +50,13 @@ pub(crate) enum Request {
         /// What to draw over the game in this picture.
         #[serde(default)]
         show: Vec<Layer>,
+        /// Build a 3D picture up from nothing, so that it owes nothing to what was drawn before
+        /// it and can be compared with another.
+        #[serde(default)]
+        fresh: bool,
+        /// It is the first of a turn that is compared with the same one after a save.
+        #[serde(default)]
+        starts: bool,
     },
     /// Draw these over the running game from now on, for the player to see.
     Show {
@@ -137,6 +144,8 @@ pub(crate) enum Request {
     TraceCommit,
     Catalog,
     Census,
+    /// The digest with every resource and entity, which a tool compares with another.
+    World,
     Entities {
         group: Group,
         #[serde(default)]
@@ -164,7 +173,14 @@ pub(crate) enum Request {
         #[serde(default)]
         field: Vec<String>,
     },
+    /// What one walker, or everybody who walks or has senses, has in mind, in words.
+    Minds {
+        #[serde(default)]
+        entity: Option<String>,
+    },
     WatchProfile,
+    /// Draw what they have in mind over the running game until this is stopped.
+    WatchMinds,
     Stop {
         subscription: u64,
     },
@@ -231,7 +247,7 @@ pub(crate) enum Request {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Layer {
-    /// The ground that walkers know, and their ways.
+    /// The ground that walkers know, their ways, what each one sees and the places he remembers.
     Minds,
     /// The joints between bodies, how hard things press each other, and the wheels of cars.
     Physics,
@@ -301,6 +317,8 @@ pub(crate) struct Connection {
     pub(crate) picture: Option<u64>,
     /// Ticks to step once the outstanding picture's capture is armed.
     pub(crate) picture_steps: u32,
+    /// Who watches the minds, which draws them for as long.
+    pub(crate) minds: BTreeSet<u64>,
     /// What the outstanding picture shows over the game.
     pub(crate) picture_shows: Layers,
     /// What every picture shows over it.
@@ -313,11 +331,17 @@ pub(crate) struct Connection {
     #[cfg(feature = "play")]
     pub(crate) pending_screen_dt: f32,
     /// Ticks an off-screen 3D game has run since its last picture.
-    #[cfg(all(feature = "play", target_os = "macos"))]
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) unseen_ticks: u32,
     /// Pictures still to draw before one that builds up over frames is whole again.
-    #[cfg(all(feature = "play", target_os = "macos"))]
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) settling: u32,
+    /// Whether the outstanding picture is to owe nothing to what was drawn before it.
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) fresh: bool,
+    /// Whether the outstanding picture's ticks are drawn one by one.
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) walking: bool,
     /// The size of the last picture, in points of the output.
     #[cfg(feature = "play")]
     pub(crate) viewport: Option<[f32; 2]>,
@@ -369,7 +393,7 @@ impl Connection {
     pub(crate) fn shows(&self) -> Layers {
         let asked = self.picture.map_or_default(|_| self.picture_shows);
         Layers {
-            minds: self.always_shows.minds || asked.minds,
+            minds: self.always_shows.minds || asked.minds || !self.minds.is_empty(),
             physics: self.always_shows.physics || asked.physics,
         }
     }
@@ -388,6 +412,7 @@ impl Connection {
             link,
             picture: None,
             picture_steps: 0,
+            minds: BTreeSet::new(),
             picture_shows: Layers::default(),
             always_shows: Layers::default(),
             #[cfg(all(feature = "play", target_os = "macos"))]
@@ -396,10 +421,14 @@ impl Connection {
             pending_screen_dt: 0.0,
             #[cfg(feature = "play")]
             viewport: None,
-            #[cfg(all(feature = "play", target_os = "macos"))]
+            #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             unseen_ticks: 0,
-            #[cfg(all(feature = "play", target_os = "macos"))]
+            #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             settling: 0,
+            #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+            fresh: false,
+            #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+            walking: false,
             #[cfg(all(feature = "play", target_os = "macos"))]
             pixel: None,
             costs: super::costs::Recorder::default(),
@@ -428,9 +457,9 @@ impl Connection {
         self.link.closed()
     }
 
-    /// Only the paused offscreen loop waits here, for at most the usual frame interval.
+    /// Only the paused offscreen loop waits here. Returns whether there is something to receive.
     #[cfg(all(feature = "play", target_os = "macos"))]
-    pub(crate) fn wait_for_input(&self, interval: std::time::Duration) -> std::io::Result<()> {
+    pub(crate) fn wait_for_input(&self, interval: std::time::Duration) -> std::io::Result<bool> {
         self.link.wait_for_input(interval)
     }
 
@@ -452,8 +481,37 @@ impl Connection {
         self.link.take_output()
     }
 
+    /// Write what is queued. A window has its own rate to keep, and leaves to its next frame what the
+    /// socket has no room for. With no display there is nothing better to do than to finish.
     pub(crate) fn flush(&mut self) {
+        #[cfg(all(feature = "play", target_os = "macos"))]
+        if self.has_no_display() {
+            return self.link.flush_all(std::time::Duration::from_secs(2));
+        }
         self.link.flush();
+    }
+
+    /// Whether the outstanding picture needs more than one frame more, so that the next one only
+    /// builds it up.
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(crate) fn still_builds_up(&self) -> bool {
+        let left = if self.walking {
+            self.picture_steps
+        } else {
+            self.settling
+        };
+        self.picture.is_some() && left > 1
+    }
+
+    /// Whether a request can be answered only after another frame.
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(crate) const fn waits_for_a_frame(&self) -> bool {
+        self.picture.is_some()
+            || self.hands.is_some()
+            || self.pixel.is_some()
+            || self.pending_content.is_some()
+            || self.pending_shader.is_some()
+            || self.pending_code_reload.is_some()
     }
 }
 

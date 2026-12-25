@@ -479,7 +479,7 @@ fn compose_probes(mut source: String, has_environment: bool) -> String {
     source.push('\n');
     source.push_str(&super::probe_volume::read_wgsl(
         1,
-        crate::light_group::PROBE_CONFIG,
+        super::probe_volume::FORWARD_SLOTS,
     ));
     let old_irradiance = "fn ambient_irradiance(n: vec3<f32>, world_position: vec3<f32>, pixel_position: vec4<f32>) -> vec3<f32> {\n    return ambient_source(n);\n}";
     let new_irradiance = "fn ambient_irradiance(n: vec3<f32>, world_position: vec3<f32>, pixel_position: vec4<f32>) -> vec3<f32> {\n    return probe_irradiance(world_position, n, ambient_source(n));\n}";

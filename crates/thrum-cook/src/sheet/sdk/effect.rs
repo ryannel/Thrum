@@ -2,12 +2,13 @@
 
 use std::{
     collections::BTreeSet,
-    fs,
     path::{Path, PathBuf},
 };
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+
+use crate::fs;
 
 use super::{Diagnostic, at, at_offset, distance};
 

@@ -108,6 +108,15 @@ keeps a grey that reflects 10%, which both multiple-scattering shaders (`lut_mul
 and the night table still hold as a constant. Rejected: taking the colour from the terrain under the camera, because the
 light would change as the player walks.
 
+A scene that hangs in the air has no land. `with_open_sky` marches each direction below as the mirror image of the one
+above (`lut_open_sky.wgsl`), up to three times as thick toward the nadir so that it pales with depth, and with the glow
+round the Sun only where the Sun is. While the Sun is low the depth darkens instead. The two halves are the same at the
+horizon, and everything that reads the sky view follows. The observer record says it with a luminance below zero.
+Rejected: a land of sky colour, which kept a hard line at the horizon and turned dark at dusk before the sky did.
+
+A game's sea of cloud is not this module's. The SDK draws it over the finished scene, and names an open sky with a ground of
+the cloud's colour here. That ground shows more with each degree below the horizon, up to five, so haze hides its edge.
+
 ### The sky as it is seen
 
 `AtmosphereFrame::with_sky_brightness` draws the daylit sky brighter than it is, together with the haze before distant things
@@ -261,7 +270,8 @@ rules:
 What a contribution draws is its own to report. `SceneContribution::caster_changes` says which of its casters came, went or
 moved, and by how much. One that doesn't say has every map drawn whole in every picture. Plants in wind report how far
 their leaves can have moved, a skinned figure the farthest any of its limbs or cloths did, and layered ground the patches
-that slide at the end of a ring. A plant that changes its level of detail is taken up within half a second.
+that slide at the end of a ring. A plant that changes its level of detail is taken up within half a second. A capture is
+no frame: it draws every map whole, and so does the picture after it.
 
 **Wind over a forest makes a fine map last a picture or two**, and then keeping it costs more than it saves: a map that is
 kept holds the plants on every side of the camera. So such a map is drawn for one picture. It is emptied, and holds only
@@ -320,6 +330,9 @@ with a thickness of at most 0.2 m, so a thin post does not darken everything beh
 ## Known limits
 
 - Night has one scattering order, no city glow and no Moon. Far terrain shadows can show the height map's 32 m steps.
+- The Sun's maps let a thread of light in at the joints of a closed room. Where a wall takes the Sun at a slant, the
+  filter reaches round 15 cm of the wall in front from 8 m off, so the far corner shows a hairline and the jamb of a shut
+  door 5 cm thick is lit. It is a thousandth of the Sun in the corner, which shows because the room is dark.
 - Sky light is the same across the land, so a deep valley is lit as if it saw the whole sky. Estimating the visible sky
   from the caster height map was tried, and moved shaded valley ground by only 1 to 4 display codes.
 - The view volume knows nothing of rooms, so mist indoors is lit by the outdoor sky. Lamps do not light the air.

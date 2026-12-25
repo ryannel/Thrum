@@ -111,7 +111,7 @@ The level in `thrum tools` and `thrum mcp` lists how many plants each planting d
 | T0620 | `set_height` was given a piece that is not a lake | Keep the piece that `pour` returned for the lake |
 | T0622 | Plants with no `Terrain`; a `load` after a `plant` in one rule; more than 20,000 plants in a planting | The message says which, with the `Terrain` line to write or the least `.apart` that fits |
 
-Not here yet: grass, a sea, waterfalls, a pool in a floor, water of another colour, ground mist, puddles, thunder and snow.
+Not here yet: a sea, waterfalls, a pool in a floor, water of another colour, ground mist, puddles, thunder and snow.
 
 # Part 2. Build notes
 
@@ -254,7 +254,7 @@ Slice 1, weather, clouds and wind, slice 2, a lake, and slice 3, a river, are bu
 
 ## Left for later
 
-- **Grass**, the next slice after these: a compute pass picks roots near the camera from the height texture and a mask of wet, steep and planted cells, and draws curved strips.
+- **Grass** stands on layered ground ([its chapter](../../sdk/worlds.md#let-grass-stand-on-it)). It does not know yet which cells are wet or planted.
 - **Streamed ground**, soils and places are designed in [Large worlds](worlds.md).
 - **Water of another colour** needs a record for each body, where optics are one set today (`thrum-water/src/optics.rs:134`). **A sea** needs waves that rules can read, and the long ones use `sin` in `f64`.
 

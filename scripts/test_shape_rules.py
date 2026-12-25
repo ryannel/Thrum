@@ -72,6 +72,8 @@ pub fn open_device() {}
     def test_a_script_neither_wakes_the_display_nor_holds_it_awake(self):
         self.pair("display-wake", 'run(["/usr/bin/caffeinate", "-u", "-t", "3"])\n', 'run(["node", "page.mjs"])\n',
                   "scripts/drive.py")
+        self.pair("display-wake", '/usr/bin/caffeinate -d sh page.sh\n', '# No caffeinate -d here.\nsh page.sh\n',
+                  "scripts/drive.sh")
         self.write(shapes.LEASES, 'run(["/usr/bin/caffeinate", "-d"])\n')
         self.assertEqual(self.found("display-wake", shapes.LEASES), [])
 
@@ -105,6 +107,13 @@ pub fn open_device() {}
                  "engine::it\tpublication\tfeature:engine:trace\n")
         rows = [line for line in shapes.device_tests.tidied(older).splitlines() if not line.startswith("#")]
         self.assertEqual(rows, ["engine\topen\tworkspace", "engine::it\tpublication\tworkspace, feature:engine:trace"])
+
+    def test_a_device_row_follows_its_tests_mark(self):
+        builds = {"workspace", "feature:engine:trace", "long:engine:it:release"}
+        both = ["workspace", "ignored:workspace", "ignored:feature:engine:trace", "long:engine:it:release", "gone"]
+        now = lambda marks: shapes.device_tests.agreeing(both, marks, builds)
+        self.assertEqual(now({False}), ["workspace", "feature:engine:trace"])
+        self.assertEqual(now({True}), ["ignored:workspace", "ignored:feature:engine:trace", "long:engine:it:release"])
 
     def test_string_errors(self):
         self.pair("string-errors", "pub async fn load() -> Result<\n Vec<(u8, u8)>, String\n> { todo!() }",

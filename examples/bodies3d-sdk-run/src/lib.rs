@@ -29,6 +29,7 @@ pub fn trace(
         "rewinds": trace.rewinds, "changed_rewinds": trace.changed_rewinds,
         "contacts_begun": seen.contacts_begun, "contacts_pressed": seen.contacts_pressed,
         "entered": seen.entered, "push_ticks": seen.push_ticks, "lift_ticks": seen.lift_ticks,
+        "ride_ticks": seen.ride_ticks,
         "slept": seen.slept, "woken": seen.woken,
         "fold": hex(&trace.fold),
         "timeline": trace.timeline.iter().map(hex).collect::<Vec<_>>(),

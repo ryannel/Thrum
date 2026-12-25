@@ -164,6 +164,13 @@ pub enum GivesWay {
     /// let _lag = thrum::Look::standard().gives_way(&[thrum::GivesWay::LampShadows]);
     /// ```
     LampShadows,
+    /// How soon the light that bounces about a room follows a change, such as a door that opens. A
+    /// place where nothing changes looks the same.
+    ///
+    /// ```
+    /// let _slow = thrum::Look::standard().gives_way(&[thrum::GivesWay::BouncedLight]);
+    /// ```
+    BouncedLight,
     /// How finely contact shading is gathered.
     ///
     /// ```
@@ -193,12 +200,13 @@ impl GivesWay {
     /// use thrum::GivesWay;
     /// assert_eq!(GivesWay::STANDARD.last(), Some(&GivesWay::Reflections));
     /// ```
-    pub const STANDARD: [Self; 8] = [
+    pub const STANDARD: [Self; 9] = [
         Self::Size,
         Self::Outdoors,
         Self::Water,
         Self::Air,
         Self::LampShadows,
+        Self::BouncedLight,
         Self::Contact,
         Self::Particles,
         Self::Reflections,

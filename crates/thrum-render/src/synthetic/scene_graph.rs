@@ -435,7 +435,7 @@ impl super::SyntheticTargetInputs {
             })
             .transpose()?;
         let contribution_start = accesses.len();
-        let (effect_resources, ray_structure) = self.append_contribution(
+        let (effect_resources, rays) = self.append_contribution(
             &mut graph,
             &mut accesses,
             &mut prepared_keys,
@@ -444,6 +444,7 @@ impl super::SyntheticTargetInputs {
                 .as_ref()
                 .map_or(&[], |inputs| inputs.as_slice()),
         )?;
+        let ray_structure = rays.structure.clone();
         let contribution_reads = accesses[contribution_start..].to_vec();
         if let (Some(atmosphere), Some((_, uniform))) = (&self.atmosphere, &atmosphere_inputs)
             && atmosphere.has_overlay()
@@ -711,14 +712,12 @@ impl super::SyntheticTargetInputs {
                 )
             })
             .transpose()?;
-        if self.probe_volume
-            && let Some(structure) = &ray_structure
-        {
+        if self.probe_volume {
             super::probe_volume::ProbeVolume::append_graph(
                 &mut graph,
                 &mut prepared_keys,
                 self.key,
-                structure,
+                &rays,
                 &mut accesses,
             )?;
         }
@@ -1863,26 +1862,25 @@ impl super::SyntheticTargetInputs {
                         pass,
                         &frame.graph_ids.pre_tone,
                     )?;
-                    return frame
+                    let (tone, bound) = frame
                         .prepared
                         .display
-                        .edr
-                        .as_ref()
-                        .ok_or(RenderError::GraphPassMismatch)?
-                        .encode(
-                            frame.encoder,
-                            pass,
-                            input.edr_binding(frame.exposure_side),
-                            crate::graph::GraphColorAttachment {
-                                resource: &surface,
-                                range: 0..1,
-                                view,
-                                clear: wgpu::Color::BLACK,
-                            },
-                            frame.timings.as_deref_mut(),
-                            (presenter, binding),
-                            frame.interface,
-                        );
+                        .edr(input, frame.exposure_side)
+                        .ok_or(RenderError::GraphPassMismatch)?;
+                    return tone.encode(
+                        frame.encoder,
+                        pass,
+                        bound,
+                        crate::graph::GraphColorAttachment {
+                            resource: &surface,
+                            range: 0..1,
+                            view,
+                            clear: wgpu::Color::BLACK,
+                        },
+                        frame.timings.as_deref_mut(),
+                        (presenter, binding),
+                        frame.interface,
+                    );
                 }
                 presenter
                     .encode_compiled(
@@ -2025,6 +2023,7 @@ impl super::SyntheticTargetInputs {
                 })
             }
             PassKey::RayStructureBuild => super::raytrace::binding(id),
+            PassKey::RayTree => super::raytrace::compute::binding(id),
             PassKey::RayReflectionView => B::new(id, PassKind::Render, |frame, pass| {
                 frame.traced_reflection_view(pass)
             }),

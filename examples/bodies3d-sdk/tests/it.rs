@@ -24,4 +24,8 @@ fn the_yard_goes_as_it_was_retained_whatever_is_rewound() {
     assert!(seen.slept >= 40 && seen.woken > 0, "{seen:?}");
     assert!(seen.entered > 0 && seen.push_ticks > 0, "{seen:?}");
     assert!(seen.lift_ticks > 0, "{seen:?}");
+    assert_eq!(
+        seen.ride_ticks, 240,
+        "the ball stays where it stands on the ferry"
+    );
 }

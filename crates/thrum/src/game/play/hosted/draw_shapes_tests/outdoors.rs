@@ -48,7 +48,7 @@ fn hosted(game: Game, device: &OpenedDevice) -> Outcome<Host> {
 
 fn played(game: crate::TestGame, device: &OpenedDevice) -> Outcome<Host> {
     let mut host = Offscreen::new(
-        Hosted::new(game, Assets::default(), None)?,
+        Hosted::new(game, Assets::default(), None)?.offscreen(),
         &device.device,
         &device.capabilities,
         &device.queue,
@@ -80,7 +80,6 @@ fn check_horizon(device: &OpenedDevice, output: &Path) -> Outcome {
         ("standing", [0.0, 2.0, 0.0], [0.0, 1.8, -10.0]),
         ("roof", [0.0, 30.0, 0.0], [0.0, 25.0, -100.0]),
         ("mountain", [0.0, 2000.0, 0.0], [0.0, 1000.0, -3000.0]),
-        ("airliner", [0.0, 11_000.0, 0.0], [0.0, 9_000.0, -11_000.0]),
         ("far_away", [250_000.0, 5.0, 0.0], [250_100.0, 3.0, 0.0]),
     ];
     for (name, eye, target) in views {

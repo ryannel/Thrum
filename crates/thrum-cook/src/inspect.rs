@@ -178,6 +178,8 @@ pub struct MeshInspection {
     pub materials: Vec<MaterialSummary>,
     /// What the file asks for that the cooker leaves out or Thrum draws another way.
     pub notes: Vec<String>,
+    /// What the model is and what is wrong with it.
+    pub model: crate::Appraisal,
 }
 
 /// Summary of one animation clip in a rig source.
@@ -246,7 +248,7 @@ pub struct SourceSummary {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum InspectDetails {
     /// Static glTF/GLB model summary.
-    Mesh(MeshInspection),
+    Mesh(Box<MeshInspection>),
     /// `.thanim` rig and clip summary.
     AnimationRig(RigInspection),
     /// `*.instances.json` instance patch summary.
@@ -376,7 +378,7 @@ pub fn inspect_path(path: &Path) -> Result<InspectReport, InspectError> {
     };
 
     let details = match spec.kind {
-        "mesh" => InspectDetails::Mesh(crate::mesh::inspect(path)?),
+        "mesh" => InspectDetails::Mesh(Box::new(crate::mesh::inspect(path)?)),
         "animation_rig" => InspectDetails::AnimationRig(crate::animation::inspect(path)?),
         _ => InspectDetails::Source(SourceSummary {
             byte_len: metadata.len(),
@@ -506,13 +508,35 @@ fn inspect_instance_list(path: &Path) -> Result<InstanceListInspection, InspectE
     })
 }
 
-pub(crate) fn check_relative_input(base_dir: &Path, uri: &str) -> bool {
-    let rel = Path::new(uri);
-    if rel
-        .components()
-        .any(|component| !matches!(component, Component::Normal(_)))
-    {
-        return false;
+/// `path` from the root of the disk, without a step up in it: what a model names beside itself is
+/// found by its words.
+pub(crate) fn from_the_top(path: &Path) -> std::io::Result<PathBuf> {
+    let whole = std::path::absolute(path)?;
+    let steps_up = whole.components().any(|part| part == Component::ParentDir);
+    if steps_up {
+        crate::fs::canonicalize(whole)
+    } else {
+        Ok(whole)
     }
-    base_dir.join(rel).is_file()
+}
+
+/// The `assets` folder of the game that `path` lies in.
+pub(crate) fn game_assets(path: &Path) -> Option<&Path> {
+    let mut above = path.ancestors().skip(1);
+    above.find(|folder| {
+        let game = folder.parent().filter(|_| folder.ends_with("assets"));
+        game.is_some_and(|game| game.join("Cargo.toml").is_file())
+    })
+}
+
+/// The folder that `path` and `files` are read from outside a game: the nearest `assets` over them,
+/// or else the lowest folder that holds them all.
+pub(crate) fn shared_folder(path: &Path, files: &[&PathBuf]) -> PathBuf {
+    let mut folders = path
+        .ancestors()
+        .skip(1)
+        .filter(|folder| files.iter().all(|file| file.starts_with(folder)));
+    let lowest = folders.next().unwrap_or(Path::new(""));
+    let assets = lowest.ancestors().find(|folder| folder.ends_with("assets"));
+    assets.unwrap_or(lowest).to_owned()
 }

@@ -6,7 +6,7 @@ use super::{MeshRowError, MeshRowGeometry, MeshRowStatus, MeshRows, Publication,
 use crate::synthetic::mesh_arena::{
     ArenaBuffers, ArenaLimits, MeshArena, MeshId, MeshRow, VERTEX_BYTES,
 };
-use crate::synthetic::raytrace::MeshStructure;
+use crate::synthetic::raytrace::{MeshStructure, RayShape};
 
 #[derive(Default)]
 struct Space {
@@ -62,6 +62,7 @@ struct Replacement {
     old: Option<MeshRow>,
     ray: Option<MeshStructure>,
     build_ray: bool,
+    shape: Option<RayShape>,
 }
 
 fn geometry_bytes(geometry: &MeshRowGeometry) -> u64 {
@@ -122,6 +123,16 @@ fn ray_structure(
     let structure = MeshStructure::new_with_normals(device, replacement.row, normals)
         .map_err(|_| MeshRowError::Capacity)?;
     Ok(replacement.ray.insert(structure).clone())
+}
+
+/// The row's shape for a shader's rays, made once.
+fn ray_shape(replacement: &mut Replacement) -> RayShape {
+    let mesh = &replacement.geometry.mesh;
+    let shape = replacement.shape.get_or_insert_with(|| {
+        let positions: Vec<_> = mesh.vertices.iter().map(|vertex| vertex.position).collect();
+        RayShape::from_triangles(&positions, &mesh.indices)
+    });
+    shape.clone()
 }
 
 pub(in crate::synthetic) struct LiveRows {
@@ -276,6 +287,7 @@ impl LiveRows {
             old: None,
             ray: None,
             build_ray: false,
+            shape: None,
         })
     }
 
@@ -362,6 +374,9 @@ impl LiveRows {
                     let structure = ray_structure(arena, device, addition)?;
                     arena.install_mesh_structure(addition.id, structure);
                 }
+                if arena.ray_shapes().is_some() {
+                    arena.install_ray_shape(addition.id, ray_shape(addition));
+                }
             }
             submitted = 0;
             self.additions.finished += 1;
@@ -404,6 +419,9 @@ impl LiveRows {
                 if let Some(structure) = replacement.ray.take() {
                     arena.install_mesh_structure(replacement.id, structure);
                 }
+                if arena.ray_shapes().is_some() {
+                    arena.install_ray_shape(replacement.id, ray_shape(replacement));
+                }
             }
             self.switching = true;
             return Ok(true);
@@ -415,9 +433,14 @@ impl LiveRows {
             let budget = ROW_WRITE_BYTES - self.recorded;
             self.recorded += write_geometry(queue, buffers, replacement, before, budget)?;
             offset += geometry_bytes(&replacement.geometry);
-            if arena.ray_demand() && self.cursor < offset && self.cursor + self.recorded >= offset {
-                ray_structure(arena, device, replacement)?;
-                replacement.build_ray = true;
+            if self.cursor < offset && self.cursor + self.recorded >= offset {
+                if arena.ray_demand() {
+                    ray_structure(arena, device, replacement)?;
+                    replacement.build_ray = true;
+                }
+                if arena.ray_shapes().is_some() {
+                    ray_shape(replacement);
+                }
             }
         }
         Ok(false)

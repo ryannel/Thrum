@@ -7,8 +7,20 @@
 
 ## Unreleased
 
+- A layer says how slippery and how bouncy what is put on it is: `TRACK.friction(0.02)` is ice and `TRACK.bounce(0.8)` rubber,
+  wherever a level, a tileset or the ground takes a layer. A car has less grip on slippery ground. See
+  [ice, rubber and a moving deck](../../docs/sdk/bodies.md#ice-rubber-and-a-moving-deck).
+- A ball on a moving kinematic body rides it as it would roll on a floor that stands still. It was left behind before, and
+  `.rolls_free()` leaves it behind still. Take a hand-written carry out of a rule, or the ball gets it twice.
+  `floor_velocity` reads how fast the floor under a body goes, and `velocity` and `spin` of a body that a rule moves by its
+  transform now tell how it went. A game with such a body has other digests than before.
+- `Sky::open` lets the sky go on below the horizon, and `Sky::over_clouds` hangs a scene over a sea of cloud. See
+  [what is below](../../docs/sdk/light3d.md#what-is-below).
 - A world's digest leaves out each of the engine's own components that no entity holds, so a later version of the
   engine can add to them and a game's kept digests still match. Digests kept from before this version do not.
+- Light bounces on every device as it did on a Mac that traces rays, so a 3D scene in Chrome looks as it does there. A wall
+  lights who stands before it, a closed room is dark, and daylight that comes in at a door fills the room. `Look::gives_way`
+  has a `BouncedLight` part. See [light that bounces](../../docs/sdk/light3d.md#light-that-bounces).
 - `Draw3d` draws smoke, dust, fire and sparks from `Effect3d` files, flashes of light, tracers, trails, skid marks,
   lines and bullet holes in a 3D scene, from a place or a point of a model. A 3D sound takes the same places. See
   [make a 3D game feel good](../../docs/sdk/feel.md#show-a-burst-a-stream-and-a-flash-of-light).
@@ -81,10 +93,18 @@
   among the scene's rules moves it round walls and other walkers, and `Walkable3d` tells a rule where one can walk. The
   ground is made from the level's solid pieces and follows every edit. See
   [the chapter](../../docs/sdk/minds.md).
+- `Senses3d` lets a character see, hear and remember, with or without a `Walker3d`. `sees`, `lost` and `heard` answer a
+  rule, an order that is given the whole of what they say is kept in mind until he gets there, and `walk_round` and
+  `search` go from place to place by themselves. `Noises3d` carries a noise, or a cry that says where somebody is.
+- `Key::Shift` can be bound, and is either of the two.
+- `thrum new night --template stealth` starts a game with two guards to sneak past.
+- `thrum mcp` has a tool `minds`, and F1's page a view Minds: what every character has in mind, in words, with the line of
+  the rule that gave each order and why he does not see the others. Meanwhile the game draws the ground they know, their
+  ways, what they see and the places they remember.
 - A `Car` beside a 3D body puts four wheels under it, with an engine, brakes, steering that knows how far the tyres hold
   and as much help as you like. `Camera3d::chasing_my_character()` keeps up behind it, and a `Pull` in an action map says
   how far a trigger is down. See [the chapter](../../docs/sdk/cars.md).
-- The tools page draws over a running 3D game: its walkers' ground and ways, or its joints, contacts and wheels. An agent
+- The tools page draws over a running 3D game: what its characters have in mind, or its joints, contacts and wheels. An agent
   gets either from `thrum mcp`'s `picture` with `show`, which also lists the joints in sight. See
   [the joints chapter](../../docs/sdk/joints.md#see-what-holds-what).
 - `thrum mcp`'s `screen` tool pulls a pad's triggers part of the way.

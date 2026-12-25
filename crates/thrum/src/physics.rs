@@ -180,7 +180,8 @@ impl Body2d {
         self
     }
 
-    /// Set the bounce: 0 keeps none of the speed of approach, 1 keeps all of it.
+    /// Set the bounce: 0 keeps none of the speed of approach, 1 keeps all of it. What it touches
+    /// has a bounce too, and the bouncier of the two decides.
     /// ```
     /// let _ = thrum::Body2d::dynamic().bounce(0.5);
     /// ```
@@ -190,7 +191,8 @@ impl Body2d {
         self
     }
 
-    /// Set the friction; a pair uses the square root of the two products. 0.6 unless said.
+    /// Set the friction, which is 0.6 unless said. A pair uses the square root of the product of
+    /// the two, so one of zero slides on everything.
     /// ```
     /// let _ = thrum::Body2d::dynamic().friction(0.9);
     /// ```
@@ -234,6 +236,19 @@ impl Body2d {
         self
     }
 
+    /// Leave a ball to friction alone on a moving floor. Without this, what is round rides a
+    /// kinematic body as it would roll on a floor that stands still: it stays where it rests on a
+    /// platform that swings. A real ball is left behind, with a third of the speed that its
+    /// floor gains.
+    /// ```
+    /// let _ = thrum::Body2d::dynamic().rolls_free();
+    /// ```
+    #[must_use]
+    pub fn rolls_free(mut self) -> Self {
+        self.body.rolls_free = true;
+        self
+    }
+
     /// Start with a velocity, in units a second.
     /// ```
     /// let _ = thrum::Body2d::dynamic().moving(thrum::vec2(2, 0));
@@ -241,6 +256,7 @@ impl Body2d {
     #[must_use]
     pub fn moving(mut self, velocity: Vec2) -> Self {
         self.body.linear = planar(velocity);
+        self.body.went = None;
         self
     }
 
@@ -252,16 +268,32 @@ impl Body2d {
     pub fn spinning(mut self, turns_a_second: impl Into<Num>) -> Self {
         if !self.upright {
             self.body.angular = turns_to_radians(turns_a_second.into().0);
+            self.body.went = None;
         }
         self
     }
 
-    /// The velocity, in units a second.
+    /// The velocity, in units a second. That of a kinematic body which a rule moves by writing its
+    /// `Transform2d` is how fast it went in the last step.
     /// ```
     /// assert_eq!(thrum::Body2d::dynamic().velocity(), thrum::Vec2::ZERO);
     /// ```
     pub fn velocity(&self) -> Vec2 {
-        from_planar(self.body.linear)
+        from_planar(self.body.went.map_or(self.body.linear, |went| went.0))
+    }
+
+    /// The velocity of the moving floor that a dynamic body stood on in the last step, where it
+    /// stood: zero on a floor that stands still, and in the air. The body's own speed over its floor
+    /// is its velocity less this.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn steer(ball: &mut Body2d, want: Vec2) {
+    ///     let rolls = ball.velocity() - ball.floor_velocity();
+    ///     ball.accelerate((want - rolls) * 4);
+    /// }
+    /// ```
+    pub fn floor_velocity(&self) -> Vec2 {
+        from_planar(self.body.rides)
     }
 
     /// The spin, in turns a second, anticlockwise.
@@ -269,7 +301,8 @@ impl Body2d {
     /// assert_eq!(thrum::Body2d::dynamic().spin(), thrum::Num::ZERO);
     /// ```
     pub fn spin(&self) -> Num {
-        Num(radians_to_turns(self.body.angular))
+        let went = self.body.went.map_or(self.body.angular, |went| went.1);
+        Num(radians_to_turns(went))
     }
 
     /// The mass of a dynamic body, from its collider and density or as given, or zero for
@@ -316,6 +349,7 @@ impl Body2d {
     pub fn set_velocity(&mut self, velocity: Vec2) {
         self.body.wake();
         self.body.linear = planar(velocity);
+        self.body.went = None;
     }
 
     /// Set the spin, in turns a second, and wake the body's island. An upright body
@@ -327,6 +361,7 @@ impl Body2d {
         self.body.wake();
         if !self.upright {
             self.body.angular = turns_to_radians(turns_a_second.into().0);
+            self.body.went = None;
         }
     }
 
@@ -438,6 +473,9 @@ impl Body2d {
         body.linear_damping = old.linear_damping;
         body.angular_damping = old.angular_damping;
         body.gravity_scale = old.gravity_scale;
+        body.rolls_free = old.rolls_free;
+        body.rides = old.rides;
+        body.went = old.went;
         if self.upright { body.upright() } else { body }
     }
 
@@ -451,7 +489,9 @@ impl Body2d {
         if self.kind == Kind::Dynamic {
             self.body.linear = Vector::default();
             self.body.angular = N::ZERO;
+            self.body.rides = Vector::default();
         }
+        self.body.went = None;
         self.acceleration = Vec2::ZERO;
         self.placed = at.position;
         self.turned = at.turn;
@@ -687,6 +727,8 @@ impl Data for Body2d {
             "upright": self.upright,
             "bounce": Num(self.body.restitution).dev_read(),
             "friction": Num(self.body.friction).dev_read(),
+            "rolls_free": self.body.rolls_free,
+            "floor_velocity": self.floor_velocity().dev_read(),
         })
     }
 }
@@ -1185,7 +1227,7 @@ impl LevelBodies {
 
 /// The level's fixed collision as static bodies: every solid piece on every layer.
 fn level_bodies(level: &Level2d<'_>, entries: &mut Vec<BodyEntry>) {
-    for (index, shape, one_way) in level.fixed_shapes() {
+    for (index, shape, feel, one_way) in level.fixed_shapes() {
         let id = StableId(LEVEL_BASE + index);
         let body = match shape {
             Shape::Box { minimum, maximum } => {
@@ -1235,6 +1277,7 @@ fn level_bodies(level: &Level2d<'_>, entries: &mut Vec<BodyEntry>) {
             }
         };
         if let Ok(body) = body {
+            let body = body.with_friction(feel.friction.0).bounce(feel.bounce.0);
             entries.push(BodyEntry::new(id, body));
         }
     }
@@ -1361,6 +1404,7 @@ fn run(
             let round = now.onto.turn - was.onto.turn;
             body.linear = planar(round.rotate(from_planar(body.linear)));
         }
+        body.went = None;
         let mut stood = body;
         let left =
             !(at.position.same_encoding(&body2d.placed) && at.turn.same_encoding(&body2d.turned));
@@ -1391,6 +1435,7 @@ fn run(
                     };
                     let turn = (heading - angle_of(body.rotation, geometry)).signed_turns();
                     body.angular = turns_to_radians(turn.0) / dt;
+                    body.went = Some((body.linear, body.angular));
                 }
                 Kind::Kinematic => body = stood,
                 Kind::Dynamic => {

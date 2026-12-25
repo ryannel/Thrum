@@ -1,5 +1,8 @@
 // The ground in a view beside the picture, such as the one that a lake reflects. What lies past the
 // view's plane is left out after the shading, which measures one pixel against the next.
+// Blades are picked for the eye of the picture alone, so none stand here.
+const GROUND_HAS_BLADES: bool = false;
+
 @fragment fn ground_mirrored_fragment(input: GroundOutput, @builtin(front_facing) front_facing: bool)
     -> SecondaryOpaqueOutput {
     let plain = ground_plain(input);

@@ -68,10 +68,10 @@ def fold_rows(rows):
     return f"{fold:016x}"
 
 
-def replay_command(artifact, action, count, extent, output, close=False):
+def replay_command(artifact, action, count, extent, output, run_id, close=False):
     width, height = extent
     return [artifact, "--record", action, "--count", count, "--size", f"{width}x{height}",
-            "--view", "close" if close else "whole", "--output", output]
+            "--view", "close" if close else "whole", "--output", output, "--run-id", run_id]
 
 
 def replay(artifact, target, action, count, extent, ticks, where, close=False):
@@ -79,8 +79,7 @@ def replay(artifact, target, action, count, extent, ticks, where, close=False):
     run_id = uuid.uuid4().hex
     if target == "mac-metal":
         output = where if action in ("fixed", "realtime") else where / "replay.json"
-        invoke(replay_command(artifact, action, count, extent, output, close),
-               env=dict(os.environ, THRUM_CROWD_RUN_ID=run_id))
+        invoke(replay_command(artifact, action, count, extent, output, run_id, close))
         report = where / ("runtime.json" if action in ("fixed", "realtime") else "replay.json")
     else:
         request = dict(action=action, count=count, extent=extent, ticks=ticks, close=close, run_id=run_id)
@@ -245,7 +244,7 @@ def run(args):
                         retained_sha256=digest(RETAINED))
         if args.action == "band":
             output = scratch / "band.json"
-            invoke(device_lock.wrap("quiet", replay_command(artifact, "band", 10000, (320, 200), output)))
+            invoke(device_lock.wrap("quiet", replay_command(artifact, "band", 10000, (320, 200), output, uuid.uuid4().hex)))
             receipt = json.loads(output.read_text()) | identity
             record(receipt, evidence_output(args, commit))
             return

@@ -27,6 +27,16 @@ path = "empty.rs"
 name = "first-person"
 path = "first_person.rs"
 
+# Apart: a whole game too, with its own `crate::rules`: what `thrum view` shows a model in.
+[[test]]
+name = "viewer"
+path = "viewer.rs"
+
+# Apart: a whole game too, with its own `crate::rules`.
+[[test]]
+name = "stealth"
+path = "stealth.rs"
+
 # Apart: a whole game too, with its own `crate::rules`.
 [[test]]
 name = "flat"

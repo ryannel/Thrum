@@ -61,9 +61,14 @@ fn refused(code: &str, says: &[&str], scene: impl FnOnce(&mut Scene) + 'static) 
 
 /// Everything a game's screen says in three pictures.
 fn said(scene: impl FnOnce(&mut Scene) + 'static) -> Vec<String> {
+    said_in_steps(10, 90, scene)
+}
+
+/// The same, with a picture every `step` of `ticks` ticks.
+fn said_in_steps(step: u64, ticks: u64, scene: impl FnOnce(&mut Scene) + 'static) -> Vec<String> {
     let mut game = Game::new("Room").scene(scene).test().expect("game");
-    for _ in 0..3 {
-        game.step_ticks(30).expect("step");
+    for _ in 0..ticks / step {
+        game.step_ticks(step).expect("step");
         game.screen().picture(true).expect("picture");
     }
     game.screen().diagnostics().to_vec()
@@ -141,6 +146,11 @@ fn a_frame_function_that_draws_in_the_other_kind_of_game_is_refused() {
     refused("T0218", &["Screen<Sky>", "scene.background(..)"], |scene| {
         scene.camera(flat());
         scene.each_frame(|_: Screen<'_, Sky>| {});
+    });
+    let lens = &["Screen<Lens>", "no lens", "scene.lens(Lens::clean())"];
+    refused("T0218", lens, |scene| {
+        scene.camera(deep());
+        scene.each_frame(|_: Screen<'_, Lens>| {});
     });
 }
 
@@ -378,6 +388,42 @@ fn a_body_that_falls_through_a_ground_that_is_only_drawn_is_told_of_once() {
     );
     let solid = said(move |scene| falls(scene, Ground::flat().on(Layer::new("ground"))));
     assert_eq!(solid, [""; 0]);
+}
+
+/// A sea is drawn as a ground without a layer, and things live in it.
+#[test]
+fn what_lives_dives_or_is_put_below_a_ground_that_is_only_drawn_did_not_fall() {
+    fn sea(scene: &mut Scene, from: i32, step: Vec3) {
+        scene.camera(deep());
+        scene.ground(Ground::flat());
+        scene.rules(
+            move |mut swimmers: Query<'_, &mut Transform3d, With<Tag>>| {
+                for swimmer in &mut swimmers {
+                    swimmer.position += step;
+                }
+            },
+        );
+        scene.rules(physics3d::step);
+        scene.on_enter(move |mut entities: Entities<'_>| {
+            let (place, body) = (Transform3d::at(0, from, 0), Body3d::kinematic());
+            entities.spawn((Tag, place, Collider3d::sphere(1), body));
+        });
+    }
+    for (what, from, step) in [
+        ("a fish", -5, vec3(num(0.01), 0, 0)),
+        ("a fish on its way down", -1, vec3(0, num(-0.05), 0)),
+        ("a diver", 1, vec3(0, num(-0.03), 0)),
+        ("a thing that is put away", 1, vec3(0, -50, 0)),
+    ] {
+        let lines = said_in_steps(1, 180, move |scene| sea(scene, from, step));
+        assert_eq!(lines, [""; 0], "{what}");
+    }
+    let falling = vec3(0, num(-0.1), 0);
+    let lines = said_in_steps(1, 180, move |scene| sea(scene, 1, falling));
+    assert!(
+        lines.len() == 1 && lines[0].contains("fell through"),
+        "{lines:?}"
+    );
 }
 
 #[test]

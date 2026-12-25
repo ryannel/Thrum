@@ -60,7 +60,8 @@ otherwise. `.mass(m)` sets the density that gives that mass instead. `mass_now()
 right in the tick the body is spawned, before any step. `.bounce(b)` keeps that share of the speed of
 approach, from 0 to 1, and `.friction(f)` is how much a sliding contact resists. `.damping(linear, angular)`
 slows a body down a little every tick, as air would, and a ball on level ground rolls for ever without it.
-`.moving(velocity)` and `.spinning(turns_per_second)` start a body in motion.
+`.moving(velocity)` and `.spinning(turns_per_second)` start a body in motion. A piece of the level has a
+friction and a bounce [on its layer](#ice-rubber-and-a-moving-deck), which says too how two of them meet.
 
 The game refuses a body it cannot make, at startup by the prefab's name and in the tick by the rule's name:
 a body with no collider, a body whose collider has an offset, a polygon of more than eight points or one
@@ -153,7 +154,8 @@ fn kick(mut balls: Query<'_, (&mut Body2d, &Transform2d), With<Ball>>, tick: Tic
 ```
 
 - `set_velocity(v)` and `set_spin(turns_per_second)` set the motion outright. `velocity()` and `spin()`
-  read it; a spin is in turns a second, counterclockwise.
+  read it; a spin is in turns a second, counterclockwise. For a kinematic body that a rule moves by its
+  `Transform2d` they tell how it went in the last step.
 - `push(force)` applies a force at the body's centre for this tick, and `push_at(force, point)` at a point
   in the world, which also turns the body.
 - `impulse(i)` and `impulse_at(i, point)` change the velocity at once, by the impulse over the mass.
@@ -169,6 +171,97 @@ A rule's write to a body's `Transform2d` means a different thing for each kind:
 
 After the step, every body's entity holds the body's place and turn in its `Transform2d`, so its sprite
 is drawn where the body is, and a rolling ball turns as it rolls.
+
+## Ice, rubber and a moving deck
+
+A piece of the level is as slippery and as bouncy as the layer you put it on says, and one that says nothing has
+a friction of 0.6 and no bounce:
+
+```rust
+use thrum::prelude::*;
+
+const TRACK: Layer = Layer::new("track");
+
+fn course(mut level: LevelMut3d) {
+    let slab = Model::cuboid(8, 0.5, 20);
+    level.add(slab.material(Color::hex(0xcfe3ee)), vec3(0, 0, 0), TRACK.friction(0.02));
+    level.add(Model::cuboid(0.4, 0.6, 20).material(Color::RED), vec3(4, 0.4, 0), TRACK.bounce(0.8));
+}
+
+fn pond(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(TRACK.friction(0.02)));
+}
+```
+
+`add_box`, `load`, `add_rect`, `add_segment` and a tileset's `solid` and `one_way` take the same. A question still
+asks for `TRACK`, and finds them all. The value is a `SolidLayer`, so a game with much ice
+names it once, as `fn ice() -> SolidLayer { TRACK.friction(0.02) }`.
+
+Two things that touch share one friction and one bounce, whichever of them is a body:
+
+- **The friction** is the square root of the product of the two, so ice is slippery under everything. A crate of 0.6
+  on ice of 0.02 slides as on 0.11: from 3 metres a second it goes 4.2 m, and on a floor of 0.6 it goes 0.8 m.
+- **The bounce** is that of the bouncier of the two. A dead ball comes back from a kerb of 0.8 at eight tenths of the
+  speed it came with, and from a drop to 0.64 of the height, which is the square. Under a metre a second nothing
+  bounces, so that a ball comes to rest.
+
+**What stands on a kinematic body goes with it.** Friction takes a crate along. A ball would only be set rolling, and
+a real one is left behind with two sevenths of the speed that its deck gains. A player takes the deck for the ground, so
+here a ball rides: it moves on a deck as it would if the deck stood still, stays where it rests, goes round with a
+turntable, and is damped toward the deck's speed and not toward a standstill. A slippery deck slides away under it, a
+ball that jumps takes the deck's speed along, and a deck that turns about at once leaves a ball as far behind as a
+crate. `.rolls_free()` gives you the real ball.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Ferry;
+
+fn dock(mut entities: Entities) {
+    entities.spawn((
+        Transform3d::at(0, 0, 0),
+        Body3d::kinematic(),
+        Collider3d::cuboid(4, 0.4, 4),
+        Model::cuboid(4, 0.4, 4),
+        Ferry,
+    ));
+    entities.spawn((
+        Transform3d::at(1, 0.7, 0),
+        Body3d::dynamic(),
+        Collider3d::sphere(0.5),
+        Model::sphere(0.5),
+    ));
+}
+
+fn sail(mut ferries: Query<&mut Transform3d, With<Ferry>>, tick: Tick) {
+    for at in &mut ferries {
+        at.position.x = 5 - Angle::turns(tick.in_scene() / seconds(8)).cos() * 5;
+    }
+}
+
+fn harbour(scene: &mut Scene) {
+    scene.on_enter(dock);
+    scene.rules((sail, physics3d::step));
+}
+
+#[test]
+fn the_ball_stays_on_the_ferry() -> Result {
+    let mut game = Game::new("Harbour").component::<Ferry>().scene(harbour).test()?;
+    game.step_for(seconds(8))?;
+    let ferry = game.single::<With<Ferry>>()?;
+    let ball = game.single::<(With<Body3d>, Without<Ferry>)>()?;
+    let along = game.get::<Transform3d>(ball)?.position.x - game.get::<Transform3d>(ferry)?.position.x;
+    assert!((along - 1).abs() < 0.1, "it is still a metre from the middle, not {along:?}");
+    Ok(())
+}
+```
+
+A rule that steers a ball reads how fast it goes over its floor as `ball.velocity() - ball.floor_velocity()`. The second
+is zero on a floor that stands still and in the air.
+
+A character moved by `move_shape` has no friction and slides on nothing. Its own rule reads the layer it stands on.
+[How it rides a deck](levels3d.md#move-a-character) is in that rule too.
 
 ## An upright body for a character
 
@@ -404,8 +497,8 @@ What differs in 3D:
   in it: they begin and end like any other, with `contact.sensor` true and no impulse. Give a doorway that never
   moves `Body3d::fixed()`. A sensor does not report the level.
 - **The level** is every solid piece of it: terrain, solid models, boxes and the scene's ground, which is solid once
-  it is on a layer, as in `Ground::flat().on(GROUND)`. All of it has a friction of 0.6 and no bounce. A body can
-  roll over the seams of a terrain or a row of boxes without tripping on them.
+  it is on a layer, as in `Ground::flat().on(GROUND)`. The layer says how slippery and how bouncy a piece
+  [is](#ice-rubber-and-a-moving-deck). A body can roll over the seams of a terrain or a row of boxes without tripping on them.
 
 ```rust
 use thrum::prelude::*;

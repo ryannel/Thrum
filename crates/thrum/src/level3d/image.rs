@@ -5,8 +5,8 @@ use thrum_core::profile::{StateDecodeError, StateReader};
 use thrum_land::Map;
 
 use super::{
-    BOX, Floor, Held, MADE_TERRAIN, MODEL, Piece, Recipe, SOIL_TERRAIN, Soil, SoilAsset, Solid,
-    TERRAIN, Terrain, WATER, Water,
+    BOX, FEEL, Feel, Floor, Held, MADE_TERRAIN, MODEL, Piece, Recipe, SOIL_TERRAIN, Soil,
+    SoilAsset, Solid, TERRAIN, Terrain, WATER, Water,
 };
 use crate::{
     Data, LevelPiece, Num,
@@ -21,8 +21,7 @@ impl Recipe {
         self.next.write(writer);
         (self.pieces.len() as u64).write(writer);
         for piece in &self.pieces {
-            piece.id.write(writer);
-            piece.solid.write(writer);
+            piece.write(writer);
             if let Solid::Terrain(terrain, _) = &piece.solid {
                 terrain.cell().write(writer);
                 (terrain.size().0 as u64).write(writer);
@@ -54,8 +53,17 @@ impl Recipe {
                 return Err(StateDecodeError::Invalid);
             }
             last = id.0;
-            let solid = Solid::read(&mut input)?;
-            pieces.push(Piece { id, solid });
+            let mut kind = value(&mut input)?;
+            let mut feel = Feel::default();
+            if kind == FEEL {
+                feel = value(&mut input)?;
+                if feel.is_plain() || feel.fault().is_some() {
+                    return Err(StateDecodeError::Invalid);
+                }
+                kind = value(&mut input)?;
+            }
+            let solid = Solid::read(kind, &mut input)?;
+            pieces.push(Piece { id, solid, feel });
         }
         let held = count::<(crate::Mark, crate::Vec3)>(&mut input, limit)?;
         let mut marks = Vec::with_capacity(held);
@@ -81,9 +89,9 @@ impl Recipe {
 }
 
 impl Solid {
-    fn read(input: &mut DataReader<'_, '_>) -> Result<Self, StateDecodeError> {
-        Ok(match value::<u8>(input)? {
-            kind @ (TERRAIN | MADE_TERRAIN | SOIL_TERRAIN) => {
+    fn read(kind: u8, input: &mut DataReader<'_, '_>) -> Result<Self, StateDecodeError> {
+        Ok(match kind {
+            TERRAIN | MADE_TERRAIN | SOIL_TERRAIN => {
                 let id: u128 = value(input)?;
                 let material = if kind == MADE_TERRAIN {
                     value(input)?
@@ -143,7 +151,9 @@ fn read_soils(input: &mut DataReader<'_, '_>) -> Result<Vec<Soil>, StateDecodeEr
         let made_of: SoilAsset = value(input)?;
         let covers: Num = value(input)?;
         let ranges: [Option<[Num; 2]>; 4] = value(input)?;
-        let painted = match value::<Option<u128>>(input)? {
+        let map = value::<Option<u128>>(input)?;
+        let grass = value(input)?;
+        let painted = match map {
             Some(id) => {
                 let [width, height]: [u32; 2] = value(input)?;
                 let pixels = usize::try_from(u64::from(width) * u64::from(height));
@@ -157,7 +167,7 @@ fn read_soils(input: &mut DataReader<'_, '_>) -> Result<Vec<Soil>, StateDecodeEr
             }
             None => None,
         };
-        soils.push(Soil::from_parts(made_of, covers, ranges, painted));
+        soils.push(Soil::from_parts(made_of, covers, ranges, painted, grass));
     }
     Ok(soils)
 }
@@ -192,11 +202,11 @@ mod tests {
         super::{Built, Drawn},
         *,
     };
-    use crate::{Layer, Mark, Model, Transform3d, vec3};
+    use crate::{Color, Layer, Mark, Model, Transform3d, vec3};
 
     fn level() -> Recipe {
         let solid = Layer::new("solid");
-        let hill = Terrain::from_heights([[0, 1, 0], [0, 2, 1]], 4).material(crate::Color::GREEN);
+        let hill = Terrain::from_heights([[0, 1, 0], [0, 2, 1]], 4).material(Color::GREEN);
         let pieces = [
             Solid::Terrain(hill, solid),
             Solid::Model(Model::cylinder(1, 2), Transform3d::at(1, 2, 3), Some(solid)),
@@ -210,6 +220,10 @@ mod tests {
                 .map(|(id, solid)| Piece {
                     id: LevelPiece(id),
                     solid,
+                    feel: Feel {
+                        friction: Num::from(id.min(1)) / 2,
+                        bounce: Num::ZERO,
+                    },
                 })
                 .collect(),
             marks: vec![(Mark::new("start"), vec3(4, 0, 1))],
@@ -283,6 +297,7 @@ mod tests {
                 pieces: vec![Piece {
                     id: LevelPiece(1),
                     solid: Solid::Water(Water::river([(Num::ZERO, Num::ZERO), (far, far)])),
+                    feel: Feel::default(),
                 }],
                 marks: Vec::new(),
             };
@@ -309,12 +324,19 @@ mod tests {
         let hill = Terrain::from_heights([[0, 0, 3], [0, 0, 3], [0, 0, 3]], 2)
             .material(SoilAsset::GRASS)
             .steep(SoilAsset::ROCK)
-            .soil(Soil::new(SoilAsset::MUD).painted(map).repeats(4));
+            .soil(Soil::new(SoilAsset::MUD).painted(map).repeats(4))
+            .soil(
+                Soil::new(SoilAsset::GRASS)
+                    .above(9, 12)
+                    .grass(0.9)
+                    .flowers(Color::WHITE, 6),
+            );
         let mut level = Recipe {
             next: 1,
             pieces: vec![Piece {
                 id: LevelPiece(1),
                 solid: Solid::Terrain(hill, Layer::new("rock")),
+                feel: Feel::default(),
             }],
             marks: Vec::new(),
         };

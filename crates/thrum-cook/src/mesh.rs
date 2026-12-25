@@ -31,13 +31,13 @@ const OVERDRAW_THRESHOLD: f32 = 1.05;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
-struct Vertex {
-    position: [f32; 3],
-    normal: [f32; 3],
+pub(crate) struct Vertex {
+    pub(crate) position: [f32; 3],
+    pub(crate) normal: [f32; 3],
     /// The first set, for the textures a caller names.
     uv: [f32; 2],
     /// The set the primitive's own material asks for.
-    material_uv: [f32; 2],
+    pub(crate) material_uv: [f32; 2],
 }
 
 /// One triangle primitive as the file has it, with every attribute the cook needs.
@@ -110,24 +110,36 @@ impl Part {
 }
 
 /// One triangle primitive in the scene's frame, and the table index of the material it wears.
-struct Primitive {
-    vertices: Vec<Vertex>,
-    indices: Vec<u32>,
-    material: u32,
+pub(crate) struct Primitive {
+    pub(crate) vertices: Vec<Vertex>,
+    pub(crate) indices: Vec<u32>,
+    pub(crate) material: u32,
+    /// The node that draws it.
+    pub(crate) node: usize,
+    /// Whether the file has its normals, which are worked out from the triangles otherwise.
+    pub(crate) own_normals: bool,
+}
+
+/// Every triangle primitive of the default scene, as the model stands at rest.
+pub(crate) fn primitives(
+    document: &gltf::Gltf,
+    buffers: &[gltf::buffer::Data],
+    model: &Model,
+) -> Result<Vec<Primitive>, CookError> {
+    let scene = document
+        .default_scene()
+        .or_else(|| document.scenes().next());
+    let mut primitives = Vec::new();
+    for node in scene.iter().flat_map(gltf::Scene::nodes) {
+        gather(document, &node, IDENTITY, buffers, model, &mut primitives)?;
+    }
+    Ok(primitives)
 }
 
 /// Cook a glTF or GLB file into a meshlet mesh container.
 pub(crate) fn cook(path: &Path, model: &Model) -> Result<Vec<u8>, CookError> {
     let (document, buffers) = open(path)?;
-    let scene = document
-        .default_scene()
-        .or_else(|| document.scenes().next());
-    let mut primitives = Vec::new();
-    if let Some(scene) = scene {
-        for node in scene.nodes() {
-            gather(&document, &node, IDENTITY, &buffers, model, &mut primitives)?;
-        }
-    }
+    let primitives = primitives(&document, &buffers, model)?;
     if primitives.is_empty() {
         return Err(CookError::Source(format!(
             "{}: no triangle primitives",
@@ -146,15 +158,7 @@ pub(crate) struct Measure {
 
 pub(crate) fn measure(path: &Path, model: &Model) -> Result<Measure, CookError> {
     let (document, buffers) = open(path)?;
-    let mut primitives = Vec::new();
-    for node in document
-        .default_scene()
-        .or_else(|| document.scenes().next())
-        .iter()
-        .flat_map(gltf::Scene::nodes)
-    {
-        gather(&document, &node, IDENTITY, &buffers, model, &mut primitives)?;
-    }
+    let primitives = primitives(&document, &buffers, model)?;
     let corners = primitives.iter().flat_map(|part| {
         part.indices
             .iter()
@@ -171,7 +175,12 @@ pub(crate) fn measure(path: &Path, model: &Model) -> Result<Measure, CookError> 
                          it, or take it out of `assets/`",
             });
         }
-        return Err(CookError::Source("no triangle primitives".into()));
+        let reason = if primitives.iter().any(|part| !part.indices.is_empty()) {
+            "a corner of it lies endlessly far away; move or delete that vertex"
+        } else {
+            "no triangle primitives"
+        };
+        return Err(CookError::Source(reason.into()));
     }
     Ok(Measure {
         low: low.to_array(),
@@ -188,7 +197,7 @@ pub(crate) fn open(path: &Path) -> Result<(gltf::Gltf, Vec<gltf::buffer::Data>),
     };
     let document = crate::document::open(path)?;
     let buffers =
-        gltf::import_buffers(&document, path.parent(), document.blob.clone()).map_err(import)?;
+        crate::document::buffers(&document, document.blob.clone(), path).map_err(import)?;
     Ok((document, buffers))
 }
 
@@ -197,8 +206,14 @@ pub(crate) fn inspect(
     path: &Path,
 ) -> Result<crate::inspect::MeshInspection, crate::inspect::InspectError> {
     use crate::inspect::{
-        Bounds3, InspectError, MaterialSummary, MeshInspection, MissingInput, check_relative_input,
+        Bounds3, InspectError, MaterialSummary, MeshInspection, MissingInput, from_the_top,
+        game_assets, shared_folder,
     };
+
+    let path: &Path = &from_the_top(path).map_err(|source| InspectError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
 
     let document = crate::document::open(path).map_err(|error| InspectError::InvalidSource {
         path: path.to_path_buf(),
@@ -206,12 +221,15 @@ pub(crate) fn inspect(
     })?;
 
     let base_dir = path.parent().unwrap_or_else(|| Path::new(""));
+    // One that lies outside the source tree is there, and is told when the model is read.
+    let is_missing =
+        |uri: &str| crate::material::beside(base_dir, uri).is_some_and(|file| !file.is_file());
     let mut missing = Vec::new();
 
     for buffer in document.buffers() {
         if let gltf::buffer::Source::Uri(uri) = buffer.source()
             && !uri.starts_with("data:")
-            && !check_relative_input(base_dir, uri)
+            && is_missing(uri)
         {
             let entry = MissingInput {
                 kind: "buffer".into(),
@@ -226,7 +244,7 @@ pub(crate) fn inspect(
     for image in document.images() {
         if let gltf::image::Source::Uri { uri, .. } = image.source()
             && !uri.starts_with("data:")
-            && !check_relative_input(base_dir, uri)
+            && is_missing(uri)
         {
             let entry = MissingInput {
                 kind: "texture".into(),
@@ -246,7 +264,7 @@ pub(crate) fn inspect(
     }
 
     let buffers =
-        gltf::import_buffers(&document, path.parent(), document.blob.clone()).map_err(|error| {
+        crate::document::buffers(&document, document.blob.clone(), path).map_err(|error| {
             InspectError::InvalidSource {
                 path: path.to_path_buf(),
                 reason: error.to_string(),
@@ -257,33 +275,24 @@ pub(crate) fn inspect(
         path: path.to_path_buf(),
         reason,
     };
-    let bytes = std::fs::read(path).map_err(|error| invalid(error.to_string()))?;
-    let model =
-        Model::read(Path::new(""), path, &bytes).map_err(|error| invalid(error.to_string()))?;
+    let bytes = crate::fs::read(path).map_err(|error| invalid(error.to_string()))?;
+    // A game reads what lies in its `assets`. Outside one, whatever the model names is read.
+    let game = game_assets(path);
+    let within = game.unwrap_or(Path::new(""));
+    let model = Model::read(within, path.strip_prefix(within).unwrap_or(path), &bytes)
+        .map_err(|error| invalid(error.to_string()))?;
+    let root = game.map_or_else(|| shared_folder(path, &model.files()), Path::to_owned);
 
     let scene = document
         .default_scene()
         .or_else(|| document.scenes().next());
-    let mut primitives = Vec::new();
     let mut node_count = 0usize;
     let mut mesh_count = 0usize;
-    if let Some(scene) = scene {
-        for node in scene.nodes() {
-            count_nodes(&node, &mut node_count, &mut mesh_count);
-            gather(
-                &document,
-                &node,
-                IDENTITY,
-                &buffers,
-                &model,
-                &mut primitives,
-            )
-            .map_err(|error| InspectError::InvalidSource {
-                path: path.to_path_buf(),
-                reason: error.to_string(),
-            })?;
-        }
+    for node in scene.iter().flat_map(gltf::Scene::nodes) {
+        count_nodes(&node, &mut node_count, &mut mesh_count);
     }
+    let primitives =
+        primitives(&document, &buffers, &model).map_err(|error| invalid(error.to_string()))?;
 
     if primitives.is_empty() {
         return Err(InspectError::InvalidSource {
@@ -356,6 +365,7 @@ pub(crate) fn inspect(
         material_count: materials.len(),
         materials,
         notes: model.notes,
+        model: crate::appraise(&root, path).map_err(|error| invalid(error.to_string()))?,
     })
 }
 
@@ -464,6 +474,8 @@ fn gather(
                 vertices,
                 indices,
                 material: part.material,
+                node: node.index(),
+                own_normals: primitive.get(&gltf::Semantic::Normals).is_some(),
             });
         }
     }

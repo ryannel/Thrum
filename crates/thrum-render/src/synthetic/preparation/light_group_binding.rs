@@ -54,7 +54,7 @@ fn layout_and_shaders_match_table() {
         sun_path_field sun_path_columns sun_path_sampler sun_path_mapping wetness_field
         scene_structure ambient_frame ambient_history soft_frame soft_values soft_samples
         lamp_maps lamp_map_distances lamp_map_sampler bounce_history bounce_frame
-        probe_config probe_states probe_irradiance_atlas probe_distance_atlas probe_sampler
+        probe_volume probe_atlas probe_sampler
         reflection_frame reflection_image reflection_exposure";
     let (layout, mapped) = super::light_layout_entries(
         super::LightFeatures {
@@ -398,7 +398,7 @@ fn a_lake_under_clouds_leaves_a_page_room_for_its_ground_and_plants() {
             soft_sun: false,
             lamp_shadows: Some(LampShadowMethod::Drawn),
             bounce: Some(false),
-            probes: false,
+            probes: true,
             reflections: true,
         };
         let laid = super::fit_lights(limits, true, true, &mut features).expect("a page");
@@ -406,7 +406,12 @@ fn a_lake_under_clouds_leaves_a_page_room_for_its_ground_and_plants() {
     };
     for sun_path in [false, true] {
         let ((weather, light, cut), whole) = laid(&page, sun_path);
-        assert!(whole && weather.cloud.ground(), "nothing gives way");
+        assert!(
+            whole,
+            "the page keeps its reflections and its bounced light"
+        );
+        // Weather near the ground is one record too many beside a lake, so there only the clouds shade it.
+        assert_eq!(weather.cloud.ground(), !sun_path);
         for (lights, camera) in [(light.as_slice(), &view), (&light[..cut], &mirror)] {
             let groups = [camera.as_slice(), lights, plant.as_slice()];
             let counts = StageBindings::count(groups, Stages::FRAGMENT);

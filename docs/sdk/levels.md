@@ -310,6 +310,9 @@ fn open_gate(mut level: LevelMut2d<'_>, mut gate: ResMut<'_, Gate>) {
 }
 ```
 
+Rigid bodies slide and bounce on a piece as its layer says: `WALLS.friction(0.02)` is ice and `WALLS.bounce(0.8)` rubber,
+here and in a tileset's `solid` ([the rules](bodies.md#ice-rubber-and-a-moving-deck)).
+
 `add_rect` and `add_segment` give a `LevelPiece`, and `remove` takes it away once. `add_tiles(map, origin)`
 places another map beside the first, and `clear` empties the level. A scene holds 256 pieces unless
 `scene.level_shapes` sets another limit.

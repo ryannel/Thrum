@@ -1,6 +1,6 @@
-//! The three places' lamps, read through the test screen with no window.
+//! The four places' lamps and the door, read through the test screen with no window.
 
-use lamplight::rules::{Flame, Room, Street, Worn, Yard};
+use lamplight::rules::{Door, Doorway, Flame, Room, Street, Worn, Yard};
 use thrum::prelude::*;
 
 const TICK: f64 = 1.0 / 60.0;
@@ -49,5 +49,25 @@ fn the_fire_wavers_and_the_yard_holds_no_lamp() -> Result {
     let mut yard = lamplight::game().test_in(Yard::default())?;
     step(&mut yard)?;
     assert_eq!(yard.screen().lights3d(), []);
+    Ok(())
+}
+
+#[test]
+fn the_door_swings_shut_and_out_into_the_day_again() -> Result {
+    let mut game = lamplight::game().test_in(Doorway::default())?;
+    let door = game.single::<With<Door>>()?;
+    let open = game.get::<Transform3d>(door)?;
+    game.step()?;
+    assert_eq!(game.get::<Transform3d>(door)?, open, "it stands open first");
+    game.step_for(seconds(5))?;
+    let shut = game.get::<Transform3d>(door)?;
+    assert_eq!(shut.position.z, num(-3.6), "it lies against the wall");
+    assert!(
+        open.position.z < shut.position.z - num(0.5),
+        "it opens outwards"
+    );
+    game.step_for(seconds(5))?;
+    assert_eq!(game.get::<Transform3d>(door)?, open);
+    assert_eq!(game.screen().lights3d(), []);
     Ok(())
 }

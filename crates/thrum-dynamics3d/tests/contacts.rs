@@ -227,6 +227,7 @@ fn sphere_drop_bounce_heights() {
         friction: n(0.5),
         restitution: N::ZERO,
         piece_ids: None,
+        materials: None,
     };
 
     // e = 0: settles within 0.02 m with no rebound above 0.02 m.
@@ -468,6 +469,7 @@ fn awake_rest_for_600_ticks_on_box_mesh_and_heightfield() {
             friction: n(0.6),
             restitution: N::ZERO,
             piece_ids: None,
+            materials: None,
         };
 
         let mut pos_at_300 = [Vector3::ZERO; 4];
@@ -556,6 +558,7 @@ fn slope_345_hold_and_slide_across_box_and_mesh_seam() {
                 friction: n(0.9),
                 restitution: N::ZERO,
                 piece_ids: None,
+                materials: None,
             };
             for tick in 0..300 {
                 step.step_with_level(
@@ -599,6 +602,7 @@ fn slope_345_hold_and_slide_across_box_and_mesh_seam() {
                 friction: n(0.25),
                 restitution: N::ZERO,
                 piece_ids: None,
+                materials: None,
             };
             let mut max_hop = N::ZERO;
             let mut max_lat = N::ZERO;
@@ -660,6 +664,7 @@ fn rolling_sphere_and_capsule_on_flat_floor() {
         friction: n(0.5),
         restitution: N::ZERO,
         piece_ids: None,
+        materials: None,
     };
 
     // Solid sphere (R = 0.5 m) at 3.5 m/s, zero spin, mu = 0.5 -> transitions to rolling at 2.5 m/s.
@@ -759,6 +764,7 @@ fn bowled_heightfield_roll_and_slide_to_basin() {
         friction: n(0.15),
         restitution: N::ZERO,
         piece_ids: None,
+        materials: None,
     };
     let rim_h = n(0.08) * n(2.8) * n(2.8);
     let specs = [
@@ -868,6 +874,7 @@ fn kinematic_cuboid_pushes_dynamic_cuboid_sphere_and_capsule() {
         friction: n(0.2),
         restitution: N::ZERO,
         piece_ids: None,
+        materials: None,
     };
 
     let shapes = [
@@ -975,6 +982,7 @@ fn a_step_says_where_things_press_and_how_hard() {
         friction: n(0.6),
         restitution: N::ZERO,
         piece_ids: None,
+        materials: None,
     };
     for tick in 0..30 {
         let events = &mut Vec::new();

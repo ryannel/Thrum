@@ -87,7 +87,8 @@ fn open(game: Game, device: &OpenedDevice) -> Outcome<Host> {
                 .test()?,
             Assets::default(),
             None,
-        )?,
+        )?
+        .offscreen(),
         &device.device,
         &device.capabilities,
         &device.queue,
@@ -247,9 +248,34 @@ fn check_carried(device: &OpenedDevice, output: &Path) -> Outcome {
     Ok(())
 }
 
+/// What follows a cut is the same whatever was drawn before it, so that a shot does not show how
+/// long its scene took to load.
+fn check_cut(device: &OpenedDevice, output: &Path) -> Outcome {
+    let shot = |before: u32| -> Outcome<Vec<u8>> {
+        let game = Game::new("Cut").scene(|scene: &mut Scene| {
+            scene.camera(Camera3d::looking_at([4.0, 5.0, 7.0], [0.0, 1.0, 0.0]).fov(40.0));
+            scene.on_enter(rules::hang);
+        });
+        let mut host = open(game, device)?;
+        for _ in 0..before {
+            picture(&mut host, 0, output, "before_a_cut")?;
+        }
+        host.host().world().snap_camera();
+        for millis in [0, 20, 40, 60, 80] {
+            picture(&mut host, millis, output, "after_a_cut")?;
+        }
+        Ok(picture(&mut host, 100, output, &format!("cut_after_{before}"))?.rgba)
+    };
+    let (soon, late) = (shot(1)?, shot(4)?);
+    let apart = soon.iter().zip(&late).filter(|(a, b)| a != b).count();
+    assert_eq!(apart, 0, "a slower start changes the picture");
+    Ok(())
+}
+
 pub(super) fn check(device: &OpenedDevice, output: &Path, log: &mut String) -> Outcome {
     check_followed(device, output)?;
     check_carried(device, output)?;
+    check_cut(device, output)?;
     writeln!(
         log,
         "Moving things: a followed model stays put at any picture rate, and a part goes with its parent in 2D and 3D OK"
