@@ -7,6 +7,11 @@ const MAX_FOOTPRINT_TAPS: usize = 64;
 const MAX_BED_TAPS: usize = 1024;
 const MAX_RETAINED_TAPS: usize = 128;
 const MAX_CYCLE: usize = 8192;
+/// Standard deviations of its height that no crest of a band passes. A band is hundreds of waves of
+/// random phase: a given place passes this about once in 10^14 looks, while the sum of the
+/// amplitudes is some forty deviations high and would call a lens a metre above a lake wet. A band
+/// of up to 32 waves keeps its sum, which is then the lower of the two.
+const HIGHEST_CREST: f64 = 8.0;
 const _: () = assert!(GRID_SIZE == 256);
 
 #[derive(Clone, Copy)]
@@ -216,6 +221,8 @@ fn rounded(value: f64) -> f64 {
 pub(super) struct ShortBand {
     length: f64,
     pub(super) amplitude: f64,
+    /// The highest crest to allow for at any place and time: no more than `amplitude`.
+    pub(super) crest: f64,
     modes: Vec<Mode>,
     phases: Vec<[f64; 2]>,
     taps: HashMap<[usize; 2], Box<[[f64; 2]]>>,
@@ -280,7 +287,12 @@ impl ShortBand {
     }
 
     pub(super) fn new(cascade: &Cascade) -> Self {
-        let amplitude = cascade.components().iter().map(|mode| mode.amplitude).sum();
+        let amplitude: f64 = cascade.components().iter().map(|mode| mode.amplitude).sum();
+        let variance: f64 = cascade
+            .components()
+            .iter()
+            .map(|mode| 0.5 * mode.amplitude * mode.amplitude)
+            .sum();
         let modes = if amplitude > 0.0 {
             Self::pack_modes(cascade).unwrap_or_default()
         } else {
@@ -297,6 +309,7 @@ impl ShortBand {
         Self {
             length: cascade.length(),
             amplitude,
+            crest: amplitude.min(HIGHEST_CREST * variance.sqrt()),
             modes,
             phases,
             taps: HashMap::new(),
@@ -305,8 +318,8 @@ impl ShortBand {
     }
 
     pub(super) fn horizontal_bound(&self, seconds: f64) -> f64 {
-        self.initial.as_ref().map_or(self.amplitude, |field| {
-            self.amplitude
+        self.initial.as_ref().map_or(self.crest, |field| {
+            self.crest
                 .min(field.horizontal + field.margin(seconds, 0, self.amplitude))
         })
     }
@@ -356,23 +369,23 @@ impl ShortBand {
 
     pub(super) fn height_bound(&mut self, centre: [f64; 2], radius: [f64; 2], seconds: f64) -> f64 {
         if self.modes.is_empty() {
-            return self.amplitude;
+            return self.crest;
         }
         let fallback = if let Some(field) = &self.initial {
             let margin = field.margin(seconds, 1, self.amplitude);
             if margin >= 2.0 * self.amplitude {
-                self.amplitude
+                self.crest
             } else if let Some(keys) = self.footprint(centre, radius, 4096) {
                 let peak = keys
                     .into_iter()
                     .map(|[x, z]| field.heights[z * GRID_SIZE + x])
                     .fold(f64::NEG_INFINITY, f64::max);
-                self.amplitude.min(peak + margin)
+                self.crest.min(peak + margin)
             } else {
-                self.amplitude
+                self.crest
             }
         } else {
-            self.amplitude
+            self.crest
         };
         let Some(keys) = self.footprint(centre, radius, MAX_FOOTPRINT_TAPS) else {
             return fallback;
