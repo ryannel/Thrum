@@ -4,7 +4,7 @@
 //! description, and the interface adapter turns the resolved look into marks and plates. What a style
 //! does not say, the game's theme and the text's place do.
 
-use crate::Color;
+use crate::{Color, SpriteAsset};
 
 use super::{
     Rank,
@@ -163,6 +163,74 @@ pub enum Panel {
         /// ```
         Color,
     ),
+    /// The theme's own panel, for a box or a label that would stand on the scene.
+    ///
+    /// ```
+    /// let _ = thrum::Panel::Theme;
+    /// ```
+    Theme,
+    /// A picture stretched round it, whose edges keep their width.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const PAPER: Skin = Skin::new(SpriteAsset::new("frames/paper"), 12.0);
+    /// fn note(mut ui: Ui) { ui.at([0.5, 0.4], |ui| ui.text("Meet me at dusk")).panel(Panel::Skin(PAPER)); }
+    /// ```
+    Skin(
+        /// The picture and its edges.
+        ///
+        /// ```
+        /// let thrum::Panel::Skin(_) = thrum::Panel::Theme else { return };
+        /// ```
+        Skin,
+    ),
+}
+
+/// A picture drawn as a frame: whatever it goes round, its outer edges keep their width and only
+/// what is between them stretches.
+///
+/// ```
+/// use thrum::prelude::*;
+/// const WOOD: Skin = Skin::new(SpriteAsset::new("frames/wood"), 12.0);
+/// const PLANK: Skin = Skin::new(SpriteAsset::new("frames/plank"), 8.0);
+/// let game = Game::new("Rollaway")
+///     .theme(Theme::new().panel_skin(WOOD).button_skin(PLANK))
+///     .scene(|_: &mut Scene| {});
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[must_use]
+pub struct Skin {
+    pub(crate) picture: SpriteAsset,
+    /// How many texels from each side belong to the edge.
+    pub(crate) edge: f32,
+    /// How wide the edge is drawn, in points.
+    pub(crate) wide: f32,
+}
+
+impl Skin {
+    /// A frame of this picture, so many of whose texels from each side are its edge. The edge is
+    /// drawn as many points wide.
+    ///
+    /// ```
+    /// const PAPER: thrum::Skin = thrum::Skin::new(thrum::SpriteAsset::new("frames/paper"), 12.0);
+    /// ```
+    pub const fn new(picture: SpriteAsset, edge: f32) -> Self {
+        Self {
+            picture,
+            edge,
+            wide: edge,
+        }
+    }
+
+    /// Draw the edge this many points wide, for a picture finer or coarser than a texel a point.
+    ///
+    /// ```
+    /// const PIXELS: thrum::Skin = thrum::Skin::new(thrum::SpriteAsset::new("frames/pixel"), 4.0).wide(12.0);
+    /// ```
+    pub const fn wide(mut self, points: f32) -> Self {
+        self.wide = points;
+        self
+    }
 }
 
 impl Style {
@@ -269,6 +337,8 @@ impl Style {
 pub(crate) struct Look {
     /// The text's colour before its opacity.
     pub(crate) color: [f32; 4],
+    /// Whether that is the theme's ink, because the style names no colour.
+    pub(crate) plain: bool,
     /// The style's opacity.
     pub(crate) alpha: f32,
     pub(crate) align: Align,
@@ -276,14 +346,16 @@ pub(crate) struct Look {
     pub(crate) tabular: bool,
     /// The panel's colour before the style's opacity, or none.
     pub(crate) panel: Option<[f32; 4]>,
+    /// The picture the panel is drawn as, in that colour.
+    pub(crate) skin: Option<Skin>,
 }
 
 /// What a text's place and its game say about it, under any style of its own.
 #[derive(Clone, Copy)]
 pub(crate) struct Setting<'a> {
     pub(crate) theme: &'a Theme,
-    /// Whether text sits in the centre here unless it says otherwise.
-    pub(crate) centred: bool,
+    /// Where text sits here unless it says otherwise.
+    pub(crate) align: Align,
     /// Whether text stands on the scene here, with no panel unless it asks for one.
     pub(crate) bare: bool,
 }
@@ -292,29 +364,32 @@ impl Look {
     /// The look of a text of this rank with this style, or with none.
     pub(crate) fn of(style: Option<&Style>, rank: Rank, setting: Setting<'_>) -> Self {
         let style = style.copied();
+        let panel = style.and_then(|style| style.panel);
+        let (panel, skin) = match panel {
+            None if setting.bare => (None, None),
+            None | Some(Panel::Theme) => {
+                let (tint, skin) = setting.theme.ground();
+                (Some(tint), skin)
+            }
+            Some(Panel::None) => (None, None),
+            Some(Panel::Color(color)) => (Some(linear(color)), None),
+            Some(Panel::Skin(skin)) => (Some([1.0; 4]), Some(skin)),
+        };
         Self {
             color: linear(
                 style
                     .and_then(|style| style.color)
                     .unwrap_or(setting.theme.ink),
             ),
+            plain: style.is_none_or(|style| style.color.is_none()),
             alpha: style.and_then(|style| style.alpha).unwrap_or(1.0),
-            align: style
-                .and_then(|style| style.align)
-                .unwrap_or(if setting.centred {
-                    Align::Center
-                } else {
-                    Align::Left
-                }),
+            align: style.and_then(|style| style.align).unwrap_or(setting.align),
             size: style
                 .and_then(|style| style.size)
                 .unwrap_or_else(|| rank.size()),
             tabular: style.is_none_or(|style| style.tabular == Some(true)),
-            panel: match style.and_then(|style| style.panel) {
-                None => (!setting.bare).then(|| linear(setting.theme.panel)),
-                Some(Panel::None) => None,
-                Some(Panel::Color(color)) => Some(linear(color)),
-            },
+            panel,
+            skin,
         }
     }
 
@@ -325,7 +400,7 @@ impl Look {
             Rank::Text,
             Setting {
                 theme,
-                centred: false,
+                align: Align::Left,
                 bare: false,
             },
         )

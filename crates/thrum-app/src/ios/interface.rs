@@ -2,15 +2,27 @@
 
 use std::ffi::c_void;
 
-use thrum_ui::{Contact, Event, Routed};
+use thrum_ui::{Ask, Contact, Event, Routed, TextSource};
 use winit::{
+    event::{ElementState, KeyEvent},
     raw_window_handle::{HasWindowHandle, RawWindowHandle},
     window::Window,
 };
 
 use super::{MobileGame, Shell};
 use crate::ios_gesture::Phase;
-use crate::{KeyCode, OutputMetrics};
+use crate::{
+    KeyCode, OutputMetrics,
+    reader::{Reader, letters},
+};
+
+/// What the system hears of the screen, and what of its own keyboard is up.
+#[derive(Default)]
+pub(super) struct Voice {
+    reader: Option<Reader>,
+    /// The field that the system's keyboard writes in.
+    writing: Option<u64>,
+}
 
 #[expect(
     unsafe_code,
@@ -34,6 +46,65 @@ pub(super) fn output(window: &Window, extent: [u32; 2]) -> Option<OutputMetrics>
 }
 
 impl<G: MobileGame> Shell<G> {
+    /// Let the system's reader find the game in this window, which is not shown yet.
+    #[expect(unsafe_code, reason = "the reader asks the window's own view")]
+    pub(super) fn listen(&mut self, window: &Window) {
+        // A scene that comes back has a new view, and the reader begins again.
+        self.voice = Voice::default();
+        let handle = window.window_handle().map(|handle| handle.as_raw());
+        if let Ok(RawWindowHandle::UiKit(handle)) = handle {
+            // SAFETY: The view is the new window's, which the reader keeps.
+            let reader = unsafe { Reader::new(handle.ui_view.as_ptr(), self.options.title) };
+            self.voice.reader = Some(reader);
+        }
+    }
+
+    /// Letters from the system's keyboard, whose return key is a field's end.
+    pub(super) fn keyboard(&mut self, event: &KeyEvent) -> Result<(), String> {
+        if event.state != ElementState::Pressed {
+            return Ok(());
+        }
+        if event
+            .text
+            .as_deref()
+            .is_some_and(|text| text == "\n" || text == "\r")
+            && let Some(id) = self.voice.writing
+        {
+            return self.interface_event(Event::Ask(Ask::Enter(id)));
+        }
+        match letters(event) {
+            Some(text) => self.interface_event(Event::Text(text, TextSource::Typed)),
+            None => Ok(()),
+        }
+    }
+
+    /// Tell the system's reader what the screen says now, bring its keyboard up for a field and take
+    /// it away after, and take what the reader asks.
+    pub(super) fn speak(&mut self) -> Result<(), String> {
+        let (Some(input), Some(window)) = (&mut self.input, &self.window) else {
+            return Ok(());
+        };
+        let voice = &mut self.voice;
+        if let Some(listens) = voice.reader.as_ref().and_then(Reader::listens) {
+            G::reader_listens(input, listens);
+        }
+        if let Some(spoken) = G::spoken(input) {
+            let writing = spoken.writing.map(|(id, _)| id);
+            if writing.is_some() != voice.writing.is_some() {
+                window.set_ime_allowed(writing.is_some());
+            }
+            voice.writing = writing;
+            if let Some(reader) = &mut voice.reader {
+                reader.hear(&spoken, [1.0; 2]);
+            }
+        }
+        let asks = voice.reader.as_ref().map_or_default(Reader::asks);
+        for ask in asks {
+            self.interface_event(Event::Ask(ask))?;
+        }
+        Ok(())
+    }
+
     pub(super) fn interface_touch(
         &mut self,
         id: u64,

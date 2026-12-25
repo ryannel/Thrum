@@ -2788,9 +2788,10 @@ impl SceneContribution for CookedAssets {
             stats
                 .sun_caster_draws
                 .clone_from(live.sun_caster_draws.get_mut());
+            // A 2D scene draws no mesh, so it has no pipelines and no clock.
             #[cfg(feature = "draw-probe")]
-            {
-                stats.submitted_clock_bits = live.draw_pipelines().clock_bits();
+            if let Some(pipelines) = &live.pipelines {
+                stats.submitted_clock_bits = pipelines.clock_bits();
             }
             stats.secondary_draw_paths.clear();
             if let Some(path) = view_path {

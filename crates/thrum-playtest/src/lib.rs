@@ -5,7 +5,10 @@
 //! including a play that panicked, hung or took its program down. [`Report`] turns those plays into
 //! spreads, comparisons and the seeds worth watching. The crate holds no game types: the SDK
 //! implements the worker, and `thrum playtest` drives the rest.
+//!
+//! [`explore`] is for a player that nobody wrote: it searches the game by itself.
 
+pub mod explore;
 pub mod protocol;
 mod report;
 mod runner;

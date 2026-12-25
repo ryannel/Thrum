@@ -203,7 +203,7 @@ fn beside() -> Value {
         &json!({
             "set": {"type": "object", "additionalProperties": true, "description": "Other settings, by key."},
             "source": text("The game at a commit, such as HEAD."),
-            "take": text("A take's ID or label, played by its own rules with its start and inputs."),
+            "take": text("A take's ID or label, with its own rules, start and inputs."),
         }),
         &[],
     )
@@ -560,12 +560,14 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
             "screen",
-            "Play as a player does: click, press or steer, through the game's own menus, bindings and pauses. Gives the screen's texts and controls. With no arguments, only reads.",
+            "Play as a player does, through the game's own menus, bindings and pauses. Gives the screen's texts and controls. Without arguments it only reads.",
             vec![
                 ("click", text("A button's label."), false),
                 (
                     "choose",
-                    text("A control's `key`, as the screen lists it."),
+                    text(
+                        "A control's `key`, or its label and a value: Music volume=40%, Your name=Ada.",
+                    ),
                     false,
                 ),
                 (
@@ -783,6 +785,16 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
             &[],
         ),
         tool(
+            "listen",
+            "What a player hears, in words, a picture and a WAV file: what clips, what hid what and what was not heard.",
+            vec![
+                ("ticks", whole("First step a paused solo game this many.", 0, Some(7200)), false),
+                ("seconds", json!({"type": "number", "description": "Tell of the last ones."}), false),
+                ("all", flag("Tell of every play."), false),
+            ],
+            &[],
+        ),
+        tool(
             "frame_costs",
             "What one pictured frame cost: the times of rules, host and GPU passes, what was drawn or culled, what the renderer chose and why, and memory by owner.",
             vec![
@@ -840,14 +852,12 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "log",
-            "What went wrong and what the code said, since the last call. A filter searches all that is kept.",
-            vec![
-                ("rule", text("Part of a rule's name."), false),
-                ("entity", text("An entity ID."), false),
-                ("tick", whole("Which tick.", 0, None), false),
-                ("text", text("Words said."), false),
-                ("last", whole("Rows of each line of source. Default 5.", 1, None), false),
-            ],
+            "What went wrong, and what the code said since the last call.",
+            vec![(
+                "about",
+                text("Search all that was said: a rule, an entity's ID or words."),
+                false,
+            )],
             &[],
         ),
     ]

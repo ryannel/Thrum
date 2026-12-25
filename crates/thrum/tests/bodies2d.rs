@@ -107,7 +107,7 @@ fn near(a: Num, b: Num, within: f32) -> bool {
 
 /// The velocity and place the fixture printed after a second of a ball prefab's fall.
 fn fallen(case: &str) -> [f32; 4] {
-    let output = crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-body-prefabs"), &[case]);
+    let output = crate::fixture("body_prefabs", &[case]);
     let text = String::from_utf8_lossy(&output.stdout);
     let words: Vec<f32> = text
         .split_whitespace()
@@ -866,8 +866,8 @@ fn spawn_loose(mut entities: Entities<'_>) {
 // spawn of a body with no collider refuses the tick and names the rule.
 #[test]
 fn a_body_that_cannot_be_made_is_refused_by_name() {
-    let binary = env!("CARGO_BIN_EXE_sdk-fixture-body-prefabs");
-    let sound = crate::fixture(binary, &["sound"]);
+    let fixture = "body_prefabs";
+    let sound = crate::fixture(fixture, &["sound"]);
     assert!(String::from_utf8_lossy(&sound.stdout).contains("started"));
     for (case, prefab, fault) in [
         ("no-collider", "loose", "no Collider2d"),
@@ -876,7 +876,7 @@ fn a_body_that_cannot_be_made_is_refused_by_name() {
         ("concave", "dented", "polygon"),
         ("polygon-alone", "bodiless", "no Body2d"),
     ] {
-        let output = crate::fixture(binary, &[case]);
+        let output = crate::fixture(fixture, &[case]);
         let text = String::from_utf8_lossy(&output.stdout);
         assert!(text.contains("T0251"), "{case}: {text}");
         assert!(text.contains(prefab), "{case} names its prefab: {text}");

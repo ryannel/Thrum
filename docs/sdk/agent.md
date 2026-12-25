@@ -60,6 +60,7 @@ Each tool describes its own arguments, and `docs` with `{"name":"tool:picture"}`
 | Check the source on disk | `check`, which answers with the file, the line and a fix. `cook` first brings in changed art and sound |
 | Bring a saved edit in | `reload`, or [`experiment`](compare.md#see-what-a-save-changed), which also shows what it changed |
 | See the picture | `picture`. `small` costs a quarter to read. `step` steps a paused game first, `show` draws [minds](minds.md) or [joints](joints.md#see-what-holds-what) over a 3D game, and `costs` adds [what the frame cost](why.md#read-what-a-frame-cost) |
+| Hear it | [`listen`](sound.md#listen-to-the-game): how loud, what clips, what was heard and what hid it, in words, a picture and a WAV file. `ticks` steps a paused game and tells of those |
 | Read and press what is on the screen | [`screen`](#play-as-a-player-does) |
 | Drive an action by its name, on any seat | `input` |
 | Pause, step, or go back to a marked tick | `time` |
@@ -67,6 +68,7 @@ Each tool describes its own arguments, and `docs` with `{"name":"tool:picture"}`
 | Change the running world, not the source | `edit`, `settings` |
 | Hear what went wrong, and what the rules say | [`log`](#read-what-the-game-says) |
 | Play it a thousand times | [`playtest`](testing.md#play-it-a-thousand-times) |
+| Find what nobody thought to ask about | [`playtest`](testing.md#find-out-what-nobody-asked) with `{"explore":true}` |
 | Learn why | [`trace_input`](why.md#trace-a-key-press-or-touch) for a tick, [`pixel`](why.md#ask-what-a-pixel-is) for what a place in the picture is, or what the person points at |
 
 Some answers worth knowing beforehand:
@@ -80,6 +82,10 @@ Some answers worth knowing beforehand:
 - **`time` steps 1 to 120 ticks.** In a paused solo game `mark` remembers a tick and `rewind` returns to it. An
   experiment replaces the mark, and a reload retires it.
 - **A press takes one tick.** While the game is paused, give `input` the `ticks` a hold or a steer lasts, and step them.
+- **`playtest` with `{"explore":true}`** needs no scenario and takes about a minute after an edit of a rule or a level. `findings`
+  holds what broke and where a player falls out or is shut in, each with a recording and a tick for `trace_input`. `levels`
+  holds the parts nobody got to and a map to look at, and `since` what your edit put out of reach. It does not know what
+  you meant ([what it cannot do](testing.md#what-it-cannot-do)).
 - **A setting** outside its range moves to the range's end, and the reply gives the `value` it stored.
 
 ### The tools used less often
@@ -118,8 +124,8 @@ a `dbg!`. Each line of the source has one row, however often it spoke:
  "last":[{"tick":90,"entity":"1","text":"holds 4"},{"tick":90,"entity":"c","text":"holds 7"}]}]}
 ```
 
-`rule`, `entity`, `tick` and `text` search all that is kept, and `last` says how many rows of each line you
-want. [`trace_input`](why.md#trace-a-key-press-or-touch) lists what one tick said, under `log`.
+`log` with `{"about":"c"}` searches all that is kept for what an entity said, and `log` with `{"about":"leak"}` for a
+rule or for words. [`trace_input`](why.md#trace-a-key-press-or-touch) lists what one tick said, under `log`.
 
 A rule or a frame function that fails answers the call that ran it. `fault` holds its `rule` or
 `frame_function`, its `tick`, the line `at` which it failed and the `entities` in hand. The game then waits
@@ -132,10 +138,10 @@ the file and call `reload` as always: the game goes on at the tick before
 
 ## Play as a player does
 
-`screen` with `{}` reads what the screen says. Each row is a text, a `button`, a `card`, a `prompt`, a `bar`, or a
-`slider`, a `toggle` or a `choice` with the `value` it shows, with
-the group it is `in`, its box `at` left, top, width and height in the picture's pixels, and for a control whether it is
-`enabled` and `focused`. `modal` is the title of the menu that is open, and `paused` says whether the game itself is
+`screen` with `{}` reads what the screen says. Each row is a text, a `picture` by its words, a `button`, a `card`, a
+`slot`, a `tile`, a `prompt`, a `bar`, a `map` and what is `on the map`, or a `slider`, a `toggle`, a `choice` or a
+`field` with the `value` it shows, with the group it is `in`, its box `at` left, top, width and height in the picture's
+pixels, and for a control whether it is `enabled` and `focused`. A name over a head says what it is `over`. `modal` is the title of the menu that is open, and `paused` says whether the game itself is
 paused. So a menu can be checked without a picture.
 
 Give it something to do and it answers with the screen that came of it:
@@ -145,6 +151,7 @@ Give it something to do and it answers with the screen that came of it:
 | Click a button by its label | `{"click":"Roll again"}` |
 | Pick a card by the `key` it lists | `{"choose":"high"}` |
 | Set a slider, a toggle or a choice by its words | `{"choose":"Music volume=40%"}`, `{"choose":"Subtitles=Off"}` |
+| Write in a field | `{"choose":"Your name=Ada"}` |
 | Turn to a page of the options menu | `{"click":"Controls"}` |
 | Press a key, or hold it for a second at 60 ticks | `{"key":["Escape"]}`, `{"key":["W"],"ticks":60}` |
 | Press a pad's button, push its stick or pull a trigger | `{"pad":["START"]}`, `{"left_stick":[0,1],"triggers":[0,0.5],"ticks":30}` |
@@ -172,7 +179,8 @@ an action by its name past the screen, on any seat, and `time` to step even a ga
 An `offscreen` run opens no window, no sound output and no game pad. Its saves, settings and changed controls go
 in `target/sdk/<game>/slots` inside the project, where the next run finds them, and never among the player's own. Give
 `start` `"slots":"fresh"` for another folder of the game, such as an empty one to play as a new player, and
-`"sound":true` to hear it. The mix runs all the same, so `status` counts what a player would have heard. A shot
+`"sound":true` to hear it. The mix runs all the same, so [`listen`](sound.md#listen-to-the-game) tells what a
+player would have heard. A shot
 and a trace keep their saves in memory.
 
 ## See a save in the running game

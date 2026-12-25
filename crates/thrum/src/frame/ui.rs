@@ -11,9 +11,29 @@ use super::{
     input::{DeviceInput, ScreenInput},
 };
 
+mod bar;
+mod ease;
+mod field;
+mod map;
+mod nest;
+mod over;
+mod picture;
 mod style;
 mod theme;
 mod value;
+mod words;
+pub(crate) use bar::Bar;
+pub use bar::BarView;
+pub(crate) use ease::toward;
+pub use field::FieldView;
+pub(crate) use map::Mark;
+pub use map::{Map, MapPlace, MapView, MarkView};
+pub use nest::BoxView;
+pub(crate) use nest::{Kind, Nest};
+pub use over::{Anchor, OverView};
+pub(crate) use over::{Over, Seen, Thing};
+pub(crate) use picture::Picture;
+pub use picture::{ImageView, SlotView};
 #[cfg(all(
     test,
     feature = "dev",
@@ -21,7 +41,7 @@ mod value;
     any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
 ))]
 pub(crate) use style::drawn;
-pub use style::{Align, Panel, ShownText, Size, Style};
+pub use style::{Align, Panel, ShownText, Size, Skin, Style};
 pub(crate) use style::{Look, Setting};
 pub use theme::Theme;
 #[cfg(all(
@@ -32,6 +52,17 @@ pub(crate) use theme::linear;
 use value::Handle;
 pub use value::{ChoiceView, SliderView, ToggleView};
 pub(crate) use value::{Edit, Works};
+pub use words::Words;
+#[cfg(all(
+    feature = "ui",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+pub(crate) use {
+    field::Written,
+    map::{Chart, Shows},
+    picture::Cell,
+    words::Part,
+};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(crate) enum Place {
@@ -44,6 +75,10 @@ pub(crate) enum Place {
     BottomLeft,
     BottomCenter,
     BottomRight,
+    /// A place the game chose.
+    Free,
+    /// Over a thing in the world.
+    Over,
     Modal,
     /// A modal that takes the whole screen, with no panel.
     Page,
@@ -68,6 +103,8 @@ impl Place {
             Self::TopCenter
                 | Self::Center
                 | Self::BottomCenter
+                | Self::Free
+                | Self::Over
                 | Self::Modal
                 | Self::Page
                 | Self::Cover
@@ -102,10 +139,71 @@ impl Rank {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Element {
     /// A text or a heading, with the style it was given.
-    Text(String, Rank, Option<Style>),
-    Bar(f32),
+    Text(Words, Rank, Option<Style>),
+    Bar(Bar),
     Control(Control),
     Prompt(Prompt),
+    Image(Picture),
+    /// What follows stands inside this box, up to its close.
+    Open(Nest),
+    Close,
+    /// The room that is left over.
+    Space,
+    /// Something on the map it is inside.
+    Mark(Mark),
+}
+
+impl Element {
+    /// The words it is known by to somebody who cannot see it: a text's own, a control's name, and
+    /// what a picture shows.
+    pub(crate) fn words(&self) -> Option<&str> {
+        let words = match self {
+            Self::Text(words, ..) => &words.text,
+            Self::Control(control) => &control.label,
+            Self::Prompt(prompt) => &prompt.label,
+            Self::Image(picture) => &picture.words,
+            Self::Mark(mark) => &mark.words,
+            Self::Bar(bar) => &bar.words,
+            Self::Open(_) | Self::Close | Self::Space => return None,
+        };
+        (!words.is_empty()).then_some(words)
+    }
+
+    /// Whether a picture of the game's is part of it.
+    #[cfg(all(
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(crate) fn pictured(&self) -> bool {
+        match self {
+            Self::Image(_) | Self::Mark(_) => true,
+            Self::Text(words, ..) => words.parts.iter().any(|part| part.picture.is_some()),
+            Self::Control(control) => {
+                control.icon.is_some()
+                    || matches!(&control.works, Works::Slot(cell) if cell.picture.is_some())
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether a text is in what it says to anybody.
+    pub(crate) fn says(&self, text: &str) -> bool {
+        let more = match self {
+            Self::Control(control) => {
+                control.works.says(text)
+                    || control
+                        .detail
+                        .as_ref()
+                        .is_some_and(|detail| detail.contains(text))
+            }
+            Self::Prompt(prompt) => prompt
+                .caption
+                .as_ref()
+                .is_some_and(|said| said.contains(text)),
+            _ => false,
+        };
+        more || self.words().is_some_and(|words| words.contains(text))
+    }
 }
 
 /// The key or pad button an action is bound to, drawn as a glyph for the device last used.
@@ -149,11 +247,16 @@ pub(crate) struct Control {
     pub(crate) choice_key: Option<String>,
     pub(crate) label: String,
     pub(crate) detail: Option<String>,
+    pub(crate) icon: Option<crate::SpriteAsset>,
     pub(crate) enabled: bool,
     pub(crate) works: Works,
 }
 
 #[derive(Clone, Debug, PartialEq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a fact of its own about where the group stands"
+)]
 pub(crate) struct Group {
     pub(crate) place: Place,
     pub(crate) elements: Vec<Element>,
@@ -165,11 +268,48 @@ pub(crate) struct Group {
     pub(crate) turns: Option<[Prompt; 2]>,
     /// Whether it is one button that stands on the scene with no panel round it.
     pub(crate) lone: bool,
+    /// Whether nothing else is there while it is.
+    pub(crate) alone: bool,
+    /// Where the game put it, as shares of the picture, in a place of its choosing.
+    pub(crate) at: [f32; 2],
+    /// Whether a modal or a page has it, and it stands on that.
+    pub(crate) over_play: bool,
+    pub(crate) over: Option<Over>,
     /// The line that asked for each element.
     pub(crate) made: Vec<Made>,
 }
 
 impl Group {
+    /// Whether it takes the controls from play, or stands on something that does.
+    pub(crate) const fn exclusive(&self) -> bool {
+        self.place.exclusive() || self.over_play
+    }
+
+    /// Each element with what the boxes it is in say about the texts there, and how clear it is.
+    pub(crate) fn within<'a>(&'a self, theme: &'a Theme) -> Vec<(&'a Element, Setting<'a>, f32)> {
+        let shown = self.over.map_or(1.0, |over| over.seen.alpha);
+        let mut boxes = vec![(self.setting(theme), shown)];
+        let mut all = Vec::with_capacity(self.elements.len());
+        for element in &self.elements {
+            let (setting, alpha) = *boxes.last().expect("the group itself");
+            all.push((element, setting, alpha));
+            match element {
+                Element::Open(nest) => {
+                    let setting = Setting {
+                        align: nest.align.unwrap_or(setting.align),
+                        ..setting
+                    };
+                    boxes.push((setting, alpha * nest.motion.alpha));
+                }
+                Element::Close if boxes.len() > 1 => {
+                    boxes.pop();
+                }
+                _ => {}
+            }
+        }
+        all
+    }
+
     pub(crate) const fn new(place: Place) -> Self {
         Self {
             place,
@@ -178,6 +318,10 @@ impl Group {
             menu: false,
             turns: None,
             lone: false,
+            alone: false,
+            at: [0.5; 2],
+            over_play: false,
+            over: None,
             made: Vec::new(),
         }
     }
@@ -193,11 +337,25 @@ impl Group {
         index
     }
 
+    /// Whether it has maps alone, which have a ground of their own.
+    fn charts(&self) -> bool {
+        let map = |element: &Element| match element {
+            Element::Open(nest) => matches!(nest.kind, Kind::Map(_)) && nest.panel.is_none(),
+            Element::Mark(_) | Element::Close | Element::Space => true,
+            _ => false,
+        };
+        !self.elements.is_empty() && self.elements.iter().all(map)
+    }
+
     /// What this group says about the look of its texts.
     pub(crate) fn setting<'a>(&self, theme: &'a Theme) -> Setting<'a> {
         // A page, and a group round a banner, stand on the scene.
         let bare = self.lone
-            || matches!(self.place, Place::Page | Place::Cover)
+            || matches!(
+                self.place,
+                Place::Page | Place::Cover | Place::Free | Place::Over
+            )
+            || self.place != Place::Modal && self.charts()
             || self.place != Place::Modal
                 && self.elements.iter().any(|element| match element {
                     Element::Text(_, rank, style) => style
@@ -208,7 +366,13 @@ impl Group {
                 });
         Setting {
             theme,
-            centred: self.place.centred(),
+            align: match self.place {
+                // What stands at an edge keeps to it.
+                Place::Free if self.at[0] < 0.25 => Align::Left,
+                Place::Free if self.at[0] > 0.75 => Align::Right,
+                place if place.centred() => Align::Center,
+                _ => Align::Left,
+            },
             bare,
         }
     }
@@ -271,6 +435,7 @@ impl<S: AsRef<str>> TestTarget<S> {
         let edit = match (&control.works, value) {
             (works, Some(value)) => works.set_to(value).map_err(refused)?,
             (tabs @ Works::Tabs(..), None) => tabs.set_to(self.label()).map_err(refused)?,
+            (Works::Field(_), None) => Edit::Take,
             (Works::Slider(track), None) => {
                 return Err(refused(format!(
                     "a slider is not pressed. It has a value, now {}: set it to another",
@@ -303,6 +468,17 @@ pub(crate) struct Interface {
     pub(crate) edits: Vec<(u64, Edit)>,
     pub(crate) test_activation: Option<TestActivation>,
     pub(crate) focus: Option<u64>,
+    /// The control under the pointer, where nothing has the focus.
+    pub(crate) under: Option<u64>,
+    /// The field that letters go to.
+    pub(crate) typing: Option<field::Typing>,
+    /// The sheet of letters that is open for a pad.
+    letters: Option<field::Letters>,
+    /// What the player last used.
+    device: crate::Device,
+    eased: ease::Eased,
+    /// How clear each label over a thing was in the last picture.
+    pub(crate) sighted: std::collections::HashMap<u64, f32>,
     /// The group that a part of a menu describes itself in, and what tells its controls from those of
     /// another part.
     within: Option<(usize, usize)>,
@@ -313,9 +489,11 @@ pub(crate) struct Interface {
 }
 
 impl Interface {
-    pub(crate) fn begin(&mut self) {
+    pub(crate) fn begin(&mut self, dt: f32, device: crate::Device) {
         self.draft.clear();
         self.draft_pause = false;
+        self.device = device;
+        self.eased.pass(dt);
     }
 
     /// The function that described a part of a menu ended early.
@@ -326,8 +504,23 @@ impl Interface {
 
     /// The game's menu stands alone. What the scene says beside it waits until it is closed.
     pub(crate) fn settle(&mut self) {
-        if self.draft.iter().any(|group| group.menu) {
-            self.draft.retain(|group| group.menu);
+        let has = |alone: fn(&Group) -> bool| self.draft.iter().any(alone);
+        if has(|group| group.alone) {
+            self.draft.retain(|group| group.alone);
+        } else {
+            // The field it was open for is gone.
+            self.letters = None;
+            if has(|group| group.menu) {
+                self.draft.retain(|group| group.menu);
+            }
+        }
+    }
+
+    /// Say that the screen shows the keys of this map to its player.
+    pub(crate) fn shows_keys_of<A: ScreenActions>(&mut self) {
+        let map = (std::any::TypeId::of::<A>(), crate::names::type_name::<A>());
+        if !self.prompted.contains(&map) {
+            self.prompted.push(map);
         }
     }
 
@@ -353,6 +546,7 @@ impl Interface {
         let focus = self.focus.filter(there);
         let focus = focus.or_else(|| after.find(there)).or(first);
         self.focus = focus.filter(|_| self.modal());
+        self.settle_typing();
     }
 
     /// Whether the focus is on the names of a menu's pages.
@@ -366,44 +560,45 @@ impl Interface {
     pub(crate) fn others(&self) -> bool {
         self.submitted
             .iter()
-            .any(|group| group.place.exclusive() && !group.menu)
+            .any(|group| group.exclusive() && !group.menu)
     }
 
     pub(crate) fn modal(&self) -> bool {
-        self.submitted.iter().any(|group| group.place.exclusive())
+        self.submitted.iter().any(Group::exclusive)
     }
 
     /// Whether the control is in the picture, behind a modal.
     pub(crate) fn blocked<S: AsRef<str>>(&self, target: &TestTarget<S>) -> bool {
         self.modal()
             && self
-                .controls_where(|place| !place.exclusive())
+                .controls_where(|group| !group.exclusive())
                 .any(|control| target.matches(control))
     }
 
     /// The title of the modal over the picture.
-    #[cfg(feature = "dev")]
+    #[cfg(any(feature = "dev", feature = "ui"))]
     pub(crate) fn modal_title(&self) -> Option<&str> {
         let modal = |group: &&Group| group.place.exclusive();
         let group = self.submitted.iter().find(modal)?;
         group.elements.iter().find_map(|element| match element {
-            Element::Text(title, ..) => Some(title.as_str()),
+            // A page may have a logo in place of a written title.
+            Element::Text(..) | Element::Image(_) => element.words(),
             _ => None,
         })
     }
 
     pub(crate) fn controls(&self) -> impl Iterator<Item = &Control> {
         let modal = self.modal();
-        self.controls_where(move |place| !modal || place.exclusive())
+        self.controls_where(move |group| !modal || group.exclusive())
     }
 
     fn controls_where(
         &self,
-        mut includes: impl FnMut(Place) -> bool,
+        mut includes: impl FnMut(&Group) -> bool,
     ) -> impl Iterator<Item = &Control> {
         self.submitted
             .iter()
-            .filter(move |group| includes(group.place))
+            .filter(move |group| includes(group))
             .flat_map(|group| &group.elements)
             .filter_map(|element| match element {
                 Element::Control(control) => Some(control),
@@ -435,6 +630,25 @@ impl Interface {
         self.controls().any(|control| answers(&control.works))
     }
 
+    /// Whether a direction moves the focus of an open menu by where things stand: in a plain column
+    /// it goes down the list, and a value takes left and right for itself.
+    #[cfg(all(
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(crate) fn goes_by_place(&self, key: crate::Key) -> bool {
+        let mut groups = self.submitted.iter().filter(|group| group.exclusive());
+        let boxed = groups.any(|group| {
+            let nested = |element: &Element| matches!(element, Element::Open(_));
+            group.place == Place::Free || group.elements.iter().any(nested)
+        });
+        let aside = matches!(key, crate::Key::Left | crate::Key::Right);
+        let value = self
+            .controls()
+            .any(|control| Some(control.id) == self.focus && control.works.holds_value());
+        boxed && self.modal() && !(aside && value) && !self.waits_for_binding()
+    }
+
     /// Move a control's value by steps. False if it holds none.
     pub(crate) fn step(&mut self, id: u64, steps: i16) -> bool {
         let holds = self
@@ -448,7 +662,7 @@ impl Interface {
 
     pub(crate) fn key(&mut self, key: crate::Key) {
         use crate::Key::{Down, Enter, Left, Right, Space, Tab, Up};
-        if self.waits_for_binding() {
+        if self.waits_for_binding() || self.writes_with(Some(key)) {
             return;
         }
         match key {
@@ -524,11 +738,8 @@ impl<'a> Ui<'a> {
 
     fn group<R>(&mut self, place: Place, content: impl FnOnce(&mut Ui<'a>) -> R) {
         let mut state = self.state.borrow_mut();
-        let ordinal = state
-            .draft
-            .iter()
-            .filter(|group| group.place == place)
-            .count();
+        let same = |group: &&Group| group.place == place;
+        let ordinal = state.draft.iter().filter(same).count();
         let index = state.draft.len();
         state.draft.push(Group::new(place));
         drop(state);
@@ -568,7 +779,7 @@ impl<'a> Ui<'a> {
     /// ```
     pub fn modal<R>(
         &mut self,
-        title: impl Into<String>,
+        title: impl Into<Words>,
         content: impl FnOnce(&mut Ui<'a>) -> R,
     ) -> Modal<'_> {
         self.exclusive(Place::Modal, Rank::Title, title.into(), content)
@@ -589,7 +800,7 @@ impl<'a> Ui<'a> {
     /// ```
     pub fn page<R>(
         &mut self,
-        title: impl Into<String>,
+        title: impl Into<Words>,
         content: impl FnOnce(&mut Ui<'a>) -> R,
     ) -> Modal<'_> {
         self.exclusive(Place::Page, Rank::Poster, title.into(), content)
@@ -599,13 +810,16 @@ impl<'a> Ui<'a> {
         &mut self,
         place: Place,
         rank: Rank,
-        title: String,
+        title: Words,
         content: impl FnOnce(&mut Ui<'a>) -> R,
     ) -> Modal<'_> {
         // Its title keeps its look inside a styled block, as a control's label does.
         let style = self.style.take();
         self.group(place, |ui| {
-            ui.push_text(title, rank, None);
+            // A page may be headed by its own art.
+            if !title.text.is_empty() {
+                ui.push_text(title, rank, None);
+            }
             ui.style = style;
             content(ui);
         });
@@ -642,7 +856,7 @@ impl<'a> Ui<'a> {
     /// fn show(mut ui: thrum::Ui) { ui.text("Ready"); }
     /// ```
     #[cfg_attr(feature = "dev", track_caller)]
-    pub fn text(&mut self, text: impl Into<String>) -> TextView<'a> {
+    pub fn text(&mut self, text: impl Into<Words>) -> TextView<'a> {
         self.push_text(text.into(), Rank::Text, self.style)
     }
 
@@ -652,7 +866,7 @@ impl<'a> Ui<'a> {
     /// fn show(mut ui: thrum::Ui) { ui.title("Results"); }
     /// ```
     #[cfg_attr(feature = "dev", track_caller)]
-    pub fn title(&mut self, text: impl Into<String>) -> TextView<'a> {
+    pub fn title(&mut self, text: impl Into<Words>) -> TextView<'a> {
         self.push_text(text.into(), Rank::Title, self.style)
     }
 
@@ -668,12 +882,12 @@ impl<'a> Ui<'a> {
     /// }
     /// ```
     #[cfg_attr(feature = "dev", track_caller)]
-    pub fn banner(&mut self, text: impl Into<String>) -> TextView<'a> {
+    pub fn banner(&mut self, text: impl Into<Words>) -> TextView<'a> {
         self.push_text(text.into(), Rank::Banner, self.style)
     }
 
     #[cfg_attr(feature = "dev", track_caller)]
-    fn push_text(&mut self, text: String, rank: Rank, style: Option<Style>) -> TextView<'a> {
+    fn push_text(&mut self, text: Words, rank: Rank, style: Option<Style>) -> TextView<'a> {
         let group = self.index();
         let mut state = self.state.borrow_mut();
         let element = state.draft[group].add(Element::Text(text, rank, style));
@@ -682,20 +896,6 @@ impl<'a> Ui<'a> {
             group,
             element,
         }
-    }
-
-    /// Place a progress bar in the current group.
-    ///
-    /// ```
-    /// fn show(mut ui: thrum::Ui) { ui.bar(0.5); }
-    /// ```
-    #[cfg_attr(feature = "dev", track_caller)]
-    pub fn bar(&mut self, fraction: f32) {
-        self.push(Element::Bar(if fraction.is_finite() {
-            fraction.clamp(0.0, 1.0)
-        } else {
-            0.0
-        }));
     }
 
     /// Show the status reported by an offer or another display value.
@@ -722,7 +922,8 @@ impl<'a> Ui<'a> {
                 "{:.0}:{:02.0}",
                 (elapsed / 60.0).floor(),
                 (elapsed % 60.0).floor()
-            ),
+            )
+            .into(),
             Rank::Text,
             Some(self.style.unwrap_or_default().tabular()),
         )
@@ -737,12 +938,7 @@ impl<'a> Ui<'a> {
     /// ```
     #[cfg_attr(feature = "dev", track_caller)]
     pub fn prompt<A: ScreenActions, T>(&mut self, action: Action<A, T>) -> PromptView<'_> {
-        let map = (std::any::TypeId::of::<A>(), crate::names::type_name::<A>());
-        let mut state = self.state.borrow_mut();
-        if !state.prompted.contains(&map) {
-            state.prompted.push(map);
-        }
-        drop(state);
+        self.state.borrow_mut().shows_keys_of::<A>();
         let (label, device, pad) = self.input.prompt_glyph(action);
         self.glyph(label, device, pad)
     }
@@ -794,7 +990,7 @@ impl<'a> Ui<'a> {
     /// fn show(mut ui: thrum::Ui) { let _ = ui.button("Resume").clicked(); }
     /// ```
     #[cfg_attr(feature = "dev", track_caller)]
-    pub fn button(&mut self, label: impl Into<String>) -> ButtonView<'_> {
+    pub fn button(&mut self, label: impl Into<String>) -> ButtonView<'a> {
         self.pressed(label.into(), None)
     }
 
@@ -804,12 +1000,12 @@ impl<'a> Ui<'a> {
     /// fn show(mut ui: thrum::Ui) { let _ = ui.card("Heal", "Restore health").key(2).chosen(); }
     /// ```
     #[cfg_attr(feature = "dev", track_caller)]
-    pub fn card(&mut self, title: impl Into<String>, detail: impl Into<String>) -> ButtonView<'_> {
+    pub fn card(&mut self, title: impl Into<String>, detail: impl Into<String>) -> ButtonView<'a> {
         self.pressed(title.into(), Some(detail.into()))
     }
 
     #[cfg_attr(feature = "dev", track_caller)]
-    fn pressed(&mut self, label: String, detail: Option<String>) -> ButtonView<'_> {
+    fn pressed(&mut self, label: String, detail: Option<String>) -> ButtonView<'a> {
         ButtonView {
             handle: self.control(label, detail),
             input: self.input,
@@ -869,6 +1065,7 @@ impl<'a> Ui<'a> {
             choice_key: None,
             label,
             detail,
+            icon: None,
             enabled: true,
             works: Works::Press,
         }));

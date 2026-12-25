@@ -1,10 +1,8 @@
 //! Checks that an edit under a retired parent rolls back its batch.
 
-extern crate thrum_engine as thrum;
-
 use thrum::prelude::*;
 prefabs! { const RELIC: Prefab = "relic"; }
-fn main() -> Result {
+pub(crate) fn play() -> Result {
     let mut game = Game::new("retired parent")
         .prefab(RELIC, ())
         .scene(|_: &mut Scene| {})

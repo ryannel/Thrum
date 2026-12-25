@@ -1,7 +1,5 @@
 //! Checks how linked player and bot prefabs enter a scene.
 
-extern crate thrum_engine as thrum;
-
 use thrum::prelude::*;
 
 #[derive(Component)]
@@ -95,7 +93,7 @@ fn arena(scene: &mut Scene<Arena>) {
     scene.rules((change_character, score, late));
 }
 
-fn main() -> Result {
+pub(crate) fn play() -> Result {
     scene_entry_runs_in_written_order_and_delivers_each_arrival_through_first_tick()?;
     let mut game = Game::new("arrivals")
         .resource(Placement(20))

@@ -176,6 +176,11 @@ pub struct IdDeclaration {
 }
 
 impl IdDeclaration {
+    /// The module and the line it stands on.
+    pub(crate) const fn place(&self) -> &'static str {
+        self.location
+    }
+
     #[doc(hidden)]
     ///
     /// ```

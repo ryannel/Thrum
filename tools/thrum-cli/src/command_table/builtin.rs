@@ -30,6 +30,7 @@ pub(super) fn commands() -> Vec<(&'static str, CliEntry)> {
     commands.push(crate::get::command());
     commands.push(crate::editor::command());
     commands.push(crate::view::command());
+    commands.push(crate::listen::command());
     commands
 }
 

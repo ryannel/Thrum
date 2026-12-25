@@ -39,6 +39,7 @@ arguments! {
     ["multiplayer"] "--thrum-host" "<address>": "Host a match on this address, such as 127.0.0.1:0.";
     ["multiplayer"] "--thrum-join" "<ticket>": "Join a match.";
     ["sound"] "--thrum-sound" "<on|off>": "Whether the speakers play. Without it only a game in a window is heard.";
+    ["sound"] "--thrum-listen" "<file.wav>": "Write what a player would hear, with what there is to say of it. Opens no window and plays nothing. Draws only what --thrum-shot or --thrum-fixed asks for.";
     ["sound"] "--thrum-sound-tap" "<file.wav>": "Write the mix there and play nothing.";
     ["sound"] "--thrum-sound-tap-seconds" "<seconds>": "How much of the mix to write.";
     "--thrum-entry-in" "<file>": "Enter the scene a stopped game was in.";

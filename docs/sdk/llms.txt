@@ -25,9 +25,11 @@
 - [Doors, chains and cranes](joints.md): Hinges, slides, balls, welds and tethers between 3D bodies, and when they break.
 - [Drive a car](cars.md): Four wheels under a body, a road to drive them on, a camera that chases them and a test that drives.
 - [Characters with a mind of their own](minds.md): People who go where a rule sends them, round walls and one another, by the hundred, and guards who look, listen and remember.
+- [A door](doors.md): Doors that swing, slide or lift, locked or not, which walkers and players open and which hide and muffle.
 - [Run on the Mac, in Chrome and on the simulator](run.md): Run a game, pick a scene, record a run and replay it.
 - [Test a game with no window](testing.md): Step a game in a Cargo test, press its controls and read its world, and play it over a thousand seeds to compare two settings.
-- [Show a game's interface](interface.md): A status display, a pause menu, a choice of cards, and title and result pages.
+- [Show a game's interface](interface.md): Status, pictures, a hotbar, names over heads, a map in the corner, movement and the look of it all.
+- [Make menus and pages](menus.md): The options menu, an inventory, a shop that scrolls, a name to write, a choice of cards, and title and result pages.
 - [Add effects](effects.md): Bursts, screen effects and shaders that show what happened.
 - [Light a scene at night](lights.md): A dark scene, lamps a rule lights, a light the player carries, flickers, flashes and glows.
 - [Light a 3D scene](light3d.md): The sky, how a picture is exposed, lamps, and the parts of a 3D game's look.
@@ -41,7 +43,7 @@
 - [Play the same game alone or together](multiplayer.md): Make a game multiplayer: seats, players, a lobby and the portable rules.
 - [Play together at one screen](together.md): Several people at one Mac or page: who holds which pad, the picture they share and a lobby of your own.
 - [Invite friends to a match](invites.md): A match service, invite codes and links, and what the lobby says when it refuses.
-- [Give a game sound](sound.md): Sounds, the echo of a place, music that follows play, volume and hearing sound in a test.
+- [Give a game sound](sound.md): Sounds, the echo of a place, music that follows play, volume, stand-ins for recordings, and hearing what a player hears.
 - [Ship a game and host its matches](ship.md): Export for the Mac, the web and the iPhone, and host matches for players.
 - [Numbers, time and space](numbers.md): The portable numbers rules use, vectors, angles, time and spatial queries.
 - [How do I](howto.md): Short answers by task, each pointing at the chapter that teaches it.

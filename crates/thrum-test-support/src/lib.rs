@@ -109,18 +109,22 @@ fn listing(binary: Option<String>, case: Option<String>, build: Option<&str>) ->
     };
     // One build may have the features of several packages' lines, `feature:<package>:<features>` each.
     let package = binary.split("::").next();
-    let build = build
-        .and_then(|builds| {
-            builds
-                .split(' ')
-                .find(|build| build.split(':').nth(1) == package)
-        })
-        .unwrap_or("workspace");
+    let builds = build.unwrap_or("workspace");
+    let line = builds
+        .split(' ')
+        .find(|build| build.split(':').nth(1) == package);
     // A command, because cargo-nextest drops the tabs of a line it shows.
-    format!(
+    let add = format!(
         "If this test needs a GPU, list it in .config/device-tests.tsv:\n\
-         python3 scripts/device_tests.py add {binary} {case} {build}"
-    )
+         python3 scripts/device_tests.py add {binary} {case}"
+    );
+    match line {
+        // `./dev quick` has one build for both.
+        Some(line) if builds.starts_with("workspace ") => {
+            format!("{add} workspace\nor, if it is behind a feature of that line, end with {line}")
+        }
+        line => format!("{add} {}", line.unwrap_or("workspace")),
+    }
 }
 
 /// Report that a test's GPU prerequisite could not be met.

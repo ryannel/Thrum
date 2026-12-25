@@ -1,7 +1,5 @@
 //! Checks refusal and rollback when a rule asks for an undefined part.
 
-extern crate thrum_engine as thrum;
-
 use thrum::prelude::*;
 prefabs! { const BAT: Prefab = "bat"; }
 const EYE: Part = Part::new("eye");
@@ -17,7 +15,7 @@ fn inspect(bat: Single<'_, Entity>, mut entities: Entities<'_>) {
     clippy::print_stdout,
     reason = "the integration test reads the fixture output"
 )]
-fn main() -> Result {
+pub(crate) fn play() -> Result {
     let mut game = Game::new("missing part")
         .max_entities(4)
         .prefab(BAT, ())

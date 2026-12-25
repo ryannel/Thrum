@@ -16,6 +16,7 @@ pub(super) fn share(kind: &mut Type, scene: &Scene<'_>, buttons: &[[f64; 4]]) ->
         scene
             .groups
             .iter()
+            .copied()
             .enumerate()
             .filter(|(_, group)| group.place == place && seen(group, scene.theme))
             .collect()

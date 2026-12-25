@@ -367,7 +367,13 @@ A frame function can read the same events to show or play them, and it reads eac
 stands between two ticks, on the way from one to the next, so what a tick did is told as the picture gets
 there: a blow sounds and sparks in the picture where the hammer lands. What a rule sends because of a button,
 a key or a command it read in that tick is told at once, in the first picture after it, so that a press is
-never answered late.
+never answered late. That holds for the rule that reads the button. What another rule sends when it reads that
+event, and what follows a trigger, a stick or an axis, is told at the end of the tick like the rest.
+
+When a scene ends, its frame functions still read what its ticks before the last one told, once and at the
+latest just before the next scene's first picture. What a rule sends in the tick that calls `go_to` belongs to a
+world that no picture shows, and no frame function reads it. So let the scene go on for a moment after the
+blow that ends it, in [a phase](#split-a-scene-into-phases) that lasts as long as the sound.
 
 ## See what nothing reads
 

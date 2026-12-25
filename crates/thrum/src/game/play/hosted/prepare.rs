@@ -72,7 +72,7 @@ impl Hosted {
         let interface = (self.has_interface || bare)
             .then(|| interface::Display::new(&game.borrow_mut().theme))
             .transpose()?
-            .map(SceneState::new);
+            .map(|display| SceneState::new(display.read_by(&self.reader)));
         let mut world = World {
             #[cfg(feature = "ui")]
             interface: interface.clone().filter(|_| !bare),
@@ -201,6 +201,8 @@ impl Hosted {
             bare,
             #[cfg(feature = "dev")]
             asked: None,
+            #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
+            reader: self.reader.clone(),
             #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
             interface_output: None,
             assets,

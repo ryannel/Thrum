@@ -756,8 +756,9 @@ impl Changes {
         state: &crate::runtime::State,
     ) -> Result {
         let mut unknown = None;
-        let mut walks = false;
+        let [mut walks, mut hangs] = [false; 2];
         let mut check = |column: Column| {
+            hangs |= column.type_id == TypeId::of::<crate::Door3d>();
             walks |= column.type_id == TypeId::of::<crate::Walker3d>()
                 || column.type_id == TypeId::of::<crate::Senses3d>();
             if !columns.iter().any(|known| known.key == column.key) {
@@ -779,6 +780,9 @@ impl Changes {
                 .is_none()
         {
             return Err(crate::walkers3d::unstepped(rule));
+        }
+        if hangs && state.resource::<crate::doors3d::Hung>().is_none() {
+            return Err(crate::doors3d::unstepped(rule));
         }
         for (_, birth) in &self.spawns {
             for hooks in crate::physics::bodies(columns) {

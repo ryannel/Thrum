@@ -33,6 +33,7 @@ toml_edit = "0.25.17"
 thrum-build-id = { version = "=0.1.0", path = "../../crates/thrum-build-id", features = ["rules"] }
 thrum-asset = { version = "=0.1.0", path = "../../crates/thrum-asset", features = ["audio-products"] }
 thrum-cook = { version = "=0.1.0", path = "../../crates/thrum-cook" }
+thrum-hearing = { version = "=0.1.0", path = "../../crates/thrum-hearing" }
 thrum-land = { version = "=0.1.0", path = "../../crates/thrum-land" }
 thrum-link = { version = "=0.1.0", path = "../../crates/thrum-link" }
 thrum-playtest = { version = "=0.1.0", path = "../../crates/thrum-playtest" }

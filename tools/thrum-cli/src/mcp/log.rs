@@ -5,9 +5,15 @@ use serde_json::{Value, json};
 use super::{Connection, Session};
 use crate::Result;
 
+/// The newest rows of each line of source that a search answers with.
+const FOUND: usize = 40;
+
 impl Session<'_> {
     pub(super) fn log(&mut self, input: &Value) -> Result<Value> {
         let scene = matches!(self.running, Some(Connection::Scene(_)));
+        if let Some(about) = input["about"].as_str().filter(|_| !scene) {
+            return self.said_about(about, input);
+        }
         if scene {
             let reply = self.wire("saves", json!({}))?;
             let refused = reply["result"]["refused_saves"].as_array();
@@ -20,13 +26,6 @@ impl Session<'_> {
         } else {
             Ok(json!({}))
         };
-        if input.as_object().is_some_and(|asked| {
-            asked
-                .keys()
-                .any(|name| !matches!(name.as_str(), "last" | "side"))
-        }) {
-            return answer;
-        }
         // A program that just ended for good is told once, beside what was kept of it.
         let mut errors: Vec<_> = std::mem::take(&mut self.errors).into();
         if let Err(why) = &answer {
@@ -68,5 +67,24 @@ impl Session<'_> {
             log[name] = rows.take();
         }
         Ok(log)
+    }
+
+    /// What an entity said, or a rule, or whoever said these words: the first of them that spoke.
+    fn said_about(&mut self, about: &str, input: &Value) -> Result<Value> {
+        let mut answer = Value::Null;
+        for field in ["entity", "rule", "text"] {
+            let mut asked = json!({field: about, "last": FOUND});
+            if let Some(side) = input.get("side") {
+                asked["side"] = side.clone();
+            }
+            answer = self.wire("log", asked)?["result"].take();
+            if answer["said"]
+                .as_array()
+                .is_some_and(|said| !said.is_empty())
+            {
+                break;
+            }
+        }
+        Ok(answer)
     }
 }

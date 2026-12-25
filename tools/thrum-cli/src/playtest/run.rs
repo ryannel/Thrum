@@ -194,26 +194,13 @@ pub(super) fn prepare<T>(
     prepared_game(directory, &command, None, environment, |cargo, output| {
         let worker = build::worker(cargo, output)?;
         let offered = build::offered(cargo, &worker, &variants)?;
-        let known = offered.scenarios.iter().map(String::as_str);
         let scenario = match (&request.scenario, offered.scenarios.as_slice()) {
             (_, []) => {
-                return Err("this game has no scenario to play. Write one in src/playtests.rs and register it with .playtest(..); `thrum docs Playtest` shows how".into());
+                return Err("this game has no scenario to play. Write one in src/playtests.rs and register it with .playtest(..); `thrum docs Playtest` shows how. `thrum playtest --explore` needs none".into());
             }
-            (Some(asked), _) if offered.scenarios.contains(asked) => asked.clone(),
-            (Some(asked), all) => {
-                let near = nearest(asked, known, 5);
-                let near = if near.is_empty() {
-                    all.iter().map(String::as_str).collect()
-                } else {
-                    near
-                };
-                let why = format!(
-                    "this game has no scenario `{asked}`. It has {}",
-                    near.join(", ")
-                );
-                return Err(Refusal::new("unknown-name", why)
-                    .with("nearest", near)
-                    .into());
+            (Some(asked), _) => {
+                known(&offered, asked)?;
+                asked.clone()
             }
             (None, [only]) => only.clone(),
             (None, _) => return choose(offered),
@@ -254,6 +241,30 @@ pub(super) fn prepare<T>(
             names,
         })
     })
+}
+
+/// Refuse a scenario the game does not have.
+pub(super) fn known(offered: &Offered, asked: &str) -> Result<()> {
+    let all = &offered.scenarios;
+    if all.iter().any(|name| name == asked) {
+        return Ok(());
+    }
+    if all.is_empty() {
+        return Err(format!("this game has no scenario, and so not `{asked}`").into());
+    }
+    let near = nearest(asked, all.iter().map(String::as_str), 5);
+    let near = if near.is_empty() {
+        all.iter().map(String::as_str).collect()
+    } else {
+        near
+    };
+    let why = format!(
+        "this game has no scenario `{asked}`. It has {}",
+        near.join(", ")
+    );
+    Err(Refusal::new("unknown-name", why)
+        .with("nearest", near)
+        .into())
 }
 
 /// Play the request, and keep a recording of every play worth opening.

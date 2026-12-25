@@ -322,7 +322,7 @@ impl Broker {
                 | "trace_commit" | "trace_inspect" | "trace_range" | "trace_recording" | "input"
                 | "pause" | "resume" | "step" | "mark" | "rewind" | "set_resource" | "spawn"
                 | "despawn" | "network" | "set_network" | "frame_costs" | "pixel" | "saves"
-                | "screen" | "show" | "world",
+                | "screen" | "show" | "world" | "listen",
             ) => false,
             // An experiment keeps the world its turn starts from. Reading it changes nothing.
             Some("take_reload_handoff")

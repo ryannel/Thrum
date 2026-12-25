@@ -4,12 +4,14 @@ use objc2_app_kit::{NSPasteboard, NSPasteboardAccessBehavior, NSPasteboardTypeSt
 use objc2_foundation::NSString;
 use thrum_ui::{Contact, Event, TextSource};
 use winit::{
-    event::{ElementState, MouseButton, MouseScrollDelta, Touch, TouchPhase},
+    event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, Touch, TouchPhase},
     keyboard::ModifiersState,
+    raw_window_handle::{HasWindowHandle, RawWindowHandle},
+    window::Window,
 };
 
 use super::{App, WindowGame};
-use crate::{ClipboardAccess, KeyCode, KeyResponse};
+use crate::{ClipboardAccess, KeyCode, KeyResponse, reader::Reader};
 
 #[derive(Default)]
 pub(super) struct WindowInput {
@@ -17,6 +19,31 @@ pub(super) struct WindowInput {
     cursor: Option<[f64; 2]>,
     buttons: BTreeSet<u16>,
     paste_held: bool,
+    /// Whether the system's input methods write in a field now.
+    writing: bool,
+    /// The system's reader, for a player who does not see the screen.
+    reader: Option<Reader>,
+}
+
+impl WindowInput {
+    /// Let go of everything that is held.
+    pub(super) fn release(&mut self) {
+        *self = Self {
+            writing: self.writing,
+            reader: self.reader.take(),
+            ..Self::default()
+        };
+    }
+
+    /// Let the system's reader find the game in this window, which is not shown yet.
+    #[expect(unsafe_code, reason = "the reader asks the window's own view")]
+    pub(super) fn listen(&mut self, window: &Window, title: &str) {
+        let handle = window.window_handle().map(|handle| handle.as_raw());
+        if let Ok(RawWindowHandle::AppKit(handle)) = handle {
+            // SAFETY: The view is the open window's, which the reader keeps.
+            self.reader = Some(unsafe { Reader::new(handle.ns_view.as_ptr(), title) });
+        }
+    }
 }
 
 impl<G: WindowGame + 'static> App<G> {
@@ -33,6 +60,69 @@ impl<G: WindowGame + 'static> App<G> {
                 self.input_changed();
                 Ok(())
             }
+        }
+    }
+
+    /// Letters go to the field that a player writes in, ahead of the keys they are on. The game
+    /// drops them where there is none.
+    pub(super) fn interface_text(&mut self, event: &KeyEvent) -> Result<(), String> {
+        let held = self.interface_input.modifiers;
+        if event.state != ElementState::Pressed || held.super_key() || held.control_key() {
+            return Ok(());
+        }
+        match crate::reader::letters(event) {
+            Some(text) => self.interface_event(Event::Text(text, TextSource::Typed)),
+            None => Ok(()),
+        }
+    }
+
+    /// Tell the system's reader and its input methods what the screen says now, and take what the
+    /// reader asks.
+    pub(super) fn speak(&mut self) -> Result<(), String> {
+        self.flush_clipboard_copy();
+        let Some(window) = self.window.clone() else {
+            return Ok(());
+        };
+        let input = &mut self.interface_input;
+        if let Some(listens) = input.reader.as_ref().and_then(Reader::listens) {
+            self.game.reader_listens(listens);
+        }
+        if let Some(spoken) = self.game.spoken() {
+            let bounds = window.inner_size();
+            let shown = self
+                .presented_output
+                .map(|shown| shown.output.output_extent);
+            let [wide, high] = shown.unwrap_or([bounds.width, bounds.height]);
+            let scale = [
+                f64::from(bounds.width) / f64::from(wide.max(1)),
+                f64::from(bounds.height) / f64::from(high.max(1)),
+            ];
+            let writing = spoken.writing.is_some();
+            if std::mem::replace(&mut input.writing, writing) != writing {
+                window.set_ime_allowed(writing);
+            }
+            if let Some(field) = spoken.writing.and_then(|(id, _)| spoken.part(id)) {
+                let [x, y, wide, high] = field.bounds;
+                window.set_ime_cursor_area(
+                    winit::dpi::PhysicalPosition::new(x * scale[0], y * scale[1]),
+                    winit::dpi::PhysicalSize::new(wide * scale[0], high * scale[1]),
+                );
+            }
+            if let Some(reader) = &mut input.reader {
+                reader.hear(&spoken, scale);
+            }
+        }
+        let asks = input.reader.as_ref().map_or_default(Reader::asks);
+        for ask in asks {
+            self.interface_event(Event::Ask(ask))?;
+        }
+        Ok(())
+    }
+
+    /// The window took the keyboard or gave it up, which a reader follows.
+    pub(super) fn interface_focus(&mut self, focused: bool) {
+        if let Some(reader) = &mut self.interface_input.reader {
+            reader.focused(focused);
         }
     }
 
@@ -153,7 +243,7 @@ impl<G: WindowGame + 'static> App<G> {
         /// How far one notch of a wheel goes, in points.
         const NOTCH: f64 = 40.0;
         let by = match delta {
-            MouseScrollDelta::LineDelta(x, y) => [x, y].map(|lines| f64::from(lines) * NOTCH),
+            MouseScrollDelta::LineDelta(x, y) => [x, y].map(|lines| whole(lines) * NOTCH),
             MouseScrollDelta::PixelDelta(pixels) => {
                 let density = self
                     .window
@@ -224,9 +314,21 @@ fn copy(text: &str) -> bool {
     board.setString_forType(&NSString::from_str(text), unsafe { NSPasteboardTypeString })
 }
 
+/// The lines a wheel went, with any part of one as a whole. A Mac makes a notch that is turned slowly a
+/// tenth of a line, and it is a notch all the same.
+fn whole(lines: f32) -> f64 {
+    f64::from(lines.abs().ceil().copysign(lines))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::map_picture_point;
+    use super::{map_picture_point, whole};
+
+    #[test]
+    fn a_notch_turned_slowly_is_a_whole_one() {
+        let said = [0.1, -0.1, 1.0, -1.0, 2.3, 0.0];
+        assert_eq!(said.map(whole), [1.0, -1.0, 1.0, -1.0, 3.0, 0.0]);
+    }
 
     #[test]
     fn picture_point_uses_the_picture_still_on_screen_in_both_directions() {

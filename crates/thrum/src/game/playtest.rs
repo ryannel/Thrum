@@ -11,6 +11,8 @@ use crate::Error;
 use crate::{Event, Random, Result, SceneType, Seconds, runtime::ValueRef};
 
 #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+mod explore;
+#[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
 mod worker;
 
 type Bot = Box<dyn FnMut(&mut TestGame, &mut Random) -> Result>;
@@ -64,6 +66,9 @@ pub struct Playtest {
     lasts: Seconds,
     bot: Option<Bot>,
     recording: Option<PathBuf>,
+    /// Pictures are made between the ticks, so that the numbers can ask what was heard.
+    #[cfg(feature = "sound")]
+    listens: bool,
     ends: Vec<Condition>,
     numbers: Vec<PlaytestNumber>,
 }
@@ -245,6 +250,22 @@ impl Playtest {
     /// ```
     pub fn recording(&mut self, file: impl Into<PathBuf>) {
         self.recording = Some(file.into());
+    }
+
+    /// Hear this play, so that a number can ask what a player would have heard. It takes longer: a
+    /// picture's frame functions run after every tick. See [`TestGame::listen`].
+    ///
+    /// ```
+    /// use thrum::{Playtest, prelude::*};
+    /// const VOICE: SoundAsset = SoundAsset::new("sounds/voice");
+    /// fn night(test: &mut Playtest) {
+    ///     test.listens();
+    ///     test.number("voice", |game| Ok(game.heard().of(VOICE).came_through())).more_is_better();
+    /// }
+    /// ```
+    #[cfg(feature = "sound")]
+    pub const fn listens(&mut self) {
+        self.listens = true;
     }
 
     /// End the play once this holds after a tick.
@@ -430,16 +451,26 @@ impl Game {
 impl Scenario {
     /// What this scenario asks of the play of one seed.
     fn play(&self, seed: u64) -> Playtest {
-        let mut test = Playtest {
+        let mut test = Playtest::bare(seed);
+        (self.describe)(&mut test);
+        test
+    }
+}
+
+#[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+impl Playtest {
+    /// A play that starts as the game does and that nobody said anything about.
+    fn bare(seed: u64) -> Self {
+        Self {
             seed,
             scene: None,
             lasts: crate::seconds(60),
             bot: None,
             recording: None,
+            #[cfg(feature = "sound")]
+            listens: false,
             ends: Vec::new(),
             numbers: Vec::new(),
-        };
-        (self.describe)(&mut test);
-        test
+        }
     }
 }

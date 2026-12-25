@@ -118,6 +118,9 @@ impl<K: Copy + Ord> Router<K> {
         {
             return Some(id);
         }
+        if current.button.settled {
+            return None;
+        }
         let axis = index / 2;
         let cross = 1 - axis;
         let forwards = index % 2 == 1;

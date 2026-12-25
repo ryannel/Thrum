@@ -95,17 +95,18 @@ impl Atlas {
         self.full = false;
     }
 
-    /// The marks that draw a run laid out in `face` at `pixels`, or its soft shadow's. A thin
-    /// stroke's shadow spreads out to little, so it is made `shade` times as dark.
+    /// The marks that draw one span of a run, laid out in `face` at `pixels`, or its soft shadow's. A
+    /// thin stroke's shadow spreads out to little, so it is made `shade` times as dark.
     pub fn marks(
         &mut self,
         face: usize,
         pixels: u32,
-        run: &TextRun,
+        (run, span): (&TextRun, u32),
         shade: Option<u32>,
     ) -> Arc<[Mark]> {
         run.glyphs()
             .iter()
+            .filter(|glyph| glyph.span == span)
             .filter_map(|glyph| {
                 let key = Key {
                     face,

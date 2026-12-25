@@ -159,3 +159,151 @@ fn a_pause_part_way_through_a_tick_tells_it_once() -> Result {
     assert_eq!(struck, [0, 1, 0, 0, 0]);
     Ok(())
 }
+
+const YELL: SoundAsset = SoundAsset::new("yell");
+
+#[derive(Event)]
+struct Died;
+
+#[derive(crate::Scene, Default)]
+struct Yard;
+
+#[derive(crate::Scene, Default)]
+struct Over;
+
+/// How many ticks in somebody dies, and how many in the game goes on elsewhere.
+#[derive(Resource)]
+struct Fate {
+    dies: u64,
+    goes: u64,
+    again: bool,
+}
+
+#[derive(LocalActions)]
+struct Hands {
+    #[bind(Key::Space)]
+    wave: Button,
+}
+
+fn stand(mut entities: Entities<'_>) {
+    let cart = entities.spawn((Transform2d::at(5, 0),));
+    let hammer = entities.spawn((Transform2d::ORIGIN, Hammer));
+    let place = Transform2d::at(1, 0);
+    entities.attach(hammer).to(cart).keep_local(place);
+}
+
+#[expect(clippy::needless_pass_by_value, reason = "rules do so too")]
+fn end(tick: Tick, fate: Res<'_, Fate>, mut died: Emit<'_, Died>, mut scenes: Scenes<'_>) {
+    if tick.number() == TickNumber(fate.dies) {
+        died.send(Died);
+    }
+    if tick.number() == TickNumber(fate.goes) {
+        if fate.again {
+            scenes.go_to(Yard);
+        } else {
+            scenes.go_to(Over);
+        }
+    }
+}
+
+/// Which scene's function ran, how many deaths it read, where it found the hammer, and whether the
+/// player had just pressed the button.
+type Told = Arc<Mutex<Vec<(&'static str, usize, Option<f32>, bool)>>>;
+
+fn tell<S: crate::SceneType>(scene: &mut Scene<S>, told: &Told, name: &'static str) {
+    let told = Arc::clone(told);
+    scene.each_frame(
+        move |died: Events<'_, Died>,
+              hammers: Query<'_, &Pose2d, With<Hammer>>,
+              hands: MyInput<'_, Hands>,
+              mut audio: Audio<'_>,
+              mut request: Request<'_>| {
+            let count = died.read().count();
+            if count > 0 {
+                audio.play(YELL);
+                let _ = request.scene(Yard);
+            }
+            let at = hammers.iter().next().map(|at| at.position[0]);
+            let mut told = told.lock().unwrap();
+            told.push((name, count, at, hands.wave.pressed));
+        },
+    );
+}
+
+fn ending(told: &Told, fate: Fate) -> Game {
+    let (yard, over) = (Arc::clone(told), Arc::clone(told));
+    Game::new("Ending")
+        .resource(fate)
+        .scene(move |scene: &mut Scene<Yard>| {
+            scene.accepts::<Yard>();
+            scene.on_enter(stand);
+            scene.rules(end);
+            tell(scene, &yard, "yard");
+        })
+        .scene(move |scene: &mut Scene<Over>| tell(scene, &over, "over"))
+}
+
+/// The scene that is left reads what its last tick told, wherever in the tick its last picture was, and
+/// finds its world as that tick left it.
+#[test]
+fn the_last_tick_of_a_scene_is_told_once_by_that_scene() -> Result {
+    for again in [false, true] {
+        for alphas in [&[0.0_f32][..], &[0.0, 0.5], &[0.3], &[0.1, 0.6], &[1.0]] {
+            let told = Told::default();
+            let fate = Fate {
+                dies: 3,
+                goes: 4,
+                again,
+            };
+            let mut game = ending(&told, fate).test()?;
+            for tick in 1..=4 {
+                if tick == 4 {
+                    game.screen().key(Key::Space, true);
+                }
+                game.step()?;
+                for &alpha in alphas {
+                    game.draw_sample(1.0 / 240.0, Some(alpha), None)?;
+                }
+            }
+            let told = told.lock().unwrap().clone();
+            // The new scene is not asked for a second time.
+            assert_eq!(game.authority.state.scene_entry, 2);
+            let deaths: Vec<_> = told.iter().filter(|(_, died, ..)| *died > 0).collect();
+            assert_eq!(
+                deaths,
+                [&("yard", 1, Some(6.0), false)],
+                "{alphas:?}: {told:?}"
+            );
+            // The press after that scene's last picture is for the new one's first.
+            let waved: Vec<_> = told.iter().filter(|(.., waved)| *waved).collect();
+            assert_eq!(waved.len(), 1, "{alphas:?}: {told:?}");
+            assert_eq!(game.screen().sounds().len(), 1, "{alphas:?}");
+            // Where the game goes is no longer the old scene's to say.
+            assert!(game.screen.requested_scene.get_mut().is_none());
+        }
+    }
+    Ok(())
+}
+
+/// A test that changes the scene between two ticks leaves nothing unsaid either.
+#[test]
+fn a_scene_left_between_ticks_tells_its_last_tick() -> Result {
+    let told = Told::default();
+    let fate = Fate {
+        dies: 3,
+        goes: 99,
+        again: false,
+    };
+    let mut game = ending(&told, fate).test()?;
+    for _ in 0..3 {
+        game.step()?;
+        game.draw_sample(1.0 / 240.0, Some(0.5), None)?;
+    }
+    game.go_to(Over)?;
+    assert!(game.publish_screen_page(), "a host does so before it draws");
+    game.draw_sample(1.0 / 240.0, Some(0.5), None)?;
+    let told = told.lock().unwrap().clone();
+    assert_eq!(told[told.len() - 2], ("yard", 1, Some(6.0), false));
+    assert_eq!(told[told.len() - 1], ("over", 0, None, false));
+    Ok(())
+}

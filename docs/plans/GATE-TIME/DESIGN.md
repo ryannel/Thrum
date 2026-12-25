@@ -40,7 +40,16 @@ its lane beside it, its work in `run_step` in `check.rs`, and when it runs in `s
   changing a dependency or the compiler, run `./dev check-all`.
 - **A test's reads outside its package are declared.** Cargo cannot see them, so `DECLARED_EDGES` names each one, and a
   guard (`selection/reads.rs`) refuses a path out of a package that neither an edge nor a dependency covers.
-- **Three depths on the CPU.** `quick` lints and tests the changed packages. `check` takes the whole branch, lints the
+- **Every command builds a crate one way.** Cargo gives a crate the features that the selected packages ask for, and
+  compiles it again for each set, for each profile, and with and without incremental state. One checkout held 26 builds
+  of the engine, and a change that grew by a package began again. So a command that names packages also selects
+  `tools/dev-features`, which turns on what the whole workspace does and has nothing to build. With its feature `lines`
+  the features of `.config/long-tests.txt` are on too. `quick`, `gpu-tests` of named packages or cases and `./dev cargo`
+  build that way, incrementally. `check` and `slow` build without `lines` and once more with it, not incrementally.
+  Tests, programs and lints share `[profile.dev]`. `scripts/dev_features.py` holds the package to the workspace. Cargo's
+  own setting for this, `resolver.feature-unification`, is unstable in 1.100.
+- **Three depths on the CPU.** `quick` lints and tests the changed packages, with the features of the lines on. What only
+  a build without them holds is left to `check`. `check` takes the whole branch, lints the
   whole workspace, and adds the browser and Windows builds, doc tests, feature builds and suites. It also steps the
   example worlds whose timelines are kept when the change can reach their rules. Neither tests the other packages that
   depend on yours; `check-all` does, with each guard's own controls.
@@ -68,7 +77,7 @@ its lane beside it, its work in `run_step` in `check.rs`, and when it runs in `s
   compiler for each processor and not seven.
 - **The tests behind a feature are one build.** The lines of `.config/long-tests.txt` are compiled together, with every
   line's features on, while the workspace's own tests run. Their cases run last, without those the workspace's build
-  has already run.
+  has already run. The doc tests use it too, because an example may be behind one.
 - **The doc examples of a library are one program.** Rustdoc joins them, so the SDK's two thousand take half a minute,
   with the features its line in `.config/long-tests.txt` adds. One example that cannot join makes rustdoc compile every
   one alone, a quarter of an hour, without a word. The rule `doc-example` finds the kind that did.
@@ -76,7 +85,7 @@ its lane beside it, its work in `run_step` in `check.rs`, and when it runs in `s
   cargo-nextest runs the tests side by side while the run holds the GPU. When each line was a program of its own, its
   tests shared one process, and ten of them ran that process out of Metal's timers.
 - **Test programs are compiled for the compiler's speed.** The seven large crates that an edit compiles again are not
-  optimised, small crates lightly, and other people's fully (`[profile.test]` in `Cargo.toml`). A crate whose tests
+  optimised, small crates lightly, and other people's fully (`[profile.dev]` in `Cargo.toml`). A crate whose tests
   compute for long belongs outside that list.
 - **No empty test programs.** A library or program with no unit test says `test = false`, and a library with no doc
   example `doctest = false`. Cargo otherwise builds a program for each, and macOS scans every new program before it first

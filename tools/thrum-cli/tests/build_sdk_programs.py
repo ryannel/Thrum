@@ -19,7 +19,11 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 SDK = (ROOT / "tools/thrum-cli/support/sdk-package.txt").read_text().strip()
 PLAIN = {"sdk-fixture-dev-link": "THRUM_SDK_PLAIN", "sdk-fixture-serve-contract": "THRUM_SDK_SERVE"}
-DEV = {"sdk-fixture-dev-link-enabled": "THRUM_SDK_DEV", "sdk-fixture-playtest": "THRUM_SDK_PLAYTEST"}
+DEV = {
+    "sdk-fixture-dev-link-enabled": "THRUM_SDK_DEV",
+    "sdk-fixture-playtest": "THRUM_SDK_PLAYTEST",
+    "sdk-fixture-explore": "THRUM_SDK_EXPLORE",
+}
 # The SDK's own unit tests, one of which plays a match for `thrum mcp`.
 TESTS = "THRUM_SDK_TESTS"
 
@@ -55,10 +59,12 @@ def every_program():
         return found | {variable: str(workspace / name) for name, variable in PLAIN.items()}
     build = ["build", "--profile", "test", "-p", SDK]
     bins = lambda names: [part for name in names for part in ("--bin", name)]
-    # The features with which `./dev check` builds the SDK in this folder.
-    return (programs([*build, *bins(PLAIN), "--features", "multiplayer,outdoors"], env)
-            | programs([*build, *bins(DEV), "--features", "multiplayer,dev"], env)
-            | programs(["test", "--no-run", "-p", SDK, "--lib", "--features", "multiplayer,dev"], env))
+    # The features with which `./dev check` builds the SDK in this folder, and with which `./dev quick` does.
+    workspace = ["-p", "dev-features"]
+    lines = [*workspace, "--features", "dev-features/lines"]
+    return (programs([*build, *bins(PLAIN), *workspace], env)
+            | programs([*build, *bins(DEV), *lines], env)
+            | programs(["test", "--no-run", "-p", SDK, "--lib", *lines], env))
 
 
 def main():

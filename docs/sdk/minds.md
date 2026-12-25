@@ -54,6 +54,7 @@ fn yard(scene: &mut Scene) {
 | Order | What it does |
 |---|---|
 | `walk_to(x)`, `run_to(x)` | Goes there and stands. `x` is a place, or somebody, and then he stops a metre short |
+| `within(0.6).run_to(x)` | Stops so near to somebody instead, from middle to middle. With 0 he goes on until they touch |
 | `walk_round(MARK, rest)` | Goes from one of these marks to the next, in the order they were set, and looks about at each for as long as `rest` says. He begins at the nearest, and later where he left off |
 | `search(x, 8)` | Goes there and looks about, and then round the corners within 8 m, until another order. He begins anew when `x` is farther off than that |
 | `stop()` | Stands where he is |
@@ -64,10 +65,15 @@ fn yard(scene: &mut Scene) {
   may give its orders every tick, and one who is sent to somebody follows him. `walker.running()` before an order makes
   it one to run. A `Goal3d` holds a place, somebody or what was noticed, for a component that keeps where he is to go.
 - **He keeps his place.** Whoever is shouldered or moved more than a metre off where he stood walks back to it.
-- **`walker.going()` says how it goes,** as a `Going`: `Walking`, `Arrived`, `Waiting`, `NoWay` or `Falling`.
+- **One who is to catch somebody** needs `within`. `if walker.arrived()` is then true when he has him, and a rule that
+  waits for 0.8 m between two people waits for ever for one who stops at a metre.
+- **He opens doors** that have a [`Door3d`](doors.md), and shuts, unlocks or forces them if you say so.
+- **`walker.going()` says how it goes,** as a `Going`: `Walking`, `Arrived`, `Waiting`, `NoWay`, `AtDoor` or `Falling`.
   `walker.stood()` is how long he has been where he was sent.
 - **No way there?** He goes as near as he can and stands, and `going()` is `NoWay`. He sets off by himself when a way
   opens. The terminal says once why: *Entity 3 finds no way to (12, 3, 4): a step of 0.5 m, and it climbs 0.3 m.*
+- **Held up?** One who gets nowhere for five seconds is told of once, too: *Entity 3 has been held up on its way to
+  (12, 3, 4) since tick 1204 by entity 7, which stands in its way.*
 - **He walks up steps of 0.3 m and slopes of 45 degrees,** as `move_shape` does with its `step_up`. His size is his
   collider's. He takes the way his body fits through, so somebody larger may have to go round.
 - **To choose what is ground and wall,** name the layers: `Walker3d::new().on((GROUND, GLASS))`. Without it every solid
@@ -167,8 +173,9 @@ fn footsteps(runners: Query<(&Transform3d, &Runner)>, tick: Tick, mut noises: Re
 }
 ```
 
-It is heard within 12 m, and twice as far by one with `.hearing(2)`. That is everybody, so name whoever
-listens and makes a noise himself: `noises.make_by(guard, at.position, 6)` is one that this guard does not hear. A cry says more: it carries what the caller noticed. Name this rule beside `guard`, and one who sees a
+It is heard within 12 m, and twice as far by one with `.hearing(2)`. Behind shut [doors](doors.md) he hears half as
+far. That is everybody, so name whoever listens and makes a noise himself: `noises.make_by(guard, at.position, 6)` is
+one that this guard does not hear. A cry says more: it carries what the caller noticed. Name this rule beside `guard`, and one who sees a
 thief brings the others within 30 m:
 
 ```rust
