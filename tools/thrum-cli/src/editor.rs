@@ -14,7 +14,6 @@
 use std::{
     collections::BTreeMap,
     ffi::OsStr,
-    fs,
     io::{BufRead as _, BufReader, Write},
     path::{Path, PathBuf},
     process::{Command, ExitCode, Stdio},
@@ -27,6 +26,7 @@ use crate::{
     catalog::Assets,
     command_table::{CliContext, CliEntry},
     engine::{self, Set, Stage},
+    fs::{self, Run as _},
     metadata,
     refusal::Refusal,
     rules::{self, Cargo, has_kind, text},
@@ -176,7 +176,7 @@ pub(crate) fn sysroot(compiler: &OsStr) -> Result<PathBuf> {
     }
     let said = Command::new(compiler)
         .args(["--print", "sysroot"])
-        .output()?;
+        .run_and_read()?;
     Ok(String::from_utf8(said.stdout)?.trim().into())
 }
 
@@ -421,7 +421,7 @@ pub(crate) fn with_game<T>(
     environment: &ProcessEnvironment,
     act: impl FnOnce(&Cargo<'_>) -> Result<T>,
 ) -> Result<T> {
-    let directory = &directory.canonicalize()?;
+    let directory = &fs::canonicalize(directory)?;
     let metadata = metadata::matched(directory, None)?;
     let game = metadata::package(&metadata, directory)?;
     let compiler = rules::compiler(environment.rustc.clone(), directory)?;
@@ -488,7 +488,7 @@ pub(crate) fn check(cargo: &Cargo<'_>, to: &mut dyn Write) -> Result<bool> {
     let mut check = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .spawn()?;
+        .start()?;
     let mut messages = Vec::new();
     let said = check.stdout.take().ok_or("Cargo has no output")?;
     for line in BufReader::new(said).lines() {
@@ -508,12 +508,12 @@ fn game_folder(directory: &Path, saved: Option<&str>) -> Result<PathBuf> {
     let said = Command::new("cargo")
         .args(["metadata", "--no-deps", "--format-version", "1"])
         .current_dir(directory)
-        .output()?;
+        .run_and_read()?;
     if !said.status.success() {
         return Err(String::from_utf8_lossy(&said.stderr).trim().into());
     }
     let workspace = serde_json::from_slice(&said.stdout)?;
-    let game = game_beside(&workspace, &directory.canonicalize()?, saved);
+    let game = game_beside(&workspace, &fs::canonicalize(&directory)?, saved);
     let refusal = || Refusal::new("no-game", "the game must depend on thrum");
     Ok(game.ok_or_else(refusal)?.to_owned())
 }

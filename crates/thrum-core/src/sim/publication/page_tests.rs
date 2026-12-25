@@ -241,7 +241,7 @@ fn transient_identity_is_absent_from_net_lifecycle_and_component_diff() {
 }
 
 #[test]
-fn warm_two_hundred_spawn_burst_preserves_page_reservations() {
+fn a_burst_of_spawns_grows_a_page_by_its_rows_and_only_once() {
     let (mut world, mut pages) = fixture(256);
     for tick in 0..4 {
         publish(&mut pages, &world, tick, 0, None, &[]);
@@ -259,11 +259,19 @@ fn warm_two_hundred_spawn_burst_preserves_page_reservations() {
         pages.mark_structural(handle.slot);
     }
     publish(&mut pages, &world, 4, 0, None, &events);
-    assert_eq!(pages.reserved_bytes(PublicationPage::reserved_bytes), bytes);
     let page = pages.latest().expect("burst page");
     assert_eq!(page.len(), 202);
     assert_eq!(page.structural_events().len(), 200);
     assert_eq!(page.dirty().component::<u32>().len(), 200);
+    drop(page);
+    // One page has the rows of the burst now, and the other three when their turn comes.
+    let rows = size_of::<Option<u32>>() * 2 + size_of::<Option<u64>>();
+    let reserved = |pages: &SnapshotRing<_>| pages.reserved_bytes(PublicationPage::reserved_bytes);
+    assert_eq!(reserved(&pages), bytes + (256 - 64) * rows);
+    for tick in 5..12 {
+        publish(&mut pages, &world, tick, 0, None, &[]);
+    }
+    assert_eq!(reserved(&pages), bytes + 4 * (256 - 64) * rows);
 }
 
 #[test]
@@ -391,13 +399,16 @@ fn partitioned_pages_keep_held_values_and_exact_pairs_across_independent_layouts
     publish(&mut pages, &world, 0, 0, None, &[]);
     let held = pages.latest().expect("held baseline");
     assert_partitioned_values(&held, &[10, 11, 12, 13], &[0, 1, 0, 1]);
-    let bytes = pages.reserved_bytes(PublicationPage::reserved_bytes);
+    let mut warm = 0;
     let mut positions = [10, 11, 12, 13];
     let mut activity = [0, 1, 0, 1];
     let mut prior_pair = positions;
     let mut source_layout_differed = false;
     let mut authority_layout_differed = false;
     for tick in 1..=8 {
+        if tick == 5 {
+            warm = pages.reserved_bytes(PublicationPage::reserved_bytes);
+        }
         let old_positions = positions;
         let old_activity = activity;
         // Authority applies these changes in reverse slot order. A warm page
@@ -469,7 +480,7 @@ fn partitioned_pages_keep_held_values_and_exact_pairs_across_independent_layouts
             );
         }
     }
-    assert_eq!(pages.reserved_bytes(PublicationPage::reserved_bytes), bytes);
+    assert_eq!(pages.reserved_bytes(PublicationPage::reserved_bytes), warm);
 }
 
 #[test]
@@ -529,7 +540,7 @@ fn partitioned_boundary_deletion_and_reuse_preserve_neighbor_identity() {
 }
 
 #[test]
-fn partitioned_warm_two_hundred_spawns_keep_reservations_and_existing_neighbors() {
+fn a_partitioned_burst_grows_a_page_once_and_keeps_existing_neighbors() {
     let (mut world, mut pages) = partitioned_fixture(256);
     for tick in 0..4 {
         publish(&mut pages, &world, tick, 0, None, &[]);
@@ -565,7 +576,15 @@ fn partitioned_warm_two_hundred_spawns_keep_reservations_and_existing_neighbors(
             assert_eq!(page.previous_component::<u32>(handle), None);
         }
     }
-    assert_eq!(pages.reserved_bytes(PublicationPage::reserved_bytes), bytes);
+    drop(page);
+    // One page has the rows of the burst now, and the other three when their turn comes.
+    let rows = size_of::<Option<u32>>() * 2 + size_of::<Option<u64>>();
+    let reserved = |pages: &SnapshotRing<_>| pages.reserved_bytes(PublicationPage::reserved_bytes);
+    assert_eq!(reserved(&pages), bytes + (256 - 64) * rows);
+    for tick in 5..12 {
+        publish(&mut pages, &world, tick, 0, None, &[]);
+    }
+    assert_eq!(reserved(&pages), bytes + 4 * (256 - 64) * rows);
 }
 
 /// Every observable part of a page, for serial/parallel differential checks.

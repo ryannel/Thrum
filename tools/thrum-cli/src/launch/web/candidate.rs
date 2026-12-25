@@ -2,6 +2,7 @@
 //! document. Its game() and startup checks run without a canvas or device.
 //! The live page is not replaced until that validation has succeeded.
 use super::{Edition, Server, Session, bind, bindgen_snippet};
+use crate::fs;
 use crate::{
     Result,
     args::Mode,
@@ -13,7 +14,7 @@ use crate::{
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
-    fs, io,
+    io,
     path::{Path, PathBuf},
     thread,
     time::{Duration, Instant},

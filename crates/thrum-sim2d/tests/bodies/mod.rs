@@ -1,4 +1,5 @@
 //! The rigid-body step, judged by what bodies do. Each claim is WP11.1's numbered case.
+mod among;
 mod motion;
 mod upright;
 mod world;

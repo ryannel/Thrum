@@ -18,7 +18,7 @@ use thrum_core::{
 /// Overlap a resting contact is allowed.
 const SLOP: N = N::literal(0.005);
 /// Gap within which a pair keeps contact points before either moves.
-const SPECULATIVE: N = N::literal(0.02);
+pub(super) const SPECULATIVE: N = N::literal(0.02);
 /// Stiffness of a contact between two moving bodies, capped at a quarter of the sub-step rate.
 const CONTACT_HERTZ: N = N::literal(60.0);
 /// Damping ratio of a contact.
@@ -269,6 +269,16 @@ impl BodyStep {
     /// # Panics
     /// More than `u32::MAX` bodies.
     pub fn step(
+        &mut self,
+        settings: &Settings,
+        bodies: &mut [BodyEntry],
+        contacts: &mut Contacts,
+        events: &mut Vec<ContactEvent>,
+    ) -> Result<(), StepError> {
+        self.run(settings, bodies, contacts, events)
+    }
+
+    pub(super) fn run(
         &mut self,
         settings: &Settings,
         bodies: &mut [BodyEntry],

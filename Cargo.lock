@@ -770,6 +770,7 @@ dependencies = [
  "crowd-2d",
  "crowd-sdk",
  "serde_json",
+ "thrum-engine",
  "thrum-test-support",
  "wasm-bindgen",
 ]

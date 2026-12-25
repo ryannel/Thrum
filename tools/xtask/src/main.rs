@@ -114,6 +114,8 @@ struct WebLint {
     packages: &'static [&'static str],
     targets: &'static str,
     features: Option<&'static str>,
+    /// Whether the packages' own default features are on.
+    default_features: bool,
 }
 
 // Separate invocations keep Cargo from unifying features across these configurations.
@@ -122,37 +124,58 @@ const WEB_LINT: &[WebLint] = &[
         packages: &["thrum-engine"],
         targets: "--lib",
         features: None,
+        default_features: true,
     },
     WebLint {
         packages: &["thrum-engine"],
         targets: "--lib",
         features: Some("multiplayer,dev"),
+        default_features: true,
     },
     WebLint {
         packages: &["thrum-audio"],
         targets: "--lib",
         features: Some("mix-module"),
+        default_features: true,
     },
     WebLint {
         packages: &["thrum-transport", "link-proof"],
         targets: "--lib",
         features: Some("thrum-transport/browser"),
+        default_features: true,
     },
     WebLint {
         packages: &["v1-game", "thrum-app"],
         targets: "--lib",
         features: None,
+        default_features: true,
     },
     // The development page also supports material hook reload.
     WebLint {
         packages: &["v1-game", "thrum-app"],
         targets: "--lib",
         features: Some("dev-material"),
+        default_features: true,
     },
     WebLint {
         packages: &["thrum-starter", "thrum-app"],
         targets: "--all-targets",
         features: None,
+        default_features: true,
+    },
+    // The page that ships, as `sh examples/v1-game/web/build.sh` builds it, without what proves the engine.
+    WebLint {
+        packages: &["v1-game"],
+        targets: "--lib",
+        features: None,
+        default_features: false,
+    },
+    // A page of a game that has neither an interface nor sound.
+    WebLint {
+        packages: &["thrum-engine"],
+        targets: "--lib",
+        features: Some("play"),
+        default_features: false,
     },
 ];
 
@@ -181,6 +204,9 @@ pub(crate) fn check_web() -> TaskResult {
         }
         if let Some(features) = lint.features {
             args.extend(["--features", features]);
+        }
+        if !lint.default_features {
+            args.push("--no-default-features");
         }
         args.extend(["--", "-D", "warnings"]);
         cargo(&args)?;
@@ -401,6 +427,7 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
                 return Ok(judged.code);
             }
             "slow" => return slow_tests::run(&root, rest),
+            "long-tests" => return long_tests::command(&root, rest),
             "pictures" => return pictures::command(&root, rest),
             _ => {}
         }
@@ -439,7 +466,6 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
             }
         }
         "quick" => return quick::run(&root, args.get(2).map(String::as_str)),
-        "long-tests" => return Ok(long_tests::run(&root, &[])?.code),
         "fmt" => cargo(&["fmt", "--all"])?,
         "starter" if args.get(1).map(String::as_str) == Some("--web") => {
             python(&["scripts/scene_web.py", "examples/starter"])?;

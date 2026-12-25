@@ -1,3 +1,4 @@
+use crate::fs::Run as _;
 use std::{
     collections::BTreeSet,
     io::Write,
@@ -113,7 +114,7 @@ pub(super) fn check_root_name(
     let folder = probe_target(cargo)?.join("doc");
     let document = folder.join(format!("{crate_name}.json"));
     mark_documented(&folder.join(&crate_name), &document)?;
-    let document: Value = serde_json::from_slice(&std::fs::read(document)?)?;
+    let document: Value = serde_json::from_slice(&crate::fs::read(document)?)?;
     let index = &document["index"];
     let items = index[document["root"].to_string()]["inner"]["module"]["items"]
         .as_array()
@@ -157,14 +158,14 @@ pub(super) fn check_root_name(
 fn mark_documented(folder: &Path, document: &Path) -> Result<()> {
     let index = folder.join("index.html");
     if !index.exists() {
-        std::fs::create_dir_all(folder)?;
-        std::fs::write(
+        crate::fs::create_dir_all(folder)?;
+        crate::fs::write(
             &index,
             "<!-- thrum check: this game was documented as JSON for its rules check. -->\n",
         )?;
     }
-    let written = std::fs::metadata(document)?.modified()?;
-    let file = std::fs::File::options().write(true).open(&index)?;
+    let written = crate::fs::metadata(document)?.modified()?;
+    let file = crate::fs::open_as(&index, crate::fs::File::options().write(true))?;
     if file.metadata()?.modified()? < written {
         file.set_modified(written)?;
     }
@@ -215,7 +216,7 @@ pub(crate) fn build(
         let wrapper = cargo.engine.programs()?.join(&program_name);
         engine::once(&wrapper, |file| {
             let made = compile(&cargo.compiler, work, &program_name, WRAPPER, |_| {})?;
-            std::fs::copy(made, file)?;
+            crate::fs::copy(made, file)?;
             Ok(())
         })?;
         // The library sits by the game's Cargo output, not the command's, so every command that
@@ -228,7 +229,7 @@ pub(crate) fn build(
             })
             .join(text(cargo.game, "name")?)
             .join(format!("lib{}.rlib", name.replace('-', "_")));
-        std::fs::create_dir_all(library.parent().ok_or("probe library has no folder")?)?;
+        crate::fs::create_dir_all(library.parent().ok_or("probe library has no folder")?)?;
         let own = cargo.engine.wrapper(cargo.directory).unwrap_or_default();
         let probe = |marker: &str| -> Result<Vec<Value>> {
             let mut command = command(Some(marker))?;
@@ -310,11 +311,11 @@ pub(crate) fn build(
 fn current(library: &Path) -> bool {
     let unit = library.with_extension("unit");
     let modified = |path: &Path| {
-        std::fs::metadata(path)
+        crate::fs::metadata(path)
             .and_then(|data| data.modified())
             .ok()
     };
-    std::fs::read_to_string(unit).is_ok_and(|binary| {
+    crate::fs::read_to_string(unit).is_ok_and(|binary| {
         matches!(
             (modified(library), modified(Path::new(binary.trim_end()))),
             (Some(library), Some(binary)) if library >= binary
@@ -332,7 +333,7 @@ pub(super) fn run(
     command.current_dir(cargo.directory);
     cargo.assets.apply(&mut command);
     command.args(ask);
-    let output = command.output()?;
+    let output = command.run_and_read()?;
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr)
             .trim_end()
@@ -374,7 +375,7 @@ fn compile(
         .stdout(Stdio::null())
         .stdin(Stdio::piped());
     arguments(&mut command);
-    let mut child = command.arg("-").spawn()?;
+    let mut child = command.arg("-").start()?;
     child
         .stdin
         .take()

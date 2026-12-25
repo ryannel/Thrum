@@ -283,7 +283,7 @@ class Browser:
         shutil.rmtree(work / "chrome", ignore_errors=True)
         log = (output / "browser-driver.log").open("a")
         self.child = stack.enter_context(subprocess.Popen(
-            ["/usr/bin/caffeinate", "-di", "node", ROOT / "scripts/sdk_invite_browser.mjs", output, work / "chrome"],
+            ["node", ROOT / "scripts/sdk_invite_browser.mjs", output, work / "chrome"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True, cwd=ROOT))
         stack.callback(self.quit)
 
