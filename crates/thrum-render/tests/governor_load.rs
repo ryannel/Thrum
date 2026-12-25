@@ -497,6 +497,45 @@ fn the_fast_rate_comes_back_after_a_hitch_and_after_a_heavy_place() {
     }
 }
 
+/// Nobody times the chip of such a page, so all that speaks is how long each picture stayed. A chip at
+/// the very edge of the refresh makes some of them late and never three in a row, which a player
+/// sees as well as he sees a run of them.
+#[test]
+fn an_untimed_page_gives_way_to_pictures_that_are_late_now_and_then() {
+    let mut machine = Machine::new(120, Order::STANDARD);
+    machine.source = TimingSource::AnimationFrame;
+    let edge = Load {
+        fixed: 6.5,
+        pixels: 4.0,
+        ..LIGHT
+    };
+    machine.run(20, edge);
+    let (state, changes) = machine.run(60, edge);
+    // One in six was late before. What is left is too seldom to tell from somebody else's work.
+    let pictures = 60 * 120 / u64::from(state.refreshes);
+    assert!(
+        machine.late * 30 < pictures && changes <= 8,
+        "{} of {pictures} pictures late, {changes} changes: {:?}",
+        machine.late,
+        given(&state)
+    );
+    // One late picture now and then is somebody else's, and costs nothing.
+    let mut machine = Machine::new(120, Order::STANDARD);
+    machine.source = TimingSource::AnimationFrame;
+    for frame in 0..2_000 {
+        let load = if frame % 11 == 0 {
+            Load {
+                fixed: 9.0,
+                ..LIGHT
+            }
+        } else {
+            LIGHT
+        };
+        let state = machine.picture(load);
+        assert_eq!((given(&state), state.refreshes), (Vec::new(), 1));
+    }
+}
+
 /// Rules that run at every refresh run twice for a picture that stays for two. That is not what they
 /// would cost one that stays for one.
 #[test]
