@@ -599,6 +599,15 @@ impl LaunchOptions {
             "--thrum-capture-plan" => options.capture_plan = Some(value.into()),
             "--thrum-costs" => options.costs = Some(Costs::Record(value.into())),
             "--thrum-paired" => options.costs = Some(Costs::TakeTurns),
+            #[cfg(feature = "dev")]
+            "--thrum-shader-edits" => {
+                std::fs::read_to_string(value)
+                    .map_err(|why| why.to_string())
+                    .and_then(|edits| {
+                        thrum_render::live_shaders::try_edits(&edits).map_err(|why| why.to_string())
+                    })
+                    .map_err(|why| Error::invalid("shader edits", why))?;
+            }
             "--thrum-pad-script" => options.pad.script = Some(value.into()),
             "--thrum-pad-trace" => options.pad.trace = Some(value.into()),
             #[cfg(feature = "sound")]
