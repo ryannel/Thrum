@@ -273,21 +273,32 @@ impl Births {
             found[known] = true;
         }
         waiting.retain(|&known| !found[known]);
-        let mut pairs = Vec::new();
-        for (birth, _) in fresh
-            .iter()
-            .enumerate()
-            .filter(|(at, _)| same[*at].is_none())
-        {
-            for &known in &waiting {
-                let apart = fresh[birth].apart(&self.known[known], near, self.within);
-                pairs.extend(apart.map(|(far, ticks)| (far, ticks, birth, known)));
-            }
+        let mut alike: HashMap<(Maker, Kind), Vec<usize>> = HashMap::new();
+        for known in waiting {
+            let Newborn { maker, kind, .. } = self.known[known].born;
+            alike.entry((maker, kind)).or_default().push(known);
         }
-        pairs.sort_unstable_by(|a, b| {
-            a.0.total_cmp(&b.0)
-                .then((a.1, a.2, a.3).cmp(&(b.1, b.2, b.3)))
-        });
+        let mut pairs = Vec::new();
+        for (at, birth) in fresh.iter().enumerate() {
+            let Some(alike) = alike.get(&(birth.born.maker, birth.born.kind)) else {
+                continue;
+            };
+            if same[at].is_some() {
+                continue;
+            }
+            let apart = |&known: &usize| {
+                let (far, ticks) = birth.apart(&self.known[known], near, self.within)?;
+                Some((far, ticks, at, known))
+            };
+            // A rule that makes a hail of things has a few that each could be, and the rest are not looked at.
+            let mut close: Vec<_> = alike.iter().filter_map(apart).collect();
+            if close.len() > CLOSE {
+                close.select_nth_unstable_by(CLOSE, nearer);
+                close.truncate(CLOSE);
+            }
+            pairs.extend(close);
+        }
+        pairs.sort_unstable_by(nearer);
         for (.., birth, known) in pairs {
             if same[birth].is_none() && !std::mem::replace(&mut found[known], true) {
                 same[birth] = Some(known);
@@ -316,6 +327,17 @@ impl Births {
         self.fresh.clear();
     }
 }
+
+/// How far apart two births are in place and in ticks, and which they are.
+type Pair = (f32, u64, usize, usize);
+
+fn nearer(a: &Pair, b: &Pair) -> std::cmp::Ordering {
+    let far = a.0.total_cmp(&b.0);
+    far.then_with(|| (a.1, a.2, a.3).cmp(&(b.1, b.2, b.3)))
+}
+
+/// The most things that one that was just made is held against.
+const CLOSE: usize = 4;
 
 /// How many ticks lie between two looks for names that nothing has any more: more than a match is ever ahead.
 const LOOKS_AFTER: u64 = 256;
@@ -389,6 +411,20 @@ mod tests {
         let renumbered = make(&mut births, 20, &made);
         assert_eq!(renumbered.of(Entity(3)), Some(Entity(4)));
         assert_eq!(renumbered.of(Entity(4)), Some(Entity(3)));
+    }
+
+    #[test]
+    fn each_thing_of_a_hail_is_known_again() {
+        let at = |x: u8| f32::from(x);
+        let mut births = Births::default();
+        let hail: Vec<_> = (0..20).map(|n| (3 + u128::from(n), RULE, at(n))).collect();
+        make(&mut births, 20, &hail);
+        births.play_again(10, 6.0);
+        // Another's comes first, and all of them stand a little further on.
+        let mut again = vec![(3, RULE, 90.0)];
+        again.extend((0..20).map(|n| (4 + u128::from(n), RULE, at(n) + 0.2)));
+        let renumbered = make(&mut births, 20, &again);
+        assert!((3..23).all(|was| renumbered.of(Entity(was)) == Some(Entity(was + 1))));
     }
 
     #[test]
