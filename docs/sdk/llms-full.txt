@@ -8921,7 +8921,8 @@ points you gave.
 
 A rule says what happened with an event. A frame function makes it felt: it kicks the camera, holds the
 gun and draws the flash, the smoke and the hole in the wall. All of that belongs to one screen and never
-changes play, so a match, a replay and a save know nothing of it.
+changes play, so a match, a replay and a save know nothing of it. Only [the hit stop](#stop-for-a-blow) is
+a rule's.
 
 `thrum new cloister --template first-person` starts with a thing in the hand and a kick for each throw.
 
@@ -9027,6 +9028,99 @@ A `Spring` moves a number of your own to a target without a jump, the same at an
 there after the time you give. Here it turns the rule's steps into a smooth climb. `Spring::at(70.0)`
 starts one elsewhere than at zero, `value()` reads it, and `spring.bounce = 0.2` makes it swing past.
 `lifted` stops short of straight up, as the camera does.
+
+## Stop for a blow
+
+A few still moments make a blow land. The rule that knows it landed asks for them:
+
+```rust
+use thrum::prelude::*;
+
+const SPARKS: EffectAsset = EffectAsset::new("effects/sparks");
+
+#[derive(Component)]
+struct Hammer {
+    landed: bool,
+}
+
+#[derive(Event)]
+struct Struck {
+    at: Vec3,
+}
+
+fn forge(scene: &mut Scene) {
+    scene.rules(strike);
+    scene.each_frame(sparks);
+}
+
+fn strike(hammer: &mut Hammer, at: &Transform3d, mut stop: HitStop, mut struck: Emit<Struck>) {
+    if std::mem::take(&mut hammer.landed) {
+        stop.hold(seconds(0.06));
+        struck.send(Struck { at: at.position });
+    }
+}
+
+fn sparks(struck: Events<Struck>, mut draw: Draw3d, mut camera: Screen<Camera3d>) {
+    for blow in struck.read() {
+        draw.burst(SPARKS, blow.at);
+        camera.shake(0.03);
+    }
+}
+```
+
+From the next tick the scene's rules wait, and everything they move stands still, with `frame.in_scene()`
+and every timer. The camera, the particles, the sound and the interface go on. A button pressed meanwhile
+counts when the rules go on. The longest hold asked for wins, and none lasts more than half a second.
+
+| A blow | Hold for |
+|---|---|
+| A light hit, a parry | 0.03 to 0.05 seconds |
+| A heavy hit, a kill | 0.06 to 0.12 |
+| The last blow of a fight | up to 0.3 |
+
+It is part of the world, so it stops everybody, and a save, a replay and a player who joins in the middle of
+one have it too. That suits one player, or several at one machine. In an online match the others would get it
+a round trip late, as a jerk: there, use `flash` and `kick` on the two who fight. The game says so in the
+terminal if a match holds.
+
+## Look through a lens
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Event)]
+struct Blast;
+
+fn alley(scene: &mut Scene) {
+    scene.camera(Camera3d::eyes_of_my_character().height(1.6));
+    scene.lens(Lens::clean().vignette(0.4).grain(0.4).fringe(0.3).bend(0.4));
+    scene.each_frame(dazzle);
+}
+
+fn dazzle(blasts: Events<Blast>, mut lens: Screen<Lens>) {
+    for _ in blasts.read() {
+        lens.flash(2.0, seconds(0.4));
+    }
+}
+```
+
+| Part | At 1 | What it does |
+|---|---|---|
+| `vignette` | The corners are black | Darkens toward the edges |
+| `grain` | Heavy film grain | New in each picture, and still in one shown again |
+| `fringe` | Colours part by a hundredth at the corners | Red and blue edges |
+| `bend` | A door viewer | Straight lines bow outward, and `camera.ray` bends with them |
+| `exposure` | One stop: twice as bright | −1 is half as bright |
+
+Each is also a field, as `lens.vignette = 0.8`, so a frame function can darken the edges as the player's
+health falls. `lens.flash(stops, time)` is an exposure that dies away, and flashes add up. A player can turn
+flashes down [in the menu](interface.md#give-the-game-its-options-menu). The interface lies in front of the lens and stays straight and clean.
+
+- What the lens bends, a click bends with it: `camera.ray(pointer.position())` finds what is under the pointer.
+- A bent picture brings its middle nearer, by a tenth at 0.4 and a quarter at 1. Widen `camera.fov` if that
+  is too near.
+- A scene without `scene.lens` pays nothing, and a `Screen<Lens>` in one is refused with T0218. Put in
+  `Lens::clean()` for a lens that only a flash or a wound changes. That costs nothing until it does.
 
 ## Hold something in first person
 
@@ -9297,8 +9391,8 @@ must see, or what must push something, is an entity. Going back in time clears t
 
 ## Check it in a test
 
-`screen().model_pose(gun)`, `spot(..)`, `camera3d()` and `lights3d()` answer as the last picture had
-them, kicks included. `bursts3d()`, `particles3d()`, `lines3d()` and `decals()` list what `Draw3d` drew, each
+`screen().model_pose(gun)`, `spot(..)`, `camera3d()`, `lens()` and `lights3d()` answer as the last picture had
+them, kicks and flashes included: `lens().stops()` is how much brighter the lens made it. `bursts3d()`, `particles3d()`, `lines3d()` and `decals()` list what `Draw3d` drew, each
 as a `DrawnBurst3d`, a `DrawnParticle3d`, a `DrawnLine3d` or a `DrawnDecal`. The `kind` of a line is a
 `DrawnLineKind3d`: a tracer, a trail or a plain line.
 
@@ -11980,7 +12074,7 @@ fn engines(cars: Query<'_, (Entity, &Car)>, mut shown: Shown<'_, Sound>) {
 ```rust
 use thrum::prelude::*;
 
-const CLIFF: SoundAsset = SoundAsset::new("sounds/shot_far");
+const SHOT: SoundAsset = SoundAsset::new("sounds/shot");
 const STEPS: [SoundAsset; 2] = [SoundAsset::new("sounds/step_1"), SoundAsset::new("sounds/step_2")];
 const ROCK: Layer = Layer::new("rock");
 
@@ -11990,7 +12084,9 @@ struct Step {
 }
 
 #[derive(Event)]
-struct Bang;
+struct Bang {
+    at: Vec3,
+}
 
 #[derive(Component)]
 struct Door {
@@ -11998,7 +12094,7 @@ struct Door {
 }
 
 fn quarry(scene: &mut Scene) {
-    scene.acoustics(Acoustics::open().walls(ROCK));
+    scene.acoustics(Acoustics::valley().walls(ROCK));
     scene.each_frame(noises);
 }
 
@@ -12012,9 +12108,9 @@ fn noises(
     for step in steps.read() {
         audio.play_any(&STEPS).at(step.at).radius(15.0).pitch_between(0.95, 1.05);
     }
-    // A cliff 120 metres off answers as if from twice as far, 0.7 seconds later.
-    for _ in bangs.read() {
-        audio.play(CLIFF).at([90.0, 10.0, -222.0]).radius(900.0).muffled(0.0).travels();
+    // A shot across the valley arrives late, and the slopes answer it.
+    for bang in bangs.read() {
+        audio.play(SHOT).at(bang.at).radius(900.0).travels();
     }
     // Each door has the `Sound` of the machine behind it.
     for (entity, door) in &doors {
@@ -12035,8 +12131,44 @@ scene has 16.
   door, a crate or anything else that is an entity, which the level does not know.
 - `.travels()` makes a sound arrive late, as thunder does: 343 metres take a second. At most 128 wait at once, and
   they go with the scene. One played at more than twice its radius is out of range at once.
-- A scene that does not say `scene.acoustics` is open, with every layer a wall. `Screen<Acoustics>` changes it while a
-  scene that says it runs.
+- A scene that does not say `scene.acoustics` is open, with every layer a wall and no echo. `Screen<Acoustics>` changes
+  it while a scene that says it runs.
+
+## Give a place its echo
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Resource)]
+struct Ground {
+    indoors: bool,
+}
+
+fn farm(scene: &mut Scene) {
+    scene.acoustics(Acoustics::valley().size(150));
+    scene.each_frame(indoors);
+}
+
+fn indoors(ground: Res<Ground>, mut place: Screen<Acoustics>) {
+    *place = if ground.indoors { Acoustics::room() } else { Acoustics::valley().size(150) };
+}
+```
+
+| Place | What comes back |
+|---|---|
+| `Acoustics::open()` | Nothing |
+| `Acoustics::room()` | A furnished room of six metres: short and close, half a second |
+| `Acoustics::hall()` | A hall or a church, two seconds |
+| `Acoustics::cave()` | Loud, dull and long, three and a half seconds |
+| `Acoustics::valley()` | The first slope after 0.7 seconds, then the others from their own sides, each duller |
+
+- `.echo(0.5)` makes it half as loud, and `.echo(0.0)` silences it.
+- `.size(150)` is how many metres off the nearest wall or slope is, up to 170. The first echo comes when a sound has
+  gone there and back, 343 metres in a second, and a larger place rings for longer.
+- Every sound with a place echoes, loops too. One without a place, such as a menu's click, stays dry. A far shot is
+  mostly echo, as it is outdoors.
+- A change takes half a second, so walking through a door needs no care.
+- The place is yours to say. The engine does not measure the level.
 
 ## Make the music follow the fight
 
@@ -12800,10 +12932,13 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Kick the camera for a shot or a landing in 3D | `camera.kick(Kick::up(1.5))` on `Screen<Camera3d>` | [Make a 3D game feel good](feel.md) |
 | Make a person or an animal walk | A `Figure` beside its `Model` | [Make a person walk](figures.md) |
 | Give somebody a cloak that swings | A mesh called Cloak in the model's file | [Give somebody a cloak](cloth.md) |
+| Stop the world for a moment when a blow lands | `HitStop` in the rule | [Make a 3D game feel good](feel.md) |
+| Darken, grain, bend or dazzle the picture | `scene.lens(..)` and `Screen<Lens>` | [Make a 3D game feel good](feel.md) |
 | Show a gun or a torch in first person | `Shown<Model>` and `hold_at` | [Make a 3D game feel good](feel.md) |
 | Move a number of the screen smoothly | A `Spring` in a `Screen` value | [Make a 3D game feel good](feel.md) |
 | Turn part of a 3D game's look off or up | `Game::look` with a `Look` | [Light a 3D scene](light3d.md) |
 | Play a sound when something happens | `PlaySound` from a frame function | [Give a game sound](sound.md) |
+| Give a cave or a valley its echo | `scene.acoustics(Acoustics::cave())` | [Give a game sound](sound.md) |
 | Make the music follow play | Music layers | [Give a game sound](sound.md) |
 
 ## Keep, test and inspect
@@ -12950,7 +13085,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0215 | The game has a scene with a `Camera2d` and a scene with a `Camera3d`, a sky or ground. | Give every scene that shows a world the same kind of camera, with `scene.camera`. A menu with only an interface needs none ([3D scenes](scenes3d.md)). |
 | T0216 | A code change turned the running game from 2D to 3D, or back. | Stop the game and start it again. |
 | T0217 | `Game::max_entities` and the scenes' `level_shapes` ask for more models than this device can hold at once. | Lower the one that is large. A browser holds fewer than a Mac ([3D scenes](scenes3d.md)). |
-| T0218 | A frame function takes a screen value that nothing in the game shows or hears: `Screen<Acoustics>` in a scene that does not say its acoustics, or the camera or sky of the other kind of scene. | Add what the message names, such as `scene.acoustics(Acoustics::open())` ([sound](sound.md)), or take the value of this kind of scene. |
+| T0218 | A frame function takes a screen value that nothing in the game shows or hears: `Screen<Acoustics>` in a scene that does not say its acoustics, `Screen<Lens>` in one with no lens, or the camera or sky of the other kind of scene. | Add what the message names, such as `scene.acoustics(Acoustics::open())` ([sound](sound.md)) or `scene.lens(Lens::clean())` ([feel](feel.md#look-through-a-lens)), or take the value of this kind of scene. |
 | T0219 | A rule, a frame function or a move names a phase that its scene never declares, or the scene names a phase and no first one. | Name the first phase with `scene.phases(..)`, and declare a phase with fields with `scene.phase(..)` ([rules](rules.md#split-a-scene-into-phases)). |
 | T0220 | A phase says `.then(..)` or `.then_run(..)` and never how long it lasts. | Say its length first, with `.lasts(seconds(3))`, or leave the phase from a rule with `go_to`. |
 | T0221 | A game says something that its scenes never use: a background, 2D light, sprite shader or `Draw2d` in a 3D game, a `Look`, `Draw3d` or `Shown<Model>` in a 2D one, or physics settings that no step, rule or frame function reads. | Use what the message names for this kind of scene ([3D scenes](scenes3d.md)), or add the step ([bodies](bodies.md)). |
@@ -13172,7 +13307,7 @@ frame function changes it with `Screen<Acoustics>`.
 ```rust
 use thrum::prelude::*;
 const ROCK: Layer = Layer::new("rock");
-fn quarry(scene: &mut Scene) { scene.acoustics(Acoustics::open().walls(ROCK)); }
+fn quarry(scene: &mut Scene) { scene.acoustics(Acoustics::valley().walls(ROCK)); }
 ```
 
 Implements `Clone`, `Debug`, `Default`.
@@ -13189,6 +13324,86 @@ does not say its acoustics is open.
 ```rust
 use thrum::prelude::*;
 fn outside(mut acoustics: Screen<Acoustics>) { *acoustics = Acoustics::open(); }
+```
+
+### `Acoustics::valley`
+
+```rust
+pub const fn valley() -> Self
+```
+
+A valley: the nearest slope answers a shot after 0.7 seconds, the others after it, each from
+its own side and the later the duller.
+
+```rust
+use thrum::prelude::*;
+fn river(scene: &mut Scene) { scene.acoustics(Acoustics::valley().size(150)); }
+```
+
+### `Acoustics::room`
+
+```rust
+pub const fn room() -> Self
+```
+
+A furnished room of six metres: close, short and a little dull.
+
+```rust
+use thrum::prelude::*;
+fn kitchen(scene: &mut Scene) { scene.acoustics(Acoustics::room()); }
+```
+
+### `Acoustics::hall`
+
+```rust
+pub const fn hall() -> Self
+```
+
+A hall or a church, whose tail lasts two seconds.
+
+```rust
+use thrum::prelude::*;
+fn nave(scene: &mut Scene) { scene.acoustics(Acoustics::hall()); }
+```
+
+### `Acoustics::cave`
+
+```rust
+pub const fn cave() -> Self
+```
+
+A cave: loud, dull and long.
+
+```rust
+use thrum::prelude::*;
+fn grotto(scene: &mut Scene) { scene.acoustics(Acoustics::cave().echo(0.6)); }
+```
+
+### `Acoustics::echo`
+
+```rust
+pub fn echo(self, loud: f32) -> Self
+```
+
+How loud the echo is: 0.5 for half as loud as the place gives it, 0 for none, and at most 2.
+
+```rust
+use thrum::prelude::*;
+let _carpeted = Acoustics::room().echo(0.5);
+```
+
+### `Acoustics::size`
+
+```rust
+pub fn size(self, metres: impl Into<Num>) -> Self
+```
+
+How far off the nearest wall or slope is, from 1 to 170 metres. The first echo comes when a
+sound has gone there and back, and a larger place rings for longer.
+
+```rust
+use thrum::prelude::*;
+let _small = Acoustics::cave().size(4);
 ```
 
 ### `Acoustics::walls`
@@ -16081,7 +16296,8 @@ pub fn ray(&self, point: [f32; 2]) -> Ray3d
 ```
 
 The line from the camera through a point of the screen, for picking what is under the
-pointer. The point is in the pixels `Pointer::position` gives, from the top left.
+pointer. The point is in the pixels `Pointer::position` gives, from the top left. A lens that
+bends the picture bends the line with it.
 
 ```rust
 use thrum::prelude::*;
@@ -20684,6 +20900,40 @@ fn impact(space: Space3d, shot: Entity) -> Option<Hit3d> { space.motion_of(shot)
 
 Implements `Clone`, `Copy`, `Data`, `Debug`, `PartialEq`.
 
+## `thrum::HitStop`
+
+```rust
+pub struct HitStop<'t>(_);
+```
+
+Hold the world still for a moment, to make a blow land.
+
+From the next tick the scene's rules wait, and everything they move stands still with every
+timer. The camera, particles, sound and interface go on. A button pressed meanwhile counts when
+the rules go on.
+
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Hammer { landed: bool }
+fn strike(hammers: Query<&Hammer>, mut stop: HitStop) {
+    if hammers.iter().any(|hammer| hammer.landed) { stop.hold(seconds(0.06)); }
+}
+```
+
+### `HitStop::hold`
+
+```rust
+pub fn hold(&mut self, time: Seconds)
+```
+
+Hold the world still for this long, from the next tick on. The longest hold that anybody
+asks for wins, and none lasts more than half a second. A scene that is entered meanwhile
+begins at once.
+
+```rust
+fn thud(mut stop: thrum::HitStop) { stop.hold(thrum::seconds(0.1)); }
+```
+
 ## `thrum::Holding`
 
 ```rust
@@ -21379,6 +21629,137 @@ Exclude a layer.
 ```rust
 use thrum::prelude::*;
 let _walking = Layers::of((Layer::new("walls"), Layer::new("floor"))).without(Layer::new("floor"));
+```
+
+## `thrum::Lens`
+
+```rust
+pub struct Lens {
+    pub vignette: f32,
+    pub grain: f32,
+    pub fringe: f32,
+    pub bend: f32,
+    pub exposure: f32,
+    /* private fields */
+}
+```
+
+The lens a 3D scene is seen through: `scene.lens` puts it in front of the scene, and a frame
+function changes it with `Screen<Lens>`.
+
+Each part but `exposure` goes from 0 for none to 1. The interface lies in front of the lens and
+stays as it is.
+
+```rust
+use thrum::prelude::*;
+fn bodycam(scene: &mut Scene) {
+    scene.lens(Lens::clean().vignette(0.4).grain(0.4).fringe(0.3).bend(0.4));
+}
+fn hurt(mut lens: Screen<Lens>) { lens.vignette = 0.8; }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Default`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Lens::clean`
+
+```rust
+pub const fn clean() -> Self
+```
+
+A lens that changes nothing until something is asked of it.
+
+```rust
+assert_eq!(thrum::Lens::clean(), thrum::Lens::default());
+```
+
+### `Lens::vignette`
+
+```rust
+pub const fn vignette(self, amount: f32) -> Self
+```
+
+Darken the picture toward its edges.
+
+```rust
+let _tunnel = thrum::Lens::clean().vignette(0.8);
+```
+
+### `Lens::grain`
+
+```rust
+pub const fn grain(self, amount: f32) -> Self
+```
+
+Lay film grain on the picture.
+
+```rust
+let _film = thrum::Lens::clean().grain(0.5);
+```
+
+### `Lens::fringe`
+
+```rust
+pub const fn fringe(self, amount: f32) -> Self
+```
+
+Part red and blue toward the corners.
+
+```rust
+let _cheap = thrum::Lens::clean().fringe(0.4);
+```
+
+### `Lens::bend`
+
+```rust
+pub const fn bend(self, amount: f32) -> Self
+```
+
+Bow straight lines outward.
+
+```rust
+let _wide = thrum::Lens::clean().bend(0.4);
+```
+
+### `Lens::exposure`
+
+```rust
+pub const fn exposure(self, stops: f32) -> Self
+```
+
+Brighten the picture by so many stops, or darken it for a negative number.
+
+```rust
+let _gloom = thrum::Lens::clean().exposure(-1.0);
+```
+
+### `Lens::flash`
+
+```rust
+pub fn flash(&mut self, stops: f32, time: Seconds)
+```
+
+Dazzle: brighten the picture by so many stops at once, and let it fall back in this time.
+Flashes add up. A player can turn them down in the menu.
+
+```rust
+use thrum::prelude::*;
+#[derive(Event)] struct Blast;
+fn dazzle(blasts: Events<Blast>, mut lens: Screen<Lens>) {
+    for _ in blasts.read() { lens.flash(2.0, seconds(0.4)); }
+}
+```
+
+### `Lens::stops`
+
+```rust
+pub fn stops(&self) -> f32
+```
+
+How much brighter the last picture was, in stops, with every flash in it.
+
+```rust
+use thrum::prelude::*;
+assert_eq!(Lens::clean().exposure(-1.0).stops(), -1.0);
 ```
 
 ## `thrum::Level2d`
@@ -30067,6 +30448,21 @@ let mut scene = Scene::<()>::default();
 scene.acoustics(Acoustics::open().walls(ROCK));
 ```
 
+### `Scene::lens`
+
+```rust
+pub fn lens(&mut self, lens: Lens)
+```
+
+See this 3D scene through a lens: a vignette, film grain, colour fringes, bent lines and the
+exposure. The screen's `Screen<Lens>` changes it while the scene runs. Put `Lens::clean()` in
+a scene where only something that happens changes it.
+
+```rust
+let mut scene = thrum::Scene::<()>::default();
+scene.lens(thrum::Lens::clean().vignette(0.4).grain(0.4));
+```
+
 ### `Scene::music`
 
 ```rust
@@ -36023,6 +36419,28 @@ let mut game = Game::new("Orchard")
     .unwrap();
 game.screen().picture(true).unwrap();
 assert_eq!(game.screen().camera3d().eye(), [0.0, 2.0, 6.0]);
+```
+
+### `TestScreen::lens`
+
+```rust
+pub fn lens(&self) -> Lens
+```
+
+Read the lens the last picture was seen through, with the flashes in it.
+
+```rust
+use thrum::prelude::*;
+let mut game = Game::new("Alley")
+    .scene(|scene: &mut Scene| {
+        scene.camera(Camera3d::looking_at([0.0, 2.0, 6.0], [0.0, 0.0, 0.0]));
+        scene.lens(Lens::clean().exposure(1.0));
+        scene.each_frame(|mut lens: Screen<Lens>| lens.flash(2.0, seconds(0.0)));
+    })
+    .test()
+    .unwrap();
+game.screen().picture(true).unwrap();
+assert_eq!(game.screen().lens().stops(), 3.0);
 ```
 
 ### `TestScreen::key`

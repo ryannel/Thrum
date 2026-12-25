@@ -1863,26 +1863,25 @@ impl super::SyntheticTargetInputs {
                         pass,
                         &frame.graph_ids.pre_tone,
                     )?;
-                    return frame
+                    let (tone, bound) = frame
                         .prepared
                         .display
-                        .edr
-                        .as_ref()
-                        .ok_or(RenderError::GraphPassMismatch)?
-                        .encode(
-                            frame.encoder,
-                            pass,
-                            input.edr_binding(frame.exposure_side),
-                            crate::graph::GraphColorAttachment {
-                                resource: &surface,
-                                range: 0..1,
-                                view,
-                                clear: wgpu::Color::BLACK,
-                            },
-                            frame.timings.as_deref_mut(),
-                            (presenter, binding),
-                            frame.interface,
-                        );
+                        .edr(input, frame.exposure_side)
+                        .ok_or(RenderError::GraphPassMismatch)?;
+                    return tone.encode(
+                        frame.encoder,
+                        pass,
+                        bound,
+                        crate::graph::GraphColorAttachment {
+                            resource: &surface,
+                            range: 0..1,
+                            view,
+                            clear: wgpu::Color::BLACK,
+                        },
+                        frame.timings.as_deref_mut(),
+                        (presenter, binding),
+                        frame.interface,
+                    );
                 }
                 presenter
                     .encode_compiled(

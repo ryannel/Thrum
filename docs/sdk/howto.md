@@ -83,10 +83,13 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Kick the camera for a shot or a landing in 3D | `camera.kick(Kick::up(1.5))` on `Screen<Camera3d>` | [Make a 3D game feel good](feel.md) |
 | Make a person or an animal walk | A `Figure` beside its `Model` | [Make a person walk](figures.md) |
 | Give somebody a cloak that swings | A mesh called Cloak in the model's file | [Give somebody a cloak](cloth.md) |
+| Stop the world for a moment when a blow lands | `HitStop` in the rule | [Make a 3D game feel good](feel.md) |
+| Darken, grain, bend or dazzle the picture | `scene.lens(..)` and `Screen<Lens>` | [Make a 3D game feel good](feel.md) |
 | Show a gun or a torch in first person | `Shown<Model>` and `hold_at` | [Make a 3D game feel good](feel.md) |
 | Move a number of the screen smoothly | A `Spring` in a `Screen` value | [Make a 3D game feel good](feel.md) |
 | Turn part of a 3D game's look off or up | `Game::look` with a `Look` | [Light a 3D scene](light3d.md) |
 | Play a sound when something happens | `PlaySound` from a frame function | [Give a game sound](sound.md) |
+| Give a cave or a valley its echo | `scene.acoustics(Acoustics::cave())` | [Give a game sound](sound.md) |
 | Make the music follow play | Music layers | [Give a game sound](sound.md) |
 
 ## Keep, test and inspect

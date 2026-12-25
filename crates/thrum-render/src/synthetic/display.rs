@@ -17,6 +17,9 @@ use crate::shaders::wgsl;
 use crate::timing::GpuTimings;
 
 pub(crate) mod edr;
+pub(crate) mod lens;
+
+pub use lens::{LensPicture, LensShader};
 
 /// Whether the Mac backing-grid diagnostic is requesting exact 8-bit output.
 #[cfg(target_os = "macos")]
@@ -75,17 +78,30 @@ pub(super) fn display_selectors(tone_map: SdrToneMap, overlay: DisplayOverlay) -
     tone_map as u32 | (overlay as u32) << DISPLAY_OVERLAY_SHIFT
 }
 
-pub(crate) const SHADER: &str = concat!(
-    wgsl!("synthetic/display/srgb.wgsl"),
-    "\n",
-    wgsl!("synthetic/display/neutral_highlights.wgsl"),
-    "\n",
-    wgsl!("synthetic/display/filmic.wgsl"),
-    "\n",
-    wgsl!("synthetic/display/standard.wgsl"),
-    "\n",
-    wgsl!("synthetic_display.wgsl"),
-);
+/// The text of a display pass, whose reads of the scene and film the last part says.
+macro_rules! display_text {
+    ($picture:expr) => {
+        concat!(
+            wgsl!("synthetic/display/srgb.wgsl"),
+            "\n",
+            wgsl!("synthetic/display/neutral_highlights.wgsl"),
+            "\n",
+            wgsl!("synthetic/display/filmic.wgsl"),
+            "\n",
+            wgsl!("synthetic/display/standard.wgsl"),
+            "\n",
+            wgsl!("synthetic_display.wgsl"),
+            "\n",
+            $picture
+        )
+    };
+}
+use display_text;
+
+pub(crate) const SHADER: &str = display_text!(wgsl!("synthetic/display/plain.wgsl"));
+
+/// The uniform record a lens reads.
+const LENS_BYTES: u64 = 32;
 
 pub(crate) const DISPLAY_REFERRED_SHADER: &str = concat!(
     wgsl!("synthetic/display/srgb.wgsl"),
@@ -177,10 +193,28 @@ impl DisplayReferredStage {
 #[derive(Clone)]
 pub(crate) struct SdrToneStage {
     key: PipelineKey,
+    plain: Tone,
+    lens: Option<LensTone>,
+    prepare_draws: bool,
+}
+
+/// One way to turn the scene into a display's colours, for 8 bits and for an extended range.
+#[derive(Clone)]
+struct Tone {
     pipeline: crate::runtime::RenderPipeline,
     layout: wgpu::BindGroupLayout,
-    pub(super) edr: Option<edr::EdrTone>,
-    prepare_draws: bool,
+    edr: Option<edr::EdrTone>,
+}
+
+/// The same through a lens, prepared beside the plain one so that a scene without a lens, and a
+/// lens that shows nothing, pay nothing.
+#[derive(Clone)]
+struct LensTone {
+    tone: Tone,
+    filter: wgpu::Sampler,
+    values: wgpu::Buffer,
+    /// The next picture is drawn through it.
+    on: bool,
 }
 
 /// Graph-bound colour, motion and matching exposure for the retained SDR stage.
@@ -218,12 +252,18 @@ pub(crate) struct PreToneViews<'a> {
 /// Prepared input bindings retain the source resources for their GPU lifetime.
 /// Replacing a binding requires a graph compiled with that binding's resources.
 pub(crate) struct PreparedPreToneInput {
-    groups: [wgpu::BindGroup; 2],
-    sdr_draws: Option<[wgpu::RenderBundle; 2]>,
-    edr_draws: Option<[wgpu::RenderBundle; 2]>,
+    plain: ToneInput,
+    lens: Option<ToneInput>,
     pub(super) colour: wgpu::TextureView,
     input: PreToneInput,
     generation: u64,
+}
+
+/// The bindings of one [`Tone`] for each exposure side, with their recorded draws.
+struct ToneInput {
+    groups: [wgpu::BindGroup; 2],
+    sdr_draws: Option<[wgpu::RenderBundle; 2]>,
+    edr_draws: Option<[wgpu::RenderBundle; 2]>,
 }
 
 /// Execute-time output of the SDR stage. Surface acquisition remains later.
@@ -241,14 +281,6 @@ impl PreparedPreToneInput {
     /// Declared source identity for this binding; unchanged by surface resize.
     pub(crate) fn input(&self) -> &PreToneInput {
         &self.input
-    }
-
-    pub(super) fn edr_binding(&self, side: usize) -> edr::Input<'_> {
-        (
-            self.generation,
-            &self.groups[side],
-            self.edr_draws.as_ref().map(|draws| &draws[side]),
-        )
     }
 
     pub(super) fn check_pass_for(
@@ -272,25 +304,39 @@ impl PreparedPreToneInput {
     }
 }
 
-impl SdrToneStage {
-    pub(super) fn new(device: &crate::runtime::DeviceSite, key: PipelineKey) -> Self {
+impl Tone {
+    /// `lens` is the text to draw through one, whose bindings follow the plain ones.
+    fn new(device: &crate::runtime::DeviceSite, lens: Option<&str>) -> Self {
+        let mut entries = vec![
+            binding::texture(
+                0,
+                wgpu::ShaderStages::FRAGMENT,
+                wgpu::TextureSampleType::Float {
+                    filterable: lens.is_some(),
+                },
+                wgpu::TextureViewDimension::D2,
+            ),
+            binding::texture(
+                2,
+                wgpu::ShaderStages::FRAGMENT,
+                wgpu::TextureSampleType::Float { filterable: false },
+                wgpu::TextureViewDimension::D2,
+            ),
+            binding::uniform(1, wgpu::ShaderStages::FRAGMENT, exposure::SAMPLE_BYTES),
+        ];
+        if lens.is_some() {
+            entries.extend([
+                binding::sampler(
+                    3,
+                    wgpu::ShaderStages::FRAGMENT,
+                    wgpu::SamplerBindingType::Filtering,
+                ),
+                binding::uniform(4, wgpu::ShaderStages::FRAGMENT, LENS_BYTES),
+            ]);
+        }
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("synthetic display layout"),
-            entries: &[
-                binding::texture(
-                    0,
-                    wgpu::ShaderStages::FRAGMENT,
-                    wgpu::TextureSampleType::Float { filterable: false },
-                    wgpu::TextureViewDimension::D2,
-                ),
-                binding::texture(
-                    2,
-                    wgpu::ShaderStages::FRAGMENT,
-                    wgpu::TextureSampleType::Float { filterable: false },
-                    wgpu::TextureViewDimension::D2,
-                ),
-                binding::uniform(1, wgpu::ShaderStages::FRAGMENT, exposure::SAMPLE_BYTES),
-            ],
+            entries: &entries,
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("synthetic display"),
@@ -303,12 +349,13 @@ impl SdrToneStage {
         let pattern = mac_backing_grid_requested();
         #[cfg(not(target_os = "macos"))]
         let pattern = false;
-        let shader = if pattern {
-            crate::shaders::Shader::DisplayPattern
+        let shader = if let Some(text) = lens {
+            crate::shaders::compile_lens(device, "display through a lens", text)
+        } else if pattern {
+            crate::shaders::Shader::DisplayPattern.compile(device, "synthetic authored SDR display")
         } else {
-            crate::shaders::Shader::Display
-        }
-        .compile(device, "synthetic authored SDR display");
+            crate::shaders::Shader::Display.compile(device, "synthetic authored SDR display")
+        };
         let pipeline = display_pipeline(
             device,
             &shader,
@@ -318,12 +365,122 @@ impl SdrToneStage {
         let edr = (cfg!(target_os = "macos") && !pattern)
             .then(|| edr::EdrTone::prepare(device, &shader, &layout, "edr_vertex", "edr_fragment"));
         Self {
-            key,
             pipeline,
             layout: layout.into_raw(),
             edr,
+        }
+    }
+
+    fn bind(
+        &self,
+        device: &wgpu::Device,
+        views: PreToneViews<'_>,
+        lens: &[wgpu::BindGroupEntry<'_>],
+        record: bool,
+    ) -> ToneInput {
+        let groups = views.exposure.each_ref().map(|exposure| {
+            prepare_group(
+                device,
+                &self.layout,
+                views.colour,
+                views.motion,
+                exposure,
+                lens,
+            )
+        });
+        let sdr_draws = record.then(|| {
+            groups.each_ref().map(|group| {
+                crate::command_recording::fullscreen_bundle(
+                    device,
+                    "SDR tone draw",
+                    &[Some(OUTPUT_FORMAT)],
+                    None,
+                    &self.pipeline,
+                    &[group],
+                )
+            })
+        });
+        let edr_draws = self.edr.as_ref().filter(|_| record).map(|tone| {
+            groups
+                .each_ref()
+                .map(|group| tone.prepare_draw(device, group))
+        });
+        ToneInput {
+            groups,
+            sdr_draws,
+            edr_draws,
+        }
+    }
+}
+
+impl SdrToneStage {
+    pub(super) fn new(
+        device: &crate::runtime::DeviceSite,
+        key: PipelineKey,
+        lens: Option<LensShader>,
+    ) -> Self {
+        Self {
+            key,
+            plain: Tone::new(device, None),
+            lens: lens.map(|lens| LensTone {
+                tone: Tone::new(device, Some(&lens.source())),
+                filter: device.create_sampler(&wgpu::SamplerDescriptor {
+                    label: Some("lens"),
+                    // Blue is read from a little outside the picture at its edge.
+                    address_mode_u: wgpu::AddressMode::MirrorRepeat,
+                    address_mode_v: wgpu::AddressMode::MirrorRepeat,
+                    mag_filter: wgpu::FilterMode::Linear,
+                    min_filter: wgpu::FilterMode::Linear,
+                    ..Default::default()
+                }),
+                values: device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("lens"),
+                    size: LENS_BYTES,
+                    usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::UNIFORM,
+                    mapped_at_creation: false,
+                }),
+                on: false,
+            }),
             prepare_draws: false,
         }
+    }
+
+    /// Say what the lens does to the next picture. A stage without one shows a clean picture.
+    pub(super) fn look_through(&mut self, queue: &wgpu::Queue, picture: LensPicture) {
+        if let Some(lens) = &mut self.lens {
+            lens.on = picture.shows();
+            if lens.on {
+                queue.write_buffer(&lens.values, 0, bytemuck::cast_slice(&picture.words()));
+            }
+        }
+    }
+
+    pub(super) fn write_headroom(&self, queue: &wgpu::Queue, headroom: f32) {
+        let tones = std::iter::once(&self.plain).chain(self.lens.as_ref().map(|lens| &lens.tone));
+        for edr in tones.filter_map(|tone| tone.edr.as_ref()) {
+            edr.write_headroom(queue, headroom);
+        }
+    }
+
+    /// The tone the next picture is drawn with, and its bindings.
+    fn drawn<'a>(&'a self, input: &'a PreparedPreToneInput) -> (&'a Tone, &'a ToneInput) {
+        match (&self.lens, &input.lens) {
+            (Some(lens), Some(bound)) if lens.on => (&lens.tone, bound),
+            _ => (&self.plain, &input.plain),
+        }
+    }
+
+    pub(super) fn edr<'a>(
+        &'a self,
+        input: &'a PreparedPreToneInput,
+        side: usize,
+    ) -> Option<(&'a edr::EdrTone, edr::Input<'a>)> {
+        let (tone, bound) = self.drawn(input);
+        let draw = bound.edr_draws.as_ref().map(|draws| &draws[side]);
+        Some((
+            tone.edr.as_ref()?,
+            (input.generation, &bound.groups[side], draw),
+        ))
     }
 
     pub(super) fn with_prepared_draws(mut self, enabled: bool) -> Self {
@@ -360,35 +517,22 @@ impl SdrToneStage {
         }) {
             return Err(RenderError::GraphPassMismatch);
         }
-        let groups = views.exposure.each_ref().map(|exposure| {
-            prepare_group(device, &self.layout, views.colour, views.motion, exposure)
-        });
-        let sdr_draws = self.prepare_draws.then(|| {
-            groups.each_ref().map(|group| {
-                crate::command_recording::fullscreen_bundle(
-                    device,
-                    "SDR tone draw",
-                    &[Some(OUTPUT_FORMAT)],
-                    None,
-                    &self.pipeline,
-                    &[group],
-                )
-            })
-        });
-        let edr_draws = self
-            .edr
-            .as_ref()
-            .filter(|_| self.prepare_draws)
-            .map(|tone| {
-                groups
-                    .each_ref()
-                    .map(|group| tone.prepare_draw(device, group))
-            });
         Ok(PreparedPreToneInput {
             colour: views.colour.clone(),
-            groups,
-            sdr_draws,
-            edr_draws,
+            plain: self.plain.bind(device, views, &[], self.prepare_draws),
+            lens: self.lens.as_ref().map(|lens| {
+                let entries = [
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: wgpu::BindingResource::Sampler(&lens.filter),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 4,
+                        resource: lens.values.as_entire_binding(),
+                    },
+                ];
+                lens.tone.bind(device, views, &entries, self.prepare_draws)
+            }),
             input,
             generation: self.key.device_generation,
         })
@@ -525,11 +669,12 @@ impl SdrToneStage {
             )?
             .ok_or(RenderError::GraphPassMismatch)?;
         let side = output.exposure_side;
+        let (tone, bound) = self.drawn(input);
         crate::command_recording::draw_fullscreen(
             &mut pass,
-            &self.pipeline,
-            &[&input.groups[side]],
-            input.sdr_draws.as_ref().map(|draws| &draws[side]),
+            &tone.pipeline,
+            &[&bound.groups[side]],
+            bound.sdr_draws.as_ref().map(|draws| &draws[side]),
         );
         Ok(())
     }
@@ -584,28 +729,31 @@ fn prepare_group(
     scene: &wgpu::TextureView,
     motion: &wgpu::TextureView,
     exposure: &wgpu::Buffer,
+    lens: &[wgpu::BindGroupEntry<'_>],
 ) -> wgpu::BindGroup {
+    let mut entries = vec![
+        wgpu::BindGroupEntry {
+            binding: 2,
+            resource: wgpu::BindingResource::TextureView(motion),
+        },
+        wgpu::BindGroupEntry {
+            binding: 0,
+            resource: wgpu::BindingResource::TextureView(scene),
+        },
+        wgpu::BindGroupEntry {
+            binding: 1,
+            resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                buffer: exposure,
+                offset: 0,
+                size: wgpu::BufferSize::new(exposure::SAMPLE_BYTES),
+            }),
+        },
+    ];
+    entries.extend_from_slice(lens);
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("synthetic display inputs"),
         layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::TextureView(motion),
-            },
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(scene),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                    buffer: exposure,
-                    offset: 0,
-                    size: wgpu::BufferSize::new(exposure::SAMPLE_BYTES),
-                }),
-            },
-        ],
+        entries: &entries,
     })
 }
 

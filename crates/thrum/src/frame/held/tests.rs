@@ -6,6 +6,7 @@ fn view(fov: f32) -> View {
         rotation: Quat::from_euler(EulerRot::YXZ, 2.2, -0.7, 0.1),
         fov,
         near: 0.02,
+        bend: 0.0,
     }
 }
 

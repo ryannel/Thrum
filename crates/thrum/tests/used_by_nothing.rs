@@ -142,6 +142,11 @@ fn a_frame_function_that_draws_in_the_other_kind_of_game_is_refused() {
         scene.camera(flat());
         scene.each_frame(|_: Screen<'_, Sky>| {});
     });
+    let lens = &["Screen<Lens>", "no lens", "scene.lens(Lens::clean())"];
+    refused("T0218", lens, |scene| {
+        scene.camera(deep());
+        scene.each_frame(|_: Screen<'_, Lens>| {});
+    });
 }
 
 #[test]
