@@ -20,10 +20,10 @@ use thrum_core::{
     sim::{ControlBinding, InputFrame, RuleSetIdentity},
 };
 
-/// Number of player slots in the first match profile.
-pub const SLOTS: usize = 4;
+/// Number of player slots.
+pub const SLOTS: usize = 16;
 /// Application protocol negotiated inside the stable transport envelope.
-pub const PROTOCOL: u16 = 4;
+pub const PROTOCOL: u16 = 5;
 
 /// Bounds and pacing sent by the authority in its welcome.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -107,7 +107,7 @@ impl Settings {
             repairs: 3,
             steady: ticks(60_000),
             command_cap: 256,
-            link_cap: 16,
+            link_cap: 32,
             digest_history: 128,
         }
     }
@@ -145,7 +145,7 @@ impl Settings {
             && self.repairs > 0
             && self.steady > 0
             && (1..=1024).contains(&self.command_cap)
-            && (SLOTS..=32).contains(&usize::from(self.link_cap))
+            && (1..=32).contains(&self.link_cap)
             && (1..=512).contains(&self.digest_history)
     }
 }
@@ -175,22 +175,22 @@ impl PlayerToken {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RosterEvents {
     /// A new player enters the match.
-    pub joined: u8,
+    pub joined: u16,
     /// A player's link was lost and its controls become neutral.
-    pub away: u8,
+    pub away: u16,
     /// The same player returns to its slot.
-    pub back: u8,
+    pub back: u16,
     /// A slot's character leaves the match.
-    pub left: u8,
+    pub left: u16,
 }
 
 /// Current committed or baseline roster, by slot.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Roster {
     /// Slots with a character in the world.
-    pub occupied: u8,
+    pub occupied: u16,
     /// Occupied slots whose players are away.
-    pub away: u8,
+    pub away: u16,
 }
 
 impl Roster {

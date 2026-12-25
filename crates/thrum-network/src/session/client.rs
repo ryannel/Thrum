@@ -851,8 +851,8 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         let size = u32::from_le_bytes(data.fixed()?) as usize;
         let token = PlayerToken(data.fixed()?);
         let roster = Roster {
-            occupied: data.byte()?,
-            away: data.byte()?,
+            occupied: data.u16()?,
+            away: data.u16()?,
         };
         let commands = data.u64()?;
         let mut axes = [[0.0; 3]; SLOTS];
@@ -865,7 +865,6 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         if slot >= SLOTS
             || size > settings.image_limit as usize
             || token.0 == [0; 16]
-            || roster.occupied > 15
             || roster.away & !roster.occupied != 0
             || commands > self.command_sequence
             || (!first
@@ -1024,7 +1023,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         let mut obsolete = 0;
         while remaining != 0 {
             let size = usize::from(encoded.u16()?);
-            if !(5..=wire::MAX_SET).contains(&size) {
+            if !(wire::MIN_SET..=wire::MAX_SET).contains(&size) {
                 return None;
             }
             let bytes = encoded.take(size)?;
@@ -1290,13 +1289,7 @@ impl<W: World, Codec: ActionWire<W::Action>> Replica<W, Codec> {
                 break;
             };
             let result = stored.set.results[slot];
-            if stored.ready
-                || (result.frame != 0
-                    && self
-                        .waiting_frames
-                        .binary_search(&(tick, result.frame))
-                        .is_err())
-            {
+            if stored.ready {
                 return None;
             }
             let commands = usize::from(result.commands);
@@ -1322,7 +1315,16 @@ impl<W: World, Codec: ActionWire<W::Action>> Replica<W, Codec> {
                 frame.axes = self.axes[slot];
             }
         }
-        let result = stored.set.results[slot];
+        // A set says that a frame of this slot was admitted, and the client knows which it wrote for the tick. It
+        // can be a frame of the connection before this one.
+        let result = &mut stored.set.results[slot];
+        if result.frame != 0 {
+            let own = self
+                .waiting_frames
+                .binary_search_by_key(&tick, |(target, _)| *target);
+            result.frame = own.map_or(wire::ADMITTED, |index| self.waiting_frames[index].1);
+        }
+        let result = *result;
         self.axes = std::array::from_fn(|slot| stored.set.frames[slot].axes);
         stored.ready = true;
         self.resolve(tick, result);

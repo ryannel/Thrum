@@ -252,6 +252,7 @@ impl From<RecordedPause> for crate::runtime::PauseAsk {
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(super) struct Input {
+    #[serde(with = "seat_frames")]
     frames: [crate::input::frame::RecordedFrame; SEAT_COUNT],
     // A recording from before modal holds keeps one switch request here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -276,6 +277,38 @@ pub(super) struct Input {
     edit: Option<DevEdit>,
     // Always decode this flag, including in builds that do not link the dev link.
     time_step: bool,
+}
+
+/// Every seat's frame in a recording: the first four, and the rest in a tick where one of them had any.
+mod seat_frames {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
+
+    use crate::{
+        input::frame::RecordedFrame,
+        player::{FIRST_SEATS, SEAT_COUNT},
+    };
+
+    pub(super) fn serialize<S: Serializer>(
+        frames: &[RecordedFrame; SEAT_COUNT],
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        let neutral = |frame: &RecordedFrame| matches!(frame, RecordedFrame::Neutral);
+        let further = !frames[FIRST_SEATS..].iter().all(neutral);
+        frames[..if further { SEAT_COUNT } else { FIRST_SEATS }].serialize(serializer)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<[RecordedFrame; SEAT_COUNT], D::Error> {
+        let kept = Vec::<RecordedFrame>::deserialize(deserializer)?;
+        if kept.len() != FIRST_SEATS && kept.len() != SEAT_COUNT {
+            return Err(D::Error::custom("a tick has frames of four seats or all"));
+        }
+        let mut kept = kept.into_iter();
+        Ok(std::array::from_fn(|_| {
+            kept.next().unwrap_or(RecordedFrame::Neutral)
+        }))
+    }
 }
 
 /// What becomes of a recorded input that the running rules cannot take: it is left out and said

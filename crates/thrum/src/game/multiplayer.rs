@@ -156,7 +156,10 @@ impl Multiplayer {
         {
             return Err(Error::invalid(
                 &game.name,
-                "match player range must be within 1..=4",
+                format!(
+                    "match player range must be within 1..={}",
+                    thrum_network::session::SLOTS
+                ),
             ));
         }
         self.settings(game.rate)?;
@@ -733,12 +736,12 @@ pub(super) mod tests {
 
     #[test]
     fn invalid_match_seat_ranges_are_refused() {
-        for range in [0..=2, 1..=5, RangeInclusive::new(4, 2)] {
+        for range in [0..=2, 1..=17, RangeInclusive::new(4, 2)] {
             let game = Game::new("Arena")
                 .multiplayer(Multiplayer::players(range))
                 .scene(|_: &mut Scene| {});
             let error = game.check_multiplayer().unwrap_err().to_string();
-            assert!(error.contains("1..=4"), "{error}");
+            assert!(error.contains("1..=16"), "{error}");
         }
     }
 

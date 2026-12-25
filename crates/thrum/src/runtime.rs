@@ -989,11 +989,13 @@ impl StateEncode for State {
             self.level3d.recipe.encode(&mut DataWriter::new(digest));
         }
         self.roster.write(&mut DataWriter::new(digest));
-        self.input.encode(digest);
-        // Preserve the retained encoding for arrivals in seat order, at most one per seat.
-        let mut seats = [None; crate::player::SEAT_COUNT];
+        self.input.encode(digest, self.roster.is_wide());
+        // Preserve the retained encoding for arrivals in seat order, at most one for each of the first seats.
+        let mut seats = [None; crate::player::FIRST_SEATS];
         for &event in &self.entry_characters {
-            seats[event.player.seat()] = Some(event);
+            if let Some(seat) = seats.get_mut(event.player.seat()) {
+                *seat = Some(event);
+            }
         }
         seats.write(&mut DataWriter::new(digest));
         if !self

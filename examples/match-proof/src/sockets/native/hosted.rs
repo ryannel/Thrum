@@ -16,7 +16,8 @@ use thrum_network::session::{Host, Settings, World};
 use thrum_transport::native;
 
 use super::{
-    CrowdWorld, FaultWire, ProofResult, Shared, configure_workers, emit, micros, profile, timestamp,
+    CrowdWorld, FaultWire, PLAYERS, ProofResult, Shared, configure_workers, emit, micros, profile,
+    timestamp,
 };
 
 /// Launch contract values read by the native proof program.
@@ -70,7 +71,8 @@ pub fn hosted(bodies: u32, launch: &HostedConfig) -> ProofResult<()> {
     let world = Shared::new(CrowdWorld::new(bodies, 1, true, false).without_publication());
     let mut epoch = [0; 16];
     epoch[8..].copy_from_slice(&seed.to_be_bytes());
-    let mut host = Host::new(world, FaultWire, settings, epoch, seed, false, 0)?;
+    let mut host =
+        Host::with_player_limit(world, FaultWire, settings, epoch, seed, false, 0, PLAYERS)?;
     let startup = Instant::now();
     let ticket = loop {
         if let Some(ticket) = transport.ticket() {

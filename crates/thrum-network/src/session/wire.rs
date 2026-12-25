@@ -8,8 +8,12 @@ use thrum_transport::{Lane, Link, LinkError, RELIABLE_LIMIT};
 
 pub(super) const SET_PREFIX: usize = 10;
 pub(super) const INPUT_PREFIX: usize = 16;
+/// What a set says at least: its flags, whose frames came and that none of them holds anything new.
+pub(super) const MIN_SET: usize = 3;
 pub(super) const MAX_SET: usize =
-    4 + 8 + SLOTS * (1 + 3 * 2 + 10 + 10 + 1 + MAX_ACTIONS * (6 + MAX_ACTION_BYTES));
+    1 + 6 * 3 + 8 + SLOTS * (1 + 3 * 2 + 10 + 1 + MAX_ACTIONS * (5 + 2 + MAX_ACTION_BYTES));
+/// The sequence that stands for an admitted frame where nobody has asked which.
+pub(super) const ADMITTED: u64 = u64::MAX;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Connection {
@@ -178,15 +182,15 @@ pub(super) fn action<A>(out: &mut Vec<u8>, value: &A, wire: &impl ActionWire<A>)
     if size > bytes.len() {
         return None;
     }
-    out.extend(schema.to_le_bytes());
-    out.extend(u16::try_from(size).ok()?.to_le_bytes());
+    uint(out, u64::from(schema));
+    uint(out, size as u64);
     out.extend(&bytes[..size]);
     Some(())
 }
 
 pub(super) fn read_action<A>(input: &mut Read<'_>, wire: &impl ActionWire<A>) -> Option<A> {
-    let schema_id = u32::from_le_bytes(input.fixed()?);
-    let size = usize::from(input.u16()?);
+    let schema_id = u32::try_from(input.uint()?).ok()?;
+    let size = usize::try_from(input.uint()?).ok()?;
     if size > MAX_ACTION_BYTES {
         return None;
     }
@@ -208,10 +212,19 @@ pub(super) struct Set<A> {
     pub(super) frames: [InputFrame<A>; SLOTS],
     pub(super) results: [SlotResult; SLOTS],
     pub(super) events: RosterEvents,
-    pub(super) changed_axes: u8,
+    pub(super) changed_axes: u16,
     pub(super) digest: Option<u64>,
 }
 
+// What a set's first byte says.
+const DIGEST: u8 = 1;
+const ROSTER: u8 = 2;
+// What the byte before a slot's part says, above its count of actions.
+const AXES: u8 = 16;
+const COMMANDS: u8 = 32;
+
+/// Write what one tick's set says that the set before it did not. A slot whose player held still is left out, so a
+/// match costs by what its players do and not by how many seats it has.
 pub(super) fn write_set<A>(
     output: &mut Vec<u8>,
     set: &Set<A>,
@@ -220,28 +233,37 @@ pub(super) fn write_set<A>(
 ) -> Option<()> {
     output.clear();
     let events = set.events;
-    let extra = events.away | events.back | events.left != 0;
-    output.push(events.joined | (u8::from(set.digest.is_some()) << 4) | (u8::from(extra) << 5));
-    if extra {
-        output.extend([events.away, events.back, events.left]);
+    let roster = events != RosterEvents::default();
+    let holds = |held: bool, flag: u8| if held { flag } else { 0 };
+    output.push(holds(set.digest.is_some(), DIGEST) | holds(roster, ROSTER));
+    let mut flags = [0; SLOTS];
+    let (mut came, mut said) = (0_u16, 0_u16);
+    let slots = set.frames.iter().zip(set.results).zip(prior).enumerate();
+    for (slot, ((frame, result), old)) in slots {
+        let changed = frame.axes.map(f32::to_bits) != old.map(f32::to_bits);
+        flags[slot] = u8::try_from(frame.actions.len()).ok()?
+            | holds(changed, AXES)
+            | holds(result.commands != 0, COMMANDS);
+        came |= u16::from(result.frame != 0) << slot;
+        said |= u16::from(flags[slot] != 0) << slot;
+    }
+    uint(output, u64::from(came));
+    uint(output, u64::from(said));
+    if roster {
+        for mask in [events.joined, events.away, events.back, events.left] {
+            uint(output, u64::from(mask));
+        }
     }
     if let Some(digest) = set.digest {
         output.extend(digest.to_le_bytes());
     }
-    for ((frame, result), old) in set.frames.iter().zip(set.results).zip(prior) {
-        let changed = frame.axes.map(f32::to_bits) != old.map(f32::to_bits);
-        let count = u8::try_from(frame.actions.len()).ok()?;
-        output.push(
-            count
-                | (u8::from(changed) << 4)
-                | (u8::from(result.frame != 0) << 5)
-                | (u8::from(result.commands != 0) << 6),
-        );
-        if changed {
-            write_axes(output, frame.axes);
+    for (slot, (frame, result)) in set.frames.iter().zip(set.results).enumerate() {
+        if flags[slot] == 0 {
+            continue;
         }
-        if result.frame != 0 {
-            uint(output, result.frame);
+        output.push(flags[slot]);
+        if flags[slot] & AXES != 0 {
+            write_axes(output, frame.axes);
         }
         if result.commands != 0 {
             uint(output, result.last_command);
@@ -261,21 +283,25 @@ pub(super) fn read_set<A>(
     wire: &impl ActionWire<A>,
 ) -> Option<Set<A>> {
     let mut input = Read::new(bytes);
-    let flags = input.byte()?;
-    if flags > 63 {
+    let mask = |input: &mut Read<'_>| u16::try_from(input.uint()?).ok();
+    let holds = input.byte()?;
+    if holds & !(DIGEST | ROSTER) != 0 {
         return None;
     }
-    let mut events = RosterEvents {
-        joined: flags & 15,
-        ..RosterEvents::default()
-    };
-    if flags & 32 != 0 {
-        [events.away, events.back, events.left] = input.fixed()?;
-        if (events.away | events.back | events.left) > 15 {
-            return None;
+    let came = mask(&mut input)?;
+    let said = mask(&mut input)?;
+    let mut events = RosterEvents::default();
+    if holds & ROSTER != 0 {
+        for part in [
+            &mut events.joined,
+            &mut events.away,
+            &mut events.back,
+            &mut events.left,
+        ] {
+            *part = mask(&mut input)?;
         }
     }
-    let digest = if flags & 16 == 0 {
+    let digest = if holds & DIGEST == 0 {
         None
     } else {
         Some(input.u64()?)
@@ -288,22 +314,22 @@ pub(super) fn read_set<A>(
         digest,
     };
     for (slot, (frame, result)) in set.frames.iter_mut().zip(&mut set.results).enumerate() {
+        if came & (1 << slot) != 0 {
+            result.frame = ADMITTED;
+        }
+        if said & (1 << slot) == 0 {
+            continue;
+        }
         let flags = input.byte()?;
         let count = flags & 15;
-        if flags >= 128 || usize::from(count) > MAX_ACTIONS {
+        if flags == 0 || flags >= 64 || usize::from(count) > MAX_ACTIONS {
             return None;
         }
-        if flags & 16 != 0 {
+        if flags & AXES != 0 {
             set.changed_axes |= 1 << slot;
             frame.axes = read_axes(&mut input)?;
         }
-        if flags & 32 != 0 {
-            result.frame = input.uint()?;
-            if result.frame == 0 {
-                return None;
-            }
-        }
-        if flags & 64 != 0 {
+        if flags & COMMANDS != 0 {
             result.last_command = input.uint()?;
             result.commands = input.byte()?;
             if result.commands == 0

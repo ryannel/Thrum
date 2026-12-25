@@ -13,7 +13,7 @@ use crate::{
     Component, Data, Entities, Entity, Error, Event, Filter, PhaseType, ResMut, Resource, Result,
     Scene, SceneType, Seconds, Spawn,
     names::type_name,
-    player::{Roster, RosterChange, SEAT_COUNT, TickInputs},
+    player::{FIRST_SEATS, Roster, RosterChange, SEAT_COUNT, TickInputs},
     prefab::{Authored, Catalog, Fields},
     rule::{
         Invocation, ReadContextParts, RuleFunction, RuleNames, RuleOrigin, RuleShape,
@@ -1854,13 +1854,11 @@ impl TestGame {
 
     fn reserve_player(&mut self, bot: bool) -> Result<crate::Player> {
         let mut roster = self.input_roster();
+        let limit = self.candidate.seat_limit.unwrap_or(FIRST_SEATS);
         let seat = if bot {
-            roster.bot_seat(
-                [false; SEAT_COUNT],
-                self.candidate.seat_limit.unwrap_or(SEAT_COUNT),
-            )
+            roster.bot_seat([false; SEAT_COUNT], limit)
         } else {
-            roster.person_seat()
+            roster.person_seat(limit)
         }
         .ok_or_else(|| {
             Error::refused(

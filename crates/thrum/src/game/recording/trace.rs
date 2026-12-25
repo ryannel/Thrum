@@ -354,7 +354,7 @@ impl Screen {
     ) -> Result {
         for event in events {
             self.now = Duration::try_from_secs_f64(event.time).map_err(|_| probe::bad())?;
-            game.replay_hands_of(event.place.min(crate::player::SEAT_COUNT - 1));
+            game.replay_hands_of(event.place.min(crate::player::PLACES - 1));
             match &event.event {
                 Raw::Draw {
                     dt,

@@ -560,7 +560,7 @@ mod baseline_tests {
         assert!(host.read::<Buttons>(0).unwrap().jump.pressed);
 
         let mut image = StateBytes::new(1_024);
-        image.record(|digest| host.write_image(digest));
+        image.record(|digest| host.write_image(digest, false));
         let bytes = image.into_bytes().unwrap();
         let mut reader = StateReader::new(&bytes, 1_024).unwrap();
         let mut joined = Maps::read_image(&layout, &roster, &mut reader).unwrap();

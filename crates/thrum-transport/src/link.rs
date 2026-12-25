@@ -77,7 +77,7 @@ impl Default for Profile {
             stack_bytes: 4_096,
             startup_ms: 4_000,
             idle_ms: 4_000,
-            links: 4,
+            links: 32,
             controller: Controller::Bbr,
         }
     }

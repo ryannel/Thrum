@@ -2,7 +2,19 @@ use std::ops::{Index, IndexMut};
 
 use crate::{Component, Data, Entity, Event, Resource, TickNumber};
 
-pub(crate) const SEAT_COUNT: usize = 4;
+mod seated;
+pub(crate) use seated::Seated;
+
+pub(crate) const SEAT_COUNT: usize = 16;
+
+/// The seats every world has had since matches held four, and all that a game has which says nothing of a match.
+///
+/// Whatever is kept for each seat is written for these as it always was. What further seats hold is written behind
+/// it once somebody has sat there, so a world of four keeps its bytes and its digest.
+pub(crate) const FIRST_SEATS: usize = 4;
+
+/// The people who can play at one machine.
+pub(crate) const PLACES: usize = 4;
 
 /// One player's stay in a seat. A later occupant receives a new identity.
 #[derive(Data, Copy, Eq, Hash)]
@@ -111,6 +123,18 @@ impl<const N: usize> From<&str> for Text<N> {
 }
 
 impl<const N: usize> Text<N> {
+    /// A word and a number after it. Rules call this, so it allocates nothing.
+    fn numbered(word: &str, number: usize) -> Self {
+        use std::io::Write as _;
+        let mut text = Self::default();
+        let mut rest = &mut text.bytes[..];
+        // What does not fit is left out.
+        write!(rest, "{word} {number}").ok();
+        let left = rest.len();
+        text.length = u32::try_from(N - left).expect("bounded length");
+        text
+    }
+
     /// Read the text, trimmed to its capacity on a character boundary.
     ///
     /// ```
@@ -354,7 +378,7 @@ pub(crate) struct Occupant {
 }
 
 #[doc(hidden)]
-#[derive(Data)]
+#[derive(Clone, Debug, PartialEq)]
 ///
 /// ```
 /// use thrum::{Players, __derive::Param};
@@ -384,7 +408,7 @@ impl Roster {
         }
     }
 
-    pub(crate) fn validate_image(&self) -> bool {
+    fn is_whole(&self) -> bool {
         self.seats.iter().enumerate().all(|(seat, entry)| {
             entry.is_none_or(|entry| {
                 entry.player.seat() == seat
@@ -396,6 +420,57 @@ impl Roster {
 
     pub(crate) fn identity_counts(&self) -> [u32; SEAT_COUNT] {
         self.stays
+    }
+
+    /// Whether anybody has had a seat past the first four.
+    pub(crate) fn is_wide(&self) -> bool {
+        self.stays[FIRST_SEATS..].iter().any(|stay| *stay != 0)
+    }
+
+    pub(crate) fn write(&self, writer: &mut crate::data::DataWriter<'_, '_>) {
+        let (stays, further_stays) = self.stays.split_at(FIRST_SEATS);
+        let (seats, further_seats) = self.seats.split_at(FIRST_SEATS);
+        for stay in stays {
+            stay.write(writer);
+        }
+        for seat in seats {
+            seat.write(writer);
+        }
+        let wide = self.is_wide();
+        (u8::from(self.announce_first) | u8::from(wide) << 1).write(writer);
+        if wide {
+            for (stay, seat) in further_stays.iter().zip(further_seats) {
+                stay.write(writer);
+                seat.write(writer);
+            }
+        }
+    }
+
+    pub(crate) fn read(
+        reader: &mut crate::data::DataReader<'_, '_>,
+    ) -> Result<Self, crate::data::InvalidData> {
+        let mut roster = Self::empty();
+        for stay in &mut roster.stays[..FIRST_SEATS] {
+            *stay = u32::read(reader)?;
+        }
+        for seat in &mut roster.seats[..FIRST_SEATS] {
+            *seat = Data::read(reader)?;
+        }
+        let holds = u8::read(reader)?;
+        if holds > 3 {
+            return Err(crate::data::InvalidData);
+        }
+        roster.announce_first = holds & 1 != 0;
+        if holds & 2 != 0 {
+            for seat in FIRST_SEATS..SEAT_COUNT {
+                roster.stays[seat] = u32::read(reader)?;
+                roster.seats[seat] = Data::read(reader)?;
+            }
+        }
+        if roster.is_wide() != (holds & 2 != 0) || !roster.is_whole() {
+            return Err(crate::data::InvalidData);
+        }
+        Ok(roster)
     }
 
     pub(crate) fn restarting(stays: [u32; SEAT_COUNT]) -> Self {
@@ -433,12 +508,11 @@ impl Roster {
         self.seats.iter().flatten().copied()
     }
 
-    pub(crate) fn person_seat(&self) -> Option<usize> {
-        self.seats.iter().position(Option::is_none).or_else(|| {
-            self.seats
-                .iter()
-                .position(|seat| seat.is_some_and(|seat| seat.status == PlayerStatus::Bot))
-        })
+    pub(crate) fn person_seat(&self, limit: usize) -> Option<usize> {
+        let seats = &self.seats[..limit.min(SEAT_COUNT)];
+        let bot = |seat: &Option<Occupant>| seat.is_some_and(|it| it.status == PlayerStatus::Bot);
+        let free = seats.iter().position(Option::is_none);
+        free.or_else(|| seats.iter().position(bot))
     }
 
     pub(crate) fn bot_seat(&self, reserved: [bool; SEAT_COUNT], limit: usize) -> Option<usize> {
@@ -448,13 +522,17 @@ impl Roster {
             .rposition(|(occupant, reserved)| occupant.is_none() && !reserved)
     }
 
+    /// Every player who has a character, with it.
+    pub(crate) fn characters(&self) -> impl Iterator<Item = (Player, Entity)> + '_ {
+        self.iter()
+            .filter_map(|seat| Some((seat.player, seat.character?)))
+    }
+
     pub(crate) fn occupant(&self, seat: usize) -> Option<Occupant> {
         self.seats[seat]
     }
 
     pub(crate) fn enter(&mut self, seat: usize, bot: bool) -> Player {
-        const PEOPLE: [&str; SEAT_COUNT] = ["Player 1", "Player 2", "Player 3", "Player 4"];
-        const BOTS: [&str; SEAT_COUNT] = ["Bot 1", "Bot 2", "Bot 3", "Bot 4"];
         self.stays[seat] = self.stays[seat]
             .checked_add(1)
             .expect("seat identity exhausted");
@@ -464,7 +542,7 @@ impl Roster {
         };
         self.seats[seat] = Some(Occupant {
             player,
-            name: Text::from(if bot { BOTS[seat] } else { PEOPLE[seat] }),
+            name: Text::numbered(if bot { "Bot" } else { "Player" }, seat + 1),
             status: if bot {
                 PlayerStatus::Bot
             } else {
@@ -563,10 +641,6 @@ impl Players<'_> {
             .map_or(PlayerStatus::Gone, |seat| seat.status)
     }
 }
-
-/// The seats every game has kept its values for since matches held four. The values of these are written as they
-/// always were, whoever sits there, and those of further seats behind them once somebody does.
-pub(crate) const FIRST_SEATS: usize = 4;
 
 /// One saved value for each occupied seat, with departed values retained for the tick.
 #[derive(Debug, PartialEq)]
@@ -1173,7 +1247,7 @@ impl PlayersMut<'_> {
     pub fn add_bot(&mut self) -> Option<Player> {
         let seat = self.0.roster.bot_seat(
             self.0.reserved_seats,
-            self.0.seat_limit.unwrap_or(SEAT_COUNT),
+            self.0.seat_limit.unwrap_or(FIRST_SEATS),
         )?;
         let command = RosterChange::Join { seat, bot: true };
         command.preview(&mut self.0.roster);

@@ -11,7 +11,7 @@ use super::Actions;
 use crate::{
     Data, Error, Player, Players, Result,
     names::type_name,
-    player::{Roster, SEAT_COUNT},
+    player::{FIRST_SEATS, Roster, SEAT_COUNT},
 };
 
 pub(crate) mod carry;
@@ -591,11 +591,14 @@ impl Maps {
         }
     }
 
-    pub(crate) fn write_image(&self, digest: &mut Digest<'_>) {
-        self.players
-            .write(&mut crate::data::DataWriter::new(digest));
+    /// Write every map as it is held for the first four seats, or for all of a `wide` world.
+    pub(crate) fn write_image(&self, digest: &mut Digest<'_>, wide: bool) {
+        let mut writer = crate::data::DataWriter::new(digest);
+        for player in &self.players[..seats(wide)] {
+            player.write(&mut writer);
+        }
         for (_, values) in &self.maps {
-            values.encode(digest);
+            values.encode(digest, wide);
         }
     }
 
@@ -605,9 +608,12 @@ impl Maps {
         reader: &mut StateReader<'_>,
     ) -> std::result::Result<Self, thrum_core::profile::StateDecodeError> {
         use thrum_core::profile::StateDecodeError;
+        let wide = roster.is_wide();
         let mut reader = crate::data::DataReader::new(reader);
-        let players = <[Option<Player>; SEAT_COUNT]>::read(&mut reader)
-            .map_err(|_| StateDecodeError::Invalid)?;
+        let mut players = [None::<Player>; SEAT_COUNT];
+        for player in &mut players[..seats(wide)] {
+            *player = Data::read(&mut reader).map_err(|_| StateDecodeError::Invalid)?;
+        }
         for (seat, player) in players.iter().enumerate() {
             if let Some(player) = player
                 && (player.seat() != seat || roster.get(*player).is_none())
@@ -626,17 +632,17 @@ impl Maps {
             reader.0.charge_allocation(size_of_val(template.as_ref()))?;
             let mut values = (map.allocate)();
             values
-                .read_image(&mut reader)
+                .read_image(&mut reader, wide)
                 .map_err(|_| StateDecodeError::Invalid)?;
             maps.push((*map, values));
         }
         Ok(Self { maps, players })
     }
 
-    pub(crate) fn encode(&self, digest: &mut Digest<'_>) {
+    pub(crate) fn encode(&self, digest: &mut Digest<'_>, wide: bool) {
         for (map, values) in &self.maps {
             digest.bytes(map.name.as_bytes());
-            values.encode(digest);
+            values.encode(digest, wide);
         }
     }
 }
@@ -680,8 +686,14 @@ trait MapValues: Send + Sync {
     fn read_image(
         &mut self,
         reader: &mut crate::data::DataReader<'_, '_>,
+        wide: bool,
     ) -> std::result::Result<(), crate::data::InvalidData>;
-    fn encode(&self, digest: &mut Digest<'_>);
+    fn encode(&self, digest: &mut Digest<'_>, wide: bool);
+}
+
+/// How many seats' values are written: the first four, and all of them in a wide world.
+const fn seats(wide: bool) -> usize {
+    if wide { SEAT_COUNT } else { FIRST_SEATS }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -864,18 +876,23 @@ impl<A: Actions> MapValues for Values<A> {
     fn read_image(
         &mut self,
         reader: &mut crate::data::DataReader<'_, '_>,
+        wide: bool,
     ) -> std::result::Result<(), crate::data::InvalidData> {
-        self.admitted = Data::read(reader)?;
-        self.last = Data::read(reader)?;
-        self.bot_entry = Data::read(reader)?;
+        for held in [&mut self.admitted, &mut self.last, &mut self.bot_entry] {
+            for value in &mut held[..seats(wide)] {
+                *value = Data::read(reader)?;
+            }
+        }
         Ok(())
     }
 
-    fn encode(&self, digest: &mut Digest<'_>) {
+    fn encode(&self, digest: &mut Digest<'_>, wide: bool) {
         let mut writer = crate::__derive::DataWriter::new(digest);
-        self.admitted.write(&mut writer);
-        self.last.write(&mut writer);
-        self.bot_entry.write(&mut writer);
+        for held in [&self.admitted, &self.last, &self.bot_entry] {
+            for value in &held[..seats(wide)] {
+                value.write(&mut writer);
+            }
+        }
     }
 }
 
