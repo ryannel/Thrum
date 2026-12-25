@@ -61,7 +61,8 @@
     var differential=vec3(1.0,0.0,1.0);
     let fade=long_fade(input.rest);
     var long_mean=vec2(0.0);var long_second=vec3(0.0);var long_differential=vec3(0.0);
-    if !use_sheet_normal {
+    // A lake without swell leaves this out, and below it each band of chop that its fetch cannot raise.
+    if !use_sheet_normal && row.gains.x > 0.0 {
         let shortened = long_max_level() < 7u;
         if !shortened || fade > 0.0 {
             for(var side=0u;side<2u;side++) {
@@ -113,6 +114,9 @@
     var lower_k=0.314159265; // TAU / the 20 m long-wave split.
     for(var band=0u;band<3u;band++) {
         let scale=water.lengths[band];
+        let upper_k=256.*3.14159265/scale;
+        let gain=row.gains[band+1u];
+        if gain<=0.0 { lower_k=upper_k; continue; }
         let layer=i32(band*5u);
         let first=filtered_layer(cascades,periodic,motion.departure/scale,departure_dx/scale,departure_dy/scale,layer);
         var m=resolved_wind(first,band,departure_dx,departure_dy,scale);
@@ -122,12 +126,10 @@
             m = FilteredLayer(mix(ambient.slope,m.slope,motion.blend),
                 mix(ambient.second,m.second,motion.blend),mix(ambient.differential,m.differential,motion.blend));
         }
-        let gain=row.gains[band+1u];
         // Over an exposed Gale face, keep the short chop in the
         // BRDF's unresolved slopes so it doesn't dominate the face normal.
         let resolved_share = 1.0 - storm * select(select(0.0, 0.32, band == 1u), 0.82, band == 2u);
         let mean = resolved_share * m.slope;
-        let upper_k=256.*3.14159265/scale;
         decorrelated+=gain*mean*(1.-exp(-.5*refraction_variance*lower_k*upper_k));
         lower_k=upper_k;
         slope += gain * mean;

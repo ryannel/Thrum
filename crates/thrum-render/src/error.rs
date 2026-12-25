@@ -430,6 +430,9 @@ pub enum EffectGraphError {
     AsyncRequiresCompute(String),
     /// Time-sliced pass (named by the payload) cannot write history.
     TimeSlicedHistory(String),
+    /// A pass at this place goes on in an encoder that the one before it does not open, or the
+    /// places are out of order.
+    ChainedPass(usize),
     /// Retained effect owner is declared more than once.
     DuplicateEffectOwner,
     /// A named simulate pass references an undeclared resource.
@@ -520,6 +523,12 @@ impl fmt::Display for EffectGraphError {
                 f,
                 "Async effect pass {pass} declares an access it cannot encode"
             ),
+            Self::ChainedPass(index) => {
+                write!(
+                    f,
+                    "effect pass {index} can only go on from a compute pass before it, once"
+                )
+            }
             Self::TimeSlicedHistory(pass) => {
                 write!(f, "Time-sliced pass {pass} cannot write history")
             }

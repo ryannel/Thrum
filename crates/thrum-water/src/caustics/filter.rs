@@ -191,6 +191,7 @@ impl Filter {
             view: Some(wgpu::TextureViewDimension::D2Array),
             history: None,
         };
+        let first = graph.passes.len();
         let means = self
             .mean
             .declare(graph, access(drawn, 0, AccessKind::SampledRead));
@@ -227,6 +228,7 @@ impl Filter {
                 accesses,
             });
         }
+        graph.chain_from(first);
         EffectAccess {
             resource,
             range: 0..u64::from(MIPS * RUNGS),

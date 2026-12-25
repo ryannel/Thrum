@@ -186,8 +186,8 @@ const FILTERED: wgpu::TextureSampleType = wgpu::TextureSampleType::Float { filte
 const PLAIN: wgpu::TextureSampleType = wgpu::TextureSampleType::Float { filterable: false };
 
 /// The shape of a ground. Its frame is the one uniform buffer that a ground adds to those a fragment
-/// of the scene has, and a page in Chrome has room for no more beside water and clouds. So the table
-/// of soils is a storage buffer, and what grass is drawn by lies in the frame.
+/// of the scene has, and the light step leaves one free for that in Chrome. So the table of soils is a
+/// storage buffer, and what grass is drawn by lies in the frame.
 const SHAPE: [wgpu::BindGroupLayoutEntry; 3] = [
     buffer(0, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
     buffer(1, wgpu::ShaderStages::VERTEX, false),
@@ -1304,8 +1304,8 @@ mod tests {
         .unwrap_or_else(|error| panic!("{name}: {}", error.emit_to_string(source)));
     }
 
-    /// WebGPU gives a stage twelve uniform buffers, and a Mac gives more. A scene with water and
-    /// clouds has eleven before its ground.
+    /// WebGPU gives a stage twelve uniform buffers, and a Mac gives more. The scene's light always
+    /// leaves one of them free for what a draw brings.
     #[test]
     fn a_ground_adds_one_uniform_buffer_to_a_fragment() {
         let whole = whole();

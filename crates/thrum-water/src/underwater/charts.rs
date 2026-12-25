@@ -99,13 +99,13 @@ impl Underwater {
             }
         }
         // Currents transport the short bands beyond this footprint. Bound
-        // their amplitude over all phases, with no credit for mip roll-off.
+        // their crests over all phases, with no credit for mip roll-off.
         let swell = self.long_amplitude * wind[0];
         let short = self
             .short
             .iter()
             .zip(&wind[1..])
-            .map(|(band, g)| band.amplitude * g)
+            .map(|(band, g)| band.crest * g)
             .sum::<f64>();
         let ripples = flow[0] * bands[0] + flow[1] * bands[1];
         let rounding = 128.0 * f64::from(f32::EPSILON) * magnitude;

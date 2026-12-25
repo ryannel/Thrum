@@ -47,7 +47,8 @@ fn native_portable_and_restricted_devices_on_metal() {
         assert_eq!(
             browser_request.capabilities.features(),
             DeviceCapabilities::requested_timing_features(&browser_request.adapter)
-                | (browser_request.adapter.features() & wgpu::Features::DEPTH_CLIP_CONTROL)
+                | (browser_request.adapter.features()
+                    & (DeviceCapabilities::SUN_MAP_FEATURES | DeviceCapabilities::EDGE_FEATURES))
         );
 
         let limits = wgpu::Limits {
@@ -117,8 +118,11 @@ fn texture_compression_option_on_metal_and_one_clean_retry(gpu: &thrum_test_supp
                 adjust: &dyn Fn(&mut wgpu::DeviceDescriptor<'static>)| {
         gpu.open_recipe(recipe, adjust)
     };
-    let always =
-        offered & (F::TIMESTAMP_QUERY | F::MAPPABLE_PRIMARY_BUFFERS | F::DEPTH_CLIP_CONTROL);
+    let always = offered
+        & (F::TIMESTAMP_QUERY
+            | F::MAPPABLE_PRIMARY_BUFFERS
+            | F::DEPTH_CLIP_CONTROL
+            | F::SHADER_BARYCENTRICS);
     for (compressed_textures, restriction, expected) in [
         (false, DeviceRestriction::default(), always),
         (

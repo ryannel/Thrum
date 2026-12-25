@@ -96,7 +96,7 @@ pub use frame::look::{
 pub use frame::model::{Material, Model, ModelAsset, ModelClip, ModelLook, Play, ShownModel};
 pub use frame::particle::deep::DrawnParticle3d;
 pub use frame::particle::{DrawnParticle, EmitDraw};
-pub use frame::rendering::{Contact, Edges, GivesWay, Look};
+pub use frame::rendering::{Contact, Edges, GivesWay, Look, WaterDetail};
 pub use frame::shader::{ShaderInput, ShaderInputs, ShaderValue};
 pub use frame::shape::{DrawnShape, DrawnShapeKind, LineDraw, RingDraw, ShapeDraw};
 pub use frame::sky::{Below, Ground, Sky};

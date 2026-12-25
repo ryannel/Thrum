@@ -1386,8 +1386,8 @@ struct LightFeatures {
     reflections: bool,
 }
 
-/// The light step's layout. What the picture can best do without gives way until its images fit
-/// one pass of this device: first the bounce of what the camera sees, and then the reflections. The
+/// The light step's layout. What the picture can best do without gives way until its images and records
+/// fit one pass of this device: first the bounce of what the camera sees, and then the reflections. The
 /// probes stay, because without their light a room is dark or a sealed one is lit by the sky.
 fn fit_lights(
     limits: &wgpu::Limits,
@@ -1414,7 +1414,7 @@ fn forward_layout(
     air_shadow: bool,
     mut features: LightFeatures,
 ) -> Result<(forward::Weather, Vec<wgpu::BindGroupLayoutEntry>, usize), RenderError> {
-    use crate::atmosphere::overlay::ChartBindings;
+    use crate::atmosphere::overlay::{ChartBindings, LENT};
     let mut charts = ChartBindings::for_ground(features.cloud.ground());
     let (mut entries, mut mapped) = light_layout_entries(features, charts);
     let count = |entries: &[wgpu::BindGroupLayoutEntry]| {
@@ -1435,19 +1435,32 @@ fn forward_layout(
         (entries, mapped) = light_layout_entries(features, charts);
     }
     textures(&entries, mapped)?;
-    // View and auxiliary record, optional shadow, and up to two cooked
-    // material records (foliage sample and clock). The mapped layout used
-    // by mirrors also has a per-view clip record.
-    let shared = 4 + u32::from(shadows);
-    let uniforms = count(&entries)
-        .uniform_buffers
-        .max(count(&entries[..mapped]).uniform_buffers + 1);
-    if features.overlay
-        && matches!(charts, ChartBindings::Uniform)
-        && shared + uniforms > limits.max_uniform_buffers_per_shader_stage
-    {
-        charts = ChartBindings::Storage;
-        (entries, mapped) = light_layout_entries(features, charts);
+    // WebGPU gives a stage twelve uniform buffers, and one more leaves the whole page black. The view
+    // and auxiliary records, the shadow and the lights take most of them. A draw brings one: a ground's
+    // frame or a cooked material's clock. A plant brings two, which are left free where that takes
+    // nothing else from the picture. A mirror has a clip record too, and a material's table is in storage.
+    let mut fits = |features: LightFeatures| {
+        [2, 1].into_iter().any(|spare| {
+            let ways = [ChartBindings::Uniform, ChartBindings::Storage].into_iter();
+            let ways = ways.chain((1..=LENT.len()).map(ChartBindings::Lent));
+            // Weather near the ground always reads the charts from storage.
+            ways.skip(usize::from(features.cloud.ground())).any(|way| {
+                charts = way;
+                (entries, mapped) = light_layout_entries(features, way);
+                let (all, mirror) = (count(&entries), count(&entries[..mapped]));
+                let uniforms = all.uniform_buffers.max(mirror.uniform_buffers + 1);
+                2 + u32::from(shadows) + spare + uniforms
+                    <= limits.max_uniform_buffers_per_shader_stage
+                    && all.storage_buffers < limits.max_storage_buffers_per_shader_stage
+            })
+        })
+    };
+    if !fits(features) {
+        let had = features.cloud;
+        features.cloud = had.without_ground();
+        if !had.ground() || !fits(features) {
+            return Err(AbiError::DeviceLimits.into());
+        }
     }
     Ok((
         forward::Weather {
@@ -1601,6 +1614,7 @@ fn light_layout_entries(
     if reflections {
         light_entries.extend(super::screen_reflection::light_layout_entries());
     }
+    charts.lend(&mut light_entries);
     (light_entries, mapped)
 }
 

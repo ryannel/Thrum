@@ -189,6 +189,7 @@ Searching for one, as in `thrum docs --search raycast`, shows its section first.
 | fog, haze, mist, atmosphere, aerial perspective | `Sky::haze` | [Light a 3D scene](light3d.md#the-sky) |
 | volumetric cloud, cloud, weather system, wind zone | `Weather` | [Weather, lakes and rivers](outdoors.md#choose-the-weather) |
 | water, lake, river, swimming, swim, stream | `Water::lake`, `Water::river`, and `Level3d::water` for a rule | [Weather, lakes and rivers](outdoors.md#pour-a-lake) |
+| water quality, water shader, caustics, mirror in water | `Look::water` with a `WaterDetail` | [Weather, lakes and rivers](outdoors.md) |
 | terrain, landscape, heightmap, height map, heightfield | `Terrain::shaped`, `Terrain::from_heights` | [Hills with soils](worlds.md) |
 | terrain layer, splat map, terrain texture, terrain painting | `Soil`, by slope, height or a painted map | [Hills with soils](worlds.md) |
 | grass, meadow, flower | `Soil::grass`, `Soil::flowers` | [Hills with soils](worlds.md#let-grass-stand-on-it) |

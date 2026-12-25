@@ -69,13 +69,15 @@ fn water_governor_steps_down_and_recovers_without_changing_queries() {
         let display = DisplayRecord { interval, thermal: ThermalState::Nominal };
         if governed {
             assert!(rig.host.governor_frame().is_some(), "Apple launch enabled the governor");
-            // The water alone gives way, so that each step is its own.
-            assert!(rig.host.govern(display, Order::new(&[GivesWay::Effects])));
+            // The water and its mirrors alone give way, so that each step is its own.
+            let water = Order::new(&[GivesWay::Water, GivesWay::Reflections]);
+            assert!(rig.host.govern(display, water));
         }
         rig.frame_without_timings(0.0);
         let controls = rig.host.quality_knobs().into_iter()
-            .filter(|knob| knob.name.starts_with("water.")).collect::<Vec<_>>();
-        assert_eq!(controls.len(), 21);
+            .filter(|knob| knob.name.starts_with("water.") && knob.governor_steps.is_some())
+            .collect::<Vec<_>>();
+        assert_eq!(controls.len(), 15);
         assert!(rig.report.lock().expect("water report").rain_drops
             .expect("rain admitted").into_iter().all(|count| count > 0));
         for knob in &controls {
