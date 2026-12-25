@@ -379,6 +379,7 @@ macro_rules! wgsl {
             "\n// thrum-wgsl-source: synthetic_aerial.wgsl\n",
             $crate::shaders::wgsl!(@bytes "synthetic_aerial.wgsl"),
             $crate::shaders::wgsl!(@bytes "synthetic_aerial_sample.wgsl"),
+            $crate::shaders::wgsl!(@bytes "atmosphere/aerial_beyond.wgsl"),
             $crate::shaders::wgsl!(@bytes $decode),
             "\n// thrum-wgsl-end\n",
         )

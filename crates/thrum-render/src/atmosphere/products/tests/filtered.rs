@@ -405,7 +405,7 @@ fn aerial_probe(device: &wgpu::Device, products: &EnvironmentProducts) -> observ
     )
 }
 
-const AERIAL_LAYERS: u32 = 33;
+const AERIAL_LAYERS: u32 = 34;
 
 fn aerial_cell_texture(device: &wgpu::Device) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
@@ -507,6 +507,28 @@ fn aerial_fields(stored: &[u8]) -> (Field, Field) {
     (transmission, scatter)
 }
 
+/// Places inside three layers of a volume, a quarter of a cell apart along each axis.
+fn queries_within_cells() -> Vec<[f32; 4]> {
+    let mut queries = Vec::new();
+    for low in [0_u16, 15, 31] {
+        for wz in [0.25_f32, 0.5, 0.75] {
+            for wy in [0.25, 0.5, 0.75] {
+                for wx in [0.25, 0.5, 0.75] {
+                    let first = 32_000.0 * (f32::from(low) / 32.0).powi(2);
+                    let second = 32_000.0 * (f32::from(low + 1) / 32.0).powi(2);
+                    queries.push([
+                        (9.5 + wx) / 32.0,
+                        (11.5 + wy) / 32.0,
+                        first + (second - first) * wz,
+                        0.0,
+                    ]);
+                }
+            }
+        }
+    }
+    queries
+}
+
 #[test]
 fn metal_h4_filtered_decode_rejects_each_wrong_lookup_on_every_known_field_query() {
     pollster::block_on(async {
@@ -558,26 +580,11 @@ fn metal_h4_filtered_decode_rejects_each_wrong_lookup_on_every_known_field_query
             .unwrap();
         let probe = aerial_probe(&device, &products);
         let cell = aerial_cell_texture(&device);
-        let mut queries = Vec::new();
-        for low in [0_u16, 15, 31] {
-            for wz in [0.25_f32, 0.5, 0.75] {
-                for wy in [0.25, 0.5, 0.75] {
-                    for wx in [0.25, 0.5, 0.75] {
-                        let first = 32_000.0 * (f32::from(low) / 32.0).powi(2);
-                        let second = 32_000.0 * (f32::from(low + 1) / 32.0).powi(2);
-                        queries.push([
-                            (9.5 + wx) / 32.0,
-                            (11.5 + wy) / 32.0,
-                            first + (second - first) * wz,
-                            0.0,
-                        ]);
-                    }
-                }
-            }
-        }
-        let clamped = [10.0 / 32.0, 12.0 / 32.0, 40_000.0, 0.0];
-        let mut with_clamp = queries.clone();
-        with_clamp.push(clamped);
+        let queries = queries_within_cells();
+        // The last two of these are no texel's own: the end of the volume, and the air past it.
+        let [end, past] = [32_000.0, 40_000.0].map(|far| [10.0 / 32.0, 12.0 / 32.0, far, 0.0]);
+        let mut with_end = queries.clone();
+        with_end.push(end);
         let fixed_queries = [0_u16, 15, 31].map(|low| {
             [
                 10.5 / 32.0,
@@ -586,7 +593,12 @@ fn metal_h4_filtered_decode_rejects_each_wrong_lookup_on_every_known_field_query
                 0.0,
             ]
         });
-        let live_queries: Vec<_> = with_clamp.iter().chain(&fixed_queries).copied().collect();
+        let live_queries: Vec<_> = with_end
+            .iter()
+            .chain(&fixed_queries)
+            .chain([&past])
+            .copied()
+            .collect();
         for degrees in [2.0_f32, 0.0, -2.0, -4.0, -6.0, -9.0] {
             let (y, x) = degrees.to_radians().sin_cos();
             let frame = AtmosphereFrame::new([x, y, 0.0], 1.0, [1.0; 3], 2.0, 1).unwrap();
@@ -601,12 +613,21 @@ fn metal_h4_filtered_decode_rejects_each_wrong_lookup_on_every_known_field_query
                 .unwrap();
             submit(&device, &queue, &mut prepared, &target);
             let actual = probe.sample(&device, &queue, &products, &live_queries, 0);
-            let (filtered, fixed) = actual.split_at(with_clamp.len());
+            let (filtered, fixed) = actual.split_at(with_end.len());
+            let ([t_end, s_end], [t_past, s_past]) = (filtered[queries.len()], fixed[3]);
+            for c in 0..3 {
+                assert!(
+                    t_past[c] < t_end[c] && s_past[c] >= s_end[c],
+                    "haze grows past the volume's end, Sun {degrees}: {:?} to {:?}",
+                    [t_end, s_end],
+                    [t_past, s_past]
+                );
+            }
             let surface = prepared.scene_surface(&queue);
             let atmosphere = surface.environment.unwrap();
             let stored = stored_aerial_cell(&device, &queue, &atmosphere.aerial_textures, &cell);
             let (transmission, scatter) = aerial_fields(&stored);
-            for (query, &[t, s]) in with_clamp.iter().zip(filtered) {
+            for (query, &[t, s]) in with_end.iter().zip(filtered) {
                 assert!(
                     within(t, aerial_expected(&transmission, *query)),
                     "H4 live transmission Sun {degrees} query {query:?} actual {t:?}, expected {:?}",
@@ -651,7 +672,7 @@ fn metal_h4_filtered_decode_rejects_each_wrong_lookup_on_every_known_field_query
                 0.0,
             ]
         });
-        let filtered = probe.sample(&device, &queue, &products, &with_clamp, 0);
+        let filtered = probe.sample(&device, &queue, &products, &with_end, 0);
         let stored = stored_aerial_cell(&device, &queue, &atmosphere.aerial_textures, &cell);
         let (transmission, scatter) = aerial_fields(&stored);
         transmission.assert_known_contrast();
@@ -660,11 +681,11 @@ fn metal_h4_filtered_decode_rejects_each_wrong_lookup_on_every_known_field_query
             &device,
             &queue,
             &exposure_two(&prepared, &queue),
-            &with_clamp,
+            &with_end,
             0,
         );
         for results in [&filtered, &exposed] {
-            for (query, &[t, s]) in with_clamp.iter().zip(results) {
+            for (query, &[t, s]) in with_end.iter().zip(results) {
                 assert!(
                     within(t, aerial_expected(&transmission, *query)),
                     "H4 known transmission {query:?} {t:?}"

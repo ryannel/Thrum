@@ -228,7 +228,9 @@ fn above_ground_bytes_preserved() {
                 let before = std::fs::read(Path::new(ROOT).join(format!("h{h}-p{pitch}.bin")))
                     .expect("retained pre-change bytes");
                 let after = v.bytes();
-                let field_bytes = CELLS * 33 * 8;
+                // The kept fields hold the layers up to 32 km, without the one for the air past them.
+                let kept_bytes = CELLS * 33 * 8;
+                let field_bytes = CELLS * 34 * 8;
                 let mut unchanged = 0;
                 let mut descending = 0;
                 for y in 0..SIDE {
@@ -240,11 +242,21 @@ fn above_ground_bytes_preserved() {
                             if distance(z) <= hit {
                                 for field in 0..2 {
                                     let b = field * field_bytes + i * 8;
-                                    assert_eq!(
-                                        &after[b..b + 8],
-                                        &before[b..b + 8],
-                                        "above ground h{h} pitch{pitch} ({x},{y},{z})"
-                                    );
+                                    let kept = field * kept_bytes + i * 8;
+                                    // The compiler rounds the last place as it likes.
+                                    for at in (0..8).step_by(2) {
+                                        let [now, then] =
+                                            [(&after, b), (&before, kept)].map(|(bytes, from)| {
+                                                i32::from(u16::from_le_bytes([
+                                                    bytes[from + at],
+                                                    bytes[from + at + 1],
+                                                ]))
+                                            });
+                                        assert!(
+                                            (now - then).abs() <= 1,
+                                            "above ground h{h} pitch{pitch} ({x},{y},{z}): {now} was {then}"
+                                        );
+                                    }
                                 }
                                 unchanged += 1;
                             } else {

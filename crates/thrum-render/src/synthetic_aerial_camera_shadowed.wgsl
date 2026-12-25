@@ -5,13 +5,17 @@ const AIR_UNSEEN: f32 = 0.0001;
 fn aerial_colour(colour: vec3<f32>, world_position: vec3<f32>, screen_position: vec4<f32>) -> vec3<f32> {
     let camera = aerial_frame.camera_altitude.xyz;
     let offset = world_position - camera;
-    let distance = min(32000.0, length(offset));
-    let direction = offset / max(length(offset), 1e-6);
+    let whole = length(offset);
+    let distance = min(32000.0, whole);
+    let direction = offset / max(whole, 1e-6);
     let uv = aerial_uv(screen_position);
     let end = aerial_sample(distance, uv);
-    let lit = aerial_radiance(end.scatter.rgb) * scene_storage_scale();
+    // Shadows reach no further than the volume.
+    let beyond = aerial_beyond(end, whole, uv);
+    let more = beyond.scatter.rgb - end.scatter.rgb;
+    let lit = aerial_radiance(beyond.scatter.rgb) * scene_storage_scale();
     if max(lit.r, max(lit.g, lit.b)) <= AIR_UNSEEN {
-        return composite_aerial(end, colour, end.scatter.rgb);
+        return composite_aerial(beyond, colour, beyond.scatter.rgb);
     }
     // Integrate the interval contributions in sqrt-distance, matching the
     // volume's layer spacing, and attenuate each one's single-scattered part.
@@ -32,5 +36,5 @@ fn aerial_colour(colour: vec3<f32>, world_position: vec3<f32>, screen_position: 
         previous = current;
         previous_distance = interval_end;
     }
-    return composite_aerial(end, colour, scatter);
+    return composite_aerial(beyond, colour, scatter + more);
 }
