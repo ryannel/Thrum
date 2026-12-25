@@ -221,8 +221,9 @@ anything that depends on the view, so turning the camera costs nothing. A brick'
 for that brick. Until then a sample uses the next coarser level or the Sun path, **never** taps, because a frame that
 falls back to taps is slow exactly when the camera moves fast. Taps remain as a diagnostic knob, and as the slow way of
 a sky with no cache: `LightRecord::without` says why, either that the cache is larger than the device's storage binding
-or that ground condensate has its binding, and the SDK tells a game's maker of the first. A deck's density is in no level, so clear air in the coarse levels covers nothing of it: its light fades out with
-the fine levels, and past them its sky access comes from the condensate above the sample.
+or that ground condensate has its binding, and the SDK tells a game's maker of the first. A deck's density is in no
+level, so clear air in the coarse levels covers nothing of it: its light fades out with the fine levels, and past them
+its sky access comes from the condensate above the sample.
 
 The steady refresh takes 512 columns and bricks a frame, whatever the picture's size.
 `Shade::with_local_light_refresh` takes fewer over a longer age, and then spreads what a turning sky refreshes for the
