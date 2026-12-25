@@ -4,6 +4,10 @@
 use super::{Align, Edit, Interface, Size, Style, Ui, Works, value::Handle};
 use crate::Device;
 
+/// What a line takes as the way to its start and to its end, as a line editor's own keys give them.
+pub(crate) const START: char = '\u{1}';
+pub(crate) const END: char = '\u{5}';
+
 /// What a field shows.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Written {
@@ -65,19 +69,27 @@ impl Interface {
         Some((typing.id, written.caret?))
     }
 
-    /// Take letters, or a step back over one, for the field the player writes in. False if there is
-    /// none.
+    /// Take letters, a step back over one, or the way to an end of the line, for the field the player
+    /// writes in. False if there is none. Whoever has a keyboard needs no pad's sheet of letters.
     #[cfg_attr(
         not(feature = "ui"),
         expect(dead_code, reason = "only a laid-out interface has a keyboard")
     )]
     pub(crate) fn typed(&mut self, text: &str) -> bool {
-        let Some((id, _)) = self.field() else {
+        let sheet = self.close_letters();
+        let Some(id) = sheet.or_else(|| Some(self.field()?.0)) else {
             return false;
         };
         self.write_in(id);
         self.edits.push((id, Edit::Typed(text.to_owned())));
         true
+    }
+
+    /// Put a pad's sheet of letters away, with the focus back on the field it was open for.
+    pub(crate) fn close_letters(&mut self) -> Option<u64> {
+        let id = self.letters.take()?.id;
+        self.focus = Some(id);
+        Some(id)
     }
 
     /// Take a key while the player writes in a field, whose letters come as text. False if the key
@@ -148,7 +160,7 @@ impl Interface {
 }
 
 /// Write these letters into a text at a place in it, counted in characters. A backspace takes the
-/// letter before it away and a delete the one after.
+/// letter before it away and a delete the one after, and the caret goes to either end.
 fn write(text: &mut String, caret: &mut usize, most: usize, typed: &str) {
     let mut letters: Vec<char> = text.chars().collect();
     *caret = (*caret).min(letters.len());
@@ -161,6 +173,8 @@ fn write(text: &mut String, caret: &mut usize, most: usize, typed: &str) {
             '\u{7f}' if *caret < letters.len() => {
                 letters.remove(*caret);
             }
+            START => *caret = 0,
+            END => *caret = letters.len(),
             _ if letter.is_control() || letters.len() >= most => {}
             _ => {
                 letters.insert(*caret, letter);
@@ -457,5 +471,7 @@ mod tests {
         assert_eq!((text.as_str(), caret), ("AdéL!", 3));
         write(&mut text, &mut caret, 6, "\u{8}\u{8}\u{8}\u{8}");
         assert_eq!((text.as_str(), caret), ("L!", 0));
+        write(&mut text, &mut caret, 6, "\u{5}?\u{1}A");
+        assert_eq!((text.as_str(), caret), ("AL!?", 1));
     }
 }

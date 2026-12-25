@@ -89,7 +89,10 @@ impl TestGame {
             *count += 1;
             let key = key_id((thing, *count));
             let place = self.place_of(showing, over);
-            let Some(found) = place.and_then(|place| sight.find(place, over)) else {
+            let found = place.and_then(|place| sight.find(place, over));
+            // A place that is no number, or too far for one, is nowhere in the picture.
+            let Some(found) = found.filter(|found| found.at.iter().all(|side| side.is_finite()))
+            else {
                 return false;
             };
             let to = if found.clear { found.near(over) } else { 0.0 };
@@ -253,6 +256,8 @@ mod tests {
         ui.over([200.0, 0.0, -4.0], |ui| ui.text("The way out"))
             .kept_on_screen();
         ui.over([200.0, 0.0, -4.0], |ui| ui.text("Far aside"));
+        ui.over([f32::NAN, 0.0, -4.0], |ui| ui.text("Nowhere"))
+            .kept_on_screen();
     }
 
     /// A wall stands between the eye and the middle of the way the moth flies.
@@ -345,6 +350,7 @@ mod tests {
         let ([x, _], _) = label(&game, "The way out").expect("at the edge");
         assert!(x >= 1.0, "to the right: {x}");
         assert!(label(&game, "Far aside").is_none());
+        assert!(label(&game, "Nowhere").is_none());
     }
 
     #[test]

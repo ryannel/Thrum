@@ -83,10 +83,11 @@ Some answers worth knowing beforehand:
 - **`time` steps 1 to 120 ticks.** In a paused solo game `mark` remembers a tick and `rewind` returns to it. An
   experiment replaces the mark, and a reload retires it.
 - **A press takes one tick.** While the game is paused, give `input` the `ticks` a hold or a steer lasts, and step them.
-- **`playtest` with `{"explore":true}`** needs no scenario and takes about a minute after an edit of a rule or a level. `findings`
-  holds what broke and where a player falls out or is shut in, each with a recording and a tick for `trace_input`. `levels`
-  holds the parts nobody got to and a map to look at, and `since` what your edit put out of reach. It does not know what
-  you meant ([what it cannot do](testing.md#what-it-cannot-do)).
+- **`playtest` with `{"explore":true}`** needs no scenario and takes about a minute after an edit of a rule or a level. `goals`
+  says whether each end the game's scenarios name, or your `goal`, was `reached`. `findings` holds what broke and where a
+  player falls out or is shut in, each with a recording and a tick for `trace_input`. `levels` holds the parts nobody got to
+  and a map to look at, and `since` what your edit put out of reach. It does not know what you meant
+  ([what it cannot do](testing.md#what-it-cannot-do)).
 - **A setting** outside its range moves to the range's end, and the reply gives the `value` it stored.
 
 ### The tools used less often
@@ -181,8 +182,8 @@ an action by its name past the screen, on any seat, and `time` to step even a ga
 An `offscreen` run opens no window, no sound output and no game pad. Its saves, settings and changed controls go
 in `target/sdk/<game>/slots` inside the project, where the next run finds them, and never among the player's own. Give
 `start` `"slots":"fresh"` for another folder of the game, such as an empty one to play as a new player, and
-`"sound":true` to hear it. The mix runs all the same, so [`listen`](sound.md#listen-to-the-game) tells what a
-player would have heard. A shot
+`"sound":true` to hear it. Games that agents play at the same time share that folder, so give each one its own.
+The mix runs without sound too, so [`listen`](sound.md#listen-to-the-game) tells what a player would have heard. A shot
 and a trace keep their saves in memory.
 
 ## See a save in the running game

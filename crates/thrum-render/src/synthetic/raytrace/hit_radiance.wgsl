@@ -27,6 +27,8 @@ struct RayMet {
     sheet: bool,
     // What it gives off is the light of a lamp in there.
     lamp: bool,
+    // How it moves from picture to picture (RayMotion).
+    motion: u32,
     distance: f32,
     // Of the face, on the side the ray came from.
     normal: vec3<f32>,
@@ -44,10 +46,13 @@ struct RayHitRaw {
     // air in front of it.
     lamps: f32,
     bounced: f32,
+    motion: u32,
 }
 
 const RAY_HIT_CAST_SHADOW_MASK: u32 = 1u;
 const RAY_HIT_REFLECTED_MASK: u32 = 4u;
+// Where the flags of a thing hold its motion.
+const RAY_MOTION_SHIFT: u32 = 16u;
 const RAY_HIT_INV_PI: f32 = 0.31830988618;
 // Shadow ray lift at the end of a long ray: 64 float steps prevents far-ridge
 // self-shadowing speckle while keeping contact and ridge silhouettes tight.
@@ -128,11 +133,11 @@ fn ray_hit_lamp_irradiance(hit_point: vec3<f32>, world_normal: vec3<f32>, patch_
 fn ray_hit_radiance_raw(origin: vec3<f32>, direction: vec3<f32>, reach: f32, gather: bool) -> RayHitRaw {
     let met = ray_first(origin, direction, reach);
     if !met.hit {
-        return RayHitRaw(false, true, false, reach, vec3<f32>(0.0), 0.0, 0.0);
+        return RayHitRaw(false, true, false, reach, vec3<f32>(0.0), 0.0, 0.0, 0u);
     }
     // A gather takes no light from the inside of a solid, so none is worked out.
     if gather && !met.front_face && !met.sheet {
-        return RayHitRaw(true, false, false, met.distance, vec3<f32>(0.0), 0.0, 0.0);
+        return RayHitRaw(true, false, false, met.distance, vec3<f32>(0.0), 0.0, 0.0, met.motion);
     }
     let hit_point = origin + direction * met.distance;
     let world_normal = met.normal;
@@ -168,7 +173,7 @@ fn ray_hit_radiance_raw(origin: vec3<f32>, direction: vec3<f32>, reach: f32, gat
     let reflects = met.color * RAY_HIT_INV_PI;
     let luminance = vec3<f32>(0.2126, 0.7152, 0.0722);
     return RayHitRaw(true, met.front_face, met.sheet, met.distance, hazed,
-        dot(reflects * lamps + glow, luminance), dot(reflects * indirect, luminance));
+        dot(reflects * lamps + glow, luminance), dot(reflects * indirect, luminance), met.motion);
 }
 
 // Trace one closest-hit ray against reflected instances and return the lit

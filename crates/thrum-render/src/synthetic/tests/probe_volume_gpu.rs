@@ -162,6 +162,16 @@ impl<'a> Draw<'a> {
         self
     }
 
+    /// Where the middle of a box is from the next picture on, which it reaches in one tick.
+    pub(super) fn go(&mut self, slot: u32, middle: Vec3) {
+        let row = &mut self.scene.instances[slot as usize];
+        row.previous = row.current;
+        row.current[3][..3].copy_from_slice(&middle.to_array());
+        self.prepared
+            .upload_instances(&self.gpu.queue, &self.scene.instances, &[slot])
+            .expect("a box moves");
+    }
+
     pub(super) fn frame(&mut self, capture: bool) -> Vec<u8> {
         let generation = self.prepared.capabilities().generation();
         self.prepared

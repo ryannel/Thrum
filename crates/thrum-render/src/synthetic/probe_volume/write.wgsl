@@ -32,10 +32,19 @@ fn main(
 ) {
     let slot = wgid.x;
     let stride = probe_config.schedule.y;
-    if slot >= probe_config.schedule.z {
+    if slot >= probe_config.schedule.z + probes_hurried(probe_config) {
         return;
     }
-    let probe_idx = slot * stride + (stride - probe_config.schedule.x % stride) % stride;
+    let hurried = slot >= probe_config.schedule.z;
+    var probe_idx = slot * stride + (stride - probe_config.schedule.x % stride) % stride;
+    if hurried {
+        // Its light alone is new. What it sees waits for its own turn, with those that share the tile.
+        let served = staged_dist[slot * (PROBE_DISTANCE_SIDE * PROBE_DISTANCE_SIDE)];
+        if served < 0.0 {
+            return;
+        }
+        probe_idx = u32(served);
+    }
     let cascade_idx = i32(probe_idx / PROBES_IN_CASCADE);
     let probe = probe_idx % PROBES_IN_CASCADE;
 
@@ -46,7 +55,7 @@ fn main(
     textureStore(probe_atlas_out, probe_light_tile(probe) + light, cascade_idx, staged_irr[light_at]);
 
     // 12x12 = 144 texels of distance, by the first of the four probes that share them.
-    if probe_distance_channel(probe) != 0u {
+    if hurried || probe_distance_channel(probe) != 0u {
         return;
     }
     for (var t = tid; t < PROBE_DISTANCE_TILE * PROBE_DISTANCE_TILE; t = t + 64u) {

@@ -103,7 +103,6 @@ designer, and as a player's machine. Their findings set this order.
 | Made in code | Rings, tapers, shapes turned and swept, and brick, boards, tiles and paper on any shape, with no file | The second newcomer's house again, in fewer lines, looking papered and boarded |
 | Outdoors | Rain that falls and wets, boats and crates that float ([design](next/world.md)), beside the [woods](../sdk/worlds.md#plant-a-wood) that are there | A shed in a storm: dry floor, wet yard; a boat on a lake that climbs two metres |
 | Surfaces | A maker's own surface and picture shaders in 3D, textures on built-in shapes, and glass | A dissolve, an outline and a window at dusk, each in under thirty lines |
-| Faces | A mouth and eyes that move: the shapes of a face from its file, set by a frame function | A person says a line and blinks, near the camera, on the Mac and in Chrome |
 
 River Gun, which patches the engine today, then builds without its patches.
 
@@ -203,6 +202,11 @@ second on this Mac and never below 30. It is published only when [the owner has 
 
 In rough order, by what each does for the vision. Take one when the item before it needs it or a builder is free.
 
+- **People seen close** ([design](next/faces.md)). The character work asks for them in
+  [issues 6 to 12](https://github.com/ryannel/Thrum/issues), and not at once. First a command that writes any pose of a
+  model as numbers, which its own checks can use. Then a face that speaks and blinks from one file, shapes that follow a
+  joint, eyes, skin and hair, and pictures from cameras of one's own. Clothes in layers come
+  [with the cloth](next/cloth.md#slices).
 - **What meets what,** and shapes from models: layers that pass through each other, hulls for moving bodies, and in 2D the
   joints, sensors and compound shapes that 3D has.
 - **A thousand bodies in contact in 2 ms a tick,** to the same bit on every device. Today it takes 7.7 on a busy Mac.

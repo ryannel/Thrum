@@ -14,6 +14,7 @@ use super::{
 mod bar;
 mod ease;
 mod field;
+mod focus;
 mod map;
 mod nest;
 mod over;
@@ -58,7 +59,7 @@ pub use words::Words;
     any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
 ))]
 pub(crate) use {
-    field::Written,
+    field::{END, START, Written},
     map::{Chart, Shows},
     picture::Cell,
     words::Part,
@@ -474,14 +475,20 @@ pub(crate) struct Interface {
     pub(crate) typing: Option<field::Typing>,
     /// The sheet of letters that is open for a pad.
     letters: Option<field::Letters>,
+    /// What the focus of an open menu waits for.
+    waiting: focus::Waiting,
+    /// The enabled controls that the last layout had beyond the edge of the picture.
+    beyond: Vec<u64>,
     /// What the player last used.
     device: crate::Device,
     eased: ease::Eased,
     /// How clear each label over a thing was in the last picture.
     pub(crate) sighted: std::collections::HashMap<u64, f32>,
+    /// How many labels this picture has over each thing so far.
+    labelled: std::collections::HashMap<u64, u64>,
     /// The group that a part of a menu describes itself in, and what tells its controls from those of
     /// another part.
-    within: Option<(usize, usize)>,
+    within: Option<(usize, u64)>,
     /// What a frame function could not do, which stops the game as a refused parameter does.
     pub(crate) fault: Option<crate::Error>,
     /// The action maps whose keys this screen has shown to the player.
@@ -492,6 +499,7 @@ impl Interface {
     pub(crate) fn begin(&mut self, dt: f32, device: crate::Device) {
         self.draft.clear();
         self.draft_pause = false;
+        self.labelled.clear();
         self.device = device;
         self.eased.pass(dt);
     }
@@ -526,27 +534,8 @@ impl Interface {
 
     pub(crate) fn submit(&mut self) {
         std::mem::swap(&mut self.submitted, &mut self.draft);
-        let enabled = || self.controls().filter(|control| control.enabled);
-        // A menu's pages come before what is on them, and the focus begins on the page.
-        let first = enabled()
-            .find(|control| !matches!(control.works, Works::Tabs(..)))
-            .or_else(|| enabled().next())
-            .map(|control| control.id);
-        let there = |id: &u64| enabled().any(|control| control.id == *id);
-        // The one after a control that is gone has its focus, as when a player buys the last of a
-        // thing.
-        let before = self.draft.iter().flat_map(|group| &group.elements);
-        let mut after = before
-            .filter_map(|element| match element {
-                Element::Control(control) => Some(control.id),
-                _ => None,
-            })
-            .skip_while(|id| Some(*id) != self.focus)
-            .skip(1);
-        let focus = self.focus.filter(there);
-        let focus = focus.or_else(|| after.find(there)).or(first);
-        self.focus = focus.filter(|_| self.modal());
-        self.settle_typing();
+        self.waiting.shown = true;
+        self.settle_focus();
     }
 
     /// Whether the focus is on the names of a menu's pages.
@@ -649,6 +638,25 @@ impl Interface {
         boxed && self.modal() && !(aside && value) && !self.waits_for_binding()
     }
 
+    /// Whether something of an open menu may stand beyond the picture, or did in the last one, so
+    /// that only a layout says what of it can have the focus.
+    #[cfg(all(
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(crate) fn strays(&self) -> bool {
+        let mut groups = self.submitted.iter().filter(|group| group.exclusive());
+        let stray = groups.any(|group| {
+            let moved = |element: &Element| match element {
+                Element::Open(nest) => nest.motion.offset.iter().any(|side| *side != 0.0),
+                _ => false,
+            };
+            let inside = group.at.iter().all(|side| (0.0..=1.0).contains(side));
+            !inside || group.elements.iter().any(moved)
+        });
+        stray || !self.beyond.is_empty()
+    }
+
     /// Move a control's value by steps. False if it holds none.
     pub(crate) fn step(&mut self, id: u64, steps: i16) -> bool {
         let holds = self
@@ -661,12 +669,15 @@ impl Interface {
     }
 
     pub(crate) fn key(&mut self, key: crate::Key) {
-        use crate::Key::{Down, Enter, Left, Right, Space, Tab, Up};
+        use crate::Key::{Down, Enter, Escape, Left, Right, Space, Tab, Up};
         if self.waits_for_binding() || self.writes_with(Some(key)) {
             return;
         }
         match key {
             Enter | Space => self.activation = self.focus,
+            Escape => {
+                self.close_letters();
+            }
             // SDK modals are columns, so these are for a value.
             Left | Right => {
                 if let Some(id) = self.focus {
@@ -674,11 +685,7 @@ impl Interface {
                 }
             }
             Up | Down | Tab if self.modal() => {
-                let ids: Vec<_> = self
-                    .controls()
-                    .filter(|control| control.enabled)
-                    .map(|control| control.id)
-                    .collect();
+                let ids: Vec<_> = self.in_sight().iter().map(|control| control.id).collect();
                 if let Some(index) = self
                     .focus
                     .and_then(|id| ids.iter().position(|&other| id == other))
@@ -715,7 +722,8 @@ pub struct Ui<'a> {
     state: &'a RefCell<Interface>,
     input: &'a ScreenInput,
     place: Option<usize>,
-    ordinal: usize,
+    /// Which of the groups at its place it describes. A page counts in fewer bits than this has.
+    ordinal: u64,
     style: Option<Style>,
 }
 
@@ -739,7 +747,7 @@ impl<'a> Ui<'a> {
     fn group<R>(&mut self, place: Place, content: impl FnOnce(&mut Ui<'a>) -> R) {
         let mut state = self.state.borrow_mut();
         let same = |group: &&Group| group.place == place;
-        let ordinal = state.draft.iter().filter(same).count();
+        let ordinal = state.draft.iter().filter(same).count() as u64;
         let index = state.draft.len();
         state.draft.push(Group::new(place));
         drop(state);
@@ -760,7 +768,7 @@ impl<'a> Ui<'a> {
             .draft
             .iter()
             .filter(|group| group.place == Place::Center)
-            .count();
+            .count() as u64;
         state.draft.push(Group::new(Place::Center));
         self.place = Some(index);
         index
@@ -1043,7 +1051,7 @@ impl<'a> Ui<'a> {
 
     /// Lend this group to the [`Ui`]s that are made while `content` runs. `part` tells its controls
     /// from those of another part that stood in their place.
-    pub(super) fn lend<R>(&mut self, part: usize, content: impl FnOnce() -> R) -> R {
+    pub(super) fn lend<R>(&mut self, part: u64, content: impl FnOnce() -> R) -> R {
         let index = self.index();
         self.state.borrow_mut().within = Some((index, part));
         let result = content();

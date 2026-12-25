@@ -7,7 +7,7 @@ use super::{
     write_changed,
 };
 use crate::engine::{self, Stage};
-use crate::fs;
+use crate::{fs, own::held};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
@@ -27,17 +27,6 @@ pub(super) struct Selection {
 
 fn receipts(cargo: &Cargo<'_>) -> Result<PathBuf> {
     Ok(Path::new(text(cargo.metadata, "target_directory")?).join("checked-rules"))
-}
-
-/// Wait until nobody else proves the rules of this game.
-fn turn(output: &Path) -> Result<fs::File> {
-    fs::create_dir_all(output)?;
-    let lock = fs::open_as(
-        output.join("rules.lock"),
-        fs::File::options().create(true).truncate(false).write(true),
-    )?;
-    lock.lock()?;
-    Ok(lock)
 }
 
 fn lifted_art(cargo: &Cargo<'_>, local: bool) -> Result<Option<String>> {
@@ -148,7 +137,7 @@ impl Selection {
             return Ok(None);
         }
         // A game that runs and a command beside it see the same save. The second finds it proved.
-        let _turn = turn(output)?;
+        let _alone = held(output, "rules.lock")?;
         if self.proved() {
             return Ok(None);
         }

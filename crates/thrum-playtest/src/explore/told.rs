@@ -14,7 +14,7 @@ pub struct Ask {
     pub version: String,
     /// The world's seed, and the seed of the player's own chances.
     pub seed: u64,
-    /// Ticks to play in all.
+    /// Ticks to search for. Looking again at what seems wrong is extra.
     pub ticks: u64,
     /// Seconds after which to stop, however few ticks were played.
     pub seconds: f64,
@@ -53,10 +53,24 @@ pub struct Skip {
     pub attempt: u64,
     /// Ticks before the one that broke.
     pub after: u64,
+    /// Whether it broke as the screen was drawn after them, before the next tick.
+    #[serde(default)]
+    pub drawing: bool,
     /// How it broke.
     pub how: FailureKind,
     /// The last words of the program.
     pub what: String,
+}
+
+/// Where in a play the game's own code runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Moment {
+    /// The attempt, if it is part of the search.
+    pub attempt: Option<u64>,
+    /// Ticks of it that are over.
+    pub after: u64,
+    /// Whether the screen is being drawn, and not the next tick played.
+    pub drawing: bool,
 }
 
 /// What the exploring player says while it plays and when it is done.
@@ -72,13 +86,15 @@ pub enum Said {
     },
     /// These attempts begin now: the first and the one after the last.
     Round([u64; 2]),
-    /// This attempt, if it is part of the search, has finished this many ticks.
-    At(Option<u64>, u64),
+    /// The game's code runs here now.
+    At(Moment),
+    /// The game's code did not come back from here. The program ends after saying so.
+    Hung(Moment),
+    /// Why the search cannot go on, which playing it again would not change. The program ends after
+    /// saying so.
+    Failed(String),
     /// A rule does not come back, in the words of its error.
     Hangs(String),
-    /// After this many ticks of an attempt, or of no part of the search, a tick did not finish. The
-    /// program ends after saying so.
-    Hung(Option<u64>, u64),
     /// What it found.
     Explored(Box<Explored>),
 }
@@ -169,6 +185,9 @@ pub struct Explored {
     pub player: Option<String>,
     /// The game's own words it told states apart by, with every value each took.
     pub words: Vec<(String, Vec<String>)>,
+    /// What counts as an end, the caller's first, and whether anybody got there.
+    #[serde(default)]
+    pub goals: Vec<Goal>,
     /// What changed in the game's words, in the order it was first seen.
     pub milestones: Vec<Milestone>,
     /// How wide a place is, in the game's units.
@@ -179,8 +198,23 @@ pub struct Explored {
     pub findings: Vec<Finding>,
     /// What is otherwise than an earlier search of other rules had it.
     pub since: Option<Since>,
+    /// Why an earlier search is not compared with this one, where there is one that could not be.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncompared: Option<String>,
     /// Every level the player was in, with where in it the player got to.
     pub levels: Vec<Level>,
+}
+
+/// An end that the caller or one of the game's scenarios named.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Goal {
+    /// As the caller wrote it, or the name a scenario gives it.
+    pub name: String,
+    /// The first time it was reached. None where no play of the search got there.
+    pub reached: Option<Milestone>,
+    /// What the game said instead, for a goal of the caller's that was not reached.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instead: Option<String>,
 }
 
 /// The first time one of the game's words took a value.
@@ -195,8 +229,8 @@ pub struct Milestone {
     pub goal: bool,
     /// The tick of the world on the shortest way found.
     pub tick: u64,
-    /// How many attempts it took.
-    pub attempts: u64,
+    /// How many attempts it took. None where only the way of an earlier search led there.
+    pub attempts: Option<u64>,
     /// Whether a careful player got there.
     pub careful: bool,
     /// The play that got there, to open at `tick`.

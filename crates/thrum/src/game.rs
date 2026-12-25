@@ -1836,12 +1836,7 @@ impl TestGame {
             self.follow_carried();
             self.publish_dev_tick();
         }
-        self.save_committed_requests(saves);
-        self.storage.confirmed(
-            &self.authority.state,
-            self.runtime.tick(),
-            self.history.oldest_tick(),
-        );
+        self.settle_saves(saves);
         self.report_notices();
         if let Some(input) = recorded {
             self.record_commit(input);

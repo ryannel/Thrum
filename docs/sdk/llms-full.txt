@@ -7187,8 +7187,11 @@ first tick and stays there until an agent steps or resumes it with `thrum mcp`'s
 Leave your game open. Any other command works in the same folder meanwhile: `thrum shot frame.png`,
 `thrum takes --record fixed`, `thrum playtest`, `thrum view`, a second `thrum run`, and every agent's own
 `thrum mcp`, with a game of its own or two [side by side](compare.md#play-two-versions-side-by-side). They share what is
-already compiled and cooked, so a file you save is cooked once however many of them are running. None of
+already compiled and cooked, so a file you save is cooked once however many of them are running. Those that start
+together after a save compile it in turn, and each runs what it compiled. None of
 them stops your game or moves it.
+
+`thrum takes --record` refuses a game that uses save slots, whether one is open or not. `takes --keep` keeps a play of any.
 
 `thrum tools`, `thrum trace --live --tick 42` and an agent's `start` with `target` of `attach` mean the game in your window. They
 mean an agent's own game only while you have none open.
@@ -8008,16 +8011,17 @@ have one.
 Run the line under a finding to open the play that shows it, at the tick. The map is a picture of the level: blue is
 where the player was at once and yellow what took longest, orange is where its body would stand and never did, white is a thing
 it never touched, the red numbers are the findings, and a pink ring is where the game puts the player back, or, larger,
-what an edit put out of reach.
+what an edit put out of reach. The colours are named under the picture.
 
 An agent asks MCP `playtest` with `{"explore": true}` and gets the same as JSON, with the maps as files. The full report is in
-`target/explore/report.json`.
+`target/explore/report.json`. That folder holds the last search alone. The next one clears it, and is refused while
+another is still running in the same game.
 
 ### What it looks for
 
 | Finding | When it is told |
 | --- | --- |
-| panicked, refused, stuck, stopped | A rule broke, with its words and its line. A tick that never ends and one that ends the whole program are found as well, and the search goes on without them. |
+| panicked, refused, stuck, stopped | A rule broke, or a frame function as it drew the screen, with its words and its line. The recording ends at the last tick that was whole, and whose picture was. A tick that never ends and one that ends the whole program are found as well, and the search goes on without them. |
 | does not repeat | The same input came to another world. A rule reads the clock, a file, or something kept outside the world. |
 | is nowhere | Something stands at a place that is no number, or a million units away. |
 | falls out of the world | The player fell under the level and went on falling. |
@@ -8036,11 +8040,13 @@ and where the game keeps putting it back.
 
 Nothing has to be said, and three things may be:
 
-- `--goal Climb.lit` or `--goal phase=Cleared` names the end of the game. A place from which it is out of reach says so.
+- `--goal Climb.lit` or `--goal phase=Cleared` names the end of the game. The report then begins with whether anybody got
+  there: `goal phase=Cleared: never reached. phase was Playing`. A place from which it is out of reach says so.
 - Naming a scenario starts from its `scene` and takes each `goal` it has as an end: `thrum playtest --explore rooftops`. Its
   bot does not play.
-- `--ticks 5000000` looks for longer. Without it a search plays 3,000,000 ticks, stops early when nothing new comes of
-  trying more, and stops after two minutes in any case and says so. `--seed 7` is another world and another player.
+- `--ticks 5000000` looks for longer. Without it a search looks for up to 3,000,000 ticks, stops early when nothing new
+  comes of trying more, and stops after two minutes in any case and says so. Looking again at what seems wrong is extra: a
+  few hundred thousand ticks, which is more than a very short search itself. `--seed 7` is another world and another player.
 
 The same seed gives the same report, however many `--jobs` there are, unless the clock stopped it.
 
@@ -8058,9 +8064,14 @@ Since the version 0470d7dfa0c8
      never: 6 places near (24, 4.7), where coin is. The nearest it stood is (22, 1.7), 0.0 across and 3.0 up from there
 ```
 
-Whatever the player got to before and not now is tried again, by the old way and from beside it, before it is called lost. Its
-recording plays the old input in the new version, and the report names the tick at which the old way goes otherwise. Findings
-that were not there before are marked `new`. Searching twice without an edit keeps the comparison.
+Whatever the player got to before and not now is tried again, by the old way and from beside it. Its recording plays the old
+input in the new version. It is `lost` when the old way goes otherwise now, and the report names the tick. It is `not found
+again` when the old way still goes where it went, so that only chance may have kept this search away. Findings that were not
+there before are marked `new`. Searching twice without an edit keeps the comparison.
+
+A level may grow: a row or a column more moves nothing out of reach, wherever you add it. Two searches are compared when
+they began at the same scenario with the same settings. With another `--seed`, or when a rule that breaks every play sent
+one of them to another world, only the findings are compared. The report says so, with the reason.
 
 ### What it cannot do
 
@@ -8419,7 +8430,8 @@ fn purse(mut ui: Ui<'_>, purse: Res<'_, Purse>) {
 ```
 
 Every box takes `.offset([across, down])` in points, `.alpha(a)` and `.grown(times)`. They change only the drawing: a box
-that slides or grows keeps its room, so nothing beside it moves. A finger presses it where it is seen.
+that slides or grows keeps its room, so nothing beside it moves. A finger presses it where it is seen, and nothing presses
+or chooses what has faded to 0.
 
 ## Choose how it all looks
 
@@ -8579,7 +8591,9 @@ A menu takes the keys and the pad for itself. You need to say nothing for these 
 
 - The focus begins on the first control and goes where an eye would go: up, down, left and right to the nearest
   one that way. `Pad::SOUTH` and Enter press it, `Pad::EAST` and Escape cancel.
-- A direction that is held goes on. What is cut off or greyed out is never chosen.
+- In a menu that [fades or slides in](interface.md#let-things-move-fade-and-answer), the first control has the focus as
+  soon as it can be seen, unless the player has moved on by then.
+- A direction that is held goes on. What is cut off, greyed out or faded away is never chosen.
 - A menu, a page or a list of buttons too tall for the picture keeps its size and scrolls: by a wheel, a
   finger, the keys and a pad. Its title stays, and the control with the focus is always in sight.
 - A finger, a pointer, the keys and a pad may be used in turn. The marks on prompts follow the last one.
@@ -8891,6 +8905,10 @@ fn shop(mut ui: Ui<'_>, coins: Screen<'_, u32>, mut outbox: Outbox<'_>) {
 The first words of `ui.tile` are what the button is called to tests, agents and a player who can't see it.
 A button takes a picture before its words with `.icon(picture)`.
 
+All of a list is laid out again whenever it scrolls or something in it changes, also what is out of sight. On a
+Mac a hundred tiles like these take about a millisecond and a thousand take 14, so give a longer list pages or a
+search.
+
 ## Let the player write a name
 
 `ui.field` is a line to write in. It changes a `String` that you keep:
@@ -8914,8 +8932,10 @@ fn who(mut ui: Ui<'_>, mut name: Screen<'_, String>, mut outbox: Outbox<'_>) {
 - With a keyboard the player types as soon as the field has the focus. The arrows, Home, End, backspace and
   pasting work, and none of it reaches the hero.
 - On a phone the system's own keyboard comes up when the field is touched, and the menu moves up so that the field stays
-  in sight above it.
-- With a pad, `Pad::SOUTH` opens a sheet of letters.
+  in sight above it. Held sideways, a phone has less than half of its picture left then, and a logo over the field
+  scrolls away until the player is done.
+- With a pad, `Pad::SOUTH` opens a sheet of letters. `Pad::EAST` puts it away with what was written, and so does a letter
+  typed on a keyboard, which goes into the field.
 - `.entered()` says that the player is done: Enter, or Done on a phone or on the sheet. A `FieldView` also has
   `.changed()`, `.enabled(false)` and `.key(..)`. `.most(letters)` is 32 unless it says so, and `.hint(words)` stands
   there faintly while nothing is written.
@@ -11688,6 +11708,14 @@ the old contents move to a name beside it: `best.save` becomes `best.unreadable.
 and the name, and in a test the line is in `diagnostics`. To try the old save again, quit the game and
 give the file its first name back.
 
+## Saves of a game that went back
+
+On the tools page you can [send the open game back](tools.md#go-back-and-keep-what-just-happened) to a tick it has played.
+Going there, looking about and playing the same ticks again writes nothing: the slots keep what the later ticks saved.
+Once you play on another way the game saves from there, as ever. A slot that held something from a later tick then keeps it
+beside the new one, so `best.save` becomes `best.later.save`, or `best.later-2.save` if that is taken, and the game prints a line with
+the name. To have that progress back, quit the game and give the file its first name.
+
 ## Test a save
 
 A test keeps its slots in memory. `test_setup` puts a value in a slot before the game starts:
@@ -11865,7 +11893,7 @@ pub fn game() -> Game {
 
 Something odd happened, and it is over. Press **F2** in the game, or **Keep the last 30 s** on the tools page.
 The last half minute is kept as a [take](compare.md#point-at-a-moment) and the game goes on. What you get is one line,
-a **marker** of that very tick:
+a **marker** of the tick in the picture that is taken then, a few ticks after the key:
 
 ```text
 thrum1:7a7a16af…:07e1253a…:f0:t1870:0.4
@@ -11878,7 +11906,8 @@ game of its own, in the same world, with everything you did before it. If you
 You can also go back yourself. **Pause** the game on the page and drag the strip: the game stands at any tick of the
 last five minutes, as it was. **Play** shows what you did from there again and then hands the game back. **Play on
 from here** forgets what came after and lets you try something else. A match can't go back, because its ticks are made
-by every machine in it.
+by every machine in it. What your game saved stays as it was until you play on another way
+([its slots then](saves.md#saves-of-a-game-that-went-back)).
 
 Your own agent, or `thrum takes --keep` in the game's folder, keeps the same thing. `--seconds` takes up to 300. To
 give a play to somebody else, [send it](run.md#send-a-play-to-somebody).
@@ -12167,10 +12196,11 @@ Some answers worth knowing beforehand:
 - **`time` steps 1 to 120 ticks.** In a paused solo game `mark` remembers a tick and `rewind` returns to it. An
   experiment replaces the mark, and a reload retires it.
 - **A press takes one tick.** While the game is paused, give `input` the `ticks` a hold or a steer lasts, and step them.
-- **`playtest` with `{"explore":true}`** needs no scenario and takes about a minute after an edit of a rule or a level. `findings`
-  holds what broke and where a player falls out or is shut in, each with a recording and a tick for `trace_input`. `levels`
-  holds the parts nobody got to and a map to look at, and `since` what your edit put out of reach. It does not know what
-  you meant ([what it cannot do](testing.md#what-it-cannot-do)).
+- **`playtest` with `{"explore":true}`** needs no scenario and takes about a minute after an edit of a rule or a level. `goals`
+  says whether each end the game's scenarios name, or your `goal`, was `reached`. `findings` holds what broke and where a
+  player falls out or is shut in, each with a recording and a tick for `trace_input`. `levels` holds the parts nobody got to
+  and a map to look at, and `since` what your edit put out of reach. It does not know what you meant
+  ([what it cannot do](testing.md#what-it-cannot-do)).
 - **A setting** outside its range moves to the range's end, and the reply gives the `value` it stored.
 
 ### The tools used less often
@@ -12265,8 +12295,8 @@ an action by its name past the screen, on any seat, and `time` to step even a ga
 An `offscreen` run opens no window, no sound output and no game pad. Its saves, settings and changed controls go
 in `target/sdk/<game>/slots` inside the project, where the next run finds them, and never among the player's own. Give
 `start` `"slots":"fresh"` for another folder of the game, such as an empty one to play as a new player, and
-`"sound":true` to hear it. The mix runs all the same, so [`listen`](sound.md#listen-to-the-game) tells what a
-player would have heard. A shot
+`"sound":true` to hear it. Games that agents play at the same time share that folder, so give each one its own.
+The mix runs without sound too, so [`listen`](sound.md#listen-to-the-game) tells what a player would have heard. A shot
 and a trace keep their saves in memory.
 
 ## See a save in the running game
@@ -12483,7 +12513,7 @@ the marker alone.
 of `status`, back or forward. The world is the one that was there, with the same digest, whatever you did
 since. From there `step` and `resume` play what happened then, and `status` tells under `turn` how much of
 it is left. An input or an edit of yours parts from it. `take_over` forgets what came after, so that the next step is a
-new one. A solo game remembers its last five minutes, or less when its world is very large. A match, a replay and a game
+new one. [Save slots](saves.md#saves-of-a-game-that-went-back) keep what they hold until then. A solo game remembers its last five minutes, or less when its world is very large. A match, a replay and a game
 started with `--record` can't go.
 
 Remembering costs a copy of the world every ten seconds, less often where the copy takes longer than 4 ms. On an M3 Max a
@@ -13075,7 +13105,13 @@ the world is right again at once, and the picture makes little of it:
   to where it belongs in about a third of a second. A thing your rule puts somewhere else at once goes there at once.
 - **You hear of an event once.** A frame function reads an event as soon as it happens here. When the tick is played
   again it is not told a second time, even if the bounce now comes a little sooner or further on, so a sound plays once
-  and a burst bursts once.
+  and a burst bursts once. It is known as the same one by who and what is in it. A `Num`, a place or a rotation may
+  differ. A whole number, a `bool` or an enum may not: a blow for 12 that was guessed at 10 is heard again. Send such a
+  value as a `Num`, or read it from the world.
+- **A shot stays the shot it was.** Its number, the `Entity`, can change when another player turns out to have fired
+  just before. Its place, look, trail, mark and sound go with it, and an event you read names it by its number now. An
+  `Entity` that you keep in a `Screen` value is not put right. Look things up in each picture, or keep one that
+  `confirmed()` gave you.
 - **Another scene and a save wait for the host.** Neither can be taken back.
 
 Now and then a screen has heard a bounce that never came. That is no loss for a bounce, and it is for a goal. What must
@@ -18149,8 +18185,8 @@ fn free(mut ui: Ui) {
 pub fn alpha(self, alpha: f32) -> Self
 ```
 
-Draw it and all that is in it at this opacity, from 0 to 1. At 0 it still has its room, and
-what is in it can be pressed.
+Draw it and all that is in it at this opacity, from 0 to 1. At 0 it still has its room, but
+nothing in it can be pressed or have the focus.
 
 ```rust
 use thrum::prelude::*;

@@ -1,5 +1,5 @@
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     net::SocketAddr,
 };
 
@@ -374,8 +374,21 @@ pub(crate) type EngineShaders =
     Option<Result<thrum_render::live_shaders::Reloaded, thrum_render::live_shaders::ReloadError>>;
 
 /// The framed link, and what the game still owes its tools.
+/// A picture that a tool asked for.
+#[derive(Clone, Copy)]
+pub(crate) struct PictureAsk {
+    pub(crate) id: u64,
+    /// See [`Request::Picture`].
+    pub(crate) step: u32,
+    pub(crate) show: Layers,
+    pub(crate) fresh: bool,
+    pub(crate) starts: bool,
+}
+
 pub(crate) struct Connection {
     link: Link,
+    /// Pictures that wait for the one before them.
+    pub(crate) pictures: VecDeque<PictureAsk>,
     pub(crate) picture: Option<u64>,
     /// Ticks to step once the outstanding picture's capture is armed.
     pub(crate) picture_steps: u32,
@@ -486,6 +499,7 @@ impl Connection {
     fn new(link: Link) -> Self {
         Self {
             link,
+            pictures: VecDeque::new(),
             picture: None,
             picture_steps: 0,
             minds: BTreeSet::new(),

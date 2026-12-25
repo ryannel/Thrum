@@ -654,6 +654,20 @@ impl ModelDressings {
         });
     }
 
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn renumber(
+        &mut self,
+        renumbered: &crate::game::multiplayer::prediction::births::Renumbered,
+    ) {
+        renumbered.keys(&mut self.kicks);
+        renumbered.keys(&mut self.blows);
+        renumbered.keys(&mut self.slots);
+        self.index.clear();
+        for (slot, (entity, _)) in (0..).zip(&self.slots) {
+            self.index.insert(*entity, slot);
+        }
+    }
+
     /// The blows that a figure still shows.
     pub(crate) fn blows(&self, entity: Entity) -> impl Iterator<Item = Blow> + '_ {
         let own = self.blows.iter().filter(move |(who, _)| *who == entity);

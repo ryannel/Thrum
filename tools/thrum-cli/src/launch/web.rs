@@ -66,7 +66,7 @@ pub(super) fn serve(
         {
             return Err("the game server stopped unexpectedly".into());
         }
-        if let Some(rebuilt) = edits.ready(cargo, output, options, watch)? {
+        if let Some(rebuilt) = edits.ready(cargo, output, options, watch, &session)? {
             let next = generation + 1;
             let root = session.0.join(next.to_string());
             let rebuilt = rebuilt.and_then(|(wasm, assets)| {
@@ -295,7 +295,8 @@ fn own_crates(cargo: &Cargo<'_>) -> Vec<String> {
     names.map(str::to_owned).collect()
 }
 
-fn bind(cargo: &Cargo<'_>, wasm: &Path, root: &Path, compact: bool, dev: bool) -> Result<()> {
+/// Make the page's module of this session's program, which then goes: the page loads what was made.
+fn bind(cargo: &Cargo<'_>, made: &Path, root: &Path, compact: bool, dev: bool) -> Result<()> {
     fs::create_dir_all(root)?;
     let version = crate::source::wasm_bindgen_version(cargo.metadata, cargo.game)?;
     let mut command = cargo
@@ -310,13 +311,13 @@ fn bind(cargo: &Cargo<'_>, wasm: &Path, root: &Path, compact: bool, dev: bool) -
     }
     // A program that nobody edits here is played, and its loops stay as the compiler made them.
     let counted = root.join("counted.wasm");
-    let program = fs::read(wasm).ok().filter(|_| dev);
+    let program = fs::read(made).ok().filter(|_| dev);
     let wasm = match program.and_then(|program| loops::counted(&program, &own_crates(cargo))) {
         Some(program) => {
             fs::write(&counted, program)?;
             &counted
         }
-        None => wasm,
+        None => made,
     };
     let status = command
         .args(["--target", "web", "--out-name", "game", "--out-dir"])
@@ -324,6 +325,7 @@ fn bind(cargo: &Cargo<'_>, wasm: &Path, root: &Path, compact: bool, dev: bool) -
         .arg(wasm)
         .run()?;
     let _used = fs::remove_file(&counted);
+    let _removed = fs::remove_file(made);
     if !status.success() {
         return Err("wasm-bindgen refused the game. See its error above".into());
     }

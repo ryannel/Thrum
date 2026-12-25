@@ -26,10 +26,16 @@ impl<K: Copy + Ord> Router<K> {
         }
     }
 
-    /// Give a control of the open scope the focus, as a menu does that goes back to where it was.
-    /// One that is not there or not enabled leaves the focus where it is.
-    pub fn focus_on(&mut self, id: NodeId) {
-        self.set_focus(Some(id));
+    /// Give a control of the open scope the focus, as a menu does that goes back to where it was, or
+    /// take it from all of them until there is one to give it to. One that is not there or not
+    /// enabled leaves the focus where it is.
+    pub fn focus_on(&mut self, id: Option<NodeId>) {
+        if id.is_none()
+            && let Some(scope) = self.scopes.last_mut()
+        {
+            scope.focus = None;
+        }
+        self.set_focus(id);
     }
 
     pub(super) fn set_focus(&mut self, id: Option<NodeId>) {

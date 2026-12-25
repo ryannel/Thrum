@@ -7,6 +7,8 @@ use glam::{Mat4, Quat, Vec3};
 use thrum_animation::Pose;
 use thrum_asset::animation::SocketRecord;
 
+#[cfg(feature = "multiplayer")]
+use crate::game::multiplayer::prediction::births::Renumbered;
 use crate::{
     Entity, Rot3, Socket, Transform3d,
     frame::standing::{Carried, Standing},
@@ -70,6 +72,34 @@ impl Carried {
             at: self.at + self.turn * (own.at * scale),
             turn: (self.turn * own.turn).normalize(),
         }
+    }
+}
+
+#[cfg(feature = "multiplayer")]
+impl Hand {
+    /// The same hand by the numbers of now, or `None` where it did not come to be.
+    pub(super) fn renumbered(self, renumbered: &Renumbered) -> Option<Self> {
+        Some(Self {
+            figure: renumbered.of(self.figure)?,
+            entity: renumbered.of(self.entity)?,
+            ..self
+        })
+    }
+}
+
+#[cfg(feature = "multiplayer")]
+impl Change {
+    /// Whether what changed hands is still there.
+    pub(super) fn renumber(&mut self, renumbered: &Renumbered) -> bool {
+        for grip in [&mut self.to, &mut self.from] {
+            *grip = grip.and_then(|grip| {
+                let hand = grip.hand.renumbered(renumbered)?;
+                Some(Grip { hand, ..grip })
+            });
+        }
+        let now = renumbered.of(self.thing);
+        self.thing = now.unwrap_or(self.thing);
+        now.is_some()
     }
 }
 
@@ -203,5 +233,43 @@ impl Easing {
             at: self.way.at * share,
             turn: Quat::IDENTITY.slerp(self.way.turn, share),
         })
+    }
+}
+
+#[cfg(all(test, feature = "multiplayer"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_thing_on_its_way_to_a_hand_goes_there_under_its_new_number() {
+        let own = Carried {
+            at: Vec3::ZERO,
+            turn: Quat::IDENTITY,
+        };
+        let grip = |figure, entity| {
+            let hand = Hand {
+                figure: Entity(figure),
+                entity: Entity(entity),
+                socket: 7,
+            };
+            Some(Grip { hand, own })
+        };
+        let change = |thing| Change {
+            thing: Entity(thing),
+            to: grip(1, 4),
+            from: grip(2, 5),
+            was: own,
+        };
+        // The hand that gave it did not come to be.
+        let now = [(3, Some(4)), (4, Some(6)), (5, None)];
+        let now = now.map(|(was, now)| (Entity(was), now.map(Entity)));
+        let renumbered = Renumbered::new(now.into(), &[]);
+        let mut taken = change(3);
+        assert!(taken.renumber(&renumbered));
+        assert_eq!(taken.thing, Entity(4));
+        let to = taken.to.expect("the hand that took it").hand;
+        assert_eq!((to.figure, to.entity), (Entity(1), Entity(6)));
+        assert!(taken.from.is_none());
+        assert!(!change(5).renumber(&renumbered));
     }
 }

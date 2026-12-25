@@ -25,6 +25,7 @@ use crate::{
 /// ```
 #[derive(Data, Copy, Eq, Hash, PartialOrd, Ord)]
 #[data(own_debug)]
+#[data(codec = Self)]
 pub struct Entity(pub(crate) u128);
 
 impl fmt::Display for Entity {
@@ -40,6 +41,16 @@ impl fmt::Debug for Entity {
 }
 
 impl Entity {
+    /// Write its number, or what a writer that goes by who and what calls it.
+    fn write_fields(&self, writer: &mut DataWriter<'_, '_>) {
+        let who = writer.who;
+        who.map_or(self.0, |who| who(*self)).write(writer);
+    }
+
+    fn read_fields(reader: &mut DataReader<'_, '_>) -> std::result::Result<Self, InvalidData> {
+        Ok(Self(reader.field("0")?))
+    }
+
     pub(crate) fn stable(self) -> StableId {
         StableId(self.0)
     }
@@ -52,7 +63,7 @@ use thrum_core::{
 
 use crate::{
     Component, Error, Part, Result, Transform2d, Transform3d,
-    data::{Stored, WritableComponent},
+    data::{DataReader, DataWriter, InvalidData, Stored, WritableComponent},
     prefab::{
         Catalog, Pose, Prepared, SpawnPatches,
         staging::{SpawnPatch, Staging},
@@ -911,6 +922,14 @@ impl Changes {
             }
         }
         for (entity, value) in self.spawns.drain(..) {
+            #[cfg(feature = "multiplayer")]
+            let value = {
+                let mut value = value;
+                if let Some(newborns) = &mut candidate.newborns {
+                    newborns.push(entity, value.kind());
+                }
+                value
+            };
             candidate.spawned_entities.push(entity);
             candidate.changed_entities.push(entity);
             spawn_edit(permit, edits, candidate, entity.stable(), value);
@@ -1187,6 +1206,16 @@ pub(crate) struct Birth {
 }
 
 impl Birth {
+    /// What it is, for telling it from what else its rule makes.
+    #[cfg(feature = "multiplayer")]
+    fn kind(&mut self) -> crate::game::multiplayer::prediction::births::Kind {
+        use crate::game::multiplayer::prediction::births::Kind;
+        match &mut self.value {
+            BirthValue::Tuple(value) => Kind::Bundle((*value.as_any_mut()).type_id()),
+            BirthValue::Prefab(value) => Kind::Prefab(value.as_ref().map(|value| value.key())),
+        }
+    }
+
     fn tuple(value: Box<dyn SpawnValue>) -> Self {
         Self {
             value: BirthValue::Tuple(value),

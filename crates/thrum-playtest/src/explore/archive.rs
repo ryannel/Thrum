@@ -81,6 +81,8 @@ pub struct Cell {
     pub careful: Option<usize>,
     /// Attempts begun here.
     pub tries: u32,
+    /// Those of them that the game broke, which say nothing of where else they would have gone.
+    pub broken: u32,
     /// Times somebody was seen here.
     pub visits: u64,
     /// The attempt that found it.
@@ -228,6 +230,14 @@ pub struct Archive<H, W> {
     /// Worlds kept, oldest first, and how many there is room for.
     worlds: Vec<usize>,
     room: usize,
+}
+
+impl Cell {
+    /// Attempts from here that were played to their end.
+    #[must_use]
+    pub const fn whole(&self) -> u32 {
+        self.tries.saturating_sub(self.broken)
+    }
 }
 
 impl<H: Clone, W> Archive<H, W> {
@@ -413,6 +423,13 @@ impl<H: Clone, W> Archive<H, W> {
         new
     }
 
+    /// Remember that the game broke an attempt that began at this moment.
+    pub fn broke(&mut self, node: usize) {
+        if let Some(cell) = self.find(self.nodes[node].spot) {
+            self.cells[cell].broken += 1;
+        }
+    }
+
     fn place(
         &mut self,
         spot: Spot,
@@ -455,6 +472,7 @@ impl<H: Clone, W> Archive<H, W> {
             node,
             careful: careful.then_some(node),
             tries: 0,
+            broken: 0,
             visits: 0,
             found: attempt,
             open,
@@ -741,6 +759,7 @@ impl<H: Clone, W> Archive<H, W> {
             let kept = &mut self.cells[index as usize];
             kept.stands |= cell.stands;
             kept.tries += cell.tries;
+            kept.broken += cell.broken;
             kept.visits += cell.visits;
             kept.careful = kept.careful.or(cell.careful);
             if let Some(state) = self.states.get_mut(&spot.state) {

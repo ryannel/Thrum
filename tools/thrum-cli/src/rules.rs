@@ -23,7 +23,7 @@ use crate::{
     catalog::{self, Assets},
     direct,
     engine::{self, Stage},
-    source,
+    own, source,
 };
 
 const PROFILE: &[u8] = include_bytes!("../support/portable-profile.toml");
@@ -220,11 +220,9 @@ fn build_probe(
     cargo: &Cargo<'_>,
     output: &Path,
     inputs: Option<&package::Inputs>,
-) -> Result<PathBuf> {
+) -> Result<own::Program> {
     let target = target(cargo.game)?;
-    let probe_dir = output.join("probe");
-    fs::create_dir_all(&probe_dir)?;
-    probe::build(cargo, target, &probe_dir, inputs, &probe::Program::rules())
+    probe::build(cargo, target, output, inputs, &probe::Program::rules())
 }
 
 /// The name a checked game gives itself and its interface's colours, for a page that shows them

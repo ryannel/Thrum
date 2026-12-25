@@ -31,7 +31,7 @@ use self::{
     crew::{Crew, Done, Table, Task, Tried},
     hands::Habits,
     player::{Flicker, Known, Look, Trouble, Way},
-    sight::{LEVEL, Reading, WHICH, is_place, spot},
+    sight::{Aim, Bounds, LEVEL, Reading, WHICH, is_kept, spot},
     world::World,
 };
 use super::worker::{say, unread};
@@ -74,6 +74,10 @@ struct Search<'a> {
     rate: u32,
     /// Values each word took, by its number.
     values: HashMap<u64, (String, BTreeSet<String>)>,
+    /// Where each level lies, by its name.
+    bounds: BTreeMap<String, Bounds>,
+    /// What the caller calls an end.
+    aim: Option<Aim>,
     /// Every distinct place, whatever the game said there.
     places: BTreeSet<(String, [i32; 3])>,
     /// Troubles, each with where it happened.
@@ -130,6 +134,8 @@ pub(super) fn explore(name: String, rate: u32, make: fn() -> Game, asked: &str) 
             flicker: Flicker::default(),
             rate,
             values: HashMap::new(),
+            bounds: BTreeMap::new(),
+            aim: ask.goal.as_deref().map(Aim::read),
             places: BTreeSet::new(),
             troubles: Vec::new(),
             slow: Vec::new(),
@@ -154,6 +160,7 @@ impl Search<'_> {
         self.worlds.push(seed);
         self.readings.clear();
         self.values.clear();
+        self.bounds.clear();
         self.places.clear();
         self.quiet = 0;
         let room = (MEMORY / world.bytes().max(1)).clamp(FEWEST, MOST);
@@ -210,6 +217,9 @@ impl Search<'_> {
             if values.len() <= VALUES {
                 new |= values.insert(word.value.clone());
             }
+        }
+        if let Some((level, bounds)) = reading.value(LEVEL).zip(reading.bounds) {
+            self.bounds.entry(level.to_owned()).or_insert(bounds);
         }
         self.readings.insert(state, reading);
         new
@@ -358,9 +368,12 @@ impl Search<'_> {
             self.slow.truncate(4);
         }
         if let Some(mut trouble) = tried.played.trouble {
-            trouble.at = trouble
-                .at
-                .or_else(|| Some(self.crew.look().archive.node(from.node).at));
+            let here = tried.elsewhere.is_none();
+            let began = || here.then(|| self.crew.look().archive.node(from.node).at);
+            trouble.at = trouble.at.or_else(began);
+            if matches!(trouble.fault, thrum_playtest::explore::Fault::Broke(_)) && here {
+                self.crew.table().archive.broke(from.node);
+            }
             // The tick that breaks is part of what shows it.
             let way = way(self, trouble.after + 1);
             let careful = from.temper == Temper::Careful
@@ -440,14 +453,14 @@ impl Search<'_> {
             let back = self.flicker.back.get(name).copied().unwrap_or(0);
             let flickers = back >= 24 && back * 300 > self.flicker.ticks;
             let endless = values.len() > VALUES && !path.starts_with(WHICH);
-            if (flickers || endless) && !is_place(path) {
+            if (flickers || endless) && !is_kept(path) {
                 idle.insert(*name);
             }
         }
         if self.readings.len() > STATES {
             let told = self.values.iter().filter(|(name, _)| !idle.contains(name));
             let most = told
-                .filter(|(_, (path, _))| !is_place(path))
+                .filter(|(_, (path, _))| !is_kept(path))
                 .max_by_key(|(name, (_, values))| (values.len(), **name));
             idle.extend(most.map(|(name, _)| *name));
         }

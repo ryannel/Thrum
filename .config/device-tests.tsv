@@ -146,7 +146,6 @@ thrum-land-gpu::it	thick_grass_gpu::tall_grass_stands_round_who_walks_through_it
 thrum-render	atmosphere::gpu::tests::aerial::aerial_storage_matches_float32_transport_and_consumer_units	feature:thrum-render:creation-counters, workspace
 thrum-render	atmosphere::gpu::tests::aerial::finite_night_radiance_survives_the_aerial_composite	feature:thrum-render:creation-counters, workspace
 thrum-render	atmosphere::gpu::tests::aerial_ground::above_ground_bytes_preserved	feature:thrum-render:creation-counters, workspace
-thrum-render	atmosphere::gpu::tests::aerial_ground::above_ground_bytes_record	ignored:feature:thrum-render:creation-counters, ignored:workspace
 thrum-render	atmosphere::gpu::tests::aerial_ground::near_ground_reads_match_their_own_column	feature:thrum-render:creation-counters, workspace
 thrum-render	atmosphere::gpu::tests::diffuse::analytic_fields_preserve_direction_colour_and_physical_units	feature:thrum-render:creation-counters, workspace
 thrum-render	atmosphere::gpu::tests::diffuse::shipping_sky_projection_separates_sampling_from_sh_truncation	feature:thrum-render:creation-counters, workspace
@@ -343,8 +342,10 @@ thrum-render	synthetic::temporal::tests::metal_temporal_reader_storage_and_inval
 thrum-render	synthetic::tests::cloud::metal_cloud_factor_uses_receiver_ray_and_returns_exact_clear_support	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::cloud::metal_production_surface_shade_dims_only_direct_sun_once_at_each_receiver	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::compute_material::compute_reads_the_forward_material_table	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::tests::even_light_gpu::a_fast_car_leaves_no_trail_of_its_colour_gpu	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::even_light_gpu::a_lawn_darkens_evenly_as_the_sun_sets_gpu	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::even_light_gpu::light_from_a_door_falls_across_a_ceiling_without_patches_gpu	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::tests::even_light_gpu::light_grows_without_patches_as_a_door_opens_gpu	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::even_light_gpu::no_daylight_comes_through_the_joints_of_a_closed_room_gpu	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::even_light_gpu::the_ground_darkens_towards_a_round_foot_gpu	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::forward_observation_gpu::forward_observation_gpu_both_recipes_depth_identity_survival_refusal_and_disabled	feature:thrum-render:creation-counters, workspace

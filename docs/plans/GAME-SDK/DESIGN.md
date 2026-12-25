@@ -281,10 +281,22 @@ own tools.
   Easing the place alone was tried, and a car that braked jerked. A thing that a rule put elsewhere at once is not
   eased. The difference is kept for the last two ticks and dies away from tick to tick, not from picture to picture, so
   that a figure walks the way the screen shows and its feet stay where they stand.
-- **What happened** (`told.rs`). An event is told to the screen once, known by its kind and by the entities and players
-  in it, and not by its numbers, within an eighth of a second. So a bounce that comes a tick later than guessed is the
-  same bounce. One that never came has been heard, which is why `Events::confirmed` and `Res::confirmed` give a frame
-  function only what the host has confirmed.
+- **Which thing is which** (`births.rs`). Things are numbered in the order they are made. So another player's shot that
+  a guess did not have takes the number of the player's own, and that one gets the next. The screen therefore knows a
+  thing that a guess made by the rule that made it, the player it ran for and what it made. For a rule that runs for each
+  player, its place among the things that hand made then settles it. A rule that runs once for everybody makes them in an
+  order that anybody can change, and there the nearest within an eighth of a second is the same, as long as it is no
+  farther than things move in the ticks played again. Else it is another thing and is not eased. What the screen holds of
+  a thing goes with it to its new number (`frame/renumber.rs`): its place, look, trail, marks, sound and figure. Numbers
+  that do not depend on who else made something were turned down. They would change every kept digest, and a shot that
+  comes a tick later would still be another one. A game's own `Screen` value that holds an `Entity` cannot be found and
+  put right, so the book says how to write it.
+- **What happened** (`told.rs`). An event is told to the screen once, within an eighth of a second. It is known by its
+  kind and all that is in it, but for its measures: every `Num`, and what is made of them. An entity in it counts as the
+  thing it is and not as its number. So a bounce that comes a tick later than guessed is the same bounce, and a blow for
+  another whole number of points is another blow. What was told in a tick that no picture had reached is dropped with the
+  guess and told anew. One that never came has been heard, which is why `Events::confirmed` and `Res::confirmed` give a
+  frame function only what the host has confirmed.
 - **What was asked.** A command, a pause and an answer to an offer go with the tick the screen stood at, and an answer
   names its card by what is on it as well as by its place (`input/offer.rs`), so that one given to a guess is refused or
   right, and never means another card.

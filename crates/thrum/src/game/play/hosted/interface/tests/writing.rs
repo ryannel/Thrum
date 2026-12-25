@@ -106,6 +106,25 @@ fn a_keyboard_writes_in_a_menus_field_as_soon_as_it_opens() {
 }
 
 #[test]
+fn home_and_end_go_to_the_ends_of_a_line_and_work_nothing_else() {
+    let lines: [Frame; 2] = [who, chat];
+    for frame in lines {
+        let mut shown = Shown::writing(frame, [1280, 720], 1.0);
+        if !shown.display.open {
+            shown.key(KeyCode::Home);
+            assert_eq!(shown.me().name.as_str(), "", "nobody writes yet");
+            shown.click(0, "Say");
+        }
+        shown.types("bcd", KeyCode::KeyB);
+        shown.key(KeyCode::Home);
+        shown.types("a", KeyCode::KeyA);
+        shown.key(KeyCode::End);
+        shown.types("e", KeyCode::KeyE);
+        assert_eq!(shown.me().name.as_str(), "abcde");
+    }
+}
+
+#[test]
 fn what_is_written_over_play_does_not_move_the_hero_and_escape_gives_the_keys_back() {
     let mut shown = Shown::writing(chat, [1280, 720], 1.0);
     let walked = |shown: &Shown| shown.game.resource::<Walked>().expect("a rule's own").0;
@@ -169,6 +188,35 @@ fn a_pad_writes_from_a_sheet_of_letters() {
         (shown.me().entered, on(&shown).as_deref()),
         (1, Some("Name"))
     );
+}
+
+#[test]
+fn cancel_puts_the_sheet_of_letters_away_and_a_keyboard_writes_on() {
+    let on_field = |shown: &Shown| {
+        let interface = shown.game.screen.interface.borrow();
+        interface.focus.is_some_and(|id| interface.is_field(id))
+    };
+    let open = || {
+        let mut shown = Shown::writing(who, [1280, 720], 1.0);
+        shown.game.screen().pad(Pad::DPAD_UP);
+        shown.pictures(2);
+        shown.pad(PadIntent::Activate);
+        shown.pad(PadIntent::Activate);
+        assert!(!on_field(&shown), "a letter has the focus");
+        shown
+    };
+    let mut shown = open();
+    shown.pad(PadIntent::Cancel);
+    assert!(on_field(&shown));
+    assert_eq!(shown.me().name.as_str(), "A", "what was written stays");
+    let mut shown = open();
+    shown.key(KeyCode::Escape);
+    assert!(on_field(&shown));
+    let mut shown = open();
+    shown.types("da", KeyCode::KeyD);
+    assert!(on_field(&shown));
+    shown.key(KeyCode::Enter);
+    assert_eq!((shown.me().name.as_str(), shown.me().entered), ("Ada", 1));
 }
 
 #[test]

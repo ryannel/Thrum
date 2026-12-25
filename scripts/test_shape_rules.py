@@ -81,7 +81,11 @@ pub fn open_device() {}
         path = "crates/engine/src/probe.wgsl"
         self.pair("shader-brackets", "let a = kind | steps.x << 2u;\n", "let a = kind | (steps.x << 2u); // b | c << 2u\n", path)
         self.pair("shader-brackets", "let a = f(b + c << 2u);\n", "let a = f((b + c) << 2u, d[(e >> 1u) & 1u] | g);\n", path)
-        self.pair("shader-brackets", "let a = b & c | d;\n", "let a = b < 1u && (c & 1u) == 0u || d * e + f > 2u;\n", path)
+        self.pair("shader-brackets", "let a = b & c | d;\n", "let a = b < 1u && (c & 1u) == 0u && d * e + f > 2u;\n", path)
+        self.pair("shader-brackets", "let a = b<<c + d;\n", "let a = -b<<2u == c>>d;\n", path)
+        self.pair("shader-brackets", "if b & c == 0u { return; }\n", "a |= b + c; a <<= 1e-3 * f(&b, -c);\n", path)
+        self.pair("shader-brackets", "if a || b > 0.0 && c {\n", "if a || (b > 0.0 && c) || d { x = e && f; }\n", path)
+        self.pair("shader-brackets", "let a = b < c | d;\n", "fn f(a: ptr<function, vec3<u32>>) -> u32 { return (*a).x & 1u; }\n", path)
 
     def test_a_deleted_test_file_names_its_rows_in_a_quick_run(self):
         self.write("crates/engine/tests/pool_gpu.rs", "#[test]\nfn draws() {}\n")

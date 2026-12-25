@@ -113,7 +113,8 @@ impl Server {
         compact: bool,
         edition: &changes::Edition,
     ) -> Result<Bundle> {
-        let (wasm, units) = game_binary(cargo, "", Mode::Web, true, compact, Some(edition))?;
+        let (wasm, units) =
+            game_binary(cargo, "", Mode::Web, true, compact, Some(edition), session)?;
         let root = session.0.join(number.to_string());
         bind(cargo, &wasm, &root, compact, true)?;
         Ok(Bundle {

@@ -72,11 +72,19 @@ each took 0.16 ms of the main thread for each picture, and 0.56 ms with the rays
 ### A box is set in two steps, and the focus follows what is seen
 
 A row, a column, a grid, a list, a tile and a map are measured first and set second (`hosted/interface/layout/nest.rs`).
-What is too wide gives up a like part of what it can spare before a row breaks into even lines. Then
+What is too wide gives up a like part of what it can spare before a row breaks into lines, with as many in each where
+all of those fit. Then
 `layout/ways.rs` works out where the four ways lead from each control, from where they stand and with what is scrolled
 away put back in its place. The router is told these ways (`Button::settled`) and does not guess its own. A test without a window
-asks the same layout (`TestGame::menu_key`), so that it, the `screen` tool and a pad in a player's hands go the same way. What is off the picture, or has faded away, is not there to
-be chosen.
+asks the same layout (`TestGame::menu_key`), so that it, the `screen` tool and a pad in a player's hands go the same way.
+What is off the picture, or has faded away, is not there to be chosen.
+
+The game's `Interface` owns which control has the focus (`frame/ui/focus.rs`), and the router's ring follows it with each
+picture shown. Opacity is in the description. What stands beyond the picture only a layout knows, so the display tells the
+interface (`Interface::laid_out`), and a test without a window lays a menu out for that alone while something in it is
+moved. A menu whose first control is not seen yet has no focus for one picture, because most of what comes in is there in
+the next one, and a ring that flashed on "Quit" first would be both seen and pressed. After that the first control that is
+seen has it, and gives it up to an earlier one that arrives, until the player moves it.
 
 ### Letters go to a field before they are keys
 
@@ -269,7 +277,7 @@ it was laid out with (`PaintList::glyphs`), and the stage adds those it lacks be
 | The interface has eight sheets of its own: the SDK's page of letters, and seven of the game's pictures | `Display::config`, `hosted/interface.rs` |
 | The page is 2,048 pixels square, one byte each, and holds 2,048 letters | `GlyphSheet`, `sprite/interface.rs` |
 | A cooked font has scales 1, 2 and 3; up to 2,048 characters; outline sizes up to 256 points | `thrum-cook/src/font.rs`, `font/outline.rs` |
-| The SDK's paint list holds 8,192 rows | `ROWS`, `hosted/interface.rs` |
+| The SDK's paint list holds 16,384 rows | `ROWS`, `hosted/interface.rs` |
 | The SDK's sizes are 13, 16, 20, 28, 56 and 96 points | `Size`, `thrum/src/frame/ui/style.rs` |
 | A line is at most 480 points long | `MEASURE`, `hosted/interface/layout.rs` |
 | `thrum-ui` uses only `thrum-asset` and `thrum-render`'s row types, and links no session or rule code | `.config/architecture.toml` |

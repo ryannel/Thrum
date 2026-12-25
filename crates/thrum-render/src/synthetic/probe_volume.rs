@@ -1,8 +1,8 @@
 //! Light that has bounced, held by probes round the camera.
 //!
 //! Nested grids of probes follow the camera ([`math`]). A picture takes one step, which updates one
-//! in eight of them: it asks for their rays, blends the light those find into what the probes hold
-//! and moves probes out of solids. Where no light from before can be right it takes the rest of a
+//! in eight of them, and some out of their turn where the light changes: it asks for their rays, blends the
+//! light those find into what the probes hold and moves probes out of solids. Where no light from before can be right it takes the rest of a
 //! fill as well, so that the first picture of a room is lit. What traces the rays, the device's
 //! hardware or a shader, is the affair of `raytrace::RayBatch`.
 
@@ -31,8 +31,8 @@ use crate::synthetic::{RenderError, SceneContext};
 pub(crate) mod math;
 pub(crate) use math::{
     ATLAS_HEIGHT, ATLAS_WIDTH, CASCADE_COUNT_U32, DISTANCE_INTERIOR, IRRADIANCE_INTERIOR,
-    MAX_STEPS, PROBES_PER_FRAME, ProbeState, ProbeVolumeConfig, ProbeVolumeRecord, RAYS_PER_FRAME,
-    RAYS_PER_PROBE, TOTAL_PROBES, VolumeSchedule,
+    MAX_STEPS, PROBES_PER_STEP, ProbeState, ProbeVolumeConfig, ProbeVolumeRecord, RAYS_PER_PROBE,
+    RAYS_PER_STEP, TOTAL_PROBES, VolumeSchedule,
 };
 
 /// Named compute passes for the probe volume.
@@ -51,12 +51,12 @@ const ATLAS_USAGE: wgpu::TextureUsages =
     wgpu::TextureUsages::TEXTURE_BINDING.union(wgpu::TextureUsages::STORAGE_BINDING);
 /// Bytes of the rays that a step asks for, of what they find, and of the light and the distances
 /// that wait for the atlas.
-const REQUEST_BYTES: u64 = RAYS_PER_FRAME as u64 * size_of::<RayBatchRequest>() as u64;
-const RESULT_BYTES: u64 = RAYS_PER_FRAME as u64 * size_of::<RayBatchResult>() as u64;
+const REQUEST_BYTES: u64 = RAYS_PER_STEP as u64 * size_of::<RayBatchRequest>() as u64;
+const RESULT_BYTES: u64 = RAYS_PER_STEP as u64 * size_of::<RayBatchResult>() as u64;
 const STAGED_LIGHT_BYTES: u64 =
-    PROBES_PER_FRAME as u64 * (IRRADIANCE_INTERIOR * IRRADIANCE_INTERIOR) as u64 * 16;
+    PROBES_PER_STEP as u64 * (IRRADIANCE_INTERIOR * IRRADIANCE_INTERIOR) as u64 * 16;
 const STAGED_DISTANCE_BYTES: u64 =
-    PROBES_PER_FRAME as u64 * (DISTANCE_INTERIOR * DISTANCE_INTERIOR) as u64 * 4;
+    PROBES_PER_STEP as u64 * (DISTANCE_INTERIOR * DISTANCE_INTERIOR) as u64 * 4;
 
 /// Compute stage inside the scene frame graph.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -112,6 +112,8 @@ fn records_wgsl() -> String {
     for (name, size) in [
         ("PROBES_IN_CASCADE", math::PROBES_PER_CASCADE),
         ("PROBE_COUNT", TOTAL_PROBES),
+        ("PROBES_HURRIED", math::HURRIED),
+        ("PROBE_TURN", math::UPDATE_STRIDE),
         ("PROBE_RAYS", RAYS_PER_PROBE),
         ("PROBE_LIGHT_SIDE", IRRADIANCE_INTERIOR),
         ("PROBE_LIGHT_TILE", math::IRRADIANCE_TILE),
@@ -232,13 +234,16 @@ pub(in crate::synthetic) struct ProbeVolume {
     /// How many probes a picture updates, which gives way when a frame is late.
     pub(in crate::synthetic) settings: QualitySettings,
     schedule: VolumeSchedule,
-    /// The probes that each step of the pending picture updates, and the rays for each.
-    steps: Vec<[u32; 2]>,
+    /// The probes that each step of the pending picture updates, how many of them are out of their turn,
+    /// and the rays for each.
+    steps: Vec<[u32; 3]>,
     config_buffer: wgpu::Buffer,
     /// A [`ProbeVolumeRecord`].
     volume_buffer: wgpu::Buffer,
     atlas: wgpu::TextureView,
     sampler: wgpu::Sampler,
+    enter: ComputeStep,
+    choose: ComputeStep,
     generate: ComputeStep,
     ray_batch: RayBatch,
     ray_batch_group: wgpu::BindGroup,
@@ -259,7 +264,7 @@ impl ComputeStep {
     fn new(
         device: &DeviceSite,
         pass: &'static str,
-        shader: Shader,
+        (shader, entry_point): (Shader, &'static str),
         config: &wgpu::Buffer,
         bound: Vec<(wgpu::BindGroupLayoutEntry, wgpu::BindingResource<'_>)>,
     ) -> Self {
@@ -295,7 +300,7 @@ impl ComputeStep {
             label: Some(pass),
             layout: Some(&pipeline_layout),
             module: &shader.compile(device, pass),
-            entry_point: Some("main"),
+            entry_point: Some(entry_point),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             cache: None,
         });
@@ -363,7 +368,7 @@ impl ProbeVolume {
         let staged_light = buffer("probe staged irradiance", STAGED_LIGHT_BYTES, storage);
         let staged_distance = buffer("probe staged distance", STAGED_DISTANCE_BYTES, storage);
         let rays = RayBatchConfig {
-            ray_count: RAYS_PER_FRAME,
+            ray_count: RAYS_PER_STEP,
             ..Default::default()
         };
         queue.write_buffer(&batch_config, 0, bytemuck::bytes_of(&rays));
@@ -427,27 +432,29 @@ impl ProbeVolume {
         // An entry's place is its place in the list.
         let held = |read_only, least: usize| binding::storage(0, vis, read_only, least as u64);
         let image = || wgpu::BindingResource::TextureView(&atlas);
-        let generate = ComputeStep::new(
-            device,
-            GENERATE_PASS,
-            Shader::ProbeVolumeGenerate,
-            &config_buffer,
-            vec![
-                (
-                    held(false, size_of::<ProbeState>()),
-                    states.as_entire_binding(),
-                ),
-                (held(false, 4), places()),
-                (
-                    held(false, size_of::<RayBatchRequest>()),
-                    requests.as_entire_binding(),
-                ),
-            ],
-        );
+        let [enter, choose, generate] = ["enter", "choose", "main"].map(|entry_point| {
+            ComputeStep::new(
+                device,
+                GENERATE_PASS,
+                (Shader::ProbeVolumeGenerate, entry_point),
+                &config_buffer,
+                vec![
+                    (
+                        held(false, size_of::<ProbeState>()),
+                        states.as_entire_binding(),
+                    ),
+                    (held(false, 4), places()),
+                    (
+                        held(false, size_of::<RayBatchRequest>()),
+                        requests.as_entire_binding(),
+                    ),
+                ],
+            )
+        });
         let blend = ComputeStep::new(
             device,
             BLEND_PASS,
-            Shader::ProbeVolumeBlend,
+            (Shader::ProbeVolumeBlend, "main"),
             &config_buffer,
             vec![
                 (
@@ -475,7 +482,7 @@ impl ProbeVolume {
         let write = ComputeStep::new(
             device,
             WRITE_PASS,
-            Shader::ProbeVolumeWrite,
+            (Shader::ProbeVolumeWrite, "main"),
             &config_buffer,
             vec![
                 (held(true, 16), staged_light.as_entire_binding()),
@@ -500,6 +507,8 @@ impl ProbeVolume {
             volume_buffer,
             atlas,
             sampler,
+            enter,
+            choose,
             generate,
             ray_batch,
             ray_batch_group,
@@ -549,8 +558,11 @@ impl ProbeVolume {
             );
         }
         self.steps.clear();
-        self.steps
-            .extend(configs.iter().map(|step| [step.schedule[2], step.rays]));
+        self.steps.extend(
+            configs
+                .iter()
+                .map(|step| [step.probes(), step.hurried(), step.rays]),
+        );
     }
 
     /// Take none of the steps that `update` prepared, for a capture that is never committed: it reads
@@ -715,11 +727,15 @@ impl ProbeVolume {
         let offsets = (0_u32..)
             .step_by(CONFIG_STRIDE)
             .skip(usize::from(stage == Stage::Fill));
-        for (offset, &[probes, rays]) in offsets.zip(steps) {
+        for (offset, &[probes, hurried, rays]) in offsets.zip(steps) {
             for stage in stages {
                 match (stage, &scene) {
                     (Stage::Generate, _) => {
-                        (self.generate).dispatch(&mut pass, offset, TOTAL_PROBES.div_ceil(64));
+                        (self.enter).dispatch(&mut pass, offset, TOTAL_PROBES.div_ceil(64));
+                        if hurried > 0 {
+                            self.choose.dispatch(&mut pass, offset, hurried);
+                        }
+                        (self.generate).dispatch(&mut pass, offset, probes.div_ceil(64));
                     }
                     (Stage::Trace, Some(scene)) => self.ray_batch.dispatch(
                         &mut pass,
