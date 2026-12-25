@@ -9,6 +9,7 @@ if ($args[0] -eq "compiler") {
 Push-Location $PSScriptRoot
 $previousPath = $env:PATH
 $previousIncremental = $env:CARGO_INCREMENTAL
+$previousBuildIncremental = $env:CARGO_BUILD_INCREMENTAL
 $previousForbidGpu = $env:THRUM_FORBID_GPU
 $previousRequireGpu = $env:THRUM_REQUIRE_GPU
 try {
@@ -33,12 +34,18 @@ try {
         if ($end -ge 0) { $own = @($own | Select-Object -First $end) }
         $says = "^(-r|--release|--target(=.*)?|--manifest-path.*|--no-default-features|--all-features|--workspace|--all|--cargo-profile.*)$"
         if ($rest[0] -in "build", "b", "check", "c", "clippy", "test", "t", "nextest" -and
-            ($own -match "^(-p.*|--package(=.*)?)$") -and -not ($own -match $says) -and
-            -not ($words -eq 1 -and ($own -match "^--profile(=.*)?$"))) {
+            ($own -cmatch "^(-p.*|--package(=.*)?)$") -and -not ($own -cmatch $says) -and
+            -not ($words -eq 1 -and ($own -cmatch "^--profile(=.*)?$"))) {
             $after = @($rest | Select-Object -Skip $words)
             $rest = @($rest | Select-Object -First $words) + "-p", "dev-features", "--features", "dev-features/lines" + $after
         }
-        & rustup run $channel cargo --config build.incremental=true @rest
+        # Cargo hands no --config to a command that is a program of its own.
+        if ($rest[0] -eq "nextest") {
+            $env:CARGO_BUILD_INCREMENTAL = "true"
+            & rustup run $channel cargo @rest
+        } else {
+            & rustup run $channel cargo --config build.incremental=true @rest
+        }
     } elseif ($args[0] -eq "play") {
         & rustup run $channel cargo run --locked --offline --quiet --package xtask -- @args
     } else {
@@ -48,6 +55,7 @@ try {
 } finally {
     $env:PATH = $previousPath
     $env:CARGO_INCREMENTAL = $previousIncremental
+    $env:CARGO_BUILD_INCREMENTAL = $previousBuildIncremental
     $env:THRUM_FORBID_GPU = $previousForbidGpu
     $env:THRUM_REQUIRE_GPU = $previousRequireGpu
     Pop-Location
