@@ -244,15 +244,16 @@ In rough order, by what each does for the vision. Take one when the item before 
 
 ## Waiting for the owner
 
-1. May the demo pages go public, and where? Hosting and any cost need approval.
-2. On what terms? The cloud volumes copied from Broadsides carry an owner-only licence. An answer by 8 January keeps the date.
-3. Under what name and licence does the engine's package go out, from where, and who holds the keys? Publishing it is agreed.
-   A registry release can never be taken back, so this is asked before the first one. Recommended: a clean public
-   repository `thrum` in an organisation of its own, and the name `thrum-dev` for this one, which is public already
-   ([why](next/deliver.md#what-the-owner-decides)).
-4. May free characters, motions and sounds (CC0) and four photographed soils come into the repository? Templates look like
+1. May the new repository, [thrum-engine/thrum](https://github.com/thrum-engine), and the website with its showcase go
+   public? Both are being made ready on this Mac. The first push does it, and it can't be taken back. Settled on 25 December
+   2026: work moves there from a clean snapshot and this repository stays as an archive; the licence is MIT or Apache-2.0,
+   the user's choice, for the cloud volumes from Broadsides too; a game names the package `thrum-engine` and writes
+   `use thrum::prelude::*`, and the command is in `thrum-cli`.
+2. Who holds the keys to those two packages on crates.io, and when does the first release go out? A release there can
+   never be taken back.
+3. May free characters, motions and sounds (CC0) and four photographed soils come into the repository? Templates look like
    prototypes without them, and people have only been tried on bodies that a script wrote.
-5. Is there an iPhone to try games on, with a signing team, and a Windows PC with a graphics card of its own? No phone and
+4. Is there an iPhone to try games on, with a signing team, and a Windows PC with a graphics card of its own? No phone and
    nothing beyond a Mac has run Thrum yet.
 
 ## How work runs
