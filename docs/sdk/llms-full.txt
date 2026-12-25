@@ -15819,7 +15819,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0315 | The player's kept settings or controls can't be read, so the game uses its defaults. | Correct the kept file the message names, or leave it. |
 | T0316 | Settings or controls can't be written, or the browser keeps nothing for the page. | Free some disk space, or allow the page to store data. |
 | T0317 | A level shows more tiles than the scene can draw. | Show fewer tiles at once or raise `Game::max_entities`. |
-| T0318 | A rule or a frame function does not come back. | Find the loop in it whose end never comes, and [save the correction](#when-a-rule-fails-hangs-or-crashes). |
+| T0318 | A rule, a frame function or `game()` does not come back. | Find the loop in it whose end never comes, and [save the correction](#when-a-rule-fails-hangs-or-crashes). |
 | T0401 | A rule returned `Error::invalid` for one of its values. | Correct the value the message names. |
 
 ### In a test: T05

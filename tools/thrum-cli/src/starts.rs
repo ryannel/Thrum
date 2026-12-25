@@ -56,19 +56,30 @@ const PATIENT: Limits = Limits {
     way: "",
 };
 
-/// The check that an agent heard of last that it took too long, and the saved files it was of.
-static SLOW: Mutex<Option<(OsString, u64)>> = Mutex::new(None);
+/// The checks that an agent heard of that they took too long, and the saved files they were of.
+static SLOW: Mutex<(u64, Vec<OsString>)> = Mutex::new((0, Vec::new()));
 
 /// Run a check, which keeps what it is at in this folder. When the game's own code hangs or crashes
 /// in it, that is what it said last.
 pub(crate) fn run(command: &mut Command, cargo: &Cargo<'_>, folder: &Path) -> Result<Output> {
-    let check = command.get_program().to_owned();
-    let check = Path::new(&check).file_name().unwrap_or_default();
-    let saved = || Some((check.to_owned(), crate::launch::saved_files(cargo).ok()?));
-    let known = SLOW.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let check = Path::new(command.get_program()).file_name();
+    let check = check.unwrap_or_default().to_owned();
+    let slow = || SLOW.lock().unwrap_or_else(PoisonError::into_inner);
+    let saved = if cargo.agent {
+        crate::launch::saved_files(cargo)?
+    } else {
+        0
+    };
+    let known = {
+        let mut slow = slow();
+        if slow.0 != saved {
+            *slow = (saved, Vec::new());
+        }
+        slow.1.contains(&check)
+    };
     let limits = if !cargo.agent {
         &TERMINAL
-    } else if known.is_some() && known == saved() {
+    } else if known {
         &PATIENT
     } else {
         &AGENT
@@ -78,8 +89,8 @@ pub(crate) fn run(command: &mut Command, cargo: &Cargo<'_>, folder: &Path) -> Re
         let _said = writeln!(io::stderr().lock(), "{line}");
     };
     let (output, hung) = watched(command, folder, limits, &say)?;
-    if cargo.agent && hung {
-        *SLOW.lock().unwrap_or_else(PoisonError::into_inner) = saved();
+    if hung && !known {
+        slow().1.push(check);
     }
     Ok(output)
 }
