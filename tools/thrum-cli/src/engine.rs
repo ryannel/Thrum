@@ -150,11 +150,25 @@ impl Settings {
     /// Whether a panic ends a game in `workspace` instead of unwinding.
     fn aborts(&self, workspace: &Path, profile: &str) -> bool {
         let settings = set::settings(workspace, self.cargo_home.as_deref());
-        set::aborts(&settings, profile, |name| {
-            let mut flags = self.flags.iter();
-            let (_, value) = flags.find(|(flag, _)| flag == name)?;
-            Some(value.clone())
-        })
+        set::aborts(&settings, profile, |name| self.flag(name))
+    }
+
+    fn flag(&self, name: &str) -> Option<OsString> {
+        let mut flags = self.flags.iter();
+        let (_, value) = flags.find(|(flag, _)| flag == name)?;
+        Some(value.clone())
+    }
+
+    /// Have the release build of a page's program optimised as one, where the maker of the game in
+    /// `workspace` has not chosen otherwise. Its engine is compiled ahead of it, in crates that are
+    /// each optimised alone.
+    pub(crate) fn as_one(&self, build: &mut Command, workspace: &Path) {
+        let settings = set::settings(workspace, self.cargo_home.as_deref());
+        for (key, value) in [("lto", "fat"), ("codegen-units", "1")] {
+            if set::chosen(&settings, "release", key, |name| self.flag(name)).is_none() {
+                build.env(set::profile_variable("release", key), value);
+            }
+        }
     }
 }
 
@@ -172,6 +186,7 @@ fn brings(tree: &str, game: &str) -> Option<String> {
     })
 }
 
+pub(crate) use set::PAGE_FLAG;
 /// The target of a page in Chrome.
 pub(crate) const PAGE: &str = "wasm32-unknown-unknown";
 

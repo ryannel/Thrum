@@ -236,6 +236,32 @@ fn a_game_that_ends_on_a_panic_gets_an_engine_that_does() {
 }
 
 #[test]
+fn a_page_is_optimised_as_one_unless_its_maker_chose() {
+    let root = Folder::new("one");
+    let sets = |vars, manifest: &str| {
+        root.write("game/Cargo.toml", manifest);
+        let mut build = std::process::Command::new("cargo");
+        root.settings(vars)
+            .as_one(&mut build, &root.0.join("game"));
+        let said = |name: &str| {
+            let mut all = build.get_envs();
+            all.find(|(key, _)| *key == name)
+                .and_then(|(_, value)| Some(value?.to_str()?.to_owned()))
+        };
+        [
+            said("CARGO_PROFILE_RELEASE_LTO"),
+            said("CARGO_PROFILE_RELEASE_CODEGEN_UNITS"),
+        ]
+    };
+    let [fat, one] = ["fat", "1"].map(|value| Some(value.to_owned()));
+    assert_eq!(sets(&[], "[package]\nname = \"six\"\n"), [fat, one.clone()]);
+    let own = "[profile.release]\nlto = false # quick\n";
+    assert_eq!(sets(&[], own), [None, one]);
+    let own = "[profile]\nrelease = { codegen-units = 16, lto = \"thin\" }\n";
+    assert_eq!(sets(&[], own), [None, None]);
+}
+
+#[test]
 fn the_engine_is_kept_in_the_persons_folder_or_the_one_they_name() {
     let root = Folder::new("home");
     let home = |vars| root.settings(vars).home().map_err(|why| why.to_string());
