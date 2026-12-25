@@ -64,17 +64,19 @@ pub const GATE: Vec3 = Vec3::lit(-10.5, 0.0, 14.0);
 pub const BELL: Vec3 = Vec3::lit(13.4, 0.95, -10.6);
 const START: Vec3 = Vec3::lit(-10.5, 0.0, 19.0);
 
-/// What things here are made of.
-const WALL: fn() -> Material = || Material::stone(Color::hex(0xa39a94)).aged(0.4);
-const HOUSE_WALL: fn() -> Material = || Material::plaster(Color::hex(0xc9b8a0)).aged(0.4);
-const TILE: fn() -> Material = || Material::tiles(Color::hex(0x8a4a3a)).aged(0.4);
-const WOOD: fn() -> Material = || Material::planks(Color::hex(0x6b4a33)).aged(0.4);
-const LEAF: fn() -> Material = || Material::matte(Color::hex(0x2f5a46));
+/// What a thing is made of, worked out when it is placed.
+type Finish = fn() -> Material;
+
+const WALL: Finish = || Material::stone(Color::hex(0xa39a94)).aged(0.4);
+const HOUSE_WALL: Finish = || Material::plaster(Color::hex(0xc9b8a0)).aged(0.4);
+const TILE: Finish = || Material::tiles(Color::hex(0x8a4a3a)).aged(0.4);
+const WOOD: Finish = || Material::planks(Color::hex(0x6b4a33)).aged(0.4);
+const LEAF: Finish = || Material::matte(Color::hex(0x2f5a46));
 const WARM: Color = Color::hex(0xffb765);
 
 /// Walls and what stands in the court: the middle of the foot, how wide, high and deep each is, and
 /// what it is made of. Everything here is solid and drawn, so it hides whoever is behind it.
-const BLOCKS: [([f32; 3], [f32; 3], fn() -> Material); 34] = [
+const BLOCKS: [([f32; 3], [f32; 3], Finish); 34] = [
     // The court's walls, and the gate in the south one.
     ([0.0, 0.0, -14.0], [36.5, 3.0, 0.5], WALL),
     ([-18.0, 0.0, 0.0], [0.5, 3.0, 28.0], WALL),
