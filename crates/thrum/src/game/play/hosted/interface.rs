@@ -14,7 +14,7 @@ use crate::{
     frame::{
         pad::PadIntent,
         touch::TouchOverlay,
-        ui::{Edit, Element, Group, Place, toward},
+        ui::{Edit, Element, Group, Interface, Place, toward},
     },
     game::play::hosted_assets::AssetReader,
 };
@@ -671,8 +671,9 @@ impl Display {
         Ok(layout::place(&mut kind, &scene))
     }
 
-    /// The picture that was painted is on the screen, and its game has the focus on this control.
-    pub(super) fn submitted(&mut self, focus: Option<u64>, now: Duration) {
+    /// The picture that was painted is on the screen. What it has in sight says what of its game's
+    /// interface can have the focus, and the keys here work the same control.
+    pub(super) fn submitted(&mut self, interface: &mut Interface, now: Duration) {
         let Some(draft) = self.draft.take() else {
             return;
         };
@@ -689,13 +690,16 @@ impl Display {
         }
         self.open = draft.has_modal;
         self.submitted_keys = draft.keys;
-        if focus != self.focus {
+        if self.open {
+            let inside: HashSet<u64> = self.placed.ways.iter().map(|(id, _)| *id).collect();
+            interface.laid_out(|id| inside.contains(&id));
+        }
+        let focus = interface.focus;
+        if focus != self.focus || self.open && focus != self.focused() {
             self.focus = focus;
             let node = focus.and_then(|id| self.identities.get(&Identity::Control(id, 0)));
-            if let Some(&node) = node {
-                self.router.focus_on(node);
-                self.reaching.follow = true;
-            }
+            self.router.focus_on(node.copied());
+            self.reaching.follow |= node.is_some();
         }
         self.scale = draft.scale;
     }
@@ -933,6 +937,9 @@ impl Display {
                         interface.edits.push((key, edit));
                     }
                 }
+            }
+            Some(Routed::Cancelled(_)) => {
+                game.screen.interface.get_mut().close_letters();
             }
             Some(Routed::Interrupted | Routed::Game(Event::Interrupted)) => {
                 game.screen.input.release_all();

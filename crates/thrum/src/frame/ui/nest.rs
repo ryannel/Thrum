@@ -180,8 +180,8 @@ impl BoxView<'_> {
         self
     }
 
-    /// Draw it and all that is in it at this opacity, from 0 to 1. At 0 it still has its room, and
-    /// what is in it can be pressed.
+    /// Draw it and all that is in it at this opacity, from 0 to 1. At 0 it still has its room, but
+    /// nothing in it can be pressed or have the focus.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -359,12 +359,12 @@ impl<'a> Ui<'a> {
     pub(super) fn placed<R>(
         &mut self,
         group: Group,
-        ordinal: Option<usize>,
+        ordinal: Option<u64>,
         content: impl FnOnce(&mut Self) -> R,
     ) -> BoxView<'a> {
         let mut state = self.state.borrow_mut();
         let same = |other: &&Group| other.place == group.place;
-        let ordinal = ordinal.unwrap_or_else(|| state.draft.iter().filter(same).count());
+        let ordinal = ordinal.unwrap_or_else(|| state.draft.iter().filter(same).count() as u64);
         let index = state.draft.len();
         state.draft.push(group);
         drop(state);

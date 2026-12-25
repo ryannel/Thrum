@@ -268,6 +268,66 @@ fn a_hotbar_stands_in_even_rows_inside_every_picture() {
     }
 }
 
+/// What a row says in this test. A frame function takes no more than its parameters.
+#[derive(Clone, Copy, Default)]
+struct Said(&'static [&'static str]);
+
+#[test]
+fn a_row_of_unlike_buttons_breaks_into_lines_that_stay_in_its_panel() {
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "frame functions take their parameters by value"
+    )]
+    fn answers(mut ui: Ui<'_>, said: Screen<'_, Said>) {
+        ui.modal("Oda", |ui| {
+            ui.row(|ui| {
+                for words in said.0 {
+                    ui.button(*words);
+                }
+            });
+            ui.button("Go");
+        });
+    }
+    const ROWS: [&[&str]; 4] = [
+        &[
+            "Talk to the baker",
+            "Look round the shop",
+            "Sell",
+            "Buy",
+            "Trade",
+            "Leave",
+        ],
+        &["Sell everything", "Sell all but one", "1", "5", "10", "25"],
+        &["1", "Sell everything I have", "All", "Look around you", "2"],
+        &["Attack", "Defend", "Use an item", "Run away"],
+    ];
+    for (extent, density) in PICTURES {
+        for row in ROWS {
+            let game = Game::new("Shop").scene(|scene: &mut Scene| {
+                scene.each_frame(answers);
+            });
+            let mut shown = Shown::fresh(game, extent, density);
+            shown.game.screen.set_value(Said(row));
+            shown.pictures(2);
+            let over = &shown.display.placed.over;
+            let panel = over
+                .iter()
+                .find(|item| matches!(item.key, Identity::Panel(..)));
+            let [left, _, wide, _] = panel.expect("its panel").rect;
+            let buttons = over
+                .iter()
+                .filter(|item| matches!(item.draw, Draw::Button { .. }));
+            for [x, _, width, _] in buttons.map(|item| item.rect) {
+                assert!(
+                    x >= left && x + width <= left + wide,
+                    "{extent:?} {row:?}: {x} {width} in {left} {wide}"
+                );
+            }
+            assert!(shown.display.placed.cut.is_empty(), "{extent:?} {row:?}");
+        }
+    }
+}
+
 fn charted(mut ui: Ui<'_>, _: Screen<'_, Bag>) {
     ui.top_right(|ui| {
         ui.map([10.0, 0.0], 40.0, |map| {

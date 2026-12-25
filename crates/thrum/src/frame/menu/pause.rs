@@ -294,7 +294,7 @@ impl PauseMenu {
                     let call = &mut self.pages[index].1.call;
                     // The page may take the options itself, and wait for a key in them.
                     *options.standing() = std::mem::take(standing);
-                    result = ui.lend(1 + index, || call(context, cursor));
+                    result = ui.lend(1 + index as u64, || call(context, cursor));
                     *standing = std::mem::take(&mut *options.standing());
                 }
             }
