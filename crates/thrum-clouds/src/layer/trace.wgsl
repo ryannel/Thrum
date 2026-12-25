@@ -137,6 +137,15 @@ fn cloud_span(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) -> CloudSpan {
     return span;
 }
 
+// How many of its usual steps a ray takes at once, from what it still lets through and the optical
+// depth of its last sample at the usual step. A dispatch waits for its longest rays, which are those
+// through much thin cloud, and what lies behind the first tenth of the light is hardly seen.
+fn cloud_step_share(seen: f32, depth: f32) -> f32 {
+    let behind = 4.0 - 3.0 * smoothstep(0.004, 0.12, seen);
+    // A ray that has just met a cloud takes its edge at the usual step.
+    return behind * select(1.0, clamp(0.15 / max(depth, 1e-4), 1.0, 2.5), depth > 0.0);
+}
+
 fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     let span = cloud_span(texel, depths, all_sky);
     if !span.marches { return; }
@@ -220,6 +229,10 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     let daylight_available = select(0.0, smoothstep(0.38, 0.65, mapping.path_border.y),
         valley_plume_path);
     var occupied_until = 0.0;
+    // Behind ground condensate no sparse levels say where the air is clear, so one sample of a wide
+    // step asks. A placed cloud is not in that sample.
+    let searches = GROUND_STOPS && cloud.density_profile.y == 0.0;
+    var searched_until = 0.0;
     // Bound the extra reads independently of the coarse traversal budget.
     // Once exhausted, complete the ray at its original rate.
     const extra_cap = 72u;
@@ -265,6 +278,10 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
             step = min(occupied_until - distance, min(step * lengthened,
                 max(42.0, distance * 0.0018) * lengthened));
         }
+        if GROUND_STOPS && in_cloud {
+            step = min(end - distance, step * cloud_step_share(
+                total.transmittance * part.transmittance, previous_density * step));
+        }
         if in_ground {
             // Increasing the upper plume stride must not change the
             // quadrature of the separately lent ground medium.
@@ -281,6 +298,20 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
             } else if distance < cloud_interval.x {
                 step = min(step, cloud_interval.x - distance);
             }
+        }
+        if searches && in_cloud && !in_ground && previous_density == 0.0 && distance >= searched_until
+            && ground_near_weight(distance) == 0.0 {
+            var wide = min(3.0 * step, min(end, cloud_interval.y) - distance);
+            if distance < fog_interval.x && fog_interval.x < fog_interval.y {
+                wide = min(wide, fog_interval.x - distance);
+            }
+            let middle = distance + 0.5 * wide;
+            let footprint = max(middle * pixel_angle, 0.5 * wide);
+            if cloud_full_column(air_camera + ray * middle, footprint).x == 0.0 {
+                distance += wide;
+                continue;
+            }
+            searched_until = distance + wide;
         }
         let adaptive = refine && in_cloud && !in_ground && occupied_until > distance;
         var probe = vec4(0.0);

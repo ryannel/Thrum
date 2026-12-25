@@ -237,6 +237,10 @@ view over as many more frames.
   where optical depth changes quickly, with at most 72 extra samples. `Shade::with_lengthening_steps(n)` lengthens a
   ray's step with the samples it has spent, doubled after `n`. A dispatch waits for its longest rays, those that pass
   many distant clouds, and they cost the same at 320×180 as at 1280×720. The SDK's sky uses 12.
+  So tracing a quarter of the rays behind ground condensate took two thirds of the time. No sparse level says there where
+  the air is clear, so one sample of a triple step asks, and only cloud is stepped through. A step is up to 2.5 times as
+  long in thin cloud and 4 times where less than a tenth of the light is left (`cloud_step_share`). The picture stays
+  within 57 dB of the shorter steps.
 - **Programs.** Each pass has a program of its own with one call of the march, because a compiler copies the whole march
   out at each call. One program with every mode took a minute to compile. Constants that a sky never changes are fixed
   when the program is made (`layer/programs.rs`), and the diagnostic knobs that need the rest ask for the larger program.
