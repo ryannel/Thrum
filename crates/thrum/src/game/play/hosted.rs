@@ -1078,6 +1078,12 @@ impl TestGame {
         }
         self.frozen_trace() || self.watched_to_the_end() || self.authority.state.paused()
     }
+
+    /// Whether the clock stands still. A recording holds the ticks that were committed in a pause
+    /// too, such as those a tool stepped, so its pause does not stop it.
+    fn clock_stands(&self) -> bool {
+        self.playback.is_none() && self.presentation_paused()
+    }
 }
 
 fn sync_clock_pause(clock: &mut TickClock, paused: bool, now: Duration) -> Result<(), FrameError> {
@@ -1108,7 +1114,7 @@ fn clock_of(game: &RunningGame) -> Result<TickClock, GameError> {
         max_ticks_per_call: NonZeroU32::new(32).expect("nonzero callback limit"),
     };
     let mut clock = TickClock::new(settings, Duration::ZERO).map_err(rejected)?;
-    if game.presentation_paused() {
+    if game.clock_stands() {
         clock.pause();
     }
     Ok(clock)
@@ -1687,9 +1693,14 @@ impl FrameWorld for World {
         } else if !self.host_paused
             && (self.held || game.playback.is_none() && paused != was_paused)
         {
-            sync_clock_pause(&mut self.clock, paused, now)?;
+            sync_clock_pause(&mut self.clock, game.clock_stands(), now)?;
         }
         self.held = opens_now;
+        if game.playback.is_some() || game.replay_finished {
+            // The ticks that a tool stepped are heard as they were then.
+            let stepped = game.playback.is_some() && game.screen.tool_hold.is_some();
+            game.screen.speaker.get_mut().stepped = stepped;
+        }
         #[cfg(feature = "dev")]
         let tool_steps = game.hands_step() || game.carry_waits();
         #[cfg(not(feature = "dev"))]
@@ -1820,7 +1831,10 @@ impl InlineWorld for World {
     fn resume(&mut self, now: Duration) -> Result<(), GameError> {
         self.host_paused = false;
         self.overload = None;
-        if !self.held && !self.game.borrow_mut().authority.state.paused() {
+        let game = self.game.borrow_mut();
+        let paused = game.playback.is_none() && game.authority.state.paused();
+        drop(game);
+        if !self.held && !paused {
             self.clock.resume(now).map_err(rejected)?;
         }
         Ok(())

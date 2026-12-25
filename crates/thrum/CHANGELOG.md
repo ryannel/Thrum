@@ -7,6 +7,14 @@
 
 ## Unreleased
 
+- `thrum listen` plays a game without a loudspeaker, faster than it lasts, and says what a player would have heard: how
+  loud, what clips, what hid what, and what was asked for and not heard with the reason. It writes the sound and a picture.
+  `listen` in `thrum mcp` does it for the running game, `TestGame::listen` and `TestGame::heard` in a test, and
+  `Playtest::listens` in a playtest. `thrum listen knock.wav` tells of one recording. See
+  [listen to the game](../../docs/sdk/sound.md#listen-to-the-game).
+- A game without recordings has its first sounds from files such as `knock.standin.ron`, which holds `Knock(weight: 0.8)`: a
+  knock, step, creak, click, chime, hum or gust. A recording saved beside one takes its place. See
+  [start before you have recordings](../../docs/sdk/sound.md#start-before-you-have-recordings).
 - `LevelMut2d::redraw(piece, sheet)` draws a map that stands with another sheet, without spawning its things again. The
   platformer template did that with a second `load`, which doubled its coins, and a hero who runs off its roofs now returns
   to the checkpoint. If your game started from that template, take both over from its `rules.rs`.

@@ -13552,8 +13552,8 @@ Before you save one into the game:
 - Keep three to six takes of whatever repeats, such as steps and hits, and play them with `play_any`.
 - Record the licence and the page it came from beside your sources.
 
-`thrum listen assets/sounds/knock.wav` then says what is wrong with the file by itself: that it clips, starts late, leans
-to one side, or is so quiet that no volume in the game will save it.
+`thrum listen assets/sounds/knock.wav` then says what is wrong with the file by itself: that it clips, starts late, is on
+one side alone, or is so quiet that no volume in the game will save it, with how much louder it can be made.
 
 ## Play a sound when something happens
 
@@ -13806,7 +13806,7 @@ thrum listen --plan walk.json
 
 `thrum listen` plays the game without a window, a picture or a loudspeaker, much faster than it lasts, and says what a
 player would have heard. `--plan` presses keys meanwhile, as it does for [a film](run.md#film-what-a-player-does), and `--take` or `--replay` plays
-a turn that was kept. It answers with a WAV file, a picture and this:
+a turn that was kept, from its first tick to its last. It answers with a WAV file, a picture and this:
 
 ```text
 20.0 s at -22.0 LUFS in all. The loudest moment is -17.6 LUFS at 16.2 s, and the true peak -5.2 dBTP.
@@ -13832,15 +13832,20 @@ Nothing has asked for these since the game started: sounds/growl, sounds/key
 - **Where** is what the ears got, and in brackets where the thing was for the camera. A sound that is played at a place
   with nothing near it says so: often that place was worked out wrong.
 - The line in brackets is the one that played it.
-- The last lists are the sounds that were asked for and not heard, with [the reason](#find-out-why-a-sound-was-not-heard),
-  and those that nothing asked for at all.
+- The last lists are the sounds that were asked for and not heard, with the reason, and those that nothing asked for at
+  all. Beside [the reasons a play has](#find-out-why-a-sound-was-not-heard) there are a silent recording, a volume of 0
+  and, for a loop, that it was out of range all the time. A layer of the music at 0 is listed too.
+
+The files are `heard.wav` and `heard.listen.png` in `target/listen`, or where `--out` says. A run beside another one has a
+name of its own, such as `heard-2.wav`, so read the name it prints.
 
 `--all` tells of each play, with its place and its level. The picture has the loudness, what was in the sound at each
 pitch with the names on it, and a line for each sound that is green where it comes through and red where it is hidden.
 
 `thrum mcp` has the same for the game that is running. `listen` with `{"ticks":300}` plays a paused game on and tells of
-those five seconds. `listen` with `{"seconds":20}` tells of the last twenty of a game that somebody is playing, of which
-two minutes are kept, and `"all":true` is `--all`.
+those five seconds. `listen` with `{"seconds":20}` tells of the last twenty of a game that somebody is playing, and
+`"all":true` is `--all`. Its first line says which seconds of the run these are, and every other time is counted from the
+run's beginning too. Of a running game the last two minutes are kept: ask for more, and that line says what is missing.
 
 ### Make a sound come through
 
@@ -13895,7 +13900,7 @@ fn a_ship_900_metres_off_is_out_of_earshot() -> Result {
 
 `game.listen()` hears a test's game from there on, and `game.heard()` returns what was heard as a `Heard`. A picture
 then follows every tick, since frame functions play the sounds. It needs the game's cooked recordings, which `thrum
-check --cook` makes.
+check --cook` makes. All that follows `listen` is kept, some 25 MB for a minute.
 
 ```rust,no_run
 use thrum::prelude::*;
@@ -13927,7 +13932,7 @@ fn the_voice_is_heard_through_the_music() -> thrum::Result {
 ```
 
 A `Heard` prints as the report above, so a failed test says what was wrong. `heard.loudness()` and `heard.peak()` are of the
-whole, `clipped()` is how long the limiter had to hold it down, and `save("target/night.wav")` keeps the sound. Of one
+whole, `clipped()` is how long the mix went over the top, and `save("target/night.wav")` keeps the sound. Of one
 sound, `times()`, `loudness()`, `side()` from -1 to 1, `came_through()` from 0 to 1, `over()` in dB over everything else,
 and `hidden_by()`.
 
@@ -23479,7 +23484,7 @@ fn headroom(heard: &thrum::Heard) -> f32 { -heard.peak() }
 pub fn clipped(&self) -> Seconds
 ```
 
-For how long the mix was louder than can be played, so that its limiter squashed it.
+For how long the mix went over the loudest that can be played, so that its limiter squashed it.
 
 ```rust
 use thrum::seconds;
@@ -39001,7 +39006,8 @@ The game has no sounds, or they are not cooked.
 pub fn heard(&self) -> Heard
 ```
 
-What a player would have heard since [`TestGame::listen`], of the last two minutes at most.
+What a player would have heard since [`TestGame::listen`]. All of it is kept, some 25 MB for
+each minute.
 
 ```rust
 use thrum::prelude::*;

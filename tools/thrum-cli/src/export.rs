@@ -104,6 +104,7 @@ pub(crate) fn run(
             "thrum export refused: the game's rules check failed.\n{error}\nFix what it names and run `thrum check`, then export again."
         )
     })?;
+    rules::tell(cargo.assets.stand_ins().as_slice());
     let out = command
         .out
         .clone()

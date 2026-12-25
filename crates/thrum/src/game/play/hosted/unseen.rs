@@ -20,6 +20,15 @@ pub(in crate::game::play) struct Unseen {
 }
 
 impl Hosted {
+    /// Keep all that a player would have heard of this run, for whoever listens to it.
+    pub(in crate::game::play) fn keep_heard(&mut self) {
+        if let Some(game) = &mut self.game
+            && let Some(output) = &mut game.screen.speaker.get_mut().output
+        {
+            output.keep_all();
+        }
+    }
+
     /// Play this game without drawing it, for pictures of this size.
     pub(in crate::game::play) fn unseen(mut self, extent: [u32; 2]) -> Result<Unseen, GameError> {
         let game = self
@@ -95,6 +104,11 @@ impl Unseen {
             interface.borrow_mut().submitted(focus, now);
         }
         Ok(())
+    }
+
+    /// The last committed tick.
+    pub(in crate::game::play) fn tick(&self) -> u64 {
+        self.world.game.borrow_mut().committed_tick()
     }
 
     /// Whether the recording that plays the game has ended.
