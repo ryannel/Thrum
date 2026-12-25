@@ -30,11 +30,16 @@ impl Scratch {
     }
 
     fn command(&self, folder: &str, arguments: &[&str]) -> Command {
-        let folder = self.0.join(folder);
-        let mut cargo = Command::new("cargo");
+        let mut cargo = self.start("cargo", folder, arguments);
+        cargo.arg("--offline");
         cargo
+    }
+
+    fn start(&self, program: &str, folder: &str, arguments: &[&str]) -> Command {
+        let folder = self.0.join(folder);
+        let mut command = Command::new(program);
+        command
             .args(arguments)
-            .arg("--offline")
             .current_dir(&folder)
             // As a shell does, and the programs of rustup that are scripts.
             .env("PWD", folder)
@@ -44,7 +49,7 @@ impl Scratch {
             .env("CARGO_HOME", self.0.join("cargo"))
             .env("RUSTC_WRAPPER", "")
             .env_remove("CARGO_MAKEFLAGS");
-        cargo
+        command
     }
 
     fn cargo(&self, folder: &str, arguments: &[&str]) -> String {
@@ -299,4 +304,33 @@ fn a_released_engine_is_compiled_here_only_when_somebody_asks() {
     assert_eq!(first.len(), 1);
     root.cargo("calm", &["check"]);
     assert!(root.engines() == first, "the engine was compiled again");
+}
+
+/// Not every crate of a game uses the engine, and an editor names the one it saved a file of.
+#[test]
+fn a_save_in_any_crate_of_a_game_is_checked() {
+    if cfg!(windows) {
+        return;
+    }
+    let root = Scratch::with_an_engine("editor");
+    root.game("coast", 3, "tables = { path = \"tables\" }\n");
+    root.write(
+        "coast/tables/Cargo.toml",
+        "[package]\nname = \"tables\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    );
+    root.write(
+        "coast/tables/src/lib.rs",
+        "pub fn springs() -> u8 {\n    \"seven\"\n}\n",
+    );
+    root.cargo("coast", &["generate-lockfile"]);
+    for (folder, words) in [
+        ("coast", &["editor", "tables"][..]),
+        ("coast/tables", &["editor"]),
+    ] {
+        let mut editor = root.start(env!("CARGO_BIN_EXE_thrum"), folder, words);
+        // It starts this again behind itself, which would outlive the test.
+        editor.env("THRUM_LAUNCHER", "/usr/bin/true");
+        let (_, said) = run(&mut editor);
+        assert!(said.contains("expected `u8`, found `&str`"), "{said}");
+    }
 }

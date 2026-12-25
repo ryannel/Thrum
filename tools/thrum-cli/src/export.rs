@@ -22,7 +22,7 @@ use serde_json::{Value, json};
 use crate::{
     ProcessEnvironment, Result,
     args::{ExportCommand, ExportTarget},
-    catalog,
+    catalog, editor,
     engine::Stage,
     metadata,
     rules::{self, Cargo, has_kind, probe::messages, text},
@@ -381,8 +381,8 @@ pub(crate) fn resolved_features(
 }
 
 /// Rewrite this machine's folders in paths the compiler embeds, such as panic locations: the
-/// game's folder, its build folder, the engine's checkout and Cargo's sources, and the home folder
-/// beneath them all. Rustc applies the last that matches, so the most specific comes last.
+/// game's folder, its build folder, the engine's checkout, Cargo's sources and Rust's own, and the home
+/// folder beneath them all. Rustc applies the last that matches, so the most specific comes last.
 fn remaps(cargo: &Cargo<'_>, environment: &ProcessEnvironment) -> Result<Vec<String>> {
     let mut folders: Vec<(PathBuf, &str)> = Vec::new();
     if let Some(home) = std::env::home_dir() {
@@ -391,6 +391,8 @@ fn remaps(cargo: &Cargo<'_>, environment: &ProcessEnvironment) -> Result<Vec<Str
     if let Some(cargo_home) = &environment.cargo_home {
         folders.push((cargo_home.clone(), "cargo"));
     }
+    // With its source there, the compiler names that source by where it is.
+    folders.push((editor::sysroot(&cargo.compiler)?, "rust"));
     let sdk = source::resolved_thrum(cargo.metadata, cargo.game)?;
     if let Some(checkout) = Path::new(text(sdk, "manifest_path")?).ancestors().nth(3) {
         folders.push((checkout.to_owned(), "thrum"));

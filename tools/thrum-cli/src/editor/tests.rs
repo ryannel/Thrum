@@ -2,7 +2,7 @@ use std::fs;
 
 use serde_json::{Value, json};
 
-use super::{Crates, Known, Path, Set, described};
+use super::{Crates, Known, Path, Set, described, game_beside};
 
 /// A folder that goes with the test.
 struct Folder(std::path::PathBuf);
@@ -117,4 +117,34 @@ fn a_crate_is_described_as_cargo_compiles_it() {
     assert_eq!(own["env"]["THRUM_EDITOR"], "1");
     assert!(own["cfg"].as_array().unwrap().contains(&json!("test")));
     assert!(used.get("build").is_none() && used["env"].get("THRUM_EDITOR").is_none());
+}
+
+#[test]
+fn a_workspace_is_checked_by_a_package_that_uses_the_engine() {
+    let package = |name: &str, uses: Value| {
+        let manifest = format!("/game/{name}/Cargo.toml");
+        json!({"name": name, "manifest_path": manifest, "dependencies": uses})
+    };
+    let engine = json!({"name": "thrum", "optional": false});
+    let bridge = json!({"name": "thrum", "optional": true});
+    let workspace = json!({"packages": [
+        package("tables", json!([{"name": "serde", "optional": false}])),
+        package("shapes", json!([bridge])),
+        package("coast", json!([engine])),
+        package("harbour", json!([engine])),
+    ]});
+    let game = |directory: &str, saved| {
+        let game = game_beside(&workspace, Path::new(directory), saved);
+        game.and_then(Path::to_str)
+    };
+    // From the workspace's own folder, which here is no package.
+    assert_eq!(game("/game", Some("harbour")), Some("/game/harbour"));
+    for other in ["tables", "shapes", "renamed"] {
+        assert_eq!(game("/game", Some(other)), Some("/game/coast"));
+    }
+    assert_eq!(game("/game", None), Some("/game/coast"));
+    assert_eq!(game("/game/harbour", None), Some("/game/harbour"));
+    let alone = json!({"packages": [workspace["packages"][1]]});
+    let game = game_beside(&alone, Path::new("/game"), Some("shapes"));
+    assert_eq!(game, Some(Path::new("/game/shapes")));
 }
