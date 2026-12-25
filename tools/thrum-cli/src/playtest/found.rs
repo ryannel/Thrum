@@ -2,10 +2,14 @@
 
 use std::{fmt::Write as _, path::Path};
 
-use thrum_playtest::explore::{Explored, Fault, Finding, Level, Milestone, Temper};
+use thrum_playtest::explore::{Explored, Fault, Finding, Goal, Level, Milestone, Since, Temper};
 
 /// The game's words that are told. The rest are in the report's file.
 const WORDS: usize = 16;
+/// Places where a player falls out of one level that are told in full. An open edge has a dozen.
+const FALLS: usize = 3;
+/// Opens the word that says whether an end was reached. The report begins with those.
+const GOAL: &str = "goal ";
 
 /// A whole number with its thousands apart.
 fn count(number: u64) -> String {
@@ -37,6 +41,14 @@ fn place(at: [f32; 3], deep: bool) -> String {
     }
 }
 
+/// How many attempts something took.
+fn attempts(milestone: &Milestone) -> String {
+    match milestone.attempts {
+        Some(attempts) => format!(" (attempt {})", count(attempts)),
+        None => " (by the way of the earlier search)".into(),
+    }
+}
+
 struct Page<'a> {
     text: String,
     directory: &'a Path,
@@ -55,9 +67,13 @@ pub(super) fn report(explored: &Explored, directory: &Path, seconds: f64) -> Str
         several: explored.levels.len() > 1,
     };
     page.head(explored, seconds);
+    page.goals(&explored.goals);
     page.findings(explored);
     if let Some(since) = &explored.since {
-        page.since(since);
+        page.since(since, explored.cut_short);
+    }
+    if let Some(why) = &explored.uncompared {
+        page.line(format_args!("\n{why}"));
     }
     page.milestones(&explored.milestones);
     page.levels(explored);
@@ -105,6 +121,30 @@ impl Page<'_> {
         }
     }
 
+    /// Whether anybody got to each end that was named, which is the first thing to know of one.
+    fn goals(&mut self, goals: &[Goal]) {
+        for (index, goal) in goals.iter().enumerate() {
+            let gap = if index == 0 { "\n" } else { "" };
+            let name = &goal.name;
+            let Some(reached) = &goal.reached else {
+                let instead = goal.instead.as_ref();
+                let instead = instead.map_or_else(String::new, |instead| format!(". {instead}"));
+                self.line(format_args!("{gap}goal {name}: never reached{instead}"));
+                continue;
+            };
+            if reached.attempts == Some(0) {
+                self.line(format_args!("{gap}goal {name}: holds from the start"));
+                continue;
+            }
+            self.line(format_args!(
+                "{gap}goal {name}: reached at tick {}{}",
+                reached.tick,
+                attempts(reached)
+            ));
+            self.open(reached.recording.as_deref(), reached.tick);
+        }
+    }
+
     fn open(&mut self, recording: Option<&Path>, tick: u64) {
         if let Some(file) = recording {
             let file = file.strip_prefix(self.directory).unwrap_or(file);
@@ -124,8 +164,8 @@ impl Page<'_> {
         } else {
             self.line(format_args!("\nLooks wrong ({})", wrong.len()));
         }
-        for (index, finding) in wrong {
-            self.finding(index + 1, finding);
+        for alike in wrong.chunk_by(|(_, a), (_, b)| a.fault == b.fault) {
+            self.alike(alike);
         }
         // Most games mean to end somewhere. Whether this is there, their maker knows.
         if !ends.is_empty() {
@@ -133,6 +173,32 @@ impl Page<'_> {
         }
         for (index, finding) in ends {
             self.finding(index + 1, finding);
+        }
+    }
+
+    /// Findings of one kind. A level with an open edge lets a player fall at dozens of places, of which
+    /// the first few say what is wrong.
+    fn alike(&mut self, findings: &[(usize, &Finding)]) {
+        let falls = matches!(findings[0].1.fault, Fault::FellOut | Fault::LeftLevel);
+        let mut told = [0; 2];
+        let mut more = Vec::new();
+        for (index, finding) in findings {
+            let told = &mut told[usize::from(finding.new)];
+            *told += 1;
+            if !falls || *told <= FALLS {
+                self.finding(index + 1, finding);
+            } else if let Some(at) = finding.at {
+                let new = if finding.new { "new, " } else { "" };
+                let (at, of) = (place(at, self.deep), self.of(&finding.level));
+                more.push(format!("{} {new}{at}{of}", index + 1));
+            }
+        }
+        if !more.is_empty() {
+            self.line(format_args!(
+                "     and at {} more places, whose plays the report's file names: {}",
+                more.len(),
+                more.join("; ")
+            ));
         }
     }
 
@@ -175,6 +241,9 @@ impl Page<'_> {
             Temper::Careful => "a careful player gets here".to_owned(),
             Temper::Reckless => "only a reckless player did".to_owned(),
         });
+        if finding.recording.is_none() {
+            also.push(format!("in the world of --seed {}", finding.seed));
+        }
         self.line(format_args!("     {}", also.join(", ")));
         if let Some(problem) = &finding.problem {
             self.line(format_args!("     {problem}"));
@@ -191,33 +260,40 @@ impl Page<'_> {
         }
     }
 
-    fn since(&mut self, since: &thrum_playtest::explore::Since) {
+    fn since(&mut self, since: &Since, cut_short: bool) {
         self.line(format_args!("\nSince the version {}", since.version));
+        if let Some(why) = &since.only_findings {
+            self.line(format_args!(
+                "  Only what is wrong is compared, not how far the player got: {why}"
+            ));
+        }
+        // Where the old way still goes where it did, chance alone may have kept this search away.
+        let how = |parts: bool| if parts { "lost" } else { "not found again" };
         for lost in &since.lost {
             self.line(format_args!(
-                "  lost: {} places near {}{}, which the player got to at tick {}",
+                "  {}: {} places near {}{}, which the player got to at tick {}",
+                how(lost.parts.is_some()),
                 lost.places,
                 place(lost.at, self.deep),
                 self.of(&lost.level),
                 lost.tick,
             ));
-            if let Some((at, tick)) = lost.parts {
-                self.line(format_args!(
-                    "     The way there goes otherwise from tick {tick}, at {}",
-                    place(at, self.deep)
-                ));
-            }
-            self.open(
-                lost.recording.as_deref(),
-                lost.parts.map_or(lost.tick, |(_, tick)| tick),
-            );
+            self.old_way(lost.parts, lost.recording.as_deref(), lost.tick);
         }
         for gone in &since.gone {
             self.line(format_args!(
-                "  lost: {} = {}, reached at tick {}",
-                gone.word, gone.value, gone.tick
+                "  {}: {} = {}, reached at tick {}",
+                how(gone.parts.is_some()),
+                gone.word,
+                gone.value,
+                gone.tick
             ));
-            self.open(gone.recording.as_deref(), gone.tick);
+            self.old_way(gone.parts, gone.recording.as_deref(), gone.tick);
+        }
+        if cut_short && !since.is_whole() && since.only_findings.is_none() {
+            self.line(
+                "  The clock stopped this search, so what it did not find again may still be there",
+            );
         }
         let mut words: Vec<(&str, Vec<&str>)> = Vec::new();
         for come in &since.come {
@@ -241,7 +317,19 @@ impl Page<'_> {
         }
     }
 
+    fn old_way(&mut self, parts: Option<([f32; 3], u64)>, recording: Option<&Path>, tick: u64) {
+        if let Some((at, tick)) = parts {
+            self.line(format_args!(
+                "     The way there goes otherwise from tick {tick}, at {}",
+                place(at, self.deep)
+            ));
+        }
+        self.open(recording, parts.map_or(tick, |(_, tick)| tick));
+    }
+
     fn milestones(&mut self, milestones: &[Milestone]) {
+        let milestones = milestones.iter().filter(|m| !m.word.starts_with(GOAL));
+        let milestones: Vec<_> = milestones.collect();
         if milestones.is_empty() {
             self.line(
                 "\nNothing the game keeps ever changed, so there is nothing to call progress",
@@ -257,10 +345,14 @@ impl Page<'_> {
             }
         }
         let own = |word: &str| !word.starts_with("count of ") && !word.contains(" is ");
+        // What a scene sets as it begins is no progress until it is something else.
+        let blank =
+            |value: &&Milestone| matches!(value.value.as_str(), "0" | "false" | "none" | "0 long");
         words.sort_by_key(|(word, values)| {
             let goal = values.iter().any(|value| value.goal);
             (
                 !goal,
+                values.len() == 1 && values.iter().all(blank),
                 !matches!(*word, "scene" | "phase" | "level"),
                 !own(word),
             )
@@ -276,11 +368,11 @@ impl Page<'_> {
             if values.len() > 1 {
                 let _ = write!(line, ", {}", told(last));
             }
-            let _ = write!(line, " (attempt {})", count(last.attempts));
+            line.push_str(&attempts(last));
             if last.goal || first.goal {
                 line.push_str(", a goal");
             }
-            if !last.careful {
+            if !last.careful && last.attempts.is_some() {
                 line.push_str(", only a reckless player");
             }
             self.line(line);
@@ -322,7 +414,11 @@ impl Page<'_> {
         self.line(format_args!("  {name}{stood}, each {cell:.1} wide"));
         if let Some(map) = &level.map {
             let map = map.strip_prefix(self.directory).unwrap_or(map);
-            self.line(format_args!("     Map: {}", map.display()));
+            let outside = match super::map::outside(level) {
+                0 => String::new(),
+                places => format!(". {places} places lie beyond its edges"),
+            };
+            self.line(format_args!("     Map: {}{outside}", map.display()));
         }
         for never in &level.never {
             let holds = if never.holds.is_empty() {

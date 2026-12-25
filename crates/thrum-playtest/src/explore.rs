@@ -16,8 +16,11 @@ mod told;
 
 pub use archive::{Archive, Attempt, Cell, Guide, Learned, Node, Seen, Spot, Temper};
 pub use dice::Dice;
-pub use kept::{Kept, KeptFault, KeptNode, KeptPlace, KeptWord, Lost, Since, clusters, missing};
+pub use kept::{
+    Gone, Kept, KeptFault, KeptLevel, KeptNode, KeptPlace, KeptWord, Lost, Since, Stood, clusters,
+    missing, same_levels, shifted,
+};
 pub use told::{
-    Ask, Back, Explored, Fault, Finding, Hands, Level, Milestone, Never, Said, Set, Shown, Skip,
-    Stretch, Thing,
+    Ask, Back, Explored, Fault, Finding, Goal, Hands, Level, Milestone, Moment, Never, Said, Set,
+    Shown, Skip, Stretch, Thing,
 };

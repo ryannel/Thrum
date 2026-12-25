@@ -154,9 +154,13 @@ to return, a Thrum world does by being put back.
 - **Every finding is played again** from the start of its world in a new game, as an ordinary recording. A play that comes to
   another world then, or to another than the world that was put back, is a finding itself.
 - **A tick that hangs or ends the program** cannot be caught inside it. The search is run again, which repeats it to that
-  tick, and goes on without that attempt. After six of them it stops in that round and tells what it has.
+  tick, and goes on without that attempt. After six of them it stops in that round and tells what it has. A frame function
+  is watched and caught like a tick. What the search itself cannot go on from, a panic in its own code too, ends it with
+  the reason and is not tried again.
 - **What broke since is asked of the old ways.** A search keeps the way to every place and word. Under other rules
-  the ways to what is missing are played again, then attempts begin beside it, and only then is it called lost.
+  the ways to what is missing are played again, then attempts begin beside it, and only then is it told. It is called lost
+  when the old way visibly goes otherwise. A game has no name for its levels that all games would have, so a level goes by
+  its size, and one that grew is matched with the new level in which a player stands in the same places.
 
 ## The wait for a change
 

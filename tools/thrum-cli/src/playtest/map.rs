@@ -8,6 +8,12 @@ const LONGEST: f32 = 1600.0;
 /// The most pixels for a unit of the game.
 const LARGEST: f32 = 40.0;
 const EDGE: f32 = 24.0;
+/// How far beyond a level the picture goes, as a share of its size. Open ground has no end, and a
+/// player who goes on across it would leave nothing of the level to see.
+const BEYOND: f32 = 0.25;
+/// The size of a dot of a letter, in pixels, and the height of a line of the key.
+const DOT: f32 = 3.0;
+const LINE: f32 = 26.0;
 
 const BEHIND: Rgb<u8> = Rgb([22, 24, 30]);
 const SOLID: Rgb<u8> = Rgb([92, 98, 112]);
@@ -26,11 +32,41 @@ struct Sheet {
     height: f32,
 }
 
+/// Whether the picture shows a level from above, and a place as that picture has it.
+fn flat(level: &Level, at: [f32; 3]) -> [f32; 2] {
+    let deep = level.above && level.ground.is_some();
+    [at[0], if deep { at[2] } else { at[1] }]
+}
+
+/// The corners of what is drawn: the level, and where the player went beside it, up to a point.
+fn corners(level: &Level) -> [[f32; 2]; 2] {
+    let (low, high) = (flat(level, level.min), flat(level, level.max));
+    let mut corners = [low, high];
+    for (at, ..) in &level.places {
+        let at = flat(level, *at);
+        for axis in 0..2 {
+            let more = BEYOND * (high[axis] - low[axis]).max(1.0);
+            corners[0][axis] = corners[0][axis].min(at[axis].max(low[axis] - more));
+            corners[1][axis] = corners[1][axis].max(at[axis].min(high[axis] + more));
+        }
+    }
+    corners
+}
+
+/// How many places the player was at lie outside the picture.
+pub(super) fn outside(level: &Level) -> usize {
+    let [low, high] = corners(level);
+    let is_out = |at: [f32; 3]| {
+        let at = flat(level, at);
+        (0..2).any(|axis| at[axis] < low[axis] || at[axis] > high[axis])
+    };
+    level.places.iter().filter(|place| is_out(place.0)).count()
+}
+
 impl Sheet {
     fn of(level: &Level) -> Self {
         let deep = level.above && level.ground.is_some();
-        let flat = |at: [f32; 3]| [at[0], if deep { at[2] } else { at[1] }];
-        let (low, high) = (flat(level.min), flat(level.max));
+        let [low, high] = corners(level);
         let across = [0, 1].map(|axis| (high[axis] - low[axis]).max(1.0));
         let scale = (LONGEST / across[0].max(across[1])).min(LARGEST);
         let [width, height] = across.map(|side| side.mul_add(scale, 2.0 * EDGE));
@@ -86,47 +122,100 @@ impl Sheet {
         }
     }
 
-    fn number(&mut self, number: usize, [mut x, y]: [f32; 2], colour: Rgb<u8>) {
-        let size = 3.0;
+    fn number(&mut self, number: usize, [x, y]: [f32; 2], colour: Rgb<u8>) {
         let digits = number.to_string();
-        #[expect(clippy::cast_precision_loss, reason = "a few digits")]
-        let wide = digits.len() as f32 * 4.0 * size + size;
+        let wide = width(&digits) + DOT;
         let limit = pixel_of(self.picture.width()) - wide - 2.0;
-        x = x.min(limit).max(2.0);
-        let y = y.max(2.0);
-        self.fill(
-            [x - size, y - size, x + wide - size, y + 6.0 * size],
-            BEHIND,
-        );
-        for digit in digits.bytes() {
-            for (row, bits) in DIGITS[usize::from(digit - b'0')].iter().enumerate() {
+        let (x, y) = (x.min(limit).max(2.0), y.max(2.0));
+        self.fill([x - DOT, y - DOT, x + wide - DOT, y + 6.0 * DOT], BEHIND);
+        self.write(&digits, [x, y], colour);
+    }
+
+    fn write(&mut self, words: &str, [mut x, y]: [f32; 2], colour: Rgb<u8>) {
+        for letter in words.bytes() {
+            for (row, bits) in glyph(letter).iter().enumerate() {
                 for column in 0..3_u8 {
                     if bits & (4 >> column) != 0 {
                         #[expect(clippy::cast_precision_loss, reason = "one of five rows")]
-                        let top = (row as f32).mul_add(size, y);
-                        let left = f32::from(column).mul_add(size, x);
-                        self.fill([left, top, left + size, top + size], colour);
+                        let top = (row as f32).mul_add(DOT, y);
+                        let left = f32::from(column).mul_add(DOT, x);
+                        self.fill([left, top, left + DOT, top + DOT], colour);
                     }
                 }
             }
-            x += 4.0 * size;
+            x += 4.0 * DOT;
+        }
+    }
+
+    /// Say under the picture what its colours are, so that it can be read alone.
+    fn key(&mut self, drawn: &[(&str, Rgb<u8>)]) {
+        let wide = |words: &str| 40.0 + width(words);
+        let across = pixel_of(self.picture.width());
+        let (mut x, mut line) = (EDGE, 0.0_f32);
+        let mut places = Vec::new();
+        for (words, colour) in drawn {
+            if x > EDGE && x + wide(words) > across {
+                (x, line) = (EDGE, line + 1.0);
+            }
+            places.push((*words, *colour, x, line));
+            x += wide(words);
+        }
+        let top = pixel_of(self.picture.height());
+        let below = pixel((line + 1.0).mul_add(LINE, 8.0));
+        let mut whole =
+            RgbImage::from_pixel(self.picture.width(), self.picture.height() + below, BEHIND);
+        image::imageops::replace(&mut whole, &self.picture, 0, 0);
+        self.picture = whole;
+        for (words, colour, x, line) in places {
+            let y = line.mul_add(LINE, top + 4.0);
+            self.fill([x, y, x + 15.0, y + 15.0], colour);
+            self.write(words, [x + 21.0, y], WHITE);
         }
     }
 }
 
-/// The ten digits, three wide and five high.
-const DIGITS: [[u8; 5]; 10] = [
-    [7, 5, 5, 5, 7],
-    [2, 6, 2, 2, 7],
-    [7, 1, 7, 4, 7],
-    [7, 1, 3, 1, 7],
-    [5, 5, 7, 1, 1],
-    [7, 4, 7, 1, 7],
-    [7, 4, 7, 5, 7],
-    [7, 1, 2, 2, 2],
-    [7, 5, 7, 5, 7],
-    [7, 5, 7, 1, 7],
-];
+/// How wide words are, in pixels.
+fn width(words: &str) -> f32 {
+    #[expect(clippy::cast_precision_loss, reason = "a few letters")]
+    let letters = words.len() as f32;
+    letters * 4.0 * DOT
+}
+
+/// A digit or a letter, three wide and five high. Only what is written here has one.
+const fn glyph(letter: u8) -> [u8; 5] {
+    match letter {
+        b'0' => [7, 5, 5, 5, 7],
+        b'1' => [2, 6, 2, 2, 7],
+        b'2' => [7, 1, 7, 4, 7],
+        b'3' => [7, 1, 3, 1, 7],
+        b'4' => [5, 5, 7, 1, 1],
+        b'5' => [7, 4, 7, 1, 7],
+        b'6' => [7, 4, 7, 5, 7],
+        b'7' => [7, 1, 2, 2, 2],
+        b'8' => [7, 5, 7, 5, 7],
+        b'9' => [7, 5, 7, 1, 7],
+        b'A' => [2, 5, 7, 5, 5],
+        b'B' => [6, 5, 6, 5, 6],
+        b'C' => [3, 4, 4, 4, 3],
+        b'D' => [6, 5, 5, 5, 6],
+        b'E' => [7, 4, 6, 4, 7],
+        b'F' => [7, 4, 6, 4, 4],
+        b'G' => [3, 4, 5, 5, 3],
+        b'H' => [5, 5, 7, 5, 5],
+        b'I' => [7, 2, 2, 2, 7],
+        b'K' => [5, 5, 6, 5, 5],
+        b'L' => [4, 4, 4, 4, 7],
+        b'N' => [6, 5, 5, 5, 5],
+        b'O' => [2, 5, 5, 5, 2],
+        b'P' => [6, 5, 6, 4, 4],
+        b'R' => [6, 5, 6, 5, 5],
+        b'S' => [3, 4, 2, 1, 6],
+        b'T' => [7, 2, 2, 2, 2],
+        b'U' => [5, 5, 5, 5, 7],
+        b'V' => [5, 5, 5, 5, 2],
+        _ => [0; 5],
+    }
+}
 
 #[expect(
     clippy::cast_possible_truncation,
@@ -195,6 +284,34 @@ pub(super) fn draw(explored: &Explored, index: usize) -> RgbImage {
             sheet.ring(at, 12.0, Some(number + 1), WRONG);
         }
     }
+    let lost = explored.since.iter().flat_map(|since| &since.lost);
+    let holds = |words, colour, any: bool| any.then_some((words, colour));
+    let key = [
+        holds("STOOD AT ONCE", by_time(0, 1), true),
+        holds("STOOD LAST", by_time(1, 1), true),
+        holds("COULD STAND", NEVER, !level.unreached.is_empty()),
+        holds(
+            "THING NOT TOUCHED",
+            WHITE,
+            level.things.iter().any(|thing| !thing.reached),
+        ),
+        holds("PUT BACK", BACK, !level.back.is_empty()),
+        holds(
+            "NO LONGER REACHED",
+            LOST,
+            lost.clone().any(|lost| lost.level == level.name),
+        ),
+        holds(
+            "FINDING",
+            WRONG,
+            explored
+                .findings
+                .iter()
+                .any(|finding| finding.at.is_some() && finding.level == level.name),
+        ),
+    ];
+    let key: Vec<_> = key.into_iter().flatten().collect();
+    sheet.key(&key);
     sheet.picture
 }
 
