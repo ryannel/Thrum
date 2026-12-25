@@ -4833,6 +4833,7 @@ model](models.md) of your own, foot at its origin, or shapes put together with `
 - **They lean in the wind** that `weather.wind_at` reads, so the gust that lifts a kite crosses the trees under it.
 - **Any detail will do.** The engine makes a picture of your model from every side as the game starts, and shows a tree far
   off by it. There is no simpler model to make, and none is ever left out: a wooded hill is wooded from the next one.
+  So what costs is the leaves close to you, not how far the wood goes on.
 - **At most 20,000** stand in one planting. `plant` returns one `LevelPiece`, and `level.remove` takes the whole wood away.
 
 A planted tree is scenery: no rule can name it. For trees that can be felled, ask where they would stand and spawn them:
