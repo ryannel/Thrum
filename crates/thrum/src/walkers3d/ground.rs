@@ -35,6 +35,9 @@ const MAKES: u64 = 30_000;
 const MENDS: u64 = 120_000;
 /// Work spent on entering a scene.
 const ENTERS: u64 = 4_000_000;
+/// The most of it that one tick spends where a level file brings the place, which may be a whole
+/// town: the pictures go on while its ground is laid, the nearest of it first.
+const ARRIVES: u64 = 125_000;
 /// The least a tile is priced at: its cells.
 const LEAST: u64 = 6_084;
 /// Ways a tick settles in all its trees.
@@ -963,9 +966,14 @@ impl WalkersGround3d {
         let stands = self.stands();
         self.mend(level, &stands, executor);
         let entering = self.memory.entered.is_none_or(|spent| spent != u64::MAX);
+        let mut entered = false;
         if entering {
-            let spent = self.memory.entered.replace(u64::MAX).unwrap_or(0);
-            self.memory.saved[0] = ENTERS.saturating_sub(spent);
+            let spent = self.memory.entered.unwrap_or(0);
+            let left = ENTERS.saturating_sub(spent);
+            let now = if level.has_file() { ARRIVES } else { ENTERS };
+            entered = now >= left;
+            self.memory.entered = Some(if entered { u64::MAX } else { spent + now });
+            self.memory.saved[0] += left.min(now);
         }
         let marks: Vec<Vec3> = if entering {
             level.all_marks()
@@ -985,7 +993,7 @@ impl WalkersGround3d {
         }
         open.sort_by_key(|&(ring, sort, _)| (ring, sort));
         self.pay(level, &stands, open, Some(executor));
-        if entering {
+        if entered {
             self.memory.saved[0] = 0;
         }
         true

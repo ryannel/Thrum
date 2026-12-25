@@ -71,6 +71,8 @@ mod play;
     any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
 ))]
 pub(crate) use play::hosted::drawn3d::{HOST_DRAWN3D, HostDrawn3d};
+#[cfg(all(feature = "dev", feature = "play", target_arch = "wasm32"))]
+pub(crate) use play::web::dev_string;
 pub(crate) mod reload;
 #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
 pub use play::{__dev_deliver_game, __dev_run_mac_host};
@@ -529,7 +531,7 @@ impl Game {
         let compile_content = || {
             let embedded = rules_module.and_then(RulesModule::content);
             #[cfg(all(feature = "dev", feature = "play", target_arch = "wasm32"))]
-            let live_content = play::web::dev_string("thrumContent");
+            let live_content = dev_string("thrumContent");
             #[cfg(all(feature = "dev", feature = "play", target_arch = "wasm32"))]
             let embedded = embedded.or(live_content.as_deref());
             let embedded = embedded

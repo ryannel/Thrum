@@ -1291,6 +1291,11 @@ impl<'t> Level3d<'t> {
         )
     }
 
+    /// Whether a level file brought some of it.
+    pub(crate) fn has_file(&self) -> bool {
+        self.recipe.files().next().is_some()
+    }
+
     /// Every mark's place, whatever its name.
     pub(crate) fn all_marks(&self) -> Vec<Vec3> {
         self.recipe
