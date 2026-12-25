@@ -11,10 +11,13 @@ use thrum_core::{
 use thrum_land::{Heights, Land, Noise, Number, Soil};
 use thrum_land_gpu::{Feed, Ground, MadeSoil, Pictures, Shown, SoilLook};
 use thrum_render::{
+    contribution::{SceneContributions, SecondaryViewRequest, ViewAir, ViewClipPlane},
     extract::{ExtractReport, RenderExtractor, SourceTick},
     runtime::{FrameConfig, FrameError, FrameHost, FrameWorld, SceneFrame, SceneSource},
     synthetic::{FrameLighting, PhotometricEnvironment, SyntheticScene, SyntheticView},
 };
+
+use crate::beside::Beside;
 
 const PAGE: SourceTick = SourceTick {
     epoch: 1,
@@ -326,4 +329,42 @@ fn the_ground_keeps_no_shade_from_where_it_lay_before() {
     fresh.feed.stand(Some([0.0, -48.0]));
     let old = changed(&lived.picture(eye, target), &fresh.picture(eye, target), 12);
     assert!(old <= 40, "{old} pixels of 230,400 after a walk");
+}
+
+#[test]
+fn a_view_beside_the_picture_has_the_ground_above_its_plane() {
+    let grass = soil(Pictures::Made(MadeSoil::Grass), [1.0; 3]);
+    let rock = soil(Pictures::Made(MadeSoil::Rock), [1.0; 3]);
+    let Some(mut stage) = Stage::new("ground beside", [480, 270], [grass, rock]) else {
+        return;
+    };
+    stage.feed.wait(true);
+    let beside = Beside::default();
+    let asked = Arc::clone(&beside.asked);
+    let ground = Ground::new(stage.feed.clone());
+    let both = SceneContributions::new(vec![Box::new(ground), Box::new(beside)]);
+    stage
+        .host
+        .set_scene_contribution(Box::new(both))
+        .expect("both");
+    let (eye, target) = ([0.0, 70.0, 0.0], [0.0, 10.0, -140.0]);
+    let whole = stage.picture(eye, target);
+    let mut through = |plane: Option<ViewClipPlane>| {
+        let camera = stage.camera.lock().expect("camera").0;
+        let request = SecondaryViewRequest::new(&camera, stage.extent, plane, ViewAir::Camera);
+        *asked.lock().expect("asked") = Some(request.expect("a view"));
+        stage.picture(eye, target)
+    };
+    // The same camera sees the same ground there, with its soils and its light. Nothing is behind
+    // it in such a view, and what is not covered is black.
+    let same = through(None);
+    let other = changed(&whole, &same, 24);
+    println!("{} pixels of sky, {other} of 129,600 differ", green(&whole));
+    assert!(black(&whole) == 0 && green(&whole) < 60_000);
+    assert!(black(&same).abs_diff(green(&whole)) < 400);
+    assert!(other < green(&whole) + 3_000, "{other} pixels");
+    // Above a level plane there is less of it, and some.
+    let above = through(ViewClipPlane::new([0.0, 1.0, 0.0, -6.0]).ok());
+    let left = black(&above);
+    assert!(left > black(&same) + 5_000 && left < 120_000, "{left}");
 }

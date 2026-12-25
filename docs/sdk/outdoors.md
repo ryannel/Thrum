@@ -166,7 +166,19 @@ fn dig(mut level: LevelMut3d) {
 
 `Water::lake((x, z))` fills the hollow around a place, to 0.3 m short of where it would run over. `.height(y)` puts
 its surface at a height you choose. `.dug(radius, depth)` digs the hollow first, on ground that has none, with a beach
-that slopes gently in and a shore that wanders.
+that slopes gently in and a shore that wanders. A dug lake has to be over 0.3 m deep, and wider than a few of the
+terrain's cells.
+
+Anywhere water asks for a place it takes an `(x, z)` or a `Vec3`, whose height it ignores. A function of yours that
+passes one on takes a `GroundPoint`:
+
+```rust
+use thrum::{GroundPoint, prelude::*};
+
+fn puddle(at: impl Into<GroundPoint>) -> Water {
+    Water::lake(at).dug(6, 1)
+}
+```
 
 `.shore(SoilAsset::SAND)` on the terrain is the soil under the water and along its edge. Where there is no water there
 is no shore, so a hollow without a lake keeps its grass.
@@ -187,7 +199,7 @@ fn valley(x: Num, z: Num) -> Num {
     sides + fall - hollow
 }
 
-fn dale(scene: &mut Scene) {
+fn brook(scene: &mut Scene) {
     let ground = Terrain::shaped(256, 1, valley)
         .material(SoilAsset::GRASS)
         .steep(SoilAsset::ROCK)
@@ -208,7 +220,8 @@ flush. It runs fast and white where the ground is steep and slow where it is fla
 less are needed to cut it, and smaller ones give a rounder bank.
 
 A river ends in a lake, in a river poured before it, or at the edge of the ground. It may start in a lake. Pour what a
-river ends in before the river.
+river ends in before the river. One river goes no further than the first water it meets, so for a river through a lake
+pour two: one that ends in the lake and one that starts there.
 
 `pour` returns a `LevelPiece`, and `level.remove(river)` takes the river out: its bed closes, because the ground you gave
 is kept as it was. Water is saved, rewound and sent to a player who joins late with the rest of the level. Pouring and
@@ -226,7 +239,7 @@ A [content record](rules.md) can hold a `Water`, as `Lake(at: (0, 60))` or
 |---|---|
 | `height` | The height of the still surface |
 | `depth` | From the surface to the bed |
-| `flow` | The current, a `Vec3`. Zero in a lake |
+| `flow` | The current, a `Vec3`. Zero in a lake, but before a river's mouth |
 
 Water stops nothing and pushes nothing by itself. A character walks along the bed until a rule lifts them:
 
@@ -259,7 +272,7 @@ fn drift(level: Level3d, mut leaves: Query<&mut Transform3d, With<Leaf>>, tick: 
 ```
 
 Use `wade` on the pace of [the walker](levels3d.md#move-a-character), and set their fall to what `lift` gives. The current
-near a bank turns gently away from it, so what drifts on a river comes to its end.
+near a bank turns gently away from it, so what drifts on a river comes to its end, and in a lake it spreads out and fades.
 
 The surface a rule reads is still. The picture draws waves on it, higher as the weather's wind rises, up to 0.3 m in a
 storm. They are only seen, and a body from [`Body3d`](bodies.md) falls through water as through air. Water is drawn
@@ -335,8 +348,8 @@ points you gave.
 | `T0201` for `Weather` | A rule asks for the weather in a scene that has none. Add `scene.weather(Weather::fair())` to the scene. |
 | The first start takes some seconds longer than the next | The computer is compiling shaders, with clouds or without. It keeps them, so the next start takes a second or two. |
 | A new turn starts at every tick and never arrives | The rule asks for a different weather each tick, such as one with a new `.wind`. Ask for one weather, and use `set_wind` for the wind. |
-| [`T0620`](errors.md) | The lake has no hollow to fill, or would run over. The message gives the highest `.height` that holds. Use it, or `.dug`. |
-| [`T0621`](errors.md) | The river is under four cells wide, falls more than 1 m in 8, or would cut over 6 m into a hill. The message names the place: move that point, widen the river or use smaller cells. |
+| [`T0620`](errors.md) | The lake has no hollow to fill, or would run over. The message gives the highest `.height` that holds. Use it, or `.dug`. A dug one is refused when it is no deeper than the 0.3 m its water stands under the ground. |
+| [`T0621`](errors.md) | The river is under four cells wide, falls more than 1 m in 8, would cut over 6 m into a hill, or goes on past other water that it meets. The message names the place: move that point, widen the river, use smaller cells or pour a second river. |
 | [`T0622`](errors.md) | There is no `Terrain`, it has over 1,024 cells a side, or a rule pours and then loads. The message says which. |
 | Water was removed and the ground still shows it | Keep the `LevelPiece` that `pour` returned, and give that one to `remove`. |
 | The storm is over at once | Another rule still says `turn_to(Weather::fair(), ..)`. One rule should choose the weather. |
