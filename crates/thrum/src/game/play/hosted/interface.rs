@@ -49,6 +49,7 @@ fn lift(event: Event<KeyCode>) -> Event<UiKey> {
         Event::Move(contact, at) => Event::Move(lift_contact(contact), at),
         Event::Hover(at) => Event::Hover(at),
         Event::Scroll(at, by) => Event::Scroll(at, by),
+        Event::Pinch(at, times) => Event::Pinch(at, times),
         Event::Release(contact, at) => Event::Release(lift_contact(contact), at),
         Event::Cancel(contact) => Event::Cancel(lift_contact(contact)),
         Event::Interrupted => Event::Interrupted,
@@ -815,6 +816,21 @@ fn whole(id: NodeId, kind: NodeKind) -> Node {
     node
 }
 
+/// The wheel or a pinch over a game that draws no interface.
+pub(super) fn forward_wheel(event: &Event<KeyCode>, game: &mut TestGame) {
+    match *event {
+        Event::Scroll(at, by) => {
+            game.observe_input(|| crate::game::screen_events::ScreenEvent::Scroll(at, by));
+            game.screen.input.wheel(by[1]);
+        }
+        Event::Pinch(at, times) => {
+            game.observe_input(|| crate::game::screen_events::ScreenEvent::Pinch(at, times));
+            game.screen.input.pinch(times);
+        }
+        _ => {}
+    }
+}
+
 #[expect(
     clippy::cast_possible_truncation,
     reason = "interface touch coordinates fit f32"
@@ -852,6 +868,9 @@ fn forward_pointer(event: &Event<UiKey>, density: f64, game: &mut TestGame) {
         Event::Cancel(Contact::Touch(id)) => {
             game.screen.input.touch_cancel(*id);
         }
+        // What scrolls on the screen has had its part of it.
+        Event::Scroll(_, by) => game.screen.input.wheel(by[1]),
+        Event::Pinch(_, times) => game.screen.input.pinch(*times),
         _ => {}
     }
 }

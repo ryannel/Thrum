@@ -267,13 +267,14 @@ for (const [type, phase] of [["pointerdown", 0], ["pointermove", 1], ["pointerup
     });
 }
 canvas.addEventListener("wheel", (event) => {
-    if (event.ctrlKey || !window.thrum?.wheel) return;
+    if (!window.thrum?.wheel) return;
     const notch = [1, 40, 400][event.deltaMode];
     const box = canvas.getBoundingClientRect();
-    // Where nothing in the game scrolls, the page that the game stands in does.
-    if (window.thrum.wheel(
-        (event.clientX - box.left) * devicePixelRatio, (event.clientY - box.top) * devicePixelRatio,
-        -event.deltaX * notch, -event.deltaY * notch)) event.preventDefault();
+    const at = [(event.clientX - box.left) * devicePixelRatio, (event.clientY - box.top) * devicePixelRatio];
+    // A browser tells of a pinch on a trackpad as a wheel with Ctrl held, a hundredth of its logarithm at a time.
+    // Where nothing in the game scrolls or zooms, the page that the game stands in does.
+    if (event.ctrlKey ? window.thrum.pinch(...at, Math.exp(-event.deltaY * notch / 100))
+        : window.thrum.wheel(...at, -event.deltaX * notch, -event.deltaY * notch)) event.preventDefault();
 }, {passive: false});
 // The right button is the game's, as a key is.
 canvas.addEventListener("contextmenu", (event) => event.preventDefault());

@@ -248,6 +248,7 @@ impl TestGame {
             .map(|friend| {
                 let mut input = self.screen.input.for_a_friend();
                 input.aims.carry_on(&friend.input.aims);
+                input.zooms.carry_on(&friend.input.zooms);
                 Friend {
                     player: friend.player,
                     input,

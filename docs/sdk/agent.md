@@ -39,7 +39,7 @@ With a game running, start with `catalog`. It returns the game's own names:
 | `scenes` | Each scene with its phases and the fields that enter it. `scene` beside them is the running one. |
 | `prefabs`, `components` | Each name with how many live entities have it. A component has the type of each field. A prefab with `spawnable` false needs values that only a rule supplies. |
 | `resources` | Each resource with its fields. `read_only` marks the ones an edit cannot change. |
-| `actions` | Each action map with its fields, whether each is a button, axis, stick or heading, the kinds of `edit` it takes and its bindings. |
+| `actions` | Each action map with its fields, whether each is a button, axis, stick, heading, aim or zoom, the kinds of `edit` it takes and its bindings. |
 | `settings` | Each key with its value, `min`, `max` and `step`. A `step` of 0 takes any value between them. |
 
 Call `catalog` with `{"section":"components","name":"Hero"}` to read one entry.
@@ -856,13 +856,14 @@ list of nested field names.
 `unassigned` without `name`. Input `edit` uses `kind` of `hold`,
 `release`, `press` or `steer`. Steering takes a numeric `x` and optional
 `y`. A steering value for a heading is in turns, and
-an aim takes its yaw as `x` and its pitch as `y`, both in turns. A timed hold or steer
+an aim takes its yaw as `x` and its pitch as `y`, both in turns. A zoom takes
+how many times larger things are drawn as `x`. A timed hold or steer
 lasts 1 to 120 eligible game ticks. A press takes one tick, and a release
 has no duration. A paused edit does not consume any of those ticks.
 
 While the game is paused, a hold, press or steer without `ticks` is refused with
-an error that names `ticks`, and nothing of it is kept. A heading's steer is the
-exception: it turns the player at the next tick either way. An action whose map
+an error that names `ticks`, and nothing of it is kept. A steer of a
+heading, an aim or a zoom is the exception: it is taken at the next tick either way. An action whose map
 belongs to a context that is not open, such as play under a menu, is ignored as
 a key would be. Release a hold or steer that was ignored before you send it
 again.

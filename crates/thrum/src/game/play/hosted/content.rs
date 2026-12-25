@@ -100,6 +100,10 @@ pub(super) fn replace(
     }
     next.screen.tool_hold = current.screen.tool_hold;
     next.screen.input.aims.carry_on(&current.screen.input.aims);
+    next.screen
+        .input
+        .zooms
+        .carry_on(&current.screen.input.zooms);
     next.carry_seats(current);
     next.screen.input.touch.visible |= current.screen.input.touch.visible;
     next.screen.input.device = current.screen.input.device;

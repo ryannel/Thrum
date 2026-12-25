@@ -40,6 +40,10 @@ mod camera3d;
 mod checked;
 #[cfg(feature = "dev")]
 mod dev;
+#[cfg(test)]
+mod event_tests;
+#[cfg(test)]
+mod wheel_tests;
 #[cfg(feature = "dev")]
 pub(crate) use dev::hands::{Hand, Hands};
 mod idle;

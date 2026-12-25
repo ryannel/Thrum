@@ -658,7 +658,7 @@ impl TestGame {
                         .dev_control(pending.player, &pending.action, None)?;
                     pending.action.edit = ActionEdit::Hold { edge: false };
                 }
-                ActionEdit::Heading { .. } | ActionEdit::Aim { .. } => {
+                ActionEdit::Heading { .. } | ActionEdit::Aim { .. } | ActionEdit::Zoom { .. } => {
                     if pending.epoch.is_none() {
                         continue;
                     }

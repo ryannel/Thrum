@@ -11,6 +11,7 @@ pub(crate) mod command;
 pub(crate) mod frame;
 pub(crate) mod offer;
 pub(crate) mod pull;
+pub(crate) mod zoom;
 
 /// A digital action's state and edges in the current tick.
 ///
@@ -512,6 +513,13 @@ pub trait ActionField: Clone + Default {
     /// fn hold<A: ActionField>(value: &mut A) { value.limit(AimLimits::DEFAULT); }
     /// ```
     fn limit(&mut self, _: aim::AimLimits) {}
+    /// Hold an admitted `Zoom` within its field's limits. Other actions have none.
+    ///
+    /// ```
+    /// use thrum::__derive::{ActionField, ZoomLimits};
+    /// fn hold<A: ActionField>(value: &mut A) { value.limit_zoom(ZoomLimits::DEFAULT); }
+    /// ```
+    fn limit_zoom(&mut self, _: zoom::ZoomLimits) {}
     ///
     /// ```
     /// fn release<A: ::thrum::__derive::ActionField>(value: &mut A) { value.finish_sample(); }
@@ -565,7 +573,8 @@ impl ActionField for Button {
             }
             crate::dev::ActionEdit::Steer { .. }
             | crate::dev::ActionEdit::Heading { .. }
-            | crate::dev::ActionEdit::Aim { .. } => {
+            | crate::dev::ActionEdit::Aim { .. }
+            | crate::dev::ActionEdit::Zoom { .. } => {
                 return Err(crate::Error::invalid(
                     "dev input",
                     "a button cannot be steered",

@@ -154,6 +154,7 @@ impl TestGame {
             }
         }
         input.aims.watch(input.maps.iter().copied());
+        input.zooms.watch(input.maps.iter().copied());
     }
 
     /// The platform took the pointer for this screen, or gave it back.
@@ -1091,6 +1092,61 @@ impl TestScreen<'_> {
         action: crate::Action<A, T>,
     ) -> crate::Aim {
         self.0.live_look(&crate::frame::aim::LiveLook::of(action))
+    }
+
+    /// Turn the wheel of this screen's mouse by so many notches, away from the player for a positive number, or
+    /// move two fingers over its trackpad as far.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(LocalActions)] struct View { #[bind(Mouse::wheel())] zoom: Zoom }
+    /// fn read(_: MyInput<'_, View>) {}
+    /// let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(read)).test().unwrap();
+    /// game.screen().wheel(3.0);
+    /// assert!(game.screen().zoom(View::ZOOM).times() > num(1.3));
+    /// ```
+    pub fn wheel(&mut self, notches: f32) {
+        let up = f64::from(notches) * crate::frame::zoom::NOTCH;
+        self.0.observe_input(|| Raw::Scroll([0.0; 2], [0.0, up]));
+        self.0.screen.input.wheel(up);
+    }
+
+    /// Move two fingers on this screen's trackpad apart to so many times as far, or together below 1. For the
+    /// fingers on a touch screen, move two with [`Self::touch_move`].
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(LocalActions)] struct View { #[bind(Mouse::wheel())] zoom: Zoom }
+    /// fn read(_: MyInput<'_, View>) {}
+    /// let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(read)).test().unwrap();
+    /// game.screen().pinch(0.5);
+    /// assert_eq!(game.screen().zoom(View::ZOOM).times(), num(0.5));
+    /// ```
+    pub fn pinch(&mut self, times: f32) {
+        self.0
+            .observe_input(|| Raw::Pinch([0.0; 2], f64::from(times)));
+        self.0.screen.input.pinch(f64::from(times));
+    }
+
+    /// Read how far in this screen's player has gone, ahead of the tick that will admit it.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(LocalActions)] struct View { #[bind(Mouse::wheel())] zoom: Zoom }
+    /// fn read(_: MyInput<'_, View>) {}
+    /// let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(read)).test().unwrap();
+    /// assert_eq!(game.screen().zoom(View::ZOOM), Zoom::default());
+    /// ```
+    pub fn zoom<A: crate::__derive::ScreenActions>(
+        &self,
+        action: crate::Action<A, crate::Zoom>,
+    ) -> crate::Zoom {
+        crate::frame::pad::field_of(action)
+            .and_then(|field| {
+                let map = crate::names::type_name::<A>();
+                self.0.screen.input.zooms.value(map, field.name)
+            })
+            .unwrap_or_default()
     }
 
     /// Inspect the requested capture transition.

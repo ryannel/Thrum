@@ -30,6 +30,7 @@ pub(crate) mod standing;
 pub(crate) mod touch;
 pub(crate) mod ui;
 pub(crate) mod window;
+pub(crate) mod zoom;
 pub use input::{InputContext, MyInput, Pointer, PointerCapture};
 pub use menu::{Accessibility, Holding, Options, OptionsPart, PauseMenu, TextSize};
 pub use pad::{Binding, Bindings, Device, Pad, PadId, Rumble, RumblePulse};
