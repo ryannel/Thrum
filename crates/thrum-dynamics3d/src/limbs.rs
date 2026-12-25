@@ -251,15 +251,12 @@ pub(crate) fn kin(a: StableId, b: StableId) -> bool {
 }
 
 /// The turn by an angle in degrees about an axis of unit length.
-fn about(axis: Vector3, degrees: f32) -> Turn {
+fn about(axis: Vector3, degrees: N) -> Turn {
     let ahead = Vector {
         x: N::ONE,
         y: N::ZERO,
     };
-    let half = rotate_vector(
-        normalize_turn(N::literal(degrees) / N::from_i32(720)),
-        ahead,
-    );
+    let half = rotate_vector(normalize_turn(degrees / N::from_i32(720)), ahead);
     // Over half a turn round, the same turn comes out with every sign changed.
     let axis = axis * half.y;
     Turn::new(half.x, axis.x, axis.y, axis.z).unwrap_or(Turn::IDENTITY)
@@ -349,9 +346,13 @@ fn frames(limb: &Limb) -> [Turn; 2] {
     }
     let own = between(RIGHT, way);
     let range = limb.kind.range();
-    let side = if limb.from.x < N::ZERO { -1.0 } else { 1.0 };
-    let ahead = about(RIGHT, limb.kind.bends() * range.ahead);
-    let aside = about(AHEAD, -side * range.aside);
+    let aside = N::literal(range.aside);
+    let out = if limb.from.x < N::ZERO { aside } else { -aside };
+    let ahead = about(
+        RIGHT,
+        N::literal(limb.kind.bends()) * N::literal(range.ahead),
+    );
+    let aside = about(AHEAD, out);
     let cone = aside.then(ahead);
     [own.then(cone), own]
 }
@@ -468,10 +469,9 @@ fn pull(
     let range = limb.kind.range();
     // One side of the body gives way before the other, so that it falls to a side.
     let first = (owner.0 & 1 == 0) == (limb.from.x < N::ZERO);
-    let curl = if first { 1.15 } else { 0.75 };
-    let curled = limb
-        .turn()
-        .then(about(RIGHT, limb.kind.bends() * range.curls * curl));
+    let curl = N::literal(if first { 1.15 } else { 0.75 });
+    let curls = N::literal(limb.kind.bends()) * N::literal(range.curls) * curl;
+    let curled = limb.turn().then(about(RIGHT, curls));
     let own = bodies[at].body.state();
     let on = bodies[above].body.state();
     let wanted = curled.then(limbs[above].turn().conjugate()).then(on.turn);
