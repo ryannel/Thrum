@@ -399,7 +399,7 @@ mod macos {
             .unwrap_or(0.);
         let recipe = match profile {
             DeviceProfile::Native => "apple-tile",
-            DeviceProfile::Portable => "portable",
+            DeviceProfile::Portable | DeviceProfile::Page => "portable",
         };
         let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
         desc.backends = wgpu::Backends::METAL;

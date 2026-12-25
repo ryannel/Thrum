@@ -58,8 +58,9 @@ error closed the Mac window but not the phone's. The rule `device-request` in `s
 request anywhere else.
 
 - **`Native` asks for the adapter's own limits and every timing and content feature it offers. `Portable` asks for WebGPU's
-  default limits.** Chrome uses `Portable`, so its picture does not depend on the machine. A game may add compressed textures.
-  If the browser refuses them, the device is opened once more without them.
+  default limits.** A page uses `Page`, which is `Portable` with as many images and buffers for a shader stage as the browser
+  offers. A light step that has only WebGPU's 16 gives up the bounce of near surfaces first and then its reflections
+  (`fit_lights`). A game may add compressed textures. If the browser refuses them, the device is opened once more without them.
 - **Ray queries and mesh shaders are in neither profile.** A game names them in `Game::hardware_requests`, and only the Mac
   window and headless Mac devices ask for them. An effect that needs one falls back if nobody asked.
 - **A `DeviceRestriction` may lower a profile and never raise it.** That is how a test proves an effect refuses a small device.

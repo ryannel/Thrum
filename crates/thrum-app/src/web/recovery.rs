@@ -61,7 +61,7 @@ pub(super) async fn open_canvas_device(
         capabilities,
         watch: fault,
     } = DeviceRecipe {
-        profile: DeviceProfile::Portable,
+        profile: DeviceProfile::Page,
         generation,
         restriction: (!remove_features.is_empty()).then_some(&restriction),
         compressed_textures,

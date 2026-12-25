@@ -22,15 +22,36 @@ pub enum DeviceProfile {
     /// Keep the browser's WebGPU default limits and timing features. Cooked
     /// textures stay uncompressed so Chrome's established output stays exact.
     Portable,
+    /// What a page asks for: as [`Portable`](Self::Portable), and as many images and buffers for a
+    /// shader stage as the browser offers. Chrome on a Mac has 48 images there where every browser has
+    /// 16, and the light of a sunlit lake under clouds reads more than those.
+    Page,
 }
 
 impl DeviceProfile {
     /// Limits requested by this profile before any restriction or hardware opt-in.
     #[must_use]
     pub fn limits(self, adapter: &wgpu::Adapter) -> wgpu::Limits {
+        self.limits_of(&adapter.limits())
+    }
+
+    fn limits_of(self, offered: &wgpu::Limits) -> wgpu::Limits {
+        let least = wgpu::Limits::default();
         match self {
-            Self::Native => adapter.limits(),
-            Self::Portable => wgpu::Limits::default(),
+            Self::Native => offered.clone(),
+            Self::Portable => least,
+            Self::Page => wgpu::Limits {
+                max_sampled_textures_per_shader_stage: least
+                    .max_sampled_textures_per_shader_stage
+                    .max(offered.max_sampled_textures_per_shader_stage),
+                max_storage_buffers_per_shader_stage: least
+                    .max_storage_buffers_per_shader_stage
+                    .max(offered.max_storage_buffers_per_shader_stage),
+                max_uniform_buffers_per_shader_stage: least
+                    .max_uniform_buffers_per_shader_stage
+                    .max(offered.max_uniform_buffers_per_shader_stage),
+                ..least
+            },
         }
     }
 }
@@ -268,7 +289,7 @@ impl DeviceRecipe<'_> {
     }
 
     fn optional_compression(&self) -> bool {
-        matches!(self.profile, DeviceProfile::Portable) && self.compressed_textures
+        !matches!(self.profile, DeviceProfile::Native) && self.compressed_textures
     }
 
     /// Preview the base request before the registry adds named hardware.
@@ -313,15 +334,12 @@ impl DeviceRecipe<'_> {
                 | DeviceCapabilities::EDGE_FEATURES);
         match self.profile {
             DeviceProfile::Native => features |= offered & DeviceCapabilities::CONTENT_FEATURES,
-            DeviceProfile::Portable if self.compressed_textures => {
+            DeviceProfile::Portable | DeviceProfile::Page if self.compressed_textures => {
                 features |= offered & PORTABLE_TEXTURE_COMPRESSION;
             }
-            DeviceProfile::Portable => {}
+            DeviceProfile::Portable | DeviceProfile::Page => {}
         }
-        let profile_limits = match self.profile {
-            DeviceProfile::Native => adapter_limits.clone(),
-            DeviceProfile::Portable => wgpu::Limits::default(),
-        };
+        let profile_limits = self.profile.limits_of(&adapter_limits);
         let adapter_features = offered;
         let (limits, hardware_offer) = if let Some(restriction) = self.restriction {
             let limits = restriction

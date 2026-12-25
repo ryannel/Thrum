@@ -227,7 +227,8 @@ fn view_volume_with_all_providers_stays_within_webgpu_texture_limit() {
     );
 }
 
-/// A lake under clouds asks for more images than a portable device's light step reads.
+/// A lake under clouds asks for more images than WebGPU promises a light step. A page gives up what a
+/// player would notice least, and nothing where its browser offers more, as Chrome on a Mac does.
 #[test]
 fn the_look_gives_way_where_a_device_reads_no_more_images() {
     use crate::shaders::CloudVariant;
@@ -235,7 +236,12 @@ fn the_look_gives_way_where_a_device_reads_no_more_images() {
         max_sampled_textures_per_shader_stage: 16,
         ..wgpu::Limits::default()
     };
-    let fitted = |cloud, wetness, sun_path| {
+    let chrome = wgpu::Limits {
+        max_sampled_textures_per_shader_stage: 48,
+        max_storage_buffers_per_shader_stage: 10,
+        ..wgpu::Limits::default()
+    };
+    let fitted = |limits: &wgpu::Limits, probes, (cloud, wetness, sun_path)| {
         let mut features = super::LightFeatures {
             atmosphere: true,
             overlay: true,
@@ -247,17 +253,26 @@ fn the_look_gives_way_where_a_device_reads_no_more_images() {
             soft_sun: false,
             lamp_shadows: Some(LampShadowMethod::Drawn),
             bounce: Some(false),
-            probes: false,
+            probes,
             reflections: true,
         };
-        super::fit_lights(&portable, true, true, &mut features).expect("a layout that fits");
+        super::fit_lights(limits, true, true, &mut features).expect("a layout that fits");
         (features.bounce.is_some(), features.reflections)
     };
     let (clouds, clear) = (CloudVariant::GpuGround, CloudVariant::Absent);
-    assert_eq!(fitted(clear, false, true), (true, true));
-    assert_eq!(fitted(clouds, true, false), (true, true));
-    assert_eq!(fitted(clouds, false, true), (false, true));
-    assert_eq!(fitted(clouds, true, true), (false, false));
+    for (place, kept) in [
+        ((clear, false, true), (true, true)),
+        ((clouds, true, false), (true, true)),
+        ((clouds, false, true), (false, true)),
+        ((clouds, true, true), (false, false)),
+    ] {
+        assert_eq!(fitted(&portable, false, place), kept);
+        assert_eq!(fitted(&chrome, false, place), (true, true));
+    }
+    // With the probes of a new scene, a page beside a sunlit lake loses its reflections too.
+    let lake = (CloudVariant::Gpu, false, true);
+    assert_eq!(fitted(&portable, true, lake), (false, false));
+    assert_eq!(fitted(&chrome, true, lake), (true, true));
 }
 
 #[test]
