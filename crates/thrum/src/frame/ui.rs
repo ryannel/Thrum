@@ -481,9 +481,11 @@ pub(crate) struct Interface {
     pub(crate) sighted: std::collections::HashMap<u64, f32>,
     /// The group that a part of a menu describes itself in, and what tells its controls from those of
     /// another part.
-    within: Option<(usize, usize)>,
+    within: Option<(usize, u64)>,
     /// What a frame function could not do, which stops the game as a refused parameter does.
     pub(crate) fault: Option<crate::Error>,
+    /// How many labels this picture has over each thing so far.
+    labelled: std::collections::HashMap<u64, u64>,
     /// The action maps whose keys this screen has shown to the player.
     pub(crate) prompted: Vec<(std::any::TypeId, &'static str)>,
 }
@@ -497,6 +499,7 @@ impl Interface {
     }
 
     /// The game's menu stands alone. What the scene says beside it waits until it is closed.
+        self.labelled.clear();
     pub(crate) fn settle(&mut self) {
         let has = |alone: fn(&Group) -> bool| self.draft.iter().any(alone);
         if has(|group| group.alone) {
@@ -709,7 +712,8 @@ pub struct Ui<'a> {
     state: &'a RefCell<Interface>,
     input: &'a ScreenInput,
     place: Option<usize>,
-    ordinal: usize,
+    /// Which of the groups at its place it describes. A page counts in fewer bits than this has.
+    ordinal: u64,
     style: Option<Style>,
 }
 
@@ -733,7 +737,7 @@ impl<'a> Ui<'a> {
     fn group<R>(&mut self, place: Place, content: impl FnOnce(&mut Ui<'a>) -> R) {
         let mut state = self.state.borrow_mut();
         let same = |group: &&Group| group.place == place;
-        let ordinal = state.draft.iter().filter(same).count();
+        let ordinal = state.draft.iter().filter(same).count() as u64;
         let index = state.draft.len();
         state.draft.push(Group::new(place));
         drop(state);
@@ -754,7 +758,7 @@ impl<'a> Ui<'a> {
             .draft
             .iter()
             .filter(|group| group.place == Place::Center)
-            .count();
+            .count() as u64;
         state.draft.push(Group::new(Place::Center));
         self.place = Some(index);
         index
@@ -1037,7 +1041,7 @@ impl<'a> Ui<'a> {
 
     /// Lend this group to the [`Ui`]s that are made while `content` runs. `part` tells its controls
     /// from those of another part that stood in their place.
-    pub(super) fn lend<R>(&mut self, part: usize, content: impl FnOnce() -> R) -> R {
+    pub(super) fn lend<R>(&mut self, part: u64, content: impl FnOnce() -> R) -> R {
         let index = self.index();
         self.state.borrow_mut().within = Some((index, part));
         let result = content();

@@ -1,5 +1,7 @@
 //! Many names over many things, which cost a layout once and a move each picture.
 
+use thrum_ui::{Contact, Event};
+
 use super::reach::Shown;
 use crate::{self as thrum};
 use thrum::prelude::*;
@@ -109,4 +111,96 @@ fn a_row_is_known_by_what_asked_for_it() {
         let (_, slot) = slot.expect("a slot");
         assert_eq!(slot.text.as_deref(), Some("Lantern"));
     }
+}
+
+#[derive(Component)]
+struct Npc(u8);
+
+#[derive(Clone, Copy, Default)]
+struct Asked([u32; 3], u32);
+
+/// Three who stand side by side, with labels over them.
+fn street(labels: fn(&mut Scene)) -> Shown {
+    let game = Game::new("Street").scene(move |scene: &mut Scene| {
+        scene.camera(Camera3d::looking_at([0.0, 1.0, 9.0], [0.0; 3]));
+        scene.on_enter(|mut entities: Entities<'_>| {
+            for at in 0..3_u8 {
+                entities.spawn((Transform3d::at(Num::from(at) * 3 - 3, 0, 0), Npc(at)));
+            }
+        });
+        labels(scene);
+    });
+    Shown::of(game, [1280, 720], 1.0)
+}
+
+impl Shown {
+    fn asked(&self) -> Asked {
+        self.game.screen.value::<Asked>().expect("a count")
+    }
+}
+
+#[test]
+fn a_button_over_a_thing_keeps_its_press_when_another_label_goes() {
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "frame functions take their parameters by value"
+    )]
+    fn talk(
+        mut ui: Ui<'_>,
+        npcs: Query<'_, (Entity, &Npc)>,
+        time: Frame,
+        mut asked: Screen<'_, Asked>,
+    ) {
+        for (npc, it) in &npcs {
+            if it.0 > 0 || time.tick.number().0 == 0 {
+                ui.over(npc, |ui| {
+                    if ui.button(format!("Talk {}", it.0)).clicked() {
+                        asked.0[usize::from(it.0)] += 1;
+                    }
+                });
+            }
+        }
+    }
+    let mut shown = street(|scene| {
+        scene.each_frame(talk);
+    });
+    let at = Some(shown.middle("Talk 1"));
+    let contact = Contact::Pointer(0);
+    shown.event(Event::Press {
+        contact,
+        position: at,
+        intent: None,
+    });
+    shown.game.step().expect("a tick, and the first is gone");
+    shown.pictures(2);
+    shown.event(Event::Release(contact, at));
+    shown.pictures(2);
+    assert_eq!(shown.asked().0, [0, 1, 0]);
+}
+
+#[test]
+fn two_labels_over_one_thing_have_a_button_each() {
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "frame functions take their parameters by value"
+    )]
+    fn both(mut ui: Ui<'_>, npcs: Query<'_, (Entity, &Npc)>, mut asked: Screen<'_, Asked>) {
+        for (npc, it) in &npcs {
+            let own = &mut asked.0[usize::from(it.0)];
+            ui.over(npc, |ui| *own += u32::from(ui.button("Talk").clicked()));
+        }
+        for (npc, it) in &npcs {
+            let said = &mut asked.1;
+            ui.over(npc, |ui| {
+                let trade = format!("Trade {}", it.0);
+                *said += u32::from(ui.button(trade).clicked());
+            })
+            .raised(1.0);
+        }
+    }
+    let mut shown = street(|scene| {
+        scene.each_frame(both);
+    });
+    shown.click(0, "Trade 1");
+    assert_eq!((shown.asked().0, shown.asked().1), ([0; 3], 1));
 }

@@ -1839,7 +1839,7 @@ impl TestScreen<'_> {
         let game = &mut *self.0;
         let interface = game.screen.interface.get_mut();
         let (id, edit) = target.resolve(interface, value)?;
-        // The layout id contains a host-sized ordinal and cannot travel
+        // The layout id is a hash of numbers that a page has smaller, so it cannot travel
         // between a native recording and a browser replay.
         game.observe_input(|| match (&target, value) {
             (TestTarget::Label(text), Some(value)) => Raw::SetValue(text.clone(), value.to_owned()),
