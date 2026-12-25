@@ -148,6 +148,10 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 capture: true,
             });
         self.update_interface(Some(self.render_extent), None)?;
+        // A capture shows the scene as it is now, whichever frames came before it. What it draws is
+        // never committed, so the next recording draws every map whole too. It has to: the
+        // contribution may take the casters of a capture for the last ones drawn.
+        self.prepared.forget_sun_maps();
         let mut pixels = readback.then(|| target.readback(&self.device));
         let mut encoder = self
             .device
@@ -170,9 +174,6 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         if let Some(contribution) = self.contribution.as_mut() {
             contribution.submitted(false);
         }
-        // The contribution may take its casters for the last ones drawn now, and the maps' own
-        // account is only for frames. So nobody knows any more what a kept map lacks.
-        self.prepared.forget_sun_maps();
         Ok((pixels, submitted))
     }
 }

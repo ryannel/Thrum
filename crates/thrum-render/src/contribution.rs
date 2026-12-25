@@ -1253,8 +1253,8 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
     /// contribution that answers this pays for its shadows only while something in it moves. The
     /// default says that anything may have moved, which draws every map whole in every picture.
     ///
-    /// No map outlives a capture: the picture after one draws them all whole, whatever is said here.
-    /// So a contribution may commit its casters in every [`Self::submitted`], or only in one that
+    /// A capture draws every map whole, and so does the picture after it, whatever is said here. So a
+    /// contribution may commit its casters in every [`Self::submitted`], or only in one that
     /// advanced the history.
     fn caster_changes(&self, changes: &mut CasterChanges) {
         if self.shadow_bounds().is_some() {
