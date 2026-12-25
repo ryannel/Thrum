@@ -1492,7 +1492,7 @@ fn system_of(owners: &crate::timing::PassOwners, name: &str) -> std::sync::Arc<s
         .systems()
         .first()
         .cloned()
-        .unwrap_or_else(|| module.replace('_', "-").into())
+        .unwrap_or_else(|| module.split('_').collect::<Vec<_>>().join("-").into())
 }
 
 #[cfg(test)]
