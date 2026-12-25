@@ -238,7 +238,7 @@ impl MatchWorld {
     }
 
     /// Count the oldest guess as the match's own tick. Not when something waits to read the world as it stood then:
-    /// a save the game keeps by itself, a recording, or a tool that is told of every tick.
+    /// progress that is to be saved, a recording, or a tool that is told of every tick.
     pub(super) fn keep_guess(&mut self, tick: u64) -> bool {
         #[cfg(feature = "dev")]
         self.game.__dev_pump();
@@ -248,7 +248,13 @@ impl MatchWorld {
         {
             return false;
         }
-        if self.game.storage.keeps_progress() || self.game.recording.is_some() {
+        let game = &mut self.game;
+        let behind = game.screen.prediction.whole.guessed().saturating_sub(1);
+        let progress = game
+            .history
+            .state_behind(behind)
+            .is_none_or(|state| game.storage.has_new_progress(state, self.local_stay));
+        if progress || game.recording.is_some() {
             return false;
         }
         let Some(Guess { mut events, digest }) = self.guesses.held.pop_front() else {

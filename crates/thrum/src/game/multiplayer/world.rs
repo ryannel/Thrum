@@ -92,7 +92,7 @@ pub(super) struct MatchWorld {
     pub(super) limit: usize,
     pub(super) controller_rules: Option<std::sync::Arc<crate::scene::ControllerRules>>,
     role: Role,
-    local_stay: Option<crate::Player>,
+    pub(super) local_stay: Option<crate::Player>,
     profile_send: Option<ProfileSend>,
     pub(super) guesses: super::ahead::Guesses,
 }

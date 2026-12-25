@@ -203,3 +203,48 @@ fn confirmed_progress_is_written_for_its_stay_and_invalid_profiles_default() {
         "Returning stay received 19, new stay brought 19 instead of 23, and invalid profile landed as default"
     );
 }
+
+#[derive(Save, Default)]
+struct Patience(u32);
+
+const WAITED: Slot = Slot::new("waited");
+
+fn wait(tick: Tick, players: Players<'_>, mut waited: ResMut<'_, PerPlayer<Patience>>) {
+    for player in players.iter().filter(|_| tick.every(seconds(1))) {
+        waited.get_mut(player).expect("a player's own").0 += 1;
+    }
+}
+
+/// Only a tick with progress in it that is not yet saved is stepped again after it was guessed right.
+#[test]
+fn a_right_guess_is_kept_in_a_game_that_saves_progress() -> Result {
+    let mut table = TestMatch::new(|| {
+        fixture_game(
+            Game::new("Patience")
+                .multiplayer(Multiplayer::players(1..=2))
+                .profile::<Patience>(WAITED)
+                .scene(|scene: &mut Scene| {
+                    scene.players().spawn(character);
+                    scene.rules(wait);
+                }),
+        )
+    })?;
+    let peer = table.join(Link::delayed(seconds(0.05)))?;
+    table.step_for(seconds(2))?;
+    let retaken = |table: &mut TestMatch| table.peer(peer).screen.prediction.whole.retaken();
+    let before = retaken(&mut table);
+    table.step_for(seconds(4))?;
+    let times = retaken(&mut table) - before;
+    assert!((4..=24).contains(&times), "{times} times in 240 ticks");
+    let player = table.peer(peer).my_player()?;
+    let confirmed = table.host().profile::<Patience>(player)?.0;
+    let Loaded::Ready(Patience(saved)) = table.peer(peer).slot::<Patience>(WAITED) else {
+        panic!("this machine has not saved its own");
+    };
+    assert!(
+        saved >= 4 && confirmed - saved <= 1,
+        "{saved} of {confirmed}"
+    );
+    assert!(table.digests_agree());
+    Ok(())
+}
