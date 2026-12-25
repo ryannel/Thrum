@@ -239,7 +239,7 @@ An M3 Max, and none of it quiet. [The clouds' cost](#weather) is above.
 | The valley's lake and river, Mac, 1920 × 1080 | They add 9.6 ms to a picture's GPU time low over the lake and 9.4 down the river, where they added 29 and 26. Surface 6.4 and 5.3 (13.6 and 11.0), waves 0.9 (1.6), the Sun's net 1.2 and 0.8 (1.4), shore film 0.4 (3.2 and 4.4) (no other timing or drawing, load 33 to 62) |
 | The same, Mac, 1280 × 720 | They add 6.8 ms low over the lake and 6.4 down the river. The surface is 4.1 and 3.0 of it. The waves and the Sun's net cost the same at every size (the same way, load 28 to 32) |
 | A pond that fills a tenth of the picture, Mac, 960 × 540 | It adds 3.7 ms where it added 7.2 (the quietest of nine pictures, others drawing, load 16 to 30) |
-| The valley's lake and river, Chrome, 643 × 371 | They add 5.1 ms low over the lake, 5.9 down the river and 4.5 for a pond, with the Mac's water. They added 7.9, 8.3 and 5.2 with a plainer one, and more of the picture had given way (medians of 7 pictures, load 28 to 39) |
+| The valley's lake and river, Chrome, 960 × 553 | They add 9.9 ms low over the lake, 11.9 down the river and 4.6 for a pond, about what they did (11.5, 11.1, 3.9), because the default water now draws the Sun's net there too. `WaterDetail::Simple`, the water Chrome had before, adds 7.8, 9.7 and 3.3 (one look with no bounce or reflections in both, each beside its own dry scene, medians of 6, quiet, load 18 to 33) |
 | Trees, forest walk, Mac, 720p | Plant shadows 12.5 ms of a 28 to 30 ms frame, all surfaces 10.8 (same audit) |
 | Pouring a lake and a river into 256 m of ground | 6 to 10 ms at 257², 37 to 147 ms at 513², 0.5 to 0.7 s at 1,025². Taking the river out again is a tenth of that (Mac, load 39) |
 
