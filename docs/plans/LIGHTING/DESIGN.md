@@ -36,7 +36,8 @@ surfaces. `synthetic/scene_source.rs` composes its shader from text, and a featu
 
 1. The host passes the view through `Look::dress` and the atmosphere through `Look::light`.
 2. Lamps are sorted into clusters.
-3. With probes, the structure is rebuilt, an eighth of the probes trace, and their new light is blended in.
+3. With probes, what their rays can meet is brought up to date, an eighth of the probes trace, and their new light is
+   blended in.
 4. The light step shades each surface: Sun, lamps, then one read of the indirect light. Bounce and reflections come from
    the last frame, found by reprojection.
 5. After the opaque pass, the occlusion gather makes the bounce for the next frame. After the last scene pass, water
@@ -74,9 +75,9 @@ each frame calls `dress` and `light`. A new host must use all four, or part of t
 
 ### Screen or Probes, and Probes includes Screen
 
-`GlobalIlluminationRequest` has two levels. `Screen` runs on every device. `Probes` adds the volume and needs ray
-queries, the Apple tile recipe and the atmosphere. When it cannot run, the scene keeps the screen bounce and reports
-why. One reason misleads: a scene without the atmosphere reports `PreparationFailed`, though nothing was tried.
+`GlobalIlluminationRequest` has two levels, and both run on every device. `Probes` adds the volume, whose rays the
+device's hardware traces or [a shader](../RAY-TRACING/DESIGN.md#without-the-hardware-two-trees-in-a-shader), and needs the
+atmosphere. When it cannot run, the scene keeps the screen bounce and reports why.
 
 They work at different scales. The bounce sees detail within a couple of metres and nothing off screen. The volume sees
 the whole surroundings and nothing finer than its spacing. Voxel cone tracing and light propagation volumes lost to
@@ -120,9 +121,12 @@ samples, so it costs no second search. It runs alone when occlusion is off or tr
 
 Four nested grids of 20 × 10 × 20 probes follow the camera, spaced 1, 2, 4 and 8 m. Each probe holds the light arriving
 from every direction and how far it sees. One probe in eight updates each frame with 64 rays: 128,000 rays, whatever the
-resolution, and about 38 MB. The sizes are in `probe_volume/math.rs` and again in the WGSL beside it: change both. The
-method is Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocation and scrolling grids.
+resolution, and about 24 MB. The sizes are in `probe_volume/math.rs`, and its shaders get them from there. The method is
+Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocation and scrolling grids.
 
+- **One storage buffer and one image hold it all**, because a browser's pass reads no more than sixteen images and twelve
+  uniform buffers. The distances of four probes share a tile, one to a channel (`probe_volume/records.wgsl`). A step
+  updates the four together, so none is written without the others.
 - **Grids move by whole cells**, so a probe stays where it is in the world. Light that slid with the camera would swim.
   Probes that enter are skipped until their first update. Readers use their neighbours, or the next grid out.
 - **A probe must not shine through a wall.** The reader weights each of eight probes by whether the point lies within
@@ -139,6 +143,9 @@ method is Majercik and others' dynamic diffuse probes, with the 2021 paper's pro
 - **Bounces after the first cost nothing extra.** A ray's hit is lit from the volume as it was, so light travels one
   bounce further each update. Probe rays get no sky fallback, so a closed room converges to dark and never lights itself
   from a sky it cannot see.
+- **In a new volume a hit is dark until a probe beside it has light.** Later it would take the next grid's, but the
+  first of those to fill stand out of doors, several metres apart. Their daylight got into a closed white room with the
+  first rays, and the walls passed it on for a thousand pictures.
 - **Rest is steady, and a change hurries it.** A probe averages its first 32 updates and then keeps 97% of the old
   value. Each probe also keeps the mean and the spread of the light its rays see. When it and the four beside it have
   together stayed far enough to one side of their means, it takes most of each new sample for some updates. One stray
@@ -151,11 +158,14 @@ method is Majercik and others' dynamic diffuse probes, with the 2021 paper's pro
   that one ray in hundreds meets, so the light in a still room jumped whenever one did. The lamp's light on a hit is
   spread over the patch, as if the lamp were further from the wall, and all the rays together bring nearly what they
   did.
-- **A new place is lit in its first picture.** A new volume, a cut, a live mesh or shader edit and a jump take the rest
-  of a fill at once (`VolumeSchedule::prepare`): five sweeps of all the probes, each carrying light one bounce further.
-  The first three only pass light on, and the last three keep to the two inner grids. A resize keeps the light it has.
-  The sweeps take 40 steps where an ordinary picture takes one, so a cut costs one long picture: 21 to 25 ms of an M3
-  Max's GPU, against 0.7 ms.
+- **A new place is lit in its first picture, and settles in the next few.** A new volume, a cut, a live mesh or shader
+  edit and a jump start a fill (`FILL` in `probe_volume/math.rs`): six sweeps of the probes, each carrying light one
+  bounce further. The first picture takes four of them, three that only pass light on with half the rays and one that
+  starts the means, and comes within an eighth of the light that follows. Six more pictures take the rest. In Chrome on an
+  M3 Max the first picture's four take 7 ms and all six took 12, where a step takes 0.4. A resize keeps the light it has.
+- **A slower device updates fewer probes for each picture**, a half or a quarter, and spreads a fill over more pictures
+  (the `light probe updates` setting, which [the governor](../APPLE-PRESENTATION/DESIGN.md#the-governor) steps). A
+  still place looks the same, because each probe's mean holds as many rays. A door's light arrives later.
 - **A jump is a break in how the camera moves**: five of the finest cells in a picture, and over four times what it
   crossed in those just before. A camera that drives or flies that fast in every picture pays for no more than one fill.
   The cells it enters have no light for up to eight pictures, and take it from the next grid out until then. The SDK
@@ -191,8 +201,9 @@ The view is cut into 32 × 18 × 16 cells, and a fragment reads only the lamps o
 reach a cell the strongest stay and the rest are counted as dropped. Up to 4 lamps are sorted on the GPU, more on the
 CPU, with a limit of 4,096 (`synthetic/cluster.rs`). `local_radiance` in `synthetic.wgsl` shades them, and the traced
 and translucent variants edit its text. The 32 that matter most cast shadows from
-[a small map each](../RAY-TRACING/DESIGN.md#lamps-a-small-map-each), which the standard look asks for. A probe's ray is lit
-by sixteen lamps at most. The screen bounce leaves out a lamp's own glowing body, whose light the lamp already gives.
+[a small map each](../RAY-TRACING/DESIGN.md#lamps-a-small-map-each), which the standard look asks for. What a probe's ray
+meets is lit by sixteen lamps at most. Neither such a ray nor the screen bounce takes light from a lamp's own glowing body,
+because the lamp already gives it. A material that is one with its lamp says so (`MaterialRecord::LAMP`).
 
 ### The thin translucent closure
 
@@ -226,9 +237,10 @@ shown. [C08](../../design/CONTRACTS.md#c08-light-materials-and-transport--v3-wit
   wrote. Most panic at preparation when the line is missing. The traced Sun (`traced`) uses a plain replace for some of its
   lines, which vanish with no error. Change a line and its searches together.
 - **Take a slot in `light_group.rs`.** One table lists every binding of the light group with its owner.
-- **Count sampled textures.** Chrome allows 16, and the standard look takes 14. Clouds and wet ground take one each and
+- **Count sampled textures.** Chrome allows 16, and the standard look takes 15. Clouds and wet ground take one each and
   water's Sun path two, so a lake under clouds asks for too many. The mist's ground band gives way first, then the bounce,
-  then the reflections (`fit_lights` in `synthetic/preparation.rs`), and the look says so.
+  then the reflections (`fit_lights` in `synthetic/preparation.rs`), and the probes only where that is not enough. The
+  look says so.
 - **Off means absent.** An unselected feature adds no text, pass or resource, and draws the same bytes.
 - **Refuse history honestly.** A cut, a reset or a depth mismatch falls back to this frame's answer.
 - **Report it.** Add the request, the selection and its reason to `ResolvedLook`.
@@ -245,12 +257,11 @@ moving block. It names each feature itself on top of the reference look.
 
 ## Known limits
 
-- **Chrome and the portable recipe have no probes.** A room there is lit by the sky, contact occlusion and the bounce.
-- **Skinned characters, plants and water are not in the ray structure.** They receive probe light but do not change it.
+- **Skinned characters, plants and water stop no probe's ray**, on any device. Characters and plants receive probe light
+  but do not change it. Water receives only the sky's and the Sun's.
 - **Some contributions turn probes off for the whole scene**, the navigation overlay among them
   ([why](../RAY-TRACING/DESIGN.md#scene-preparation-and-fallback)). Read the resolved look when a scene suddenly looks
   flat.
-- **Probes have no quality setting** and the governor cannot lower them.
 - **Indoors, with probes on and reflections off, contact occlusion is too weak.** The loss compares a dimmed sky
   reflection with one that was not dimmed (`raytrace/ambient_environment_result.wgsl`).
 - **A reflection shows only what is on screen**, and falls back to the sky. Rays give no surface its reflections.

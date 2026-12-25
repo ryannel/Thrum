@@ -371,7 +371,8 @@ and looks for it before `Cargo.toml`. The tool writes it ([`editor.rs`](../../..
   library in the set. A set says this of itself in its `set.txt`, so nothing is asked of Cargo about the engine. What the
   engine uses from others is left out, since no public item names it;
 - Rust's own source, and a `flycheck` command, without which nothing is checked on save. That command is `thrum editor`.
-  It writes the file anew if Cargo chose other crates, then runs Cargo's check and passes on what that says.
+  It writes the file anew if Cargo chose other crates, then runs Cargo's check and passes on what that says. Cargo checks
+  the whole workspace, with the engine of the crate that was saved or, if that one uses none, of one that does.
   rust-analyzer reads the project again when the file changes, and stops the check that runs. So where a crate was added,
   a second check goes on behind it and brings the macro libraries, which only a build can name;
 - what a build said of each crate, under a key that rust-analyzer passes over, so that a file stays the same while nothing

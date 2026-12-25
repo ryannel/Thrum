@@ -11,6 +11,34 @@ static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 /// a closed body, and a fifth for a box without its bottom, which stands on the ground as a solid.
 const SHEET_FACING: f32 = 0.25;
 
+/// How far a mesh's faces point one way: the sum of its triangles' areas along their normals beside
+/// the plain sum.
+#[derive(Default)]
+pub(super) struct Facing {
+    along: glam::Vec3,
+    area: f32,
+}
+
+impl Facing {
+    /// Count a triangle by the cross product of two of its sides, whose length it answers.
+    pub(super) fn add(&mut self, cross: glam::Vec3) -> f32 {
+        let area = cross.length();
+        self.along += cross;
+        self.area += area;
+        area
+    }
+
+    /// Whether the mesh closes no volume.
+    pub(super) fn is_sheet(&self) -> bool {
+        self.along.length() > SHEET_FACING * self.area
+    }
+
+    /// Whether no face is missing that would show.
+    pub(super) fn is_closed(&self) -> bool {
+        self.along.length() <= 1e-3 * self.area
+    }
+}
+
 struct RayNormalsData {
     id: u64,
     packed: Box<[u32]>,
@@ -41,7 +69,7 @@ impl RayNormals {
     pub fn from_triangles(positions: &[[f32; 3]], indices: &[u32]) -> Self {
         let triangles = indices.len() / 3;
         let mut packed = Vec::with_capacity(triangles);
-        let (mut facing, mut area) = (glam::Vec3::ZERO, 0.0);
+        let mut facing = Facing::default();
         for tri in indices.as_chunks::<3>().0 {
             let normal = positions
                 .get(tri[0] as usize)
@@ -52,8 +80,7 @@ impl RayNormals {
                     let p1 = glam::Vec3::from_array(b);
                     let p2 = glam::Vec3::from_array(c);
                     let cross = (p1 - p0).cross(p2 - p0);
-                    facing += cross;
-                    area += cross.length();
+                    facing.add(cross);
                     cross.normalize_or(glam::Vec3::Y)
                 });
             packed.push(pack_oct_normal(normal));
@@ -61,7 +88,7 @@ impl RayNormals {
         Self(Arc::new(RayNormalsData {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             packed: packed.into_boxed_slice(),
-            sheet: facing.length() > SHEET_FACING * area,
+            sheet: facing.is_sheet(),
         }))
     }
 

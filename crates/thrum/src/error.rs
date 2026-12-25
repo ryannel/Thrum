@@ -6,7 +6,6 @@ use std::{borrow::Cow, fmt};
 /// let error = thrum::Error::invalid("health", "must be positive");
 /// assert!(error.to_string().contains("health"));
 /// ```
-#[derive(Debug)]
 pub enum Error {
     /// A game value failed the rule's validation.
     /// ```
@@ -141,6 +140,14 @@ impl fmt::Display for Error {
                 write!(output, "{code}: {object}: {cause}. {remedy}")
             }
         }
+    }
+}
+
+/// The message itself. Rust ends a program whose `main` returns an error with its `Debug`, so
+/// whoever started a game reads this one, and an `unwrap` in a test shows it too.
+impl fmt::Debug for Error {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, output)
     }
 }
 

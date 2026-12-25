@@ -3,10 +3,11 @@ pub(crate) mod hands;
 #[cfg(test)]
 #[cfg(feature = "play")]
 mod held_tests;
+mod minds;
 mod world;
 
 use super::recording::DevEdit;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde_json::{Value, json};
 use thrum_core::{Handle, sim::WorldRead};
@@ -338,8 +339,9 @@ impl TestGame {
             let mut columns = self.authority.program.columns.iter();
             self.is_3d() && columns.any(|column| column.type_id == id)
         };
+        let walks = has(std::any::TypeId::of::<crate::Walker3d>());
         dev::Layers {
-            minds: has(std::any::TypeId::of::<crate::Walker3d>()),
+            minds: walks || has(std::any::TypeId::of::<crate::Senses3d>()),
             physics: has(std::any::TypeId::of::<crate::Body3d>()),
         }
     }
@@ -355,7 +357,7 @@ impl TestGame {
     fn check_layers(&self, wanted: dev::Layers) -> Result {
         let has = self.layers();
         if wanted.minds && !has.minds {
-            let why = "minds draws the ground and the ways of a 3D game's Walker3d, and no rule of this game has one";
+            let why = "minds draws what a 3D game's Walker3d and Senses3d have in mind, and no rule of this game has either";
             return Err(Error::invalid("show", why));
         }
         if wanted.physics && !has.physics {
@@ -902,6 +904,13 @@ impl TestGame {
         ))
     }
 
+    /// Begin one of the attached tool's watches, under the ID of the request that asked for it.
+    fn watch(&mut self, of: impl FnOnce(&mut Connection) -> &mut BTreeSet<u64>, id: u64) -> Reply {
+        of(self.dev_link.as_mut().expect("attached tool")).insert(id);
+        self.sync_profile_activity();
+        Reply::Now(Value::Null)
+    }
+
     fn dev_request(&mut self, id: u64, request: Request) -> Result<Reply> {
         match request {
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
@@ -988,6 +997,8 @@ impl TestGame {
             } => self
                 .dev_named_entity(&entity, &components, &field)
                 .map(Reply::Now),
+            Request::Minds { entity } => self.dev_minds(entity.as_deref()).map(Reply::Now),
+            Request::WatchMinds => Ok(self.watch(|link| &mut link.minds, id)),
             Request::Resource { name, field } => self
                 .authority
                 .state
@@ -1035,19 +1046,12 @@ impl TestGame {
                     );
                 Ok(Reply::Now(Value::Null))
             }
-            Request::WatchProfile => {
-                self.dev_link
-                    .as_mut()
-                    .expect("attached tool")
-                    .profiles
-                    .insert(id);
-                self.sync_profile_activity();
-                Ok(Reply::Now(Value::Null))
-            }
+            Request::WatchProfile => Ok(self.watch(|link| &mut link.profiles, id)),
             Request::Stop { subscription } => {
                 let link = self.dev_link.as_mut().expect("attached tool");
                 link.watches.remove(&subscription);
                 link.profiles.remove(&subscription);
+                link.minds.remove(&subscription);
                 self.sync_profile_activity();
                 Ok(Reply::Now(Value::Null))
             }
@@ -1901,13 +1905,6 @@ impl TestGame {
             }
         }
         (counts.into_values().collect(), unassigned)
-    }
-
-    /// Everything that is in the world.
-    #[cfg(feature = "play")]
-    pub(super) fn dev_lives(&self) -> Vec<Entity> {
-        let world = self.runtime.read();
-        lives(&world).map(|(entity, _)| entity).collect()
     }
 
     pub(super) fn dev_origin(&self, world: &WorldRead<'_>, handle: Handle) -> Option<u128> {

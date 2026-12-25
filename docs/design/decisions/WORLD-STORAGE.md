@@ -14,6 +14,14 @@ checked handles. No storage type, row number or library name reaches a game, a s
 - **Moving things packed together.** A world may name one component whose activity sorts rows, so that still entities are not
   visited (`select_activity_partition` in `schedule.rs`; the proving ground uses it and the SDK does not). A row that moves
   is not a change to its entity, so compare entities by slot and generation and never by row.
+- **A cost that follows what the world holds.** Room that no entity has used costs next to nothing: a column has rows as far
+  as its last value, and lists, pages and digests stop at the highest slot ever used. That mark never falls, so a game
+  that once held 16,000 entities pays for 16,000 slots from then on, in each digest and in each tick in which something
+  comes or goes. A reader that keeps something from tick to tick asks which slots a component changed since it last looked
+  (`ChangePoint`, for a component that `ComponentRegistry::follow` names) and never compares the world. New code that
+  writes a column must tell the column's `Trail`, or its kept digest and `Space2d` go stale; a build with debug assertions
+  works out the whole of every 64th digest to catch it. `crates/thrum/tests/capacity.rs` counts the slots, colliders and
+  level pieces looked at one by one, so the count and not a clock says when that is lost.
 
 **What lost.** hecs carried an early version and was correct. In a prototype with 10,000 and 100,000 entities, a tick with
 its page took 17 and 143 µs at the 95th percentile in owned columns, and 27 and 246 µs in hecs (M3 Max, November 2026).
@@ -31,9 +39,16 @@ results in a stable order, and never add up floats in the order that workers fin
 - A `par_each` under 128 rows stays on the caller in every mode (`runtime/scoped_workers.rs`). A test of threads needs more.
 - Splitting page capture never won a measurement, so asking for Rayon does not turn it on (`PARALLEL_CAPTURE_CROSSOVER` in
   `runtime.rs`).
+- An SDK game's neighbouring rules do not run side by side, even when they touch different components. In a game made for it,
+  of 5,000 movers and forty rules with a component each, handing the rows out and taking them back is most of a 0.9 ms tick.
+  The rules' own work, which is all that threads could share, is two thirds of 2.3 ms when each rule does four times as much.
+  No game or example here has two such neighbours, because a rule that costs much reads or writes where things stand, and
+  one heavy rule has `par_each` (`crowd-sdk-run`'s `capacity-costs rules`, M3 Max, December 2026).
+- Packing movers would save that game 0.1 ms when every second entity is no mover and 0.2 ms when three of four are not, and
+  every other read would then go through the directory. So the SDK does not pack them.
 - Extracting the picture on a third thread of its own was built and removed. No game used it, and it was a third owner of
   scheduling beside the world and the renderer.
 
 **What would change this.** A library that gives atomic ticks, sparse undo, stable order and changed-row publication, and
-wins on a whole tick of a real game. Or a game with so many combinations of components that columns as long as the world
-waste its memory: a column is sized for every slot, whether or not the entity has the component.
+wins on a whole tick of a real game. Or a game with so many combinations of components that sparse columns waste its memory:
+a column has a row for every slot up to the last one that holds its component, whether or not those between do.

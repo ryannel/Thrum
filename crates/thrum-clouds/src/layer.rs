@@ -698,7 +698,8 @@ impl Layer {
         }
         self.field_overlay = field_overlay;
         if let Some(overlay) = &mut self.overlay {
-            overlay.upload(&self.queue, frame, environment, reset);
+            let clouds = [parameters.coverage, parameters.kind];
+            overlay.upload(&self.queue, frame, environment, clouds, reset);
         }
         Ok(())
     }

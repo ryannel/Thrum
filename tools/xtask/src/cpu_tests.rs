@@ -451,6 +451,8 @@ mod tests {
         let set = |names: &[&str]| Some(names.iter().map(|name| (*name).to_owned()).collect());
         assert_eq!(of(&["crates/thrum-core/src/lib.rs"]), set(&["thrum-core"]));
         assert_eq!(of(&["docs/sdk/guide.md"]), set(&["thrum-cli"]));
+        // The crate a game names is no package of the workspace: the tool compiles it and builds games with it.
+        assert_eq!(of(&["crates/sdk/Cargo.toml"]), set(&["thrum-cli"]));
         assert_eq!(
             of(&["crates/thrum-core/src/lib.rs", "dev"]),
             set(&["thrum-core", "xtask"])

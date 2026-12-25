@@ -19,6 +19,8 @@ use std::{
 
 pub(super) struct Live {
     base: PathBuf,
+    /// The checkout whose own example this is.
+    legacy: Option<PathBuf>,
     command: GameCommand,
     compiler: OsString,
     web: Option<crate::web_tool::Tool>,
@@ -52,6 +54,7 @@ impl Live {
         let drawn = cargo.assets.head()?.map_or(0, |head| head.generation);
         Ok(Self {
             base: cargo.directory.into(),
+            legacy: cargo.legacy.map(Into::into),
             command: command.clone(),
             compiler: cargo.compiler.clone(),
             web: cargo.web.clone(),
@@ -76,16 +79,17 @@ impl Live {
     fn promote(&mut self, host: &mut AgentGame) -> Result<Value> {
         let started = Instant::now();
         let watch = &host.watch;
+        let legacy = self.legacy.clone();
         let graph = {
             let _gate = watch.admission();
-            metadata::matched(&self.base, None)?
+            metadata::matched(&self.base, legacy.as_deref())?
         };
         let project = Cargo {
             directory: &self.base,
             game: metadata::package(&graph, &self.base)?,
             metadata: &graph,
             assets: &self.assets,
-            legacy: None,
+            legacy: legacy.as_deref(),
             structured_findings: true,
             launch_jobs: None,
             web: self.web.clone(),
@@ -212,15 +216,16 @@ fn promote_code(
     })?;
     live.changes.verify(edition, changes::Check::Candidate)?;
     let handoff = Instant::now();
-    let reply = if host
+    let library = host
         .native
         .as_ref()
-        .is_some_and(|active| active.host == built.built.host)
-    {
+        .filter(|active| active.host == built.built.host)
+        .and(built.built.game_dylib.as_ref());
+    let reply = if let Some(library) = library {
         // dyld can take seconds on a busy Mac. Keep the same request
         // pending, leaving time in the watcher wait for the build.
         let answer = host.tools.bridge.reload_request(
-            json!({"request":"code_reload","library":built.built.game_dylib,"pass":built.pass}),
+            json!({"request":"code_reload","library":library,"pass":built.pass}),
             Duration::from_secs(90),
         );
         if let Ok(refused) = &answer
@@ -239,23 +244,32 @@ fn promote_code(
         host.code_unconfirmed = true;
         host.native = None;
         drop(host.child.take());
+        let entry = host.session.0.join("entry");
+        let resume = host.session.0.join("resume");
+        let whole = mac_reload::is_whole(cargo);
+        let resumes = whole && crate::fs::copy(&entry, &resume).is_ok();
         host.child = Some(Running(native_two_part(
             cargo.directory,
             cargo.assets,
             command,
             &built.built,
-            &host.session.0.join("entry"),
+            (&entry, resumes.then_some(resume.as_path())),
             host.tools.link.as_ref(),
         )?));
         connected(&host.tools.bridge)?;
+        let why = if whole {
+            "an example of the repository compiles the engine with itself"
+        } else {
+            "the engine, Cargo features or toolchain changed"
+        };
         {
             use std::io::Write as _;
             let _reported = writeln!(
                 std::io::stderr().lock(),
-                "code reload: the engine, Cargo features or toolchain changed; the game opens again in a new window"
+                "code reload: {why}; the game opens again in a new window"
             );
         }
-        json!({"restart":true,"diagnostic":"the engine, Cargo features or toolchain changed"})
+        json!({"restart":true,"diagnostic":why})
     };
     if reply["restart"] != true {
         built.accepted(cargo)?;

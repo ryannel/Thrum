@@ -43,6 +43,24 @@ pub struct Spot {
     pub poly: PolyRef,
 }
 
+/// The ground of a circle, from [`Ground::around`].
+#[derive(Debug, Clone)]
+pub struct Around {
+    middle: Vector3,
+    /// The square of the circle's radius.
+    within: Number,
+    polygons: Vec<PolyRef>,
+    /// Twice the area of each polygon, and their sum.
+    areas: Vec<Number>,
+    total: Number,
+}
+
+impl Around {
+    fn has(&self, point: Vector3) -> bool {
+        flat_distance_squared(point, self.middle) <= self.within
+    }
+}
+
 /// A piece of a polygon's edge, with the inside on its left going from `a` to `b`.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Edge {
@@ -515,50 +533,65 @@ impl Ground {
         within: Number,
         mut draw: impl FnMut() -> Number,
     ) -> Vector3 {
-        let close = |point: Vector3| flat_distance_squared(point, near.at) <= within * within;
-        let mut found = vec![near.poly];
-        let mut areas = Vec::new();
-        let mut total = Number::ZERO;
+        let around = self.around(near, near.at, within);
+        self.pick(&around, &mut draw).unwrap_or(near.at)
+    }
+
+    /// The ground inside a circle that is joined to a spot without leaving it.
+    pub fn around(&self, from: Spot, middle: Vector3, within: Number) -> Around {
+        let mut around = Around {
+            middle,
+            within: within * within,
+            polygons: vec![from.poly],
+            areas: Vec::new(),
+            total: Number::ZERO,
+        };
         let mut next = 0;
-        while let Some(&poly) = found.get(next) {
+        while let Some(&poly) = around.polygons.get(next) {
             next += 1;
             let Some(part) = self.part(poly.tile) else {
-                areas.push(Number::ZERO);
+                around.areas.push(Number::ZERO);
                 continue;
             };
             let corners = part.corners(usize::from(poly.poly));
             let area = (2..corners.len()).fold(Number::ZERO, |sum, i| {
                 sum + cross2(corners[0], corners[i - 1], corners[i]).abs()
             });
-            areas.push(area);
-            total = total + area;
+            around.areas.push(area);
+            around.total = around.total + area;
             for edge in part.edges(usize::from(poly.poly)) {
-                let (_, on) = closest_on_segment(edge.a, edge.b, near.at);
+                let (_, on) = closest_on_segment(edge.a, edge.b, middle);
                 if let Some(beyond) = Self::past(poly.tile, edge.to)
-                    && close(on)
+                    && around.has(on)
                     && self.has(beyond)
-                    && !found.contains(&beyond)
+                    && !around.polygons.contains(&beyond)
                 {
-                    found.push(beyond);
+                    around.polygons.push(beyond);
                 }
             }
         }
+        around
+    }
+
+    /// Any place of what is around, as likely as another. `draw` gives numbers from zero up to one.
+    /// There is none when hardly any of its polygons' ground lies in the circle.
+    pub fn pick(&self, around: &Around, draw: &mut impl FnMut() -> Number) -> Option<Vector3> {
         for _ in 0..32 {
-            let mut left = draw() * total;
-            let index = areas.iter().position(|&area| {
+            let mut left = draw() * around.total;
+            let index = around.areas.iter().position(|&area| {
                 left = left - area;
                 left < Number::ZERO
             });
-            let poly = found[index.unwrap_or(0)];
+            let poly = around.polygons[index.unwrap_or(0)];
             let Some(part) = self.part(poly.tile) else {
                 continue;
             };
             let point = part.random(usize::from(poly.poly), [draw(), draw(), draw()]);
-            if close(point) {
-                return point;
+            if around.has(point) {
+                return Some(point);
             }
         }
-        near.at
+        None
     }
 
     /// The point of a polygon nearest another across the ground.

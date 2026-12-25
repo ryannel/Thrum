@@ -4,8 +4,6 @@ use std::{
     sync::Arc,
 };
 
-use thrum_network::session::PREDICTION_TICKS;
-
 use crate::{Player, runtime::EventBuffers};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -67,6 +65,9 @@ pub(super) struct Batch {
     pub(super) ranges: Vec<Range>,
 }
 
+/// The most batches kept for a screen that draws nothing.
+const UNDRAWN: usize = 64;
+
 #[derive(Default)]
 pub(crate) struct ScreenEmissions {
     shown: HashSet<Emission>,
@@ -87,7 +88,7 @@ impl ScreenEmissions {
             if next.lengths().any(|(_, count)| count != 0) {
                 self.serial += 1;
                 self.queue.push_back((self.serial, next));
-                if self.queue.len() > PREDICTION_TICKS {
+                if self.queue.len() > UNDRAWN {
                     self.queue.pop_front();
                 }
             }

@@ -59,6 +59,8 @@ pub(super) struct Shape {
 pub(super) struct Way {
     /// The way it went from the way it faces, to the left positive, if it went anywhere.
     pub(super) angle: Option<f32>,
+    /// How much further it is still turning to face the way it is told to.
+    pub(super) turning: f32,
     /// Its speed over the speed of the gait that plays, if one does.
     pub(super) haste: Option<f32>,
     /// It has not come up to a gait's speed.
@@ -73,6 +75,8 @@ impl Stride {
         }
         let mut next = self;
         if let Some(angle) = way.angle {
+            // One that is still turning round to go is not backing away.
+            let angle = wrap(angle - way.turning);
             let quarter = std::f32::consts::FRAC_PI_2;
             let against = if self.back {
                 angle.abs() < quarter - ASTRIDE

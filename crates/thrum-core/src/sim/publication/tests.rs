@@ -15,8 +15,8 @@ impl<T> PublicationColumn<T> {
         self.previous_at(row as usize)
     }
 
-    pub(super) fn current_values(&self) -> &[Option<T>] {
-        &self.current
+    pub(super) fn current_values(&self) -> Vec<Option<&T>> {
+        (0..self.capacity).map(|row| self.row(row)).collect()
     }
 }
 

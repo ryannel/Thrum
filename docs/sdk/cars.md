@@ -48,6 +48,8 @@ The wheels stand 1.5 metres apart and 2.6 from front to back, and have a radius 
 - **Pull the handbrake in a bend** for a third of a second and the back comes round by some thirty degrees. Keep the gas
   down and the wheel over and it holds that for a second. Straighten the wheel and it comes back at once.
 - **On its roof** it rolls back onto its wheels after two seconds.
+- **It tows** a second car on a [`Ball3d`](joints.md) if a rule gives that a touch of gas, `trailer.drive(0.02, 0, 0)`. One
+  that nobody asks for anything holds its brakes.
 
 ## Set what kind of car it is
 
@@ -102,17 +104,18 @@ Bank a bend by up to nine degrees and it is quicker and easier. A road 12 metres
 `Camera3d::chasing_my_character()` keeps behind the car. It eases the car's turn and nothing else, so the car does not run
 away from it. In a slide it looks part of the way to where the car goes, so you see the car's side. Under the brakes the car
 comes nearer, and with speed the view widens. `.distance(m)`, `.height(m)` and `.pitch(degrees)` place it, and
-`.damping(seconds(0.25))` lets the car turn further before the camera follows.
+`.damping(seconds(0.25))` lets the car turn further before the camera follows. It goes by the car's own time, so a pause
+holds the picture as it is.
 
-Without a word the wheels are drawn by the engine. `.wheel(Model::new(art::WHEEL))` draws your own, lying as
-`Model::cylinder` does, with its axle up. The car's own model stands with its middle at the entity, 0.55 m over the road for the
+Without a word the wheels are drawn by the engine, for the first 64 cars of a scene. `.wheel(Model::new(art::WHEEL))`
+draws your own for any number, lying as `Model::cylinder` does, with its axle up. The car's own model stands with its middle at the entity, 0.55 m over the road for the
 car above.
 
 | Ask | For |
 |---|---|
 | `speed()` | Metres a second ahead. Times 3.6 for km/h |
 | `gear()`, `revs()` | The dial, and the pitch of the engine's [sound](sound.md) |
-| `drift()` | The degrees between where it points and where it goes |
+| `drift()` | The degrees between where it points and where it goes. Some 180 as it backs up, so ask `speed()` too |
 | `wheels()` | A `Wheel` for each: where it touches, on whom, its load in newtons and its slip. Past 1.2 it squeals |
 
 ```rust
@@ -188,7 +191,8 @@ fn it_is_at_a_hundred_in_four_seconds() -> Result {
 
 An agent drives through [`thrum mcp`](agent.md): `screen` with `{"triggers":[0,1],"left_stick":[-0.4,0],"ticks":6}` holds
 a pad for a tenth of a second. The next request goes on from there, and `picture` with `show` of `["physics"]`
-[draws each wheel's grip and load](joints.md#see-what-holds-what).
+[draws each wheel's grip and load](joints.md#see-what-holds-what). `entity` with the `Car` reads them out, with what the last
+tick `asked` of it.
 
 ## When it does not drive well
 
@@ -199,7 +203,7 @@ a pad for a tenth of a second. The next request goes on from there, and `picture
 | It hits its nose at the foot of a ramp, or is thrown | The road's curve is too tight for its speed |
 | It crashes down from a jump | Let the road fall away where it lands, or raise `travel` |
 | It falls over in a bend | It can only at `steady(0)`. Set its wheels further apart, or make its collider lower |
-| It is refused with T0252 | It needs a dynamic `Body3d` and a `Collider3d` on its own entity, and sizes above zero |
+| It is refused with T0252 | It needs a dynamic `Body3d` and a `Collider3d` on its own entity, and sizes above zero. Before a rule makes the body kinematic, it takes the `Car` off |
 
 The step keeps a car upright and fast, and it is an arcade car: there is no clutch, no fuel and no damage. A car costs about
 12 µs a tick on the Mac. In a [match](multiplayer.md) a car is confirmed state, so its driver sees it a round trip late.

@@ -159,7 +159,11 @@ impl<T> RuleColumn<T> {
 
     #[expect(unsafe_code, reason = "read the presence bitmap of a live column")]
     unsafe fn present_row_address(&self, row: usize) -> Option<*mut Option<T>> {
-        assert!(row < self.storage.len);
+        if row >= self.storage.len {
+            // A page has no more rows than its last value needs.
+            assert!(self.storage.presence.is_none(), "a row of the column");
+            return None;
+        }
         let present = self.storage.presence.is_none_or(|presence| {
             let word = presence.as_ptr().wrapping_add(row / 64);
             // SAFETY: The row bound gives a valid presence word during a live loan.
