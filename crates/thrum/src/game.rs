@@ -2346,6 +2346,18 @@ impl TestGame {
                 )
                 .map_err(|error| Error::invalid(format!("{entity:?}"), error.to_string()));
         }
+        let known = &self.authority.program.columns;
+        if !known.iter().any(|known| known.key == column.key) {
+            let name = crate::scene::check::short(type_name::<T>());
+            return Err(Error::refused(
+                "T0502",
+                format!("{entity:?} and {name}"),
+                format!("nothing in the game reads {name}, so no entity has one"),
+                format!(
+                    "Read it in a rule or a frame function, or keep it with Game::component::<{name}>()."
+                ),
+            ));
+        }
         Err(Error::refused(
             "T0502",
             format!("{entity:?} and {}", type_name::<T>()),

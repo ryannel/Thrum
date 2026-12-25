@@ -59,8 +59,6 @@ pub const VIEWS: [[[f32; 3]; 4]; 6] = [
 pub fn game() -> Game {
     Game::new("Valley")
         .add(rules_module!(crate::rules))
-        .component::<Leaf>()
-        .component::<Walker>()
         .scene(valley)
 }
 

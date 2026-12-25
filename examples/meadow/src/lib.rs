@@ -21,7 +21,6 @@ use thrum::prelude::*;
 pub fn game() -> Game {
     Game::new("Meadow")
         .add(rules_module!(crate::rules))
-        .component::<Walker>()
         .look(Look::standard())
         .scene(meadow)
 }

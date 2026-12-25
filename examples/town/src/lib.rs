@@ -16,7 +16,6 @@ use thrum::prelude::*;
 pub fn game() -> Game {
     Game::new("Town")
         .add(rules_module!(crate::rules))
-        .component::<Crown>()
         .max_entities(5_100)
         .scene(town)
 }

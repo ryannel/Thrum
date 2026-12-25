@@ -364,3 +364,30 @@ fn the_parent_changes_the_digest_with_identical_components() -> Result {
 fn prefab_under_lands_at_the_next_rule() {
     crate::fixture("spawn_under", &[]);
 }
+
+/// What a rule builds out of several things it has only just spawned stands where it was put.
+#[test]
+fn a_rule_reads_where_it_has_just_spawned_something() {
+    crate::fixture("newborn", &[]);
+}
+
+#[test]
+fn the_place_of_something_gone_is_refused_and_not_the_origin() -> Result {
+    let mut game = Game::new("gone").scene(|_: &mut Scene| {}).test()?;
+    let gone = game.spawn((Transform3d::at(4, 0, 0),))?;
+    game.despawn(gone)?;
+    let error = game
+        .run(move |family: Family<'_>| family.world3d(gone))
+        .expect_err("nothing is there");
+    assert!(
+        error
+            .to_string()
+            .contains("was not in the world when the rule began"),
+        "{error}"
+    );
+    let error = game
+        .run(move |entities: Entities<'_>| entities.world2d(gone))
+        .expect_err("nothing is there");
+    assert_eq!(error.code(), "T0313");
+    Ok(())
+}

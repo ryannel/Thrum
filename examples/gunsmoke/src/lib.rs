@@ -15,17 +15,13 @@ pub mod art;
 pub mod rules;
 mod screen;
 
-use rules::{Car, Crate, Gun, Rocket, Room, Track};
+use rules::{Room, Track};
 use thrum::prelude::*;
 
 /// Describe the game with its two places.
 pub fn game() -> Game {
     Game::new("Gunsmoke")
         .add(rules_module!(crate::rules))
-        .component::<Gun>()
-        .component::<Crate>()
-        .component::<Rocket>()
-        .component::<Car>()
         .scene(room)
         .scene(track)
 }

@@ -27,9 +27,6 @@ pub fn game() -> Game {
     };
     Game::new("Lamplight")
         .add(rules_module!(crate::rules))
-        .component::<Door>()
-        .component::<Flame>()
-        .component::<Worn>()
         .look(look)
         .scene(yard)
         .scene(street)

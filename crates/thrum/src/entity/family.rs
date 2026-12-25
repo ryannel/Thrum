@@ -508,19 +508,37 @@ impl FamilyRows {
         {
             return entity;
         }
+        self.refuse(|| {
+            Error::refused(
+                "T0309",
+                format!("part {part:?} of {parent:?}"),
+                "the entity has no such part",
+                "Define the part with PrefabDef::part or use a part the prefab declares.",
+            )
+        });
+        parent
+    }
+
+    /// Refuse the tick for a question about the place of something that has none.
+    fn expect_alive(&self, entity: Entity) {
+        if !self.alive(entity) {
+            self.refuse(|| {
+                Error::refused(
+                    "T0313",
+                    format!("the place of {entity:?}"),
+                    "it was not in the world when the rule began",
+                    "Ask alive(..) first. The rule that spawns something can ask its own Entities where it is, not its Family.",
+                )
+            });
+        }
+    }
+
+    fn refuse(&self, error: impl FnOnce() -> Error) {
         self.requests
             .lock()
             .expect("rule requests")
             .error
-            .get_or_insert_with(|| {
-                Error::refused(
-                    "T0309",
-                    format!("part {part:?} of {parent:?}"),
-                    "the entity has no such part",
-                    "Define the part with PrefabDef::part or use a part the prefab declares.",
-                )
-            });
-        parent
+            .get_or_insert_with(error);
     }
 }
 
@@ -556,10 +574,12 @@ impl FamilyTransforms {
     }
 
     pub(super) fn world2d(&self, rows: &FamilyRows, entity: Entity) -> Transform2d {
+        rows.expect_alive(entity);
         rows.tree.world(entity, |entity| self.own2d(rows, entity))
     }
 
     pub(super) fn world3d(&self, rows: &FamilyRows, entity: Entity) -> Transform3d {
+        rows.expect_alive(entity);
         rows.tree.world(entity, |entity| self.own3d(rows, entity))
     }
 
@@ -621,7 +641,7 @@ impl Family<'_> {
         self.0.part(parent, part)
     }
 
-    /// Compose the 2D transform through its parents.
+    /// Compose the 2D transform through its parents. An entity that is gone refuses the tick.
     /// ```
     /// use thrum::prelude::*;
     /// fn place(family: Family, entity: Entity) -> Vec2 { family.world2d(entity).position }
@@ -645,7 +665,7 @@ impl Family<'_> {
         self.1.own3d(self.0, entity)
     }
 
-    /// Compose the 3D transform through its parents.
+    /// Compose the 3D transform through its parents. An entity that is gone refuses the tick.
     /// ```
     /// use thrum::prelude::*;
     /// fn place(family: Family, entity: Entity) -> Vec3 { family.world3d(entity).position }

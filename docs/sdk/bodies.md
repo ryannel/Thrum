@@ -251,7 +251,7 @@ fn harbour(scene: &mut Scene) {
 
 #[test]
 fn the_ball_stays_on_the_ferry() -> Result {
-    let mut game = Game::new("Harbour").component::<Ferry>().scene(harbour).test()?;
+    let mut game = Game::new("Harbour").scene(harbour).test()?;
     game.step_for(seconds(8))?;
     let ferry = game.single::<With<Ferry>>()?;
     let ball = game.single::<(With<Body3d>, Without<Ferry>)>()?;

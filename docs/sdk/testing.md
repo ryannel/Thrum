@@ -240,7 +240,6 @@ fn defeat(enemies: Query<'_, (Entity, &Enemy)>, mut entities: Entities<'_>, mut 
 fn a_spent_enemy_scores() -> Result {
     let mut game = Game::new("Arena")
         .resource(Score::default())
-        .component::<Enemy>()
         .scene(|scene: &mut Scene| scene.rules(defeat))
         .test()?;
     let bat = game.spawn((Enemy { health: 2 },))?;

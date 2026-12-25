@@ -22,7 +22,6 @@ use thrum::prelude::*;
 pub fn game() -> Game {
     Game::new("Dale")
         .add(rules_module!(crate::rules))
-        .component::<Runner>()
         .look(Look::standard())
         .scene(dale)
 }
