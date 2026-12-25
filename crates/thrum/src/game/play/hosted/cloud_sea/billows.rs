@@ -25,7 +25,6 @@ fn heads(at: [f32; 2], count: u32, salt: u32) -> f32 {
     let mut near = f32::INFINITY;
     #[expect(
         clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
         clippy::cast_precision_loss,
         clippy::cast_possible_wrap,
         reason = "a grid of a few cells"

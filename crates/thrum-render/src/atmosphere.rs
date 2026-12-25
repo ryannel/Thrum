@@ -169,6 +169,10 @@ pub const PLANET_GROUND: [f32; 3] = [0.1; 3];
 /// Checked presentation sample for the Earth atmosphere profile.
 /// Directions use world +Y up; illuminance is perpendicular, above atmosphere.
 #[derive(Clone, Copy, Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a choice of its own that a scene makes of its air"
+)]
 pub struct AtmosphereFrame {
     toward_sun: [f32; 3],
     solar_illuminance_lux: f32,

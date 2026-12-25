@@ -168,7 +168,7 @@ impl Recipe {
             piece.id.write(writer);
             piece.solid.write(writer);
             let (sheet, felt) = (piece.sheet.is_some(), !piece.feel.is_plain());
-            (u8::from(sheet) | u8::from(felt) * FEEL).write(writer);
+            (u8::from(sheet) | (u8::from(felt) * FEEL)).write(writer);
             if let Some(sheet) = &piece.sheet {
                 (sheet.len() as u64).write(writer);
                 writer.digest.bytes(sheet.as_bytes());

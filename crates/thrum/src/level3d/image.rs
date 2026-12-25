@@ -297,6 +297,7 @@ mod tests {
                 pieces: vec![Piece {
                     id: LevelPiece(1),
                     solid: Solid::Water(Water::river([(Num::ZERO, Num::ZERO), (far, far)])),
+                    feel: Feel::default(),
                 }],
                 marks: Vec::new(),
             };

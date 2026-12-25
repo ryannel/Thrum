@@ -441,9 +441,9 @@ const WENT: u8 = 16;
 
 impl StateEncode for Body {
     fn encode(&self, digest: &mut Digest<'_>) {
-        let marks = u8::from(self.rolls_free) * ROLLS_FREE
-            | u8::from(self.rides != Vector::default()) * RIDES
-            | u8::from(self.went.is_some()) * WENT;
+        let marks = (u8::from(self.rolls_free) * ROLLS_FREE)
+            | (u8::from(self.rides != Vector::default()) * RIDES)
+            | (u8::from(self.went.is_some()) * WENT);
         (kind_code(self.kind) | marks).encode(digest);
         self.shape.encode(digest);
         self.inverse_mass.encode(digest);

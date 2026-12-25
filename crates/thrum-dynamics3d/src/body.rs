@@ -431,6 +431,10 @@ impl DerefMut for Body {
 /// it asleep there. Reading it, or borrowing it mutably, does not.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[must_use]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says one thing of a body, and a rule sets each by itself"
+)]
 pub struct BodyState {
     kind: BodyKind,
     inverse_mass: N,

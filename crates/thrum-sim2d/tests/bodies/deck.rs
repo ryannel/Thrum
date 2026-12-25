@@ -1,6 +1,9 @@
 //! What stands on a moving floor, whose top is at zero.
 use super::{Scene, circle, entry, n, square, v};
-use thrum_core::profile::{Number as N, StateBytes, StateDecode, StateEncode, StateReader, Vector};
+use thrum_core::profile::{
+    Number as N, StateBytes, StateDecode, StateEncode, StateReader, Vector, normalize_turn,
+    rotate_vector,
+};
 use thrum_sim2d::bodies::Body;
 
 const BALL: u128 = 2;
@@ -10,13 +13,13 @@ fn on_deck(change: impl Fn(Body) -> Body) -> Scene {
     let ball = Body::dynamic(circle(0.5), N::ONE).at(v(0.0, 0.5));
     let deck = Body::kinematic(square(10.0, 0.5)).at(v(0.0, -0.5));
     let mut scene = Scene::new(vec![entry(DECK, deck), entry(BALL, change(ball))]);
-    drive(&mut scene, 10, |_| 0.0);
+    drive(&mut scene, 10, |_| N::ZERO);
     scene
 }
 
-fn drive(scene: &mut Scene, ticks: u32, speed: impl Fn(u32) -> f32) {
+fn drive(scene: &mut Scene, ticks: u32, speed: impl Fn(u32) -> N) {
     for tick in 0..ticks {
-        body_mut(scene, DECK).linear.x = n(speed(tick));
+        body_mut(scene, DECK).linear.x = speed(tick);
         scene.tick();
     }
 }
@@ -31,9 +34,9 @@ fn off(scene: &Scene) -> N {
 }
 
 /// Four metres to each side in ten seconds.
-fn swing(tick: u32) -> f32 {
-    let turn = std::f32::consts::TAU / 600.0;
-    (tick as f32 * turn).sin() * 4.0 * turn * 60.0
+fn swing(tick: u32) -> N {
+    let tick = N::from_i32(tick.cast_signed());
+    rotate_vector(normalize_turn(tick / n(600.0)), v(1.0, 0.0)).y * n(2.513)
 }
 
 #[test]
@@ -50,7 +53,7 @@ fn a_ball_that_rolls_free_keeps_a_third_of_its_decks_speed() {
         ball.rolls_free = true;
         ball
     });
-    drive(&mut scene, 60, |_| 2.1);
+    drive(&mut scene, 60, |_| n(2.1));
     let speed = scene.body(BALL).linear.x;
     assert!((speed - n(0.7)).abs() < n(0.01), "{speed:?}");
 }
@@ -58,7 +61,7 @@ fn a_ball_that_rolls_free_keeps_a_third_of_its_decks_speed() {
 #[test]
 fn a_ball_rolls_on_a_moving_deck_as_on_one_that_stands() {
     for damping in [0.0, 0.8] {
-        let rolls = |deck: fn(u32) -> f32| {
+        let rolls = |deck: fn(u32) -> N| {
             let mut scene = on_deck(|mut ball| {
                 ball.linear_damping = n(damping);
                 ball
@@ -68,7 +71,7 @@ fn a_ball_rolls_on_a_moving_deck_as_on_one_that_stands() {
             drive(&mut scene, 120, deck);
             off(&scene)
         };
-        let (still, moving) = (rolls(|_| 0.0), rolls(swing));
+        let (still, moving) = (rolls(|_| N::ZERO), rolls(swing));
         assert!((still - moving).abs() < n(0.03), "{moving:?} for {still:?}");
     }
 }
@@ -83,7 +86,7 @@ fn a_ball_says_how_fast_its_floor_goes_and_is_written_as_before_without_one() {
     let mut scene = on_deck(|ball| ball);
     let plain = bytes(scene.body(BALL)).len();
     assert_eq!(scene.body(BALL).rides, Vector::default());
-    drive(&mut scene, 20, |_| 1.5);
+    drive(&mut scene, 20, |_| n(1.5));
     let mut ball = *scene.body(BALL);
     ball.rolls_free = true;
     assert_eq!(ball.rides, v(1.5, 0.0));

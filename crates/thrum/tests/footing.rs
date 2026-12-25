@@ -1,9 +1,5 @@
 //! What bodies stand on, through the SDK's public names: ice and rubber in a level, and a ball on a
 //! deck that a rule moves by its transform.
-#![expect(
-    clippy::needless_pass_by_value,
-    reason = "rules take their parameters by value"
-)]
 use thrum::TestGame;
 use thrum::prelude::*;
 
