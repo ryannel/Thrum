@@ -1,8 +1,11 @@
 # How to read and edit the maturity ledger
 
 [The maturity ledger](maturity.json) says where each capability of the engine stands, in one short row each, so that an agent
-can read it whole at once. `thrum describe` reads it to tell a game's maker what they can use. It holds where things stand and
-nothing about how they got there, which is in Git.
+can read it whole at once. It holds where things stand and nothing about how they got there, which is in Git.
+
+It is for the people and agents who build the engine. What a game can do is another question, and the book answers it:
+[what to use for a task](../sdk/howto.md) and [what is not built](../sdk/not-built.md). `thrum describe capabilities` reads
+those two pages, and a test of the tool (`reach` in `tools/thrum-cli`) holds both to the SDK's public items.
 
 ## What a row is
 
@@ -14,7 +17,6 @@ shadows". A module has one row unless its parts stand differently. A piece of wo
 | `id` | a stable name in lower case with underscores |
 | `name` | what someone can see or do |
 | `responsibility` | one id from the ledger's `responsibilities` |
-| `reach` | how a game uses it: `sdk <chapter>`, `crate <name> ...`, or `none` when it is not built or serves only the engine |
 | `modules` | the modules that build it |
 | `implementation`, `correctness`, `visuals` | one state each, below |
 | `device` | a state for each target a proof ran on; a target it does not name is `not_run` |
@@ -48,8 +50,7 @@ A row names the modules it belongs to. Find a module's design through [where thi
 
 Edit a row as one line. `python3 scripts/ledger.py --layout` puts the file in its one layout, and `./dev check-docs` and
 `./dev check` refuse anything `scripts/ledger.py` does not accept, with a message that says what to write instead. The limits
-are 800 characters a row, 400 a technique and 50,000 bytes in all, which is what one read by an agent can hold. The file is
-nearly full, so shorten a row when you add one.
+are 800 characters a row, 400 a technique and 50,000 bytes in all, which is what one read by an agent can hold.
 
 ## Older entries
 

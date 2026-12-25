@@ -2,7 +2,7 @@
 """Keep the game maker's book in docs/sdk matched to the SDK and the tool as they are.
 
 Book: the book is the chapters its contents page lists and stands on its own.
-Coverage: every public name, command, flag, MCP tool and argument, template and feature is
+Coverage: every public name, command, flag, MCP tool, template and feature is
 taught in a chapter or on the reference-only list; each command line parses, each MCP call
 validates and no chapter names an engine crate. `--compile` compiles every Rust block, and
 `--programs` runs each one that has a main, as `./dev slow book` does.
@@ -166,10 +166,8 @@ def tool_terms(surface):
     commands = [f"thrum {name}" for name in surface["commands"]]
     flags = sorted({f"{name} {flag}" for name, flags in surface["commands"].items() for flag in flags
                     if flag != "--help"} | {f"thrum {flag}" for flag in surface["global"]})
-    mcp = sorted({tool["name"] for tool in surface["mcp"]}
-                 | {f"{tool['name']}.{argument}" for tool in surface["mcp"]
-                    for argument in tool["inputSchema"]["properties"]})
-    return commands, flags, mcp
+    # A tool says itself what each argument is for: `thrum docs tool:<name>` prints it.
+    return commands, flags, sorted({tool["name"] for tool in surface["mcp"]})
 
 
 def flag_taught(text, term):
@@ -179,8 +177,7 @@ def flag_taught(text, term):
 
 
 def mcp_taught(text, term):
-    tool, _, argument = term.partition(".")
-    return f"`{tool}`" in text and (not argument or re.search(rf"[`\"]{argument}\??[`\"]", text) is not None)
+    return f"`{term}`" in text
 
 
 def command_lines(name, text):

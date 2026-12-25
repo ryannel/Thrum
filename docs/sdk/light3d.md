@@ -42,7 +42,7 @@ A course in the sky, a floating island or a summit needs something to hang over.
 | Sky | What is below the horizon |
 | --- | --- |
 | `Sky::clear()` | Land, out to the horizon. |
-| `Sky::clear().open()` | Nothing but air. The sky goes on below: pale by day, dark at dusk, and with stars at night. |
+| `Sky::clear().open()` | Nothing but air. The sky goes on below: pale by day, dark at dusk, with stars at night, and grey under a closed deck of cloud. |
 | `Sky::clear().over_clouds(-40.0)` | A sea of cloud whose highest billows stand 40 m below zero. |
 
 ```rust
@@ -63,7 +63,7 @@ Both hold for every Sun, haze and weather, from straight above to the horizon, a
 is seen there. The clouds take the Sun's colour and the shadows of what stands over them, drift with the wind, and
 swallow what goes into them: a pillar that runs down to -80 has no end to hide, and a marble that falls off is gone before
 its fall is over. Leave 20 m or more between the lowest thing a player looks at and the clouds, or their billows look
-small. They are for the eye alone, so a rule that catches a fall asks for a height. A scene with a flat `Ground` hides
+small. A `Light3d` does not light them. They are for the eye alone, so a rule that catches a fall asks for a height. A scene with a flat `Ground` hides
 what is below it.
 
 `Screen<Sky>` changes all this too, as `sky.below = Below::Clouds(-60.0)`. A game draws the clouds if one of its scenes
@@ -235,12 +235,13 @@ and come back when there is room.
 | --- | --- |
 | `Size` | The picture is drawn at 85, 75 and then 67 parts of a hundred of the screen's size in each direction and rebuilt to fit it. It is a little softer in motion. It never goes lower. |
 | `Outdoors` | Grass has fewer and wider blades. The edge of a cloud is a little softer while the camera turns. |
+| `Water` | Foam and the ripples of a current follow in small steps, and the net of light on the bed is softer and ends sooner. |
 | `Air` | The light of the sky and the haze follow a moving Sun in small steps. |
 | `LampShadows` | The shadow of something quick beside a lamp lags. |
 | `BouncedLight` | A room takes longer to fill with light when its door opens. |
 | `Contact` | Shade in corners is coarser. |
 | `Particles` | New bursts and streams throw 60 and then 30 parts of a hundred of their particles. |
-| `Reflections` | A dull floor loses its reflections, then a smooth one too. |
+| `Reflections` | A dull floor loses its reflections, then a smooth one too. A lake then mirrors only what the camera sees. |
 
 That is the order with nothing set. `Look::gives_way` sets another. What it leaves out never gives way,
 and an empty list gives nothing up:

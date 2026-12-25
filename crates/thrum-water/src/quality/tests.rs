@@ -138,7 +138,10 @@ fn quality_preset_ultra_holds_every_setting_at_its_highest_level() {
     let high = declared(full_profile());
     for knob in knobs(&water) {
         let before = high.iter().find(|k| k.name == knob.name).expect("declared");
-        let [normal, _, low] = before.governor_steps.expect("governed");
+        let Some([normal, _, low]) = before.governor_steps else {
+            assert_eq!(knob.value, before.value, "{}", knob.name);
+            continue;
+        };
         if low <= normal {
             assert!(knob.value >= before.value, "{}", knob.name);
         } else {
@@ -323,16 +326,22 @@ fn quality_preset_governor_steps_start_at_the_preset_and_never_exceed_it() {
                 .iter()
                 .find(|k| k.name == knob.name)
                 .expect("declared");
-            let [normal, _, low] = declared.governor_steps.expect("governed");
-            let steps = knob.governor_steps.expect("still governed");
-            assert_eq!(steps[0], knob.value, "{preset:?} {}", knob.name);
-            for step in steps {
-                if low <= normal {
-                    assert!(step <= knob.value, "{preset:?} {}", knob.name);
-                } else {
-                    assert!(step >= knob.value, "{preset:?} {}", knob.name);
+            assert_eq!(
+                knob.governor_steps.is_some(),
+                declared.governor_steps.is_some()
+            );
+            if let (Some([normal, _, low]), Some(steps)) =
+                (declared.governor_steps, knob.governor_steps)
+            {
+                assert_eq!(steps[0], knob.value, "{preset:?} {}", knob.name);
+                for step in steps {
+                    if low <= normal {
+                        assert!(step <= knob.value, "{preset:?} {}", knob.name);
+                    } else {
+                        assert!(step >= knob.value, "{preset:?} {}", knob.name);
+                    }
+                    assert!(knob.range.contains(&step));
                 }
-                assert!(knob.range.contains(&step));
             }
             if let Some(value) = knob_value(preset.into(), &knob.name) {
                 assert_eq!(knob.value, value, "{preset:?} {}", knob.name);

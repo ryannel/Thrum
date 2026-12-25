@@ -117,6 +117,12 @@ pub(crate) struct Makers {
 
 #[cfg(feature = "dev")]
 impl Makers {
+    /// Room for a full world and those that have gone, so that a spawn allocates nothing.
+    pub(crate) fn make_room(&mut self, entities: usize) {
+        self.of
+            .reserve((entities + GONE).saturating_sub(self.of.len()));
+    }
+
     pub(crate) fn spawned(&mut self, entity: Entity, made: Made) {
         if made.line().is_some() {
             self.of.insert(entity, made);

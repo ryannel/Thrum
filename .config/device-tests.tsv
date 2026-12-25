@@ -102,6 +102,7 @@ thrum-clouds::it	weather_volume_gpu::weather_volume_reseeds_after_a_cut_a_backwa
 thrum-cook::it	edit_to_visible::texture_and_mesh_edits_become_visible_without_reuploading_unchanged_products	workspace
 thrum-engine	game::play::hosted::appearance_tests::retained_sprite_appearance	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::attached_tests::parts_on_metal	feature:thrum-engine:multiplayer,dev, workspace
+thrum-engine	game::play::hosted::cloud_sea::tests::an_open_sky_has_no_line_at_its_horizon_under_a_weather	workspace
 thrum-engine	game::play::hosted::cloud_sea::tests::the_sky_goes_on_below_and_clouds_swallow_a_pillar	feature:thrum-engine:multiplayer,dev, workspace
 thrum-engine	game::play::hosted::culling_tests::solids_out_of_sight_are_not_drawn	feature:thrum-engine:multiplayer,dev, workspace
 thrum-engine	game::play::hosted::culling_tests::the_suns_kept_maps_show_what_maps_drawn_whole_do	feature:thrum-engine:multiplayer,dev, workspace
@@ -269,6 +270,7 @@ thrum-render	runtime::tick::tests::tick_stage_lifecycle_and_tick_stage_world_cha
 thrum-render	runtime::tick::tests::tick_stage_lifecycle_outstanding_submissions_refuse_at_the_bound_and_retry	feature:thrum-render:creation-counters, workspace
 thrum-render	runtime::tick::tests::tick_stage_lifecycle_permission_capture_without_rendering_and_timing	feature:thrum-render:creation-counters, workspace
 thrum-render	runtime::tick::tests::tick_stage_world_change_rejects_old_epoch_and_timeline_state	feature:thrum-render:creation-counters, workspace
+thrum-render	shaders::covered_edges::tests::a_quad_in_one_draw_equals_it_in_two_at_every_pixel	feature:thrum-render:creation-counters, workspace
 thrum-render	sprite::graph::tests::two_sprite_passes_record_independent_targets_in_one_submission	feature:thrum-render:creation-counters, workspace
 thrum-render	sprite::pass::sheet::tests::edge_witness_has_four_uploaded_neighbours_at_every_mip	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::buckets::tests::members_follow_upload_activity_churn	feature:thrum-render:creation-counters, workspace
@@ -335,6 +337,10 @@ thrum-render	synthetic::temporal::tests::metal_temporal_reader_storage_and_inval
 thrum-render	synthetic::tests::cloud::metal_cloud_factor_uses_receiver_ray_and_returns_exact_clear_support	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::cloud::metal_production_surface_shade_dims_only_direct_sun_once_at_each_receiver	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::compute_material::compute_reads_the_forward_material_table	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::tests::even_light_gpu::a_lawn_darkens_evenly_as_the_sun_sets_gpu	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::tests::even_light_gpu::light_from_a_door_falls_across_a_ceiling_without_patches_gpu	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::tests::even_light_gpu::no_daylight_comes_through_the_joints_of_a_closed_room_gpu	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::tests::even_light_gpu::the_ground_darkens_towards_a_round_foot_gpu	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::forward_observation_gpu::forward_observation_gpu_both_recipes_depth_identity_survival_refusal_and_disabled	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::motion::metal_perspective_geometry_sky_and_stars_are_zero_under_static_jitter	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::motion::metal_sky_pan_and_solar_sidereal_phase_match_independent_projection	feature:thrum-render:creation-counters, workspace

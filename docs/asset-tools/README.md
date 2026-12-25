@@ -1,5 +1,8 @@
 # Making assets with AI tools
 
+[Get art and sound](../sdk/art.md) in the book says where to find free files, what fits a game and which mistakes to avoid.
+This page has the longer notes on the generators.
+
 For an agent that has to make a model, a texture or a material. It says what the tools can do and where they let you down.
 How you make the asset is your choice, and it is judged in the engine: at the game's camera, in its light, moving.
 

@@ -3,7 +3,7 @@ fn caster_gap(index: u32, receiver: CascadeReceiver, texel: vec2<i32>, size: f32
     let uv = (vec2<f32>(texel) + 0.5 + phase) / size;
     let delta = uv - receiver.uv;
     let depth = textureLoad(shadow_maps, texel, i32(index), 0);
-    let gap = depth - receiver.depth - dot(receiver.gradient, delta);
+    let gap = depth - receiver.depth - min(dot(receiver.gradient, delta), receiver.highest);
     let tolerance = receiver.epsilon + receiver.tolerance_per_uv * length(delta);
     if depth <= 0.0 || depth <= receiver.depth + receiver.epsilon || gap <= max(receiver.bias, tolerance) {
         return 0.0;

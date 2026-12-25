@@ -208,6 +208,7 @@ impl SceneContribution for TestBank {
                 ],
             }],
             opaque_reads: vec![access(1, AccessKind::SampledRead, 1)],
+            chained: Vec::new(),
             view_volume_media: vec![ViewVolumeResources {
                 coefficients: 0,
                 ground_band: Some(1),

@@ -19,6 +19,7 @@ chapter with the SDK reference.
 - [Make a 3D scene](scenes3d.md): Shapes, materials, cameras and the Sun's light in a 3D game.
 - [Show models from files](models.md): glTF models with their materials and clips, by checked names.
 - [Look at a model before a game has it](view.md): `thrum view`: one file as a sheet of pictures and in words, with what is wrong with it, or in a window that follows its saves.
+- [Get art and sound](art.md): Where models, textures, people, motion, fonts and sound are to be had for nothing, and how to make your own.
 - [Levels and character moves in 3D](levels3d.md): Solid ground, terrain, colliders and characters that walk, climb and jump.
 - [Hills with soils](worlds.md): Ground shaped by a function or a painted map, with grass, rock, mud and snow where you say.
 - [Make a person walk](figures.md): A model with legs that walks, runs, turns and stops as a rule moves it.
@@ -37,7 +38,9 @@ chapter with the SDK reference.
 - [Make a 3D game feel good](feel.md): Kicks of the camera, a recoil, a hit stop, a lens, things the player holds in first person, and smoke, flashes, tracers and bullet holes.
 - [Save progress and replays](saves.md): Save slots, what a save keeps, player progress and recordings.
 - [Tune a running game](tools.md): The tools page: settings, timings and finding a wrong value.
-- [Look into a running game with an agent](agent.md): `thrum mcp`: start, step, read, edit, experiment and trace a running game.
+- [Look into a running game with an agent](agent.md): `thrum mcp`: start, step, play, read and change a running game.
+- [Compare two versions of a game](compare.md): What a save changed, the same turn again, turns kept as motion, and two versions side by side.
+- [Find out why it did that](why.md): Trace a tick through the controls, the rules and the screen, and read what a frame or a pixel is made of.
 - [Play the same game alone or together](multiplayer.md): Make a game multiplayer: seats, players, a lobby and the portable rules.
 - [Play together at one screen](together.md): Several people at one Mac or page: who holds which pad, the picture they share and a lobby of your own.
 - [Invite friends to a match](invites.md): A match service, invite codes and links, and what the lobby says when it refuses.
@@ -45,4 +48,5 @@ chapter with the SDK reference.
 - [Ship a game and host its matches](ship.md): Export for the Mac, the web and the iPhone, and host matches for players.
 - [Numbers, time and space](numbers.md): The portable numbers rules use, vectors, angles, time and spatial queries.
 - [How do I](howto.md): Short answers by task, each pointing at the chapter that teaches it.
+- [What is not built](not-built.md): What Thrum lacks, under the names other engines have for it, and what there is instead.
 - [When something goes wrong](errors.md): What each refusal and error code means and what to do.

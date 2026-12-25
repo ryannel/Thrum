@@ -355,7 +355,6 @@ trait EventsBuffer: Send + Sync {
     fn as_any_mut(&mut self) -> &mut dyn Any;
     fn append(&mut self, other: &mut dyn EventsBuffer);
     fn copy_from(&mut self, other: &dyn EventsBuffer, skip: usize);
-    #[cfg(feature = "multiplayer")]
     fn select(&self, keep: &mut dyn FnMut(usize) -> bool) -> Box<dyn EventsBuffer>;
     fn clone_box(&self, skip: usize) -> Box<dyn EventsBuffer>;
 }
@@ -384,7 +383,6 @@ impl<E: Event> EventsBuffer for Vec<E> {
             .expect("same event type");
         events[skip..].clone_into(self);
     }
-    #[cfg(feature = "multiplayer")]
     fn select(&self, keep: &mut dyn FnMut(usize) -> bool) -> Box<dyn EventsBuffer> {
         Box::new(
             self.iter()
@@ -418,7 +416,7 @@ impl EventBuffers {
             .find(|(id, _)| *id == kind)
             .map_or_else(Vec::new, |(_, e)| e.read_new(from))
     }
-    #[cfg(feature = "multiplayer")]
+    /// The events to keep, asked of each by its type and its place in that type's buffer.
     pub(crate) fn select(&self, mut keep: impl FnMut(TypeId, usize) -> bool) -> Self {
         Self(
             self.0
@@ -1031,6 +1029,10 @@ pub(crate) struct Candidate {
     pub(crate) asked: Option<crate::Asked>,
     pub(crate) deal_names: Arc<[(&'static str, TypeId)]>,
     pub(crate) events: EventBuffers,
+    /// The rule that runs has read a press, or a command, that came in with this tick.
+    pub(crate) answers: std::sync::atomic::AtomicBool,
+    /// The events sent by rules that had, which the screen reads at once.
+    pub(crate) answered: Vec<crate::frame::events::Answer>,
     #[cfg(feature = "multiplayer")]
     pub(crate) control_emissions: Option<Vec<crate::game::multiplayer::prediction::EmissionRange>>,
     pub(crate) carried_arrivals: usize,
@@ -1118,6 +1120,27 @@ impl Candidate {
         made.give(state, &mut pool.makers);
     }
 
+    /// A rule reads what a player did in this tick: what it sends is an answer that a hand waits for.
+    pub(crate) fn hear_a_hand(&self) {
+        self.answers
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Whether the calls since the last question read what a player did.
+    pub(crate) fn heard_a_hand(&mut self) -> bool {
+        std::mem::take(self.answers.get_mut())
+    }
+
+    /// Keep what a rule sent, and that it answers a hand if it does.
+    pub(crate) fn send_events<E: Event>(&mut self, events: &mut Vec<E>) {
+        if *self.answers.get_mut() && !events.is_empty() {
+            let from = self.events.read::<E>().len();
+            let answer = (TypeId::of::<E>(), from..from + events.len());
+            self.answered.push(answer);
+        }
+        self.events.extend(events.drain(..));
+    }
+
     fn recycle_edits(&mut self) {
         if !self.spawns.is_empty() || !self.changes.is_empty() {
             let mut pool = self.edit_pool.lock().expect("structural edit pool");
@@ -1185,6 +1208,7 @@ impl TickGame for Authority {
                 .clear();
         }
         candidate.events.clear();
+        candidate.answered.clear();
         candidate.carried_arrivals = 0;
         candidate.outgoing_events.clear();
         candidate.offer_notices.clear();

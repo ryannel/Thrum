@@ -49,7 +49,7 @@ fn suite(name: &str, all: bool) -> Command {
         node.args(["--test", &format!("scripts/{name}")]);
         node
     } else {
-        // The display-host drills start and kill hosts for minutes.
+        // The display-host drills start and kill hosts for half a minute.
         let only: &[&str] = if !all && name == "test_background_launch.py" {
             &[
                 "LeaseCallerTests",

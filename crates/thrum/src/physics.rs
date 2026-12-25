@@ -282,9 +282,9 @@ impl Body2d {
         from_planar(self.body.went.map_or(self.body.linear, |went| went.0))
     }
 
-    /// The velocity of the moving floor that a dynamic body stood on in the last step, where it
-    /// stood: zero on a floor that stands still, and in the air. The body's own speed over its floor
-    /// is its velocity less this.
+    /// How fast the moving floor under a dynamic body took it along in the last step, where it stood:
+    /// zero on a floor that stands still, in the air, and for a ball that a wall holds back. The
+    /// body's own speed over its floor is its velocity less this.
     /// ```
     /// use thrum::prelude::*;
     /// fn steer(ball: &mut Body2d, want: Vec2) {
@@ -342,12 +342,16 @@ impl Body2d {
         self.kind == Kind::Kinematic
     }
 
-    /// Set the velocity, in units a second, and wake the body's island.
+    /// Set the velocity, in units a second, and wake the body's island. One of zero stops it, and
+    /// what a moving floor gave it is gone too.
     /// ```
     /// fn hop(body: &mut thrum::Body2d) { body.set_velocity(thrum::vec2(0, 5)); }
     /// ```
     pub fn set_velocity(&mut self, velocity: Vec2) {
         self.body.wake();
+        if velocity == Vec2::ZERO {
+            self.body.rides = Vector::default();
+        }
         self.body.linear = planar(velocity);
         self.body.went = None;
     }

@@ -70,7 +70,9 @@ impl WithDefault for Value {
 
 /// The seat actions that `experiment` and `takes` play.
 pub(crate) fn actions(about: &str) -> Value {
-    json!({"type": "array", "maxItems": 32, "description": about, "items": {
+    json!({"type": "array", "maxItems": 32, "description": about,
+    "examples": [[{"map": "Pilot", "field": "steer", "edit": {"kind": "steer", "x": 1}, "at": 0, "ticks": 6}]],
+    "items": {
     "type": "object", "required": ["map", "field", "edit"], "additionalProperties": false,
     "properties": {
         "at": {"type": "integer", "minimum": 0, "maximum": 119,
@@ -85,7 +87,7 @@ pub(crate) fn actions(about: &str) -> Value {
 
 /// What `experiment` and `takes` read beside each picture.
 pub(crate) fn read(about: &str) -> Value {
-    object(
+    let mut shape = object(
         about,
         &json!({
             "resource": text("A resource name. Give this or `entity`."),
@@ -94,7 +96,9 @@ pub(crate) fn read(about: &str) -> Value {
             "field": texts(PATH),
         }),
         &[],
-    )
+    );
+    shape["examples"] = json!([{"resource": "Helm"}, {"entity": "7", "components": ["Health"], "field": ["points"]}]);
+    shape
 }
 
 /// As `read`, for a list of them.
@@ -108,7 +112,7 @@ fn edit() -> Value {
         &json!({
             "kind": choice("Press or hold a button, steer by x and y, or release either.",
                 &["press", "hold", "release", "steer"]),
-            "x": {"type": "number", "description": "From -1 to 1, or a heading or yaw in turns."},
+            "x": {"type": "number", "description": "From -1 to 1, a heading or yaw in turns, or the size of a zoom."},
             "y": {"type": "number", "description": "The second axis, or a pitch in turns."},
         }),
         &["kind"],
@@ -152,8 +156,39 @@ pub(crate) fn builtin_tools() -> Vec<(&'static str, McpEntry)> {
         if ONE_SIDED.contains(name) {
             entry.input_schema["properties"]["side"] = choice(SIDE, &["a", "b"]);
         }
+        entry.seldom = SELDOM.contains(name);
     }
+    tools.push(more());
     tools
+}
+
+/// The tools that `more` calls. `takes` is a module's own, which says there that it is one.
+const SELDOM: [&str; 9] = [
+    "takes",
+    "minds",
+    "frame_costs",
+    "profile",
+    "watch_entity",
+    "events",
+    "unsubscribe",
+    "network",
+    "scenes",
+];
+
+fn more() -> (&'static str, McpEntry) {
+    tool(
+        "more",
+        "Call a tool that this list leaves out. takes keeps, replays, compares and marks recorded turns. minds says what 3D characters think. frame_costs reads a picture's costs again. profile times every rule and watch_entity follows an entity; events drains their rows and unsubscribe ends them. network reads or worsens a match's link. scenes lists engine scenes.",
+        vec![
+            ("tool", choice("Which tool.", &SELDOM), true),
+            (
+                "arguments",
+                json!({"type": "object", "additionalProperties": true, "description": "What it takes. Left out: a description of that."}),
+                false,
+            ),
+        ],
+        &[],
+    )
 }
 
 /// The tools that look at, or change, one of two versions of a game.
@@ -360,7 +395,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "describe",
-            "What Thrum offers: capabilities and whether a game can reach them, commands, tools, errors and settings. Default: the index.",
+            "Whether a game can do something: section capabilities with any words as name, such as split screen, answers yes with code, or no with what there is instead. Also commands, tools, errors and settings. Default: the index.",
             vec![
                 (
                     "section",
@@ -369,7 +404,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "name",
-                    text("With a section, the one entry to read."),
+                    text("With a section, the one entry to read, or for capabilities a question."),
                     false,
                 ),
             ],

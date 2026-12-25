@@ -61,6 +61,12 @@ pub enum TouchBinding {
     /// let _ = thrum::__derive::TouchBinding::Look;
     /// ```
     Look,
+    /// Two fingers moved apart or together, where neither is on a button or the stick.
+    ///
+    /// ```
+    /// let _ = thrum::__derive::TouchBinding::Pinch;
+    /// ```
+    Pinch,
 }
 
 #[expect(
@@ -114,6 +120,9 @@ pub(crate) struct TouchButtonDraw {
     pub(crate) pressed: bool,
 }
 
+/// Two fingers closer than this many points are measured as this far apart.
+const CLOSEST: f32 = 16.0;
+
 /// Degrees turned per interface point dragged on `Touch::look_x()` or `Touch::look()`.
 const LOOK_DEGREES_PER_POINT: f32 = 0.35;
 
@@ -132,6 +141,7 @@ pub(crate) struct TouchState {
     pub(crate) has_look_x: bool,
     pub(crate) has_look: bool,
     pub(crate) has_tap: bool,
+    has_pinch: bool,
     pub(crate) buttons: Vec<TouchButtonState>,
     pub(crate) tap: TouchButtonState,
     pub(crate) stick: Option<ActiveStick>,
@@ -140,6 +150,10 @@ pub(crate) struct TouchState {
     pub(crate) drag_x: f32,
     button_contacts: Vec<(u64, usize)>,
     tap_contact: Option<u64>,
+    /// The first two fingers that are on no button and not on the stick, while a pinch is bound.
+    fingers: Vec<(u64, [f32; 2])>,
+    /// How far they have gone apart since this was last read, as a ratio.
+    pinched: f32,
 }
 
 impl Default for TouchState {
@@ -153,6 +167,7 @@ impl Default for TouchState {
             has_look_x: false,
             has_look: false,
             has_tap: false,
+            has_pinch: false,
             buttons: Vec::new(),
             tap: TouchButtonState::default(),
             stick: None,
@@ -161,6 +176,8 @@ impl Default for TouchState {
             drag_x: 0.0,
             button_contacts: Vec::new(),
             tap_contact: None,
+            fingers: Vec::new(),
+            pinched: 1.0,
         }
     }
 }
@@ -178,6 +195,8 @@ impl TouchState {
             Some(("Touch::button", Some(self.buttons[*index].label)))
         } else if self.drag.is_some_and(|(held, _)| held == id) {
             Some(("Touch::drag_x", None))
+        } else if self.fingers.len() == 2 && self.fingers.iter().any(|(held, _)| *held == id) {
+            Some(("Touch::pinch", None))
         } else if self.look.is_some_and(|(held, _)| held == id) {
             Some((
                 if self.has_look {
@@ -250,6 +269,7 @@ impl TouchState {
         let mut has_look_x = false;
         let mut has_look = false;
         let mut has_tap = false;
+        let mut has_pinch = false;
         let mut labels: Vec<&'static str> = Vec::new();
         for (context, list) in bindings {
             if context.is_some_and(|ctx| ctx != current) {
@@ -262,6 +282,7 @@ impl TouchState {
                     TouchBinding::LookX => has_look_x = true,
                     TouchBinding::Look => has_look = true,
                     TouchBinding::Tap => has_tap = true,
+                    TouchBinding::Pinch => has_pinch = true,
                     TouchBinding::Button(label) => {
                         if !labels.contains(&label) {
                             labels.push(label);
@@ -275,6 +296,10 @@ impl TouchState {
         self.has_look_x = has_look_x;
         self.has_look = has_look;
         self.has_tap = has_tap;
+        self.has_pinch = has_pinch;
+        if !has_pinch {
+            self.fingers.clear();
+        }
         if !has_stick {
             self.stick = None;
         }
@@ -359,7 +384,17 @@ impl TouchState {
             });
             return;
         }
-        // 3. Look drag on the other half (or anywhere when no stick is bound).
+        // 3. A second finger ends what the first one turned or dragged: the two pinch.
+        if self.has_pinch && self.fingers.len() < 2 {
+            self.fingers.push((id, pos));
+            if self.fingers.len() == 2 {
+                self.look = None;
+                self.drag = None;
+                self.drag_x = 0.0;
+                return;
+            }
+        }
+        // 4. Look drag on the other half (or anywhere when no stick is bound).
         //    A second contact on the stick's own half never turns the heading.
         if (self.has_look_x || self.has_look)
             && self.look.is_none()
@@ -368,12 +403,12 @@ impl TouchState {
             self.look = Some((id, pos));
             return;
         }
-        // 4. Horizontal drag anywhere on the screen.
+        // 5. Horizontal drag anywhere on the screen.
         if self.has_drag_x && self.drag.is_none() {
             self.drag = Some((id, pos[0]));
             return;
         }
-        // 5. Fallback tap anywhere else.
+        // 6. Fallback tap anywhere else.
         if self.has_tap && self.tap_contact.is_none() {
             self.tap_contact = Some(id);
             press_button(&mut self.tap, epoch, accepts_play_presses);
@@ -402,6 +437,14 @@ impl TouchState {
             }
             return None;
         }
+        if let Some(moved) = self.fingers.iter().position(|(finger, _)| *finger == id) {
+            let before = self.spread();
+            self.fingers[moved].1 = pos;
+            if let (Some(before), Some(after)) = (before, self.spread()) {
+                self.pinched *= after / before;
+                return None;
+            }
+        }
         if let Some((look_id, last)) = &mut self.look
             && *look_id == id
         {
@@ -419,7 +462,35 @@ impl TouchState {
         None
     }
 
+    /// How far apart the two fingers of a pinch are.
+    fn spread(&self) -> Option<f32> {
+        let [(_, a), (_, b)] = self.fingers[..] else {
+            return None;
+        };
+        Some((a[0] - b[0]).hypot(a[1] - b[1]).max(CLOSEST))
+    }
+
+    /// How many times as far apart the fingers of a pinch went since this was last asked.
+    pub(super) fn pinched(&mut self) -> Option<f64> {
+        let times = std::mem::replace(&mut self.pinched, 1.0);
+        (times.to_bits() != 1.0_f32.to_bits()).then_some(f64::from(times))
+    }
+
+    /// Take a finger out of a pinch. The one that stays goes on turning the view from where it is.
+    fn end_pinch(&mut self, id: u64) {
+        let two = self.fingers.len() == 2;
+        self.fingers.retain(|(finger, _)| *finger != id);
+        if let [(left, at)] = self.fingers[..]
+            && two
+            && self.look.is_none()
+            && (self.has_look || self.has_look_x)
+        {
+            self.look = Some((left, at));
+        }
+    }
+
     pub(crate) fn up(&mut self, id: u64) {
+        self.end_pinch(id);
         if let Some(pos) = self.button_contacts.iter().position(|(c, _)| *c == id) {
             let (_, index) = self.button_contacts.remove(pos);
             let still_held = self.button_contacts.iter().any(|(_, idx)| *idx == index);
@@ -461,6 +532,7 @@ impl TouchState {
         self.drag_x = 0.0;
         self.button_contacts.clear();
         self.tap_contact = None;
+        self.fingers.clear();
         for button in &mut self.buttons {
             button.context_frames = 0;
             button.shared_frames = 0;
@@ -500,6 +572,7 @@ impl TouchState {
         self.drag_x = 0.0;
         self.button_contacts.clear();
         self.tap_contact = None;
+        self.fingers.clear();
         for button in &mut self.buttons {
             button.held = false;
             button.frames = 0;
