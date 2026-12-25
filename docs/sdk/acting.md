@@ -96,7 +96,8 @@ fn throw(mut entities: Entities, mut figures: Query<&mut Figure>, hero: Entity, 
   `keep_local` another transform to change the grip.
 - **`right_arm` and `left_arm` hold an arm in a clip's first pose** while the rest of the body walks, waves or crouches.
   Leave them at `None` for a thing that swings with the arm.
-- **Everything on the thing goes with the hand,** in every picture: its lamp, its sound, its own parts. On its way into
+- **Everything on the thing goes with the hand,** in every picture: its lamp, its sound, its own parts. Whoever
+  [carries a lamp](light3d.md#carry-a-lamp) throws no shadow of its light. On its way into
   the hand and out of it, it does not jump.
 - **To your rules the hand is where it is while the figure stands,** whatever the arm does. So a thing that is let go
   falls from the height of a hand. Give it a [`Body3d`](bodies.md) in the same tick to throw it. Measure a sword's

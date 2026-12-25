@@ -167,7 +167,8 @@ because with their sum the dusk was black.
 The camera's eye is held against that same light. A deck outshines the ground it lights by 2.5 stops in any view, as it
 does in a photograph of such a day. The eye goes a tenth of the way to it, which keeps the deck's shape and leaves the
 ground softly lit. What outshines the deck itself is a lamp, and the eye follows that whole (`seen_light` in
-`synthetic/exposure_light.wgsl`).
+`synthetic/exposure_light.wgsl`). By night it stops 1.5 stops short of a lamp, which the low-light key makes half a stop
+in the picture: followed whole, a room lit by one lantern was too dark to read on a laptop by day.
 
 ## The air at the ground
 

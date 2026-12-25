@@ -232,7 +232,8 @@ fn hold(me: Me, guns: Query<(Entity, &Gun)>, mut shown: Shown<Model>) {
 back, so ahead is negative. Say it in every picture. The model's own ahead, `-z`, points ahead, whichever
 way the entity is turned in the world. Any model will do: a shape, a glTF gun, a pair of hands. What is
 attached to it comes along, and so do its `Light3d` and its `Sound`: a held torch lights what the player
-looks at. Give its flame [`Light3d::glow`](light3d.md), or the flame looks black beside its own light.
+looks at. Give its flame `Light3d::glow`, or the flame looks black beside its own light:
+[Carry a lamp](light3d.md#carry-a-lamp) has the whole recipe.
 
 The entity itself stays where your rules put it, which is where other players see it. A clip a rule plays
 on it, such as a reload, shows in the hand too.
