@@ -220,7 +220,9 @@ The answer names what was drawn there, in 2D and in 3D:
   behind it, and `shows` how much of the pixel is its own.
 - `made` is the line of your own Rust that made it: the `spawn`, the `add` or
   `place` in a level, the call on `Draw2d` or `Draw3d`, the call on `Ui`, or the
-  `scene.ground`. A thing that somebody added through `edit` has none.
+  `scene.ground`. A thing that somebody added through `edit` has none. With
+  `before_reload` the code was loaded again since, so look for the call near
+  that line.
 - `asset` is the name in `src/art.rs`, `file` the source it was cooked from, and
   `mesh` and `material` what a model's file calls the part you hit.
 - `kind` is `model`, `shape`, `sprite`, `tile` with its `cell`, `wheel` of the car

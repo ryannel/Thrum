@@ -18,6 +18,7 @@ use thrum_render::{
     capabilities::DeviceCapabilities,
     contribution::{SecondaryViewRequest, ViewAir},
     extract::{ExtractReport, RenderExtractor, SourceTick},
+    pick::Thing,
     runtime::{FrameConfig, FrameError, FrameHost, SceneFrame, SceneSource},
     synthetic::{FrameLighting, PhotometricEnvironment, SyntheticScene, SyntheticView},
 };
@@ -260,6 +261,16 @@ impl Models {
         }
         Picture { view, pixels }
     }
+
+    /// The box that a copy fills on the last picture.
+    pub(super) fn copy_box(&self, key: u64) -> Option<[f32; 4]> {
+        let copy = Thing::Piece {
+            system: thrum_asset_gpu::COPIES,
+            key,
+            part: 0,
+        };
+        self.host.thing_box(&copy, [SIZE, SIZE])
+    }
 }
 
 pub(super) struct Picture {
@@ -275,11 +286,16 @@ impl Picture {
         reason = "a point in view lies within the picture"
     )]
     pub(super) fn at(&self, point: [f32; 3]) -> [f32; 3] {
+        let [x, y] = self.pixel(point).map(|side| side as usize);
+        let offset = (y * SIZE as usize + x) * 4;
+        std::array::from_fn(|channel| f32::from(self.pixels[offset + channel]))
+    }
+
+    /// Where the camera sees `point`, in pixels.
+    pub(super) fn pixel(&self, point: [f32; 3]) -> [f32; 2] {
         let clip = glam::Mat4::from_cols_array_2d(&self.view.view_proj_columns())
             .project_point3(point.into());
-        let texel = |clip: f32| ((clip * 0.5 + 0.5) * SIZE as f32) as usize;
-        let offset = (texel(-clip.y) * SIZE as usize + texel(clip.x)) * 4;
-        std::array::from_fn(|channel| f32::from(self.pixels[offset + channel]))
+        [clip.x, -clip.y].map(|clip| (clip * 0.5 + 0.5) * SIZE as f32)
     }
 
     fn brightness(&self, point: [f32; 3]) -> f32 {
