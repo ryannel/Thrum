@@ -100,10 +100,15 @@ const HOURS: [(&str, f64, &[&str]); 3] = [
 const LETTERBOX: &str = "valley-letterbox";
 
 /// The SDK's standard look: the program, its scene and the picture.
-const GAMES: [(&str, Option<&str>, &str); 6] = [
+const GAMES: [(&str, Option<&str>, &str); 7] = [
     ("picture-lamplight", Some("Yard(still: false)"), "yard"),
     ("picture-lamplight", Some("Street(still: false)"), "street"),
     ("picture-lamplight", Some("Room(still: false)"), "room"),
+    (
+        "picture-lamplight",
+        Some("Doorway(still: false)"),
+        "doorway",
+    ),
     ("picture-gunsmoke", Some("Room(still: false)"), "gunsmoke"),
     ("picture-template-3d", None, "template-3d"),
     (

@@ -1,12 +1,14 @@
-//! Three places that show how a 3D scene looks with nothing set but its sky and its lamps: a yard
-//! at noon, a street at dusk and a lit room at night. Each is built from the SDK's shapes and
-//! materials alone, and its camera moves, so a fault that only shows in motion shows here.
+//! Four places that show how a 3D scene looks with nothing set but its sky and its lamps: a yard
+//! at noon, a street at dusk, a lit room at night, and a room by day with no light but what comes
+//! in when its door opens. Each is built from the SDK's shapes and materials alone, and its camera
+//! moves, so a fault that only shows in motion shows here.
 //!
 //! ```sh
 //! cd examples/lamplight
 //! cargo play
 //! cargo play --scene 'Street(still: false)'
 //! cargo play --scene 'Room(still: true)'
+//! cargo play --scene 'Doorway(still: true)'
 //! ```
 //!
 //! `still` holds the camera at the start of its path. `THRUM_LAMPLIGHT_LOOK` set to `plain` when the
@@ -14,10 +16,10 @@
 
 pub mod rules;
 
-use rules::{Flame, Room, Street, Worn, Yard};
+use rules::{Door, Doorway, Flame, Room, Street, Worn, Yard};
 use thrum::prelude::*;
 
-/// Describe the game with its three places.
+/// Describe the game with its four places.
 pub fn game() -> Game {
     let look = match option_env!("THRUM_LAMPLIGHT_LOOK") {
         Some("plain") => Look::plain(),
@@ -25,12 +27,14 @@ pub fn game() -> Game {
     };
     Game::new("Lamplight")
         .add(rules_module!(crate::rules))
+        .component::<Door>()
         .component::<Flame>()
         .component::<Worn>()
         .look(look)
         .scene(yard)
         .scene(street)
         .scene(room)
+        .scene(doorway)
 }
 
 fn yard(scene: &mut Scene<Yard>) {
@@ -89,6 +93,29 @@ fn room(scene: &mut Scene<Room>) {
                 &mut camera,
                 [3.0 - 1.2 * sway, 1.6, 2.4 - 0.5 * sway],
                 [-1.0 + 2.2 * sway, 1.0, -1.5],
+            );
+        },
+    );
+}
+
+fn doorway(scene: &mut Scene<Doorway>) {
+    // The Sun stands before the door, high enough to reach a few paces in.
+    scene.sky(Sky::clear().sun(35.0, 20.0));
+    scene.ground(Ground::flat().material(Color::hex(0x7d_8a_55)));
+    scene.camera(Camera3d::looking_at([2.6, 1.6, 2.2], [-0.5, 1.0, -3.0]).fov(65.0));
+    scene.on_enter(rules::build_doorway);
+    scene.rules((rules::walk, rules::swing));
+    scene.each_frame(
+        |frame: Frame, place: Res<'_, Doorway>, mut camera: Screen<'_, Camera3d>| {
+            let sway = if place.still {
+                0.0
+            } else {
+                (frame.in_scene() * 0.35).sin()
+            };
+            look(
+                &mut camera,
+                [2.6 - 0.8 * sway, 1.6, 2.2],
+                [-0.5 - 0.6 * sway, 1.0, -3.0],
             );
         },
     );

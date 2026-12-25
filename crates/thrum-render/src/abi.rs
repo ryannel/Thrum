@@ -178,7 +178,7 @@ pub struct MaterialRecord {
     pub emissive_cutoff: [f32; 4],
     /// Occlusion strength, roughness, metallic and normal scale.
     pub surface: [f32; 4],
-    /// Versioned semantic flags/IDs; synthetic profile requires all zero.
+    /// Versioned semantic flags/IDs; the synthetic profile takes only [`Self::LAMP`], in the first.
     pub flags: [u32; 4],
     /// Base, normal, ORM and emissive layer, all validated against their class.
     pub texture_layers: [u32; 4],
@@ -198,6 +198,11 @@ impl Default for MaterialRecord {
     }
 }
 impl MaterialRecord {
+    /// In the first of the flags: the surface is a lamp's own body, and what it gives off is the
+    /// light of that lamp. Light that bounces then comes from what the lamp lights and not a second
+    /// time from here.
+    pub const LAMP: u32 = 2;
+
     /// Validate semantics and encode the exact shared 96-byte record.
     ///
     /// # Errors

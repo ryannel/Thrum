@@ -1,44 +1,28 @@
-// LIGHTING WP2: Probe volume atlas write + octahedral 1-texel wrap border pass.
-
-const IRR_INTERIOR: u32 = 6u;
-const IRR_TILE: u32 = 8u;
-const DIST_INTERIOR: u32 = 10u;
-const DIST_TILE: u32 = 12u;
+// Write each updated probe's tiles into the atlas, with a border that wraps as the octahedral map does.
 
 @group(0) @binding(0) var<uniform> probe_config: ProbeVolumeConfig;
 @group(0) @binding(1) var<storage, read> staged_irr: array<vec4<f32>>;
 @group(0) @binding(2) var<storage, read> staged_dist: array<f32>;
-@group(0) @binding(3) var probe_irradiance_out: texture_storage_2d_array<rgba16float, write>;
-@group(0) @binding(4) var probe_distance_out: texture_storage_2d_array<rgba16float, write>;
+@group(0) @binding(3) var probe_atlas_out: texture_storage_2d_array<rgba16float, write>;
 
-// Map a tile coordinate (tx, ty) in [0, tile) to the matching interior coordinate in [0, interior)
-// using octahedral wrap rules for the 1-texel border.
-fn oct_border_source(tx: u32, ty: u32, interior: u32) -> vec2<u32> {
-    let last = interior + 1u;
-    let left = tx == 0u;
-    let right = tx == last;
-    let top = ty == 0u;
-    let bottom = ty == last;
+// Which texel inside a tile a texel of it shows. A border texel shows the one that its place wraps to.
+fn oct_border_source(texel: vec2<u32>, side: u32) -> vec2<u32> {
+    let last = side + 1u;
+    let left = texel.x == 0u;
+    let right = texel.x == last;
+    let top = texel.y == 0u;
+    let bottom = texel.y == last;
     if (left || right) && (top || bottom) {
-        // Corner wraps to the diagonally opposite interior corner.
-        return vec2<u32>(
-            select(0u, interior - 1u, left),
-            select(0u, interior - 1u, top),
-        );
+        // A corner wraps to the corner across from it.
+        return vec2<u32>(select(0u, side - 1u, left), select(0u, side - 1u, top));
     }
-    if left {
-        return vec2<u32>(0u, interior - 1u - (ty - 1u));
+    if left || right {
+        return vec2<u32>(select(0u, side - 1u, right), side - texel.y);
     }
-    if right {
-        return vec2<u32>(interior - 1u, interior - 1u - (ty - 1u));
+    if top || bottom {
+        return vec2<u32>(side - texel.x, select(0u, side - 1u, bottom));
     }
-    if top {
-        return vec2<u32>(interior - 1u - (tx - 1u), 0u);
-    }
-    if bottom {
-        return vec2<u32>(interior - 1u - (tx - 1u), interior - 1u);
-    }
-    return vec2<u32>(tx - 1u, ty - 1u);
+    return texel - vec2<u32>(1u);
 }
 
 @compute @workgroup_size(64, 1, 1)
@@ -47,42 +31,36 @@ fn main(
     @builtin(local_invocation_index) tid: u32,
 ) {
     let slot = wgid.x;
+    let stride = probe_config.schedule.y;
     if slot >= probe_config.schedule.z {
         return;
     }
+    let probe_idx = slot * stride + (stride - probe_config.schedule.x % stride) % stride;
+    let cascade_idx = i32(probe_idx / PROBES_IN_CASCADE);
+    let probe = probe_idx % PROBES_IN_CASCADE;
 
-    let irr_base = slot * (IRR_INTERIOR * IRR_INTERIOR);
-    let dist_base = slot * (DIST_INTERIOR * DIST_INTERIOR);
-    let stride = max(probe_config.schedule.y, 1u);
-    let frame_mod = probe_config.dims_frame.w % stride;
-    let phase = (stride - frame_mod) % stride;
-    let probe_idx = slot * stride + phase;
+    // 8x8 = 64 texels of light.
+    let light = vec2<u32>(tid % PROBE_LIGHT_TILE, tid / PROBE_LIGHT_TILE);
+    let light_from = oct_border_source(light, PROBE_LIGHT_SIDE);
+    let light_at = slot * (PROBE_LIGHT_SIDE * PROBE_LIGHT_SIDE) + light_from.y * PROBE_LIGHT_SIDE + light_from.x;
+    textureStore(probe_atlas_out, probe_light_tile(probe) + light, cascade_idx,
+        vec4<f32>(staged_irr[light_at].rgb, 1.0));
 
-    let dims = probe_config.dims_frame.xyz;
-    let probes_per_cascade = dims.x * dims.y * dims.z;
-    let cascade_idx = probe_idx / probes_per_cascade;
-    let local_idx = probe_idx - cascade_idx * probes_per_cascade;
-    let sx = local_idx % dims.x;
-    let yz = local_idx / dims.x;
-    let sz = yz % dims.z;
-    let sy = yz / dims.z;
-    let tile_row = sy * dims.z + sz;
-
-    // 8x8 = 64 irradiance texels (interior + 1px octahedral wrap border).
-    let ix = tid % IRR_TILE;
-    let iy = tid / IRR_TILE;
-    let isrc = oct_border_source(ix, iy, IRR_INTERIOR);
-    let irr_val = staged_irr[irr_base + isrc.y * IRR_INTERIOR + isrc.x].rgb;
-    let irr_coord = vec2<i32>(i32(sx * IRR_TILE + ix), i32(tile_row * IRR_TILE + iy));
-    textureStore(probe_irradiance_out, irr_coord, i32(cascade_idx), vec4<f32>(irr_val, 1.0));
-
-    // 12x12 = 144 distance texels (interior + 1px octahedral wrap border).
-    for (var t = tid; t < DIST_TILE * DIST_TILE; t = t + 64u) {
-        let dx = t % DIST_TILE;
-        let dy = t / DIST_TILE;
-        let dsrc = oct_border_source(dx, dy, DIST_INTERIOR);
-        let dist_val = staged_dist[dist_base + dsrc.y * DIST_INTERIOR + dsrc.x];
-        let dist_coord = vec2<i32>(i32(sx * DIST_TILE + dx), i32(tile_row * DIST_TILE + dy));
-        textureStore(probe_distance_out, dist_coord, i32(cascade_idx), vec4<f32>(dist_val, 0.0, 0.0, 0.0));
+    // 12x12 = 144 texels of distance, by the first of the four probes that share them.
+    if probe_distance_channel(probe) != 0u {
+        return;
+    }
+    for (var t = tid; t < PROBE_DISTANCE_TILE * PROBE_DISTANCE_TILE; t = t + 64u) {
+        let texel = vec2<u32>(t % PROBE_DISTANCE_TILE, t / PROBE_DISTANCE_TILE);
+        let seen_from = oct_border_source(texel, PROBE_DISTANCE_SIDE);
+        var seen = vec4<f32>(0.0);
+        for (var channel = 0u; channel < 4u; channel = channel + 1u) {
+            if probe + 32u * channel < PROBES_IN_CASCADE {
+                let from_slot = slot + 32u / stride * channel;
+                seen[channel] = staged_dist[from_slot * (PROBE_DISTANCE_SIDE * PROBE_DISTANCE_SIDE)
+                    + seen_from.y * PROBE_DISTANCE_SIDE + seen_from.x];
+            }
+        }
+        textureStore(probe_atlas_out, probe_distance_tile(probe) + texel, cascade_idx, seen);
     }
 }

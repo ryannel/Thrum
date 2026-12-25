@@ -78,9 +78,12 @@ def lock(file, how):
 
 
 def taken(file):
-    if lock(file, fcntl.LOCK_EX):
-        fcntl.flock(file, fcntl.LOCK_UN)
-        return False
+    """Whether somebody holds this file. Another run that only looks, as this one does, is gone a moment later."""
+    for _ in range(3):
+        if lock(file, fcntl.LOCK_EX):
+            fcntl.flock(file, fcntl.LOCK_UN)
+            return False
+        time.sleep(0.01)
     return True
 
 

@@ -11,8 +11,8 @@ pub(crate) const PASS: &str = "cloud sky overlay";
 pub(crate) const DEFAULT_OVERLAY_SLICES: u32 = 8;
 // A step of this many degrees distinguishes normal solar motion from a fast scrub.
 const FAST_SUN_STEP: f32 = 0.1;
-/// A change of coverage or type that the overlay follows at once. A scene with no rays reads its light
-/// from here, and when a turning sky waited for the next interval the light fell in steps.
+/// A change of coverage or type that the overlay follows at once. A scene without bounced light reads
+/// the sky's from here, and when a turning sky waited for the next interval the light fell in steps.
 const CLOUD_STEP: f64 = 0.003;
 
 #[derive(Clone, Copy, PartialEq)]

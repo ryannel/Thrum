@@ -17,7 +17,6 @@ mod feed;
 mod gpu;
 mod maker;
 mod pages;
-#[cfg(not(target_arch = "wasm32"))]
 mod rays;
 mod select;
 
@@ -38,6 +37,7 @@ use casts::Cast;
 use gpu::{CORNERS, Frame, Kit, PaintPlace, Programs, Soils, Store, WALL};
 use maker::{Maker, Want, make_all};
 use pages::{Drawn, Pages, SHARP, float};
+use rays::{Rays, Tracer};
 use select::{Eye, RING, START};
 
 /// Texels a frame paints beside pages with nothing yet: four whole ones.
@@ -56,9 +56,8 @@ pub struct Ground {
     cast: Option<Cast>,
     /// When the last picture was begun, for ground that comes up in time.
     clock: Option<Instant>,
-    /// The scene traces rays, so the ground has to be there for them.
-    #[cfg(not(target_arch = "wasm32"))]
-    wants_rays: bool,
+    /// What traces the scene's rays, for which the ground has to be there.
+    tracer: Option<Tracer>,
 }
 
 /// The group that the ground is bound to: after the scene's camera and light where it is shaded, and
@@ -90,8 +89,7 @@ struct Live {
     cast: Option<Cast>,
     /// The device has drawn this ground before.
     known: bool,
-    #[cfg(not(target_arch = "wasm32"))]
-    rays: Option<rays::Rays>,
+    rays: Option<Rays>,
 }
 
 impl Ground {
@@ -106,8 +104,7 @@ impl Ground {
             maker: None,
             cast: None,
             clock: None,
-            #[cfg(not(target_arch = "wasm32"))]
-            wants_rays: false,
+            tracer: None,
         }
     }
 
@@ -152,15 +149,13 @@ impl Ground {
                 mirrored: Default::default(),
                 cast: None,
                 known: false,
-                #[cfg(not(target_arch = "wasm32"))]
                 rays: None,
             });
         }
         if let Some(live) = &mut self.live {
             live.pages.lose(asked.withheld);
-            #[cfg(not(target_arch = "wasm32"))]
-            if self.wants_rays != live.rays.is_some() {
-                live.rays = self.wants_rays.then(rays::Rays::new);
+            if self.tracer != live.rays.as_ref().map(|rays| rays.tracer) {
+                live.rays = self.tracer.map(Rays::new);
             }
         }
         Some((asked.patient, asked.stands))
@@ -384,9 +379,10 @@ impl SceneContribution for Ground {
         let mut held = MemoryTally::default();
         if let Some(live) = &self.live {
             live.store.memory(&live.soils, &mut held);
-            #[cfg(not(target_arch = "wasm32"))]
-            if let Some(rays) = &live.rays {
-                held.bytes("shape for rays", rays.bytes());
+            // A shader's tree is counted with those of the scene.
+            let rays = live.rays.as_ref().map_or(0, Rays::bytes);
+            if rays > 0 {
+                held.bytes("shape for rays", rays);
             }
         }
         vec![held.finish(OWNER, None)]
@@ -414,15 +410,14 @@ impl SceneContribution for Ground {
             return Err(FrameError::InvalidState("the ground has no device"));
         };
         let programs = Programs::new(surface, &kit.bindings);
-        let (generation, rays) = (surface.generation, surface.ray_demand);
+        let (generation, tracer) = (surface.generation, Tracer::of(surface));
         Ok(thrum_render::contribution::ContributionCandidate::new(
             self.passes(),
             self.effect_graph(),
-            move |owner: &mut Self| owner.install(generation, fresh, programs, rays),
+            move |owner: &mut Self| owner.install(generation, fresh, programs, tracer),
         ))
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn ray_instances(&self, instances: &mut thrum_render::contribution::RayInstances<'_>) {
         if let Some(live) = &self.live
             && let Some(rays) = &live.rays
@@ -446,11 +441,11 @@ impl SceneContribution for Ground {
             return Ok(());
         };
         let programs = Programs::new(surface, &kit.bindings);
-        self.install(surface.generation, fresh, programs, surface.ray_demand);
+        self.install(surface.generation, fresh, programs, Tracer::of(surface));
         Ok(())
     }
 
-    fn encode_upload(&mut self, encoder: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
+    fn encode_upload(&mut self, _: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
         let now = Instant::now();
         let passed = self.clock.map_or(0.0, |before| {
             now.duration_since(before).as_secs_f32().min(0.1)
@@ -471,12 +466,9 @@ impl SceneContribution for Ground {
         live.choose(kit, eye, passed, patient);
         maker.ask(&live.shown.land, &live.pages.wants);
         live.list(kit, frame, eye);
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(rays) = &mut live.rays {
-            rays.build(kit, &live.shown.land, encoder, patient);
+            rays.build(kit, &live.shown.land, patient);
         }
-        #[cfg(target_arch = "wasm32")]
-        let _ = encoder;
     }
 
     fn computes(&self, _: &ContributionFrame) -> bool {
@@ -567,17 +559,18 @@ impl SceneContribution for Ground {
 }
 
 impl Ground {
-    fn install(&mut self, generation: u64, kit: Option<Kit>, programs: Programs, rays: bool) {
+    fn install(
+        &mut self,
+        generation: u64,
+        kit: Option<Kit>,
+        programs: Programs,
+        tracer: Option<Tracer>,
+    ) {
         if let Some(kit) = kit {
             self.kit = Some((generation, kit));
             self.live = None;
         }
         self.programs = Some(programs);
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.wants_rays = rays;
-        }
-        #[cfg(target_arch = "wasm32")]
-        let _ = rays;
+        self.tracer = tracer;
     }
 }

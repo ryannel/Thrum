@@ -129,8 +129,25 @@ throws a shadow. A lamp past those 32 shines through walls, so in a large buildi
 inside its room. All of them may shine on one spot, but each pixel pays for every lamp that reaches it, so
 where many stand together give each a short reach.
 
-A device that can trace rays and fails to make them ready draws as one that cannot, and the game's output
-then says that it goes on without rays and why.
+## Light that bounces
+
+What the Sun or a lamp lights shines on, in its own colour, on what is round it. Somebody who stands before
+a lamp is lit by the wall behind you, and a red wall warms the floor at its foot. A room takes the daylight
+that comes in at its door and is dark once the door is shut. There is nothing to set.
+
+- **A wall stops the light, however thin, and a gap lets the sky in.** For a dark room, let its walls, floor
+  and ceiling meet.
+- **It follows a change**, such as a door that opens or a lamp that goes out, within a few seconds. A camera
+  cut to another place is lit from its first picture.
+- **Solids, levels, terrain and models stop and colour it.** Walking people and plants take it, and what is behind
+  them is lit as if they were not there. A lake and a river take only the light of the Sun and the sky.
+- **The light of sixteen lamps bounces**, the ones that matter most from the camera. Any other lamp lights only
+  what it shines on.
+- **It reaches 80 m from the camera to each side, and 40 m up and down.** Past that the sky lights the shade.
+
+It is the same on every device. Where the hardware traces rays it finds what each lights, and elsewhere, as in
+Chrome, a shader does. A device that can trace rays and fails to make them ready draws as one that cannot, and
+the game's output then says that it goes on without rays and why.
 
 ## The look
 
@@ -165,6 +182,8 @@ four. A part's row is what the picture saves without it.
 | `contact` | 0.1 | 0.4 | 0.6 | Things seem to float a little. |
 | `Look::plain()` | 3.1 | 4.0 | 5.1 | What is left with every part off. |
 
+Chrome on the same Mac takes 7.1, 9.1 and 11.0 ms for everything.
+
 What nobody sees costs little: a solid outside the picture is not drawn. The Sun's shadow maps are kept from one
 picture to the next, and only the part where something moved is drawn again. So a scene that mostly stands still
 pays little for its shadows, and one with thousands of moving bodies pays for each of them.
@@ -182,6 +201,7 @@ and come back when there is room.
 | `Outdoors` | The edge of a cloud is a little softer while the camera turns. |
 | `Air` | The light of the sky and the haze follow a moving Sun in small steps. |
 | `LampShadows` | The shadow of something quick beside a lamp lags. |
+| `BouncedLight` | A room takes longer to fill with light when its door opens. |
 | `Contact` | Shade in corners is coarser. |
 | `Particles` | New bursts and streams throw 60 and then 30 parts of a hundred of their particles. |
 | `Reflections` | A dull floor loses its reflections, then a smooth one too. |

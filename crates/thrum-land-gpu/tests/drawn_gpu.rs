@@ -11,8 +11,11 @@ use thrum_core::{
 use thrum_land::{Heights, Land, Noise, Number, Soil};
 use thrum_land_gpu::{Feed, Ground, MadeSoil, Pictures, Shown, SoilLook};
 use thrum_render::{
+    abi::MaterialRecord,
+    atmosphere::AtmosphereFrame,
+    capabilities::{DeviceCapabilities, GlobalIlluminationRequest, HardwareRequest, RayProvider},
     contribution::{SceneContributions, SecondaryViewRequest, ViewAir, ViewClipPlane},
-    extract::{ExtractReport, RenderExtractor, SourceTick},
+    extract::{ExtractReport, RenderExtractor, RenderRow, SourceTick},
     runtime::{FrameConfig, FrameError, FrameHost, FrameWorld, SceneFrame, SceneSource},
     synthetic::{FrameLighting, PhotometricEnvironment, SyntheticScene, SyntheticView},
 };
@@ -84,11 +87,15 @@ impl FrameWorld for Still {
     }
 }
 
-/// Whatever camera and Sun the test holds.
-struct Camera(Arc<Mutex<(SyntheticView, FrameLighting)>>);
+/// Whatever camera and Sun the test holds, and what stands on the ground.
+struct Camera(Arc<Mutex<(SyntheticView, FrameLighting)>>, Vec<RenderRow>);
 impl SceneSource<SourceTick> for Camera {
     fn extract(&self, into: &mut RenderExtractor, page: &SourceTick) -> ExtractReport {
-        into.extract(*page, [0.0; 3], |_| {})
+        into.extract(*page, [0.0; 3], |rows| {
+            for row in &self.1 {
+                rows.push_row(*row);
+            }
+        })
     }
     fn frame(
         &self,
@@ -110,21 +117,21 @@ struct Stage {
     frames: u32,
 }
 
-/// A thousand metres of hills, of a soil that lies everywhere and one that lies where it is steep.
-fn land(seed: u32) -> Arc<Land> {
+/// So many metres of hills, of a soil that lies everywhere and one that lies where it is steep.
+fn land(across: u16) -> Arc<Land> {
     let n = Number::literal;
     let height = move |x: Number, z: Number| {
-        let noise = Noise::new(seed);
-        noise.hills(x, z, n(190.0)) * n(34.0) + noise.hills(z, x, n(23.0)) * n(1.8)
+        const HILLS: Noise = Noise::new(9);
+        HILLS.hills(x, z, n(190.0)) * n(34.0) + HILLS.hills(z, x, n(23.0)) * n(1.8)
     };
     let steep = Soil {
         steep: Some([n(0.35), n(0.6)]),
         ..Soil::default()
     };
     let land = Land::new(
-        [1_024; 2],
+        [i32::from(across); 2],
         n(1.0),
-        [n(-512.0); 2],
+        [n(f32::from(across) * -0.5); 2],
         Heights::Rule(Box::new(height)),
         vec![Soil::default(), steep],
     );
@@ -151,38 +158,60 @@ impl Stage {
             thrum_test_support::Profile::Portable,
             &thrum_test_support::Restriction::default(),
         )?;
-        let feed = Feed::default();
-        feed.show(Some(Shown {
-            land: land(9),
+        let device = (&opened.capabilities, &opened.queue);
+        let shown = Shown {
+            land: land(1_024),
             soils: soils.into(),
-        }));
-        let mut scene = SyntheticScene::grid(1).expect("scene");
+        };
+        let bounce = GlobalIlluminationRequest::Off;
+        Some(Self::on(device, extent, shown, bounce, LIGHT, Vec::new()))
+    }
+
+    fn on(
+        (capabilities, queue): (&DeviceCapabilities, &wgpu::Queue),
+        extent: [u32; 2],
+        shown: Shown,
+        bounce: GlobalIlluminationRequest,
+        light: FrameLighting,
+        rows: Vec<RenderRow>,
+    ) -> Self {
+        let feed = Feed::default();
+        feed.show(Some(shown));
+        let slots = u32::try_from(rows.len()).expect("few").max(1);
+        let mut scene = SyntheticScene::grid(slots).expect("scene");
         scene.sun_shadows = true;
-        scene.instances[0].deactivate();
-        let camera = Arc::new(Mutex::new((scene.view, LIGHT)));
+        scene.global_illumination = bounce;
+        scene.materials[0] = MaterialRecord {
+            base_rgba: [0.8, 0.8, 0.8, 1.0],
+            ..MaterialRecord::default()
+        };
+        for instance in &mut scene.instances {
+            instance.deactivate();
+        }
+        let camera = Arc::new(Mutex::new((scene.view, light)));
         let config = FrameConfig {
             render_extent: extent,
             surface: None,
         };
         let mut host = pollster::block_on(FrameHost::new(
-            &opened.capabilities,
-            &opened.queue,
+            capabilities,
+            queue,
             config,
             Still,
-            Camera(Arc::clone(&camera)),
+            Camera(Arc::clone(&camera), rows),
             scene,
             1.0 / 12_000.0,
         ))
         .expect("host");
         host.set_scene_contribution(Box::new(Ground::new(feed.clone())))
             .expect("ground");
-        Some(Self {
+        Self {
             host,
             camera,
             feed,
             extent,
             frames: 0,
-        })
+        }
     }
 
     fn look(&self, eye: [f32; 3], target: [f32; 3]) {
@@ -296,6 +325,82 @@ fn a_change_of_level_does_not_show() {
     // Yet the ground it ends with is not the ground it began with.
     stage.feed.stand(Some([0.0, 330.0]));
     assert!(changed(&before, &stage.picture(eye, target), 12) > 1_000);
+}
+
+/// How high the ground is at the origin.
+fn middle() -> f32 {
+    f32::from_bits(land(2).height(1, 1).to_bits())
+}
+
+/// Four walls that stand deep in the hills and a roof, round the origin. The hills are the floor.
+fn hut() -> Vec<RenderRow> {
+    let parts = [
+        ([0.0, 6.2, 0.0], [4.2, 0.2, 4.2]),
+        ([0.0, 0.0, -4.0], [4.2, 6.1, 0.2]),
+        ([0.0, 0.0, 4.0], [4.2, 6.1, 0.2]),
+        ([-4.0, 0.0, 0.0], [0.2, 6.1, 4.2]),
+        ([4.0, 0.0, 0.0], [0.2, 6.1, 4.2]),
+    ];
+    let ground = f64::from(middle());
+    let row = |(([x, y, z], half), slot): (([f64; 3], [f32; 3]), u32)| {
+        RenderRow::new(slot, 1, u128::from(slot) + 1, [x, y + ground, z], 0)
+            .with_turn([0.0, 0.0, 0.0, 1.0], half)
+    };
+    parts.into_iter().zip(0..).map(row).collect()
+}
+
+/// The hills stop the light that comes from below, for the hardware's rays and for a shader's.
+#[test]
+fn a_hut_whose_floor_is_the_hills_is_dark() {
+    let name = "a hut on the hills";
+    let Some(gpu) = thrum_test_support::gpu(name, Some(wgpu::Backend::Metal)) else {
+        return;
+    };
+    let ground = middle();
+    let noon = AtmosphereFrame::new([0.2, 0.95, 0.2], 100_000.0, [1.0; 3], ground + 2.0, 1);
+    let noon = FrameLighting::Atmosphere(noon.expect("a day"));
+    let hardware = HardwareRequest::parse("ray-query").expect("ray queries");
+    for (rays, recipe, requests) in [
+        (RayProvider::Compute, "portable", &[][..]),
+        (RayProvider::Hardware, "apple-tile", &hardware),
+    ] {
+        let restriction = thrum_test_support::Restriction::default();
+        let profile = thrum_test_support::Profile::Portable;
+        let opened = gpu
+            .fresh_adapter()
+            .device_with_hardware(profile, &restriction, 1, requests);
+        let Ok((_, queue, capabilities)) = opened else {
+            thrum_test_support::skip(name, "this device's hardware traces no rays");
+            continue;
+        };
+        let capabilities = capabilities.with_recipe_override(recipe).expect("recipe");
+        let clay = soil(Pictures::None, [0.6, 0.6, 0.6]);
+        let shown = Shown {
+            land: land(128),
+            soils: [clay.clone(), clay].into(),
+        };
+        let mut stage = Stage::on(
+            (&capabilities, &queue),
+            [160, 90],
+            shown,
+            GlobalIlluminationRequest::Probes { reach: 2.0 },
+            noon,
+            hut(),
+        );
+        let traced = stage.host.global_illumination_selection().ray_provider;
+        assert_eq!(traced, Some(rays));
+        stage.feed.wait(true);
+        let at = |[x, y, z]: [f32; 3]| [x, ground + y, z];
+        let mean = |picture: &[u8]| {
+            let pixels = picture.as_chunks::<4>().0;
+            let sum: usize = pixels.iter().map(|pixel| usize::from(pixel[0])).sum();
+            sum / pixels.len()
+        };
+        let inside = mean(&stage.picture(at([3.0, 4.0, 3.0]), at([-3.0, 3.0, -3.0])));
+        let outside = mean(&stage.picture(at([0.0, 30.0, 30.0]), at([0.0, 0.0, 0.0])));
+        println!("{rays:?}: inside {inside} of 255, outside {outside}");
+        assert!(outside > 60 && inside < 6, "{rays:?}: {inside}, {outside}");
+    }
 }
 
 #[test]

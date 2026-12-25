@@ -18,7 +18,7 @@
 
 use std::ops::Range;
 
-use super::raytrace::MeshStructure;
+use super::raytrace::{MeshStructure, RayShape};
 
 /// One mesh vertex in local space, packed as the 48 bytes the camera and
 /// Sun caster shaders fetch.
@@ -194,6 +194,8 @@ pub(super) struct MeshArena {
     gpu: Option<ArenaBuffers>,
     ray_meshes: Option<Vec<MeshStructure>>,
     ray_hit_normals: bool,
+    /// Each row as a shader traces it, on a device whose hardware does not.
+    ray_shapes: Option<Vec<RayShape>>,
     live: bool,
     live_geometry: Vec<std::sync::Arc<super::SyntheticMesh>>,
 }
@@ -218,6 +220,7 @@ impl MeshArena {
             gpu: None,
             ray_meshes: None,
             ray_hit_normals: false,
+            ray_shapes: None,
             live: false,
             live_geometry: Vec::new(),
         };
@@ -255,15 +258,42 @@ impl MeshArena {
     }
 
     pub(super) fn row_normals(&self, row: MeshRow) -> super::raytrace::RayNormals {
-        let base = row.base_vertex as usize;
-        let v_end = base + row.vertex_count as usize;
-        let positions: Vec<[f32; 3]> = self.vertices[base..v_end]
-            .iter()
-            .map(|vertex| vertex.position)
-            .collect();
-        let i_start = row.first_index as usize;
-        let i_end = i_start + row.index_count as usize;
-        super::raytrace::RayNormals::from_triangles(&positions, &self.indices[i_start..i_end])
+        let (positions, indices) = self.row_triangles(&row);
+        super::raytrace::RayNormals::from_triangles(&positions, indices)
+    }
+
+    fn row_triangles(&self, row: &MeshRow) -> (Vec<[f32; 3]>, &[u32]) {
+        let vertices = &self.vertices[row.vertices()];
+        (
+            vertices.iter().map(|vertex| vertex.position).collect(),
+            &self.indices[row.indices()],
+        )
+    }
+
+    /// Keep each row's shape too, for a shader to trace.
+    pub(super) fn enable_ray_shapes(&mut self) {
+        let shapes = self.rows.iter().map(|row| {
+            let (positions, indices) = self.row_triangles(row);
+            RayShape::from_triangles(&positions, indices)
+        });
+        self.ray_shapes = Some(shapes.collect());
+    }
+
+    pub(super) fn ray_shapes(&self) -> Option<&[RayShape]> {
+        self.ray_shapes.as_deref()
+    }
+
+    pub(super) fn install_ray_shape(&mut self, mesh: MeshId, shape: RayShape) {
+        if let Some(shapes) = &mut self.ray_shapes {
+            shapes[mesh.row() as usize] = shape;
+        }
+    }
+
+    /// Whether another arena keeps its rows for the same rays, so that one may take the other's
+    /// place.
+    pub(super) fn traced_alike(&self, other: &Self) -> bool {
+        self.ray_demand() == other.ray_demand()
+            && self.ray_shapes.is_some() == other.ray_shapes.is_some()
     }
 
     pub(super) fn discard_ray_preparation(&mut self) {

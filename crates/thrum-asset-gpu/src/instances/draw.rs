@@ -1069,13 +1069,8 @@ impl BoundInstances for Bound {
             for copy in wear.copies.iter().filter(|copy| copy.traced) {
                 let row = copy.row as usize;
                 let transform = std::array::from_fn(|at| state.data[row + at / 4][at % 4]);
-                instances.offer_reflected(
-                    &ray.blas,
-                    transform,
-                    if copy.casts { 0b11 } else { 0b10 } | RAY_MASK_REFLECTED,
-                    Some(colour),
-                    ray.normals.as_ref(),
-                );
+                let mask = if copy.casts { 0b11 } else { 0b10 } | RAY_MASK_REFLECTED;
+                ray.offer(instances, transform, mask, colour);
             }
         }
     }

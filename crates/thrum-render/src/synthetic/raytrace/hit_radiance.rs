@@ -6,9 +6,10 @@ use std::collections::HashMap;
 use super::normals::RayNormals;
 use crate::atmosphere::EnvironmentProducts;
 use crate::binding;
+use crate::capabilities::RayProvider;
 use crate::contribution::{QualityInvalidation, QualityKnob, QualitySettings};
 use crate::graph::{CompiledPass, GraphColorAttachment};
-use crate::records::{RayHitConfig, RayHitRecord};
+use crate::records::{RayHitConfig, RayHitRecord, RayNode, RayThing};
 use crate::runtime::DeviceSite;
 use crate::shaders::wgsl;
 use crate::synthetic::cluster::HIT_LAMP_LANES;
@@ -31,8 +32,12 @@ pub struct HitRadianceProducts {
     pub layout: wgpu::BindGroupLayout,
     entries: Vec<wgpu::BindGroupLayoutEntry>,
     sun_optical_depth: bool,
+    provider: RayProvider,
     group_handle: std::sync::Arc<std::sync::Mutex<Option<wgpu::BindGroup>>>,
 }
+
+/// The light at a hit that comes from everywhere at once, for a scene without probes.
+const OPEN_SKY: &str = "fn ray_hit_indirect_irradiance(_world_point: vec3<f32>, world_normal: vec3<f32>) -> vec3<f32> { return environment_diffuse(world_normal); }\n";
 
 impl HitRadianceProducts {
     /// WGSL extension directive that must appear at the top of any shader composing
@@ -66,16 +71,14 @@ impl HitRadianceProducts {
     }
 
     pub(crate) fn shader_source_for(group: u32, sun_optical_depth: bool) -> String {
-        Self::shader_source_with_indirect(
-            group,
-            sun_optical_depth,
-            "fn ray_hit_indirect_irradiance(_world_point: vec3<f32>, world_normal: vec3<f32>) -> vec3<f32> { return environment_diffuse(world_normal); }\n",
-        )
+        Self::shader_source_with_indirect(RayProvider::Hardware, group, sun_optical_depth, OPEN_SKY)
     }
 
-    /// Compose `hit_radiance.wgsl` with a custom `ray_hit_indirect_irradiance(world_point, world_normal)`
-    /// helper (e.g. reading the probe volume).
+    /// Compose `hit_radiance.wgsl` with what answers its rays and a custom
+    /// `ray_hit_indirect_irradiance(world_point, world_normal)` helper (e.g. reading the probe
+    /// volume).
     pub(crate) fn shader_source_with_indirect(
+        provider: RayProvider,
         group: u32,
         sun_optical_depth: bool,
         indirect_helper: &str,
@@ -85,15 +88,38 @@ impl HitRadianceProducts {
         } else {
             "fn ray_hit_cloud_factor(_world_point: vec3<f32>) -> f32 { return 1.0; }\n"
         };
-        let bindings = format!(
-            "@group({group}) @binding(0) var ray_hit_structure: acceleration_structure;\n\
-             @group({group}) @binding(1) var<storage, read> ray_hit_records: array<RayHitRecord>;\n\
-             @group({group}) @binding(2) var<storage, read> ray_hit_normals: array<u32>;\n\
-             @group({group}) @binding(3) var<uniform> ray_hit_config: RayHitConfig;\n"
-        );
+        let (rays, scene) = match provider {
+            RayProvider::Hardware => (
+                wgsl!("synthetic/raytrace/hardware.wgsl"),
+                [
+                    "var ray_hit_structure: acceleration_structure",
+                    "var<storage, read> ray_hit_records: array<RayHitRecord>",
+                    "var<storage, read> ray_hit_normals: array<u32>",
+                ],
+            ),
+            RayProvider::Compute => (
+                wgsl!("synthetic/raytrace/compute/trace.wgsl"),
+                [
+                    "var<storage, read> ray_nodes: array<RayNode>",
+                    "var<storage, read> ray_things: array<RayThing>",
+                    "var<storage, read> ray_triangles: array<array<vec4<f32>, 3>>",
+                ],
+            ),
+        };
+        let bindings: Vec<String> = scene
+            .into_iter()
+            .chain(["var<uniform> ray_hit_config: RayHitConfig"])
+            .enumerate()
+            .map(|(at, bound)| format!("@group({group}) @binding({at}) {bound};\n"))
+            .collect();
+        let bindings = bindings.concat();
         let lamp_body = wgsl!("synthetic/lamp_shadows/body.wgsl");
         let body = wgsl!("synthetic/raytrace/hit_radiance.wgsl");
-        format!("{cloud_helper}{indirect_helper}{bindings}{lamp_body}{body}")
+        format!("{cloud_helper}{indirect_helper}{bindings}{lamp_body}{body}{rays}")
+    }
+
+    pub(crate) fn provider(&self) -> RayProvider {
+        self.provider
     }
 
     pub(crate) fn sun_optical_depth(&self) -> bool {
@@ -109,19 +135,19 @@ pub(in crate::synthetic) struct HitRadianceState {
     /// The lamps that light a hit, packed, and how many there are.
     pub(in crate::synthetic) lamps: ([[f32; 4]; HIT_LAMP_LANES], u32),
     sun_optical_depth: bool,
+    provider: RayProvider,
     pub(super) group_handle: std::sync::Arc<std::sync::Mutex<Option<wgpu::BindGroup>>>,
 }
 
 impl HitRadianceState {
-    pub(in crate::synthetic) const KNOB: &str = "ray hit Sun shadow";
-
     pub(in crate::synthetic) fn new(
         device: &DeviceSite,
         queue: &wgpu::Queue,
+        provider: RayProvider,
         sun_optical_depth: bool,
     ) -> Self {
         let settings = QualitySettings::new(vec![QualityKnob {
-            name: Self::KNOB.into(),
+            name: "ray hit Sun shadow".into(),
             effect: "Trace a Sun shadow ray at each reflected hit (1 = on, 0 = off)",
             value: 1,
             range: 0..=1,
@@ -129,13 +155,27 @@ impl HitRadianceState {
             governor_steps: None,
         }])
         .expect("valid ray hit Sun shadow control");
-        let visibility = wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE;
-        let entries = vec![
-            binding::acceleration_structure(0, visibility),
-            binding::storage(1, visibility, true, size_of::<RayHitRecord>() as u64),
-            binding::storage(2, visibility, true, size_of::<u32>() as u64),
-            binding::uniform(3, visibility, size_of::<RayHitConfig>() as u64),
-        ];
+        let config = |visibility| binding::uniform(3, visibility, size_of::<RayHitConfig>() as u64);
+        let entries = match provider {
+            RayProvider::Hardware => {
+                let visibility = wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE;
+                vec![
+                    binding::acceleration_structure(0, visibility),
+                    binding::storage(1, visibility, true, size_of::<RayHitRecord>() as u64),
+                    binding::storage(2, visibility, true, size_of::<u32>() as u64),
+                    config(visibility),
+                ]
+            }
+            RayProvider::Compute => {
+                let visibility = wgpu::ShaderStages::COMPUTE;
+                vec![
+                    binding::storage(0, visibility, true, size_of::<RayNode>() as u64),
+                    binding::storage(1, visibility, true, size_of::<RayThing>() as u64),
+                    binding::storage(2, visibility, true, super::compute::TRIANGLE_BYTES as u64),
+                    config(visibility),
+                ]
+            }
+        };
         let layout = device
             .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("ray hit radiance layout"),
@@ -161,6 +201,7 @@ impl HitRadianceState {
             config,
             lamps: ([[0.0; 4]; HIT_LAMP_LANES], 0),
             sun_optical_depth,
+            provider,
             group_handle: std::sync::Arc::new(std::sync::Mutex::new(None)),
         }
     }
@@ -169,18 +210,30 @@ impl HitRadianceState {
         self.settings.knobs()[0].value != 0
     }
 
-    pub(in crate::synthetic) fn commit(&mut self) -> QualityInvalidation {
-        self.settings.commit()
-    }
-
     pub(in crate::synthetic) fn products(&self) -> HitRadianceProducts {
         HitRadianceProducts {
             layout: self.layout.clone(),
             entries: self.entries.clone(),
             sun_optical_depth: self.sun_optical_depth,
+            provider: self.provider,
             group_handle: std::sync::Arc::clone(&self.group_handle),
         }
     }
+}
+
+/// Send what every ray of this picture reads. `root` is the node that a shader's rays start from.
+pub(super) fn write_config(
+    queue: &wgpu::Queue,
+    state: &HitRadianceState,
+    view_proj: [[f32; 4]; 4],
+    root: u32,
+) {
+    let config = RayHitConfig {
+        view_proj,
+        flags: [u32::from(state.trace_sun_shadow()), state.lamps.1, root, 0],
+        lamps: state.lamps.0,
+    };
+    queue.write_buffer(&state.config, 0, bytemuck::bytes_of(&config));
 }
 
 pub(super) struct HitTable {
@@ -223,7 +276,7 @@ impl HitTable {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        (color, emission): ([f32; 3], [f32; 3]),
+        (color, (emission, lamp)): ([f32; 3], ([f32; 3], bool)),
         normals: Option<&RayNormals>,
     ) {
         let normal_offset = normals.map_or(NO_NORMALS, |n| self.intern_normals(device, queue, n));
@@ -231,7 +284,7 @@ impl HitTable {
             color,
             normal_offset,
             emission,
-            sheet: u32::from(normals.is_some_and(RayNormals::is_sheet)),
+            flags: u32::from(normals.is_some_and(RayNormals::is_sheet)) | u32::from(lamp) << 1,
         });
     }
 
@@ -286,12 +339,7 @@ impl HitTable {
         if !self.staging.is_empty() {
             queue.write_buffer(&self.records, 0, bytemuck::cast_slice(&self.staging));
         }
-        let config = RayHitConfig {
-            view_proj,
-            flags: [u32::from(state.trace_sun_shadow()), state.lamps.1, 0, 0],
-            lamps: state.lamps.0,
-        };
-        queue.write_buffer(&state.config, 0, bytemuck::bytes_of(&config));
+        write_config(queue, state, view_proj, 0);
         if self.group.is_none() {
             let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("ray hit radiance"),
@@ -464,9 +512,10 @@ mod layout_tests {
              @group(1) @binding(0) var ray_hit_structure: acceleration_structure;\n\
              @group(1) @binding(1) var<storage, read> ray_hit_records: array<RayHitRecord>;\n\
              @group(1) @binding(2) var<storage, read> ray_hit_normals: array<u32>;\n\
-             @group(1) @binding(3) var<uniform> ray_hit_config: RayHitConfig;\n{}{}",
+             @group(1) @binding(3) var<uniform> ray_hit_config: RayHitConfig;\n{}{}{}",
             wgsl!("synthetic/lamp_shadows/body.wgsl"),
-            wgsl!("synthetic/raytrace/hit_radiance.wgsl")
+            wgsl!("synthetic/raytrace/hit_radiance.wgsl"),
+            wgsl!("synthetic/raytrace/hardware.wgsl")
         );
         let module = wgpu::naga::front::wgsl::parse_str(&source).expect("parse hit_radiance.wgsl");
         let mut layouter = wgpu::naga::proc::Layouter::default();
@@ -500,6 +549,7 @@ mod layout_tests {
                 ("color", offset_of!(RayHitRecord, color)),
                 ("normal_offset", offset_of!(RayHitRecord, normal_offset)),
                 ("emission", offset_of!(RayHitRecord, emission)),
+                ("flags", offset_of!(RayHitRecord, flags)),
             ],
         );
         check(
