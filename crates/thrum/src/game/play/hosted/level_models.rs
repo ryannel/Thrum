@@ -120,6 +120,14 @@ impl LevelModels {
         self.ground.notice.take()
     }
 
+    /// The piece that a row of the scene belongs to.
+    #[cfg(feature = "dev")]
+    pub(super) fn piece_of(&self, row: u32) -> Option<u64> {
+        let place = row.checked_sub(self.first[0])? / PARTS;
+        let held = self.held.iter().find(|(_, of)| **of == place);
+        held.map(|(&piece, _)| piece)
+    }
+
     /// The rows of what stands now.
     pub(super) fn standing(&self) -> &[RenderRow] {
         &self.rows

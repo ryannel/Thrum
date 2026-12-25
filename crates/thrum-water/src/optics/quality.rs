@@ -19,50 +19,52 @@ pub(crate) fn settings() -> QualitySettings {
         value,
         range,
         invalidation: QualityInvalidation::None,
-        governor_steps: Some(steps),
+        governor_steps: steps,
     };
+    // The governor leaves alone what a player would see change: how far a shore is reflected and how
+    // far down the water is clear.
     QualitySettings::new(vec![
         knob(
             "water.reflection_steps",
             "Coarse scene-reflection march steps",
             REFLECTION_STEPS,
             12..=REFLECTION_STEPS,
-            [REFLECTION_STEPS, 32, 16],
+            Some([REFLECTION_STEPS, 32, 16]),
         ),
         knob(
             "water.reflection_reach",
             "Percent of the water type's reflection reach",
             100,
             25..=100,
-            [100, 75, 50],
+            None,
         ),
         knob(
             "water.reflection_slope_allowance",
             "Percent of the water type's reflective slope angle",
             100,
             25..=100,
-            [100, 75, 50],
+            None,
         ),
         knob(
             "water.reflection_mirror_limit",
             "Percent of the water type's mirror roughness cutoff",
             100,
             25..=100,
-            [100, 75, 50],
+            None,
         ),
         knob(
             "water.sight_depth",
             "Percent of the water type's transmitted sight depth",
             100,
             25..=100,
-            [100, 75, 50],
+            None,
         ),
         knob(
             "water.gather_resolution_divisor",
             "Opaque gather extent divisor per axis",
             1,
             1..=2,
-            [1, 1, 2],
+            Some([1, 1, 2]),
         ),
     ])
     .expect("water optics quality declarations")

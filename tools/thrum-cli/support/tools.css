@@ -158,4 +158,11 @@ button:disabled { opacity: .45; cursor: default }
 [hidden] { display: none !important }
 @media (max-width: 800px) { .player { grid-template-columns: 1fr auto; align-items: center } .scrub { grid-column: 1 / -1; grid-row: 2 } .stage { --tall: max(180px, calc(100vh - 500px)) } }
 @media (max-width: 720px) { .net-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
-@media (max-width: 540px) { .split { grid-template-columns: 1fr } #grid, #entity-detail { height: 36vh } }
+@media (max-width: 540px) { .split { grid-template-columns: 1fr } #grid, #entity-detail { height: 36vh } .split:has(#pointed:not([hidden])) aside { order: -1 } }
+#point[aria-pressed="true"] { color: var(--accent); border-color: var(--accent) }
+#pointed { padding: .55rem .65rem; background: var(--panel); border: 1px solid var(--line); border-top: 0 }
+#pointed.chosen { border-left: 3px solid var(--accent) }
+#pointed span { color: var(--quiet); font-size: 12px; margin-left: .5rem }
+#pointed dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .15rem .7rem; margin: .4rem 0 0; font: 12px ui-monospace, monospace }
+#pointed dt { color: var(--quiet) }
+#pointed dd { margin: 0; overflow-wrap: anywhere }

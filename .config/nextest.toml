@@ -52,7 +52,7 @@ setup = "sdk-programs"
 command = ["python3", "crates/thrum/tests/cook_sprite_looks.py"]
 
 [[profile.default.scripts]]
-filter = 'package(thrum-engine) & test(/sprite_looks_on_metal|lights_on_metal|draw_shapes_on_metal|particle_effects_on_metal|parts_on_metal|draw_scenes_3d_on_metal/)'
+filter = 'package(thrum-engine) & test(/sprite_looks_on_metal|lights_on_metal|draw_shapes_on_metal|particle_effects_on_metal|parts_on_metal|draw_scenes_3d_on_metal|a_pixel_names/)'
 setup = "sprite-looks-cooked"
 
 # Warm macOS first-launch scanning for the uplifted `thrum` binary and static CLI fixture scripts

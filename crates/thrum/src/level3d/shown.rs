@@ -26,8 +26,10 @@ impl Held {
     }
 
     /// The plants of each planting, where they stand. Water that comes makes another wood of it.
-    pub(crate) fn woods(&self) -> impl Iterator<Item = &Arc<Wood>> {
-        self.built.woods.iter().map(|(_, wood)| wood)
+    pub(crate) fn woods(&self) -> impl Iterator<Item = (LevelPiece, &Arc<Wood>)> {
+        let pieces = &self.recipe.pieces;
+        let woods = self.built.woods.iter();
+        woods.map(|(planting, wood)| (pieces[*planting].id, wood))
     }
 
     /// Every shape that the level shows, solid or not. A model from a file is none of them: what fills
@@ -54,7 +56,7 @@ impl Held {
             .iter()
             .flat_map(|flooded| flooded.reports())
             .map(super::survey::Report::read);
-        let mut woods = self.woods().map(|wood| wood.report());
+        let mut woods = self.woods().map(|(_, wood)| wood.report());
         let recipe = &*self.recipe;
         recipe
             .pieces

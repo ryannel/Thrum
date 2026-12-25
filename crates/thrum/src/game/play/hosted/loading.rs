@@ -111,7 +111,7 @@ impl Plan {
                 add(model);
             }
         }
-        for wood in game.authority.state.level3d.woods() {
+        for (_, wood) in game.authority.state.level3d.woods() {
             add(wood.model());
         }
         standing

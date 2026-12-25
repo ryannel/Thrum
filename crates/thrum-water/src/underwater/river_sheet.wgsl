@@ -15,5 +15,5 @@ fn lens_sheet_height(face: LensFace, weights: vec3<f32>, point: vec2<f32>, rest:
     if !row.owned { return current; }
     let spacing = face.river.w;
     let weight = river_refinement(point, surface_body(slot), spacing);
-    return max(current, river_sheet_height(point, spacing, row, raster, dot(weights, face.river.xyz), transformed, weight));
+    return max(current, river_sheet_height(point, spacing, row, raster, dot(weights, face.river.xyz), transformed, weight, 0.0));
 }

@@ -78,11 +78,11 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
 | `picture` | Read the next ordinary submitted image as a PNG, with its capture `session` and `submission` and the `newer_tick` it shows. A running frame can be between two reads, and then also gives its `older_tick` and `fraction`. `small` halves its width and height, for a quarter of what it costs a model to read. A picture waits up to eight seconds for the scene's models, and then lists the files it lacks under `loading`. `step` steps a paused solo game in the frame the picture captures. `show` draws a list of things over a 3D game: `minds` is what its [characters](minds.md) have in mind, which is their ground, their ways, what each one sees and the places it remembers, `physics` its [joints, contacts and wheels](joints.md#see-what-holds-what), which the reply also lists. `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
-| `pixel` | [Why one pixel of a 3D picture looks as it does](#ask-why-a-pixel-looks-as-it-does): its colour, light, exposure, depth and world position, and what each part of the look does to it. |
+| `pixel` | [What a pixel of the picture is](#ask-what-a-pixel-is): its entity, prefab, asset file and mesh, the line of your Rust that made it, what is behind it and which lamps reach it. Without a place, [what the person points at](#ask-what-the-person-points-at). `show` marks a thing in the window. In a paused 3D game off screen, `parts` adds [why it looks as it does](#ask-why-it-looks-as-it-does). |
 | `frame_costs` | [Read what a frame cost](#read-what-a-frame-cost): rules, host steps, GPU passes, sprite work and sheet memory for one picture's session and submission. Start, stop or read with `operation`. |
 | `scenes` | List the engine's own example scenes, only in a checkout of the engine. `start` opens one by its `folder`, and `options` sets the launch options its README names. |
 | `reload` | Apply saved game code, content, shaders and art in a started solo game. |
-| `trace_input` | [Read a turn's controls](#read-the-controls-for-a-turn) in one request, or follow a single tick through UI, rules and screen changes with optional pictures. `costs` adds the replayed picture's cost report. |
+| `trace_input` | [Read a turn's controls](#read-the-controls-for-a-turn) in one request, or follow a single tick through UI, rules and screen changes with optional pictures. `x` and `y` add [what a pixel was](#ask-about-a-moment-that-has-passed) after that tick. `costs` adds the replayed picture's cost report. |
 | `profile` | Start or stop timing rules and frame passes. Start with `operation` of `start`, then drain samples with `events` while the game commits ticks and submits pictures. Stop with the subscription ID. |
 | `network` | In a match, read (`operation: "get"`) or set (`operation: "set"`) one-way `delay_ms`, `jitter_ms`, and `loss_ppm` (optionally for a `seat` on the host) and read live RTT, loss, ticks ahead, and corrections. |
 | `log` | Drain coded dev-link errors since the last log read. For an engine scene, also the saved files it refuses. |
@@ -776,27 +776,84 @@ From a saved recording, `thrum trace run.thrum-rec --tick 40 --costs
 of it, and `trace_input` takes `costs: true` for the same report. A replay's
 picture serves no tick of its own, so its rules read as above.
 
-## Ask why a pixel looks as it does
+## Ask what a pixel is
 
-In a 3D game started with `target` of `offscreen`, pause and call `pixel` with
-the arguments `{"x": 480, "y": 400}`, in pixels of the last picture from its top
-left. `says` answers in a sentence. Beside it are the numbers:
+Take a `picture`, find the thing you mean in it, and call `pixel` with
+`{"x": 480, "y": 400}`, the place in pixels of that picture from its top left.
+The answer names what was drawn there, in 2D and in 3D:
+
+```text
+{"pixel": [480, 400], "extent": [960, 540], "identity": {
+  "says": "model crates/barrel, made at src/rules.rs:41, in front of ground arena of thrum/grass.",
+  "things": [
+    {"kind": "model", "entity": "3f…", "prefab": "crates::BARREL", "asset": "crates/barrel",
+     "file": "assets/crates/barrel.glb", "part": 1, "mesh": "Lid", "material": "Iron",
+     "made": {"file": "src/rules.rs", "line": 41}, "covers": 0.5, "shows": 0.5, "box": [451, 366, 512, 455]},
+    {"kind": "ground", "scene": "arena", "soil": "thrum/grass", "covers": 1.0, "shows": 0.5}],
+  "at": [1.2, 0.4, -3.1], "lit_by": [{"kind": "lamp", "prefab": "crates::LANTERN", "away": 2.6}],
+  "tick": 118}}
+```
+
+- `things` has the front one first, and goes on through what is see-through to
+  the first one that is solid. `covers` is how much a thing hides of what is
+  behind it, and `shows` how much of the pixel is its own.
+- `made` is the line of your own Rust that made it: the `spawn`, the `add` or
+  `place` in a level, the call on `Draw2d` or `Draw3d`, the call on `Ui`, or the
+  `scene.ground`. A thing that somebody added through `edit` has none.
+- `asset` is the name in `src/art.rs`, `file` the source it was cooked from, and
+  `mesh` and `material` what a model's file calls the part you hit.
+- `kind` is `model`, `shape`, `sprite`, `tile` with its `cell`, `wheel` of the car
+  it is under, `ground` with its `soil`, the `grass` that stands on one, a
+  `plant` of a [wood](worlds.md#plant-a-wood), `water` that a rule poured, `level`,
+  `particles`, `decal`, `line`, `trail`, `tracer`, `interface` with its `text`,
+  `background`, `sky`, or `scenery` with the `system` that draws it, such as the
+  clouds.
+- `on` is the entity that an effect or a decal was drawn on, and `part_of` the
+  parent of an entity. `box` is the frame of the thing on the picture.
+- `at` is the place in the world. `lit_by` has up to six lamps that reach it, the
+  strongest first: this is how to ask whose glow lies on a wall.
+
+The answer is about the picture as it is drawn when you ask. In a running game
+that is a few ticks later, and `ticks_after_picture` says how many. Pause before
+the picture to ask about exactly what you saw. What a shader moves, what is
+skinned, half dissolved or cut out by its texture is where the picture has it,
+because the pixel is drawn again to answer.
+
+Calling `pixel` with `{"entity": "3f…", "show": true}` puts a frame with its
+name round an entity in the window, for the person at the screen. `show` with
+`x` and `y` marks what is there. `show` alone takes the mark away.
+
+### Ask what the person points at
+
+The person can [point at a thing in the running game](tools.md#point-at-a-thing-in-the-game).
+Call `pixel` with `{}` to read it: `chosen` is what they last clicked, with
+`ticks_ago`, and `under_pointer` what the pointer is over now. Both are answers
+like the one above, so "make this one taller" is one `pixel`, and then an `edit`
+of its `entity` or a change at its `made` line. `gone` says that the entity has
+been despawned since.
+
+### Ask about a moment that has passed
+
+`trace_input` with a `tick`, and an `x` and `y` in the replay's `width` and
+`height`, adds `pixel`: what was drawn there after that tick.
+
+### Ask why it looks as it does
+
+In a 3D game started with `target` of `offscreen`, pause and ask with `"parts": false`.
+Beside `identity`, the answer then has the numbers behind the colour, and a `says`
+of its own that puts them in a sentence:
 
 - `displayed`: the colour on the screen.
 - `light`: the scene's light at the pixel, in cd/m², before exposure.
 - `exposure`: how the picture turned that light into a colour.
 - `surface`: the depth of the nearest opaque surface, how far away it is and its
   `world` position. Sky has none, and water and glass in front are not in it.
-- `parts`: the pixel again with one part of the look left out at a time. `effect`
-  says whether the part `darkens`, `brightens` or does `nothing`, which is any
-  change of 2 percent or less. It is `uncertain` when the change is larger and
-  still too close to `drift`, how far the pixel moves with nothing left out. A
-  part the game does not draw has a `reason`.
-- `identity`: that the frame does not keep which object drew the pixel. Compare
-  `world` with your entities' positions to find it.
-
-Every part is drawn until it settles, which can take half a minute. Pass
-`"parts": false` for the rest at once.
+- `parts`, if you ask with `"parts": true` instead: the pixel again with one part
+  of the look left out at a time. `effect` says whether the part `darkens`,
+  `brightens` or does `nothing`, which is any change of 2 percent or less. It is
+  `uncertain` when the change is larger and still too close to `drift`, how far
+  the pixel moves with nothing left out. A part the game does not draw has a
+  `reason`. Every part is drawn until it settles, which can take half a minute.
 
 ## Dev link messages
 
@@ -813,7 +870,7 @@ list of nested field names.
 | `picture` | `step?`, `show?`, `fresh?`, `starts?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64), and `physics` if it is shown |
 | `show` | `show` | An empty reply, and every picture from then on has those layers over it. `status` lists under `shows` what the game has |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
-| `pixel` | `x`, `y`, `parts?` | [Why the pixel looks as it does](#ask-why-a-pixel-looks-as-it-does). A long answer sends `progress` messages first. |
+| `pixel` | `x?`, `y?`, `entity?`, `show?`, `parts?` | [What the pixel is](#ask-what-a-pixel-is), or without a place what the person points at. `parts` adds [why it looks as it does](#ask-why-it-looks-as-it-does). A long answer sends `progress` messages first. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
 | `reload_shader` | `shaders` | Replace WGSL sources by asset name on the kept device. A refusal keeps the prior pipeline. |
 | `reload_engine_shaders` | — | On a Mac, reload the engine's own saved shader files. The reply gives `files` and `outcome`, or null when none changed. An error gives `place`: `file`, `line` and `column`. |
@@ -833,6 +890,7 @@ list of nested field names.
 | `watch_minds` | — | Acknowledgement. The game draws what everybody has in mind over its picture until this is stopped |
 | `watch_entity` | `entity`, `components?`, `field?` | Acknowledgement, then entity events |
 | `watch_profile` | — | Acknowledgement, then profile and frame events |
+| `watch_pointing` | — | Acknowledgement, and the pointer picks things until this watch is stopped. `pointed` events with `chosen` and `answer`, and `pointing` with `on` false when the person ends it |
 | `stop` | `subscription` | Acknowledgement of the retired watch |
 | `set_component` | `entity`, `name`, `field`, `value` | Acknowledgement at the admitting tick |
 | `set_resource` | `name`, `field`, `value` | Acknowledgement at the admitting tick |

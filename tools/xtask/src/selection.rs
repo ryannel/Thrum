@@ -138,6 +138,11 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         reader: "interface_status_switch cooks the widened font edit",
     },
     Edge {
+        path: "crates/thrum/tests/fixtures/sprite_looks/looks/post.gltf",
+        package: "thrum-cook",
+        reader: "the names of a model's parts are read beside its cooked parts",
+    },
+    Edge {
         path: "docs/MATCH-HOSTING.md",
         package: "thrum-matches",
         reader: "the guide tests verify the operator's guide tables and prose",

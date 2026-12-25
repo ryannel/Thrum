@@ -10,7 +10,7 @@ fn book_requests_match_the_dev_link_in_both_directions() {
     let source =
         fs::read_to_string(root.join("crates/thrum/src/dev/wire.rs")).expect("read dev wire");
     // Where the structs that a request flattens into itself are declared.
-    let seat = ["dev.rs", "game/dev/hands.rs"].map(|file| {
+    let seat = ["dev.rs", "dev/wire.rs", "game/dev/hands.rs"].map(|file| {
         fs::read_to_string(root.join("crates/thrum/src").join(file)).expect("read a declaration")
     });
     let chapter = fs::read_to_string(root.join("docs/sdk/agent.md")).expect("read agent chapter");
@@ -108,7 +108,8 @@ fn decoder(source: &str, declarations: &[String]) -> Requests {
                 .fields
                 .iter()
                 .flat_map(|field| {
-                    if says(&field.attrs, "flatten") {
+                    // A request whose fields are all in one struct reads as those fields.
+                    if field.ident.is_none() || says(&field.attrs, "flatten") {
                         flattened(field)
                     } else {
                         vec![field_name(field)]

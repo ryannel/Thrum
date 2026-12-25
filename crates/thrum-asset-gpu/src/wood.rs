@@ -18,6 +18,7 @@ use thrum_render::contribution::{
     SecondaryViewFrame, SecondaryViewSlot, ShadowBounds,
 };
 use thrum_render::memory::{MemoryHeld, MemoryTally};
+use thrum_render::pick::{PickPass, Thing};
 use thrum_render::runtime::FrameError;
 use thrum_render::timing::{ContributedPass, PassOwners};
 
@@ -34,8 +35,10 @@ use programs::{Programs, Row};
 use stand::{Eye, Lean, Stand};
 pub use stand::{Planted, WoodAir};
 
-/// Who a wood's passes and memory are counted under.
-const OWNER: &str = "wood";
+/// Who a wood's passes and memory are counted under, and the system of a
+/// [`Thing::Piece`](thrum_render::pick::Thing::Piece) that is a plant. Its key is [`Planting::id`]
+/// and its part the plant's own number.
+pub const OWNER: &str = "wood";
 /// The control of how near a plant has to be to show as its model.
 const DETAIL: &str = "wood-detail-percent";
 
@@ -88,6 +91,8 @@ impl PlantForm {
 /// Plants of one sort, and where each stands.
 #[derive(Clone)]
 pub struct Planting {
+    /// The caller's own number for it, which a pick gives back.
+    pub id: u64,
     /// Changes when any of them stands somewhere else.
     pub key: u128,
     /// What they look like.
@@ -164,6 +169,8 @@ const HIDES: usize = 96;
 struct Live {
     /// Its own, as no other planting has had.
     id: u64,
+    /// What the caller calls it.
+    named: u64,
     key: u128,
     form: PlantForm,
     resident: Arc<Resident>,
@@ -223,7 +230,93 @@ fn vertex_buffer(kit: &Kit, bytes: usize) -> wgpu::Buffer {
     })
 }
 
+/// One of the steps in which a picture shows a wood.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Step {
+    /// What has no holes hides what is behind it by itself.
+    Whole,
+    /// Of the rest the nearest are found first,
+    Finds,
+    /// and then lit.
+    Lights,
+}
+
+impl Step {
+    const ALL: [Self; 3] = [Self::Whole, Self::Finds, Self::Lights];
+}
+
+/// The plants of one planting that a picture draws in one way.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Layer {
+    Whole,
+    Thinning,
+    NearCards,
+    FarCards,
+}
+
 impl Live {
+    fn runs(&self, layer: Layer) -> &[Range<u32>] {
+        match layer {
+            Layer::Whole => &self.whole,
+            Layer::Thinning => &self.thinning,
+            Layer::NearCards => &self.cards.near,
+            Layer::FarCards => &self.cards.still,
+        }
+    }
+
+    /// The plant at a place of what a layer draws from, and how far it leans.
+    fn at(&self, layer: Layer, place: u32) -> (Planted, f32) {
+        if layer == Layer::FarCards {
+            return (self.stand.plants[place as usize], 0.0);
+        }
+        let row = &self.written[place as usize];
+        let [x, y, z, scale] = row.place;
+        let plant = Planted {
+            at: [x, y, z],
+            turn: [row.turn[0], row.turn[1]],
+            scale,
+        };
+        (plant, Vec2::new(row.lean[0], row.lean[1]).length())
+    }
+
+    fn draw(
+        &self,
+        programs: &Programs,
+        step: Step,
+        layer: Layer,
+        runs: &[Range<u32>],
+        pass: &mut wgpu::RenderPass<'_>,
+    ) {
+        let (model, thins) = match layer {
+            Layer::Whole => (true, false),
+            Layer::Thinning => (true, true),
+            Layer::NearCards | Layer::FarCards => (false, true),
+        };
+        if model {
+            let plants = (&self.rows, runs);
+            self.resident.draw(pass, plants, SHADED, |finish| {
+                let holes = thins || finish.cutout();
+                match step {
+                    Step::Whole => (!holes).then(|| programs.whole(finish)),
+                    Step::Finds => holes.then(|| programs.fill(finish, thins)),
+                    Step::Lights => holes.then(|| programs.light(finish)),
+                }
+            });
+            return;
+        }
+        let rows = if layer == Layer::FarCards {
+            &self.still
+        } else {
+            &self.rows
+        };
+        let cards = match step {
+            Step::Whole => None,
+            Step::Finds => Some(programs.fill_cards()),
+            Step::Lights => Some(programs.light_cards()),
+        };
+        self.resident.draw_cards(pass, (rows, runs), SHADED, cards);
+    }
+
     fn new(kit: &Kit, id: u64, planting: &Planting, resident: Arc<Resident>) -> Option<Self> {
         let stand = Stand::new(&planting.places, &resident.kind)?;
         let still: Vec<_> = stand
@@ -242,6 +335,7 @@ impl Live {
         let plants = stand.plants.len();
         Some(Self {
             id,
+            named: planting.id,
             key: planting.key,
             form: planting.form.clone(),
             resident,
@@ -483,7 +577,9 @@ impl Wood {
                 .iter()
                 .position(|live| live.key == planting.key && same(live));
             if let Some(kept) = kept {
-                self.live.push(last.swap_remove(kept));
+                let mut kept = last.swap_remove(kept);
+                kept.named = planting.id;
+                self.live.push(kept);
                 continue;
             }
             // Another planting may have the same plants already.
@@ -507,6 +603,23 @@ impl Wood {
             self.live
                 .extend(Live::new(kit, self.counted, planting, resident));
         }
+    }
+
+    /// What a step draws, in order: the models of every planting, then their cards from the nearest on.
+    fn layers(&self, step: Step) -> impl Iterator<Item = (&Live, Layer)> {
+        const TURNS: [&[Layer]; 3] = [
+            &[Layer::Whole, Layer::Thinning],
+            &[Layer::NearCards],
+            &[Layer::FarCards],
+        ];
+        let turns: &[&[Layer]] = match step {
+            Step::Whole => &[&[Layer::Whole]],
+            Step::Finds | Step::Lights => &TURNS,
+        };
+        turns.iter().flat_map(|turn| {
+            let live = self.live.iter();
+            live.flat_map(|live| turn.iter().map(move |layer| (live, *layer)))
+        })
     }
 
     fn casting(&self) -> Vec<(u64, ShadowBounds)> {
@@ -628,42 +741,53 @@ impl SceneContribution for Wood {
         let Some(programs) = &self.programs else {
             return;
         };
-        // What has no holes hides what is behind it by itself.
-        for live in &self.live {
-            let plants = (&live.rows, &*live.whole);
-            live.resident.draw(pass, plants, SHADED, |finish| {
-                (!finish.cutout()).then(|| programs.whole(finish))
-            });
-        }
-        // Of the rest the nearest are found first, and then lit.
-        for lights in [false, true] {
-            for live in &self.live {
-                for (runs, thins) in [(&live.whole, false), (&live.thinning, true)] {
-                    live.resident
-                        .draw(pass, (&live.rows, runs), SHADED, |finish| {
-                            (thins || finish.cutout()).then(|| {
-                                if lights {
-                                    programs.light(finish)
-                                } else {
-                                    programs.fill(finish, thins)
-                                }
-                            })
-                        });
-                }
-            }
-            let cards = if lights {
-                programs.light_cards()
-            } else {
-                programs.fill_cards()
-            };
-            for near in [true, false] {
-                for live in &self.live {
-                    let [still, leaning] = live.cards.of(live);
-                    let plants = if near { leaning } else { still };
-                    live.resident.draw_cards(pass, plants, SHADED, Some(cards));
-                }
+        for step in Step::ALL {
+            for (live, layer) in self.layers(step) {
+                live.draw(programs, step, layer, live.runs(layer), pass);
             }
         }
+    }
+
+    fn draw_picked(&self, picked: &mut PickPass<'_, '_>) {
+        let Some(programs) = &self.programs else {
+            return;
+        };
+        for step in Step::ALL {
+            for (live, layer) in self.layers(step) {
+                // What only finds the nearest shows nothing by itself.
+                if step == Step::Finds {
+                    live.draw(programs, step, layer, live.runs(layer), picked.pass());
+                    continue;
+                }
+                for place in live.runs(layer).iter().cloned().flatten() {
+                    let (plant, leans) = live.at(layer, place);
+                    let bounds = stand::round(&plant, &live.resident.kind, leans);
+                    if !picked.view().reaches(bounds) {
+                        continue;
+                    }
+                    let thing = Thing::Piece {
+                        system: OWNER,
+                        key: live.named,
+                        part: stand::number(&plant),
+                    };
+                    let one = place..place + 1;
+                    picked.thing(thing, |pass| {
+                        live.draw(programs, step, layer, std::slice::from_ref(&one), pass);
+                    });
+                }
+            }
+        }
+    }
+
+    fn thing_bounds(&self, thing: &Thing) -> Option<ShadowBounds> {
+        let Thing::Piece { system, key, part } = thing else {
+            return None;
+        };
+        let live = self.live.iter().find(|live| live.named == *key);
+        let live = live.filter(|_| *system == OWNER)?;
+        let mut plants = live.stand.plants.iter().zip(&live.leans[0]);
+        let (plant, lean) = plants.find(|(plant, _)| stand::number(plant) == *part)?;
+        Some(stand::round(plant, &live.resident.kind, lean.length()))
     }
 
     fn secondary_views_enabled(&self) -> bool {

@@ -27,6 +27,16 @@ use crate::{
 /// Sets the pieces' keys apart from the entities', which are 32 bits long.
 const PIECES: u64 = 1 << 63;
 
+/// The piece of the level that a copy shows, or none for an entity's, whose key is its slot.
+#[cfg(feature = "dev")]
+pub(super) const fn piece_of(key: u64) -> Option<u64> {
+    if key & PIECES == 0 {
+        None
+    } else {
+        Some(key & !PIECES)
+    }
+}
+
 /// How much brighter than white a surface with a glow of one is.
 const GLOW: f32 = 2.5;
 
@@ -353,7 +363,7 @@ impl Props {
         for copy in &list {
             shown.insert(copy.model);
         }
-        for wood in state.level3d.woods() {
+        for (_, wood) in state.level3d.woods() {
             if let Solid::Asset(asset) = wood.model().solid {
                 shown.extend(models.iter().position(|model| model.id == asset.name.id));
             }

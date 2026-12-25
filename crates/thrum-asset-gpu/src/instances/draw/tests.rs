@@ -64,3 +64,26 @@ fn a_matrix_becomes_its_rows() {
     let matrix = Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0));
     assert_eq!(rows(matrix).map(|[.., w]| w), [1.0, 2.0, 3.0]);
 }
+
+#[test]
+fn the_box_round_a_posed_copy_is_where_its_joints_took_it() {
+    let mut data: Vec<Row> = Vec::new();
+    data.extend(rows(Mat4::from_translation(Vec3::new(10.0, 0.0, 0.0))));
+    data.resize(COPY_ROWS, [0.0; 4]);
+    data[COPY_ROWS - 1][2] = f32::from_bits(u32::try_from(COPY_ROWS).unwrap());
+    data.extend(rows(Mat4::IDENTITY));
+    data.extend(rows(Mat4::from_translation(Vec3::new(0.0, 5.0, 0.0))));
+    let vertex = |x: f32, weights: [f32; 4]| SkinVertex {
+        position: [x, 0.0, 0.0],
+        joints: [0, 1, 0, 0],
+        weights,
+        ..SkinVertex::default()
+    };
+    let vertices = [
+        vertex(0.0, [1.0, 0.0, 0.0, 0.0]),
+        vertex(2.0, [0.5, 0.5, 0.0, 0.0]),
+    ];
+    let filled = posed_box(&data, 0, &vertices).unwrap();
+    assert_eq!(filled.corners(), [[10.0, 0.0, 0.0], [12.0, 2.5, 0.0]]);
+    assert!(posed_box(&data[..COPY_ROWS], 0, &vertices).is_none());
+}

@@ -7,7 +7,7 @@ use std::{
     panic::Location,
 };
 
-use crate::{Color, EffectAsset, Vec2, data::schema_id};
+use crate::{Color, EffectAsset, Vec2, data::schema_id, made::Made};
 
 use super::look::{Looks, opacity};
 
@@ -229,6 +229,7 @@ struct LiveParticle {
     seed: u64,
     /// What a 3D particle has besides.
     deep: deep::Deep,
+    made: Made,
 }
 
 impl LiveParticle {
@@ -274,6 +275,8 @@ pub(crate) struct ScreenParticles {
     picture_counter: u64,
     pub(crate) settled: Vec<DrawnParticle>,
     pub(crate) settled_art: Vec<ParticleArt>,
+    /// Which line of the game asked for each of them.
+    pub(crate) settled_made: Vec<Made>,
     pub(crate) settled3d: Vec<deep::Settled>,
     /// Effects of the other kind that a frame function asked for, each named once.
     unfit: Vec<u128>,
@@ -387,6 +390,7 @@ fn spawn_one(
         unlit_override,
         seed,
         deep: deep::Deep::NONE,
+        made: Made::default(),
     }
 }
 
@@ -480,6 +484,7 @@ impl ScreenParticles {
         unlit: bool,
         amount: f32,
         max_particles: usize,
+        made: Made,
     ) {
         if !at[0].is_finite() || !at[1].is_finite() {
             return;
@@ -495,9 +500,12 @@ impl ScreenParticles {
         for i in 0..most {
             let seed = nth_seed(base_seed, i as u64);
             let at = [at[0], at[1], 0.0];
-            self.births.push(spawn_one(
-                effect, 0, spec, now, at, scale, color_mul, direction, unlit, seed,
-            ));
+            self.births.push(LiveParticle {
+                made,
+                ..spawn_one(
+                    effect, 0, spec, now, at, scale, color_mul, direction, unlit, seed,
+                )
+            });
         }
     }
 
@@ -710,18 +718,21 @@ impl ScreenParticles {
                         self.births.push(birth.spawn(spec, aim));
                         continue;
                     }
-                    self.births.push(spawn_one(
-                        req.effect,
-                        id,
-                        spec,
-                        birth_time,
-                        pos,
-                        req.scale,
-                        color_mul,
-                        req.direction,
-                        false,
-                        seed,
-                    ));
+                    self.births.push(LiveParticle {
+                        made: req.caller.into(),
+                        ..spawn_one(
+                            req.effect,
+                            id,
+                            spec,
+                            birth_time,
+                            pos,
+                            req.scale,
+                            color_mul,
+                            req.direction,
+                            false,
+                            seed,
+                        )
+                    });
                 }
             }
             state.last_time = now;
@@ -750,6 +761,7 @@ impl ScreenParticles {
     fn evaluate(&mut self, now: f64, effects: &BTreeMap<u128, EffectSpec>) {
         self.settled.clear();
         self.settled_art.clear();
+        self.settled_made.clear();
         self.settled.reserve(self.live.len());
         self.settled_art.reserve(self.live.len());
 
@@ -809,6 +821,7 @@ impl ScreenParticles {
                 age: age_f32,
                 life: life_f32,
             });
+            self.settled_made.push(p.made);
             self.settled_art.push(art(spec.sprite.as_ref(), p.seed));
         }
     }

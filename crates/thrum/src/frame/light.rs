@@ -27,7 +27,7 @@ use super::{
     EventCursor, FrameArgument, FrameContext,
     look::{Color, IdentityHasher, Looks, Shown},
 };
-use crate::{Angle, Entity, Num, Seconds, Vec2, data::Stored};
+use crate::{Angle, Entity, Num, Seconds, Vec2, data::Stored, made::Made};
 
 /// The most lights one picture may hold unless the scene's [`Lighting2d::lights`] says otherwise.
 const DEFAULT_LIGHTS: u32 = 256;
@@ -205,6 +205,7 @@ pub(crate) struct DrawnLight {
     /// `None` lasts the picture it was drawn for.
     duration: Option<f32>,
     visible_since: Option<f32>,
+    made: Made,
 }
 
 /// One light of a picture, as the test screen reports it and as the renderer draws it.
@@ -320,6 +321,8 @@ pub(crate) struct ScreenLights {
     pub(crate) ambient: Option<Color>,
     /// The picture's lights, in their drawing order: entities' lights, then drawn ones.
     pub(crate) lights: Vec<LightLook>,
+    /// Which line of the game drew each of those that no entity has: the last of them.
+    pub(crate) made: Vec<Made>,
     limit: usize,
     dropped: u32,
     limit_reported: bool,
@@ -428,6 +431,7 @@ impl ScreenLights {
     /// Gather this picture's ambient colour and lights. Returns the diagnostics to publish.
     pub(crate) fn gather(&mut self, scene: &LightScene<'_>, diagnostics: &mut Vec<String>) {
         self.lights.clear();
+        self.made.clear();
         self.index.update(scene.page);
         let Some(declared) = scene.declared else {
             self.ambient = None;
@@ -480,12 +484,10 @@ impl ScreenLights {
                 dropped = dropped.saturating_add(1);
                 continue;
             }
-            self.lights.push(LightLook::of(
-                &drawn.light,
-                None,
-                [drawn.at.x.float(), drawn.at.y.float()],
-                drawn.turn,
-            ));
+            let at = [drawn.at.x.float(), drawn.at.y.float()];
+            let look = LightLook::of(&drawn.light, None, at, drawn.turn);
+            self.lights.push(look);
+            self.made.push(drawn.made);
         }
         self.dropped = dropped;
         if dropped == 0 {
@@ -603,6 +605,7 @@ impl super::look::Draw2d<'_> {
     ///         .lasting(seconds(0.1));
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn light(&mut self, light: Light2d, at: Vec2) -> LightDraw<'_> {
         let looks = self.looks;
         let index = looks.borrow().lights.drawn.len();
@@ -612,6 +615,7 @@ impl super::look::Draw2d<'_> {
             turn: 0.0,
             duration: None,
             visible_since: None,
+            made: Made::here(),
         });
         LightDraw { looks, index }
     }

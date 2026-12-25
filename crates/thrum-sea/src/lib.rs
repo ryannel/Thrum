@@ -431,8 +431,12 @@ impl Ambient {
     pub fn graph(&self) -> EffectGraph {
         let mut graph = declaration(self.forcing.is_some());
         self.filtered.append_graph(&mut graph);
+        // The transform and the filtering of its result are one job, with nothing to wait for.
+        graph.chain_from(0);
         if let Some(flow) = &self.flow {
+            let first = graph.passes.len();
             flow.append_graph(&mut graph, &self.specs, self.cascade_resource());
+            graph.chain_from(first);
         }
         graph
     }

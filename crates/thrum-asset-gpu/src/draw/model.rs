@@ -482,7 +482,7 @@ impl ModelPass<'_> {
         }
     }
 
-    fn bind(self, part: &ModelPart, pass: &mut wgpu::RenderPass<'_>) {
+    pub(crate) fn bind(self, part: &ModelPart, pass: &mut wgpu::RenderPass<'_>) {
         let (pipeline, group) = match self {
             Self::Forward(view) => (view.pipeline(part.finish), Some(2)),
             Self::Caster {

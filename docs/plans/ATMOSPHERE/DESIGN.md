@@ -112,6 +112,7 @@ A scene that hangs in the air has no land. `with_open_sky` marches each directio
 above (`lut_open_sky.wgsl`), up to three times as thick toward the nadir so that it pales with depth, and with the glow
 round the Sun only where the Sun is. While the Sun is low the depth darkens instead. The two halves are the same at the
 horizon, and everything that reads the sky view follows. The observer record says it with a luminance below zero.
+What the weather adds there is [the clouds' own](../CLOUDS/DESIGN.md#light-a-beam-and-a-solved-diffuse-field).
 Rejected: a land of sky colour, which kept a hard line at the horizon and turned dark at dusk before the sky did.
 
 A game's sea of cloud is not this module's. The SDK draws it over the finished scene, and names an open sky with a ground of

@@ -151,9 +151,9 @@ pub(super) fn take_turns(hosted: Hosted) -> Result<(), Failure> {
         let request: serde_json::Value = serde_json::from_str(&line?)?;
         let reply = if let Some(prepare) = request.get("prepare") {
             let hosted = hosted.take().ok_or("prepared twice")?;
-            open_turns(hosted, prepare).map(|(turns, recipe)| {
+            open_turns(hosted, prepare).map(|(turns, settings)| {
                 stage = Some(turns);
-                serde_json::json!({"prepared": {"frames": 2 * TICKS, "settings": {"recipe": recipe}}})
+                serde_json::json!({"prepared": {"frames": 2 * TICKS, "settings": settings}})
             })
         } else if let Some(frame) = request.get("draw").and_then(serde_json::Value::as_u64) {
             stage
@@ -176,7 +176,23 @@ struct Turns {
     _device: (wgpu::Device, wgpu::Queue),
 }
 
-fn open_turns(hosted: Hosted, prepare: &serde_json::Value) -> Result<(Turns, String), Failure> {
+/// How many shaders each edit of `--thrum-shader-edits` changed. One that no shader of the scene holds is
+/// refused, because its time would be the time without it.
+#[cfg(feature = "dev")]
+fn edited() -> Result<Option<String>, Failure> {
+    let shaders = thrum_render::live_shaders::edited().map_err(|error| error.to_string())?;
+    if let Some(unused) = shaders.iter().position(|&shaders| shaders == 0) {
+        let edit = unused + 1;
+        return Err(format!("edit {edit} finds its text in none of the scene's shaders").into());
+    }
+    let shaders: Vec<_> = shaders.iter().map(ToString::to_string).collect();
+    Ok((!shaders.is_empty()).then(|| shaders.join(", ")))
+}
+
+fn open_turns(
+    hosted: Hosted,
+    prepare: &serde_json::Value,
+) -> Result<(Turns, serde_json::Value), Failure> {
     let output: [u32; 2] = serde_json::from_value(prepare["output"].clone())?;
     let percent = prepare["scale_percent"].as_u64().unwrap_or(100);
     let OpenedDevice {
@@ -200,7 +216,15 @@ fn open_turns(hosted: Hosted, prepare: &serde_json::Value) -> Result<(Turns, Str
     for index in 1..=2 * WARM {
         picture(&mut offscreen, index, rate, |_| ())?;
     }
-    let recipe = format!("{:?}", capabilities.recipe());
+    #[cfg_attr(
+        not(feature = "dev"),
+        expect(unused_mut, reason = "only a development build edits shaders")
+    )]
+    let mut settings = serde_json::json!({"recipe": format!("{:?}", capabilities.recipe())});
+    #[cfg(feature = "dev")]
+    if let Some(shaders) = edited()? {
+        settings["shaders each edit changed"] = shaders.into();
+    }
     Ok((
         Turns {
             offscreen,
@@ -208,7 +232,7 @@ fn open_turns(hosted: Hosted, prepare: &serde_json::Value) -> Result<(Turns, Str
             output,
             _device: (device, queue),
         },
-        recipe,
+        settings,
     ))
 }
 

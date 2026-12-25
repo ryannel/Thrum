@@ -8,6 +8,7 @@ use std::{
 use crate::{
     Data, Entity, Num, Seconds, Vec2,
     data::{DataReader, DataWriter, InvalidData, schema_id},
+    made::Made,
 };
 
 use super::{EventCursor, FrameArgument, FrameContext};
@@ -609,6 +610,15 @@ pub(crate) struct Drawn {
     /// `None` lasts the picture it was drawn for.
     duration: Option<f32>,
     visible_since: Option<f32>,
+    #[cfg_attr(
+        not(all(
+            feature = "dev",
+            feature = "play",
+            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+        )),
+        expect(dead_code, reason = "only a tool beside a drawn game asks")
+    )]
+    pub(crate) made: Made,
 }
 
 impl Drawn {
@@ -636,6 +646,7 @@ pub(crate) struct Burst {
     pub(crate) duration: f32,
     pub(crate) unlit: bool,
     visible_since: Option<f32>,
+    pub(crate) made: Made,
 }
 
 #[cfg(all(
@@ -867,6 +878,7 @@ impl Looks {
                         burst.unlit,
                         amount,
                         max_particles,
+                        burst.made,
                     );
                 } else {
                     kept.push(burst);
@@ -1236,6 +1248,7 @@ impl Draw2d<'_> {
     ///         .alpha(0.5);
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn sprite(&mut self, asset: SpriteAsset, at: Vec2) -> SpriteDraw<'_> {
         let mut looks = self.looks.borrow_mut();
         if looks.sprites.len() >= looks.sprite_limit {
@@ -1259,6 +1272,7 @@ impl Draw2d<'_> {
             glow: 0.0,
             duration: None,
             visible_since: None,
+            made: Made::here(),
         });
         SpriteDraw {
             looks: self.looks,
@@ -1273,6 +1287,7 @@ impl Draw2d<'_> {
     ///     draw.burst(thrum::EffectAsset::new("dust"), thrum::vec2(0, 1));
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn burst(&mut self, effect: EffectAsset, position: Vec2) -> BurstDraw<'_> {
         let mut looks = self.looks.borrow_mut();
         let index = looks.bursts.len();
@@ -1287,6 +1302,7 @@ impl Draw2d<'_> {
             duration: 0.25,
             unlit: false,
             visible_since: None,
+            made: Made::here(),
         });
         BurstDraw {
             looks: self.looks,

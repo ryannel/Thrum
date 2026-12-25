@@ -460,8 +460,9 @@ fn the_fast_rate_comes_back_after_a_hitch_and_after_a_heavy_place() {
         pictures: 12.0,
         ..LIGHT
     };
+    // Late even when every part has given way.
     let heavy = Load {
-        fixed: 7.0,
+        fixed: 7.2,
         pixels: 6.0,
         ..LIGHT
     };

@@ -16,7 +16,7 @@ use thrum_asset_gpu::{
 use thrum_render::{contribution::ScenePlace, extract::SourceTick, synthetic::SyntheticMesh};
 
 use super::super::{super::hosted_assets::AssetReader, lands, meshes::Mesh, props, solids};
-use crate::{Model, Pose3d, TestGame, Transform3d, frame::model::Solid, level3d};
+use crate::{LevelPiece, Model, Pose3d, TestGame, Transform3d, frame::model::Solid, level3d};
 
 /// The plants that a picture shows.
 pub(super) struct Woods {
@@ -27,7 +27,7 @@ pub(super) struct Woods {
 
 #[derive(Default)]
 struct Shown {
-    woods: Vec<Arc<level3d::Wood>>,
+    woods: Vec<(LevelPiece, Arc<level3d::Wood>)>,
     /// The list that holds the models of files.
     models: Option<ModelInstances>,
     /// Whether anything draws them yet. A game without a wood prepares nothing for one.
@@ -75,16 +75,18 @@ impl Woods {
         };
         let same = same_list
             && woods()
-                .map(|wood| wood.key())
-                .eq(shown.woods.iter().map(|wood| wood.key()));
+                .map(|(piece, wood)| (piece, wood.key()))
+                .eq(shown.woods.iter().map(|(piece, wood)| (*piece, wood.key())));
         if !same {
-            shown.woods = woods().cloned().collect();
+            let held = woods().map(|(piece, wood)| (piece, Arc::clone(wood)));
+            shown.woods = held.collect();
             shown.models = list;
             let plantings: Vec<_> = shown
                 .woods
                 .iter()
-                .filter_map(|wood| {
+                .filter_map(|(piece, wood)| {
                     Some(Planting {
+                        id: piece.0,
                         key: wood.key(),
                         form: form(wood, assets)?,
                         places: wood.places().iter().map(planted).collect(),

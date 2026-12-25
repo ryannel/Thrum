@@ -139,9 +139,13 @@ pub enum GivesWay {
     BouncedLight,
     /// How finely contact shading and the light that bounces between near surfaces are gathered.
     Contact,
-    /// Reflections of what the camera sees.
+    /// Reflections of what the camera sees, and the second look at the scene that a lake's mirror
+    /// takes: the controls whose names begin with [`MIRRORS`](Self::MIRRORS).
     Reflections,
-    /// What the scene's own effects name, such as the waves of a sea.
+    /// How finely water is worked out where nobody sees it: the scene's controls whose names begin
+    /// with one of [`WATER`](Self::WATER).
+    Water,
+    /// What the scene's other effects name, such as how often clouds are worked out again.
     Effects,
     /// How many particles are thrown: the controls of the scene's effects whose names begin with
     /// [`PARTICLES`](Self::PARTICLES).
@@ -150,8 +154,9 @@ pub enum GivesWay {
 
 impl GivesWay {
     /// Every part, as [`Order::STANDARD`] has them.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Size,
+        Self::Water,
         Self::Air,
         Self::LampShadows,
         Self::BouncedLight,
@@ -171,6 +176,7 @@ impl GivesWay {
             Self::BouncedLight => "bounced light",
             Self::Contact => "contact shading",
             Self::Reflections => "reflections",
+            Self::Water => "water",
             Self::Effects => "effects",
             Self::Particles => "particles",
         }
@@ -179,10 +185,21 @@ impl GivesWay {
     /// What the name of a control begins with that belongs to [`Self::Particles`].
     pub const PARTICLES: &'static str = "particles.";
 
+    /// What the name of a control begins with that belongs to [`Self::Water`].
+    pub const WATER: [&'static str; 2] = ["water.", "river."];
+    /// What the name of a control begins with that belongs to [`Self::Reflections`].
+    pub const MIRRORS: &'static str = "water.mirror_view_";
+
     /// The part that a control of the scene's own effects belongs to.
     pub(crate) fn of_effect(control: &str) -> Self {
-        if control.starts_with(Self::PARTICLES) {
+        // A list of effects puts the place of each before the names of its controls.
+        let own = control.rsplit('/').next().unwrap_or(control);
+        if own.starts_with(Self::PARTICLES) {
             Self::Particles
+        } else if own.starts_with(Self::MIRRORS) {
+            Self::Reflections
+        } else if Self::WATER.iter().any(|water| own.starts_with(water)) {
+            Self::Water
         } else {
             Self::Effects
         }
@@ -920,4 +937,24 @@ fn least_scale(output_percent: u32) -> RenderScale {
         .rev()
         .find(|step| step.percent() * output_percent >= LEAST_SHARE_PERCENT * 100)
         .unwrap_or(RenderScale::Native)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::GivesWay;
+
+    #[test]
+    fn a_control_gives_way_with_its_part_wherever_its_effect_stands() {
+        for (control, part) in [
+            ("particles.thrown", GivesWay::Particles),
+            ("water.reflection_steps", GivesWay::Water),
+            ("river.flow_band_cadence", GivesWay::Water),
+            ("water.mirror_view_count", GivesWay::Reflections),
+            ("clouds.rays", GivesWay::Effects),
+        ] {
+            for place in ["", "0/", "2/1/"] {
+                assert_eq!(GivesWay::of_effect(&format!("{place}{control}")), part);
+            }
+        }
+    }
 }

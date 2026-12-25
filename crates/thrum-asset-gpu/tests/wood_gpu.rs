@@ -1,18 +1,22 @@
 //! Pictures of a wood of shapes: its trees near by, the cards that stand for them far off, how one
 //! gives way to the other, and the shade that either casts.
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use thrum_asset_gpu::InstanceLook;
-use thrum_asset_gpu::wood::{PlantForm, PlantShape, Planted, Planting, Wood, WoodAir, WoodFeed};
+use thrum_asset_gpu::wood::{
+    OWNER, PlantForm, PlantShape, Planted, Planting, Wood, WoodAir, WoodFeed,
+};
 use thrum_render::{
     abi::MaterialRecord,
     contribution::SceneContribution as _,
     extract::{ExtractReport, RenderExtractor, RenderRow, SourceTick},
+    pick::{PickAsk, PickedThing, Thing},
     runtime::{FrameConfig, FrameError, FrameHost, SceneFrame, SceneSource},
     synthetic::{FrameLighting, PhotometricEnvironment, SyntheticScene, SyntheticView},
 };
 
-use crate::static_scene::World;
+use crate::static_scene::Ticking;
 
 const EXTENT: [u32; 2] = [480, 300];
 /// Nothing in it is blue but the sky.
@@ -49,7 +53,8 @@ impl SceneSource<SourceTick> for Camera {
 }
 
 struct Stage {
-    host: FrameHost<World, Camera>,
+    device: wgpu::Device,
+    host: FrameHost<Ticking, Camera>,
     camera: Arc<Mutex<SyntheticView>>,
     feed: WoodFeed,
 }
@@ -101,6 +106,7 @@ fn wood(key: u128, shape: PlantShape, places: impl IntoIterator<Item = [f32; 3]>
         }
     };
     Planting {
+        id: 7,
         key,
         form: PlantForm::Shapes([(shape, green())].into()),
         places: places.into_iter().map(turned).collect(),
@@ -140,7 +146,7 @@ impl Stage {
                 render_extent: EXTENT,
                 surface: None,
             },
-            World,
+            Ticking,
             Camera(Arc::clone(&camera)),
             scene,
             1.0 / 12_000.0,
@@ -149,7 +155,12 @@ impl Stage {
         let feed = WoodFeed::default();
         host.set_scene_contribution(Box::new(Wood::new(feed.clone())))
             .expect("wood");
-        Some(Self { host, camera, feed })
+        Some(Self {
+            device: opened.device,
+            host,
+            camera,
+            feed,
+        })
     }
 
     /// How near a tree shows as its model from the next picture on, in hundredths.
@@ -170,6 +181,25 @@ impl Stage {
             SyntheticView::perspective(eye, target, [0.0, 1.0, 0.0], 0.9, shape, 0.1, 4_000.0)
                 .expect("camera");
         self.host.capture_pixels().expect("picture")
+    }
+
+    /// The front thing at a pixel of the last picture.
+    fn pixel(&mut self, pixel: [u32; 2]) -> Option<PickedThing> {
+        self.host.ask_pick(PickAsk { id: 1, pixel });
+        for frame in 1..9 {
+            let now = Duration::from_millis(17 * frame);
+            let drawn = self.host.drive(now, None).expect("a picture");
+            assert!(drawn.submitted);
+            while self.host.pending_frames() > 0 {
+                let ended = self.device.poll(wgpu::PollType::wait_indefinitely());
+                ended.expect("the picture's end");
+                self.host.poll_completed().expect("a picture");
+            }
+            if let Some(picked) = self.host.take_pick() {
+                return picked.expect("an answer").things.into_iter().next();
+            }
+        }
+        None
     }
 }
 
@@ -302,4 +332,39 @@ fn a_wood_shades_the_ground_and_a_gale_moves_it() {
     stage.feed.blow(blow(1.7));
     let swung = stage.picture(view.0, view.1);
     assert!(apart(&gale, &swung) > 300, "{}", apart(&gale, &swung));
+}
+
+#[test]
+fn a_pixel_names_its_tree_as_a_model_and_as_a_card() {
+    let Some(mut stage) = Stage::new("a tree's pixel") else {
+        return;
+    };
+    // By itself near by, as a card near by, and among a square of cards that never changes.
+    for (detail, z) in [(400, -20.0), (25, -20.0), (25, -300.0)] {
+        stage.feed.show([wood(1, spire(24, 12), [[2.0, 0.0, z]])]);
+        stage.detail(detail);
+        let view = ([0.0, 4.0, 0.0], [2.0, 4.0, z]);
+        let green = trees(&stage.picture(view.0, view.1));
+        let middle = [EXTENT[0] / 2, EXTENT[1] / 2 + 1];
+        assert!(green[(middle[1] * EXTENT[0] + middle[0]) as usize]);
+        let tree = stage.pixel(middle);
+        let Some(PickedThing {
+            thing:
+                Thing::Piece {
+                    system: OWNER,
+                    key: 7,
+                    part,
+                },
+            bounds: Some([left, top, right, bottom]),
+            ..
+        }) = tree
+        else {
+            panic!("at {detail} and {z} the tree is {tree:?}");
+        };
+        assert!(part != 0 && left < 240.0 && right > 240.0 && top < 150.0 && bottom > 150.0);
+        // Its box is round the one tree: no wider than it is high.
+        assert!(right - left < bottom - top, "{left} to {right}");
+        let sky = stage.pixel([4, 4]);
+        assert_eq!(sky.map(|sky| sky.thing), Some(Thing::Sky));
+    }
 }

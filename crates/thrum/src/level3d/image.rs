@@ -53,6 +53,7 @@ impl Recipe {
                 return Err(StateDecodeError::Invalid);
             }
             last = id.0;
+            let made = crate::made::Made::default();
             let mut kind = value(&mut input)?;
             let mut feel = Feel::default();
             if kind == FEEL {
@@ -63,7 +64,12 @@ impl Recipe {
                 kind = value(&mut input)?;
             }
             let solid = Solid::read(kind, &mut input)?;
-            pieces.push(Piece { id, solid, feel });
+            pieces.push(Piece {
+                id,
+                solid,
+                made,
+                feel,
+            });
         }
         let held = count::<(crate::Mark, crate::Vec3)>(&mut input, limit)?;
         let mut marks = Vec::with_capacity(held);
@@ -221,6 +227,7 @@ mod tests {
                 .map(|(id, solid)| Piece {
                     id: LevelPiece(id),
                     solid,
+                    made: crate::made::Made::default(),
                     feel: Feel {
                         friction: Num::from(id.min(1)) / 2,
                         bounce: Num::ZERO,
@@ -296,6 +303,7 @@ mod tests {
             let level = Recipe {
                 next: 1,
                 pieces: vec![Piece {
+                    made: crate::made::Made::default(),
                     id: LevelPiece(1),
                     solid: Solid::Water(Water::river([(Num::ZERO, Num::ZERO), (far, far)])),
                     feel: Feel::default(),
@@ -337,6 +345,7 @@ mod tests {
             pieces: vec![Piece {
                 id: LevelPiece(1),
                 solid: Solid::Terrain(hill, Layer::new("rock")),
+                made: crate::made::Made::default(),
                 feel: Feel::default(),
             }],
             marks: Vec::new(),

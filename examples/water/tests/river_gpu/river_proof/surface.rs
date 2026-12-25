@@ -38,7 +38,8 @@ impl TradeView {
         };
         let fov = match self {
             Self::Above => 12.0,
-            Self::Bank => 55.0,
+            // The middle of a picture some 800 pixels tall through a 55 degree lens.
+            Self::Bank => 1.0,
         };
         Camera::look_at([x + dx, level + 2.0, z + dz], [x, level, z], fov)
     }
@@ -55,7 +56,7 @@ impl TradeView {
             Self::Above => EPS_INTERIOR,
             Self::Bank => {
                 // For the centre ray use the exact vertical projection scale
-                // at the hit. The compact test emulates a 1440-pixel-high frame.
+                // at the hit, in a picture 1440 pixels tall through that lens.
                 let ray = hit - glam::DVec3::from_array(camera.position.map(f64::from));
                 let distance = ray.length();
                 let cosine = ray.x.hypot(ray.z) / distance;

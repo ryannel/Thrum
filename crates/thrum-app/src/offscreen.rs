@@ -65,8 +65,9 @@ pub(crate) async fn open_metal(
     Ok(opened)
 }
 
-/// How long one frame may take to come back from the GPU.
-const FRAME_WAIT: Duration = Duration::from_secs(10);
+/// How long one frame may take to come back from the GPU, which others on the machine may keep busy
+/// for many seconds. A frame that is given up on ends the game for whoever plays it through a tool.
+const FRAME_WAIT: Duration = Duration::from_secs(30);
 
 /// Failure to prepare or drive an offscreen game.
 #[derive(Debug)]

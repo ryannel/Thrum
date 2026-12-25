@@ -888,6 +888,7 @@ impl LevelMut3d<'_> {
     ///     level.plant(Plants::of(pine).apart(7).solid(0.3, GROUND));
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn plant(&mut self, plants: Plants) -> LevelPiece {
         let mut plants = plants.keeping_off(self.recipe());
         let feel = std::mem::take(&mut plants.feel);

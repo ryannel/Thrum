@@ -251,6 +251,17 @@ impl SceneContributions {
         )
     }
 
+    /// Whose after-opaque pass has this number, and which of its own it is.
+    fn after_member(&self, mut index: usize) -> Option<(&dyn SceneContribution, usize)> {
+        for (entry, &count) in self.entries.iter().zip(&self.after_counts) {
+            if index < count {
+                return Some((entry.as_ref(), index));
+            }
+            index -= count;
+        }
+        None
+    }
+
     fn tick_member(&self, mut index: usize) -> Option<(usize, usize)> {
         for (member, &count) in self.tick_counts.iter().enumerate() {
             if index < count {
@@ -334,6 +345,10 @@ impl SceneContributions {
                     .into_iter()
                     .map(|index| index + offset),
             );
+            let first = graph.passes.len();
+            graph
+                .chained
+                .extend(declaration.chained.into_iter().map(|index| index + first));
             graph.passes.extend(declaration.passes);
             graph.tick_passes.extend(declaration.tick_passes);
             let after_count = declaration.after_opaque.len();
@@ -663,6 +678,42 @@ impl SceneContribution for SceneContributions {
             }
             index -= count;
         }
+    }
+
+    fn draw_picked(&self, picked: &mut crate::pick::PickPass<'_, '_>) {
+        for entry in &self.entries {
+            entry.draw_picked(picked);
+        }
+    }
+
+    fn late_things(
+        &self,
+        index: usize,
+        view: &crate::pick::PickView,
+        frame: &ContributionFrame,
+    ) -> Vec<crate::pick::Thing> {
+        self.after_member(index)
+            .map_or_else(Vec::new, |(entry, index)| {
+                entry.late_things(index, view, frame)
+            })
+    }
+
+    fn draw_late_thing(
+        &self,
+        index: usize,
+        thing: &crate::pick::Thing,
+        pass: &mut wgpu::RenderPass<'_>,
+        frame: &ContributionFrame,
+    ) {
+        if let Some((entry, index)) = self.after_member(index) {
+            entry.draw_late_thing(index, thing, pass, frame);
+        }
+    }
+
+    fn thing_bounds(&self, thing: &crate::pick::Thing) -> Option<ShadowBounds> {
+        self.entries
+            .iter()
+            .find_map(|entry| entry.thing_bounds(thing))
     }
 
     fn effect_draw_target(&self, mut index: usize) -> Option<&super::EffectDrawTarget> {
@@ -1042,9 +1093,11 @@ mod tests {
     }
 
     #[test]
-    fn a_nested_list_offsets_sun_path_resources_with_their_opaque_reads() {
+    fn a_nested_list_offsets_passes_and_resources() {
         use crate::{
-            contribution::{EffectAccess, EffectGraph, SunPathResources},
+            contribution::{
+                EffectAccess, EffectCadence, EffectGraph, EffectPass, SunPathResources,
+            },
             graph::{AccessKind, ResourceDescriptor, ResourceScope, TextureKind},
         };
         let imported = ResourceScope::Imported { initialized: true };
@@ -1065,8 +1118,15 @@ mod tests {
             view: None,
             history: None,
         };
+        let pass = |name: &str| EffectPass {
+            name: name.into(),
+            cadence: EffectCadence::EveryFrame,
+            async_eligible: false,
+            accesses: Vec::new(),
+        };
         let prefix = EffectGraph {
             resources: vec![buffer(4)],
+            passes: vec![pass("prefix")],
             ..EffectGraph::default()
         };
         let provider = EffectGraph {
@@ -1090,8 +1150,8 @@ mod tests {
                 read(0, AccessKind::SampledRead, 0..1),
                 read(1, AccessKind::UniformRead, 0..mapping_bytes),
             ],
-            view_volume_media: Vec::new(),
-            sky_overlays: Vec::new(),
+            passes: vec![pass("field"), pass("its mips")],
+            chained: vec![1],
             sun_paths: vec![SunPathResources {
                 optical_depth: 0,
                 mapping: 1,
@@ -1107,6 +1167,7 @@ mod tests {
                 mapping: 3
             }]
         );
+        assert_eq!(graph.chained, [3], "the provider's second pass");
         assert_eq!(graph.opaque_reads[0].resource, 2);
         assert_eq!(graph.opaque_reads[1].resource, 3);
         graph.validate().expect("combined Sun path");
