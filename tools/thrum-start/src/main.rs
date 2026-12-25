@@ -55,9 +55,9 @@ fn tool() -> Result<PathBuf> {
         Some(game) => match locked(&game)? {
             Some(version) => match Release::at(&home.join(version)) {
                 Some(release) => release,
-                None => ask(&game, &home, true)?,
+                None => ask(&game, &home, false)?,
             },
-            None => ask(&game, &home, true)?,
+            None => ask(&game, &home, false)?,
         },
         None => newest(&home)?,
     };
@@ -174,21 +174,24 @@ fn locked(game: &Path) -> Result<Option<String>> {
     })
 }
 
-/// Have Cargo find the engine that a package names, and keep what the crate says of it. Cargo goes on
-/// for some ten seconds where there is no network, unless `patiently` is false.
-fn ask(package: &Path, home: &Path, patiently: bool) -> Result<Release> {
+/// Have Cargo find the engine that a package names, and keep what the crate says of it. Where there is
+/// `another` to use instead, Cargo says nothing and does not try for ten seconds without a network.
+fn ask(package: &Path, home: &Path, another: bool) -> Result<Release> {
     let mut cargo = Command::new("cargo");
     cargo
         .args(["metadata", "--format-version", "1"])
         .current_dir(package)
         .stdin(Stdio::null());
-    if !patiently {
+    if another {
         cargo.env("CARGO_NET_RETRY", "0");
+    } else {
+        // rustup may be bringing a missing Rust first, which takes a while.
+        cargo.stderr(Stdio::inherit());
     }
     let said = cargo.output();
     let said = said.map_err(|why| format!("could not start cargo: {why}"))?;
     if !said.status.success() {
-        return Err(String::from_utf8_lossy(&said.stderr).trim().to_owned());
+        return Err("Cargo did not say which engine to use".to_owned());
     }
     let said = String::from_utf8_lossy(&said.stdout);
     // The packages say their version next, and what uses this one says where it is from.
@@ -235,7 +238,7 @@ fn newest(home: &Path) -> Result<Release> {
         .and_then(|()| fs::write(folder.join("lib.rs"), ""));
     let asked = written
         .map_err(|why| format!("could not write in {}: {why}", folder.display()))
-        .and_then(|()| ask(&folder, home, here.is_none()));
+        .and_then(|()| ask(&folder, home, here.is_some()));
     let _deleted = fs::remove_dir_all(folder);
     match (asked, here) {
         (Err(_), Some(release)) => Ok(release),
