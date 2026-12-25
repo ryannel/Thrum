@@ -22,7 +22,7 @@
 - [Put a 3D game together](first3d.md): A small whole 3D game: a level, a walk, a camera, light and a test.
 - [Doors, chains and cranes](joints.md): Hinges, slides, balls, welds and tethers between 3D bodies, and when they break.
 - [Drive a car](cars.md): Four wheels under a body, a road to drive them on, a camera that chases them and a test that drives.
-- [Characters who find their own way](minds.md): People who go where a rule sends them, round walls and one another, by the hundred.
+- [Characters with a mind of their own](minds.md): People who go where a rule sends them, round walls and one another, by the hundred, and guards who look, listen and remember.
 - [Run on the Mac, in Chrome and on the simulator](run.md): Run a game, pick a scene, record a run and replay it.
 - [Test a game with no window](testing.md): Step a game in a Cargo test, press its controls and read its world, and play it over a thousand seeds to compare two settings.
 - [Show a game's interface](interface.md): A status display, a pause menu, a choice of cards, and title and result pages.

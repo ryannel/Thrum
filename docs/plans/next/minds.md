@@ -1,88 +1,30 @@
 # Characters with a mind of their own
 
-Finding a way and walking in a crowd are built, and [their chapter](../../sdk/minds.md) is in the book. Part 1 is what the
-rest adds to that chapter, as it reads when the work is done. Part 2 is for the builder.
+Finding a way, walking in a crowd, looking, listening and remembering are built, and
+[their chapter](../../sdk/minds.md) is in the book. Part 1 is what the rest adds to that chapter, as it reads when the
+work is done. Part 2 is for the builder.
 
 # Part 1. What the book page gains
 
 You say what a character wants and when. Examples start with `use thrum::prelude::*;`.
-
-## A guard
-
-He walks a round, looks into noises, chases a thief round a corner, searches where he lost him and goes back. Run
-`thrum new cloister --template first-person`. In its `src/rules.rs` put `.on(PEOPLE)` after the `.standing()` in
-`walker`. In `cloister`, add `post_a_guard` after `hang` and `guard, walkers3d::step` after `again`. Then add:
-
-```rust
-const PEOPLE: Layer = Layer::new("people");
-const POST: Mark = Mark::new("post");
-#[derive(Component)] pub struct Guard;
-
-fn post_a_guard(mut level: LevelMut3d, mut entities: Entities) {
-    let posts = [vec3(-5, 0, -9), vec3(4, 0, -7), vec3(10, 1.5, -1), vec3(-5, 0, 8)];
-    posts.into_iter().for_each(|post| level.set_mark(POST, post));
-    entities.spawn((
-        Transform3d::at(-5, 0, -9),
-        Collider3d::capsule(0.35, 1.8).standing(),
-        Model::capsule(0.25, 1.8).standing().material(PLUM),
-        Walker3d::new().walks(1.4).runs(4),
-        Senses3d::of(PEOPLE).sight(18, Angle::degrees(110)).remembers(seconds(12)),
-        Guard,
-    ));
-}
-
-fn guard(mut guards: Query<(&mut Walker3d, &Senses3d), With<Guard>>) {
-    for (walker, senses) in &mut guards {
-        if let Some(thief) = senses.sees() {
-            walker.run_to(thief);
-        } else if let Some(thief) = senses.lost() {
-            walker.running().search(thief, 8);
-        } else if let Some(noise) = senses.heard() {
-            walker.search(noise, 3);
-        } else {
-            walker.walk_round(POST, seconds(2));
-        }
-    }
-}
-```
-
-A noise is what a rule makes: `noises.make(at.position, 12)`, with a `ResMut<Noises3d>`, is heard within 12 m.
-
-- **The order of the questions is the guard's mind.** The first with an answer wins. All are asked again every tick, so
-  what must run to its end once begun, such as a sword stroke, needs an enum of your own.
-- **An order stands until you give another.** The same word again is the same order, and only its goal moves.
-- He looks ten times a second, from his eyes at nine tenths of his height to the other's eyes and middle. One clear line
-  is enough. 110 degrees is the whole cone, but within 1.5 m he notices anybody. `.hearing(2)` hears twice as far.
-- `sees()` is the nearest, `lost()` whom he saw and no longer sees, `heard()` the last noise. Each has `who`, `place`,
-  `distance` and `since`: ask for `thief.since > seconds(0.4)` and he takes a moment to be sure.
-- **Give an order the whole of what he noticed,** and he does not forget it on the way: his 12 seconds start when he
-  first gets there, can get no nearer or has gone for a minute. So a bell on a roof brings him under it, and then he
-  goes back to his round. Given only `noise.place`, he counts from the noise. `run_to(entity)` needs no senses.
 
 ## What a walker can be told and asked
 
 | Order | What it does | It chooses another place when |
 |---|---|---|
 | `follow(who, 2.5)` | Stays that near, runs when left behind, steps aside | `who` is farther off |
-| `walk_round(MARK, rest)` | Goes from mark to mark, later from where it left off | It has rested and looked about |
 | `wander(place, 12)` | Strolls about near a place | It has rested, or its stroll ends too far off |
-| `search(place, 8)` | Goes there, then looks round the corners within 8 m | It has looked, or `place` is 8 m off |
 | `flee(place, 40)` | Runs until that is 40 m of walking away | The danger would be there first |
 | `take_place(MARK)` | Takes the nearest free one of these marks, or waits for one | Never, until another order |
 | `take_cover(from, 12)` | Goes where its eyes and middle can't be seen from there | They could be |
 | `peek(at)` | Steps out, or stands up, to where it sees that | It doesn't. It remembers its cover |
 
-These join `walk_to`, `run_to`, `stop`, `face` and `push`. It walks unless you say `flee` or `walker.running()` before
-the order. After `walker.crouching()` it goes at half its pace with its collider at 0.6 of the height, and a wall of 1 m
-hides it. Lower a player's collider when he crouches and it hides him too.
+These join `walk_to`, `run_to`, `walk_round`, `search`, `stop`, `face` and `push`. It walks unless you say `flee` or
+`walker.running()` before the order. After `walker.crouching()` it goes at half its pace with its collider at 0.6 of the
+height, and a wall of 1 m hides it. Lower a player's collider when he crouches and it hides him too.
 
 `walker.going()` can also be `Door(entity)`, `Climbing`, `Jumping` or `Riding`. What it can do goes in the spawn:
 `Walker3d::new().climbs().jumps().opens(DOORS)`. `.keeps_with(DEER)` moves with others on that layer as a herd does.
-
-**What hides.** Every solid piece of the level is ground and wall to a walker, and every drawn one hides what is behind
-it. An unseen box at a yard's edge stops a walk and no look. To choose, name the layers, of unseen boxes too:
-`Senses3d::of(PEOPLE).walls((GROUND, HEDGE))` as in `Acoustics`. With `Walker3d::new().on((GROUND, GLASS))` glass then
-stops only a walk, and a hedge only a look.
 
 ## A herd that weighs what it wants
 
@@ -135,9 +77,7 @@ fn squad(mut all: Query<(&Transform3d, &mut Soldier, &mut Walker3d, &Senses3d)>,
 }
 ```
 
-`tell` is a cry that carries what the caller noticed: whoever hears it and watches for such people now knows where this
-one was. A friend is one line, `walker.follow(*hero, 2.5)`, and with `.climbs().jumps()` he takes ladders and gaps after
-you. So is a swarm in 2D, `bug.run_to(hero.position)` on a `Walker2d`. There the words have `2d` for `3d`, the rule is
+A friend is one line, `walker.follow(*hero, 2.5)`, and with `.climbs().jumps()` he takes ladders and gaps after you. So is a swarm in 2D, `bug.run_to(hero.position)` on a `Walker2d`. There the words have `2d` for `3d`, the rule is
 `walkers::step`, solid tiles are walls and the ground is seen from above. A side-on platformer has none.
 
 ## Lifts, doors and ladders
@@ -145,62 +85,31 @@ you. So is a swarm in 2D, `bug.run_to(hero.position)` on a `Walker2d`. There the
 - **A lift** is a box with a `Body3d`, ground while it lies still as a crate is, and it carries whoever is on it.
 - **A ladder or a gap** is something you add: `level.ladder(foot, top, GROUND)`, `level.leap(from, to, GROUND)`.
 - **A door** is an entity on a layer a walker `opens`. The walker stops with `Going::Door(door)`, your rule opens it,
-  and the walker goes on once it is out of the way. A shut door hides what is behind it, and so does a crate.
+  and the walker goes on once it is out of the way.
 
-## What happens in a tick
+## See what it thinks
 
-Your rules run every tick for everyone. Then `walkers3d::step` takes in what changed in the level, finds the ways asked
-for, steers and moves everyone, and last looks and listens. A rule before it gives orders and reads what was noticed a
-tick ago. A rule after it sees where people are now, and a noise it makes is heard in the next tick.
-
-## See what it thinks, and test it
-
-Press F1 and choose **Minds**, or ask `thrum mcp`'s `picture` with `show` of `["minds"]`. Beside the ground and each
-one's way the game shows its cone of sight, what it remembers and its scores. The tool `minds` answers in words for one entity:
-
-```text
-guard 3   order  running search (4.0, 0, 9.5) within 8, for 3.2 s, last given at src/rules.rs:320
-          going  Walking, 6.1 m to go, held up 0.4 s by guard 5
-          knows  hero, lost 3.2 s ago at (4.0, 0, 9.5), forgets 12 s after getting there
-          before walk_round "post", src/rules.rs:324, until it saw hero at tick 1204
-```
-
-In the tests of `src/lib.rs`, with `Guard` added to what they use from `rules`:
-
-```rust
-#[test]
-fn a_noise_brings_the_guard() -> Result {
-    let mut game = game().test()?;
-    game.step()?;
-    let guard = game.single::<With<Guard>>()?;
-    let bell = vec3(-10, 0, -4);
-    game.run(move |mut noises: ResMut<Noises3d>| noises.make(bell, 30))?;
-    game.step_until(seconds(12), |game| Ok((game.get::<Transform3d>(guard)?.position - bell).length() < 2))
-}
-```
-
-T0630 says that an order names a mark not set.
+`minds` tells a herd's scores too, and the picture shows them over their heads.
 
 # Part 2. Build notes
 
 Timings are from an M3 Max, one worker unless said, at a load average of 15 to 60: medians, or the best of four. "V8" is
-the same code as WebAssembly without SIMD in Node 24, and gave the same digests. **The first half of the step is built**
-([the chapter](../../sdk/minds.md)) and gives one digest on the Mac, in Chrome and on the iPhone simulator. No phone has
-run it. The rest of the page's code compiles and ran over a throwaway step: in the real template the guard climbs to the
-terrace, stands under a bell on the gate tower, goes back to his round and chases the hero into the gallery. Not tried:
-`crouching`, `walls`, doors, lifts, ladders, 2D.
+the same code as WebAssembly without SIMD in Node 24, and gave the same digests. **The step is built, all four parts of
+it** ([the chapter](../../sdk/minds.md)). No phone has run it. The rest of the page's code compiles and ran over a
+throwaway step. Not tried: `crouching`, doors, lifts, ladders, 2D.
 
 ## What exists, and what becomes of it
 
 `thrum-nav` (8,300 lines) makes tiles of ground from a `FixedLevel` and finds ways. `thrum-npc` (20,000) has the parts
 of a character and leaves nine passes, their order and all storage to its host. An SDK game reaches the first through
-`Walker3d`, and of the second only its `Crowd`.
+`Walker3d`, and of the second only its `Crowd`. Its senses are `crates/thrum/src/walkers3d/notice.rs`.
 
 | Part | Becomes |
 |---|---|
 | Nav: tiles and their price, gates, links, overlay geometry | Kept, with a flat graph (`Ground`), trees and sliding beside them |
 | Nav: a search for each character (`route.rs`), `coarse.rs`, the cooked file | Left to `trek-3d` and the valley walk |
-| NPC: steering and flock terms, senses, scoring, spots | Kept behind the page's words. Mend hearing: it never forgets |
+| NPC: steering and flock terms, scoring, spots | Kept behind the page's words |
+| NPC: senses | Replaced by part 4 of the step, whose memory waits for whoever is on his way. Slice 8 deletes them |
 | NPC: ORCA, neighbour search, tiers, cadence, wake | Replaced: decisions 7 and 14 |
 | NPC: routines, day clock, itineraries, holds, mover, pass order, custom senses | Unused: see Still open |
 
@@ -310,13 +219,10 @@ What only `minds` shows, such as an order's line (`#[track_caller]`), is kept in
 ## Slices
 
 Slices 1, "Somebody finds the way", and 2, "A square of two hundred", are built. `examples/walkers3d-sdk` is their proof:
-a house whose one visitor is barred again and again, the square, and the town that costs are measured on.
+a house whose one visitor is barred again and again, the square, and the town that costs are measured on. So are 3, "A
+guard who looks and listens", and 4, `thrum new night --template stealth`, whose door and ladder wait for slice 7. Their
+proof is the chapter's own guard, which the engine's tests play in the cloister, and the template's tests.
 
-3. **A guard who looks and listens.** Senses, noises, `walk_round`, `search`, `walls`, `minds`, the F1 view. *Proof:*
-   somebody with only the page types it into a new cloister and is chased. The page's test, and one with a bell on the
-   gate tower, after which he is on his round within 30 s. An agent with `thrum mcp` alone finds a planted fault.
-4. **`thrum new night --template stealth`:** carry a bell out of a walled court with a house and two guards. Its door
-   and its ladder wait for slice 7. *Proof:* somebody with only the book adds a guard who heeds a cry.
 5. **A herd.** `Choice`, `take_place`, `wander`, `flee`, `keeps_with`. *Proof:* twenty deer and three marks for ten
    minutes: each grazes three quarters of the time and drinks, never two at a mark, and they are together again within a
    minute of each fright. In the yard of decision 12 none that has a way out runs past the danger.
@@ -334,7 +240,7 @@ a house whose one visitor is barred again and again, the square, and the town th
   that lives while you are away is wanted soon, they stay. No slice waits for this.
 - **Bare tiles.** A quarter of the flat town's tiles are only floor and take a fifth of its time. Give each one polygon.
 - **Another door** when a player fills this one: a price for the polygon he stands in. **Hearing round
-  corners:** noise goes through walls, the way there would be fairer (slice 3). **Cover** from several enemies, and how
+  corners:** noise goes through walls, the way there would be fairer. **Cover** from several enemies, and how
   many places are worth a ray: slice 7 starts with 16.
 - **Water too deep to wade** should cut the ground once [lakes](world.md) land. **Fliers** have no ground: steer them
   and leave the moving to a rule. **Finding ladders unasked** waits until somebody tires of placing them.

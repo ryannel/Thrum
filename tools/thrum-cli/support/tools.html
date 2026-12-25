@@ -14,6 +14,7 @@
 </header>
 <nav aria-label="Game tools">
   <button data-view="entities" aria-current="page">Entities</button>
+  <button data-view="minds" id="nav-minds" hidden>Minds</button>
   <button data-view="profile">Profile</button>
   <button data-view="settings">Settings</button>
   <button data-view="review">Review</button>
@@ -46,6 +47,11 @@
       </aside>
     </div>
   </section>
+  <section id="minds" hidden>
+    <p class="intro">What each walker and watcher has in mind. While this view is open the game draws the ground, their ways, what each one sees (red when that is somebody) and the places they remember.</p>
+    <div class="caption"><strong>Minds</strong><span id="minds-tick"></span></div>
+    <table class="minds"><thead><tr><th>Who</th><th>Order, and how it goes</th><th>Knows</th><th>Looks</th><th>Before</th></tr></thead><tbody id="mind-rows"></tbody></table>
+  </section>
   <section id="profile" hidden>
     <p class="intro">Rule times in written order. The slowest rule in the tick is highlighted.</p>
     <div class="caption"><strong>Tick profile</strong><span id="profile-tick"></span></div>
@@ -59,7 +65,7 @@
     <div id="layers" hidden>
       <div class="caption"><strong>Draw over the game</strong><span>In its own window, until you close it</span></div>
       <div class="controls">
-        <label class="control"><span>Ground and ways<small>Where walkers can go, and the way each one means to take</small></span><input type="checkbox" value="minds"></label>
+        <label class="control"><span>Minds<small>Where walkers can go, the way each one means to take, what each sees and the places they remember</small></span><input type="checkbox" value="minds"></label>
         <label class="control"><span>Joints and wheels<small>What holds what and how near it is to breaking, what presses what, and how each wheel grips</small></span><input type="checkbox" value="physics"></label>
       </div>
     </div>
