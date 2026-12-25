@@ -16,7 +16,7 @@
 
 pub mod rules;
 
-use rules::{Door, Doorway, Flame, Room, Street, Worn, Yard};
+use rules::{Doorway, Flame, Room, Street, Worn, Yard};
 use thrum::prelude::*;
 
 /// Describe the game with its four places.

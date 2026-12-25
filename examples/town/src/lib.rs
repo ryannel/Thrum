@@ -9,7 +9,7 @@
 
 pub mod rules;
 
-use rules::{Crown, Town};
+use rules::Town;
 use thrum::prelude::*;
 
 /// Describe the town.
