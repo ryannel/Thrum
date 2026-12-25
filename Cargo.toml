@@ -78,6 +78,12 @@ opt-level = 3
 [profile.game-dev.package.thrum-land-gpu]
 opt-level = 3
 
+# Its assertions search again for every pair of shapes that a cheap test found apart, to show that the test was right.
+# The tests ask that. In a game it made the worst tick of 24 people who fall 16.8 ms, and 5.0 without (M3 Max).
+[profile.game-dev.package.thrum-sim3d]
+opt-level = 3
+debug-assertions = false
+
 # Every save of a page links the engine and binds it again, so there it is small.
 [profile.game-dev-web]
 inherits = "game-dev"
