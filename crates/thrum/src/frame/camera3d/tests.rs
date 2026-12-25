@@ -290,3 +290,96 @@ fn a_camera_with_no_place_keeps_the_last_one_and_a_far_one_stays_in_reach() {
     );
     assert!(far.rotation.is_finite());
 }
+
+/// A car that goes a way of its own, and where a chasing camera has it after some seconds.
+fn chased(
+    camera: &Camera3d,
+    room: Room<'_>,
+    (seconds, rate): (f32, f32),
+    way: impl Fn(f32) -> ([f32; 3], f32),
+) -> Camera3d {
+    let mut camera = *camera;
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a few seconds of pictures"
+    )]
+    let pictures = (seconds * rate) as u16;
+    for picture in 0..=pictures {
+        let (position, turn) = way(f32::from(picture) / rate);
+        camera.settle(Some(at(position, turn)), room, false, 1.0 / rate);
+        camera.advance(1.0 / rate);
+    }
+    camera
+}
+
+#[test]
+fn a_chasing_camera_keeps_its_distance_at_any_speed_and_widens() {
+    let chase = Camera3d::chasing_my_character().distance(7.0).height(2.0);
+    let still = chased(&chase, Room::default(), (0.5, 60.0), |_| ([0.0; 3], 90.0));
+    near(still.eye(), [7.0, 2.0, 0.0]);
+    let aim = still.direction();
+    assert!(aim[0] < -0.99 && aim[1] < -0.1, "{aim:?}");
+    assert!((still.view().fov - 50.0).abs() < 1e-4);
+    for speed in [20.0, 70.0] {
+        let fast = chased(&chase, Room::default(), (3.0, 90.0), |time| {
+            ([0.0, 0.0, -speed * time], 0.0)
+        });
+        let [x, y, z] = fast.eye();
+        assert!(x.abs() < 1e-3 && (y - 2.0).abs() < 1e-3);
+        assert!((z + speed * 3.0 - 7.0).abs() < 0.02, "{z} at {speed}");
+        assert!(fast.view().fov > 50.0 + speed / 10.0);
+    }
+}
+
+#[test]
+fn a_chase_shows_the_brakes_a_slide_and_a_bend() {
+    let chase = Camera3d::chasing_my_character();
+    // From 40 metres a second in two, and half a second into it.
+    let braked = |time: f32| {
+        let past = (time - 2.0).max(0.0);
+        ([0.0, 0.0, -40.0 * time + 10.0 * past * past], 0.0)
+    };
+    let stops = chased(&chase, Room::default(), (2.5, 120.0), braked);
+    let behind = stops.eye()[2] - braked(2.5).0[2];
+    assert!(behind > 6.2 && behind < 6.8, "{behind} m behind");
+    // Its nose is 30 degrees to the left of its way.
+    let slides = chased(&chase, Room::default(), (2.0, 120.0), |time| {
+        ([0.0, 0.0, -20.0 * time], 30.0)
+    });
+    let [x, _, z] = slides.direction();
+    let looks = (-x).atan2(-z).to_degrees();
+    assert!(looks > 14.0 && looks < 22.0, "{looks} degrees");
+    // At 60 degrees a second, it trails by a sixth of a second.
+    let turns = chased(&chase, Room::default(), (2.0, 120.0), |time| {
+        ([0.0; 3], 60.0 * time)
+    });
+    let [x, _, z] = turns.direction();
+    let trails = 120.0 - (-x).atan2(-z).to_degrees();
+    assert!(trails > 8.5 && trails < 10.5, "{trails} degrees");
+}
+
+#[test]
+fn a_chase_is_about_the_same_at_any_picture_rate_and_stays_above_the_ground() {
+    let bend = |time: f32| {
+        let turn = time * 0.6;
+        let radius = 25.0 / 0.6;
+        let place = [radius * (turn.cos() - 1.0), 0.5, -radius * turn.sin()];
+        (place, turn.to_degrees())
+    };
+    let chase = Camera3d::chasing_my_character();
+    let slow = chased(&chase, Room::default(), (3.0, 30.0), bend);
+    let fast = chased(&chase, Room::default(), (3.0, 240.0), bend);
+    let apart = Point::from_array(slow.eye()).distance(Point::from_array(fast.eye()));
+    assert!(apart < 0.3, "{apart} m apart");
+    // Nose down in the air, its place would be under ground.
+    let mut dives = at([0.0, 0.6, 0.0], 0.0);
+    dives.pose.rotation = Rot3::about(vec3(1, 0, 0), Angle::degrees(40));
+    let room = Room {
+        ground: Some(0.0),
+        ..Room::default()
+    };
+    let mut camera = chase;
+    camera.settle(Some(dives), room, false, 0.0);
+    assert!(camera.eye()[1] > 0.19, "{:?}", camera.eye());
+}

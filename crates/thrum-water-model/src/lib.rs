@@ -1,6 +1,7 @@
 //! CPU water map and f64 surface oracle. Coordinates are metres in x/z order.
 //! Preparation owns connectivity; queries share rows with the surface and conformance harness.
 mod bed;
+mod chop;
 mod compartment;
 mod conformance;
 mod cut;
@@ -23,6 +24,7 @@ mod waves;
 mod wind;
 
 pub use bed::Bed;
+pub use chop::Chop;
 pub use compartment::slosh::{CylindricalSlosh, RectangularSlosh, SurfaceTransfer};
 pub use compartment::{Compartment, Exchange, Opening};
 pub use conformance::{Conformance, Provider, compare};

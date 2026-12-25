@@ -184,6 +184,7 @@ pub struct AtmosphereFrame {
     view_volume: bool,
     medium: Option<VolumeMedium>,
     overlay_exposure_adaptation: bool,
+    overlay_state: [f32; 2],
     volume_depth_factor: u8,
     // One prepared CPU result serves the packed light and the lent identity.
     surface_irradiance_lux: [f32; 3],
@@ -234,6 +235,7 @@ impl AtmosphereFrame {
             view_volume: false,
             medium: None,
             overlay_exposure_adaptation: false,
+            overlay_state: [0.0; 2],
             volume_depth_factor: 1,
             surface_irradiance_lux: std::array::from_fn(|i| {
                 solar_colour[i] * solar_illuminance_lux * transmission[i]
@@ -364,6 +366,15 @@ impl AtmosphereFrame {
     #[must_use]
     pub fn with_overlay_exposure_adaptation(mut self) -> Self {
         self.overlay_exposure_adaptation = true;
+        self
+    }
+
+    /// Say which sky the overlay draws with two numbers from 0 to 1, such as how much of it is covered
+    /// and by which kind of cloud. While they change, light that is gathered over many pictures
+    /// follows them everywhere at once.
+    #[must_use]
+    pub fn with_overlay_state(mut self, state: [f32; 2]) -> Self {
+        self.overlay_state = state.map(|share| if share.is_finite() { share } else { 0.0 });
         self
     }
 

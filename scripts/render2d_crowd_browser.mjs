@@ -24,9 +24,10 @@ const server = createServer(async (req, res) => {
       res.end('<!doctype html><title>Crowd replay</title><canvas></canvas>');
       return;
     }
-    if (!['/crowd_2d_view.js', '/crowd_2d_view_bg.wasm'].includes(req.url)) throw new Error('unknown asset');
+    const built = /^\/(crowd_2d_view\.js|crowd_2d_view_bg\.wasm|snippets\/[\w-]+\/[\w-]+\.js)$/;
+    if (!built.test(req.url)) throw new Error('unknown asset');
     res.setHeader('Content-Type', req.url.endsWith('.wasm') ? 'application/wasm' : 'text/javascript');
-    res.end(await fs.readFile(path.join(web, path.basename(req.url))));
+    res.end(await fs.readFile(path.join(web, req.url)));
   } catch (error) {
     res.writeHead(500);
     res.end(String(error));

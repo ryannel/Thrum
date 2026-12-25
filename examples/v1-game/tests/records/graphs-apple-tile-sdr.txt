@@ -180,6 +180,7 @@ V1 surface present
 + effect 5: cloud ground field
 +   texture 1024x1024 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
 +   buffer 192 bytes, imported, here only
++   buffer 4194304 bytes, persistent, here only
 + effect 6: cloud far transmittance
 +   buffer 96 bytes, persistent, to synthetic forward opaque
 @ synthetic forward opaque

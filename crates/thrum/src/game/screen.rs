@@ -320,8 +320,12 @@ impl TestGame {
         let builds_up = self.look.drawn().builds_up_over_frames();
         let far = link.picture_steps >= MOST_UNSEEN;
         if link.picture.is_some() && (far || fresh) && !link.walking {
-            link.walking =
-                builds_up && !fresh && link.picture_steps <= BUILT_UP && link.unseen_ticks == 0;
+            // The walkers' ways are drawn as the last of the ticks leaves them, so they are run first.
+            link.walking = builds_up
+                && !fresh
+                && !link.shows().minds
+                && link.picture_steps <= BUILT_UP
+                && link.unseen_ticks == 0;
             if !link.walking {
                 let steps = std::mem::take(&mut link.picture_steps);
                 self.dev_step(steps)?;

@@ -8,13 +8,13 @@ use thrum_render::runtime::FrameError;
 
 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 use super::World;
-use super::{DevFrames, SceneState, TestGame, loading::Loading, minds::Minds};
+use super::{DevFrames, SceneState, TestGame, loading::Loading, overlay::Overlay};
 
 /// Send the picture that is ready, answer what can be answered now, and note the picture that is
 /// asked for next.
 pub(super) fn hear(
     frames: &DevFrames,
-    minds: Option<&Minds>,
+    overlay: Option<&Overlay>,
     loading: Option<&SceneState<Loading>>,
     game: &mut TestGame,
 ) -> Result<(), FrameError> {
@@ -24,15 +24,10 @@ pub(super) fn hear(
     #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
     game.cut_after_unseen_ticks()
         .map_err(|error| FrameError::World(error.to_string()))?;
-    let link = game.dev_link.as_ref().filter(|link| link.picture.is_some());
-    let wanted = link.is_some_and(|link| link.picture_minds);
-    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
-    if wanted {
-        game.step_for_minds()
-            .map_err(|error| FrameError::World(error.to_string()))?;
-    }
-    // The picture is taken of the first frame that draws them.
-    let drawn = minds.is_none_or(|minds| minds.show(game, wanted));
+    // The picture is taken of the first frame that draws what it should show.
+    let drawn = overlay
+        .map_or(Ok(true), |overlay| overlay.begin(game))
+        .map_err(|error| FrameError::World(error.to_string()))?;
     let missing = loading.map(SceneState::borrow_mut);
     let missing = missing.filter(|loading| loading.waits());
     let link = game.dev_link.as_ref().filter(|_| drawn);
@@ -77,7 +72,7 @@ impl World {
             // The request that failed waits still, and stops the next frame, which says why.
             drop(hear(
                 frames,
-                self.minds.as_ref(),
+                self.overlay.as_ref(),
                 self.loading.as_ref(),
                 &mut game,
             ));
@@ -111,7 +106,7 @@ impl World {
         if heard && let Some(frames) = &self.dev_frames {
             hear(
                 frames,
-                self.minds.as_ref(),
+                self.overlay.as_ref(),
                 self.loading.as_ref(),
                 &mut game,
             )?;

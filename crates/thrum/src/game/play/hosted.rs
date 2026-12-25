@@ -41,7 +41,7 @@ pub(super) mod loading;
 mod look;
 mod meshes;
 #[cfg(feature = "dev")]
-mod minds;
+mod overlay;
 // Only tools ask for it, and Cargo cannot tie a dependency to two features at once.
 #[cfg(not(feature = "dev"))]
 use thrum_nav_overlay as _;
@@ -57,6 +57,7 @@ mod solids;
 mod tools;
 #[cfg(target_os = "macos")]
 mod watched;
+mod wheels;
 #[cfg(feature = "ui")]
 use keys::key_code;
 use keys::{key, mouse_key};
@@ -524,7 +525,7 @@ impl Hosted {
             #[cfg(feature = "dev")]
             next_dev_frame: None,
             #[cfg(feature = "dev")]
-            minds: None,
+            overlay: None,
             overload: None,
             pad: self.pad.take(),
             loading: None,
@@ -583,9 +584,9 @@ impl Hosted {
         }
         let (drawn, drawer) = drawn3d::prepare(&game.borrow_mut(), contribution.as_ref()).unzip();
         #[cfg(feature = "dev")]
-        let minds = minds::over(&game.borrow_mut(), &mut world);
+        let over = overlay::over(&game.borrow_mut(), &mut world);
         #[cfg(not(feature = "dev"))]
-        let minds = None;
+        let over = None;
         let solids = {
             let game = game.borrow_mut();
             game.is_3d().then(|| {
@@ -601,7 +602,9 @@ impl Hosted {
             game,
             solids,
             drawn3d: drawn,
-            clouds: None,
+            outdoors: None,
+            #[cfg(feature = "dev")]
+            overlay: world.overlay.clone(),
             clock: Cell::new(Duration::ZERO),
             drawn: Cell::new(false),
             picture: None,
@@ -636,7 +639,7 @@ impl Hosted {
         #[cfg(not(target_os = "macos"))]
         let still = false;
         let hills = lands::ground(source.solids.as_deref(), still);
-        let (mut host, sky) = if source.solids.is_some() {
+        let (mut host, parts) = if source.solids.is_some() {
             #[cfg(thrum_flat)]
             return Err(FrameError::InvalidState("this program holds 2D scenes only").into());
             #[cfg(not(thrum_flat))]
@@ -654,7 +657,7 @@ impl Hosted {
             .await?;
             (host, None)
         };
-        outdoors::attach(&mut host, contribution, hills, sky, drawer, minds)?;
+        outdoors::attach(&mut host, contribution, hills, parts, drawer, over)?;
         host.finish_preparation();
         Ok(Prepared::inline(host))
     }
@@ -1338,9 +1341,9 @@ pub(super) struct World {
     dev_frames: Option<Arc<DevFrames>>,
     #[cfg(feature = "dev")]
     next_dev_frame: Option<Instant>,
-    /// Draws what walkers have in mind, in a game that has any.
+    /// What the tools draw over a game that has something to show.
     #[cfg(feature = "dev")]
-    minds: Option<minds::Minds>,
+    overlay: Option<overlay::Overlay>,
     overload: Option<u64>,
     pad: Option<Box<dyn PadRoute>>,
     /// What the pictures wait for, shared with the scene source.
@@ -1787,7 +1790,7 @@ impl FrameWorld for World {
         }
         #[cfg(feature = "dev")]
         if let Some(frames) = &self.dev_frames {
-            tools::hear(frames, self.minds.as_ref(), self.loading.as_ref(), game)?;
+            tools::hear(frames, self.overlay.as_ref(), self.loading.as_ref(), game)?;
             #[cfg(feature = "ui")]
             if let Some(interface) = &self.interface {
                 game.work_hands(
@@ -2023,7 +2026,9 @@ pub(super) struct Source {
     /// Hands what `Draw3d` drew to the contribution that shows it, in a game that takes it.
     drawn3d: Option<Box<dyn drawn3d::Write>>,
     /// Where the weather of a 3D game's pictures is posted, when any of its scenes has some.
-    clouds: Option<outdoors::Clouds>,
+    outdoors: Option<outdoors::Outdoors>,
+    #[cfg(feature = "dev")]
+    overlay: Option<overlay::Overlay>,
     /// The screen's clock at the last picture.
     clock: Cell<Duration>,
     /// This host frame has drawn a picture.
@@ -2194,7 +2199,13 @@ impl SceneSource<Arc<PublicationPage>> for Source {
             .map_or_else(ExtractReport::default, |solids| {
                 let mut game = self.game.borrow_mut();
                 let report = solids.extract(into, page, &game);
-                game.storage.notices.extend(solids.take_notice());
+                let water = self
+                    .outdoors
+                    .as_ref()
+                    .and_then(outdoors::Outdoors::take_notice);
+                game.storage
+                    .notices
+                    .extend(solids.take_notice().into_iter().chain(water));
                 report
             })
     }

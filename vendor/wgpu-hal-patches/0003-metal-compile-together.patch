@@ -519,10 +519,10 @@ index 2f0ae127d..be27e4b1f 100644
  
 diff --git a/src/metal/together.rs b/src/metal/together.rs
 new file mode 100644
-index 000000000..ab6722b52
+index 000000000..d10f59095
 --- /dev/null
 +++ b/src/metal/together.rs
-@@ -0,0 +1,205 @@
+@@ -0,0 +1,220 @@
 +//! Compile the pipelines of one piece of work side by side.
 +//!
 +//! Metal compiles in service processes, one for each caller that waits, so a thread that creates one
@@ -641,7 +641,10 @@ index 000000000..ab6722b52
 +        let batch = self.clone();
 +        let started = thread::Builder::new()
 +            .name("shader compile".to_string())
-+            .spawn(move || batch.work());
++            .spawn(move || {
++                somebody_waits();
++                batch.work();
++            });
 +        if started.is_err() {
 +            // No thread to be had: compile here, as without a scope.
 +            drop(state);
@@ -663,6 +666,18 @@ index 000000000..ab6722b52
 +            job();
 +        }
 +    }
++}
++
++/// Give this thread the priority of work that a person waits for. A new thread has the default one,
++/// and Metal's compiler takes its caller's, so on a busy Mac every other build came before the game.
++fn somebody_waits() {
++    const QOS_CLASS_USER_INITIATED: u32 = 0x19;
++    unsafe extern "C" {
++        fn pthread_set_qos_class_self_np(class: u32, relative_priority: i32) -> i32;
++    }
++    // SAFETY: it takes two values and changes only the calling thread. One that it refuses keeps
++    // the priority that it has.
++    let _ = unsafe { pthread_set_qos_class_self_np(QOS_CLASS_USER_INITIATED, 0) };
 +}
 +
 +/// Work that moves to a worker with the native objects it owns.

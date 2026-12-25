@@ -14,7 +14,8 @@ Thrum's changes are kept beside the copy, one patch for each, so they can be rev
   Metal binary archives.
 - [Compile together](../../vendor/wgpu-hal-patches/0003-metal-compile-together.patch) compiles the pipelines of one
   preparation on worker threads. Metal runs a compile for each thread that waits for one, so sixteen shaders that take
-  3.2 s one after another take 0.5 s on an M3 Max.
+  3.2 s one after another take 0.5 s on an M3 Max. The workers have the priority of work that a person waits for. While
+  the Mac built other things, a game with weather first started in 5 to 7 s with it and in 11 to 21 s without.
 
 wgpu-core carries [a patch of its own](../../vendor/wgpu-core-patches/0001-metal-cache-header.patch). wgpu, wgpu-types and
 Naga are as published.

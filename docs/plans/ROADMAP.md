@@ -21,6 +21,8 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   Bursts, streams, flashes of light, tracers, trails and decals are calls a 2D maker knows, and effect files need no art.
   It is drawn with the standard look, with lamps that stop at walls on every device and a sky that can be hazy, dusk or
   night ([light a 3D scene](../sdk/light3d.md)). It holds an even rate by itself, and says which part of the picture gave way.
+- **A 3D game can have a lake and a river.** Two calls pour them. The river cuts its own bed in the scene's hills, and a rule asks
+  how high and deep the water is and where it runs ([weather, lakes and rivers](../sdk/outdoors.md)).
 - **Somebody new can make a 3D game in an hour.** On 24 December 2026 an agent that had never seen Thrum, with only the
   installed tool and its book, went from an empty folder to a finished marble course in 36 minutes: rigid bodies, sound,
   checkpoints, a saved best time and seven tests, on a Mac that other builds kept busy.
@@ -56,7 +58,7 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 | Light | Bounced light on devices without rays. In Chrome a person in front of a lamp is nearly black, and a sealed room still takes the sky's light | The yard, street and room of `examples/lamplight` pass the same look review in Chrome and on the Mac |
 | Rate | 120 pictures a second over the Mac's whole screen, at two thirds of its size or more. Today a game settles there at an even 60 | A minute of each of those scenes and of the templates at full screen with no late picture |
 | Characters | Waving, holding and looking ([design](next/people.md)), beside the walking, jumping, riding and climbing that are there | A person from a public animation set walks the template's course, takes a torch and looks at who passes |
-| World | Lakes, rivers, rain and woods as SDK calls ([design](next/world.md)), beside the [weather](../sdk/outdoors.md) that is there. Things under a closed deck of cloud as bright as that sky lights them, and cloud shaders that compile in seconds, where the first start in Chrome takes a minute | `examples/starter` and the river valley are ported and lose their engine code |
+| World | Rain, woods, a lake that rises and boats that ride its waves as SDK calls ([design](next/world.md)), beside the [weather, lakes and rivers](../sdk/outdoors.md) that are there | `examples/starter` and the river valley are ported and lose their engine code |
 
 River Gun, which patches the engine today, then builds without its patches.
 
@@ -174,9 +176,9 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **More game feel in 3D** ([design](next/feel.md)): a lens, a hit stop, empty cases that fly and echo in sound. River Gun
   wrote these by hand. Kicks, things held in first person, smoke, flashes, tracers, trails and bullet holes are built
   ([the book](../sdk/feel.md)).
-- **Vehicles, ropes and falls** ([design](next/joints.md)): ropes, ragdolls, a car and a hover craft that are good to
-  drive, as steady in a replay as the bodies are. Doors, chains, cranes and bridges
-  [are built](../sdk/joints.md).
+- **Craft, ropes and falls** ([design](next/joints.md)): ropes, ragdolls and a hover craft that is good to fly, as steady
+  in a replay as the bodies are. [Doors, chains and cranes](../sdk/joints.md) and [cars](../sdk/cars.md) are built. Nobody
+  who did not build the car has driven it yet.
 - **Characters with a mind** ([design](next/minds.md)): a guard who looks and listens, a herd that weighs what it wants,
   cover, doors and ladders, in 2D too. In 3D they already [find their own way](../sdk/minds.md), hundreds at once.
 - **2D papercuts from three outside games:** plain numbers in frame functions, shared modules for rules, fades, parallax,

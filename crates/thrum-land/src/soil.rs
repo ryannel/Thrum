@@ -15,6 +15,9 @@ pub struct Soil {
     pub above: Option<[Number; 2]>,
     /// Lies by height: none above the first, all from the second down.
     pub below: Option<[Number; 2]>,
+    /// Lies near what a map laid over the whole ground shows, such as water. It is as broken where it
+    /// begins as a soil that lies by height is.
+    pub near: Option<Arc<Map>>,
     /// Lies where a map laid over the whole ground is white.
     pub painted: Option<Arc<Map>>,
     /// Lies in patches.
@@ -106,6 +109,11 @@ impl Soil {
         }
         if let Some([high, low]) = self.below {
             share = share.min(ramp(-spot.height, -high, -low));
+        }
+        if share > Number::ZERO
+            && let Some(near) = &self.near
+        {
+            share = share.min(near.at(spot.across));
         }
         if share > Number::ZERO && share < Number::ONE {
             share = broken(index, share, spot);
