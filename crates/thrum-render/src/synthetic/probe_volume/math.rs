@@ -216,6 +216,8 @@ pub(crate) struct ProbeState {
     pub last: u32,
     /// The step until which it is hurried, because something moves in its sight.
     pub hurry: u32,
+    /// A small bright place that its rays found, and the luminance there: 0 for none.
+    pub bright: [f32; 4],
 }
 
 /// What a reader of the volume binds: the grids where this picture finds them, and every probe.

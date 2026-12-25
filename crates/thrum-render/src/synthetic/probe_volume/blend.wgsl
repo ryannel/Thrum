@@ -78,6 +78,10 @@ const PASSES: u32 = 4u;
 // The turns for which a probe is hurried once it sees something move. A door that opens has it looking often
 // when the light comes in.
 const STIRRED: u32 = 2u;
+// A place so many times as bright as what a probe sees on the whole is found by few rays, and each that finds
+// it brings much. It is kept, and the probe aims at it when it is hurried (AIMED_RAYS), as do those beside it.
+const BRIGHT: f32 = 8.0;
+const BRIGHT_REACH: f32 = 64.0;
 const LIGHT_TEXELS: u32 = PROBE_LIGHT_SIDE * PROBE_LIGHT_SIDE;
 const DISTANCE_TEXELS: u32 = PROBE_DISTANCE_SIDE * PROBE_DISTANCE_SIDE;
 const PI: f32 = 3.14159265359;
@@ -97,6 +101,7 @@ var<workgroup> shared_rad: array<vec3<f32>, PROBE_RAYS>;
 var<workgroup> shared_dist: array<f32, PROBE_RAYS>;
 var<workgroup> shared_kind: array<u32, PROBE_RAYS>;
 var<workgroup> shared_met: array<u32, PROBE_RAYS>;
+var<workgroup> shared_weight: array<f32, PROBE_RAYS>;
 var<workgroup> shared_hysteresis: f32;
 var<workgroup> shared_sight_kept: f32;
 var<workgroup> shared_new_sight: bool;
@@ -244,8 +249,19 @@ fn main(
     let cascade_idx = probe_idx / PROBES_IN_CASCADE;
     let spacing = probe_config.cascades[cascade_idx].spacing;
 
+    // Where rays aim at bright places there are more of them, and each counts for less.
+    let aimed = select(0u, ray_requests[base_ray + 3u].flags, hurried);
+    let all_round = rays - AIMED_RAYS * aimed;
     if tid < rays {
         let req = ray_requests[base_ray + tid];
+        let even = f32(all_round) / (4.0 * PI);
+        var density = even;
+        for (var i = 0u; i < aimed; i = i + 1u) {
+            if dot(req.direction, ray_requests[base_ray + all_round + i * AIMED_RAYS].direction) >= AIMED_COS {
+                density += f32(AIMED_RAYS) / (2.0 * PI * (1.0 - AIMED_COS));
+            }
+        }
+        shared_weight[tid] = even / density;
         let res = ray_results[base_ray + tid];
         shared_dir[tid] = req.direction;
         shared_rad[tid] = res.radiance;
@@ -315,10 +331,12 @@ fn main(
         var lamps = 0.0;
         var bounced = 0.0;
         var nearest = 1e9;
+        var brightest_ray = 0u;
         // The middle of the grid, which is where the camera is.
         let c = probe_config.cascades[cascade_idx];
         let outwards = req0.origin - (vec3<f32>(c.origin_cell) + 0.5 * vec3<f32>(PROBE_GRID)) * spacing;
 
+        var brightest = 0.0;
         for (var r = 0u; r < rays; r = r + 1u) {
             let kind = shared_kind[r];
             let d = shared_dist[r];
@@ -331,7 +349,7 @@ fn main(
                 nearest = min(nearest, max(at.x, max(at.y, at.z)));
             }
             if kind == 2u {
-                backfaces = backfaces + 1u;
+                backfaces += u32(r < all_round);
                 // Of two ways out as short, a wall's middle has them, the one towards the camera. Probes
                 // in one wall then all come out on the same side.
                 let exit = d + select(0.0, SAME_PLACE * spacing, dot(dir, outwards) > 0.0);
@@ -341,12 +359,20 @@ fn main(
                     closest_back_dir = dir;
                 }
             } else {
-                sheets += u32(kind == 3u);
-                escapes += u32(kind == 0u);
-                light += shared_rad[r];
-                lit_rays += 1.0;
-                lamps += ray_results[base_ray + r].lamps;
-                bounced += ray_results[base_ray + r].bounced;
+                sheets += u32(kind == 3u && r < all_round);
+                escapes += u32(kind == 0u && r < all_round);
+                let weight = shared_weight[r];
+                light += shared_rad[r] * weight;
+                lit_rays += weight;
+                lamps += ray_results[base_ray + r].lamps * weight;
+                bounced += ray_results[base_ray + r].bounced * weight;
+                // Not always the same one of several as bright, so that the rays aimed there get about.
+                let bright = dot(shared_rad[r], vec3<f32>(0.2126, 0.7152, 0.0722))
+                    * (1.0 + fract(f32(r + probe_config.schedule.x) * 0.618034));
+                if bright > brightest {
+                    brightest = bright;
+                    brightest_ray = r;
+                }
                 if d < closest_front_dist {
                     closest_front_dist = d;
                     closest_front_dir = dir;
@@ -358,7 +384,7 @@ fn main(
         let max_offset = 0.45 * spacing;
         // Behind a sheet is outside only where the rays also leave the scene, as they do under the
         // ground. A ceiling of one plane closes the room that is behind it.
-        let quarter = rays / 4u;
+        let quarter = all_round / 4u;
         let inside = backfaces > quarter || (backfaces + sheets > quarter && escapes > quarter);
         var next_offset = st.offset;
 
@@ -423,6 +449,12 @@ fn main(
         // Follow a change: a door opened, a lamp lit, a crowd gone by. The light is averaged before it
         // is encoded, so the two rays that see out through a door count for what they bring.
         let sample = encoded_light(light / max(lit_rays, 1.0));
+        if brightest > BRIGHT * all / max(lit_rays, 1.0) {
+            let way = shared_dir[brightest_ray] * min(shared_dist[brightest_ray], BRIGHT_REACH);
+            st.bright = vec4<f32>(req0.origin + way, brightest);
+        } else if hurried {
+            st.bright = vec4<f32>(0.0);
+        }
         if stirs != 0u {
             st.hurry = st.last + STIRRED * probe_config.schedule.y;
         }
@@ -501,7 +533,7 @@ fn main(
             if shared_kind[r] == PASSES {
                 continue;
             }
-            let w = max(dot(texel_dir, shared_dir[r]), 0.0);
+            let w = max(dot(texel_dir, shared_dir[r]), 0.0) * shared_weight[r];
             nearness += w / clamp(shared_dist[r], TIGHTEST * spacing, WIDEST * spacing);
             if shared_kind[r] == 2u {
                 continue;

@@ -22,6 +22,8 @@ struct ProbeState {
     last: u32,
     // The step until which it is hurried, because something moves in its sight.
     hurry: u32,
+    // A small bright place that its rays found, and the luminance there: 0 for none.
+    bright: vec4<f32>,
 }
 
 // No surface near a probe in the open air is close enough to read it.
@@ -54,6 +56,12 @@ struct ProbeVolumeConfig {
 fn probes_hurried(config: ProbeVolumeConfig) -> u32 {
     return select(0u, PROBES_HURRIED * PROBE_TURN / config.schedule.y, config.filling == 0u);
 }
+
+// A hurried probe aims so many rays at a small bright place, in a cone round the first of them whose edge has this
+// cosine. It aims at two at most: the place that it found itself, and one that a probe beside it found.
+const AIMED_RAYS: u32 = 12u;
+const AIMED_COS: f32 = 0.975;
+const AIMED_MOST: u32 = 2u;
 
 // A change goes on to the probe beside one that follows it, which follows it for so many pictures less.
 const PROBE_CHANGE_SPREADS: f32 = 8.0;

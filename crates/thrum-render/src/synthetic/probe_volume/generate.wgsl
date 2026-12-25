@@ -7,6 +7,7 @@ const SETTLED_AGE: u32 = 8u;
 // A probe that no surface reads takes one of so many turns. That is still soon enough for whatever
 // comes near it, and most probes out of doors are such.
 const OPEN_AIR_TURNS: u32 = 4u;
+const FOLLOWERS_FIRST: u32 = 8u;
 const GOLDEN_RATIO: f32 = 1.618034;
 const TAU: f32 = 6.28318530718;
 
@@ -34,20 +35,20 @@ fn enter(@builtin(global_invocation_id) gid: vec3<u32>) {
     let before = probe_cell(idx) - c.prev_origin_cell;
     if probe_config.schedule.w != 0u || c.reset != 0u
         || any(before < vec3<i32>(0)) || any(before >= vec3<i32>(PROBE_GRID)) {
-        probe_states[idx] = ProbeState(vec3<f32>(0.0), PROBE_STATE_NEW, vec4<f32>(0.0), 0.0, 0.0, 0u, 0u);
+        probe_states[idx] = ProbeState(vec3<f32>(0.0), PROBE_STATE_NEW, vec4<f32>(0.0), 0.0, 0.0, 0u, 0u, vec4<f32>(0.0));
         probe_places[idx] = PROBE_STATE_NEW;
     }
 }
 
 // The evidence that the four probes beside one at its own height have of a change, a rise above nothing
-// and a fall below, and the most pictures for which one of them still follows a change.
+// and a fall below, and the most pictures for which one of all six still follows a change.
 fn beside_a_change(probe_idx: u32) -> vec2<f32> {
     var found = vec2<f32>(0.0);
-    for (var i = 0u; i < 4u; i = i + 1u) {
+    for (var i = 0u; i < 6u; i = i + 1u) {
         let other = probe_beside(probe_idx, i);
         if other >= 0 && (probe_states[other].state & 0xffu) == PROBE_STATE_ACTIVE {
             let seen = probe_states[other].seen;
-            found = vec2<f32>(found.x + seen.z, max(found.y, seen.w));
+            found = vec2<f32>(found.x + select(0.0, seen.z, i < 4u), max(found.y, seen.w));
         }
     }
     return found;
@@ -55,9 +56,10 @@ fn beside_a_change(probe_idx: u32) -> vec2<f32> {
 
 // The probe that one of the further places of a step serves, or PROBE_COUNT. Of those that are its own to
 // look after and follow a change or see something move, it takes one of the finest grid, and there the one
-// that has waited longest. The probes in any box of 8 by 6 cells, two high, have places of their own, so a
-// room is served in every picture or every other. No place depends on what another finds, so that a run
-// repeats exactly.
+// that has waited longest. Waiting counts for more where a change is followed: a door that opens is seen from
+// all over the yard as well, where it changes nothing. The probes in any box of 8 by 6 cells, two high, have
+// places of their own, so a room is served in every picture or every other. No place depends on what another
+// finds, so that a run repeats exactly.
 fn hurried_probe(place: u32) -> u32 {
     let frame = probe_config.schedule.x;
     var chosen = PROBE_COUNT;
@@ -73,19 +75,81 @@ fn hurried_probe(place: u32) -> u32 {
             cell.x += i32(along);
             let idx = probe_at(cascade_idx, cell);
             let state = probe_states[idx].state;
-            let waited = frame - probe_states[idx].last;
+            var waited = frame - probe_states[idx].last;
             let has_light = (state & 0xffu) == PROBE_STATE_ACTIVE && ((state >> 8u) & 0xffu) != 0u;
-            if waited <= longest || !has_light || probe_in_turn(idx) {
+            let is_read = (state & PROBE_OPEN_AIR) == 0u;
+            if waited * FOLLOWERS_FIRST <= longest || !has_light || !is_read || probe_in_turn(idx) {
                 continue;
             }
             let stirred = bitcast<i32>(probe_states[idx].hurry - frame) > 0;
-            if stirred || probe_states[idx].seen.w > 0.0 || beside_a_change(idx).y > PROBE_CHANGE_SPREADS {
+            let follows = probe_states[idx].seen.w > 0.0 || beside_a_change(idx).y > PROBE_CHANGE_SPREADS;
+            waited *= select(1u, FOLLOWERS_FIRST, follows);
+            if (stirred || follows) && waited > longest {
                 chosen = idx;
                 longest = waited;
             }
         }
     }
     return chosen;
+}
+
+// Two directions at right angles to one and to each other (Duff 2017).
+fn across(z: vec3<f32>) -> mat3x3<f32> {
+    let s = select(-1.0, 1.0, z.z >= 0.0);
+    let a = -1.0 / (s + z.z);
+    let b = z.x * z.y * a;
+    return mat3x3<f32>(vec3<f32>(1.0 + s * z.x * z.x * a, s * b, -s * z.x), vec3<f32>(b, s + z.y * z.y * a, -z.y), z);
+}
+
+// The bright places at which a hurried probe aims: its own, and of those that the probes beside it found the
+// one that would give it the most light and is not the same.
+struct Aims {
+    count: u32,
+    at: array<vec3<f32>, AIMED_MOST>,
+}
+
+fn aims(probe_idx: u32, origin: vec3<f32>, spacing: f32) -> Aims {
+    var aims: Aims;
+    let own = probe_states[probe_idx].bright;
+    if own.w > 0.0 {
+        aims.at[0] = normalize(own.xyz - origin);
+        aims.count = 1u;
+    }
+    var most = 0.0;
+    var towards = vec3<f32>(0.0);
+    for (var i = 0u; i < 6u; i = i + 1u) {
+        let other = probe_beside(probe_idx, i);
+        if other < 0 {
+            continue;
+        }
+        let bright = probe_states[other].bright;
+        let way = bright.xyz - origin;
+        let far = max(dot(way, way), 0.01 * spacing * spacing);
+        if bright.w > most * far && (aims.count == 0u || dot(way, aims.at[0]) < AIMED_COS * sqrt(far)) {
+            most = bright.w / far;
+            towards = way / sqrt(far);
+        }
+    }
+    if most > 0.0 {
+        aims.at[aims.count] = towards;
+        aims.count += 1u;
+    }
+    return aims;
+}
+
+// A turn of its own for each probe, as a quaternion (Shoemake 1992). Probes that all looked the same way would
+// find a small bright place together or not at all, and their errors would not even out.
+fn own_turn(probe_idx: u32) -> vec4<f32> {
+    // PCG (Jarzynski and Olano 2020).
+    let state = probe_idx * 747796405u + 2891336453u;
+    let word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    let hash = (word >> 22u) ^ word;
+    let part = f32(hash & 0x3ffu) / 1024.0;
+    let angles = TAU * vec2<f32>(f32((hash >> 10u) & 0x7ffu), f32(hash >> 21u)) / 2048.0;
+    return vec4<f32>(
+        sqrt(1.0 - part) * vec2<f32>(sin(angles.x), cos(angles.x)),
+        sqrt(part) * vec2<f32>(sin(angles.y), cos(angles.y)),
+    );
 }
 
 fn turned(direction: vec3<f32>, turn: vec4<f32>) -> vec3<f32> {
@@ -134,13 +198,34 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     );
 
     // The first ray says which probe asks and what it was before this step: its kind and how many samples its
-    // mean has. The next two say what those beside it know of a change. The blend writes that for some
+    // mean has. The next two say what those beside it know of a change, and the fourth at how many bright places
+    // the last rays aim. The blend writes that for some
     // probes while it works out others, so none may ask it then.
     let nearby = beside_a_change(idx);
-    let says = array<u32, 3>(idx | ((st.state & 0xffffu) << 16u), bitcast<u32>(nearby.x), bitcast<u32>(nearby.y));
+    var aims_at: Aims;
+    if hurried {
+        aims_at = aims(idx, origin, spacing);
+    }
+    let says = array<u32, 4>(
+        idx | ((st.state & 0xffffu) << 16u),
+        bitcast<u32>(nearby.x),
+        bitcast<u32>(nearby.y),
+        aims_at.count,
+    );
+    let own = own_turn(idx);
+    let all_round = rays - AIMED_RAYS * aims_at.count;
     for (var r = 0u; r < rays; r = r + 1u) {
-        let even = fibonacci_direction(r, rays);
-        let dir = normalize(select(rot * even, turned(even, probe_config.hurried_turn), hurried));
-        ray_requests[slot * rays + r] = RayBatchRequest(origin, reach, dir, says[min(r, 2u)]);
+        var dir = vec3<f32>(0.0);
+        if r < all_round {
+            let even = fibonacci_direction(r, all_round);
+            dir = normalize(select(rot * even, turned(turned(even, own), probe_config.hurried_turn), hurried));
+        } else {
+            let one = (r - all_round) % AIMED_RAYS;
+            let up = 1.0 - (1.0 - AIMED_COS) * f32(one) / f32(AIMED_RAYS);
+            let angle = TAU * (f32(one) / GOLDEN_RATIO + probe_config.hurried_turn.x);
+            let out = sqrt(max(1.0 - up * up, 0.0));
+            dir = normalize(across(aims_at.at[(r - all_round) / AIMED_RAYS]) * vec3<f32>(out * cos(angle), out * sin(angle), up));
+        }
+        ray_requests[slot * rays + r] = RayBatchRequest(origin, reach, dir, says[min(r, 3u)]);
     }
 }

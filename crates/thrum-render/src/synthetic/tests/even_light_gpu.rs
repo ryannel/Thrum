@@ -136,7 +136,7 @@ fn light_grows_without_patches_as_a_door_opens_gpu() {
             most = most.max(*light);
         }
         let worst = uneven.iter().copied().fold(0.0, f32::max);
-        assert!(worst < 0.35, "patches as the door opens: {uneven:.2?}");
+        assert!(worst < 0.27, "patches as the door opens: {uneven:.2?}");
         let open = uneven[12..].iter().copied().fold(0.0, f32::max);
         assert!(open < 0.1, "patches once it is open: {uneven:.2?}");
     }

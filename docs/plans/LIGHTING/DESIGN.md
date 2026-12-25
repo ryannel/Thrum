@@ -170,7 +170,7 @@ Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocat
 - **Rest is steady, and a change hurries it.** A probe averages its first 32 updates and then keeps 97% of the old
   value. Each probe also keeps the mean and the spread of the light its rays see. When it and the four beside it have
   together stayed far enough to one side of their means, it follows the change for 96 pictures. One stray sample is
-  never enough: a ray that chances on a small bright spot looks like a change to its own probe. Those beside a probe
+  never enough: a ray that chances on a small bright spot looks like a change to its own probe. The six beside a probe
   that follows a change follow it too, for eight pictures less each, or patches of the old light stay behind when a
   door shuts. When the Sun's direction or strength changes enough, or the cloud in the sky
   (`AtmosphereFrame::with_overlay_state`), every probe keeps less for some frames.
@@ -179,8 +179,14 @@ Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocat
   twentieth to a seventh of the way to each sample, and evens out half the difference with its neighbours each time. So
   a room brightens with its door in one soft fall. When it took most of a sample every eighth picture, the few rays that
   met the patch of Sun by the door showed one by one as bright and green blobs on the ceiling. A picture serves 128, one
-  for each place in a box of 8 by 6 probes two high, the finest grid first. The others wait for their own turn and take
-  up to half of it.
+  for each place in a box of 8 by 6 probes two high, the finest grid first and there those that follow a change. The
+  others wait for their own turn and take up to half of it.
+- **A hurried probe aims at small bright places.** Through a door that stands open a hand's width come a strip of Sun on
+  the floor and a strip of lawn, and one ray in some hundreds finds them. A probe keeps the brightest place it found, where
+  that is eight times as bright as what it sees on the whole, and at its next update sends twelve of its 64 rays there,
+  and twelve to the place that a probe beside it found (`aims` in `probe_volume/generate.wgsl`). Each ray counts for less
+  the more there are in its direction, so the light is the same, only far more even. The rays of each hurried probe are
+  also turned a way of their own, so that the errors of neighbours differ and even out.
 - **What passes by leaves nothing behind.** A thing that crosses three quarters of a cell between two turns of a probe,
   5.6 metres a second for the finest grid, has gone when the light its rays found is read, and a red car drew a warm
   streak on the road behind it. Rays that meet such a thing bring no light, a probe close beside it keeps the light it

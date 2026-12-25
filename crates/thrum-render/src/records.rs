@@ -339,7 +339,7 @@ pub fn layouts() -> Vec<RecordLayout> {
         layout!(crate::synthetic::probe_volume::math::CascadeGpu, "ProbeCascade", origin_cell, spacing, prev_origin_cell, reset),
         layout!(crate::synthetic::probe_volume::math::ProbeVolumeConfig, "ProbeVolumeConfig", cascades, schedule, filling, anew_from, rays, hysteresis, ray_rot_x, ray_rot_y, ray_rot_z, hurried_turn),
         layout!(crate::synthetic::probe_volume::math::ProbeVolumeRecord, "ProbeVolume", cascades, eye, padding, places),
-        layout!(crate::synthetic::probe_volume::math::ProbeState, "ProbeState", offset, state, seen, sky, lamplit, last, hurry),
+        layout!(crate::synthetic::probe_volume::math::ProbeState, "ProbeState", offset, state, seen, sky, lamplit, last, hurry, bright),
         layout!(crate::synthetic::raytrace::batch::RayBatchConfig, "RayBatchConfig", ray_count, padding0 as "_pad0", padding1 as "_pad1", padding2 as "_pad2"),
         layout!(crate::synthetic::raytrace::batch::RayBatchRequest, "RayBatchRequest", origin, reach, direction, flags),
         layout!(crate::synthetic::raytrace::batch::RayBatchResult, "RayBatchResult", radiance, distance, hit_kind, lamps, bounced, sky),
