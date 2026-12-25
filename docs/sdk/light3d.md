@@ -190,7 +190,7 @@ prefabs! {
 fn prefabs(game: Game) -> Game {
     let iron = Material::metal(Color::hex(0x6b5f50)).roughness(0.4);
     let flame = Model::sphere(0.02).material(Material::glowing(Color::hex(0xffa050)));
-    let lantern = PrefabDef::new(Model::cone(0.06, 0.05).material(iron))
+    let lantern = PrefabDef::new((Model::cone(0.06, 0.05).material(iron),))
         .child((Transform3d::at(0, -0.16, 0), Model::cylinder(0.05, 0.02).material(iron)))
         .child((Transform3d::at(0, -0.1, 0), flame, Light3d::glow(12).lumens(900), Flame));
     game.prefab(LANTERN, lantern)
