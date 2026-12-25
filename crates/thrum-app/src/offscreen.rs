@@ -334,7 +334,8 @@ impl<G: Game> Offscreen<G> {
         self.extent
     }
 
-    /// Give the output another size, from the next frame on.
+    /// Give the scene and the output another size, from the next frame on. A capture is enabled
+    /// after it, because one keeps the size it began with.
     /// # Errors
     /// An empty size, or work of the frames before that did not end.
     pub fn resize(&mut self, extent: [u32; 2]) -> Result<(), OffscreenError> {
