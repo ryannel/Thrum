@@ -322,6 +322,10 @@ fn shop(mut ui: Ui<'_>, coins: Screen<'_, u32>, mut outbox: Outbox<'_>) {
 The first words of `ui.tile` are what the button is called to tests, agents and a player who can't see it.
 A button takes a picture before its words with `.icon(picture)`.
 
+All of a list is laid out again whenever it scrolls or something in it changes, also what is out of sight. On a
+Mac a hundred tiles like these take about a millisecond and a thousand take 14, so give a longer list pages or a
+search.
+
 ## Let the player write a name
 
 `ui.field` is a line to write in. It changes a `String` that you keep:
