@@ -15,6 +15,7 @@ pub(super) const NOT_A_TICKET: &str =
     "That is not a whole join ticket. Copy it again from the host's lobby.";
 pub(super) const NO_NETWORK: &str =
     "This machine could not open a network connection. Check its network, then try again.";
+#[cfg(any(target_os = "macos", test))]
 pub(super) const NO_SOCKET: &str =
     "This machine could not open the match to the network. Check its network, then host again.";
 /// A lost player's screen while it asks for its seat again.
