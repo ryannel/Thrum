@@ -1,8 +1,7 @@
 // What made surfaces are grained with: wood, stone, plaster, cloth, rust and the stains of age, each
 // as a square that meets its own other side. First come the height and the tones, then the lean and
 // the occlusion from those heights.
-struct Grain { layer: u32, a: u32, b: u32, c: u32 }
-@group(0) @binding(0) var<uniform> grain: Grain;
+@group(0) @binding(0) var<uniform> grain: vec4<u32>;
 @group(0) @binding(1) var tones: texture_storage_2d_array<rgba8unorm, write>;
 @group(0) @binding(2) var leans: texture_storage_2d_array<rgba8unorm, write>;
 @group(0) @binding(3) var<storage, read_write> raised: array<vec4<f32>>;
@@ -125,7 +124,7 @@ fn wear(uv: vec2<f32>) -> Raised {
 }
 
 fn raised_at(uv: vec2<f32>) -> Raised {
-    switch grain.layer {
+    switch grain.x {
         case GRAIN_WOOD: { return wood(uv); }
         case GRAIN_STONE: { return stone(uv); }
         case GRAIN_PLASTER: { return plaster(uv); }
@@ -149,7 +148,7 @@ fn spot(at: vec2<i32>) -> u32 {
 @compute @workgroup_size(8, 8) fn lean(@builtin(global_invocation_id) id: vec3<u32>) {
     let at = vec2<i32>(id.xy);
     let here = raised[spot(at)];
-    let step = GRAIN_METRES[grain.layer] / f32(GRAIN_SIDE);
+    let step = GRAIN_METRES[grain.x] / f32(GRAIN_SIDE);
     let rise = vec2(raised[spot(at + vec2(1, 0))].x - raised[spot(at - vec2(1, 0))].x,
         raised[spot(at + vec2(0, 1))].x - raised[spot(at - vec2(0, 1))].x) / (2.0 * step);
     // The sky that a point still sees over what stands round it.
