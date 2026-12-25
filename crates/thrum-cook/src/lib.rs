@@ -61,7 +61,7 @@ use std::fmt;
 pub use animation::AnimationCookReport;
 pub use appraisal::{Appraisal, BodyPart, Facing, Finding, Picture, Plays, Wears, appraise};
 pub use audio::{AudioKind, cook_audio};
-pub use cas::{Cas, Durability, Turn};
+pub use cas::{Cas, Durability, Turn, wait_for};
 pub use cloth::ClothFound;
 pub use cooker::{
     CookConfig, CookReport, Cooker, CookerCapabilities, ProductSpec, SourceSpec,
