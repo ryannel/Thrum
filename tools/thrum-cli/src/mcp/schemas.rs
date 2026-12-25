@@ -112,7 +112,7 @@ fn edit() -> Value {
         &json!({
             "kind": choice("Press or hold a button, steer by x and y, or release either.",
                 &["press", "hold", "release", "steer"]),
-            "x": {"type": "number", "description": "From -1 to 1, or a heading or yaw in turns."},
+            "x": {"type": "number", "description": "From -1 to 1, a heading or yaw in turns, or the size of a zoom."},
             "y": {"type": "number", "description": "The second axis, or a pitch in turns."},
         }),
         &["kind"],
@@ -163,7 +163,8 @@ pub(crate) fn builtin_tools() -> Vec<(&'static str, McpEntry)> {
 }
 
 /// The tools that `more` calls. `takes` is a module's own, which says there that it is one.
-const SELDOM: [&str; 9] = [
+const SELDOM: [&str; 10] = [
+    "inspect",
     "takes",
     "minds",
     "frame_costs",
@@ -178,7 +179,7 @@ const SELDOM: [&str; 9] = [
 fn more() -> (&'static str, McpEntry) {
     tool(
         "more",
-        "Call a tool that this list leaves out. takes keeps, replays, compares and marks recorded turns. minds says what 3D characters think. frame_costs reads a picture's costs again. profile times every rule and watch_entity follows an entity; events drains their rows and unsubscribe ends them. network reads or worsens a match's link. scenes lists engine scenes.",
+        "Call a tool that this list leaves out. takes keeps, replays and compares recorded turns. minds says what 3D characters think. frame_costs reads a picture's costs again. profile times every rule, watch_entity follows an entity, events drains their rows and unsubscribe ends them. network reads or worsens a match's link. inspect reports on a model's file. scenes lists engine scenes.",
         vec![
             ("tool", choice("Which tool.", &SELDOM), true),
             (
@@ -395,7 +396,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "describe",
-            "Whether a game can do something: section capabilities with any words as name, such as split screen, answers yes with code, or no with what there is instead. Also commands, tools, errors and settings. Default: the index.",
+            "Whether a game can do something: any words as name, such as split screen, get yes with code, or no with what there is instead. With a section, one of its entries. Default: the index.",
             vec![
                 (
                     "section",
@@ -404,7 +405,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "name",
-                    text("With a section, the one entry to read, or for capabilities a question."),
+                    text("A question, or the section's entry to read."),
                     false,
                 ),
             ],

@@ -334,6 +334,16 @@ fn a_cloak_is_drawn_where_its_points_are() {
         };
         list.show_posed(vec![worn], joints);
         let picture = models.picture([0.0, 1.0, 0.0], 14.0);
+        // Whoever points at it finds the cloak inside its box, and nothing far beside it.
+        let filled = models.copy_box(1).expect("a copy in view");
+        let holds = |point| {
+            let [x, y] = picture.pixel(point);
+            (filled[0]..filled[2]).contains(&x) && (filled[1]..filled[3]).contains(&y)
+        };
+        assert!(holds([0.0, 1.1, 0.2]), "{filled:?}");
+        let flies = aside > 0.0 && count == points;
+        assert_eq!(holds([-1.5, 1.1, 0.2]), flies, "{filled:?}");
+        assert!(!holds([1.5, 1.1, 0.2]), "{filled:?}");
         // The cloak is teal and the tunic under it cream, and beside them there is nothing.
         [[0.0, 1.1, 0.2], [-1.5, 1.1, 0.2]].map(|point| match picture.at(point) {
             [r, _, b] if b > r + 5.0 => "cloak",

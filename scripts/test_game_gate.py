@@ -8,7 +8,14 @@ import sys
 import tempfile
 import unittest
 
+import side_by_side
+
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def load_tests(_loader, tests, _pattern):
+    """Each waits for a dozen processes of its own, so they run at once."""
+    return side_by_side.of(tests)
 
 
 class GameGate(unittest.TestCase):

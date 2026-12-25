@@ -12,7 +12,9 @@ struct RayBatchResult {
     distance: f32,
     // 0 = miss, 1 = front face, 2 = back face
     hit_kind: u32,
-    _pad0: u32,
-    _pad1: u32,
-    _pad2: u32,
+    // The luminance of what lamps and glowing things give, and of what has bounced before.
+    lamps: f32,
+    bounced: f32,
+    // What the sky gives level ground at this moment, the same for every ray.
+    sky: f32,
 }

@@ -134,6 +134,8 @@ fn parts(source: &str) -> Vec<String> {
             "Mouse::LEFT" => keys(&["MouseLeft"]),
             "Mouse::RIGHT" => keys(&["MouseRight"]),
             "Mouse::MIDDLE" => keys(&["MouseMiddle"]),
+            "Mouse::WHEEL_UP" => keys(&["WheelUp"]),
+            "Mouse::WHEEL_DOWN" => keys(&["WheelDown"]),
             _ => vec![source.to_owned()],
         },
     }
@@ -238,7 +240,9 @@ impl Catch {
             Some(Binding::Key(key)) if self.ways().is_empty() => {
                 return Caught::Bound(Device::Keys, Binding::Key(key).source());
             }
-            Some(Binding::Key(key)) if !key.is_mouse() && !self.keys.contains(&key) => {
+            Some(Binding::Key(key))
+                if !key.is_mouse() && !key.is_wheel() && !self.keys.contains(&key) =>
+            {
                 self.keys.push(key);
                 self.since = seconds;
                 let at = |way: &str| {

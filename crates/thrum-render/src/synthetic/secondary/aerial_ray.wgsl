@@ -25,5 +25,5 @@ fn secondary_air_ray(world_position: vec3<f32>, screen_position: vec4<f32>) -> S
             start = clamp(-side / max(dot(plane.xyz, direction), 1e-20), 0.0, total);
         }
     }
-    return SecondaryAirRay(camera + direction * start, direction, min(32000.0, total - start));
+    return SecondaryAirRay(camera + direction * start, direction, total - start);
 }
