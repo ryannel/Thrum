@@ -322,6 +322,7 @@ fn optional_writers_share_empty_cells_and_lend_present_disjoint_rows() -> Result
 #[test]
 #[expect(
     clippy::items_after_statements,
+    clippy::needless_pass_by_value,
     reason = "each diagnostic control is shown beside its assertion"
 )]
 fn runtime_reports_unknown_component_capacity_single_scene_and_rule_failure() -> Result {

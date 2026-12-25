@@ -391,8 +391,8 @@ fn made(
     }
     if !chosen {
         // Whoever named no template may not know that there are others, or that this one is 2D.
-        text += &format!(
-            "\n\nIt starts from the {template} template. For another start, delete it and run: thrum new {shown} --template <name>\n{}",
+        text = format!(
+            "{text}\n\nIt starts from the {template} template. For another start, delete it and run: thrum new {shown} --template <name>\n{}",
             template::list()
         );
         made["templates"] = json!(template::NAMES);

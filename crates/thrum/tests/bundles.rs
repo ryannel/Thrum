@@ -50,6 +50,10 @@ struct Both<'t> {
     hand: Hand<'t>,
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK supplies parameters by value"
+)]
 fn look(mut both: Both<'_>, all: Held3d<'_>) {
     let hand = &mut both.hand;
     assert_eq!(hand.me.player(), Player::FIRST);
