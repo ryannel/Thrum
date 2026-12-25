@@ -2263,6 +2263,17 @@ fn settle_drawing(
     }
 }
 
+/// The doorways that a leaf stands in, and how much each muffles.
+fn shut_doors(page: &thrum_core::sim::PublicationPage) -> Vec<(crate::doors3d::Doorway, f32)> {
+    let mut doors = Vec::new();
+    page.visit2::<Stored<crate::Door3d>, Stored<crate::Transform3d>>(|_, _, door, _| {
+        let door = door.map(|door| &door.0);
+        let shut = door.and_then(|door| Some((*door.doorway()?, door.muffles())));
+        doors.extend(shut.filter(|(_, takes)| *takes > 0.0));
+    });
+    doors
+}
+
 /// Give the speaker what this picture's world and frame functions sound like.
 fn finish_sound(
     screen: &mut crate::frame::ScreenState,
@@ -2297,12 +2308,15 @@ fn finish_sound(
             .position;
         Some([x, y, 0.0])
     };
+    let doors = if deep { shut_doors(page) } else { Vec::new() };
     let place = match screen.heard3d {
         Some(view) => Place {
+            doors: &doors,
             ear: Ear::deep(view),
             level: Some((state.level3d.view(None, crate::Num::ZERO), &acoustics)),
         },
         None => Place {
+            doors: &doors,
             ear: Ear::flat(screen.value::<crate::Camera2d>().unwrap_or_default()),
             level: None,
         },
