@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::{Config, Error, Handle, Listener, Mix, Place, VoiceSettings};
+use crate::{Config, Echo, Error, Handle, Listener, Mix, Place, VoiceSettings};
 
 /// Frames between two pictures.
 const PICTURE: usize = 800;
@@ -15,6 +15,7 @@ pub struct TurningRun {
     handle: Handle,
     emitter: crate::EmitterId,
     frame: usize,
+    echoes: bool,
 }
 
 impl TurningRun {
@@ -23,7 +24,22 @@ impl TurningRun {
     /// # Errors
     /// Returns an audio setup error.
     pub fn new() -> Result<Self, Error> {
-        let (mut handle, mut mix) = Handle::new(Config::default())?;
+        Self::prepare(false)
+    }
+
+    /// The same in a cave, which the wall turns into a room.
+    ///
+    /// # Errors
+    /// Returns an audio setup error.
+    pub fn echoing() -> Result<Self, Error> {
+        Self::prepare(true)
+    }
+
+    fn prepare(echoes: bool) -> Result<Self, Error> {
+        let (mut handle, mut mix) = Handle::new(Config {
+            echo: echoes,
+            ..Config::default()
+        })?;
         // A square wave has treble for the distance and the wall to take.
         let samples: Arc<[i16]> = (0..960)
             .map(|frame| if frame / 40 % 2 == 0 { 12_000 } else { -12_000 })
@@ -36,6 +52,7 @@ impl TurningRun {
             handle,
             emitter,
             frame: 0,
+            echoes,
         })
     }
 
@@ -69,9 +86,30 @@ impl TurningRun {
         });
         let behind = f32::from(u8::from(picture >= PICTURES / 2));
         self.handle.set_emitter(self.emitter, settings(behind));
+        if self.echoes {
+            let cave = picture < PICTURES / 2;
+            self.handle.set_echo(Some(if cave { CAVE } else { ROOM }));
+        }
         self.handle.update();
     }
 }
+
+const CAVE: Echo = Echo {
+    size: 9.0,
+    answers: 0.45,
+    wash: 0.7,
+    tail: 3.5,
+    treble: 3_500.0,
+    ragged: 0.6,
+};
+const ROOM: Echo = Echo {
+    size: 3.0,
+    answers: 0.35,
+    wash: 0.5,
+    tail: 0.5,
+    treble: 6_000.0,
+    ragged: 0.3,
+};
 
 const fn settings(muffle: f32) -> VoiceSettings {
     VoiceSettings {

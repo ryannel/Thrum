@@ -38,7 +38,7 @@ pub(crate) enum Role {
 }
 
 impl Role {
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Colour { .. } => "colour",
             Self::Normal => "normal",
@@ -129,6 +129,26 @@ impl Map {
             })
     }
 
+    /// Whether it says how rough and how much metal the surface is.
+    pub(crate) fn has_metal(&self) -> bool {
+        matches!(self.role, Role::Surface { .. }) && self.images[1].is_some()
+    }
+
+    /// Its image as the file has it, of the model at `path` under the source root `root`: for a
+    /// surface the roughness and metalness, or else the occlusion.
+    pub(crate) fn image(&self, root: &Path, path: &Path) -> Result<image::RgbaImage, CookError> {
+        let missing = || CookError::Source("a model map has no image".into());
+        let image = self
+            .images
+            .iter()
+            .flatten()
+            .next_back()
+            .ok_or_else(missing)?;
+        image::load_from_memory(&image.read(root, path)?)
+            .map(|image| image.to_rgba8())
+            .map_err(CookError::ImageImport)
+    }
+
     /// Decode and filter this map of the model at `path`, under the source root `root`. Only the
     /// images' own bytes are read, because a large model cooks many maps at once.
     pub(crate) fn prepare(&self, root: &Path, path: &Path) -> Result<TextureMips, CookError> {
@@ -161,7 +181,7 @@ impl Image {
     /// The encoded bytes, for the model at `path`.
     fn read(&self, root: &Path, path: &Path) -> Result<Vec<u8>, CookError> {
         let (bytes, hash) = match &self.encoded {
-            Encoded::File(file) => return Ok(std::fs::read(root.join(file))?),
+            Encoded::File(file) => return Ok(crate::fs::read(root.join(file))?),
             Encoded::Buffer(file, range) => return read_range(&root.join(file), *range),
             Encoded::Embedded(hash, range) => (read_range(path, *range)?, hash),
             Encoded::Inline(hash) => {
@@ -184,10 +204,13 @@ impl Image {
 
 /// `length` bytes of `file` from `offset`.
 fn read_range(file: &Path, [offset, length]: [u64; 2]) -> Result<Vec<u8>, CookError> {
-    let mut source = std::fs::File::open(file)?;
+    let mut source = crate::fs::open(file)?;
     source.seek(SeekFrom::Start(offset))?;
     let mut bytes = Vec::new();
-    source.take(length).read_to_end(&mut bytes)?;
+    source
+        .take(length)
+        .read_to_end(&mut bytes)
+        .map_err(|error| crate::fs::named(&error, format_args!("read {}", file.display())))?;
     if bytes.len() as u64 == length {
         Ok(bytes)
     } else {
@@ -332,6 +355,15 @@ impl Model {
         Ok(model)
     }
 
+    /// Every file it is read from besides its own, once each.
+    pub(crate) fn files(&self) -> Vec<&PathBuf> {
+        let images = self.maps.iter().flat_map(Map::files);
+        let mut files: Vec<_> = self.buffers.iter().chain(images).collect();
+        files.sort_unstable();
+        files.dedup();
+        files
+    }
+
     /// The names of its clips.
     pub(crate) fn clip_names(&self) -> Vec<&str> {
         self.clips.iter().map(|clip| &*clip.name).collect()
@@ -388,6 +420,11 @@ impl Model {
             .get(&material.index())
             .copied()
             .unwrap_or_default()
+    }
+
+    /// What its triangles wear, in table order.
+    pub(crate) fn materials(&self) -> &[ModelMaterial] {
+        &self.materials
     }
 
     /// Whether the back of a triangle wearing table entry `material` is visible.
@@ -737,7 +774,9 @@ impl Reader<'_> {
             gltf::image::Source::Uri { uri, .. } if !uri.starts_with("data:") => {
                 beside(self.directory, uri)
                     .map(Encoded::File)
-                    .ok_or_else(|| format!("{uri} is outside the source tree"))
+                    .ok_or_else(|| {
+                        format!("{uri} is outside the source tree; put it in the game's `assets`")
+                    })
             }
             gltf::image::Source::View { view, .. }
                 if let gltf::buffer::Source::Uri(uri) = view.buffer().source()
@@ -746,7 +785,9 @@ impl Reader<'_> {
                 let range = [view.offset() as u64, view.length() as u64];
                 beside(self.directory, uri)
                     .map(|path| Encoded::Buffer(path, range))
-                    .ok_or_else(|| format!("{uri} is outside the source tree"))
+                    .ok_or_else(|| {
+                        format!("{uri} is outside the source tree; put it in the game's `assets`")
+                    })
             }
             source => {
                 let bytes = image_bytes(self.document, image.index(), Some(&self.base))

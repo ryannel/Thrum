@@ -13,6 +13,7 @@ use crate::{
     content::{ContentField, ContentInput, ContentShape},
     data::{DataReader, DataWriter},
     num,
+    solid_layer::Feel,
 };
 
 /// The most points a river's course may have, and the most waters a level holds.
@@ -437,6 +438,6 @@ impl LevelMut3d<'_> {
             self.refuse(water.refused(fault));
             return LevelPiece(0);
         }
-        self.push(Solid::Water(water))
+        self.push(Solid::Water(water), Feel::default())
     }
 }

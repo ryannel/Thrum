@@ -95,7 +95,7 @@ pub(crate) fn motions<'p>(
 ) -> std::collections::BTreeSet<PathBuf> {
     let mut found = std::collections::BTreeSet::new();
     for path in sources.filter(|path| is_figure(path)) {
-        let Ok(text) = std::fs::read_to_string(root.join(path)) else {
+        let Ok(text) = crate::fs::read_to_string(root.join(path)) else {
             continue;
         };
         // A file that cannot be read is told of when its model is.

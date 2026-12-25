@@ -450,12 +450,12 @@ fn frames(clip: &Motion<'_>, joints: usize) -> Vec<Vec<JointTransform>> {
 }
 
 /// The parent of `joint`, but for the origin's.
-fn above(skeleton: &Skeleton, joint: usize) -> Option<usize> {
+pub(crate) fn above(skeleton: &Skeleton, joint: usize) -> Option<usize> {
     let parent = skeleton.joints[joint].parent as usize;
     (joint > 0 && parent > 0).then_some(parent)
 }
 
-fn named(skeleton: &Skeleton, joint: usize, parts: &[&str]) -> bool {
+pub(crate) fn named(skeleton: &Skeleton, joint: usize, parts: &[&str]) -> bool {
     let name = skeleton.names[joint].to_lowercase();
     let helper = words(&skeleton.names[joint]).iter().any(|word| {
         matches!(
@@ -648,7 +648,7 @@ fn sweep(skeleton: &Skeleton, legs: &[[usize; 3]], frames: &[Vec<JointTransform>
 }
 
 /// The axis nearest to `way`, and glTF's own front when the feet say nothing.
-fn straight(way: Vec3) -> Vec3 {
+pub(crate) fn straight(way: Vec3) -> Vec3 {
     [Vec3::Z, Vec3::NEG_Z, Vec3::X, Vec3::NEG_X]
         .into_iter()
         .fold(Vec3::Z, |best, axis| {

@@ -18,6 +18,7 @@ pub(crate) struct Snapshot {
     pub(crate) spatial_mode: SpatialMode,
     pub(crate) volumes: Volumes,
     pub(crate) buses: crate::Buses,
+    pub(crate) echo: Option<crate::Echo>,
     pub(crate) music: Option<MusicChange>,
     pub(crate) emitters: Box<[Option<EmitterVoice>]>,
 }
@@ -31,6 +32,7 @@ impl Snapshot {
             spatial_mode: SpatialMode::Stereo,
             volumes: Volumes::default(),
             buses: crate::Buses::default(),
+            echo: None,
             music: None,
             emitters: (0..emitters).map(|_| None).collect(),
         }

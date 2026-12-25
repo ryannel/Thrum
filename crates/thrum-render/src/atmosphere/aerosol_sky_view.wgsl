@@ -11,8 +11,17 @@ fn sky_main(
     let h=atmosphere.camera_altitude.w;
     if lane.x==0u && id.y<size.y {
         let row = sky_view_ray(vec2(0.5, (f32(id.y) + 0.5) / f32(size.y)), id.y);
-        night_row[lane.y] = aerosol_night_terminal(h, row.direction.y, atmosphere.sky_mapping.x,
-            row.terminal_ground != 0u, lut_sampler);
+        let below = row.terminal_ground != 0u;
+        let ground = ground_share(below, row.direction.y);
+        var glow = 0.0;
+        if ground > 0.0 {
+            glow = aerosol_night_terminal(h, row.direction.y, atmosphere.sky_mapping.x, below, lut_sampler);
+        }
+        if ground < 1.0 {
+            glow = mix(aerosol_night_terminal(h, open_mu(row.direction.y), atmosphere.sky_mapping.x, false, lut_sampler),
+                glow, ground);
+        }
+        night_row[lane.y] = glow;
     }
     workgroupBarrier();
     if any(id.xy>=size) { return; }
@@ -20,6 +29,12 @@ fn sky_main(
     let sun=atmosphere.sun_lux.xyz;
     let direction=ray.direction;
     let distance=ray.distance;
+    let ground=ground_share(ray.terminal_ground!=0u,direction.y);
+    var open=vec3(0.0);
+    if ground<1.0 {
+        open=open_sky(h,direction,sun);
+        if ground==0.0 { textureStore(output_lut,vec2<i32>(id.xy),vec4(open,night_row[lane.y])); return; }
+    }
     let transport=sky_transport(h,direction,sun,distance);
     var lo=transport.lo.radiance;
     var hi=transport.hi.radiance;
@@ -35,5 +50,6 @@ fn sky_main(
     }
     var sky=project_spectrum(lo,hi)*SKY_LUT_GAIN;
     if any(tint!=vec3(0.0)) { sky+=tint; }
+    if ground<1.0 { sky=mix(open,sky,ground); }
     textureStore(output_lut,vec2<i32>(id.xy),vec4(sky,night_row[lane.y]));
 }

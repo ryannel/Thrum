@@ -3,8 +3,9 @@ use std::{error, fmt, num::NonZeroUsize};
 /// Sizes and tuning chosen when the mix is created.
 #[derive(Clone, Copy, Debug)]
 pub struct Config {
-    /// Optional room paths for placed emitters. Disabled by default.
-    pub rooms: Option<crate::RoomConfig>,
+    /// Whether the mix can give placed voices an [`Echo`](crate::Echo). It reserves about 0.7 MB,
+    /// touched once an echo is set. Disabled by default.
+    pub echo: bool,
     /// Optional headphone spatialisation and Doppler motion settings. Disabled by default.
     pub spatial: Option<crate::SpatialConfig>,
     /// Optional priority displacement and virtual-voice phase continuity. Disabled by default.
@@ -34,7 +35,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            rooms: None,
+            echo: false,
             spatial: None,
             crowd: None,
             one_shots: 48,

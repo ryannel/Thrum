@@ -2,8 +2,8 @@
 //!
 //! An `io::Error` on its own says "No such file or directory (os error 2)" and nothing else, and
 //! `?` hands it on like that. These have the standard library's names and arguments, so
-//! `use crate::fs` is all that a module does, and the package's `clippy.toml` refuses the
-//! standard ones.
+//! `use crate::fs` is all that a module does here or in the `thrum` tool, and the `clippy.toml` of
+//! each package refuses the standard ones.
 
 use std::{
     ffi::OsStr,
@@ -12,16 +12,16 @@ use std::{
     process::{Child, Command, ExitStatus, Output},
 };
 
-pub(crate) use std::fs::{DirEntry, File, Metadata, OpenOptions, Permissions, ReadDir};
+pub use std::fs::{DirEntry, File, Metadata, OpenOptions, Permissions, ReadDir};
 
 /// Say what was being done, and keep the kind of `error` for a caller who tells them apart.
-fn named(error: &io::Error, doing: std::fmt::Arguments<'_>) -> io::Error {
+pub fn named(error: &io::Error, doing: std::fmt::Arguments<'_>) -> io::Error {
     io::Error::new(error.kind(), format!("could not {doing}: {error}"))
 }
 
 macro_rules! on_one_path {
     ($($name:ident -> $answer:ty: $doing:literal;)+) => {$(
-        pub(crate) fn $name(path: impl AsRef<Path>) -> io::Result<$answer> {
+        pub fn $name(path: impl AsRef<Path>) -> io::Result<$answer> {
             let path = path.as_ref();
             #[expect(clippy::disallowed_methods, reason = "its error is named here")]
             let done = std::fs::$name(path);
@@ -46,7 +46,7 @@ on_one_path! {
 
 macro_rules! from_one_to_another {
     ($($name:ident -> $answer:ty: $doing:literal;)+) => {$(
-        pub(crate) fn $name(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<$answer> {
+        pub fn $name(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<$answer> {
             let (from, to) = (from.as_ref(), to.as_ref());
             #[expect(clippy::disallowed_methods, reason = "its error is named here")]
             let done = std::fs::$name(from, to);
@@ -64,14 +64,14 @@ from_one_to_another! {
     rename -> (): "move";
 }
 
-pub(crate) fn write(path: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> io::Result<()> {
+pub fn write(path: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> io::Result<()> {
     let path = path.as_ref();
     #[expect(clippy::disallowed_methods, reason = "its error is named here")]
     let done = std::fs::write(path, contents);
     done.map_err(|error| named(&error, format_args!("write {}", path.display())))
 }
 
-pub(crate) fn set_permissions(path: impl AsRef<Path>, to: Permissions) -> io::Result<()> {
+pub fn set_permissions(path: impl AsRef<Path>, to: Permissions) -> io::Result<()> {
     let path = path.as_ref();
     #[expect(clippy::disallowed_methods, reason = "its error is named here")]
     let done = std::fs::set_permissions(path, to);
@@ -84,19 +84,19 @@ pub(crate) fn set_permissions(path: impl AsRef<Path>, to: Permissions) -> io::Re
 }
 
 /// Open a file as `how` says, such as `File::options().append(true)`.
-pub(crate) fn open_as(path: impl AsRef<Path>, how: &OpenOptions) -> io::Result<File> {
+pub fn open_as(path: impl AsRef<Path>, how: &OpenOptions) -> io::Result<File> {
     let path = path.as_ref();
     #[expect(clippy::disallowed_methods, reason = "its error is named here")]
     let done = how.open(path);
     done.map_err(|error| named(&error, format_args!("open {}", path.display())))
 }
 
-pub(crate) fn open(path: impl AsRef<Path>) -> io::Result<File> {
+pub fn open(path: impl AsRef<Path>) -> io::Result<File> {
     open_as(path, File::options().read(true))
 }
 
 /// Make a file, or empty the one that is there.
-pub(crate) fn create(path: impl AsRef<Path>) -> io::Result<File> {
+pub fn create(path: impl AsRef<Path>) -> io::Result<File> {
     open_as(
         path,
         File::options().write(true).create(true).truncate(true),
@@ -104,7 +104,7 @@ pub(crate) fn create(path: impl AsRef<Path>) -> io::Result<File> {
 }
 
 /// Running another program, with its name in the error when it does not start.
-pub(crate) trait Run {
+pub trait Run {
     /// Start it and go on, as `spawn` does.
     fn start(&mut self) -> io::Result<Child>;
     /// Wait for its end, as `status` does.

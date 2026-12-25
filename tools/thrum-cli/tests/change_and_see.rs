@@ -499,6 +499,7 @@ fn cpu_peer_with_limit(
         let mut submission = 0;
         let mut tick = 19_u64;
         let mut shader_seen = false;
+        let mut saves = 0;
         let store = AssetStore::new(base.join("target/sdk/game/store"));
         while game.read_line(&mut line).unwrap_or_default() > 0 {
             let message: Value = serde_json::from_str(&line).expect("dev request");
@@ -543,8 +544,12 @@ fn cpu_peer_with_limit(
                         continue;
                     }
                     recording = "image";
+                    saves += 1;
                     json!({"kept_world":true})
                 }
+                // Each build of the game sails one knot faster than the last, once it has sailed.
+                "world" => json!({"digest":((tick - 19) * (saves + 1)).to_string(),"entities":{},
+                    "resources":{"game::Helm":{"at":19 + (tick - 19) * (saves + 1)}}}),
                 "reload_content" => {
                     if fs::read_to_string(base.join("assets/content/tide.ron"))
                         .expect("read live tuning")
@@ -594,7 +599,8 @@ fn cpu_peer_with_limit(
                 }
                 "picture" => {
                     submission += 1;
-                    fixture_picture(submission, tick)
+                    let shade = if tick > 19 { saves * 60 } else { 0 };
+                    fixture_picture(submission, tick, shade)
                 }
                 "reload_shader" => {
                     shader_seen = true;
@@ -624,13 +630,17 @@ fn cpu_peer_with_limit(
 }
 
 #[cfg(target_os = "macos")]
-fn fixture_picture(submission: u64, tick: u64) -> Value {
+fn fixture_picture(submission: u64, tick: u64, shade: u64) -> Value {
     use base64::{Engine as _, engine::general_purpose::STANDARD};
     let mut buffer = std::io::Cursor::new(Vec::new());
-    image::RgbaImage::new(1, 1)
-        .write_to(&mut buffer, image::ImageFormat::Png)
-        .expect("encode a one-pixel CPU fixture");
-    json!({"submission":submission,"extent":[1,1],"newer_tick":tick,
+    image::RgbaImage::from_pixel(
+        16,
+        8,
+        image::Rgba([u8::try_from(shade).expect("a shade"), 0, 0, 255]),
+    )
+    .write_to(&mut buffer, image::ImageFormat::Png)
+    .expect("encode a small CPU fixture");
+    json!({"submission":submission,"extent":[16,8],"newer_tick":tick,
         "fraction":1.0,"device_generation":1,"png":STANDARD.encode(buffer.into_inner())})
 }
 
@@ -1010,13 +1020,57 @@ fn experiment_rewinds_after_a_refused_read_and_keeps_the_pinned_comparison() {
     fs::write(dir.join("src/lib.rs"), "mod rules {}\nfn draw(){}").unwrap();
     let fixed = agent.response("experiment", &json!({"pairs":true}));
     assert_eq!(fixed["isError"], false, "{fixed}");
+    // `pairs` returns every picture whole, though the one at offset 0 is the same.
     assert_eq!(fixed["content"].as_array().unwrap().len(), 5);
     let report = &fixed["structuredContent"];
     assert_eq!(report["comparison"]["label"], "stock");
-    assert_eq!(report["samples"][1]["previous_state"]["at"], 22);
     assert_eq!(report["samples"][1]["state"]["at"], 22);
     assert_eq!(report["reload"]["compiled_units"], 1);
     assert_eq!(agent.call("status", &json!({}))["tick"], 19);
+    agent.call("stop", &json!({}));
+    peer.join().unwrap();
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn one_experiment_after_a_save_shows_before_and_after_and_names_the_difference() {
+    let mut agent = Agent::new();
+    let dir = agent.game.0.clone();
+    use_test_host(&dir);
+    let peer = cpu_peer(&dir);
+    agent.call("start", &json!({"target":"offscreen"}));
+    let save = |text: &str| fs::write(dir.join("src/lib.rs"), text).unwrap();
+    save("mod rules {}\nfn draw(){faster();}");
+    let turn = agent.response("experiment", &json!({"frames":[0,3]}));
+    let told = &turn["structuredContent"];
+    assert_eq!(told["comparison"]["label"], "before this save", "{told}");
+    assert_eq!(told["reload"]["reloaded"], json!(["code"]));
+    assert!(told["reload"].get("adapter").is_none());
+    assert_eq!(told["samples"][0]["picture"]["changed"], 0);
+    assert_eq!(told["samples"][0]["world"], json!([]));
+    let sailed = &told["samples"][1];
+    assert_eq!(sailed["picture"], json!({"changed":1.0,"box":[0,0,16,8]}));
+    let faster = json!([{"what":"Helm.at","before":22,"after":25}]);
+    assert_eq!(sailed["world"], faster);
+    // The picture at 0, then how the changed part was at 3, then how all of it is.
+    let images = turn["content"].as_array().unwrap();
+    assert_eq!(
+        (images.len(), &sailed["previous_image"], &sailed["image"]),
+        (4, &json!(1), &json!(2))
+    );
+
+    // A second save is compared with the last result, whose first picture the client has.
+    save("mod rules {}\nfn draw(){faster(2);}");
+    let turn = agent.response("experiment", &json!({}));
+    let told = &turn["structuredContent"];
+    assert!(told["samples"][0].get("image").is_none(), "{told}");
+    assert_eq!(told["samples"][1]["world"][0]["before"], 25);
+    assert_eq!(turn["content"].as_array().unwrap().len(), 3);
+
+    // Nothing saved: the answer says so, and costs no picture.
+    let turn = agent.response("experiment", &json!({}));
+    assert!(turn["structuredContent"]["next"].is_string(), "{turn}");
+    assert_eq!(turn["content"].as_array().unwrap().len(), 1);
     agent.call("stop", &json!({}));
     peer.join().unwrap();
 }

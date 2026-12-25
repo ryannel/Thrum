@@ -1,6 +1,9 @@
 // The most light that shadows can take from the air in front of a surface without anybody seeing
-// it: under half of the smallest step a display makes near black, at the picture's exposure.
+// it: under half of the smallest step a display makes near black, at the picture's exposure, and
+// under half of its step at the surface's own light, which grows as the root of that. In clear air
+// it holds for most of what lies near by.
 const AIR_UNSEEN: f32 = 0.0001;
+const AIR_UNSEEN_STEP: f32 = 0.004;
 
 fn aerial_colour(colour: vec3<f32>, world_position: vec3<f32>, screen_position: vec4<f32>) -> vec3<f32> {
     let camera = aerial_frame.camera_altitude.xyz;
@@ -13,8 +16,9 @@ fn aerial_colour(colour: vec3<f32>, world_position: vec3<f32>, screen_position: 
     // Shadows reach no further than the volume.
     let beyond = aerial_beyond(end, whole, uv);
     let more = beyond.scatter.rgb - end.scatter.rgb;
-    let lit = aerial_radiance(beyond.scatter.rgb) * scene_storage_scale();
-    if max(lit.r, max(lit.g, lit.b)) <= AIR_UNSEEN {
+    let lit = aerial_radiance(end.scatter.rgb) * scene_storage_scale();
+    let unseen = max(vec3(AIR_UNSEEN), AIR_UNSEEN_STEP * sqrt(colour * scene_storage_scale()));
+    if all(lit <= unseen) {
         return composite_aerial(beyond, colour, beyond.scatter.rgb);
     }
     // Integrate the interval contributions in sqrt-distance, matching the

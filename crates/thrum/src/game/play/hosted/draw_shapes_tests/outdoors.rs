@@ -48,7 +48,7 @@ fn hosted(game: Game, device: &OpenedDevice) -> Outcome<Host> {
 
 fn played(game: crate::TestGame, device: &OpenedDevice) -> Outcome<Host> {
     let mut host = Offscreen::new(
-        Hosted::new(game, Assets::default(), None)?,
+        Hosted::new(game, Assets::default(), None)?.offscreen(),
         &device.device,
         &device.capabilities,
         &device.queue,

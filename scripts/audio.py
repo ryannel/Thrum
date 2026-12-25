@@ -21,7 +21,7 @@ NODE = ROOT / "scripts/audio_module.mjs"
 PAGE = ROOT / "scripts/audio_page.mjs"
 FIXTURES = ROOT / "crates/thrum-audio/tests/fixtures/audio"
 # The runs both mixes make, each with its retained digest beside the tests.
-RUNS = ("reference", "turning")
+RUNS = ("reference", "turning", "echoing")
 
 
 def run(*command, capture=False, timeout=600, env=None):

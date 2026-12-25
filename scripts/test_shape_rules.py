@@ -72,6 +72,8 @@ pub fn open_device() {}
     def test_a_script_neither_wakes_the_display_nor_holds_it_awake(self):
         self.pair("display-wake", 'run(["/usr/bin/caffeinate", "-u", "-t", "3"])\n', 'run(["node", "page.mjs"])\n',
                   "scripts/drive.py")
+        self.pair("display-wake", '/usr/bin/caffeinate -d sh page.sh\n', '# No caffeinate -d here.\nsh page.sh\n',
+                  "scripts/drive.sh")
         self.write(shapes.LEASES, 'run(["/usr/bin/caffeinate", "-d"])\n')
         self.assertEqual(self.found("display-wake", shapes.LEASES), [])
 

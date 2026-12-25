@@ -3,6 +3,7 @@ use std::{fmt, sync::Arc};
 use thrum_core::profile::{Number, StateEncode};
 use thrum_land::{Map, Patches};
 
+use super::grass::Grass;
 use crate::{
     Angle, Color, Data, Material, Num,
     data::{DataWriter, schema_id},
@@ -208,6 +209,8 @@ pub struct Soil {
     below: Option<[Num; 2]>,
     patchy: Option<[Num; 2]>,
     painted: Option<Painted>,
+    /// What was said of the grass on it, if anything was.
+    pub(super) grass: Option<Grass>,
 }
 
 /// A map that was read, or why it was not.
@@ -246,6 +249,9 @@ impl fmt::Debug for Soil {
                 write!(f, " painted({:032x})", painted.id)?;
             }
         }
+        if let Some(grass) = &self.grass {
+            write!(f, " {grass}")?;
+        }
         Ok(())
     }
 }
@@ -270,6 +276,7 @@ impl Soil {
             below: None,
             patchy: None,
             painted: None,
+            grass: None,
         }
     }
 
@@ -393,6 +400,9 @@ impl Soil {
         {
             return Some(format!("{soil} lies in patches of {} m", wide.float()));
         }
+        if let Some(fault) = self.grass_fault() {
+            return Some(fault);
+        }
         let map = self.painted.as_ref()?.map.as_ref();
         map.err().map(|error| format!("{soil}: {error}"))
     }
@@ -441,6 +451,7 @@ impl Soil {
             .as_ref()
             .map(|painted| painted.id)
             .write(writer);
+        self.grass.write(writer);
     }
 
     /// The map it is painted by, and the map's name.
@@ -454,6 +465,7 @@ impl Soil {
         covers: Num,
         [steep, above, below, patchy]: [Option<[Num; 2]>; 4],
         painted: Option<(u128, Map)>,
+        grass: Option<Grass>,
     ) -> Self {
         let painted = painted.map(|(id, map)| Painted {
             id,
@@ -467,6 +479,7 @@ impl Soil {
             below,
             patchy,
             painted,
+            grass,
         }
     }
 }

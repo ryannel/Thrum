@@ -8,6 +8,7 @@ pub(crate) mod figure;
 pub(crate) mod held;
 pub(crate) mod input;
 pub(crate) mod kick;
+pub(crate) mod lens;
 pub(crate) mod light;
 pub(crate) mod light3d;
 pub(crate) mod look;
@@ -1208,6 +1209,9 @@ pub(crate) struct ScreenState {
     pub(crate) tool_hold: Option<bool>,
     pub(crate) player: Option<crate::Player>,
     pub(crate) warned_commands: HashMap<usize, crate::input::command::Message>,
+    /// What the maker is told once.
+    #[cfg(feature = "multiplayer")]
+    pub(crate) told: std::collections::HashSet<&'static str>,
     pub(crate) diagnostics: Vec<String>,
     pub(crate) replies: RefCell<Vec<crate::input::offer::Reply>>,
     pub(crate) outbox: RefCell<VecDeque<crate::input::command::Message>>,
@@ -1271,6 +1275,18 @@ pub(crate) struct ScreenState {
 }
 
 impl ScreenState {
+    /// Show the next picture at this many seconds of the screen's clock.
+    pub(crate) fn set_clock(&mut self, seconds: f64) {
+        self.seconds_f64 = seconds;
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "screen clock exposed as f32"
+        )]
+        {
+            self.seconds = seconds as f32;
+        }
+    }
+
     /// Where the world's entities stand on this screen.
     pub(crate) fn standing<'a>(
         &'a self,
@@ -1299,17 +1315,16 @@ impl ScreenState {
             camera.still();
             self.set_value(camera);
         }
+        if let Some(mut lens) = self.value::<crate::Lens>() {
+            lens.still();
+            self.set_value(lens);
+        }
     }
 
     /// The screen's own clocks go on by a picture's time.
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "screen clock exposed as f32"
-    )]
     pub(crate) fn clocks_go_on(&mut self, dt: f32) {
         self.since_tick += dt;
-        self.seconds_f64 += f64::from(dt);
-        self.seconds = self.seconds_f64 as f32;
+        self.set_clock(self.seconds_f64 + f64::from(dt));
     }
 
     /// How many seconds the world went on from the last picture to this one, which is none while it

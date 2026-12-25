@@ -50,7 +50,7 @@ streaming of cooked single- or multi-layer QOA tracks without reserving the full
 use `Handle::open_progressive_music`, `Handle::feed_music_block` and
 `Handle::progressive_music_status`.
 
-Opt-in `Config` extensions enable room diffraction/occlusion and reflections (`RoomConfig`),
+Opt-in `Config` extensions enable the echo of a place for placed voices (`echo`, `Handle::set_echo`),
 short-HRTF headphone spatialisation and radial Doppler (`SpatialConfig`), and crowded-mix priority
 displacement with virtual-voice loop phase continuity (`CrowdConfig`). See
 [the sound guide](../../docs/SOUND.md) for both the Rust and Chrome calls.

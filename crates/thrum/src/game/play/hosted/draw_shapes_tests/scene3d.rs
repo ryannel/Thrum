@@ -78,7 +78,7 @@ type Host = Offscreen<Hosted>;
 fn open(game: TestGame, assets: Assets, device: &OpenedDevice) -> Outcome<Host> {
     let store = assets.store.clone().map(Into::into);
     Ok(Offscreen::new(
-        Hosted::new(game, assets, store)?,
+        Hosted::new(game, assets, store)?.offscreen(),
         &device.device,
         &device.capabilities,
         &device.queue,

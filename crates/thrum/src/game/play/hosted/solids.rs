@@ -19,6 +19,7 @@ use thrum_render::{
     abi::{InstanceRecord, MaterialRecord},
     atmosphere::{Aerosol, AtmosphereFrame, HARVARD_1908},
     capabilities::DeviceCapabilities,
+    contribution::SceneContribution,
     extract::{Basis, ExtractReport, RenderExtractor, RenderRow, SourceTick},
     look::Look,
     runtime::{FrameError, SceneFrame},
@@ -32,12 +33,13 @@ use thrum_render::{
 use thrum_render::{governor::QualityState, look::ResolvedLook};
 
 use crate::{
-    Entity, Ground, LightLook3d, Model, Pose3d, Sky, TestGame, Transform3d,
+    Below, Entity, Ground, LightLook3d, Model, Pose3d, Sky, TestGame, Transform3d,
     data::Stored,
     frame::model::{Material, Solid},
 };
 
 use super::{
+    cloud_sea::CloudSea,
     lands::Lands,
     level_models::{LevelModels, Soils},
     meshes::Mesh,
@@ -57,6 +59,8 @@ const GLOW: f32 = 1.2;
 const MOON_LUX: f32 = 1.0;
 /// The Moon's grey light, which an eye in the dark sees as blue. Its luminance is one.
 const MOON_COLOUR: [f32; 3] = [0.76, 1.0, 1.707];
+/// How much light a sea of cloud sends back up, seen from far off with its hollows.
+const CLOUD: crate::Color = crate::Color::rgb(0.62, 0.63, 0.65);
 /// The brightest a lamp's own model shines, in candela a square metre.
 const MOST_SHINE: f32 = 400.0;
 /// The darkest light the eye adapts to, in EV at ISO 100.
@@ -80,8 +84,10 @@ pub(super) struct Solids {
     /// Places for the lights that frame functions draw, which take none from the scene's lamps.
     drawn_lamps: usize,
     look: Look,
+    lens: Option<crate::frame::lens::Glass>,
     reconstruction: Reconstruction,
     retained: RefCell<Retained>,
+    clouds_below: CloudSea,
     /// The look last told to `status`.
     #[cfg(feature = "dev")]
     reported: RefCell<Option<ResolvedLook>>,
@@ -338,6 +344,13 @@ impl Solids {
         self.retained.borrow().lands.is_some() == Lands::needed(game)
     }
 
+    /// Tell the grass of a picture what blows over it and who walks through it.
+    pub(super) fn show_grass(&self, game: &TestGame, source: SourceTick, alpha: f32) {
+        if let Some(lands) = &mut self.retained.borrow_mut().lands {
+            lands.show_grass(game, source, alpha);
+        }
+    }
+
     /// What draws the hills it stands on, for a game with some.
     pub(super) fn hills(&self) -> Option<thrum_land_gpu::Ground> {
         self.retained.borrow().lands.as_ref().map(Lands::ground)
@@ -347,6 +360,8 @@ impl Solids {
     #[cfg(all(feature = "dev", target_os = "macos"))]
     pub(super) fn draws(&self, game: &TestGame) -> bool {
         self.asked == game.look
+            && self.lens.is_some() == glass(game).is_some()
+            && self.clouds_below.draws(game)
     }
 
     /// Whether the picture gives way otherwise, or on another display, than at the last call.
@@ -418,7 +433,9 @@ impl Solids {
                 0
             },
             look: game.look.drawn(),
+            lens: glass(game),
             reconstruction,
+            clouds_below: CloudSea::of(game),
             #[cfg(feature = "dev")]
             reported: RefCell::new(None),
             #[cfg(feature = "dev")]
@@ -450,11 +467,18 @@ impl Solids {
         (self.look, self.reconstruction)
     }
 
-    /// What the player should be told of a level or of wheels that cannot all be drawn.
+    /// What draws the sea of cloud below a scene, for a game with one.
+    pub(super) fn cloud_sea(&self) -> Option<Box<dyn SceneContribution>> {
+        self.clouds_below.drawer()
+    }
+
+    /// What the player should be told of a level, of wheels or of a sky that cannot all be drawn.
     pub(super) fn take_notice(&self) -> Option<String> {
         let mut retained = self.retained.borrow_mut();
         let level = retained.level.take_notice();
-        level.or_else(|| retained.wheels.take_notice())
+        level
+            .or_else(|| retained.wheels.take_notice())
+            .or_else(|| self.clouds_below.take_notice())
     }
 
     fn slot(&self, pool: u32, slot: u32) -> u32 {
@@ -487,6 +511,7 @@ impl Solids {
         let lamps = self.asked.lamps as usize + self.drawn_lamps;
         scene.local_lights = vec![SyntheticPointLight::DARK; lamps];
         scene.star_catalogue = Some(&STARS);
+        scene.lens = self.lens;
         self.look.request(&mut scene)?;
         scene.sun_shadows = true;
         // What the camera or a layer of the Sun's shadows cannot see is not drawn, so a picture costs
@@ -575,6 +600,11 @@ impl Solids {
                 if retained.materials[slot] != model.material {
                     retained.materials[slot] = model.material;
                     retained.changed.push(handle.slot);
+                }
+                if ends.from != ends.now
+                    && let Some(lands) = &mut retained.lands
+                {
+                    lands.moved(entity, &model);
                 }
                 if new_tick && jumped.has(entity) {
                     retained.cuts[slot] = retained.cuts[slot].wrapping_add(1);
@@ -832,14 +862,18 @@ impl Solids {
                 .with_value(|picture: Option<&crate::frame::menu::PictureOptions>| {
                     picture.map_or(0.0, crate::frame::menu::PictureOptions::stops)
                 });
-        let exposure = self.asked.exposure + brighter;
-        let mut seen = device_picture::meter_daylight(&seen, exposure, DARKEST_EV)?;
+        let lens = game.screen.value::<crate::Lens>().filter(|_| shown);
+        let lens = lens.unwrap_or_default();
+        let exposure = self.asked.exposure + brighter + lens.stops();
+        let mut seen = device_picture::meter_daylight(&seen, exposure, DARKEST_EV)?
+            .with_lens(lens.picture(view.bend, game.screen.seconds_f64))?;
         // By day the sky outshines every star, and a view with none does not draw their pass.
         if sky.toward_sun()[1] < 0.0 {
             seen = seen
                 .with_celestial_basis(stars(sky))?
                 .with_celestial_epoch(game.screen.view3d_cuts);
         }
+        self.clouds_below.show(&sky, game);
         let mut air = air(sky, start.ground.as_ref(), eye.y)?;
         if game.has_weather() {
             air = air
@@ -853,6 +887,11 @@ impl Solids {
             lighting: FrameLighting::Atmosphere(self.look.light(air)?),
         })
     }
+}
+
+/// What draws the lens of a game that has one in some scene.
+fn glass(game: &TestGame) -> Option<crate::frame::lens::Glass> {
+    game.views.iter().find_map(|view| Some(view.lens?.1))
 }
 
 /// What the scene's ground is made of, where it is level to the horizon.
@@ -887,7 +926,12 @@ fn air(
     } else {
         frame
     };
-    match sky.land.or(ground.map(Ground::colour)) {
+    let (frame, land) = match sky.below {
+        Below::Land => (frame, sky.land.or(ground.map(Ground::colour))),
+        Below::Air => (frame.with_open_sky(), None),
+        Below::Clouds(_) => (frame.with_open_sky(), Some(CLOUD)),
+    };
+    match land {
         Some(land) => {
             let [r, g, b, _] = land.0.map(|channel| channel.float().clamp(0.0, 1.0));
             frame.with_ground_colour([r, g, b])

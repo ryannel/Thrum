@@ -46,6 +46,8 @@ pub(super) struct Ground {
     /// Its body's rank, or past the last for a level piece, and its centre as the tick starts.
     pub(super) rank: usize,
     pub(super) centre: Vector3,
+    /// The share of its grip that a tyre has there.
+    pub(super) slick: N,
 }
 
 /// Where a wheel's disc first stands as it is let down.
@@ -420,7 +422,7 @@ impl Turning {
             (ranks, anchors),
             (springs, rates),
         );
-        self.grip(wheel, &axes, motions, (ranks, anchors), h);
+        self.grip(wheel, &axes, motions, (ranks, anchors), (h, ground.slick));
     }
 
     /// Push the car off the ground: its spring, and the end of its travel.
@@ -478,7 +480,7 @@ impl Turning {
         axes: &Axes,
         motions: &mut [Motion],
         (ranks, anchors): ((usize, usize), [Vector3; 2]),
-        h: N,
+        (h, slick): (N, N),
     ) {
         let (asked, normal) = (&self.asked, wheel.normal);
         let brake = asked.brake * h;
@@ -513,7 +515,7 @@ impl Turning {
         wheel.slip = (slides.0 * slides.0 + slides.1 * slides.1).sqrt();
         let past = (wheel.slip - N::ONE).max(N::ZERO);
         let holds = asked.keeps + (N::ONE - asked.keeps) / (N::ONE + past * past);
-        let most = asked.grip * holds * load.min(asked.carries * h * PRESSED);
+        let most = asked.grip * slick * holds * load.min(asked.carries * h * PRESSED);
         let within = |side: N, along: N| {
             let square = side * side + along * along;
             if square > most * most {

@@ -19,7 +19,7 @@ allowed_workspace_dependencies = ["thrum-render"]
 
 [packages.thrum-audio]
 manifest = "crates/thrum-audio/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-audio-format", "thrum-core", "thrum-sim3d", "thrum-test-support"]
+allowed_workspace_dependencies = ["thrum-audio-format", "thrum-test-support"]
 
 [packages.thrum-audio-format]
 manifest = "crates/thrum-audio-format/Cargo.toml"
@@ -214,6 +214,10 @@ allowed_workspace_dependencies = ["thrum-engine"]
 manifest = "examples/dale/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-engine"]
 
+[packages.meadow]
+manifest = "examples/meadow/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-engine"]
+
 [packages.valley]
 manifest = "examples/valley/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-engine"]
@@ -282,7 +286,7 @@ allowed_workspace_dependencies = ["thrum-engine"]
 runner = "bodies3d-sdk-run"
 sizes = [[60, 1200]]
 wire = false
-witnesses = ["contacts_begun", "contacts_pressed", "entered", "push_ticks", "lift_ticks", "slept", "woken", "changed_rewinds"]
+witnesses = ["contacts_begun", "contacts_pressed", "entered", "push_ticks", "lift_ticks", "ride_ticks", "slept", "woken", "changed_rewinds"]
 traces = [
     { name = "yard", retained = "examples/bodies3d-sdk/retained/yard.txt", variant = false, witnesses = [] },
 ]

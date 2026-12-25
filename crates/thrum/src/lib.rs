@@ -44,6 +44,7 @@ mod save;
 pub use save::{Keep, Kept, Loaded, Restored, SaveStatus, SaveType, Saves, Saving, Slot};
 mod scene;
 mod settings;
+mod solid_layer;
 mod sound;
 /// What one submitted frame cost, for the dev link's `frame_costs` request.
 #[cfg(feature = "dev")]
@@ -84,6 +85,7 @@ pub use frame::figure::{Figure, FigureLook, FootLook};
 pub use frame::held::HeldModel;
 pub use frame::input::Key;
 pub use frame::kick::{Kick, KickParts, Spring};
+pub use frame::lens::Lens;
 pub use frame::light::{Light2d, LightCone, LightDraw, LightLook, Lighting2d, ShownLight};
 pub use frame::light3d::{Light3d, LightLook3d, ShownLight3d};
 pub use frame::look::{
@@ -96,7 +98,7 @@ pub use frame::particle::{DrawnParticle, EmitDraw};
 pub use frame::rendering::{Contact, Edges, GivesWay, Look};
 pub use frame::shader::{ShaderInput, ShaderInputs, ShaderValue};
 pub use frame::shape::{DrawnShape, DrawnShapeKind, LineDraw, RingDraw, ShapeDraw};
-pub use frame::sky::{Ground, Sky};
+pub use frame::sky::{Below, Ground, Sky};
 pub use frame::spot::Spot3d;
 pub use frame::{
     Accessibility, Binding, Bindings, ButtonView, ChoiceView, Device, Frame, Holding, InputContext,
@@ -146,8 +148,11 @@ pub use rule::query::{
     Disabled, Filter, Iter, IterMut, Query, QueryData, Single, With, WithDisabled, Without,
 };
 pub use rule::{ConfiguredRules, Rules, Scheduling};
-pub use scene::{Phase, PhaseBlock, PhaseMut, PlayerLine, Scene, SceneCamera, Scenes, ShaderAsset};
+pub use scene::{
+    HitStop, Phase, PhaseBlock, PhaseMut, PlayerLine, Scene, SceneCamera, Scenes, ShaderAsset,
+};
 pub use settings::Settings;
+pub use solid_layer::SolidLayer;
 pub use sound::{
     Acoustics, Audio, HEARD_WITHIN, Mix, Music, MusicAsset, MusicLayer, PlaySound, PlayedSound,
     PlayingMusic, ShownSound, Sound, SoundAsset, SoundSpot, SoundingEntity, Unheard, UnheardSound,
@@ -313,7 +318,7 @@ pub mod prelude {
     pub use crate::rule::Scheduling as _;
     pub use crate::{
         Accessibility, Acoustics, Action, Actions, Aim, Align, Angle, Answer, Asked, Audio, Away,
-        Axis, Binding, Bindings, Body2d, BotInputs, Bundle, Button, Camera2d, Camera3d,
+        Axis, Below, Binding, Bindings, Body2d, BotInputs, Bundle, Button, Camera2d, Camera3d,
         CharacterSpawned, ClipAsset, Collider2d, Color, Command, Commands, Component, Contact2d,
         ContactKind, Content, Cooldown, Data, Delivery, Device, Disabled, Draw2d, Draw3d,
         EffectAsset, Emit, Entities, Entity, Error, Event, Events, Family, Figure, Frame, Game,
@@ -326,16 +331,16 @@ pub mod prelude {
         PlayerJoined, PlayerLeft, PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d,
         Prefab, PrefabDef, Pull, Query, Random, Ray3d, Rect, Request, Res, ResMut, Resource,
         Result, Rot3, Rules, Rumble, Scene, Scenes, Screen, Seconds, Settings, ShaderAsset,
-        ShaderInput, ShaderInputs, Shape2d, Shown, Side, Single, Size, Sky, Sound, SoundAsset,
-        Space2d, Spawn, Split, Sprite, SpriteAsset, Stick, Style, Tally, Text, Theme, Tick,
-        TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d, Ui,
-        Unheard, Vec2, Vec3, Water, WaterAt, Weather, With, WithDisabled, Without, ids, num,
+        ShaderInput, ShaderInputs, Shape2d, Shown, Side, Single, Size, Sky, SolidLayer, Sound,
+        SoundAsset, Space2d, Spawn, Split, Sprite, SpriteAsset, Stick, Style, Tally, Text, Theme,
+        Tick, TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d,
+        Ui, Unheard, Vec2, Vec3, Water, WaterAt, Weather, With, WithDisabled, Without, ids, num,
         physics, prefabs, rules_module, seconds, test_id, vec2, vec3,
     };
     pub use crate::{
-        Axle, Ball3d, Body3d, Bounds3d, Broke3d, Car, Collider3d, Contact3d, Hinge3d, Hit3d, Kick,
-        KickParts, Level3d, LevelMut3d, Me, Noise, Physics3d, Slide3d, Soil, SoilAsset, Space3d,
-        Spot3d, Spring, Terrain, Tether3d, Weld3d, physics3d,
+        Axle, Ball3d, Body3d, Bounds3d, Broke3d, Car, Collider3d, Contact3d, Hinge3d, Hit3d,
+        HitStop, Kick, KickParts, Lens, Level3d, LevelMut3d, Me, Noise, Physics3d, Slide3d, Soil,
+        SoilAsset, Space3d, Spot3d, Spring, Terrain, Tether3d, Weld3d, physics3d,
     };
     pub use crate::{
         Goal3d, Going, Noises3d, Noticed3d, Senses3d, Walkable3d, Walker3d, Walkers3d, walkers3d,
@@ -412,7 +417,7 @@ pub mod __derive {
     };
     pub use crate::scene::authored::{AuthoredField, ReadSceneField, SceneField};
     pub use crate::scene::{Duration, PhaseDuration, PlayerSpawn, SceneDescription, SpawnCallback};
-    pub use crate::scene::{PhaseRequests, SceneRequests};
+    pub use crate::scene::{PhaseRequests, SceneRequests, StillRequests};
     pub use crate::settings::{
         Panel, ReadoutField, SettingFields, SettingValue, SliderField, StoredReadout,
     };

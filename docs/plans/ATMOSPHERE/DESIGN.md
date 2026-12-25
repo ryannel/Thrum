@@ -109,6 +109,15 @@ keeps a grey that reflects 10%, which both multiple-scattering shaders (`lut_mul
 and the night table still hold as a constant. Rejected: taking the colour from the terrain under the camera, because the
 light would change as the player walks.
 
+A scene that hangs in the air has no land. `with_open_sky` marches each direction below as the mirror image of the one
+above (`lut_open_sky.wgsl`), up to three times as thick toward the nadir so that it pales with depth, and with the glow
+round the Sun only where the Sun is. While the Sun is low the depth darkens instead. The two halves are the same at the
+horizon, and everything that reads the sky view follows. The observer record says it with a luminance below zero.
+Rejected: a land of sky colour, which kept a hard line at the horizon and turned dark at dusk before the sky did.
+
+A game's sea of cloud is not this module's. The SDK draws it over the finished scene, and names an open sky with a ground of
+the cloud's colour here. That ground shows more with each degree below the horizon, up to five, so haze hides its edge.
+
 ### The sky as it is seen
 
 `AtmosphereFrame::with_sky_brightness` draws the daylit sky brighter than it is, together with the haze before distant things

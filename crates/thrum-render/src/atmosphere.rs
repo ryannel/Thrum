@@ -169,6 +169,10 @@ pub const PLANET_GROUND: [f32; 3] = [0.1; 3];
 /// Checked presentation sample for the Earth atmosphere profile.
 /// Directions use world +Y up; illuminance is perpendicular, above atmosphere.
 #[derive(Clone, Copy, Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a choice of its own that a scene makes of its air"
+)]
 pub struct AtmosphereFrame {
     toward_sun: [f32; 3],
     solar_illuminance_lux: f32,
@@ -180,6 +184,7 @@ pub struct AtmosphereFrame {
     simulation_time_seconds: f64,
     aerosol: Option<Aerosol>,
     ground: Option<[f32; 3]>,
+    open: bool,
     sky_brightness: f32,
     view_volume: bool,
     medium: Option<VolumeMedium>,
@@ -231,6 +236,7 @@ impl AtmosphereFrame {
             simulation_time_seconds: 0.0,
             aerosol: None,
             ground: None,
+            open: false,
             sky_brightness: 1.0,
             view_volume: false,
             medium: None,
@@ -273,6 +279,16 @@ impl AtmosphereFrame {
         Ok(self)
     }
 
+    /// Let the sky go on below the horizon, with no planet in it: a scene that hangs in the air.
+    /// What is seen there lights the scene from below and shows in reflections, as the land does.
+    /// With [`Self::with_ground_colour`] too it has a floor, such as a sea of cloud, whose edge haze
+    /// hides.
+    #[must_use]
+    pub fn with_open_sky(mut self) -> Self {
+        self.open = true;
+        self
+    }
+
     /// Draw the daylit sky this many times as bright as it is, with the haze over distant things and
     /// their mirror images, and leave the light it gives as it is. Colours are named as they look,
     /// about twice as bright as the grass, brick and earth they stand for, so a true sky looks dull
@@ -306,14 +322,22 @@ impl AtmosphereFrame {
         self.ground.unwrap_or(PLANET_GROUND)
     }
 
-    /// Whether the scene named its land with [`Self::with_ground_colour`].
+    /// Whether the scene said what is below it, with [`Self::with_ground_colour`] or
+    /// [`Self::with_open_sky`].
     pub(crate) fn names_ground(self) -> bool {
-        self.ground.is_some()
+        self.open || self.ground.is_some()
     }
 
     /// The observer record's ground lane: the tint over the planet's own grey, zero when a scene
     /// names no ground, then the radiance the ground returns for each lux, by luminance.
-    fn ground_record(self) -> [f32; 4] {
+    /// For an open sky the last is below zero, by the light that comes from below it, and
+    /// it has no tint but for a floor.
+    pub(crate) fn ground_record(self) -> [f32; 4] {
+        const OPEN: f32 = 0.3;
+        if self.open && self.ground.is_none() {
+            return [0.0, 0.0, 0.0, -OPEN / std::f32::consts::PI];
+        }
+        let sign = if self.open { -1.0 } else { 1.0 };
         let ground = self.ground_colour();
         let [r, g, b] = std::array::from_fn(|i| ground[i] / PLANET_GROUND[i] - 1.0);
         let luminance = if ground == PLANET_GROUND {
@@ -321,7 +345,7 @@ impl AtmosphereFrame {
         } else {
             Vec3::from_array(ground).dot(crate::light::LUMA)
         };
-        [r, g, b, luminance / std::f32::consts::PI]
+        [r, g, b, sign * luminance / std::f32::consts::PI]
     }
 
     pub(crate) fn variable_aerosol(self) -> bool {

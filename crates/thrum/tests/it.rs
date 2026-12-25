@@ -22,11 +22,14 @@ mod draw_shapes;
 mod engine_shaders;
 mod feature_closure;
 mod first_person;
+mod footing;
 #[cfg(feature = "dev")]
 mod frame_costs;
 mod frame_events;
 mod frame_state;
 mod held_answers;
+#[cfg(feature = "multiplayer")]
+mod hit_stop;
 mod input;
 mod joints3d;
 mod lights;

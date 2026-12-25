@@ -23,8 +23,8 @@ pub(crate) fn run_cli(
         let report = match path {
             None => serde_json::to_string(&capabilities())?,
             Some(path) => {
-                let report = inspect_path(&resolve(directory, path))
-                    .map_err(|error| Refusal::told(error_json(&error)))?;
+                let report =
+                    inspect_path(&resolve(directory, path)).map_err(|error| refusal(&error))?;
                 serde_json::to_string(&report)?
             }
         };
@@ -79,6 +79,11 @@ fn resolve(directory: &Path, path: &Path) -> PathBuf {
     } else {
         directory.join(path)
     }
+}
+
+/// The refusal of a file that cannot be inspected.
+pub(crate) fn refusal(error: &InspectError) -> Refusal {
+    Refusal::told(error_json(error))
 }
 
 fn error_json(error: &InspectError) -> Value {
@@ -177,39 +182,14 @@ fn write_report_text(report: &InspectReport, out: &mut dyn Write) -> std::io::Re
     }
     match &report.details {
         InspectDetails::Mesh(mesh) => {
-            writeln!(
+            let name = Path::new(&report.path).file_name().unwrap_or_default();
+            let told = crate::view::words::report(&name.to_string_lossy(), &mesh.model)
+                .map_err(std::io::Error::other)?;
+            write!(
                 out,
-                "counts: {} nodes, {} meshes, {} primitives, {} vertices, {} triangles",
-                mesh.node_count,
-                mesh.mesh_count,
-                mesh.primitive_count,
-                mesh.vertex_count,
-                mesh.triangle_count
+                "counts: {} nodes, {} meshes, {} vertices\n{told}",
+                mesh.node_count, mesh.mesh_count, mesh.vertex_count
             )?;
-            writeln!(
-                out,
-                "bounds: min [{:.4}, {:.4}, {:.4}] max [{:.4}, {:.4}, {:.4}]",
-                mesh.bounds.min[0],
-                mesh.bounds.min[1],
-                mesh.bounds.min[2],
-                mesh.bounds.max[0],
-                mesh.bounds.max[1],
-                mesh.bounds.max[2]
-            )?;
-            writeln!(out, "materials: {}", mesh.material_count)?;
-            for material in &mesh.materials {
-                if material.textures.is_empty() {
-                    writeln!(out, "  [{}] {}", material.index, material.name)?;
-                } else {
-                    writeln!(
-                        out,
-                        "  [{}] {} (textures: {})",
-                        material.index,
-                        material.name,
-                        material.textures.join(", ")
-                    )?;
-                }
-            }
         }
         InspectDetails::AnimationRig(rig) => {
             writeln!(out, "convention: {}", rig.convention)?;

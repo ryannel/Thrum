@@ -651,6 +651,10 @@ fn shade_material(input: VertexOutput, receiver: ShadowReceiver, front_facing: b
     return shade_texels(input, receiver, front_facing, shadowed, material, shading_normal, base, orm, emissive);
 }
 
+// How much more of the Sun a surface throws back the more the Sun grazes it. What is no surface but
+// a mass of leaves, as ground is where a meadow stands on it, says less than 1.
+var<private> surface_sheen: f32 = 1.0;
+
 // Light a surface whose pictures were read already, here or by a contribution with its own.
 fn shade_texels(input: VertexOutput, receiver: ShadowReceiver, front_facing: bool, shadowed: bool,
                 material: MaterialRecord, shading_normal: vec3<f32>,

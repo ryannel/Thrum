@@ -22,6 +22,16 @@ pub enum BodyKind {
     Dynamic,
 }
 
+/// How a round body goes with a kinematic one that it stands on.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Riding {
+    /// The floor takes it along as it takes a crate.
+    #[default]
+    Rides,
+    /// Friction alone moves it, so that a ball is left behind as a real one is.
+    Free,
+}
+
 /// A body's shape, centred on the body's origin and turned with it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum BodyShape {
@@ -460,6 +470,15 @@ pub struct BodyState {
     pub gravity_scale: N,
     /// When true, this body is a sensor: tests exact overlap, adds no solver constraint.
     pub sensor: bool,
+    /// How a round body goes with a kinematic one that it stands on.
+    pub riding: Riding,
+    /// The velocity of the moving floor that a dynamic body stood on in the last step, where it
+    /// stood. The step writes it, and starts from it.
+    pub rides: Vector3,
+    /// The velocity and the spin at which a kinematic body went in the last step, where that was by
+    /// its place and not by its own. The step reads nothing of it: a caller that moves bodies so
+    /// keeps it here.
+    pub went: Option<[Vector3; 2]>,
     force: Vector3,
     torque: Vector3,
     /// Only a dynamic body sleeps.
@@ -486,6 +505,9 @@ impl BodyState {
             friction: N::literal(0.6),
             gravity_scale: N::ONE,
             sensor: false,
+            riding: Riding::Rides,
+            rides: Vector3::ZERO,
+            went: None,
             force: Vector3::ZERO,
             torque: Vector3::ZERO,
             asleep: false,
@@ -563,6 +585,7 @@ impl BodyState {
     pub(crate) fn fall_asleep(&mut self) {
         self.linear = Vector3::ZERO;
         self.angular = Vector3::ZERO;
+        self.rides = Vector3::ZERO;
         self.stillness = None;
         self.asleep = true;
     }
@@ -912,6 +935,7 @@ impl StateEncode for BodyState {
             self.angular,
             self.force,
             self.torque,
+            self.rides,
         ];
         let numbers = [
             self.inverse_mass,
@@ -926,6 +950,9 @@ impl StateEncode for BodyState {
             && numbers.iter().all(N::is_finite)
             && [turn.w, turn.x, turn.y, turn.z].iter().all(N::is_finite)
             && self.inverse_inertia.is_finite()
+            && self
+                .went
+                .is_none_or(|went| went.into_iter().all(vec_is_finite))
             && self.stillness.is_none_or(|still| {
                 still.seconds.is_finite() && vec_is_finite(still.centre) && still.turn.is_finite()
             })
@@ -943,6 +970,11 @@ impl StateDecode for BodyState {
 const SENSOR: u8 = 1;
 const UPRIGHT: u8 = 2;
 const ASLEEP: u8 = 4;
+/// The last three are of moving floors. A body that has none of them is written as before there
+/// were any.
+const ROLLS_FREE: u8 = 8;
+const RIDES: u8 = 16;
+const WENT: u8 = 32;
 
 impl BodyState {
     /// Write all but the kind, which goes first and before a body's shape.
@@ -961,7 +993,10 @@ impl BodyState {
         self.gravity_scale.encode(digest);
         let marks = (u8::from(self.sensor) * SENSOR)
             | (u8::from(self.upright) * UPRIGHT)
-            | (u8::from(self.asleep) * ASLEEP);
+            | (u8::from(self.asleep) * ASLEEP)
+            | (u8::from(self.riding == Riding::Free) * ROLLS_FREE)
+            | (u8::from(self.rides != Vector3::ZERO) * RIDES)
+            | (u8::from(self.went.is_some()) * WENT);
         marks.encode(digest);
         encode_vector(self.force, digest);
         encode_vector(self.torque, digest);
@@ -970,6 +1005,12 @@ impl BodyState {
             stillness.seconds.encode(digest);
             encode_vector(stillness.centre, digest);
             stillness.turn.encode(digest);
+        }
+        if self.rides != Vector3::ZERO {
+            encode_vector(self.rides, digest);
+        }
+        for way in self.went.into_iter().flatten() {
+            encode_vector(way, digest);
         }
     }
 }
@@ -992,18 +1033,24 @@ impl BodyState {
             friction: N::decode(reader)?,
             gravity_scale: N::decode(reader)?,
             sensor: false,
+            riding: Riding::Rides,
+            rides: Vector3::ZERO,
+            went: None,
             force: Vector3::ZERO,
             torque: Vector3::ZERO,
             asleep: false,
             stillness: None,
         };
         let marks = u8::decode(reader)?;
-        if marks > SENSOR | UPRIGHT | ASLEEP {
+        if marks > SENSOR | UPRIGHT | ASLEEP | ROLLS_FREE | RIDES | WENT {
             return Err(StateDecodeError::Invalid);
         }
         body.sensor = marks & SENSOR != 0;
         body.upright = marks & UPRIGHT != 0;
         body.asleep = marks & ASLEEP != 0;
+        if marks & ROLLS_FREE != 0 {
+            body.riding = Riding::Free;
+        }
         if body.asleep && kind != BodyKind::Dynamic {
             return Err(StateDecodeError::Invalid);
         }
@@ -1019,6 +1066,18 @@ impl BodyState {
                 return Err(StateDecodeError::Invalid);
             }
             body.stillness = Some(stillness);
+        }
+        if marks & RIDES != 0 {
+            body.rides = decode_vector(reader)?;
+            if body.rides == Vector3::ZERO || kind != BodyKind::Dynamic {
+                return Err(StateDecodeError::Invalid);
+            }
+        }
+        if marks & WENT != 0 {
+            body.went = Some([decode_vector(reader)?, decode_vector(reader)?]);
+            if kind != BodyKind::Kinematic {
+                return Err(StateDecodeError::Invalid);
+            }
         }
         let massless = body.kind != BodyKind::Dynamic && body.inverse_mass == N::ZERO;
         let massive = body.kind == BodyKind::Dynamic && body.inverse_mass > N::ZERO;

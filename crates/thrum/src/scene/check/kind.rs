@@ -52,7 +52,7 @@ fn dimensions<Names>(scenes: &[(Names, Definition)]) -> Result {
     let what = if deep.camera3d.is_some() {
         "Camera3d"
     } else {
-        "sky, a ground or acoustics, which only a 3D scene has"
+        "sky, a ground, acoustics or a lens, which only a 3D scene has"
     };
     let problem = if std::ptr::eq(flat, deep) {
         format!("the scene has a Camera2d and a {what}")
@@ -196,6 +196,13 @@ fn screen(scene: &Definition, frame: &FrameCallback, deep: bool) -> Result {
             "Acoustics",
             "the scene does not say its acoustics",
             "Add scene.acoustics(Acoustics::open()) to the scene.",
+        );
+    }
+    if scene.lens.is_none() && takes(TypeId::of::<crate::Lens>()) {
+        return refused(
+            "Lens",
+            "the scene has no lens",
+            "Add scene.lens(Lens::clean()) to the scene.",
         );
     }
     Ok(())

@@ -109,6 +109,7 @@ macro_rules! wgsl {
             $crate::shaders::wgsl!(@bytes "atmosphere/lut.wgsl"),
             $crate::shaders::wgsl!(@bytes $multiple),
             $crate::shaders::wgsl!(@bytes "atmosphere/lut_sky_transport.wgsl"),
+            $crate::shaders::wgsl!(@bytes "atmosphere/lut_open_sky.wgsl"),
             $crate::shaders::wgsl!(@bytes $sky_view),
         )
     };
@@ -903,6 +904,15 @@ fn compile(
         label: Some(label),
         source: wgpu::ShaderSource::Wgsl(source),
     })
+}
+
+/// Compile the display text that a lens lends.
+pub(crate) fn compile_lens(
+    device: &impl ShaderDevice,
+    label: &str,
+    source: &str,
+) -> PipelineInput<wgpu::ShaderModule> {
+    compile(device, label, source.into())
 }
 
 pub(crate) fn compile_sprite_hook(

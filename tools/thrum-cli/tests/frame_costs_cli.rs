@@ -33,18 +33,12 @@ fn the_tool_offers_frame_costs_by_picture_and_by_replay() {
         ["gpu", "operation", "session", "submission", "wait_ms"]
     );
     let description = tool("frame_costs").to_string();
-    for part in [
-        "rule",
-        "GPU passes",
-        "sprites",
-        "sheet memory",
-        "session and submission",
-    ] {
+    for part in ["rule", "GPU passes", "memory by owner"] {
         assert!(description.contains(part), "{description}");
     }
     assert_eq!(
         properties("picture"),
-        ["costs", "gpu", "show", "side", "step"]
+        ["costs", "gpu", "show", "side", "small", "step"]
     );
     assert!(properties("trace_input").contains(&"costs".to_owned()));
     let trace = thrum_cli::surface()["commands"]["trace"].clone();

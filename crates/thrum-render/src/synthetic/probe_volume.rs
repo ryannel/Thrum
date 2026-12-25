@@ -553,6 +553,19 @@ impl ProbeVolume {
             .extend(configs.iter().map(|step| [step.schedule[2], step.rays]));
     }
 
+    /// Take none of the steps that `update` prepared, for a capture that is never committed: it reads
+    /// the light as the last picture left it. Where the probes hold none, or another place's, the
+    /// capture fills them for itself and the next picture fills them again.
+    pub(in crate::synthetic) fn hold(&mut self, queue: &wgpu::Queue, cut: bool) {
+        match self.schedule.held().filter(|_| !cut) {
+            Some(cascades) => {
+                self.steps.clear();
+                queue.write_buffer(&self.volume_buffer, 0, bytemuck::cast_slice(&cascades));
+            }
+            None => self.schedule.invalidate(),
+        }
+    }
+
     /// Commit the pending frame update after GPU submission succeeds.
     pub(in crate::synthetic) fn submitted(&mut self) {
         self.schedule.submitted();

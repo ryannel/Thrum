@@ -77,12 +77,12 @@ struct Clip {
 /// One part of a model: unshared vertices, normals facing out and counter-clockwise triangles.
 #[derive(Clone, Debug, Default)]
 pub struct Part {
-    positions: Vec<[f32; 3]>,
-    normals: Vec<[f32; 3]>,
-    uvs: Vec<[f32; 2]>,
+    pub(crate) positions: Vec<[f32; 3]>,
+    pub(crate) normals: Vec<[f32; 3]>,
+    pub(crate) uvs: Vec<[f32; 2]>,
     /// `TEXCOORD_1`, or empty.
     second_uvs: Vec<[f32; 2]>,
-    indices: Vec<u32>,
+    pub(crate) indices: Vec<u32>,
 }
 
 impl Part {
@@ -113,6 +113,29 @@ impl Part {
             part.add_panel(glam::Vec3::from(centre) + out, right, up);
         }
         part
+    }
+
+    /// The same surface facing the other way, as a mirrored part with its scale left on it does.
+    #[must_use]
+    pub fn inside_out(mut self) -> Self {
+        for triangle in self.indices.as_chunks_mut::<3>().0 {
+            triangle.swap(1, 2);
+        }
+        for normal in self.normals.as_flattened_mut() {
+            *normal = -*normal;
+        }
+        self
+    }
+
+    /// An upright box without one of its sides, by its place in the order of its axes: `+z`, `-z`,
+    /// `+x`, `-x`, `+y` and `-y`.
+    #[must_use]
+    pub fn without_side(mut self, side: usize) -> Self {
+        let first = side * 6;
+        if first + 6 <= self.indices.len() {
+            self.indices.drain(first..first + 6);
+        }
+        self
     }
 
     /// Repeat the texture `times` across each side.
@@ -377,7 +400,7 @@ impl ModelWriter {
             glb.extend_from_slice(&u32::to_le_bytes(word));
         }
         glb.extend_from_slice(&bin);
-        std::fs::write(path, glb)
+        crate::fs::write(path, glb)
     }
 
     /// Write `<name>.gltf` with its geometry in `<name>.bin` and each image in a file of its own,
@@ -389,10 +412,10 @@ impl ModelWriter {
         let (mut document, bin) = self.document(Some(name), false);
         document["buffers"] = json!([{"uri": format!("{name}.bin"), "byteLength": bin.len()}]);
         for (index, image) in self.images.iter().enumerate() {
-            std::fs::write(directory.join(format!("{name} {index}.png")), image)?;
+            crate::fs::write(directory.join(format!("{name} {index}.png")), image)?;
         }
-        std::fs::write(directory.join(format!("{name}.bin")), bin)?;
-        std::fs::write(
+        crate::fs::write(directory.join(format!("{name}.bin")), bin)?;
+        crate::fs::write(
             directory.join(format!("{name}.gltf")),
             serde_json::to_vec(&document)?,
         )
@@ -407,10 +430,10 @@ impl ModelWriter {
         let (mut document, bin) = self.document(Some(name), true);
         document["buffers"] = json!([{"uri": format!("{name}.bin"), "byteLength": bin.len()}]);
         for (index, image) in self.images.iter().enumerate() {
-            std::fs::write(directory.join(format!("{name} {index}.png")), image)?;
+            crate::fs::write(directory.join(format!("{name} {index}.png")), image)?;
         }
-        std::fs::write(directory.join(format!("{name}.bin")), bin)?;
-        std::fs::write(
+        crate::fs::write(directory.join(format!("{name}.bin")), bin)?;
+        crate::fs::write(
             directory.join(format!("{name}.face.gltf")),
             serde_json::to_vec(&document)?,
         )

@@ -33,6 +33,7 @@ use crate::{
     Camera2d, Color, Entity, Key, Player, Shape2d, Sprite, TestGame, Transform2d, data::Stored,
 };
 
+mod cloud_sea;
 pub(in crate::game) mod drawn3d;
 mod keys;
 mod lands;
@@ -53,6 +54,8 @@ pub(in crate::game) mod props;
 pub(super) mod scene_state;
 mod shapes;
 mod solids;
+#[cfg(feature = "dev")]
+mod tools;
 #[cfg(target_os = "macos")]
 mod watched;
 mod wheels;
@@ -640,6 +643,7 @@ impl Hosted {
         #[cfg(not(target_os = "macos"))]
         let still = false;
         let hills = lands::ground(source.solids.as_deref(), still);
+        let sea = source.solids.as_ref().and_then(|solids| solids.cloud_sea());
         let (mut host, parts) = if source.solids.is_some() {
             #[cfg(thrum_flat)]
             return Err(FrameError::InvalidState("this program holds 2D scenes only").into());
@@ -658,7 +662,7 @@ impl Hosted {
             .await?;
             (host, None)
         };
-        outdoors::attach(&mut host, contribution, hills, parts, drawer, over)?;
+        outdoors::attach(&mut host, contribution, hills, parts, [sea, drawer, over])?;
         host.finish_preparation();
         Ok(Prepared::inline(host))
     }
@@ -1423,43 +1427,6 @@ impl World {
         Some(alpha)
     }
 
-    #[cfg(all(feature = "dev", target_os = "macos"))]
-    pub(super) fn dev_attached(&self) -> bool {
-        self.game.borrow_mut().dev_link.is_some()
-    }
-
-    #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
-    fn publish_picture(&self, game: &mut TestGame) {
-        if let Some(frames) = &self.dev_frames {
-            frames.pictures.lock().expect("dev pictures").publish(game);
-        }
-    }
-
-    #[cfg(all(feature = "dev", target_os = "macos"))]
-    pub(super) fn wait_for_dev_input(&self, interval: Duration) -> std::io::Result<()> {
-        let mut game = self.game.borrow_mut();
-        self.publish_picture(&mut game);
-        if let Some(link) = &game.dev_link {
-            link.wait_for_input(interval)?;
-        }
-        Ok(())
-    }
-
-    /// Whether a tool's request waits for more pictures, though the clock stands.
-    #[cfg(all(feature = "dev", target_os = "macos"))]
-    pub(super) fn tool_waits(&self) -> bool {
-        let game = self.game.borrow_mut();
-        game.dev_link
-            .as_ref()
-            .is_some_and(|link| link.hands.is_some() || link.picture.is_some() && link.settling > 0)
-    }
-
-    /// The pixel an agent asked about since the last look.
-    #[cfg(all(feature = "dev", target_os = "macos"))]
-    pub(super) fn asked_pixel(&self) -> Option<pixel::AskedPixel> {
-        pixel::AskedPixel::of(&self.game)
-    }
-
     #[cfg(target_os = "macos")]
     pub(super) fn paused(&self) -> bool {
         self.game.borrow_mut().presentation_paused()
@@ -1478,17 +1445,6 @@ impl World {
     #[cfg(target_arch = "wasm32")]
     pub(super) fn wants_raw_pointer(&self) -> bool {
         self.game.borrow_mut().wants_raw_pointer()
-    }
-
-    #[cfg(all(feature = "dev", target_arch = "wasm32"))]
-    pub(super) fn exchange_dev(&self, input: &str) -> String {
-        let mut game = self.game.borrow_mut();
-        self.publish_picture(&mut game);
-        let Some(link) = &mut game.dev_link else {
-            return String::new();
-        };
-        link.browser_receive(input);
-        link.browser_send()
     }
 
     #[cfg(target_os = "ios")]
@@ -1839,33 +1795,7 @@ impl FrameWorld for World {
         }
         #[cfg(feature = "dev")]
         if let Some(frames) = &self.dev_frames {
-            {
-                let mut pictures = frames.pictures.lock().expect("dev pictures");
-                pictures.publish(game);
-                game.__dev_pump();
-                #[cfg(target_os = "macos")]
-                game.cut_after_unseen_ticks()
-                    .map_err(|error| FrameError::World(error.to_string()))?;
-                // The picture is taken of the first frame that draws what it should show.
-                let over = self.overlay.as_ref().map(|over| over.begin(game));
-                let drawn = over
-                    .unwrap_or(Ok(true))
-                    .map_err(|error| FrameError::World(error.to_string()))?;
-                let missing = self.loading.as_ref().map(SceneState::borrow_mut);
-                let missing = missing.filter(|loading| loading.waits());
-                let link = game.dev_link.as_ref().filter(|_| drawn);
-                let request = link.and_then(|link| {
-                    #[cfg(target_os = "macos")]
-                    if link.settling > 0 {
-                        return None;
-                    }
-                    link.picture
-                });
-                pictures.ask(request, missing.map(|loading| loading.missing()));
-                if pictures.request.is_none() {
-                    pictures.endpoints.clear();
-                }
-            }
+            tools::hear(frames, self.overlay.as_ref(), self.loading.as_ref(), game)?;
             #[cfg(feature = "ui")]
             if let Some(interface) = &self.interface {
                 game.work_hands(
@@ -2180,7 +2110,7 @@ impl Source {
             game.screen().__picture_submitted();
             #[cfg(feature = "dev")]
             if let Some(link) = &mut game.dev_link {
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
                 {
                     link.settling = link.settling.saturating_sub(1);
                 }
@@ -2674,6 +2604,8 @@ mod draw_shapes_tests;
 mod hands_tests;
 #[cfg(all(test, feature = "dev"))]
 mod kept_tests;
+#[cfg(test)]
+mod lens_tests;
 #[cfg(test)]
 mod lights_tests;
 #[cfg(test)]

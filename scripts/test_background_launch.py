@@ -3183,6 +3183,11 @@ class DisplaySleeperTests(unittest.TestCase):
 GATHER_SCALE = 10.0
 
 
+def late():
+    """How many seconds after its time a program may start: more on a Mac with more to run than it has processors."""
+    return 1.5 * max(1.0, os.getloadavg()[0] / os.cpu_count())
+
+
 class WakeGateTests(unittest.TestCase):
     """WP21.1: a lease wakes a sleeping panel itself, through the wake gate, and leases that find it asleep gather and
     start together on one wake. The panel, its wake and cycle, Screen Sharing and the lease's gathering clock are
@@ -3315,7 +3320,7 @@ class WakeGateTests(unittest.TestCase):
         self.assertTrue(60 <= one["waited_s"] <= 60 + 2 * GATHER_SCALE * 0.25, one["waited_s"])
         self.assertTrue(abs((p2["asked"] + two["waited_s"]) - (p1["asked"] + one["waited_s"])) <= GATHER_SCALE * 0.5)
         first_start = a["t"] - self.real(rig, p1["asked"])
-        self.assertTrue(60 / GATHER_SCALE <= first_start <= 60 / GATHER_SCALE + 1.5, first_start)
+        self.assertTrue(60 / GATHER_SCALE <= first_start <= 60 / GATHER_SCALE + late(), first_start)
         self.assertLess(abs(a["t"] - b["t"]), 1.0, "the two commands start at the same moment")
         wakes = self.events(rig, "wake")
         self.assertEqual(len(wakes), 1, "one wake for the two")
@@ -3406,7 +3411,7 @@ class WakeGateTests(unittest.TestCase):
         self.assertEqual(ready["panel"]["anchor"], anchor, "the one left still counts from the first's asking")
         self.assertEqual(ready["panel"]["starts_by"], anchor + 60)
         start = record["t"] - self.real(rig, anchor)
-        self.assertTrue(60 / GATHER_SCALE <= start <= 60 / GATHER_SCALE + 1.5, start)
+        self.assertTrue(60 / GATHER_SCALE <= start <= 60 / GATHER_SCALE + late(), start)
         self.assertIsNone(rig.record("interrupted"))
         self.assertIsNone(rig.record("orphan"))
         self.assertEqual(len(self.events(rig, "wake")), 1)

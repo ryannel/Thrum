@@ -81,6 +81,27 @@ fn waiting_leaves_framing_and_disconnect_to_receive() -> io::Result<()> {
     Ok(())
 }
 
+/// A picture is larger than a socket's buffer. The program that has no display to keep up writes it
+/// in one turn, and a reader that never comes holds it no longer than it said.
+#[test]
+fn a_long_reply_is_written_in_one_turn() -> io::Result<()> {
+    use std::io::{BufRead as _, BufReader};
+    let (reader, mut link) = pair()?;
+    let long = serde_json::json!({"id": 1, "png": "A".repeat(3 << 20)});
+    link.send(&long);
+    link.flush_all(Duration::from_millis(5));
+    assert!(link.has_output(), "nobody has read it yet");
+    let read = std::thread::spawn(move || {
+        let mut line = String::new();
+        BufReader::new(reader).read_line(&mut line).map(|_| line)
+    });
+    link.flush_all(Duration::from_secs(5));
+    assert!(!link.has_output());
+    let line = read.join().expect("the reader")?;
+    assert_eq!(serde_json::from_str::<Value>(&line)?, long);
+    Ok(())
+}
+
 #[test]
 fn a_page_carries_the_same_lines() {
     let mut link = Link::in_page();

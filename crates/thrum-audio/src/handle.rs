@@ -57,7 +57,8 @@ pub struct Handle {
     listener_discontinuity: bool,
     volumes: Volumes,
     buses: crate::Buses,
-    pending_controls: [u64; 3],
+    echo: Option<crate::Echo>,
+    pending_controls: [u64; CONTROLS],
     tracks: Tracks,
     track_slots: Vec<(usize, u32)>,
     next_track_key: u32,
@@ -77,6 +78,9 @@ pub struct Handle {
     web_outcomes_lost: u64,
     mix_record: Cell<Record>,
 }
+
+/// The states that are no emitter: the listener, the levels, the music and the echo.
+pub(crate) const CONTROLS: usize = 4;
 
 #[derive(Clone, Copy)]
 struct SentEmitter {
@@ -108,10 +112,7 @@ impl Handle {
             .and_then(|count| count.checked_add(2))
             .filter(|&count| count <= isize::MAX as usize / 256)
             .ok_or(Error::Config)?;
-        if config
-            .rooms
-            .is_some_and(|room| !room.valid(config.emitters))
-            || config.spatial.is_some_and(|spatial| !spatial.valid())
+        if config.spatial.is_some_and(|spatial| !spatial.valid())
             || config.commands == 0
             || config.outcomes == 0
             || config.outcomes > isize::MAX as usize / 256
@@ -163,7 +164,8 @@ impl Handle {
                 listener_discontinuity: false,
                 volumes: Volumes::default(),
                 buses: crate::Buses::default(),
-                pending_controls: [0; 3],
+                echo: None,
+                pending_controls: [0; CONTROLS],
                 tracks,
                 track_slots: Vec::with_capacity(config.sounds),
                 next_track_key: 0,
@@ -463,7 +465,6 @@ impl Handle {
                     entry.sync_phase(mix_frames, frames);
                 }
                 if settings.place.is_none() {
-                    entry.path = crate::rooms::Path::Dry;
                     entry.prev_position = None;
                 }
                 entry.settings = settings;
@@ -496,7 +497,6 @@ impl Handle {
                     if crowd && entry.effective_pitch.to_bits() != entry.settings.pitch.to_bits() {
                         entry.sync_phase(mix_frames, frames);
                     }
-                    entry.path = crate::rooms::Path::Dry;
                     entry.prev_position = None;
                     entry.effective_pitch = entry.settings.pitch;
                 }
@@ -526,7 +526,6 @@ impl Handle {
                     if crowd && entry.effective_pitch.to_bits() != entry.settings.pitch.to_bits() {
                         entry.sync_phase(mix_frames, frames);
                     }
-                    entry.path = crate::rooms::Path::Dry;
                     entry.prev_position = None;
                     entry.effective_pitch = entry.settings.pitch;
                 }
@@ -537,38 +536,6 @@ impl Handle {
         } else {
             self.local_record.bad_values += 1;
             debug_assert!(spatial::place_finite(place), "nonfinite emitter place");
-        }
-    }
-
-    /// Recompute after moving either endpoint or changing the committed scene,
-    /// before calling update. Disabled rooms and unplaced emitters issue no queries.
-    pub fn update_room(
-        &mut self,
-        emitter: EmitterId,
-        scene: &impl crate::RoomScene,
-    ) -> crate::RoomPath {
-        let Some(config) = self.config.rooms else {
-            return crate::RoomPath::Unknown;
-        };
-        let Some(place) = self.emitters.get(emitter).and_then(|e| e.settings.place) else {
-            return crate::RoomPath::Unknown;
-        };
-        let path = config.path(scene, place.position, self.listener.position);
-        self.apply_room(emitter, path);
-        path
-    }
-
-    pub(crate) fn apply_room(&mut self, emitter: EmitterId, result: crate::RoomPath) {
-        if let Some(config) = self.config.rooms
-            && let Some(entry) = self.emitters.get_mut(emitter)
-            && let Some(place) = entry.settings.place
-        {
-            let path =
-                crate::rooms::Path::new(result, config, place.position, self.listener.position);
-            if path != entry.path {
-                entry.path = path;
-                entry.revision += 1;
-            }
         }
     }
 
@@ -1125,6 +1092,22 @@ impl Handle {
         self.send_levels();
     }
 
+    /// Gives every placed voice the echo of a place, or open air with `None`. A change takes half a
+    /// second. An invalid echo is counted and ignored, and a mix made without
+    /// [`Config::echo`] stays dry.
+    pub fn set_echo(&mut self, echo: Option<crate::Echo>) {
+        if echo.is_some_and(|echo| !echo.valid()) {
+            self.local_record.bad_values += 1;
+            debug_assert!(false, "invalid audio echo");
+            return;
+        }
+        if self.config.echo && self.echo != echo {
+            self.echo = echo;
+            self.publish_state();
+            self.try_control(3, StateChange::Echo(echo));
+        }
+    }
+
     fn send_levels(&mut self) {
         self.publish_state();
         self.try_control(1, StateChange::Volumes(self.volumes, self.buses));
@@ -1228,7 +1211,6 @@ impl Handle {
                 ..entry.settings
             },
             held: entry.held,
-            path: entry.path,
             start_phase: crowd.then_some(entry.phase),
             samples: samples.lease(slot),
         })
@@ -1242,6 +1224,7 @@ impl Handle {
         snapshot.spatial_mode = self.spatial_mode;
         snapshot.volumes = self.volumes;
         snapshot.buses = self.buses;
+        snapshot.echo = self.echo;
         snapshot.music.clone_from(&self.music);
         snapshot.revision = self.state_revision;
         for (index, voice) in snapshot.emitters.iter_mut().enumerate() {
@@ -1288,7 +1271,7 @@ impl Handle {
         if self.send_state(change) {
             self.pending_controls[state] = 0;
             if self.blocked_state.is_some() {
-                self.blocked_state = Some((state + 1) % (self.emitter_state.len() + 3));
+                self.blocked_state = Some((state + 1) % (self.emitter_state.len() + CONTROLS));
             }
         } else if self.transport.state().1 {
             self.blocked_state = Some(state);
@@ -1299,7 +1282,7 @@ impl Handle {
         let Some((epoch, restored)) = self.transport.running_snapshot() else {
             return;
         };
-        let count = self.emitter_state.len() + 3;
+        let count = self.emitter_state.len() + CONTROLS;
         for pending in &mut self.pending_controls {
             if *pending <= restored {
                 *pending = 0;
@@ -1318,7 +1301,8 @@ impl Handle {
                     .music
                     .clone()
                     .is_none_or(|change| self.flush_control(state, StateChange::Music(change))),
-                _ => self.flush_emitter(state - 3, epoch, restored),
+                3 => self.flush_control(state, StateChange::Echo(self.echo)),
+                _ => self.flush_emitter(state - CONTROLS, epoch, restored),
             };
             if !applied {
                 self.blocked_state = Some(state);
@@ -1427,7 +1411,7 @@ impl Handle {
             },
         );
         self.publish_state();
-        self.pending_controls = [0; 3];
+        self.pending_controls = [0; CONTROLS];
         self.blocked_state = None;
         *mix = replacement;
         self.samples.collect();

@@ -24,7 +24,8 @@ PATTERNS = ".agents/skills/thrum-engineering/references/patterns.md"
 ROOT = Path(__file__).resolve().parents[1]
 # The one script that may wake the display or hold it awake, and what does so when it is started.
 LEASES = "scripts/background_launch.py"
-WAKES = re.compile(r"""["'](?:/usr/bin/)?caffeinate["']""")
+# Quoted in a list of arguments, or a shell's own command.
+WAKES = re.compile(r"""["'](?:/usr/bin/)?caffeinate["']|^\s*(?:exec\s+)?(?:/usr/bin/)?caffeinate\s+-""", re.MULTILINE)
 
 
 def git(root, *args):

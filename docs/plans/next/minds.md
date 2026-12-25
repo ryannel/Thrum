@@ -77,7 +77,8 @@ fn squad(mut all: Query<(&Transform3d, &mut Soldier, &mut Walker3d, &Senses3d)>,
 }
 ```
 
-A friend is one line, `walker.follow(*hero, 2.5)`, and with `.climbs().jumps()` he takes ladders and gaps after you. So is a swarm in 2D, `bug.run_to(hero.position)` on a `Walker2d`. There the words have `2d` for `3d`, the rule is
+A friend is one line, `walker.follow(*hero, 2.5)`, and with `.climbs().jumps()` he takes ladders and gaps after you. So
+is a swarm in 2D, `bug.run_to(hero.position)` on a `Walker2d`. There the words have `2d` for `3d`, the rule is
 `walkers::step`, solid tiles are walls and the ground is seen from above. A side-on platformer has none.
 
 ## Lifts, doors and ladders
@@ -151,7 +152,8 @@ What only `minds` shows, such as an order's line (`#[track_caller]`), is kept in
    goal began anew.
 5. **Memory belongs to the senses, and an order says which memory it is for:** a `Noticed` turns into a goal that
    carries when it began. That memory's clock waits until the walker first stops for the order, not at each corner of a
-   search. Somebody just lost is followed for half a second more, so a chase turns the corner.
+   search. Somebody just lost is followed for half a second more, so a chase turns the corner. A cry carries how old
+   its news is and is remembered only for what that leaves, or two who tell each other all they know never forget.
 6. **One tree for each goal.** Grown from the goal over the flat graph, it gives everybody his next two corners. A way
    out of a polygon is for the part of a gap from all of which its next corner is seen, and whoever stands elsewhere goes
    by an end of that part, as in [Polyanya](https://www.ijcai.org/proceedings/2017/70). So its length is one somebody can

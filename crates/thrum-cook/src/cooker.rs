@@ -432,7 +432,7 @@ impl Cooker {
             config.profiles.push(Profile::Portable);
         }
         let cas = Cas::open(&config.store, config.durability)?;
-        std::fs::create_dir_all(config.store.join("actions"))?;
+        crate::fs::create_dir_all(config.store.join("actions"))?;
         let stat = StatCache::load(&config.store.join("stat-cache.bin"));
         let mut cooker = Self {
             config,
@@ -500,7 +500,7 @@ impl Cooker {
             .map(|(_, (_, product))| product.hash)
             .collect();
         for hash in &damaged {
-            std::fs::remove_file(store.product_path(hash)).ok();
+            crate::fs::remove_file(store.product_path(hash)).ok();
         }
         self.published = entries
             .into_iter()
@@ -991,7 +991,7 @@ impl Cooker {
                 if sheet::is_description(path) {
                     sheet_images.insert(parent, Vec::new());
                 } else if font::is_description(path) {
-                    let bytes = std::fs::read(self.config.source.join(path));
+                    let bytes = crate::fs::read(self.config.source.join(path));
                     let input = match bytes {
                         Ok(bytes) if ContentHash::of(&bytes) == *hash => {
                             font::input_path(path, &bytes)
@@ -1271,7 +1271,7 @@ impl Cooker {
                 ));
                 continue;
             };
-            let bytes = match std::fs::read(self.config.source.join(path)) {
+            let bytes = match crate::fs::read(self.config.source.join(path)) {
                 Ok(bytes) if ContentHash::of(&bytes) == **hash => bytes,
                 _ => {
                     plan.retry = true;
@@ -1348,7 +1348,7 @@ impl Cooker {
             }
             let stem = path.with_extension("").with_extension("");
             let name = logical_name(&stem);
-            let bytes = match std::fs::read(self.config.source.join(path)) {
+            let bytes = match crate::fs::read(self.config.source.join(path)) {
                 Ok(bytes) if ContentHash::of(&bytes) == *hash => bytes,
                 _ => {
                     // This description was present at scan time. Keep its logical binding
@@ -1414,8 +1414,8 @@ impl Cooker {
                 .map(&product.hash)
                 .is_ok_and(|bytes| product.hash.verify(&bytes).is_ok());
             if !intact {
-                std::fs::remove_file(self.cas.store().product_path(&product.hash)).ok();
-                std::fs::remove_file(self.config.store.join("actions").join(key.to_hex())).ok();
+                crate::fs::remove_file(self.cas.store().product_path(&product.hash)).ok();
+                crate::fs::remove_file(self.config.store.join("actions").join(key.to_hex())).ok();
                 self.actions.remove(key);
                 return None;
             }
@@ -1426,7 +1426,7 @@ impl Cooker {
     }
 
     fn read_action(&self, key: &ContentHash) -> Option<Product> {
-        let bytes = std::fs::read(self.config.store.join("actions").join(key.to_hex())).ok()?;
+        let bytes = crate::fs::read(self.config.store.join("actions").join(key.to_hex())).ok()?;
         let hash = ContentHash::from_bytes(bytes.get(..32)?.try_into().ok()?);
         let len = u64::from_le_bytes(bytes.get(32..40)?.try_into().ok()?);
         Some(Product { hash, len })
@@ -1438,13 +1438,13 @@ impl Cooker {
         let mut record = product.hash.as_bytes().to_vec();
         record.extend_from_slice(&product.len.to_le_bytes());
         // The action cache is an accelerator: failing to persist it only costs a later recook.
-        std::fs::write(self.config.store.join("actions").join(key.to_hex()), record).ok();
+        crate::fs::write(self.config.store.join("actions").join(key.to_hex()), record).ok();
     }
 
     fn retry_failure(&self, job: &Job, error: &CookError) -> bool {
         matches!(error, CookError::Io(_))
             || job.inputs.iter().any(|(path, hash)| {
-                std::fs::read(self.config.source.join(path))
+                crate::fs::read(self.config.source.join(path))
                     .map_or(true, |bytes| ContentHash::of(&bytes) != *hash)
             })
     }
@@ -1455,7 +1455,7 @@ impl Cooker {
         // against their hash; multi-file meshes are re-verified after the importer reads them.
         let changed = || CookError::SourceChanged;
         let read_verified = || -> Result<Vec<u8>, CookError> {
-            let bytes = std::fs::read(&job.source)?;
+            let bytes = crate::fs::read(&job.source)?;
             if ContentHash::of(&bytes) == job.inputs[0].1 {
                 Ok(bytes)
             } else {
@@ -1494,7 +1494,7 @@ impl Cooker {
                 .inputs
                 .iter()
                 .map(|(path, hash)| {
-                    let bytes = std::fs::read(self.config.source.join(path))?;
+                    let bytes = crate::fs::read(self.config.source.join(path))?;
                     if ContentHash::of(&bytes) != *hash {
                         return Err(changed());
                     }
@@ -1513,7 +1513,7 @@ impl Cooker {
             ProductKind::LocomotionSet => {
                 let source = read_verified()?;
                 let (rig_path, rig_hash) = &job.inputs[1];
-                let rig = std::fs::read(self.config.source.join(rig_path))?;
+                let rig = crate::fs::read(self.config.source.join(rig_path))?;
                 if ContentHash::of(&rig) != *rig_hash {
                     return Err(changed());
                 }
@@ -1522,7 +1522,7 @@ impl Cooker {
             ProductKind::RagdollRig => {
                 let source = read_verified()?;
                 let (rig_path, rig_hash) = &job.inputs[1];
-                let rig = std::fs::read(self.config.source.join(rig_path))?;
+                let rig = crate::fs::read(self.config.source.join(rig_path))?;
                 if ContentHash::of(&rig) != *rig_hash {
                     return Err(changed());
                 }
@@ -1548,7 +1548,7 @@ impl Cooker {
                     let layers = job.inputs[1..]
                         .iter()
                         .map(|(path, hash)| {
-                            let bytes = std::fs::read(self.config.source.join(path))?;
+                            let bytes = crate::fs::read(self.config.source.join(path))?;
                             if ContentHash::of(&bytes) != *hash {
                                 return Err(changed());
                             }
@@ -1560,7 +1560,7 @@ impl Cooker {
                         .map(PreparedSource::Audio);
                 }
                 let mode = if let Some((sidecar, hash)) = job.inputs.get(1) {
-                    let bytes = std::fs::read(self.config.source.join(sidecar))?;
+                    let bytes = crate::fs::read(self.config.source.join(sidecar))?;
                     if ContentHash::of(&bytes) != *hash {
                         return Err(changed());
                     }
@@ -1581,7 +1581,7 @@ impl Cooker {
                         .inputs
                         .iter()
                         .map(|(path, hash)| {
-                            let bytes = std::fs::read(self.config.source.join(path))?;
+                            let bytes = crate::fs::read(self.config.source.join(path))?;
                             if ContentHash::of(&bytes) != *hash {
                                 return Err(changed());
                             }
@@ -1593,7 +1593,7 @@ impl Cooker {
                 }
                 let description = read_verified()?;
                 let images = job.inputs[1..].iter().map(|(path, hash)| {
-                    let bytes = std::fs::read(self.config.source.join(path))?;
+                    let bytes = crate::fs::read(self.config.source.join(path))?;
                     if ContentHash::of(&bytes) != *hash {
                         return Err(changed());
                     }
@@ -1770,7 +1770,9 @@ fn classify(path: &Path) -> Option<(String, ProductKind, bool)> {
 /// The hash of a file's bytes, without holding them: every map of a model checks the whole model.
 fn hash_file(path: &Path) -> std::io::Result<ContentHash> {
     let mut hasher = blake3::Hasher::new();
-    hasher.update_reader(std::fs::File::open(path)?)?;
+    hasher
+        .update_reader(crate::fs::open(path)?)
+        .map_err(|error| crate::fs::named(&error, format_args!("read {}", path.display())))?;
     Ok(ContentHash::from_bytes(*hasher.finalize().as_bytes()))
 }
 
@@ -1898,7 +1900,7 @@ fn encode_manifest(
 
 /// Highest generation among manifests still in the store; used only when `HEAD` is unreadable.
 fn newest_manifest_generation(store: &thrum_asset::AssetStore) -> u64 {
-    let Ok(shards) = std::fs::read_dir(store.root().join("cas")) else {
+    let Ok(shards) = crate::fs::read_dir(store.root().join("cas")) else {
         return 0;
     };
     let mut newest = 0;
@@ -1906,12 +1908,12 @@ fn newest_manifest_generation(store: &thrum_asset::AssetStore) -> u64 {
         .flatten()
         .filter(|shard| shard.file_name().len() == 2)
     {
-        for file in std::fs::read_dir(shard.path())
+        for file in crate::fs::read_dir(shard.path())
             .into_iter()
             .flatten()
             .flatten()
         {
-            let Ok(bytes) = std::fs::read(file.path()) else {
+            let Ok(bytes) = crate::fs::read(file.path()) else {
                 continue;
             };
             if bytes.starts_with(&MANIFEST_MAGIC)

@@ -18,7 +18,7 @@ you put in the world, and which parts of the look are drawn.
 over. `.haze(amount)` fills the air: 0 is clear to 100 km, 0.15 a fair day and 1 all but hides a hill
 5 km away. It is the haze of a whole landscape, not a fog that fills a street. `.land(color)` gives the
 land out to the horizon a colour, which lights the scene from below; left out, it takes the colour of
-the scene's `Ground`.
+the scene's `Ground`. A place that hangs in the air has no land: [what is below](#what-is-below) says what it has.
 
 ```rust
 use thrum::prelude::*;
@@ -34,6 +34,42 @@ fn moonless(scene: &mut Scene) {
 
 With `moon: 0.0` the sky is full of stars and the land under it is black wherever no lamp shines.
 Clouds and wind are the scene's [weather](outdoors.md).
+
+### What is below
+
+A course in the sky, a floating island or a summit needs something to hang over. One word on the sky gives it:
+
+| Sky | What is below the horizon |
+| --- | --- |
+| `Sky::clear()` | Land, out to the horizon. |
+| `Sky::clear().open()` | Nothing but air. The sky goes on below: pale by day, dark at dusk, and with stars at night. |
+| `Sky::clear().over_clouds(-40.0)` | A sea of cloud whose highest billows stand 40 m below zero. |
+
+```rust
+use thrum::prelude::*;
+
+const TRACK: Layer = Layer::new("track");
+
+fn course(scene: &mut Scene) {
+    scene.sky(Sky::clear().over_clouds(-40.0));
+    scene.on_enter(|mut level: LevelMut3d| {
+        level.add(Model::cuboid(8, 0.5, 30), vec3(0, 0, 0), TRACK);
+    });
+    scene.camera(Camera3d::looking_at([12.0, 14.0, 20.0], [0.0, 0.0, 0.0]));
+}
+```
+
+Both hold for every Sun, haze and weather, from straight above to the horizon, and light the scene from below with what
+is seen there. The clouds take the Sun's colour and the shadows of what stands over them, drift with the wind, and
+swallow what goes into them: a pillar that runs down to -80 has no end to hide, and a marble that falls off is gone before
+its fall is over. Leave 20 m or more between the lowest thing a player looks at and the clouds, or their billows look
+small. They are for the eye alone, so a rule that catches a fall asks for a height. A scene with a flat `Ground` hides
+what is below it.
+
+`Screen<Sky>` changes all this too, as `sky.below = Below::Clouds(-60.0)`. A game draws the clouds if one of its scenes
+starts over them.
+
+### The time of day
 
 `Screen<Sky>` changes the light from a frame function. Keep the time of day in a resource, so every
 player sees the same one:
@@ -198,7 +234,7 @@ and come back when there is room.
 | `GivesWay` | What a player sees |
 | --- | --- |
 | `Size` | The picture is drawn at 85, 75 and then 67 parts of a hundred of the screen's size in each direction and rebuilt to fit it. It is a little softer in motion. It never goes lower. |
-| `Outdoors` | The edge of a cloud is a little softer while the camera turns. |
+| `Outdoors` | Grass has fewer and wider blades. The edge of a cloud is a little softer while the camera turns. |
 | `Air` | The light of the sky and the haze follow a moving Sun in small steps. |
 | `LampShadows` | The shadow of something quick beside a lamp lags. |
 | `BouncedLight` | A room takes longer to fill with light when its door opens. |
