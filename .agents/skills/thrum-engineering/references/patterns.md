@@ -40,7 +40,7 @@ A layout that drifts doesn't fail; it shades wrongly and says nothing (H07, H09,
 
 Rules: `shader-text-edit` counts `.replace(` and `.replacen(` in non-test files that mention WGSL, and
 `shader-brackets` counts a shift, `&`, `|` or `^` beside another operator with no brackets, a comparison too for the
-last three. Only Chrome refuses such a shader.
+last three, and `&&` beside `||`. Only Chrome refuses such a shader.
 
 A `.wgsl` file sits beside the module that owns it and is loaded with `include_str!`. A variant is a separate entry point
 or a generated constant. Don't copy variants made with `String::replace`, WGSL cut from another module's file at comment

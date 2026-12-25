@@ -203,7 +203,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // probes while it works out others, so none may ask it then.
     let nearby = beside_a_change(idx);
     var aims_at: Aims;
-    if hurried || st.seen.w > 0.0 && rays == PROBE_RAYS {
+    if hurried || (st.seen.w > 0.0 && rays == PROBE_RAYS) {
         aims_at = aims(idx, origin, spacing);
     }
     let says = array<u32, 4>(

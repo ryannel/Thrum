@@ -680,7 +680,8 @@ SHADER_GROUP = re.compile(r"\([^()\[\]]*\)|\[[^()\[\]]*\]")
 # What looks like an operator and is none: a type's parameters, the arrow of a function, an exponent.
 SHADER_TYPE = re.compile(r"\b(?:vec[234]|mat[234]x[234]|array|atomic|ptr|var|bitcast|binding_array|texture_\w+)\s*<[^<>;(){}]*>")
 SHADER_NO_OPERATOR = re.compile(r"->|(?<![\w.])(?:\d+\.?\d*|\.\d+)[eE][+-]\d+")
-SHADER_SPLIT = re.compile(r"<<=|>>=|[-+*/%&|^]=|&&|\|\||(?<![=!<>])=(?!=)|[,;{}:]|\breturn\b")
+SHADER_END = re.compile(r"<<=|>>=|[-+*/%&|^]=|(?<![=!<>])=(?!=)|[,;{}:]|\breturn\b")
+SHADER_LOGIC = re.compile(r"&&|\|\|")
 SHADER_RELATION = re.compile(r"[=!<>]=|(?<!<)<(?!<)|(?<!>)>(?!>)")
 # A sign with nothing before it belongs to what follows.
 SHADER_OPERATOR = re.compile(r"(?<=[\w)\]])\s*(<<|>>|[&|^*/%+-])")
@@ -688,17 +689,19 @@ SHADER_OPERATOR = re.compile(r"(?<=[\w)\]])\s*(<<|>>|[&|^*/%+-])")
 
 def mixed_shader_operators(text):
     """The places in WGSL where a shift, `&`, `|` or `^` stands beside another operator with no brackets
-    round either, which the language forbids. Of the comparisons only a shift may stand beside one."""
+    round either, or `&&` beside `||`, which the language forbids. Of the comparisons only a shift may stand
+    beside one."""
     blank = lambda match: re.sub(r"[^\n]", "_", match[0])
     kind = {"<<": "shift", ">>": "shift", "&": "&", "|": "|", "^": "^"}
 
     def mixed(part, start):
         at = 0
-        for piece in SHADER_SPLIT.split(part):
+        for piece in SHADER_END.split(part):
             at = part.index(piece, at)
-            sides = [{kind.get(operator, "+") for operator in SHADER_OPERATOR.findall(side)}
-                     for side in SHADER_RELATION.split(piece)]
-            if any(len(side) > 1 or len(sides) > 1 and side & {"&", "|", "^"} for side in sides):
+            sides = [[{kind.get(operator, "+") for operator in SHADER_OPERATOR.findall(side)}
+                      for side in SHADER_RELATION.split(term)] for term in SHADER_LOGIC.split(piece)]
+            if len(set(SHADER_LOGIC.findall(piece))) > 1 or any(
+                    len(side) > 1 or len(term) > 1 and side & {"&", "|", "^"} for term in sides for side in term):
                 yield start + at + len(piece) - len(piece.lstrip())
             at += len(piece)
 
