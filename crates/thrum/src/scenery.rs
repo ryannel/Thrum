@@ -57,6 +57,11 @@ impl Solid {
             })
     }
 
+    #[cfg(feature = "play")]
+    fn is_ready(&self) -> bool {
+        self.surface.get().is_some() && self.hulls.get().is_some()
+    }
+
     /// The hulls of a copy that moves. None for a model of which nothing is solid.
     pub(crate) fn hulls(&self) -> &[&'static ConvexHull] {
         let build = || {
@@ -81,6 +86,42 @@ impl Solid {
             }
         };
         self.surface.get_or_init(build).as_ref()
+    }
+}
+
+/// Work out the shapes of these models before a scene stands on them: what was read of a file is
+/// corners and faces, and what a step searches is a tree over them. Where there are threads one does it
+/// all. A page has none for this and takes one model with each picture, so it keeps `left` for the next.
+#[cfg(feature = "play")]
+pub(crate) fn make_ready(left: &mut Vec<u128>) {
+    #[cfg(target_arch = "wasm32")]
+    let now = left.pop().into_iter();
+    #[cfg(not(target_arch = "wasm32"))]
+    let now = left.drain(..);
+    let solids: Vec<&'static Solid> = {
+        let ids: Vec<_> = now.collect();
+        table(|table| {
+            let known = ids.iter().filter_map(|id| table.solids.get(id).copied());
+            known.filter(|solid| !solid.is_ready()).collect()
+        })
+    };
+    if solids.is_empty() {
+        return;
+    }
+    let make = move || {
+        for solid in solids {
+            solid.surface();
+            solid.hulls();
+        }
+    };
+    #[cfg(target_arch = "wasm32")]
+    make();
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Err(error) = std::thread::Builder::new()
+        .name("thrum solids".to_owned())
+        .spawn(make)
+    {
+        log::warn!("the solid shapes are made as they are needed: {error}");
     }
 }
 
@@ -245,7 +286,7 @@ impl Held {
 }
 
 /// The bytes that hexadecimal digits write.
-#[cfg(all(feature = "dev", any(target_arch = "wasm32", test)))]
+#[cfg(all(feature = "dev", target_arch = "wasm32"))]
 fn unpacked(text: &str) -> Option<Vec<u8>> {
     let pairs = text.as_bytes().as_chunks::<2>().0.iter();
     pairs
@@ -282,14 +323,4 @@ pub(crate) fn level(id: u128) -> Option<Arc<Level>> {
 #[cfg(feature = "multiplayer")]
 pub(crate) fn print() -> Option<u64> {
     table(|table| table.print)
-}
-
-/// Say how solid a model is, for a test that has no catalog.
-#[cfg(test)]
-pub(crate) fn told(solids: Solids) {
-    let mut table = TABLE.write().unwrap_or_else(PoisonError::into_inner);
-    let id = schema_id(&solids.model, &[]);
-    table
-        .solids
-        .insert(id, Box::leak(Box::new(Solid::new(solids))));
 }

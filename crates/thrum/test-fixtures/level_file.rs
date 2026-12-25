@@ -1,6 +1,6 @@
 //! A game whose level is a file: what comes in, what a save changes, and what is refused.
 
-use thrum::{TestGame, prelude::*};
+use thrum::{Link, RulesModule, TestGame, TestMatch, prelude::*};
 use thrum_scenery::{
     By, Kind, Lamp, Level, LevelModel, Place, Scenery, Solids, Surface, Thing, Value, Wish,
 };
@@ -136,18 +136,28 @@ fn walk(mut guards: Query<'_, &mut Transform3d, With<Guard>>) {
 }
 
 fn game() -> Result<TestGame> {
+    let setup = yard().scene(scene).test_setup();
+    let ticks = std::num::NonZeroUsize::new(4).expect("some");
+    setup.history_ticks(ticks).start()
+}
+
+fn yard() -> thrum::NewGame {
     let closed = Chest {
         gold: 1,
         open: false,
     };
     let shy = Guard { courage: Num::ZERO };
+    let checked = RulesModule::declared(
+        module_path!(),
+        "crate::level_file",
+        Some("yard rules"),
+        None,
+        (None, None, "sdk-fixtures", None),
+    );
     Game::new("Yard")
+        .add(checked)
         .prefab(CHEST, (closed,))
         .prefab(GUARD, (shy, Model::cylinder(1, 2)))
-        .scene(scene)
-        .test_setup()
-        .history_ticks(std::num::NonZeroUsize::new(4).expect("some"))
-        .start()
 }
 
 fn chests(game: &TestGame) -> Vec<(u32, bool, Vec3)> {
@@ -241,6 +251,50 @@ fn a_save_changes_what_changed() -> Result {
     Ok(())
 }
 
+/// A scene has room for whatever its file holds, and keeps its own 256 pieces for its rules.
+fn a_large_place_fits() -> Result {
+    let row = (0_u16..600).map(|at| {
+        let name = format!("House.{at:03}");
+        thing(&name, [f32::from(at) * 3.0, 0.0, 0.0], BLOCK)
+    });
+    told(first().into_iter().chain(row).collect());
+    let mut game = game()?;
+    assert_eq!(game.level3d().piece_count(), 605);
+    game.run(|mut level: LevelMut3d<'_>| {
+        for at in 0..256 {
+            level.add_box(vec3(at * 3, 9, 9), vec3(1, 1, 1), WALLS);
+        }
+    })?;
+    assert_eq!(game.level3d().piece_count(), 861);
+    Ok(())
+}
+
+fn hero() -> impl Spawn {
+    (Transform3d::ORIGIN, Collider3d::sphere(1))
+}
+
+/// Whoever joins gets the level as it stands, with the guard where he has walked to.
+fn a_guest_has_the_same_level() -> Result {
+    told(first());
+    let shared = || {
+        let yard = yard().scene(|own: &mut Scene| {
+            scene(own);
+            own.players().spawn(hero);
+        });
+        yard.multiplayer(Multiplayer::players(1..=2))
+    };
+    let mut table = TestMatch::new(shared)?;
+    table.step_for(seconds(0.5))?;
+    let peer = table.join(Link::delayed(seconds(0.05)))?;
+    table.step_for(seconds(0.5))?;
+    assert!(table.digests_agree());
+    let guest = table.peer(peer);
+    assert_eq!(guest.level3d().piece_count(), 5);
+    assert_eq!(chests(guest).len(), 2);
+    assert!(guard(guest).1.x > 20, "{:?}", guard(guest));
+    Ok(())
+}
+
 fn refusals() {
     let refused = |at: usize, name: &str, value: Value| {
         let mut things = first();
@@ -269,6 +323,8 @@ fn refusals() {
 pub(crate) fn play() -> Result {
     comes_in()?;
     a_save_changes_what_changed()?;
+    a_guest_has_the_same_level()?;
+    a_large_place_fits()?;
     refusals();
     Ok(())
 }

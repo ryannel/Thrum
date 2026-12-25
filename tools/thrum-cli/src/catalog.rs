@@ -1369,15 +1369,15 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
             writeln!(output, "{name} {value}")?;
         }
     }
+    // A figure plays its clips and swings its cloths by itself, and a level's marks and cameras stand
+    // for whoever wants one, so a game that names none leaves none unused.
     let mut kinds = module.constants.values().map(|(kind, _)| *kind);
-    if kinds.any(|kind| kind == "ModelClip::gait") {
-        // A figure plays its clips and swings its cloths by itself, so a game that names none leaves
-        // none unused.
-        for (key, (kind, _)) in &module.constants {
-            let kind = kind.split("::").next().unwrap_or(kind);
-            if ["ModelClip", "ClothPart", "Stance", "Socket", "Limbs"].contains(&kind) {
-                writeln!(output, "{indent}const _: ::thrum::{kind} = {key};")?;
-            }
+    let walks = kinds.any(|kind| kind == "ModelClip::gait");
+    for (key, (kind, _)) in &module.constants {
+        let kind = kind.split("::").next().unwrap_or(kind);
+        let figure = ["ModelClip", "ClothPart", "Stance", "Socket", "Limbs"].contains(&kind);
+        if figure && walks || ["Mark", "LevelCamera"].contains(&kind) {
+            writeln!(output, "{indent}const _: ::thrum::{kind} = {key};")?;
         }
     }
     for (key, module) in &module.modules {
@@ -1494,6 +1494,7 @@ pub mod r#props {
             r#"pub const VILLAGE: ::thrum::LevelAsset = ::thrum::LevelAsset::new("village");"#,
             r#"pub const POST: ::thrum::Mark = ::thrum::Mark::new("Post");"#,
             r#"::thrum::LevelCamera::new("village", "The square");"#,
+            "    const _: ::thrum::LevelCamera = THE_SQUARE;",
         ] {
             assert!(art.contains(line), "{line} in {art}");
         }

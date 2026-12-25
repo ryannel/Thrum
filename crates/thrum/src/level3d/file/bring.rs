@@ -167,6 +167,11 @@ pub(crate) fn bring_in(
             });
         }
     }
+    let (pieces, limit) = (recipe.pieces.len(), level.limit);
+    if pieces > limit {
+        level.full("piece slots");
+        return;
+    }
     let spawned: HashMap<_, _> = objects
         .spawned
         .iter()

@@ -328,6 +328,9 @@ pub(crate) struct Plan {
     pub(crate) level: LevelAsset,
     layer: SolidLayer,
     pub(crate) made: Made,
+    /// The code that the scene is of, whose prefabs the file names. A program holds two of one game
+    /// when it reads its code again.
+    library: usize,
     says: Mutex<Says>,
 }
 
@@ -368,6 +371,7 @@ impl Plan {
             level,
             layer,
             made,
+            library: crate::library::current(),
             says: Mutex::new(Says {
                 wishes: Vec::new(),
                 spawns: Vec::new(),
@@ -389,7 +393,11 @@ impl Plan {
     /// What the scene takes from the file as it is now.
     fn objects(&self) -> Objects {
         let level = scenery::level(self.level.name.id).unwrap_or_default();
-        self.says().sorted(&level, self.layer)
+        self.sorted(&self.says(), &level)
+    }
+
+    fn sorted(&self, says: &Says, level: &Level) -> Objects {
+        crate::library::with_set(self.library, || says.sorted(level, self.layer))
     }
 
     /// One number for all of that. A tick asks for it.
@@ -401,7 +409,7 @@ impl Plan {
         {
             return *print;
         }
-        let print = says.sorted(&level, self.layer).print;
+        let print = self.sorted(&says, &level).print;
         says.known = Some((Arc::downgrade(&level), print));
         print
     }
@@ -437,7 +445,8 @@ impl Plan {
         }
         for thing in &level.things {
             let object = || format!("object {:?} of level {name:?}", thing.name);
-            let prefab = match says.prefab(thing) {
+            let named = crate::library::with_set(self.library, || says.prefab(thing));
+            let prefab = match named {
                 Ok(Some(prefab)) => prefab,
                 Ok(None) => continue,
                 Err(why) => {
@@ -504,6 +513,15 @@ impl Plan {
         }
         told.dedup();
         Ok(told)
+    }
+
+    /// How many pieces a scene keeps room for: those the file has, and more, so that few saves of it
+    /// need a scene made anew.
+    pub(crate) fn places(&self) -> usize {
+        let level = scenery::level(self.level.name.id).unwrap_or_default();
+        let pieces = |thing: &&Thing| !matches!(thing.kind, Kind::Mark | Kind::Camera { .. });
+        let count = level.things.iter().filter(pieces).count() + 1;
+        (count + count / 4 + 32).next_multiple_of(64)
     }
 
     /// The models that a picture of the level needs.
@@ -804,4 +822,70 @@ fn light(lamp: &Lamp) -> Light3d {
         reach.clamp(0.5, 100.0),
         lamp.cone,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Layer, library, prefab::Declaration};
+
+    fn mark(name: &str, values: &[(&str, &str)]) -> Thing {
+        let values = values.iter();
+        let words =
+            |(name, value): &(&str, &str)| ((*name).to_owned(), Value::Words((*value).to_owned()));
+        Thing {
+            name: name.to_owned(),
+            under: Vec::new(),
+            place: Place::default(),
+            kind: Kind::Mark,
+            values: values.map(words).collect(),
+        }
+    }
+
+    /// A game that is read again while it runs is a library of its own, and is started and stepped by
+    /// a host that is none.
+    #[test]
+    fn a_prefab_that_the_file_names_is_the_one_of_the_scene_s_own_code() {
+        static OWL: Declaration =
+            Declaration::new("owl", module_path!(), "OWL", Prefab::<()>::__requirement());
+        let set = library::begin_load();
+        OWL.__register();
+        library::end_load(set);
+        let plan = library::with_set(set, || {
+            Plan::new(
+                LevelAsset::new("file-tests"),
+                Layer::new("walls").into(),
+                Made::here(),
+            )
+        });
+        let level = Level {
+            name: "file-tests".to_owned(),
+            things: vec![mark("Perch", &[("prefab", "owl")])],
+            ..Level::default()
+        };
+        let objects = plan.sorted(&plan.says(), &level);
+        assert_eq!(objects.spawned.len(), 1);
+        assert_eq!(objects.marks.len(), 1);
+    }
+
+    #[test]
+    fn a_name_is_said_once_for_every_copy() {
+        for (pattern, name) in [
+            ("House*", "House.003"),
+            ("House", "House.003"),
+            ("House.003", "House.003"),
+            ("*post", "Lamppost.012"),
+            ("L*post", "Lamppost"),
+            ("*", "Anything"),
+        ] {
+            assert!(fits(pattern, name), "{pattern} fits {name}");
+        }
+        for (pattern, name) in [
+            ("House", "Houseboat"),
+            ("House.003", "House.004"),
+            ("", "House"),
+        ] {
+            assert!(!fits(pattern, name), "{pattern} fits no {name}");
+        }
+    }
 }

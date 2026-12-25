@@ -183,7 +183,9 @@ impl Definition {
     }
 
     pub(crate) fn level_limit(&self) -> usize {
-        self.level_limit.unwrap_or(256)
+        // A level file has places of its own, whatever a maker puts in it.
+        let files = self.files.iter().map(|file| file.places());
+        self.level_limit.unwrap_or(256) + files.sum::<usize>()
     }
 
     #[cfg(feature = "dev")]
