@@ -5,9 +5,13 @@ use std::sync::LazyLock;
 
 mod lookup;
 mod search;
+mod words;
 
 pub(crate) use lookup::{Answer, find};
-pub(crate) use search::{Hit, Search, search};
+pub(crate) use search::{Hit, search};
+pub(crate) use words::Search;
+#[cfg(test)]
+pub(crate) use words::lettered;
 
 include!(concat!(env!("OUT_DIR"), "/book.rs"));
 
