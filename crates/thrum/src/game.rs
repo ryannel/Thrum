@@ -43,6 +43,7 @@ mod dev;
 pub(crate) use dev::hands::{Hand, Hands};
 mod idle;
 mod input;
+mod labels;
 mod models;
 #[cfg(feature = "multiplayer")]
 pub(crate) mod multiplayer;

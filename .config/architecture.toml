@@ -601,6 +601,24 @@ license = "MIT OR Apache-2.0"
 purpose = "Issue unguessable reconnect tokens and invite codes from platform entropy"
 target_cost = "One 16-byte read per new player, including Web Crypto on Wasm. One five-byte read per invite code draw"
 
+[external_dependencies.accesskit]
+requirement = "=0.24.1"
+license = "MIT OR Apache-2.0"
+purpose = "The words, roles and boxes of a game's interface, as the system's own screen readers take them"
+target_cost = "Mac and iPhone shells with an interface: plain data, made only while a reader listens"
+
+[external_dependencies.accesskit_macos]
+requirement = "=0.26.3"
+license = "MIT OR Apache-2.0"
+purpose = "Give VoiceOver on the Mac what a game's interface says"
+target_cost = "Mac shell with an interface: one adapter for the window, idle until a reader asks"
+
+[external_dependencies.accesskit_ios]
+requirement = "=0.1.2"
+license = "MIT OR Apache-2.0"
+purpose = "Give VoiceOver on the iPhone what a game's interface says"
+target_cost = "iPhone shell with an interface: one adapter for the view, idle until a reader asks"
+
 [external_dependencies.quinn]
 requirement = "=0.11.12"
 license = "MIT OR Apache-2.0"

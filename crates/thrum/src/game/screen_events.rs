@@ -58,6 +58,8 @@ pub(super) enum ScreenEvent {
     ChooseKey(String),
     /// A control given a value by its label and the words for it.
     SetValue(String, String),
+    /// Letters from a keyboard, for the field the player writes in.
+    Typed(String),
     Viewport([f32; 2], [f32; 4]),
     Draw {
         dt: f32,
@@ -236,7 +238,7 @@ impl ScreenEvent {
             E::Hover(at) => Self::Hover(*at),
             E::Scroll(at, by) => Self::Scroll(*at, *by),
             E::Interrupted => Self::Interrupted,
-            E::Text(..) | E::Repeat(_) | E::Press { .. } => return None,
+            E::Text(..) | E::Ask(_) | E::Repeat(_) | E::Press { .. } => return None,
         })
     }
 }

@@ -156,6 +156,9 @@ pub(super) struct Hosted {
     tools_url: Option<String>,
     #[cfg(feature = "ui")]
     has_interface: bool,
+    /// What the screen says in words, for the shell.
+    #[cfg(feature = "ui")]
+    pub(super) reader: interface::reader::Reader,
     capture: bool,
     raw_pointer: bool,
     #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
@@ -305,6 +308,8 @@ impl Hosted {
             has_interface: assets.has_pictures()
                 || game.frames.iter().flatten().any(|frame| frame.uses_ui)
                 || game.has_touch_bindings(),
+            #[cfg(feature = "ui")]
+            reader: interface::reader::Reader::default(),
             #[cfg(feature = "dev")]
             tools_key: game
                 .dev_link
@@ -496,7 +501,7 @@ impl Hosted {
             .has_interface
             .then(|| interface::Display::new(&game.borrow_mut().theme))
             .transpose()?
-            .map(SceneState::new);
+            .map(|display| SceneState::new(display.read_by(&self.reader)));
         let mut world = World {
             #[cfg(feature = "ui")]
             interface: interface.clone(),
@@ -621,6 +626,8 @@ impl Hosted {
             ticket_clipboard: Arc::clone(&self.ticket_clipboard),
             #[cfg(feature = "ui")]
             interface,
+            #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
+            reader: self.reader.clone(),
             #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
             interface_output: None,
             assets,
@@ -1045,6 +1052,16 @@ impl Game for Hosted {
             .expect("platform input")
             .push(DeviceEvent::Interface(event));
         Ok(thrum_app::KeyResponse::Input)
+    }
+
+    #[cfg(feature = "ui")]
+    fn spoken(&mut self) -> Option<thrum_ui::Spoken> {
+        self.reader.take()
+    }
+
+    #[cfg(feature = "ui")]
+    fn reader_listens(&mut self, listens: bool) {
+        self.reader.want(listens);
     }
 
     #[cfg(all(feature = "ui", target_os = "macos"))]
@@ -1551,12 +1568,7 @@ impl World {
             .submitted
             .iter()
             .flat_map(|group| &group.elements)
-            .filter_map(|element| match element {
-                crate::frame::ui::Element::Text(text, ..) => Some(text.as_str()),
-                crate::frame::ui::Element::Control(control) => Some(control.label.as_str()),
-                crate::frame::ui::Element::Prompt(prompt) => Some(prompt.label.as_str()),
-                crate::frame::ui::Element::Bar(_) => None,
-            })
+            .filter_map(crate::frame::ui::Element::words)
             .map(str::to_owned)
             .collect::<Vec<_>>();
         let prompts = shown
@@ -1747,6 +1759,7 @@ impl FrameWorld for World {
                     #[cfg(feature = "multiplayer")]
                     if let thrum_ui::Event::Text(text, thrum_ui::TextSource::Paste) = &event
                         && game.screen.session.enabled
+                        && game.screen.interface.borrow().field().is_none()
                         && (text.trim().starts_with("listen/")
                             || text.trim().starts_with("serve/")
                             || (game.screen.session.service.is_some()
@@ -2050,6 +2063,8 @@ pub(super) struct Source {
     interface_output: Option<thrum_app::OutputMetrics>,
     #[cfg(feature = "ui")]
     interface: Option<SceneState<interface::Display>>,
+    #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
+    reader: interface::reader::Reader,
     #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
     ticket_clipboard: TicketClipboard,
     assets: AssetReader,
@@ -2120,10 +2135,10 @@ impl Source {
             }
             #[cfg(feature = "ui")]
             if let Some(interface) = &self.interface {
-                let focus = game.screen.interface.borrow().focus;
-                interface
-                    .borrow_mut()
-                    .submitted(focus, game.screen.observed);
+                let mut display = interface.borrow_mut();
+                let shown = game.screen.interface.borrow();
+                display.submitted(shown.focus, game.screen.observed);
+                display.tell(&shown, game.screen.observed);
             }
         }
         submitted
@@ -2142,14 +2157,10 @@ impl SceneSource<Arc<PublicationPage>> for Source {
     fn interface_config(&self) -> Option<thrum_ui::InterfaceConfig> {
         self.interface
             .as_ref()
-            .map(|_| interface::Display::config())
+            .map(|_| interface::Display::config(&self.assets))
     }
 
     #[cfg(feature = "ui")]
-    #[expect(
-        clippy::print_stderr,
-        reason = "report a refused game interface to the platform log"
-    )]
     fn paint_list(&mut self, extent: [u32; 2]) -> Option<thrum_ui::PaintList> {
         let interface = self.interface.as_ref()?;
         let mut game = self.game.borrow_mut();
@@ -2182,20 +2193,13 @@ impl SceneSource<Arc<PublicationPage>> for Source {
             .then(|| game.screen.input.touch.overlay())
             .flatten();
         interface.enlarge(&game);
-        match interface.paint(extent, groups, touch, |_| {}) {
-            Ok(paint) => {
-                interface.error = None;
-                Some(paint)
-            }
-            Err(error) => {
-                let error = error.to_string();
-                if interface.error.as_ref() != Some(&error) {
-                    eprintln!("interface layout refused: {error}");
-                    interface.error = Some(error);
-                }
-                None
-            }
-        }
+        interface.renew(&self.assets);
+        let groups = if interface.awaits_art(&self.assets, groups, game.screen.observed) {
+            &[]
+        } else {
+            groups
+        };
+        Some(interface.paint(extent, groups, touch.as_ref(), |_| {}))
     }
 
     fn extract(&self, into: &mut RenderExtractor, page: &Arc<PublicationPage>) -> ExtractReport {

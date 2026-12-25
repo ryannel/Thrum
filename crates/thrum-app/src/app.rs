@@ -65,7 +65,6 @@ use winit::{
     application::ApplicationHandler,
     event::{DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
-    keyboard::PhysicalKey,
     platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS, WindowExtMacOS},
     window::{CursorGrabMode, Window, WindowId},
 };
@@ -941,7 +940,8 @@ impl<G: WindowGame + 'static> App<G> {
             WindowExtentCapture::attributes,
         );
         let size = attributes.inner_size;
-        let attributes = if self.placement.unattended().is_some() {
+        let background = self.placement.unattended().is_some();
+        let attributes = if background {
             attributes.with_visible(false).with_active(false)
         } else if governor_proof || self.config.window_always_on_top {
             attributes.with_window_level(winit::window::WindowLevel::AlwaysOnTop)
@@ -950,9 +950,17 @@ impl<G: WindowGame + 'static> App<G> {
         };
         let window = Arc::new(
             event_loop
-                .create_window(attributes.with_title(self.config.window_title))
+                .create_window(
+                    attributes
+                        .with_title(self.config.window_title)
+                        .with_visible(false),
+                )
                 .map_err(|error| format!("window: {error}"))?,
         );
+        #[cfg(feature = "interface")]
+        self.interface_input
+            .listen(&window, self.config.window_title);
+        window.set_visible(!background);
         let wants_focus = self.game.wants_window_focus();
         if self.placement.unattended().is_none() && wants_focus {
             window.focus_window();
@@ -1336,7 +1344,7 @@ impl<G: WindowGame + 'static> App<G> {
                 self.begin_fullscreen_route()?;
                 #[cfg(feature = "interface")]
                 {
-                    self.flush_clipboard_copy();
+                    self.speak()?;
                     self.step_interface_script()?;
                 }
                 if self.surface_configuration_error.take().is_some() {
@@ -2095,20 +2103,7 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
                 }
                 result
             }
-            WindowEvent::KeyboardInput { event, .. } => {
-                if let PhysicalKey::Code(code) = event.physical_key
-                    && let Some(code) = KeyCode::from_winit(code)
-                {
-                    self.window_key(
-                        code,
-                        event.state,
-                        event.repeat,
-                        self.placement.unattended().is_some(),
-                    )
-                } else {
-                    Ok(())
-                }
-            }
+            WindowEvent::KeyboardInput { event, .. } => self.keyboard(&event),
             #[cfg(feature = "interface")]
             WindowEvent::ModifiersChanged(modifiers) if self.game.wants_interface_input() => {
                 self.interface_input.modifiers = modifiers.state();
@@ -2137,8 +2132,18 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
             #[cfg(feature = "interface")]
             WindowEvent::Focused(false) if self.game.wants_interface_input() => {
                 self.set_pointer_capture(false);
-                self.interface_input = interface::WindowInput::default();
+                self.interface_input.release();
+                self.interface_focus(false);
                 self.interface_event(thrum_ui::Event::Interrupted)
+            }
+            #[cfg(feature = "interface")]
+            WindowEvent::Focused(true) => {
+                self.interface_focus(true);
+                Ok(())
+            }
+            #[cfg(feature = "interface")]
+            WindowEvent::Ime(winit::event::Ime::Commit(text)) => {
+                self.interface_event(thrum_ui::Event::Text(text, thrum_ui::TextSource::Typed))
             }
             WindowEvent::CursorMoved { position, .. } if self.game.pointer_capture().is_some() => {
                 self.game.pointer_event(PointerEvent::Position([

@@ -5,9 +5,8 @@ use std::{
 
 use thrum_app::{GameError, KeyCode, OutputMetrics};
 use thrum_ui::{
-    Anchor, Box2, Button, ButtonState, Contact, Direction, Event, Image, InputLayout, Intent,
-    InterfaceConfig, Node, NodeId, NodeKind, PaintInputs, PaintList, Routed, Router, Scope, Size,
-    SizeRule, Tree, TreeError, Viewport,
+    Box2, Button, ButtonState, Contact, Direction, Event, InputLayout, Intent, InterfaceConfig,
+    InterfaceSheets, NodeId, PaintList, Routed, Router, Scope, Viewport,
 };
 
 use crate::{
@@ -15,8 +14,9 @@ use crate::{
     frame::{
         pad::PadIntent,
         touch::TouchOverlay,
-        ui::{Edit, Element, Group, Place},
+        ui::{Edit, Element, Group, Place, toward},
     },
+    game::play::hosted_assets::AssetReader,
 };
 
 /// The interface's key type: the window's keys and the pad's menu controls, each bound to an intent.
@@ -53,18 +53,18 @@ fn lift(event: Event<KeyCode>) -> Event<UiKey> {
         Event::Cancel(contact) => Event::Cancel(lift_contact(contact)),
         Event::Interrupted => Event::Interrupted,
         Event::Text(text, source) => Event::Text(text, source),
+        Event::Ask(ask) => Event::Ask(ask),
     }
 }
 
 const MODAL: NodeId = 1;
-const ROOT: NodeId = 2;
 /// The side of the square a finger is given on a smaller control, in points of the display.
 const FINGER: f64 = 44.0;
 /// Rows one interface may draw: a full screen of text is about two thousand letters, and as many
-/// shadows where it stands on the scene.
-const ROWS: u32 = 8192;
+/// shadows where it stands on the scene. Two hundred names over heads are some five thousand more.
+const ROWS: u32 = 16384;
 
-/// What a node of the tree is, the same from one picture to the next.
+/// What a part of the interface is, the same from one picture to the next.
 #[derive(Clone, Copy, Debug, Hash, Eq, PartialEq)]
 enum Identity {
     /// A part of an element: its text, a bar's track and fill, a prompt's caps and caption.
@@ -80,14 +80,18 @@ enum Identity {
     Scrim,
 }
 
+mod art;
 #[cfg(feature = "dev")]
 pub(in crate::game::play) mod hands;
+mod labels;
 mod layout;
+mod paint;
 mod reach;
+pub(in crate::game::play) mod reader;
 #[cfg(feature = "dev")]
 pub(in crate::game) mod trace;
 
-use layout::{Canvas, Draw, Item, Placed, State, Type};
+use layout::{Canvas, Draw, Held, Item, Placed, State, Type};
 
 pub(in crate::game) struct Display {
     #[cfg(feature = "dev")]
@@ -95,14 +99,26 @@ pub(in crate::game) struct Display {
     theme: Theme,
     /// How much larger than its theme the player wants the interface.
     enlarged: f32,
+    /// Whether the system's own keyboard is up for a finger.
+    writing: bool,
     kind: Type,
     output: Option<OutputMetrics>,
-    tree: Option<Tree>,
+    art: art::Art,
+    /// What was described last, but for the labels over things.
     description: Vec<Group>,
+    labels: labels::Labels,
+    /// Whether each group described last is a label over a thing, and which of its kind it is.
+    order: Vec<(bool, usize)>,
+    painted: Option<PaintList>,
+    /// How many times it was laid out and drawn anew, over the run.
+    layouts: u64,
+    lists: u64,
     touch_overlay: Option<TouchOverlay>,
     placed: Placed,
     /// How each control was held when it was last drawn, in the order described.
-    held: Vec<State>,
+    held: Vec<Held>,
+    /// How far each control's look has come, by its number.
+    looks: HashMap<u64, Held>,
     canvas: Option<Canvas>,
     last_viewport: Option<Viewport>,
     identities: HashMap<Identity, NodeId>,
@@ -115,6 +131,9 @@ pub(in crate::game) struct Display {
     /// The control that the game knows to have the focus. Where it names another, a menu moved it.
     focus: Option<u64>,
     reaching: reach::Reaching,
+    told: reader::Told,
+    /// When it began to wait for its pictures.
+    since: Option<Duration>,
     /// The start of each text already said to be cut and where it stood, so each is said once.
     said: HashSet<(Identity, String)>,
     pub(super) error: Option<String>,
@@ -134,13 +153,21 @@ impl Display {
             routes: None,
             theme: *theme,
             enlarged: 1.0,
+            writing: false,
+            since: None,
             kind: typeface(theme)?,
             output: None,
-            tree: None,
+            art: art::Art::default(),
             description: Vec::new(),
+            labels: labels::Labels::default(),
+            order: Vec::new(),
+            painted: None,
+            layouts: 0,
+            lists: 0,
             touch_overlay: None,
             placed: Placed::default(),
             held: Vec::new(),
+            looks: HashMap::new(),
             canvas: None,
             last_viewport: None,
             draft: None,
@@ -152,6 +179,7 @@ impl Display {
             activation: None,
             focus: None,
             reaching: reach::Reaching::default(),
+            told: reader::Told::default(),
             said: HashSet::new(),
             error: None,
         })
@@ -190,7 +218,9 @@ impl Display {
             }
             self.theme = *theme;
         }
-        self.tree = None;
+        self.painted = None;
+        self.labels.clear();
+        self.looks.clear();
         self.description.clear();
         self.touch_overlay = None;
         self.placed = Placed::default();
@@ -209,10 +239,20 @@ impl Display {
         self.error = None;
     }
 
-    pub(super) fn config() -> InterfaceConfig {
+    /// What its stage draws from: the page of letters, and the game's own sheets.
+    pub(super) fn config(assets: &AssetReader) -> InterfaceConfig {
         InterfaceConfig {
             sheets: Vec::new(),
-            cooked: None,
+            cooked: assets.lease.clone().map(|source| InterfaceSheets {
+                names: assets
+                    .catalog
+                    .sheets
+                    .iter()
+                    .take(art::SHEETS)
+                    .cloned()
+                    .collect(),
+                source,
+            }),
             row_capacity: ROWS,
             glyphs: true,
         }
@@ -249,6 +289,19 @@ impl Display {
         })
     }
 
+    /// What the system's own keyboard leaves of the picture, while a finger writes in a field. A
+    /// shell knows only later how high it stands, and it is a little less than this on every phone.
+    fn over_keyboard(&self, [wide, high]: [u32; 2], insets: [f64; 4]) -> [f64; 4] {
+        let share = if high > wide { 0.44 } else { 0.56 };
+        let [left, top, right, bottom] = insets;
+        let keyboard = if self.writing {
+            f64::from(high) * share
+        } else {
+            0.0
+        };
+        [left, top, right, bottom.max(keyboard)]
+    }
+
     /// The display's density as touch controls and recordings know it, and the insets in its points.
     fn scale_and_insets(&self) -> (u32, [f64; 4]) {
         self.output.map_or((1, [0.0; 4]), |output| {
@@ -265,74 +318,150 @@ impl Display {
     /// Draw the interface at the size its player asks for from now on.
     pub(super) fn enlarge(&mut self, game: &TestGame) {
         self.enlarged = game.screen.comfort().text_size.times();
+        let by_touch = game.screen.input.device == crate::Device::Touch;
+        self.writing = by_touch && game.screen.interface.borrow().typing.is_some();
+    }
+
+    /// Take in the game's pictures as their sheets arrive.
+    pub(super) fn renew(&mut self, assets: &AssetReader) {
+        if self.art.renew(assets.lease.as_deref(), &assets.catalog) {
+            self.canvas = None;
+            self.labels.clear();
+        }
+    }
+
+    /// Whether an interface with pictures waits for them. A game begins before its art is here, and a
+    /// page would be laid out for pictures of no known shape and jump when they come. Art that takes
+    /// longer than a second is not waited for.
+    pub(super) fn awaits_art(
+        &mut self,
+        assets: &AssetReader,
+        groups: &[Group],
+        now: Duration,
+    ) -> bool {
+        const PATIENCE: Duration = Duration::from_secs(1);
+        if self.art.here() || assets.lease.is_none() || assets.catalog.sheets.is_empty() {
+            return false;
+        }
+        let skins = self.theme.skins;
+        let framed = skins.panel.or(skins.button).or(skins.slot).is_some();
+        let mut elements = groups.iter().flat_map(|group| &group.elements);
+        (framed || elements.any(Element::pictured))
+            && now.saturating_sub(*self.since.get_or_insert(now)) < PATIENCE
+    }
+
+    /// How each control is held: those of the labels over things after those of the rest.
+    fn hold(
+        &mut self,
+        description: &[Group],
+        passed: Duration,
+        mut highlight: impl FnMut(NodeId),
+    ) -> (HashMap<NodeId, u64>, [Vec<Held>; 2]) {
+        let mut keys = HashMap::new();
+        let mut held = [Vec::new(), Vec::new()];
+        let looks = std::mem::take(&mut self.looks);
+        for group in description {
+            for element in &group.elements {
+                let Element::Control(control) = element else {
+                    continue;
+                };
+                let node = node(&mut self.identities, Identity::Control(control.id, 0));
+                keys.insert(node, control.id);
+                let state = match self.router.button_state(node) {
+                    ButtonState::Pressed => State::Pressed,
+                    ButtonState::Focused => {
+                        highlight(node);
+                        State::Focused
+                    }
+                    _ => State::Idle,
+                };
+                let mut look = Held::of(state);
+                // What a player does shows at once, and fades when it is over.
+                if let Some(before) = looks.get(&control.id).filter(|_| !passed.is_zero()) {
+                    let after = |now: f32, before: f32| {
+                        let eased = toward(before, now, passed.as_secs_f32() * 1.6);
+                        if now >= before || eased < 0.02 {
+                            now
+                        } else {
+                            eased
+                        }
+                    };
+                    look.lit = after(look.lit, before.lit);
+                    look.sunk = after(look.sunk, before.sunk);
+                }
+                self.looks.insert(control.id, look);
+                held[usize::from(group.place == Place::Over)].push(look);
+            }
+        }
+        (keys, held)
     }
 
     pub(super) fn paint(
         &mut self,
         extent: [u32; 2],
         description: &[Group],
-        touch: Option<TouchOverlay>,
-        mut highlight: impl FnMut(NodeId),
-    ) -> Result<PaintList, TreeError> {
+        touch: Option<&TouchOverlay>,
+        highlight: impl FnMut(NodeId),
+    ) -> PaintList {
         let (scale, insets) = self.scale_and_insets();
         let density = f64::from(scale);
         let canvas = Canvas::new(
             extent,
-            insets.map(|inset| inset * density),
+            self.over_keyboard(extent, insets.map(|inset| inset * density)),
             density,
             self.theme.scale * self.enlarged,
         );
-        let mut keys = HashMap::new();
-        let mut held = Vec::new();
-        for control in description.iter().flat_map(|group| &group.elements) {
-            let Element::Control(control) = control else {
-                continue;
-            };
-            let node = node(&mut self.identities, Identity::Control(control.id, 0));
-            keys.insert(node, control.id);
-            held.push(match self.router.button_state(node) {
-                ButtonState::Pressed => State::Pressed,
-                ButtonState::Focused => {
-                    highlight(node);
-                    State::Focused
-                }
-                _ => State::Idle,
-            });
+        let (moved, passed) = self.reaching.ease();
+        let moved = moved | std::mem::take(&mut self.reaching.dragged);
+        let (keys, [held, labels_held]) = self.hold(description, passed, highlight);
+        let (mut over, mut groups) = (Vec::new(), Vec::new());
+        self.order.clear();
+        for group in description {
+            let label = group.place == Place::Over;
+            let kind = if label { &mut over } else { &mut groups };
+            self.order.push((label, kind.len()));
+            kind.push(group);
         }
-        let moved = self.reaching.ease() | std::mem::take(&mut self.reaching.dragged);
-        let same = self.tree.is_some()
+        let mut same = self.painted.is_some()
             && !moved
             && !self.reaching.follow
             && self.canvas == Some(canvas)
             && self.held == held
-            && self.touch_overlay == touch
-            && self.description == description;
-        if !same {
-            let mut place = |scrolled: &HashMap<_, f64>| {
-                let scene = layout::Scene {
-                    canvas,
-                    theme: &self.theme,
-                    groups: description,
-                    touch: touch.as_ref(),
-                    held: &held,
-                    scrolled,
-                };
-                layout::place(&mut self.kind, &scene)
+            && self.touch_overlay.as_ref() == touch
+            && self.description.iter().eq(groups.iter().copied());
+        let mut anew = !same;
+        for _ in 0..2 {
+            let epoch = self.kind.atlas.sheet().epoch;
+            if !same {
+                self.lay_out(canvas, &groups, (&held, touch), &keys);
+                self.say_cut(extent);
+                self.held.clone_from(&held);
+                self.canvas = Some(canvas);
+                if !self.description.iter().eq(groups.iter().copied()) {
+                    self.description = groups.iter().map(|group| (*group).clone()).collect();
+                }
+                self.touch_overlay = touch.cloned();
+            }
+            // A page that was begun again has none of the letters that were laid out before.
+            if self.kind.atlas.sheet().epoch != epoch {
+                self.labels.clear();
+            }
+            let scene = layout::Scene {
+                canvas,
+                theme: &self.theme,
+                groups: &over,
+                touch: None,
+                art: &self.art,
+                held: &labels_held,
+                scrolled: &self.reaching.scrolled,
             };
-            let mut placed = place(&self.reaching.scrolled);
-            let focus = self.router.focus();
-            let focus = focus.and_then(|node| keys.get(&node).copied());
-            if self.reaching.laid_out(&placed.bands, focus) {
-                placed = place(&self.reaching.scrolled);
+            anew |= self.labels.place(&mut self.kind, &scene);
+            if !self.kind.atlas.full() {
+                break;
             }
-            self.show(placed)?;
-            self.say_cut(extent);
-            self.held = held;
-            self.canvas = Some(canvas);
-            if self.description != description {
-                self.description = description.to_vec();
-            }
-            self.touch_overlay = touch;
+            self.kind.atlas.restart();
+            self.labels.clear();
+            (same, anew) = (false, true);
         }
         self.last_viewport = Some(Viewport {
             extent,
@@ -340,34 +469,19 @@ impl Display {
             scale,
         });
         let modal = !self.placed.over.is_empty();
-        let sheet = self.kind.atlas.sheet();
-        let tree = self.tree.as_mut().expect("prepared tree");
-        let lists_before = tree.stats().lists;
-        // The layout already stands on the output's own pixels.
-        let paint = tree.frame(
-            Viewport {
-                extent,
-                insets: [0.0; 4],
-                scale: 1,
-            },
-            PaintInputs {
-                stamp: None,
-                fonts: &[],
-                white: Image {
-                    sheet: 0,
-                    frame: 0,
-                    texels: [1, 1],
-                },
-                glyphs: Some((&sheet, 0)),
-            },
-        )?;
-        let layout = (tree.stats().lists != lists_before
+        let paint = if anew {
+            self.drawn(extent)
+        } else {
+            self.painted.clone().expect("a painted interface")
+        };
+        self.painted = Some(paint.clone());
+        let layout = (anew
             || scale != self.scale
             || self.open != modal
             || self.submitted_keys != keys
             || self.draft.is_some())
         .then(|| {
-            let mut layout = tree.input_layout();
+            let mut layout = self.input_layout();
             layout.set_finger(FINGER * density);
             layout
         });
@@ -377,56 +491,92 @@ impl Display {
             has_modal: modal,
             scale,
         });
-        Ok(paint)
+        paint
     }
 
-    /// Give the tree what was placed: in the boxes it has when only their contents changed.
-    fn show(&mut self, placed: Placed) -> Result<(), TreeError> {
-        let old = std::mem::replace(&mut self.placed, placed);
-        let pairs = |before: &[Item], after: &[Item]| {
-            before.len() == after.len()
-                && before.iter().zip(after).all(|(before, after)| {
-                    before.key == after.key
-                        && before.rect.map(f64::to_bits) == after.rect.map(f64::to_bits)
-                        && std::mem::discriminant(&before.draw)
-                            == std::mem::discriminant(&after.draw)
-                })
+    fn lay_out(
+        &mut self,
+        canvas: Canvas,
+        groups: &[&Group],
+        (held, touch): (&[Held], Option<&TouchOverlay>),
+        keys: &HashMap<NodeId, u64>,
+    ) {
+        let mut place = |scrolled: &HashMap<_, f64>| {
+            let scene = layout::Scene {
+                canvas,
+                theme: &self.theme,
+                groups,
+                touch,
+                art: &self.art,
+                held,
+                scrolled,
+            };
+            layout::place(&mut self.kind, &scene)
         };
-        if let Some(tree) = &mut self.tree
-            && pairs(&old.items, &self.placed.items)
-            && pairs(&old.over, &self.placed.over)
-        {
-            let old = old.items.iter().chain(&old.over);
-            let new = self.placed.items.iter().chain(&self.placed.over);
-            for (_, new) in old.zip(new).filter(|(old, new)| old.draw != new.draw) {
-                let id = node(&mut self.identities, new.key);
-                let kind = new.draw.kind(&mut self.identities);
-                tree.set_kind(id, kind);
-            }
-            return Ok(());
+        let mut placed = place(&self.reaching.scrolled);
+        let focus = self.router.focus();
+        let focus = focus.and_then(|node| keys.get(&node).copied());
+        if self.reaching.laid_out(&placed.bands, focus) {
+            placed = place(&self.reaching.scrolled);
         }
-        let mut root = whole(ROOT, NodeKind::Overlay);
-        let mut nodes = |items: &[Item]| -> Vec<Node> {
-            items
-                .iter()
-                .map(|item| {
-                    let kind = item.draw.kind(&mut self.identities);
-                    let mut leaf = Node::new(node(&mut self.identities, item.key), kind);
-                    let [x, y, width, height] = item.rect;
-                    leaf.anchor = [Anchor::Point(x), Anchor::Point(y)];
-                    leaf.size = [Size::fixed(width), Size::fixed(height)];
-                    leaf
-                })
-                .collect()
-        };
-        root.children = nodes(&self.placed.items);
-        if !self.placed.over.is_empty() {
-            let mut scope = whole(MODAL, NodeKind::Scope(Scope::default()));
-            scope.children = nodes(&self.placed.over);
-            root.children.push(scope);
+        self.placed = placed;
+        self.layouts += 1;
+    }
+
+    /// Everything that was placed, as rows: what is over the world, the interface over play, and
+    /// what stands over that.
+    fn drawn(&mut self, extent: [u32; 2]) -> PaintList {
+        let mut rows = paint::Rows::default();
+        let items = || self.placed.items.iter().chain(&self.placed.over);
+        let own: usize = items().map(|item| item.draw.rows()).sum();
+        let most = (ROWS as usize).saturating_sub(own);
+        self.labels.draw(&mut rows, &self.art, most);
+        for item in items() {
+            rows.draw(item, &self.art);
         }
-        self.tree = Some(Tree::new(root)?);
-        Ok(())
+        self.lists += 1;
+        rows.finish(extent, self.kind.atlas.sheet())
+    }
+
+    /// Where each control is, for the router: the ones on labels under the rest.
+    fn input_layout(&mut self) -> InputLayout {
+        let mut layout = InputLayout::default();
+        let ways: HashMap<u64, _> = self.placed.ways.iter().copied().collect();
+        let labels = self.labels.pressed().map(|(item, at)| (item, at, None));
+        let items = self.placed.items.iter();
+        let items = items.map(|item| (item, [0.0; 2], None));
+        let over = self.placed.over.iter();
+        let over = over.map(|item| (item, [0.0; 2], Some(MODAL)));
+        let mut names: Vec<_> = Vec::new();
+        for (item, by, scope) in labels.chain(items).chain(over) {
+            let (Identity::Control(id, 0), Draw::Button { enabled, within }) =
+                (item.key, &item.draw)
+            else {
+                continue;
+            };
+            let [x, y, width, height] = item.seen();
+            let bounds = Box2 {
+                origin: [x + by[0], y + by[1]],
+                size: [width, height],
+            };
+            let within = within.map(|[x, y, width, height]| Box2 {
+                origin: [x, y],
+                size: [width, height],
+            });
+            names.push((id, bounds, *enabled, within, scope));
+        }
+        for (id, bounds, enabled, within, scope) in names {
+            let mut name = |id| node(&mut self.identities, Identity::Control(id, 0));
+            let neighbours = ways.get(&id).copied().unwrap_or_default();
+            let button = Button {
+                enabled,
+                within,
+                neighbours: neighbours.map(|way| way.map(&mut name)),
+                settled: true,
+            };
+            layout.add(name(id), bounds, button, scope);
+        }
+        layout
     }
 
     /// Tell the game's maker about text a player cannot read, once for each.
@@ -458,13 +608,36 @@ impl Display {
     /// density.
     pub(in crate::game) fn cut_text(
         theme: &Theme,
-        (extent, density): ([u32; 2], f64),
+        output: ([u32; 2], f64),
         description: &[Group],
         touch: Option<&TouchOverlay>,
     ) -> crate::Result<Vec<String>> {
+        let cut = Self::laid(theme, output, description, touch)?.cut;
+        Ok(cut.into_iter().map(|line| line.text).collect())
+    }
+
+    /// Where the keys go from each control of an interface in a picture of this size: left, right,
+    /// up and down.
+    pub(in crate::game) fn ways(
+        theme: &Theme,
+        output: ([u32; 2], f64),
+        description: &[Group],
+    ) -> crate::Result<Vec<(u64, [Option<u64>; 4])>> {
+        Ok(Self::laid(theme, output, description, None)?.ways)
+    }
+
+    fn laid(
+        theme: &Theme,
+        (extent, density): ([u32; 2], f64),
+        description: &[Group],
+        touch: Option<&TouchOverlay>,
+    ) -> crate::Result<Placed> {
         let mut kind = Type::new(theme)
             .map_err(|(name, error)| crate::Error::invalid(name, error.to_string()))?;
-        let held = vec![State::Idle; description.iter().map(|group| group.elements.len()).sum()];
+        let held =
+            vec![Held::of(State::Idle); description.iter().map(|group| group.elements.len()).sum()];
+        let groups = description.iter();
+        let groups: Vec<_> = groups.filter(|group| group.place != Place::Over).collect();
         let scene = layout::Scene {
             canvas: Canvas::new(
                 extent,
@@ -473,13 +646,13 @@ impl Display {
                 theme.scale,
             ),
             theme,
-            groups: description,
+            groups: &groups,
             touch,
+            art: &art::Art::default(),
             held: &held,
             scrolled: &HashMap::new(),
         };
-        let cut = layout::place(&mut kind, &scene).cut;
-        Ok(cut.into_iter().map(|line| line.text).collect())
+        Ok(layout::place(&mut kind, &scene))
     }
 
     /// The picture that was painted is on the screen, and its game has the focus on this control.
@@ -525,7 +698,6 @@ impl Display {
         // The router works in output pixels.
         let pixel = unit / f64::from(self.scale);
         let focused = self.router.focus();
-        let stats = self.tree.as_ref().map(Tree::stats);
         let mut keys: Vec<_> = self
             .submitted_keys
             .iter()
@@ -576,8 +748,10 @@ impl Display {
             }).collect::<Vec<_>>(),
             "texts": self.text_witness(),
             "cut": self.placed.cut.iter().map(|line| &line.text).collect::<Vec<_>>(),
-            "layouts_built": stats.map(|stats| stats.layouts),
-            "paint_lists": stats.map(|stats| stats.lists),
+            "labels": self.labels.stands().map(|(at, size)| [at, size].concat()).collect::<Vec<_>>(),
+            "layouts_built": self.layouts,
+            "labels_built": self.labels.laid,
+            "paint_lists": self.lists,
         })
     }
 
@@ -600,6 +774,9 @@ impl Display {
     }
 
     pub(super) fn route(&mut self, event: Event<KeyCode>, now: Duration, game: &mut TestGame) {
+        let Some(event) = reader::write(event, game) else {
+            return;
+        };
         let raw_key = match &event {
             Event::Press {
                 contact: Contact::Key(code),
@@ -732,7 +909,9 @@ impl Display {
                 if let Some(&key) = self.submitted_keys.get(&node) {
                     let edit = released.map_or(Edit::Press, |at| self.pressed_part(key, at));
                     let interface = game.screen.interface.get_mut();
-                    if edit == Edit::Press {
+                    if released.is_some() && interface.is_field(key) {
+                        interface.edits.push((key, Edit::Take));
+                    } else if edit == Edit::Press {
                         interface.activation = Some(key);
                     } else {
                         interface.edits.push((key, edit));
@@ -762,31 +941,6 @@ impl Display {
     }
 }
 
-impl Draw {
-    fn kind(&self, identities: &mut HashMap<Identity, NodeId>) -> NodeKind {
-        match self {
-            Self::Plate(plate, shadow) => NodeKind::Plate(*plate, *shadow),
-            Self::Marks(marks) => NodeKind::Marks(marks.clone()),
-            Self::Button {
-                enabled,
-                near,
-                within,
-            } => {
-                let [before, after] =
-                    near.map(|id| id.map(|id| node(identities, Identity::Control(id, 0))));
-                NodeKind::Button(Button {
-                    enabled: *enabled,
-                    within: within.map(|[x, y, width, height]| Box2 {
-                        origin: [x, y],
-                        size: [width, height],
-                    }),
-                    neighbours: [None, None, before, after],
-                })
-            }
-        }
-    }
-}
-
 /// A display's density as the interface is laid out at it.
 pub(in crate::game) fn whole_density(density: f64) -> u32 {
     if density < 1.5 {
@@ -805,14 +959,6 @@ fn typeface(theme: &Theme) -> Result<Type, GameError> {
 fn node(identities: &mut HashMap<Identity, NodeId>, identity: Identity) -> NodeId {
     let next = 4 + u32::try_from(identities.len()).expect("interface node count fits u32");
     *identities.entry(identity).or_insert(next)
-}
-
-/// A node over the whole picture.
-fn whole(id: NodeId, kind: NodeKind) -> Node {
-    let mut node = Node::new(id, kind);
-    node.size = [Size::new(SizeRule::Fraction(1.0)); 2];
-    node.full_bleed = true;
-    node
 }
 
 #[expect(

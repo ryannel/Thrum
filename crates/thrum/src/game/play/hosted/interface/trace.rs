@@ -45,7 +45,7 @@ impl Display {
         game: &mut TestGame,
         extent: [u32; 2],
         reflow: bool,
-    ) -> Result<Painted> {
+    ) -> Painted {
         game.sync_touch_bindings();
         let interface = game.screen.interface.borrow();
         let groups = if reflow {
@@ -53,16 +53,14 @@ impl Display {
         } else {
             &interface.draft
         };
-        let modal = groups.iter().any(|g| g.place.exclusive());
+        let modal = groups.iter().any(crate::frame::ui::Group::exclusive);
         let touch = (!modal)
             .then(|| game.screen.input.touch.overlay())
             .flatten();
         let mut highlight = None;
         self.enlarge(game);
-        let list = self
-            .paint(extent, groups, touch, |id| highlight = Some(id))
-            .map_err(|e| Error::invalid("trace layout", e.to_string()))?;
-        Ok(Painted { list, highlight })
+        let list = self.paint(extent, groups, touch.as_ref(), |id| highlight = Some(id));
+        Painted { list, highlight }
     }
 
     pub(in crate::game) fn submit_layout(&mut self, game: &TestGame, now: Duration) {
@@ -97,7 +95,7 @@ impl Display {
             .find(|g| g.place.exclusive())
             .and_then(|g| {
                 g.elements.iter().find_map(|e| match e {
-                    super::Element::Text(title, ..) => Some(title),
+                    super::Element::Text(title, ..) => Some(&title.text),
                     _ => None,
                 })
             });
@@ -240,6 +238,10 @@ impl Display {
             Raw::Hover(p) => Some(Event::Hover(p)),
             Raw::Scroll(p, by) => Some(Event::Scroll(p, by)),
             Raw::Interrupted => Some(Event::Interrupted),
+            Raw::Typed(ref text) => {
+                super::reader::typed(text, game);
+                None
+            }
             Raw::Motion(delta) => {
                 game.screen.input.movement(delta);
                 None

@@ -166,13 +166,7 @@ pub(super) fn install_program(
         new_has_interface.then_some(&new_test_game.theme),
         host.source().interface_output,
     )?
-    .map(SceneState::new);
-    #[cfg(feature = "ui")]
-    let new_interface_config = new_interface_display
-        .as_ref()
-        .map(|_| interface::Display::config());
-    #[cfg(not(feature = "ui"))]
-    let new_interface_config = None;
+    .map(|display| SceneState::new(display.read_by(&host.source().reader)));
     let cooked: Option<thrum_asset_gpu::CookedSource> = new_assets.store.clone().map(Into::into);
     let soils = cooked.clone();
     let sprite_capacity = if new_assets.frames.is_empty() {
@@ -196,6 +190,12 @@ pub(super) fn install_program(
         .ok_or_else(|| rejected("too many world sprite slots"))?;
     let (reader, contribution) =
         AssetReader::prepare(new_assets, cooked, &mut scene, (&new_test_game, false))?;
+    #[cfg(feature = "ui")]
+    let new_interface_config = new_interface_display
+        .as_ref()
+        .map(|_| interface::Display::config(&reader));
+    #[cfg(not(feature = "ui"))]
+    let new_interface_config = None;
     let loading = reader.loading.clone();
     let stats = contribution
         .as_ref()

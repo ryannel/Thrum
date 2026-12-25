@@ -15,6 +15,9 @@ use web_sys::HtmlCanvasElement;
 use super::{Game, hosted::Hosted};
 use crate::{Error, Result};
 
+#[cfg(feature = "ui")]
+mod reader;
+
 /// A page's game on its way to its first picture.
 type Starting<'a> = Pin<Box<dyn Future<Output = std::result::Result<Box<Hosted>, JsValue>> + 'a>>;
 
@@ -242,7 +245,7 @@ pub(super) fn launch(game: Game) -> Result {
         let started = start.await;
         let page = match started {
             Ok(hosted) => Box::pin(PageGame::new(
-                canvas,
+                canvas.clone(),
                 1,
                 *hosted,
                 ControlTiming::FrameSnapshot,
@@ -252,7 +255,7 @@ pub(super) fn launch(game: Game) -> Result {
             Err(error) => Err(error),
         };
         match page {
-            Ok(page) => publish(&window, page),
+            Ok(page) => publish(&window, &canvas, page),
             Err(error) => set(&window, "thrumError", &error),
         }
     });
@@ -463,8 +466,12 @@ fn report_proof_assets(window: &web_sys::Window, head: thrum_asset::Head) {
     }
 }
 
-fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
+fn publish(window: &web_sys::Window, canvas: &HtmlCanvasElement, page: PageGame<Hosted>) {
     let page = Rc::new(RefCell::new(page));
+    #[cfg(feature = "ui")]
+    reader::listen(canvas, &page);
+    #[cfg(not(feature = "ui"))]
+    let _ = canvas;
     let api = Object::new();
     let state = Rc::clone(&page);
     let frame = Closure::<dyn FnMut(f64) -> std::result::Result<bool, JsValue>>::new(move |now| {
@@ -479,7 +486,11 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
                 .set_interface_output(window.device_pixel_ratio(), read_safe_area(&window));
         }
         PageRuntime::frame(&mut *game, now)?;
-        Ok(game.shell.presented() != before)
+        let drew = game.shell.presented() != before;
+        drop(game);
+        #[cfg(feature = "ui")]
+        reader::tell(&state);
+        Ok(drew)
     });
     set(&api, "frame", &frame.into_js_value());
     let state = Rc::clone(&page);

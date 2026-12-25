@@ -1,29 +1,36 @@
 //! Where everything in the interface stands, in whole output pixels.
 //!
-//! A frame function says what is on the screen and in which of nine places. This decides the rest:
-//! how large a point is on this picture, how wide a column has to be, where a line breaks, what
-//! stands on a panel and what on the scene, and what moves aside when two places meet. A line takes
-//! the width it needs up to [`MEASURE`], and nothing is ever shortened: a column that is too tall
-//! is set a little smaller and then scrolls, and what still stands under another is named in
-//! [`Placed::cut`].
+//! A frame function says what is on the screen, in which of nine places or at one of its own, and
+//! what stands beside what. This decides the rest: how large a point is on this picture, how wide a
+//! column has to be, where a line breaks, what stands on a panel and what on the scene, and what
+//! moves aside when two places meet. A line takes the width it needs up to [`MEASURE`], and nothing
+//! is ever shortened: a column that is too tall is set a little smaller and then scrolls, and what
+//! still stands under another is named in [`Placed::cut`].
 
 use std::{collections::HashMap, sync::Arc};
 
-use thrum_ui::{Alignment, Atlas, Face, FaceError, FaceText, Marks, Plate, Shadow, TextRun};
+use thrum_ui::{Alignment, Atlas, Face, FaceError, FaceText, Marks, Plate, Shadow, Span, TextRun};
 
 use crate::{
-    Size, Theme,
+    Size, SpriteAsset, Theme,
     frame::{
         touch::TouchOverlay,
-        ui::{Align, Control, Element, Glyph, Group, Look, Place, Prompt, Works, linear},
+        ui::{
+            Align, Bar, Control, Element, Glyph, Group, Kind, Look, Nest, Picture, Place, Prompt,
+            Setting, Skin, Words, Works, linear,
+        },
     },
 };
 
-use super::Identity;
+use super::{Identity, art::Art};
 
+mod cells;
+mod chart;
 mod lanes;
+mod nest;
 mod scroll;
 mod values;
+mod ways;
 
 pub(super) use scroll::{Band, BandKey};
 pub(super) use values::{Grip, Part};
@@ -87,7 +94,7 @@ impl Canvas {
     }
 
     /// Left, top, right and bottom of what may hold the interface.
-    fn safe(&self) -> [f64; 4] {
+    pub(super) fn safe(&self) -> [f64; 4] {
         let edge = (EDGE * self.unit).round();
         [
             self.insets[0] + edge,
@@ -98,15 +105,25 @@ impl Canvas {
     }
 }
 
-/// What one node draws.
+/// What one item draws.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Draw {
     Plate(Plate, Option<Shadow>),
     Marks(Marks),
+    /// A picture over its box, turned about its middle.
+    Picture {
+        asset: SpriteAsset,
+        tint: [f32; 4],
+        turned: f32,
+    },
+    /// A picture round its box: so many texels of its edge, so many pixels wide.
+    Frame {
+        asset: SpriteAsset,
+        tint: [f32; 4],
+        edge: [f32; 2],
+    },
     Button {
         enabled: bool,
-        /// The controls before and after it in its menu, by their numbers.
-        near: [Option<u64>; 2],
         /// The part of the picture where it can be seen, while it scrolls.
         within: Option<[f64; 4]>,
     },
@@ -114,23 +131,115 @@ pub(super) enum Draw {
 
 impl Draw {
     /// Rows of the sprite table it takes.
-    fn rows(&self) -> usize {
+    pub(super) fn rows(&self) -> usize {
         match self {
             Self::Plate(_, shadow) => 1 + usize::from(shadow.is_some()),
             Self::Marks(marks) => {
                 marks.glyphs.len() + marks.shade.as_ref().map_or(0, |shade| shade.0.len())
             }
+            Self::Picture { .. } | Self::Frame { .. } => 1,
             Self::Button { .. } => 0,
         }
     }
 }
 
-/// One node: its box in output pixels, left, top, width and height.
+/// A box that something is drawn inside of, left, top, width and height.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Clip {
+    pub(super) rect: [f64; 4],
+    pub(super) radius: f64,
+    /// Over how many pixels inside its edge what it holds fades.
+    pub(super) fade: f64,
+}
+
+/// What the boxes an item is in do to it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Shown {
+    pub(super) clip: Option<Clip>,
+    pub(super) alpha: f32,
+    /// How many times as large it is drawn, and where that puts it: a point of the layout is drawn
+    /// at `grown` times itself, and `shift` from there.
+    pub(super) grown: f64,
+    pub(super) shift: [f64; 2],
+}
+
+impl Default for Shown {
+    fn default() -> Self {
+        Self {
+            clip: None,
+            alpha: 1.0,
+            grown: 1.0,
+            shift: [0.0; 2],
+        }
+    }
+}
+
+/// One thing to draw or to press: its box in output pixels, left, top, width and height.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Item {
     pub(super) key: Identity,
     pub(super) rect: [f64; 4],
     pub(super) draw: Draw,
+    pub(super) shown: Shown,
+}
+
+impl Item {
+    pub(super) fn new(key: Identity, rect: [f64; 4], draw: Draw) -> Self {
+        Self {
+            key,
+            rect,
+            draw,
+            shown: Shown::default(),
+        }
+    }
+
+    /// The box as a player sees it, larger or smaller than it was laid out.
+    pub(super) fn seen(&self) -> [f64; 4] {
+        let Shown { grown, shift, .. } = self.shown;
+        let [x, y, wide, high] = self.rect;
+        [
+            x.mul_add(grown, shift[0]),
+            y.mul_add(grown, shift[1]),
+            wide * grown,
+            high * grown,
+        ]
+    }
+
+    fn shifted(mut self, [x, y]: [f64; 2]) -> Self {
+        let shift = |[left, top, width, height]: [f64; 4]| [left + x, top + y, width, height];
+        self.rect = shift(self.rect);
+        if let Draw::Button { within, .. } = &mut self.draw {
+            *within = within.map(shift);
+        }
+        let shown = &mut self.shown;
+        if let Some(clip) = &mut shown.clip {
+            clip.rect = shift(clip.rect);
+        }
+        shown.shift = [
+            x.mul_add(1.0 - shown.grown, shown.shift[0]),
+            y.mul_add(1.0 - shown.grown, shown.shift[1]),
+        ];
+        self
+    }
+
+    /// Draw only what is inside this, too.
+    fn clipped(&mut self, clip: Clip) {
+        let Some(old) = self.shown.clip else {
+            self.shown.clip = Some(clip);
+            return;
+        };
+        let end = |[x, y, wide, high]: [f64; 4]| [x + wide, y + high];
+        let (outer, inner) = (end(clip.rect), end(old.rect));
+        let low = [0, 1].map(|axis| clip.rect[axis].max(old.rect[axis]));
+        let high = [0, 1].map(|axis| outer[axis].min(inner[axis]).max(low[axis]));
+        let rect = [low[0], low[1], high[0] - low[0], high[1] - low[1]];
+        // One that is whole keeps its corners.
+        self.shown.clip = Some(if rect.map(f64::to_bits) == old.rect.map(f64::to_bits) {
+            old
+        } else {
+            Clip { rect, ..clip }
+        });
+    }
 }
 
 /// One text as it was placed, for a report.
@@ -161,12 +270,15 @@ pub(super) struct Placed {
     pub(super) grips: Vec<Grip>,
     /// The columns that scroll.
     pub(super) bands: Vec<Band>,
+    /// Where left, right, up and down go from each control that can be pressed.
+    pub(super) ways: Vec<(u64, [Option<u64>; 4])>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct RunKey {
     text: String,
-    face: usize,
+    /// Where each part ends, and its face or the picture's size.
+    parts: Vec<(usize, Voiced)>,
     pixels: u32,
     width: u32,
     alignment: u8,
@@ -187,8 +299,21 @@ struct Voice {
     pixels: u32,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Voiced {
+    Face(usize),
+    Picture([u32; 2]),
+}
+
+/// One part of a text that is to be set.
+#[derive(Clone, Copy)]
+enum Piece<'a> {
+    Say { text: &'a str, heading: bool },
+    Picture([u32; 2]),
+}
+
 struct Set {
-    face: usize,
+    parts: Vec<Voiced>,
     pixels: u32,
     run: Arc<TextRun>,
 }
@@ -247,12 +372,33 @@ impl Type {
         clippy::cast_sign_loss,
         reason = "a column's width is a small positive number of pixels"
     )]
-    fn set(&mut self, text: &str, voice: Voice, width: f64, align: Align, tabular: bool) -> Set {
-        let face = self.face(text, voice.heading);
+    fn compose(
+        &mut self,
+        pieces: &[Piece<'_>],
+        voice: Voice,
+        width: f64,
+        align: Align,
+        tabular: bool,
+    ) -> Set {
         let pixels = voice.pixels;
+        let mut text = String::new();
+        let parts: Vec<_> = pieces
+            .iter()
+            .map(|piece| match *piece {
+                Piece::Say {
+                    text: said,
+                    heading,
+                } => {
+                    text.push_str(said);
+                    let face = self.face(said, heading || voice.heading);
+                    (text.len(), Voiced::Face(face))
+                }
+                Piece::Picture(size) => (text.len(), Voiced::Picture(size)),
+            })
+            .collect();
         let key = RunKey {
-            text: text.to_owned(),
-            face,
+            text,
+            parts,
             pixels,
             width: width.max(1.0) as u32,
             alignment: align as u8,
@@ -274,17 +420,38 @@ impl Type {
                 0.0
             },
         };
-        let face_of = self.atlas.face(face);
-        let entry = self
-            .runs
-            .entry(key)
-            .or_insert_with(|| (true, Arc::new(TextRun::of_face(face_of, text, options))));
+        let parts: Vec<_> = key.parts.iter().map(|(_, part)| *part).collect();
+        let atlas = &self.atlas;
+        let entry = self.runs.entry(key).or_insert_with(|| {
+            let spans: Vec<_> = pieces
+                .iter()
+                .zip(&parts)
+                .map(|(piece, voiced)| match (*piece, *voiced) {
+                    (Piece::Say { text, .. }, Voiced::Face(face)) => {
+                        Span::Words(atlas.face(face), text)
+                    }
+                    (_, Voiced::Picture(size)) | (Piece::Picture(size), _) => Span::Picture(size),
+                })
+                .collect();
+            (true, Arc::new(TextRun::of_spans(&spans, options)))
+        });
         entry.0 = true;
         Set {
-            face,
+            parts,
             pixels,
             run: Arc::clone(&entry.1),
         }
+    }
+
+    fn set(&mut self, text: &str, voice: Voice, width: f64, align: Align, tabular: bool) -> Set {
+        let heading = voice.heading;
+        self.compose(
+            &[Piece::Say { text, heading }],
+            voice,
+            width,
+            align,
+            tabular,
+        )
     }
 
     /// Set text no wider than `width`, its lines of one length where they are centred: a last word
@@ -292,20 +459,21 @@ impl Type {
     /// text, which is dear to set again and again.
     fn balanced(
         &mut self,
-        text: &str,
+        pieces: &[Piece<'_>],
         voice: Voice,
         width: f64,
         align: Align,
         tabular: bool,
     ) -> Set {
-        let set = self.set(text, voice, width, Align::Left, tabular);
+        let set = self.compose(pieces, voice, width, Align::Left, tabular);
         let [mut widest, height] = set.size();
         let lines = height / f64::from(voice.pixels);
         if align == Align::Center && lines > 1.6 && lines < 16.0 {
             let mut narrowest = widest / 2.0;
             while widest - narrowest > f64::from(voice.pixels) / 4.0 {
                 let middle = f64::midpoint(narrowest, widest).round();
-                let tried = self.set(text, voice, middle, Align::Left, tabular).size();
+                let tried = self.compose(pieces, voice, middle, Align::Left, tabular);
+                let tried = tried.size();
                 if tried[1] > height || tried[0] > middle {
                     narrowest = middle;
                 } else {
@@ -313,24 +481,37 @@ impl Type {
                 }
             }
         }
-        self.set(text, voice, widest.ceil(), align, tabular)
+        self.compose(pieces, voice, widest.ceil(), align, tabular)
     }
 
+    /// The letters of a text that is all of one part.
     fn marks(&mut self, set: &Set, tint: [f32; 4], shade: bool) -> Marks {
+        self.part_marks(set, 0, tint, shade)
+    }
+
+    fn part_marks(&mut self, set: &Set, part: usize, tint: [f32; 4], shade: bool) -> Marks {
         let light = 0.2126 * tint[0] + 0.7152 * tint[1] + 0.0722 * tint[2] > 0.2;
+        let Some(Voiced::Face(face)) = set.parts.get(part).copied() else {
+            return Marks {
+                glyphs: Arc::default(),
+                tint,
+                shade: None,
+            };
+        };
+        let span = (&*set.run, u32::try_from(part).unwrap_or(u32::MAX));
         Marks {
-            glyphs: self.atlas.marks(set.face, set.pixels, &set.run, None),
+            glyphs: self.atlas.marks(face, set.pixels, span, None),
             tint,
             // Dark letters are for a bright scene, which a dark shadow would only muddy.
             shade: (shade && light).then(|| {
                 // Thin strokes need more under them than a banner's.
-                let (depth, gain) = if set.face % 2 == HEADING {
+                let (depth, gain) = if face % 2 == HEADING {
                     (0.7, 3)
                 } else {
                     (0.9, 6)
                 };
                 (
-                    self.atlas.marks(set.face, set.pixels, &set.run, Some(gain)),
+                    self.atlas.marks(face, set.pixels, span, Some(gain)),
                     [0.0, 0.004, 0.012, depth * tint[3]],
                     (f64::from(set.pixels) / 24.0).round(),
                 )
@@ -351,7 +532,7 @@ struct Block {
     items: Vec<Item>,
     lines: Vec<Line>,
     grips: Vec<Grip>,
-    band: Option<Band>,
+    bands: Vec<Band>,
     /// Where what scrolls of it begins and ends, if it has to.
     scrolls: Option<[f64; 2]>,
     /// How tall it is whatever is in it, for a menu whose pages change under one title.
@@ -360,7 +541,29 @@ struct Block {
 
 impl Block {
     fn push(&mut self, key: Identity, rect: [f64; 4], draw: Draw) {
-        self.items.push(Item { key, rect, draw });
+        self.items.push(Item::new(key, rect, draw));
+    }
+
+    /// Draw it so many times as large about its middle, and so clear. It keeps its room.
+    fn drawn(&mut self, grown: f64, alpha: f32) {
+        let middle = self.size.map(|side| side / 2.0);
+        for item in &mut self.items {
+            let shown = &mut item.shown;
+            shown.alpha *= alpha;
+            shown.grown *= grown;
+            for (axis, middle) in middle.into_iter().enumerate() {
+                let about = middle * (1.0 - grown);
+                shown.shift[axis] = shown.shift[axis].mul_add(grown, about);
+                if let Some(clip) = &mut shown.clip {
+                    clip.rect[axis] = clip.rect[axis].mul_add(grown, about);
+                    clip.rect[axis + 2] *= grown;
+                }
+            }
+            if let Some(clip) = &mut shown.clip {
+                clip.radius *= grown;
+                clip.fade *= grown;
+            }
+        }
     }
 
     /// Note a text that was pushed, for a report.
@@ -378,25 +581,18 @@ impl Block {
 
     fn absorb(&mut self, other: Self, [x, y]: [f64; 2]) {
         let shift = |[left, top, width, height]: [f64; 4]| [left + x, top + y, width, height];
-        self.items.extend(other.items.into_iter().map(|mut item| {
-            if let Draw::Button { within, .. } = &mut item.draw {
-                *within = within.map(shift);
-            }
-            Item {
-                rect: shift(item.rect),
-                ..item
-            }
-        }));
+        let items = other.items.into_iter();
+        self.items.extend(items.map(|item| item.shifted([x, y])));
         self.lines.extend(other.lines.into_iter().map(|line| Line {
             rect: shift(line.rect),
             ..line
         }));
         let grips = other.grips.into_iter();
         self.grips.extend(grips.map(|grip| grip.shifted([x, y])));
-        if let Some(mut band) = other.band {
+        self.bands.extend(other.bands.into_iter().map(|mut band| {
             band.view = shift(band.view);
-            self.band = Some(band);
-        }
+            band
+        }));
         if let Some([start, end]) = other.scrolls {
             // Of two parts in one column, the first keeps its top and the last its foot.
             let first = self.scrolls.map_or(start + y, |[first, _]| first);
@@ -408,15 +604,28 @@ impl Block {
 
 /// What stands on one line of a column.
 enum Row<'a> {
-    Text(usize, &'a str, Look),
-    Bar(usize, f32),
+    Text(usize, &'a Words, Look),
+    Bar(usize, &'a Bar),
     Prompts(Vec<(usize, &'a Prompt)>),
-    Control(&'a Control, State),
+    Control(&'a Control, Held),
+    Picture(usize, &'a Picture),
+    /// A box, and what stands in it.
+    Nest(usize, &'a Nest, Vec<Row<'a>>),
+    /// The room that is left over.
+    Space,
+    Mark(usize, &'a crate::frame::ui::Mark),
+}
+
+/// What is drawn behind something: a colour, or a picture in that colour.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Backing {
+    tint: [f32; 4],
+    skin: Option<Skin>,
 }
 
 /// Rows that share a panel, or stand together on the scene.
 struct Section<'a> {
-    panel: Option<[f32; 4]>,
+    panel: Option<Backing>,
     rows: Vec<Row<'a>>,
     /// The first row that stays in sight at the bottom.
     foot: Option<usize>,
@@ -427,10 +636,11 @@ struct Section<'a> {
 pub(super) struct Scene<'a> {
     pub(super) canvas: Canvas,
     pub(super) theme: &'a Theme,
-    pub(super) groups: &'a [Group],
+    pub(super) groups: &'a [&'a Group],
     pub(super) touch: Option<&'a TouchOverlay>,
+    pub(super) art: &'a Art,
     /// How each control is held, in the order described.
-    pub(super) held: &'a [State],
+    pub(super) held: &'a [Held],
     /// How far each column that scrolls has been scrolled, in output pixels.
     pub(super) scrolled: &'a HashMap<BandKey, f64>,
 }
@@ -443,10 +653,37 @@ pub(super) enum State {
     Pressed,
 }
 
+/// How a control is held, and how far its look has come to showing it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Held {
+    pub(super) state: State,
+    /// From none to one: how much it shows the focus, and how far it is pressed in.
+    pub(super) lit: f32,
+    pub(super) sunk: f32,
+}
+
+impl Held {
+    pub(super) const fn of(state: State) -> Self {
+        Self {
+            state,
+            lit: match state {
+                State::Idle => 0.0,
+                State::Focused | State::Pressed => 1.0,
+            },
+            sunk: match state {
+                State::Pressed => 1.0,
+                State::Idle | State::Focused => 0.0,
+            },
+        }
+    }
+}
+
 /// One group's column being set: its unit after any reduction, and its place among the groups.
 #[derive(Clone, Copy)]
 struct Column<'a> {
     theme: &'a Theme,
+    art: &'a Art,
+    scrolled: &'a HashMap<BandKey, f64>,
     unit: f64,
     group: usize,
     place: Place,
@@ -456,6 +693,20 @@ struct Column<'a> {
     turns: Option<&'a [Prompt; 2]>,
     /// How tall a menu with pages can be. All its pages are then of one size.
     framed: Option<f64>,
+    /// How things narrower than their box stand in it.
+    align: Align,
+    /// How the texts of its part of the screen stand, for a box in it that says nothing else.
+    texts: Align,
+    /// How wide the controls of a page are, for one under another to end where it does.
+    buttons: f64,
+    /// Whether this is inside a box, where controls are only as wide as they have to be.
+    nested: bool,
+    /// How tall a tile or a panel in it is at least, to be as tall as those beside it.
+    stretch: f64,
+    /// What texts are drawn in that name no colour, where that is not the theme's ink.
+    ink: Option<[f32; 4]>,
+    /// A number for its title and its open page, which its lists that scroll are known by.
+    head: u64,
 }
 
 #[expect(
@@ -490,15 +741,16 @@ impl Column<'_> {
     }
 
     fn centred(&self) -> bool {
-        matches!(
-            self.place,
-            Place::TopCenter
-                | Place::Center
-                | Place::BottomCenter
-                | Place::Modal
-                | Place::Page
-                | Place::Cover
-        )
+        self.align == Align::Center
+    }
+
+    /// How far from the left something this wide stands in more room.
+    fn aside(&self, spare: f64) -> f64 {
+        match self.align {
+            Align::Left => 0.0,
+            Align::Center => (spare / 2.0).round(),
+            Align::Right => spare,
+        }
     }
 
     fn border(&self) -> f32 {
@@ -523,16 +775,78 @@ impl Column<'_> {
 
     /// A text at its size. A banner or a poster gives way to the picture's width first, down to a
     /// title's size.
-    fn text(&self, kind: &mut Type, text: &str, look: &Look, width: f64) -> Set {
+    fn text(&self, kind: &mut Type, words: &Words, look: &Look, width: f64) -> Set {
         let mut voice = self.voice(look.size);
         if look.size.display() {
-            let natural = kind.set(text, voice, 1e6, Align::Left, look.tabular).size()[0];
+            let pieces = self.pieces(words, voice);
+            let natural = kind.compose(&pieces, voice, 1e6, Align::Left, look.tabular);
+            let natural = natural.size()[0];
             if natural > width {
                 let fitted = (f64::from(voice.pixels) * width / natural).floor() as u32;
                 voice.pixels = fitted.max(self.voice(Size::Title).pixels);
             }
         }
-        kind.balanced(text, voice, width, look.align, look.tabular)
+        let pieces = self.pieces(words, voice);
+        kind.balanced(&pieces, voice, width, look.align, look.tabular)
+    }
+
+    /// The parts of a text at the size it is set in. A picture is a little taller than a capital.
+    fn pieces<'w>(&self, words: &'w Words, voice: Voice) -> Vec<Piece<'w>> {
+        let piece = |(part, text): (crate::frame::ui::Part, &'w str)| match part.picture {
+            None => Piece::Say {
+                text,
+                heading: part.strong,
+            },
+            Some(picture) => {
+                let high = (f64::from(voice.pixels) * 1.15).round();
+                let [across, down] = self.art.size(picture).unwrap_or([1.0; 2]);
+                let wide = (high * f64::from(across / down)).round().max(1.0);
+                Piece::Picture([wide, high].map(|side| side as u32))
+            }
+        };
+        words.each().map(piece).collect()
+    }
+
+    /// Draw a text's parts, each in its own colour where it has one.
+    fn write(
+        &self,
+        kind: &mut Type,
+        block: &mut Block,
+        (element, words): (usize, &Words),
+        (set, rect): (&Set, [f64; 4]),
+        (tint, shade): ([f32; 4], bool),
+    ) {
+        for (at, (part, _)) in words.each().enumerate() {
+            let key = Identity::Element(self.group, element, at);
+            if let Some(asset) = part.picture {
+                let span = u32::try_from(at).unwrap_or(u32::MAX);
+                let place = set.run.glyphs().iter().find(|glyph| glyph.span == span);
+                let (Some(place), Some(Voiced::Picture([wide, high]))) = (place, set.parts.get(at))
+                else {
+                    continue;
+                };
+                let [x, y] = place.pen.map(|side| side as f64);
+                let [r, g, b, a] = part.color.map_or([1.0; 4], linear);
+                block.push(
+                    key,
+                    [rect[0] + x, rect[1] + y, f64::from(*wide), f64::from(*high)],
+                    Draw::Picture {
+                        asset,
+                        tint: [r, g, b, a * tint[3]],
+                        turned: 0.0,
+                    },
+                );
+                continue;
+            }
+            let tint = part.color.map_or(tint, |color| {
+                let [r, g, b, a] = linear(color);
+                [r, g, b, a * tint[3]]
+            });
+            let marks = kind.part_marks(set, at, tint, shade);
+            block.push(key, rect, Draw::Marks(marks));
+        }
+        let key = Identity::Element(self.group, element, 0);
+        block.say(key, &words.text, self.place, set.pixels, rect);
     }
 
     /// The caps a prompt's label is drawn on: four for WASD, one for most.
@@ -617,7 +931,7 @@ impl Column<'_> {
                         fill: face,
                         border: self.unit.max(1.0) as f32,
                         edge: [1.0, 1.0, 1.0, 0.35],
-                        blur: 0.0,
+                        ..Plate::default()
                     },
                     None,
                 ),
@@ -706,23 +1020,29 @@ impl Column<'_> {
         whole
     }
 
-    fn control(&self, kind: &mut Type, control: &Control, state: State, width: f64) -> Block {
+    fn control(&self, kind: &mut Type, control: &Control, held: Held, width: f64) -> Block {
         match &control.works {
-            Works::Press => {}
+            Works::Press | Works::Tile => {}
             Works::Tabs(names, open) => {
-                return self.tabs(kind, control, (names, *open), state, width);
+                return self.tabs(kind, control, (names, *open), held, width);
             }
-            _ => return self.value(kind, control, state, width),
+            Works::Slot(cell) => return self.slot(kind, (control, cell), held, width),
+            _ => return self.value(kind, control, held, width),
         }
         let mut block = Block::default();
         let tinted = |[r, g, b, _]: [f32; 4], a: f32| [r, g, b, a];
-        let tones = self.tones(control.enabled, state);
+        let tones = self.tones(control.enabled, held);
         let text = tones.text;
         let side = self.px(14.0);
-        let room = (width - 2.0 * side).max(1.0);
         let card = control.detail.is_some();
+        let icon = self.icon(control);
+        let room = (width - 2.0 * side - icon.map_or(0.0, |[wide, _]| wide)).max(1.0);
         let align = if card { Align::Left } else { Align::Center };
-        let label = kind.balanced(&control.label, self.strong(16.0), room, align, true);
+        let label = [Piece::Say {
+            text: &control.label,
+            heading: true,
+        }];
+        let label = kind.balanced(&label, self.strong(16.0), room, align, true);
         let detail = control
             .detail
             .as_ref()
@@ -730,21 +1050,36 @@ impl Column<'_> {
         let mut rows = vec![(label, control.label.as_str(), text)];
         if let (Some(set), Some(detail)) = (detail, &control.detail) {
             // Dark letters on the accent fade sooner than pale ones on a panel.
-            let chosen = matches!(state, State::Focused | State::Pressed);
-            let faint = if chosen { 0.88 } else { 0.72 };
+            let faint = 0.16_f32.mul_add(held.lit, 0.72);
             rows.push((set, detail, tinted(text, text[3] * faint)));
         }
         let gap = self.px(2.0);
         let tall =
             rows.iter().map(|row| row.0.size()[1]).sum::<f64>() + if card { gap } else { 0.0 };
-        let height = (tall + 2.0 * self.px(if card { 11.0 } else { 8.0 })).max(self.px(44.0));
+        let around = 2.0 * self.px(if card { 11.0 } else { 8.0 });
+        let high = icon.map_or(0.0, |[_, high]| high);
+        let height = (tall.max(high) + around).max(self.px(44.0));
         let key = |part: u8| Identity::Control(control.id, part);
-        self.plate(&mut block, control, &tones, [width, height]);
+        self.plate(&mut block, control, (&tones, held), [width, height]);
         let mut y = ((height - tall) / 2.0).round();
+        let mut start = side;
+        if let Some([across, high]) = icon {
+            let label = rows[0].0.size()[0];
+            if !card {
+                start = ((width - label - across) / 2.0).round();
+            }
+            let gap = self.px(if card { 12.0 } else { 9.0 });
+            let at = [start, ((height - high) / 2.0).round(), across - gap, high];
+            if let Some(asset) = control.icon {
+                let tint = [1.0, 1.0, 1.0, if control.enabled { 1.0 } else { 0.4 }];
+                block.push(key(4), at, self.fitted(asset, tint, 0.0));
+            }
+            start += across;
+        }
         for (part, (set, value, tint)) in rows.into_iter().enumerate() {
             let [wide, high] = set.size();
-            let x = if card {
-                side
+            let x = if card || icon.is_some() {
+                start
             } else {
                 ((width - wide) / 2.0).round()
             };
@@ -755,12 +1090,26 @@ impl Column<'_> {
             y += high + gap;
         }
         block.size = [width, height];
+        self.press_in(&mut block, held);
         block
+    }
+
+    /// Have it give way a little under a finger.
+    fn press_in(&self, block: &mut Block, held: Held) {
+        if held.sunk > 0.0 {
+            // As many points on a wide button as on a small one.
+            let by = 3.0 * self.unit / block.size[0].max(self.px(44.0));
+            // It is still pressed where it stood, so that a finger on its edge does not slide off it.
+            let button = |item: &mut Item| matches!(item.draw, Draw::Button { .. });
+            let buttons: Vec<_> = block.items.extract_if(.., button).collect();
+            block.drawn(by.mul_add(-f64::from(held.sunk), 1.0), 1.0);
+            block.items.extend(buttons);
+        }
     }
 
     /// Space between two rows, more where one kind of thing ends and another begins.
     fn gap(&self, before: &Row<'_>, after: &Row<'_>) -> f64 {
-        let page = self.place == Place::Page;
+        let page = self.place == Place::Page && !self.nested;
         self.px(match (before, after) {
             (Row::Control(..), Row::Control(..)) => 8.0,
             (_, Row::Control(..)) | (Row::Control(..), _) if page => 30.0,
@@ -770,6 +1119,8 @@ impl Column<'_> {
             (Row::Text(_, _, look), Row::Text(..)) if look.size.display() => 6.0,
             (Row::Text(_, _, look), Row::Text(..)) if look.size == Size::Title => 6.0,
             (Row::Text(..), Row::Text(..)) => 3.0,
+            // A name over a head is one thing with the bar under it.
+            _ if self.place == Place::Over => 4.0,
             _ => 9.0,
         })
     }
@@ -777,8 +1128,8 @@ impl Column<'_> {
     fn row(&self, kind: &mut Type, row: &Row<'_>, width: f64) -> Block {
         let mut block = Block::default();
         match row {
-            Row::Text(element, text, look) => {
-                let set = self.text(kind, text, look, width);
+            Row::Text(element, words, look) => {
+                let set = self.text(kind, words, look, width);
                 let [wide, tall] = set.size();
                 let x = match look.align {
                     Align::Left => 0.0,
@@ -786,16 +1137,27 @@ impl Column<'_> {
                     Align::Right => width - wide,
                 };
                 let rect = [x, 0.0, wide, tall];
-                if look.paints(text) {
-                    let marks = kind.marks(&set, look.tint(), self.bare || look.panel.is_none());
-                    let key = Identity::Element(self.group, *element, 0);
-                    block.push(key, rect, Draw::Marks(marks));
-                    block.say(key, text, self.place, set.pixels, rect);
+                if look.paints(&words.text) {
+                    // Inside a box only the box says what is behind it.
+                    let shade = self.bare || look.panel.is_none() && !self.nested;
+                    let tint = match self.ink {
+                        Some([r, g, b, a]) if look.plain => [r, g, b, a * look.alpha],
+                        _ => look.tint(),
+                    };
+                    let drawn = (tint, shade);
+                    self.write(kind, &mut block, (*element, words), (&set, rect), drawn);
                 }
                 block.size = [width, tall];
             }
-            Row::Bar(element, fraction) => {
-                let height = self.px(9.0).max(3.0);
+            Row::Bar(element, bar) => {
+                let points = if self.place == Place::Over { 6.0 } else { 9.0 };
+                let height = bar.size[1].map_or(points, f64::from);
+                let height = self.px(height).max(3.0);
+                let whole = width;
+                let width = bar.size[0].map_or(width, |wide| self.px(f64::from(wide)).min(width));
+                let x = self.aside(whole - width);
+                let color = bar.color.unwrap_or(self.theme.accent);
+                let fraction = &bar.fraction;
                 let radius = (height / 2.0) as f32;
                 let ink = linear(self.theme.ink);
                 let bar = |fill| Plate {
@@ -811,43 +1173,47 @@ impl Column<'_> {
                 let key = |part| Identity::Element(self.group, *element, part);
                 block.push(
                     key(0),
-                    [0.0, 0.0, width, height],
+                    [x, 0.0, width, height],
                     Draw::Plate(bar(track), None),
                 );
                 if *fraction > 0.0 {
                     // Even a last sliver of health is a whole dot.
                     let wide = (width * f64::from(*fraction)).round().max(height);
-                    let fill = linear(self.theme.accent);
-                    block.push(
-                        key(1),
-                        [0.0, 0.0, wide, height],
-                        Draw::Plate(bar(fill), None),
-                    );
+                    let fill = linear(color);
+                    block.push(key(1), [x, 0.0, wide, height], Draw::Plate(bar(fill), None));
                 }
-                block.size = [width, height];
+                block.size = [whole, height];
             }
             Row::Prompts(prompts) => {
                 let set = self.prompts(kind, prompts, width);
                 let [wide, tall] = set.size;
-                let x = match self.place {
-                    _ if self.centred() => ((width - wide) / 2.0).round(),
-                    Place::TopRight | Place::Right | Place::BottomRight => width - wide,
-                    _ => 0.0,
-                };
-                block.absorb(set, [x, 0.0]);
+                block.absorb(set, [self.aside(width - wide), 0.0]);
                 block.size = [width, tall];
             }
-            Row::Control(control, state) => {
-                let wide = if self.place == Place::Page && control.works == Works::Press {
-                    self.px(PAGE_BUTTON).min(width)
-                } else {
-                    width
-                };
-                let set = self.control(kind, control, *state, wide);
-                let tall = set.size[1];
-                block.absorb(set, [((width - wide) / 2.0).round(), 0.0]);
+            Row::Control(control, held) => {
+                let page = self.place == Place::Page && !self.nested;
+                let wide = if page { self.buttons.min(width) } else { width };
+                let set = self.control(kind, control, *held, wide);
+                let [across, tall] = set.size;
+                block.absorb(set, [self.aside(width - across), 0.0]);
                 block.size = [width, tall];
             }
+            Row::Picture(element, picture) => {
+                let [wide, tall] = self.picture_size(picture, width);
+                let rect = [self.aside(width - wide), 0.0, wide, tall];
+                let [r, g, b, a] = linear(picture.tint);
+                let tint = [r, g, b, a * picture.alpha];
+                let key = Identity::Element(self.group, *element, 0);
+                block.push(key, rect, self.fitted(picture.asset, tint, picture.turned));
+                block.size = [width, tall];
+            }
+            Row::Nest(element, nest, rows) => {
+                let set = self.nest(kind, (*element, nest), rows, width);
+                let [wide, tall] = set.size;
+                block.absorb(set, [self.aside(width - wide), 0.0]);
+                block.size = [width, tall];
+            }
+            Row::Space | Row::Mark(..) => block.size = [width, 0.0],
         }
         block
     }
@@ -855,21 +1221,32 @@ impl Column<'_> {
     /// The width a row asks for, given the most it may have.
     fn natural(&self, kind: &mut Type, row: &Row<'_>, most: f64) -> f64 {
         match row {
-            Row::Text(_, text, look) => {
+            Row::Text(_, words, look) => {
                 // A display line may be as wide as the picture, other text keeps to the measure.
                 let limit = if look.size.display() {
                     most
                 } else {
                     most.min(self.px(MEASURE))
                 };
-                self.text(kind, text, look, limit).size()[0]
+                self.text(kind, words, look, limit).size()[0]
             }
-            Row::Bar(..) => self.px(BAR),
+            Row::Bar(_, bar) => self.px(match bar.size[0] {
+                Some(points) => f64::from(points),
+                // Over a head it is as long as a short name.
+                None if self.place == Place::Over => 64.0,
+                None => BAR,
+            }),
+            Row::Picture(_, picture) => self.picture_size(picture, most)[0],
+            Row::Nest(_, nest, rows) => self.nest_natural(kind, nest, rows, most),
+            Row::Space | Row::Mark(..) => 0.0,
+            Row::Control(control, _) if matches!(control.works, Works::Slot(_)) => {
+                self.slot_side(control)
+            }
             Row::Prompts(prompts) => self.prompts(kind, prompts, most).size[0],
-            Row::Control(control, _) if control.works != Works::Press => {
+            Row::Control(control, _) if !control.works.pressed() => {
                 self.value_natural(kind, control)
             }
-            Row::Control(..) if self.place == Place::Page => self.px(PAGE_BUTTON),
+            Row::Control(..) if self.place == Place::Page && !self.nested => self.px(PAGE_BUTTON),
             Row::Control(control, _) => {
                 let label = kind.set(&control.label, self.strong(16.0), 1e6, Align::Left, true);
                 let detail = control.detail.as_ref().map_or(0.0, |detail| {
@@ -877,12 +1254,14 @@ impl Column<'_> {
                         .size()[0]
                 });
                 // A menu's buttons are as wide as a menu; one among a status display is not.
+                let icon = self.icon(control).map_or(0.0, |[wide, _]| wide);
                 let least = self.px(match self.place {
+                    _ if self.nested => 44.0,
                     Place::Modal => 292.0,
                     Place::Center => 232.0,
                     _ => 112.0,
                 });
-                (label.size()[0].max(detail) + 2.0 * self.px(14.0))
+                (label.size()[0].max(detail) + icon + 2.0 * self.px(14.0))
                     .clamp(least, self.px(400.0).max(least))
             }
         }
@@ -909,6 +1288,13 @@ impl Column<'_> {
                 .fold(0.0, f64::max)
                 .ceil()
         };
+        let controls = section.rows.iter();
+        let controls = controls.filter(|row| matches!(row, Row::Control(..)));
+        let widest = controls.map(|row| self.natural(kind, row, most));
+        let own = Self {
+            buttons: widest.fold(0.0, f64::max).ceil(),
+            ..*self
+        };
         let mut inside = Block::default();
         let mut y = 0.0;
         // A title and the names of a menu's pages stay where they are over what scrolls.
@@ -924,7 +1310,7 @@ impl Column<'_> {
             if head == Some(at) {
                 start = y;
             }
-            let block = self.row(kind, row, width);
+            let block = own.row(kind, row, width);
             let tall = block.size[1];
             inside.absorb(block, [0.0, y]);
             y += tall;
@@ -950,40 +1336,60 @@ impl Column<'_> {
         }
         let size = [width + 2.0 * padding[0], y + 2.0 * padding[1]];
         let mut whole = Block::default();
-        if let Some(mut fill) = section.panel
-            && fill[3] > 0.0
+        if let Some(mut panel) = section.panel
+            && panel.tint[3] > 0.0
         {
             if modal {
                 // Whoever reads a menu has stopped looking at the scene.
-                fill[3] = 1.0 - 0.1 * (1.0 - fill[3]);
+                panel.tint[3] = 1.0 - 0.1 * (1.0 - panel.tint[3]);
             }
-            let edge = linear(self.theme.border);
-            // A panel that fades takes its border and shadow with it.
-            let strength = (fill[3] / linear(self.theme.panel)[3].max(0.01)).min(1.0);
-            whole.push(
-                Identity::Panel(self.group, index),
-                [0.0, 0.0, size[0], size[1]],
-                Draw::Plate(
-                    Plate {
-                        radius: if modal {
-                            1.6 * self.corner()
-                        } else {
-                            self.corner()
-                        }
-                        .min(size[1] as f32 / 2.0),
-                        fill,
-                        border: self.border(),
-                        edge: [edge[0], edge[1], edge[2], edge[3] * strength],
-                        blur: 0.0,
-                    },
-                    Some(self.shadow(if modal { 36.0 } else { 14.0 }, 0.34 * strength)),
-                ),
-            );
+            let draw = self.backing(panel, size, modal);
+            let key = Identity::Panel(self.group, index);
+            whole.push(key, [0.0, 0.0, size[0], size[1]], draw);
         }
         whole.absorb(inside, padding);
         whole.frame = whole.frame.map(|tall| tall + padding[1]);
         whole.size = size;
         whole
+    }
+
+    /// What draws a panel of this size: the picture it names, once that is here, or a plate.
+    fn backing(&self, panel: Backing, size: [f64; 2], modal: bool) -> Draw {
+        let Backing { tint, skin } = panel;
+        if let Some(draw) = skin.and_then(|skin| self.skinned(skin, tint)) {
+            return draw;
+        }
+        // Its picture is on its way. The theme's plain panel is there meanwhile.
+        let own = linear(self.theme.panel);
+        let fill = if skin.is_some() && tint[..3] == [1.0; 3] {
+            [own[0], own[1], own[2], own[3] * tint[3]]
+        } else {
+            tint
+        };
+        let edge = linear(self.theme.border);
+        // A panel that fades takes its border and shadow with it.
+        let strength = (fill[3] / own[3].max(0.01)).min(1.0);
+        let corner = self.corner() * if modal { 1.6 } else { 1.0 };
+        Draw::Plate(
+            Plate {
+                radius: corner.min(size[1] as f32 / 2.0),
+                fill,
+                border: self.border(),
+                edge: [edge[0], edge[1], edge[2], edge[3] * strength],
+                ..Plate::default()
+            },
+            Some(self.shadow(if modal { 36.0 } else { 14.0 }, 0.34 * strength)),
+        )
+    }
+
+    /// A picture round a box, if it is here.
+    fn skinned(&self, skin: Skin, tint: [f32; 4]) -> Option<Draw> {
+        self.art.size(skin.picture)?;
+        Some(Draw::Frame {
+            asset: skin.picture,
+            tint,
+            edge: [skin.edge, (f64::from(skin.wide) * self.unit).round() as f32],
+        })
     }
 
     /// What stays at the bottom of a menu: its buttons side by side where their words fit.
@@ -1028,43 +1434,108 @@ impl Section<'_> {
 }
 
 /// How the controls of one group and those after it are held.
-fn held<'a>(scene: &Scene<'a>, index: usize) -> &'a [State] {
-    let before = scene.groups[..index]
-        .iter()
-        .flat_map(|group| &group.elements)
+fn held<'a>(scene: &Scene<'a>, index: usize) -> &'a [Held] {
+    let before = scene.groups[..index].iter();
+    let before: usize = before.map(|group| controls(group)).sum();
+    &scene.held[before.min(scene.held.len())..]
+}
+
+pub(super) fn controls(group: &Group) -> usize {
+    let elements = group.elements.iter();
+    elements
         .filter(|element| matches!(element, Element::Control(_)))
-        .count();
-    &scene.held[before..]
+        .count()
+}
+
+/// The rows of a box, up to its close or the end of its group. `elements` goes on after it.
+fn inside<'a>(
+    elements: &mut dyn Iterator<Item = (usize, &'a Element)>,
+    setting: Setting<'_>,
+    held: &mut dyn Iterator<Item = Held>,
+) -> Vec<Row<'a>> {
+    let mut rows: Vec<Row<'a>> = Vec::new();
+    while let Some((index, element)) = elements.next() {
+        let row = match element {
+            Element::Close => break,
+            element => row_of((index, element), elements, setting, held),
+        };
+        match (rows.last_mut(), row) {
+            (Some(Row::Prompts(before)), Row::Prompts(more)) => before.extend(more),
+            (_, row) if row.holds() => rows.push(row),
+            _ => {}
+        }
+    }
+    rows
+}
+
+impl Row<'_> {
+    /// Whether it is there at all: a box with nothing in it keeps no room.
+    fn holds(&self) -> bool {
+        match self {
+            Self::Nest(_, nest, rows) => {
+                !rows.is_empty() || nest.size[1].is_some() || matches!(nest.kind, Kind::Map(_))
+            }
+            _ => true,
+        }
+    }
+}
+
+/// One element as a row, with what is in it if it is a box.
+fn row_of<'a>(
+    (index, element): (usize, &'a Element),
+    rest: &mut dyn Iterator<Item = (usize, &'a Element)>,
+    setting: Setting<'_>,
+    held: &mut dyn Iterator<Item = Held>,
+) -> Row<'a> {
+    match element {
+        Element::Text(words, rank, style) => {
+            Row::Text(index, words, Look::of(style.as_ref(), *rank, setting))
+        }
+        Element::Bar(bar) => Row::Bar(index, bar),
+        Element::Prompt(prompt) => Row::Prompts(vec![(index, prompt)]),
+        Element::Control(control) => {
+            Row::Control(control, held.next().unwrap_or(Held::of(State::Idle)))
+        }
+        Element::Image(picture) => Row::Picture(index, picture),
+        Element::Open(nest) => {
+            // Texts stand in a box as the box says, unless they say so themselves.
+            let setting = Setting {
+                align: nest.align.unwrap_or(setting.align),
+                ..setting
+            };
+            Row::Nest(index, nest, inside(rest, setting, held))
+        }
+        Element::Mark(mark) => Row::Mark(index, mark),
+        Element::Space | Element::Close => Row::Space,
+    }
 }
 
 /// Split a group into runs of rows on the same panel.
-fn sections<'a>(group: &'a Group, theme: &Theme, held: &[State]) -> Vec<Section<'a>> {
+fn sections<'a>(group: &'a Group, theme: &Theme, held: &[Held]) -> Vec<Section<'a>> {
     let mut held = held.iter().copied();
     let setting = group.setting(theme);
-    let shared = (!setting.bare).then(|| linear(theme.panel));
+    let (tint, skin) = theme.ground();
+    let shared = (!setting.bare).then_some(Backing { tint, skin });
     let mut sections: Vec<Section<'a>> = Vec::new();
-    for (index, element) in group.elements.iter().enumerate() {
-        let (panel, row) = match element {
-            Element::Text(text, rank, style) => {
-                let look = Look::of(style.as_ref(), *rank, setting);
-                // A modal is one panel, whatever its texts say.
-                let panel = if group.place == Place::Modal {
-                    shared
-                } else {
-                    look.panel_tint()
-                };
-                (panel, Row::Text(index, text, look))
-            }
-            Element::Bar(fraction) => (shared, Row::Bar(index, *fraction)),
-            Element::Prompt(prompt) => (shared, Row::Prompts(vec![(index, prompt)])),
-            Element::Control(control) => (
-                shared,
-                Row::Control(control, held.next().unwrap_or(State::Idle)),
-            ),
+    let mut elements = group.elements.iter().enumerate();
+    while let Some((index, element)) = elements.next() {
+        let row = row_of((index, element), &mut elements, setting, &mut held);
+        if !row.holds() {
+            continue;
+        }
+        let panel = match &row {
+            // A modal is one panel, whatever its texts say.
+            _ if group.place == Place::Modal => shared,
+            Row::Text(_, _, look) => look.panel_tint().map(|tint| Backing {
+                tint,
+                skin: look.skin,
+            }),
+            // A box that says what is behind it has it for itself.
+            Row::Nest(_, nest, _) if nest.panel.is_some() => None,
+            _ => shared,
         };
-        let bits = |panel: Option<[f32; 4]>| panel.map(|tint| tint.map(f32::to_bits));
         match sections.last_mut() {
-            Some(last) if bits(last.panel) == bits(panel) => match (last.rows.last_mut(), row) {
+            Some(last) if last.panel == panel => match (last.rows.last_mut(), row) {
                 (Some(Row::Prompts(before)), Row::Prompts(more)) => before.extend(more),
                 (_, row) => last.rows.push(row),
             },
@@ -1087,7 +1558,11 @@ fn sections<'a>(group: &'a Group, theme: &Theme, held: &[State]) -> Vec<Section<
 fn seen(group: &Group, theme: &Theme) -> bool {
     let setting = group.setting(theme);
     group.elements.iter().any(|element| match element {
-        Element::Text(text, rank, style) => Look::of(style.as_ref(), *rank, setting).paints(text),
+        Element::Text(words, rank, style) => {
+            Look::of(style.as_ref(), *rank, setting).paints(&words.text)
+        }
+        Element::Open(nest) => nest.size[1].is_some() || matches!(nest.kind, Kind::Map(_)),
+        Element::Close | Element::Space => false,
         _ => true,
     })
 }
@@ -1104,6 +1579,7 @@ fn stack(
     let groups: Vec<_> = scene
         .groups
         .iter()
+        .copied()
         .enumerate()
         .filter(|(_, group)| group.place == place && seen(group, scene.theme))
         .collect();
@@ -1145,7 +1621,14 @@ fn scrolled(
 ) -> Block {
     let key = scroll::key(groups[0].1.place, groups);
     let at = scene.scrolled.get(&key).copied().unwrap_or(0.0);
-    column.scroll(key, tall, at, unit, linear(scene.theme.ink))
+    column.scroll(&scroll::Hold {
+        key,
+        tall,
+        at,
+        unit,
+        ink: linear(scene.theme.ink),
+        frame: scroll::Frame::Group,
+    })
 }
 
 /// These groups one under another, with a point `unit` pixels long.
@@ -1158,14 +1641,29 @@ fn column(
 ) -> Block {
     let mut blocks = Vec::new();
     for &(index, group) in groups {
+        let setting = group.setting(scene.theme);
         let column = Column {
             theme: scene.theme,
+            art: scene.art,
+            scrolled: scene.scrolled,
             unit,
             group: index,
             place: group.place,
-            bare: group.setting(scene.theme).bare,
+            bare: setting.bare,
             turns: group.turns.as_ref(),
             framed: has_pages(group).then(|| tall.min((FRAME[1] * unit).round())),
+            align: match across(group.place) {
+                _ if group.place == Place::Free => setting.align,
+                Across::Left => Align::Left,
+                Across::Centre => Align::Center,
+                Across::Right => Align::Right,
+            },
+            texts: setting.align,
+            buttons: 0.0,
+            nested: false,
+            stretch: 0.0,
+            ink: None,
+            head: scroll::key(group.place, &[(index, group)]).1,
         };
         for (at, section) in sections(group, scene.theme, held(scene, index))
             .iter()
@@ -1274,6 +1772,7 @@ fn place_on(kind: &mut Type, scene: &Scene<'_>, canvas: Canvas) -> Placed {
                 },
                 None,
             ),
+            shown: Shown::default(),
         });
         for place in [Place::Page, Place::Modal, Place::Cover] {
             let sizes = &REDUCED[..MENU_REDUCED];
@@ -1291,8 +1790,9 @@ fn place_on(kind: &mut Type, scene: &Scene<'_>, canvas: Canvas) -> Placed {
             );
             placed.take(set, true);
         }
-        in_a_column(&mut placed.over);
     }
+    free(kind, scene, &mut placed);
+    placed.settle_ways(canvas.extent);
     let mut rows = 0;
     let past: Vec<_> = placed
         .items
@@ -1343,27 +1843,83 @@ impl Placed {
         items.extend(block.items);
         self.lines.extend(block.lines);
         self.grips.extend(block.grips);
-        self.bands.extend(block.band);
+        let bands = block.bands.into_iter();
+        self.bands.extend(bands.map(|band| Band { over, ..band }));
+    }
+
+    /// Work out where each control's four ways go, of those a player can choose now. What is off the
+    /// picture and in nothing that scrolls cannot be seen, so it is not among them.
+    fn settle_ways(&mut self, [width, height]: [f64; 2]) {
+        for items in [&mut self.items, &mut self.over] {
+            let mut stands = Vec::new();
+            items.retain(|item| {
+                // What has faded away is not there to be pressed either.
+                if item.shown.alpha <= 0.0 {
+                    return false;
+                }
+                let (Identity::Control(id, 0), Draw::Button { enabled, within }) =
+                    (item.key, &item.draw)
+                else {
+                    return true;
+                };
+                let [x, y, wide, high] = item.seen();
+                let middle = [x + wide / 2.0, y + high / 2.0];
+                let seen = (0.0..=width).contains(&middle[0])
+                    && (0.0..=height).contains(&middle[1])
+                    || within.is_some();
+                if seen && *enabled {
+                    stands.push((id, item.seen()));
+                }
+                seen
+            });
+            ways::unscroll(&mut stands, &self.bands);
+            self.ways.extend(ways::between(&stands));
+        }
     }
 }
 
-/// Have up and down go through a menu's controls in the order they stand, those out of sight too.
-fn in_a_column(items: &mut [Item]) {
-    let controls: Vec<_> = items
-        .iter()
-        .filter_map(|item| match (item.key, &item.draw) {
-            (Identity::Control(id, 0), Draw::Button { enabled: true, .. }) => Some(id),
-            _ => None,
-        })
-        .collect();
-    for item in items {
-        if let (Identity::Control(id, 0), Draw::Button { near, .. }) = (item.key, &mut item.draw)
-            && let Some(at) = controls.iter().position(|other| *other == id)
-        {
-            let before = at.checked_sub(1).map(|before| controls[before]);
-            *near = [before, controls.get(at + 1).copied()];
+/// Where a point of its own, as shares of the room, has something of this size.
+fn at_share([across, down]: [f32; 2], room: [f64; 4], [wide, tall]: [f64; 2]) -> [f64; 2] {
+    let [left, top, right, bottom] = room;
+    [
+        (right - left - wide)
+            .mul_add(f64::from(across), left)
+            .round(),
+        (bottom - top - tall).mul_add(f64::from(down), top).round(),
+    ]
+}
+
+/// The groups at places of the game's own choosing. They move nothing and nothing moves them.
+fn free(kind: &mut Type, scene: &Scene<'_>, placed: &mut Placed) {
+    let room = scene.canvas.safe();
+    let [left, top, right, bottom] = room;
+    let most = [(right - left).max(1.0), (bottom - top).max(1.0)];
+    for (index, group) in scene.groups.iter().enumerate() {
+        if group.place != Place::Free || !seen(group, scene.theme) {
+            continue;
         }
+        let mut block = Block::default();
+        for reduced in REDUCED {
+            let unit = scene.canvas.unit * reduced;
+            block = column(kind, scene, &[(index, group)], unit, most);
+            if block.size[0] <= most[0] && block.size[1] <= most[1] {
+                break;
+            }
+        }
+        let at = at_share(group.at, room, block.size);
+        let mut set = Block::default();
+        set.absorb(block, at);
+        placed.take(set, group.over_play);
     }
+}
+
+/// One group that stands over a thing in the world, from its own top left.
+pub(super) fn label(kind: &mut Type, scene: &Scene<'_>, index: usize) -> (Vec<Item>, [f64; 2]) {
+    let [left, _, right, bottom] = scene.canvas.safe();
+    let unit = scene.canvas.unit;
+    let room = [(right - left).max(1.0), bottom.max(1.0)];
+    let block = column(kind, scene, &[(index, scene.groups[index])], unit, room);
+    (block.items, block.size)
 }
 
 const PLACES: [Place; 9] = [
@@ -1488,20 +2044,20 @@ fn touch(kind: &mut Type, scene: &Scene<'_>, placed: &mut Placed) -> Vec<[f64; 4
     let mut disc = |key, center: [f32; 2], radius: f64, fill, edge, border: f64| {
         let [x, y] = center.map(|at| f64::from(at) * point);
         let radius = radius * point;
-        placed.items.push(Item {
+        placed.items.push(Item::new(
             key,
-            rect: [x - radius, y - radius, 2.0 * radius, 2.0 * radius].map(f64::round),
-            draw: Draw::Plate(
+            [x - radius, y - radius, 2.0 * radius, 2.0 * radius].map(f64::round),
+            Draw::Plate(
                 Plate {
                     radius: length(radius),
                     fill,
                     border: length(border * point),
                     edge,
-                    blur: 0.0,
+                    ..Plate::default()
                 },
                 None,
             ),
-        });
+        ));
     };
     if let Some(stick) = overlay.stick {
         let radius = f64::from(stick.radius);
@@ -1562,16 +2118,16 @@ fn touch(kind: &mut Type, scene: &Scene<'_>, placed: &mut Placed) -> Vec<[f64; 4
         } else {
             [0.94, 0.97, 1.0, 1.0]
         };
-        placed.items.push(Item {
-            key: Identity::TouchButton(index, 1),
-            rect: [
+        placed.items.push(Item::new(
+            Identity::TouchButton(index, 1),
+            [
                 (x - wide / 2.0).round(),
                 (y - tall / 2.0).round(),
                 wide,
                 tall,
             ],
-            draw: Draw::Marks(kind.marks(&set, ink, false)),
-        });
+            Draw::Marks(kind.marks(&set, ink, false)),
+        ));
     }
     boxes
 }
