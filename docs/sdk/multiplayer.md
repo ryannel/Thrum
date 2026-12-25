@@ -19,7 +19,7 @@ Somebody else can press **Start** on a second pad and [play at the same screen](
 In a fresh Mac lobby, choose **Host**. The roster shows how many seats are held and the seat limit.
 Choose **Copy match ticket** and paste the complete ticket into a message to the other players.
 In another Mac lobby, choose **Join** and paste that ticket. If joining
-is refused, the lobby explains why and offers **Try again** or **Back**. A Chrome player can
+is refused, the lobby explains why and offers **Back**, and **Try again** when that could help. A Chrome player can
 open the game with the ticket using the command below. Once the players are seated, the host
 presses **Start**.
 
@@ -291,6 +291,9 @@ A dropped player is away, not gone. Their seat is held for the match's grace, 30
 sets `Multiplayer::grace`, and a return inside it is a `PlayerBack` with the same player and character.
 After the grace the stay ends with `PlayerLeft`. The longest grace is 65,535 ticks, about 18 minutes at 60
 ticks a second, and `thrum check` refuses a longer one.
+
+A player who chooses to leave gives the seat back at once. When the host leaves or quits, the match ends, and
+the lobby of every other player says so.
 
 ## Keep a value for each player
 
