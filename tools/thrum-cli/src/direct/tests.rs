@@ -192,8 +192,7 @@ fn with_game(root: &Path, compiler: &Path, path: &Path, check: impl FnOnce(&Carg
         "resolve": {"nodes": [{"id": "game", "deps": []}]},
     });
     let assets =
-        crate::catalog::Assets::prepare(&game, game.join("target"), false, true, None, false)
-            .unwrap();
+        crate::catalog::Assets::prepare(&game, game.join("target"), false, true, None).unwrap();
     let vars = [("PATH".into(), path.as_os_str().to_owned())];
     check(&Cargo {
         directory: &game,

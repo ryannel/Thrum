@@ -377,8 +377,7 @@ thrum takes --record realtime --frames 60 --label live --action '{"map":"Pilot",
 or `takes` `{"operation":"record","mode":"fixed","ticks":12}`, with
 `settings`, `actions`, `read`, `label` and `pin` as in `experiment`. Repeat
 `--set`, `--action` and `--read` for more. A recording starts its own game from
-the saved source, so you don't need `start`, and a game you have started must be
-stopped first. `target` is `offscreen` or
+the saved source, so you don't need `start`, and no open game is touched. `target` is `offscreen` or
 `chrome-webgpu`. For `fixed` it can also be `attach`, which records a paused
 `thrum run` from where it is and then puts it back. A realtime capture stops at
 `frames` (`--frames`, up to 600) or `duration_ms` (`--duration-ms`, up to

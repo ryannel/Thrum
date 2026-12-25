@@ -143,7 +143,8 @@ One tick, in the order it happens:
 - **A cooked store is immutable files behind one pointer** (`thrum-asset/src/store.rs`, `head.rs`). Files are named by
   their hash. `HEAD` is 64 bytes, names a manifest and is replaced atomically. A reader sees the old set or the new one,
   never a mix, and needs no lock.
-- **One cooker writes; games only read.** `thrum-cook/src/cas.rs` takes a lock file. A shipped game does not link
+- **Cookers take turns; games only read.** `thrum-cook/src/cas.rs` locks a file for each cycle, so any number of tools
+  can have one store open, and what one cooks the others find. A shipped game does not link
   `thrum-cook`: `scripts/repo_check.py` reads what each one is built from.
 - **A cook key names everything that shaped the output** (`thrum-cook/src/cooker/identity.rs`): library versions, the
   container format, the recipe version, the settings and every input's path and hash. Change what a cook writes and its

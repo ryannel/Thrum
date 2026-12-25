@@ -199,12 +199,8 @@ mod stand_in {
 #[cfg(target_os = "macos")]
 use stand_in::*;
 #[cfg(target_os = "macos")]
-use std::{
-    fs,
-    path::PathBuf,
-    process::Command,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
+
 #[cfg(target_os = "macos")]
 #[test]
 fn a_replay_four_times_the_silence_long_succeeds_while_it_commits() {
@@ -243,7 +239,7 @@ fn a_replay_that_stops_committing_fails_with_the_tick_reached_and_asked() {
 
 #[cfg(target_os = "macos")]
 #[test]
-fn two_traces_started_together_both_succeed_and_the_second_says_it_waited() {
+fn two_traces_started_together_both_succeed() {
     let fixture = Fixture::new();
     let host = hosts(
         fixture.path(),
@@ -258,58 +254,10 @@ fn two_traces_started_together_both_succeed_and_the_second_says_it_waited() {
     let (first, _) = finish(first);
     let (second, _) = finish(second);
     host.join().expect("the host served both traces");
-    let mut waits = Vec::new();
     for output in [&first, &second] {
         assert!(output.status.success(), "{}", answer(output));
         assert_eq!(answer(output)["tick"], 7);
-        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
-        waits.push(
-            stderr
-                .lines()
-                .filter(|line| line.contains("waiting for the cook store"))
-                .map(str::to_owned)
-                .collect::<Vec<_>>(),
-        );
     }
-    waits.sort_by_key(Vec::len);
-    assert!(waits[0].is_empty(), "{waits:?}");
-    assert_eq!(waits[1].len(), 1, "{waits:?}");
-    assert!(waits[1][0].contains("which process"), "{waits:?}");
-}
-
-#[cfg(target_os = "macos")]
-#[test]
-fn a_store_whose_holder_is_gone_is_taken_without_waiting() {
-    let fixture = Fixture::new();
-    // A process that has ended, named as the store's holder.
-    let mut gone = Command::new("/usr/bin/true")
-        .spawn()
-        .expect("a short process");
-    let pid = gone.id();
-    gone.wait().expect("the process ended");
-    let store: PathBuf = fixture.path().join("target/sdk/game/mcp-trace/store");
-    fs::create_dir_all(&store).expect("store folder");
-    fs::write(store.join("OWNER"), pid.to_string()).expect("name the gone holder");
-    fs::write(store.join("LOCK"), "").expect("a lock file no process holds");
-    let host = hosts(
-        fixture.path(),
-        1,
-        Replay::Steady {
-            length: Duration::ZERO,
-            every: Duration::ZERO,
-        },
-    );
-    let (output, _) = finish(fixture.trace(7, None));
-    host.join().expect("the host served the trace");
-    assert!(output.status.success(), "{}", answer(&output));
-    assert!(
-        !String::from_utf8_lossy(&output.stderr).contains("waiting for the cook store"),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    // The trace took the store and named itself its holder.
-    let holder = fs::read_to_string(store.join("OWNER")).expect("new holder");
-    assert_ne!(holder, pid.to_string());
 }
 
 #[cfg(target_os = "macos")]

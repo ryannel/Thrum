@@ -98,9 +98,18 @@ thrum run --offscreen --scene Results
 
 It refuses `--replay`, `--host` and `--join`: it is always a fresh solo session. It starts paused at its
 first tick and stays there until an agent steps or resumes it with `thrum mcp`'s `time` tool, so
-`thrum trace --live --tick 42` finds only the ticks it has played. It keeps the game's cooked content open while it
-runs, so stop it before `thrum shot frame.png` or another `thrum run` in the same folder, or that command
-is refused with "store is locked by another cooker".
+`thrum trace --live --tick 42` finds only the ticks it has played.
+
+## Work beside an open game
+
+Leave your game open. Any other command works in the same folder meanwhile: `thrum shot frame.png`,
+`thrum takes --record fixed`, `thrum playtest`, `thrum view`, a second `thrum run`, and every agent's own
+`thrum mcp`, with a game of its own or two [side by side](agent.md#play-two-versions-side-by-side). They share what is
+already compiled and cooked, so a file you save is cooked once however many of them are running. None of
+them stops your game or moves it.
+
+`thrum tools`, `thrum trace --live` and an agent's `start` with `target` of `attach` mean the game in your window. They
+mean an agent's own game only while you have none open.
 
 ## Take a picture of the game
 

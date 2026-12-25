@@ -58,7 +58,7 @@ pub(crate) fn run(
         crate::launch::ios::prerequisites(&compiler)?;
     }
     let name = text(game, "name")?;
-    // A store of the export's own: a running development game holds the one `thrum run` cooks.
+    // A store of the export's own, so that nothing saved while it copies changes what ships.
     let output = Path::new(text(&metadata, "target_directory")?)
         .join("sdk")
         .join(name)
@@ -69,7 +69,6 @@ pub(crate) fn run(
         true,
         false,
         legacy.and(environment.fixture.clone()),
-        false,
     )
     .map_err(|error| -> Result<catalog::Assets> {
         let text = error.to_string();
