@@ -438,6 +438,34 @@ impl Ground {
             .then(|| self.islands[self.firsts[index] as usize + poly])
     }
 
+    /// The islands that a polygon opens onto: its own, or, where it is the ground of one of the gates that
+    /// this ground has walled up, all those on every side of that. `open` is the same ground with those
+    /// gates open, and they are in ascending order.
+    pub fn islands_at(&self, open: &Self, poly: PolyRef, gates: &[u16]) -> Vec<u32> {
+        let mut islands = Vec::new();
+        let mut seen = vec![poly];
+        let mut next = 0;
+        while let Some(&poly) = seen.get(next) {
+            next += 1;
+            let shut = |gate: u16| gates.binary_search(&gate).is_ok();
+            if !open.gate(poly).is_some_and(shut) {
+                islands.extend(self.island(poly));
+                continue;
+            }
+            let part = open.part(poly.tile).filter(|_| open.has(poly));
+            let edges = part.map_or(&[][..], |part| part.edges(usize::from(poly.poly)));
+            for beyond in edges
+                .iter()
+                .filter_map(|edge| Self::past(poly.tile, edge.to))
+            {
+                if !seen.contains(&beyond) {
+                    seen.push(beyond);
+                }
+            }
+        }
+        islands
+    }
+
     pub(crate) fn has(&self, poly: PolyRef) -> bool {
         self.part(poly.tile)
             .is_some_and(|part| usize::from(poly.poly) < part.ends.len())

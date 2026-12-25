@@ -648,10 +648,14 @@ impl Scratch {
                 walker.set_off();
                 walker.going = Going::NoWay;
                 let near = from_point(place.spot.at);
-                let shut = walker.doors.tried().next();
-                say_no_way(entity, goal, || match shut {
-                    Some(door) => format!("{door:?} on the way there stays shut"),
-                    None => no_way(ground, sort, goal, near),
+                say_no_way(entity, goal, || {
+                    let way = (!row.barred.is_empty())
+                        .then(|| ground.way_if_open(sort, spot, goal))
+                        .flatten();
+                    match way.and_then(|way| gates.first_barred(&way, &row.barred)) {
+                        Some(door) => format!("the door {door:?} on the way there stays shut"),
+                        None => no_way(ground, sort, goal, near),
+                    }
                 });
             }
             row.goal = Some((place.spot, reaches));
@@ -929,7 +933,7 @@ impl Scratch {
         }
     }
 
-    /// Say of whoever has been held up for some seconds by whom he is.
+    /// Say of whoever has been held up for some seconds by whom he is, or by which door.
     fn say_held(
         &self,
         walkers: &Walkers<'_, '_, '_, '_, '_, '_>,
@@ -963,7 +967,10 @@ impl Scratch {
                 let near = things.chain(people);
                 let near = near.reduce(|best, next| if next.0 < best.0 { next } else { best });
                 let near = near.filter(|(off, _)| *off < self.rows[index].radius + num(0.4));
-                (walker.goal, near.map(|(_, who)| who))
+                let row = &self.rows[index];
+                let by = near.map(|(_, who)| who).or(row.halt.map(|halt| halt.door));
+                // Why there is no way has been said, and with it which door stays shut.
+                (by.is_some() || walker.going != Going::NoWay).then_some((walker.goal, by))
             });
         }
     }

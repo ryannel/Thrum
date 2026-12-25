@@ -5,8 +5,8 @@ use thrum_core::profile::{StateDecodeError, StateReader};
 use thrum_land::Map;
 
 use super::{
-    BOX, FEEL, Feel, Floor, Held, MADE_TERRAIN, MODEL, Piece, Recipe, SOIL_TERRAIN, Soil,
-    SoilAsset, Solid, TERRAIN, Terrain, WATER, Water,
+    BOX, FEEL, Feel, Floor, Held, MADE_TERRAIN, MODEL, PLANTS, Piece, Recipe, SOIL_TERRAIN, Soil,
+    SoilAsset, Solid, TERRAIN, Terrain, WATER, Water, plants::Plants,
 };
 use crate::{
     Data, LevelPiece, Num,
@@ -131,6 +131,7 @@ impl Solid {
             MODEL => Self::Model(value(input)?, value(input)?, value(input)?),
             BOX => Self::Box(value(input)?, value(input)?, value(input)?),
             WATER => Self::Water(Water::read(input)?),
+            PLANTS => Self::Plants(Plants::read(input)?),
             _ => return Err(StateDecodeError::Invalid),
         })
     }
@@ -289,7 +290,7 @@ mod tests {
         let next = Built::compile(&fewer, floor, &here).unwrap();
         for source in &next.sources {
             let kept = here
-                .kept(&source.solid, source.bit, &mut 0)
+                .kept(&source.solid, source.bit, None, &mut 0)
                 .expect("unchanged piece");
             assert_eq!(kept.world_bounds(), source.fixed.world_bounds());
         }

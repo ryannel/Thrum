@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     RATE, SILENCE, decibels, meter,
     recorder::{Kind, Stretch, Told, Track, is_nothing},
-    recording::Recording,
+    recording::{Join, Recording},
     spectrum::{BANDS, HOP, middle},
 };
 
@@ -137,6 +137,9 @@ pub struct Sound {
     pub hidden_by: Option<(String, f32)>,
     /// What its recording is like by itself.
     pub recording: Option<Recording>,
+    /// How its end leads on, for what goes round.
+    #[serde(default)]
+    pub join: Option<Join>,
     /// Each play, in order.
     pub plays: Vec<Played>,
     /// When it sounded, and how much came through then.
@@ -792,6 +795,7 @@ fn sounds(stretch: &Stretch<'_>) -> Vec<Sound> {
                 over: 0.0,
                 hidden_by: None,
                 recording: None,
+                join: None,
                 plays: Vec::new(),
                 when: Vec::new(),
             };
