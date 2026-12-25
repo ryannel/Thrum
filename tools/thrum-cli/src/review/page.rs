@@ -87,7 +87,7 @@ mod tests {
     #[test]
     fn the_page_reads_only_the_review_paths_and_says_why_a_take_is_not_there() {
         let folder = std::env::temp_dir().join(format!("thrum-review-page-{}", std::process::id()));
-        std::fs::create_dir_all(&folder).expect("create project folder");
+        crate::fs::create_dir_all(&folder).expect("create project folder");
         let read = |path: &str| {
             get(&folder, path).map(|(mime, body)| {
                 assert_eq!(mime, "application/json");
@@ -118,6 +118,6 @@ mod tests {
         ] {
             assert!(get(&folder, path).is_none(), "{path}");
         }
-        std::fs::remove_dir_all(&folder).expect("remove project folder");
+        crate::fs::remove_dir_all(&folder).expect("remove project folder");
     }
 }

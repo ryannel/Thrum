@@ -4816,7 +4816,8 @@ Figure(motion: ["../motion/General.glb", "../motion/Movement.glb"], clips: ["Pic
 ```
 
 The figure takes from them the clips it walks with. `clips` lists what to ship besides, for a rule to play.
-A file named under `motion` is not made into a model of its own.
+A file named under `motion` is not made into a model of its own. One that holds motion alone and that no
+figure names stops `thrum check`, which says where to name it.
 
 Both files need the same skeleton: the same bones' names, hanging from the same bones and resting in the same
 pose. The two people may differ in size. With another skeleton the check stops with T0625 and the
@@ -8722,8 +8723,11 @@ fn field(scene: &mut Scene) {
 | `Weather::storm()` | a low dark deck, torn into lobes | 16 | 30 mm an hour |
 
 Each is a value to start from. `.wind(vec3(8, 0, 0))` is the way the air moves and how fast.
-`.rain(mm_an_hour)` and `.cover(share)`, from 0 to 1, set the rest. The winds in the table blow toward
-`+x`. The picture does not show falling rain yet: `rain_now` and `wetness_now` are for your rules.
+`.rain(mm_an_hour)` and `.cover(share)`, from 0 to 1, set the rest. The share is how much of the sky the
+clouds cover: `Weather::cloudy()` covers 0.6 of it, and from there `.cover(share)` goes from a few banks to a closed
+sky. `Weather::overcast().cover(0.5)` is a deck that ends half way across the sky, and `Weather::storm().cover(0.5)` is a
+storm that is coming or going. Heaps stand apart, so `Weather::fair()` leaves most of the sky blue at any share. The
+winds in the table blow toward `+x`. The picture does not show falling rain yet: `rain_now` and `wetness_now` are for your rules.
 
 The weather is the resource `Weather`. `turn_to` changes it over a time. Say it every tick if that is
 simplest: asking for the same weather again changes nothing, and the turn keeps the time it was first given.
@@ -11003,7 +11007,7 @@ Somebody else can press **Start** on a second pad and [play at the same screen](
 In a fresh Mac lobby, choose **Host**. The roster shows how many seats are held and the seat limit.
 Choose **Copy match ticket** and paste the complete ticket into a message to the other players.
 In another Mac lobby, choose **Join** and paste that ticket. If joining
-is refused, the lobby explains why and offers **Try again** or **Back**. A Chrome player can
+is refused, the lobby explains why and offers **Back**, and **Try again** when that could help. A Chrome player can
 open the game with the ticket using the command below. Once the players are seated, the host
 presses **Start**.
 
@@ -11275,6 +11279,9 @@ A dropped player is away, not gone. Their seat is held for the match's grace, 30
 sets `Multiplayer::grace`, and a return inside it is a `PlayerBack` with the same player and character.
 After the grace the stay ends with `PlayerLeft`. The longest grace is 65,535 ticks, about 18 minutes at 60
 ticks a second, and `thrum check` refuses a longer one.
+
+A player who chooses to leave gives the seat back at once. When the host leaves or quits, the match ends, and
+the lobby of every other player says so.
 
 ## Keep a value for each player
 
@@ -11900,9 +11907,9 @@ never write these yourself:
 | `host_did_not_start` | The match service could not start a match. Try again shortly. |
 | `other_build` | This match runs a different version of the game. Update to the host's version to join. |
 | `no_such_match` | No match has that code. Check the code and try again. |
-| `too_large` | The game could not ask the match service (too_large). Update the game, or tell its makers. |
+| `too_large` | This game asked too much of the match service at once. Update the game, or tell its makers. |
 | `too_slow` | The request was too slow to reach the match service. Try again shortly. |
-| `not_understood` | The game could not ask the match service (not_understood). Update the game, or tell its makers. |
+| `not_understood` | The match service did not understand this game. Update the game, or tell its makers. |
 | `busy` | The match service is busy. Try again shortly. |
 | no answer, or a page that is not the service's | The match service could not be reached. Try again shortly. |
 | a certificate this device does not trust | This device does not trust the match service's certificate. Tell the game's makers. |
@@ -11912,7 +11919,7 @@ Each line comes with **Back**. When asking again could help, it also offers **Ho
 cannot read, or an untrusted certificate, asking again cannot help, so the lobby offers only **Back**.
 
 Once a match is found, the host itself can still refuse a join: "The match is full. Try again when a seat
-is free." when every seat is taken.
+is free." when every seat is taken, or "This match has ended. Host a new one, or join another."
 
 ## Test against a service in a test
 
@@ -13174,7 +13181,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0622 | A level has water and no `Terrain` for it to lie on, one of over 1,024 cells a side, or flat ground across it. Or a rule loads the level after it poured. | Do what the message says: `scene.ground(Terrain::flat(128).on(GROUND))` is a terrain, and the load comes first. |
 | T0623 | A 3D scene has weather or water, and the program compiles the engine's own crate without the part that draws it. | Depend on the one crate `thrum`, which has every part ([the manifest](manifest.md)), or turn on the `outdoors` feature of `thrum-engine`. |
 | T0624 | An entity has a `Figure` and a model that cannot walk. The model stands still. | Give it a rigged glTF with legs, a clip named `Idle` and one named `Walk` or `Run` ([figures](figures.md)). |
-| T0625 | A `.figure.ron` says something that cannot be followed: a field it does not have, a clip that no file has, or a file of motion for another skeleton. | Correct the line it names. `thrum figure` lists the clips, and [borrowed motion](figures.md#borrow-motion-from-another-file) needs the same bones in the same pose. |
+| T0625 | A `.figure.ron` says something that cannot be followed: a field it does not have, a clip that no file has, a file of motion for another skeleton, or the model's own file as one of motion. | Correct the line it names. `thrum figure` lists the clips, and [borrowed motion](figures.md#borrow-motion-from-another-file) needs the same bones in the same pose. |
 | T0627 | A scene has a `Walker3d` or a `Senses3d` and its rules do not name the walkers' step. | Add `walkers3d::step` after the rules that give orders ([characters with a mind](minds.md)). |
 | T0628 | A `Walker3d` has no upright capsule to say how big it is, or a body that only forces move, or it or a `Senses3d` names more than four layers. | Give it `Collider3d::capsule(radius, height).standing()`, and a body that is `Body3d::kinematic()` or none. |
 | T0629 | A scene has a fifth sort of walker. | Give walkers one of four sizes and sets of layers. Sizes within a tenth of each other are one, and a size asked of `Walkable3d` counts too. |
@@ -13190,6 +13197,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0802 | The match runs another build of the rules. | Join with the same build as the host. |
 | T0803 | The match speaks another protocol. | Update the tool and SDK together. |
 | T0804 | The match service refused a request; the lobby shows its line. | Press the lobby's button to ask again ([invites](invites.md)). |
+| T0805 | The match has ended. | Host a new match, or join another. |
 
 ### Traces: T09
 
@@ -40585,7 +40593,8 @@ assert_eq!(Weather::storm().rain(0).rain_now(), 0);
 pub fn cover(self, share: impl Into<Num>) -> Self
 ```
 
-This weather with this share of the sky in cloud, from 0 to 1.
+This weather with this share of the sky in cloud, from 0 to 1. Banks and decks close the sky at 1,
+and the heaps of a fair sky stand apart at any share.
 ```rust
 use thrum::{Weather, num};
 assert_eq!(Weather::fair().cover(0.25).cover_now(), num(0.25));

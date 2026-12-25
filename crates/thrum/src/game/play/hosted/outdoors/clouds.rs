@@ -177,7 +177,7 @@ impl Clouds {
         let state = State::at(
             tick,
             Parameters {
-                coverage: step(shown.cover),
+                coverage: step(shown.coverage),
                 kind: step(shown.kind),
                 wind: shown.wind,
                 time_scale: 1.0,
@@ -191,3 +191,6 @@ impl Clouds {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

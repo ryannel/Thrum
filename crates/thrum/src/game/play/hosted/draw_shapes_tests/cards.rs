@@ -176,6 +176,42 @@ fn dusk_falls_evenly() -> Outcome {
     Ok(())
 }
 
+/// A scene without rays reads its light from the sky overlay, which follows a deck as it thickens and
+/// does not wait for its next steady refresh.
+pub(super) fn check_a_turn() -> Outcome {
+    let game = Game::new("Closing")
+        .look(Look::standard().gives_way(&[]).bounce(false))
+        .scene(|scene: &mut Scene| {
+            scene.sky(Sky::clear().sun(35.0, 160.0));
+            scene.ground(Ground::flat().material(Material::matte(Color::hex(0x00c0_c0c0))));
+            scene.camera(Camera3d::looking_at([0.0, 3.0, 0.0], [0.0, 0.0, -4.0]).fov(20.0));
+            scene.weather(Weather::overcast());
+            scene.rules(|mut weather: ResMut<'_, Weather>| {
+                weather.turn_to(Weather::storm(), seconds(3));
+            });
+        });
+    let [mut first, mut before, mut least] = [0.0, 0.0, 1.0_f32];
+    pictures(game, 190, |frame, image| {
+        let light = luminance(image.light_at([SIDE / 2; 2]).expect("light"));
+        // The light settles over the first pictures.
+        if frame == 40 {
+            first = light;
+        } else if frame > 40 {
+            least = least.min(light / before);
+        }
+        before = light;
+    })?;
+    assert!(
+        before < 0.8 * first,
+        "the sky closed: {first} became {before}"
+    );
+    assert!(
+        least > 0.93,
+        "picture after picture, one has {least} of the light of the one before"
+    );
+    Ok(())
+}
+
 /// A closed sky is one large lamp. A white card that lies under it is nearly as bright as the sky,
 /// one that stands is about half as bright, and what the grass bounces is only what this sky gives it.
 pub(super) fn check() -> Outcome {

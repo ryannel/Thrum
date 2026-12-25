@@ -166,7 +166,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0622 | A level has water and no `Terrain` for it to lie on, one of over 1,024 cells a side, or flat ground across it. Or a rule loads the level after it poured. | Do what the message says: `scene.ground(Terrain::flat(128).on(GROUND))` is a terrain, and the load comes first. |
 | T0623 | A 3D scene has weather or water, and the program compiles the engine's own crate without the part that draws it. | Depend on the one crate `thrum`, which has every part ([the manifest](manifest.md)), or turn on the `outdoors` feature of `thrum-engine`. |
 | T0624 | An entity has a `Figure` and a model that cannot walk. The model stands still. | Give it a rigged glTF with legs, a clip named `Idle` and one named `Walk` or `Run` ([figures](figures.md)). |
-| T0625 | A `.figure.ron` says something that cannot be followed: a field it does not have, a clip that no file has, or a file of motion for another skeleton. | Correct the line it names. `thrum figure` lists the clips, and [borrowed motion](figures.md#borrow-motion-from-another-file) needs the same bones in the same pose. |
+| T0625 | A `.figure.ron` says something that cannot be followed: a field it does not have, a clip that no file has, a file of motion for another skeleton, or the model's own file as one of motion. | Correct the line it names. `thrum figure` lists the clips, and [borrowed motion](figures.md#borrow-motion-from-another-file) needs the same bones in the same pose. |
 | T0627 | A scene has a `Walker3d` or a `Senses3d` and its rules do not name the walkers' step. | Add `walkers3d::step` after the rules that give orders ([characters with a mind](minds.md)). |
 | T0628 | A `Walker3d` has no upright capsule to say how big it is, or a body that only forces move, or it or a `Senses3d` names more than four layers. | Give it `Collider3d::capsule(radius, height).standing()`, and a body that is `Body3d::kinematic()` or none. |
 | T0629 | A scene has a fifth sort of walker. | Give walkers one of four sizes and sets of layers. Sizes within a tenth of each other are one, and a size asked of `Walkable3d` counts too. |
@@ -182,6 +182,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0802 | The match runs another build of the rules. | Join with the same build as the host. |
 | T0803 | The match speaks another protocol. | Update the tool and SDK together. |
 | T0804 | The match service refused a request; the lobby shows its line. | Press the lobby's button to ask again ([invites](invites.md)). |
+| T0805 | The match has ended. | Host a new match, or join another. |
 
 ### Traces: T09
 

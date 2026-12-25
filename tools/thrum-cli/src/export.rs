@@ -11,9 +11,9 @@ mod server;
 mod store;
 mod web;
 
+use crate::fs::{self, Run as _};
 use std::{
     fmt::Write as _,
-    fs,
     path::{Path, PathBuf},
 };
 
@@ -243,7 +243,7 @@ impl Plan<'_> {
         let destination = folder.join("sdk").join(text(self.cargo.game, "name")?);
         let copied = store::copy(store, &destination.join("store"), store::Layout::Native)?;
         fs::create_dir_all(&destination)?;
-        Ok(copied.bytes + fs::copy(&self.catalog, destination.join("catalog.json"))?)
+        Ok(copied + fs::copy(&self.catalog, destination.join("catalog.json"))?)
     }
 
     /// The path of the one binary or library Cargo reported for the game's package.
@@ -353,7 +353,7 @@ pub(crate) fn resolved_features(
     ])
     .args(build_features(target))
     .args(extra);
-    let output = tree.output()?;
+    let output = tree.run_and_read()?;
     if !output.status.success() {
         return Err(format!(
             "Cargo could not resolve the game's dependencies for {}: {}",
@@ -403,7 +403,7 @@ fn remaps(cargo: &Cargo<'_>, environment: &ProcessEnvironment) -> Result<Vec<Str
     let mut remaps: Vec<String> = Vec::new();
     for (folder, name) in &folders {
         let mut spellings = vec![folder.clone()];
-        if let Ok(real) = folder.canonicalize()
+        if let Ok(real) = fs::canonicalize(folder)
             && real != *folder
         {
             spellings.insert(0, real);
@@ -475,7 +475,7 @@ fn mac(plan: &Plan<'_>, folder: &Path) -> Result<Value> {
     let stripped = std::process::Command::new("xcrun")
         .args(["strip", "-S"])
         .arg(&program)
-        .output()?;
+        .run_and_read()?;
     if !stripped.status.success() {
         return Err(format!(
             "strip could not remove the program's debug map: {}",
@@ -488,7 +488,7 @@ fn mac(plan: &Plan<'_>, folder: &Path) -> Result<Value> {
     let signed = std::process::Command::new("codesign")
         .args(["--force", "--sign", "-"])
         .arg(&app)
-        .output()?;
+        .run_and_read()?;
     if !signed.status.success() {
         return Err(format!(
             "codesign could not seal the app bundle: {}",

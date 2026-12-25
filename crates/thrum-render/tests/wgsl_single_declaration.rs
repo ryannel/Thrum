@@ -1,19 +1,17 @@
 //! Count the source files declaring bound structs, independent of composition count.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 
-use thrum_test_support::records;
+use thrum_test_support::{composed, records};
 
 const SOURCE: &str = "// thrum-wgsl-source: ";
 
 fn check<'a>(sources: impl IntoIterator<Item = (&'a str, &'a str)>) {
     let mut declarations = BTreeMap::<_, BTreeSet<_>>::new();
-    let mut seen_projections = HashSet::new();
-    for (shader, source) in sources {
-        let projected = records::top_level_declarations(source);
-        if !seen_projections.insert(projected.clone()) {
-            continue;
-        }
+    let (names, texts): (Vec<&str>, Vec<&str>) = sources.into_iter().unzip();
+    for at in composed::covering(&texts) {
+        let shader = names[at];
+        let projected = records::top_level_declarations(texts[at]);
         let module = records::parse(shader, &projected);
         for ty in records::bound_structs(&module) {
             let name = module.types[ty].name.as_deref().expect("bound struct name");

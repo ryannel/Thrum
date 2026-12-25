@@ -164,6 +164,13 @@ pub(crate) fn measure(path: &Path, model: &Model) -> Result<Measure, CookError> 
         (low.min(at), high.max(at))
     });
     if !low.is_finite() || !high.is_finite() {
+        if document.animations().len() > 0 {
+            return Err(CookError::Unreadable {
+                reason: "it holds motion and nothing to draw".into(),
+                remedy: "Name it under `motion` in the `.figure.ron` of each character that moves by \
+                         it, or take it out of `assets/`",
+            });
+        }
         return Err(CookError::Source("no triangle primitives".into()));
     }
     Ok(Measure {

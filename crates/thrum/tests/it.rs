@@ -80,6 +80,7 @@ mod ownership;
 mod prefabs;
 mod support;
 
+mod capacity;
 mod carried_rider;
 mod content_fields;
 mod followed_moves;

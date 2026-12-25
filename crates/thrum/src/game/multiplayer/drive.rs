@@ -113,19 +113,13 @@ pub(super) fn advance_replica(
     );
     let status = match replica.state() {
         ClientState::Refused(reason) => SessionState::Closed {
-            reason: super::lobby::refusal_message(*reason).into(),
+            reason: super::closing::refused(*reason).into(),
         },
         ClientState::Ended(reason, _) => SessionState::Closed {
-            reason: match reason {
-                thrum_network::session::EndReason::Stopped => "The host ended the match.",
-                thrum_network::session::EndReason::AuthorityStep => {
-                    "The host could not continue the match."
-                }
-            }
-            .into(),
+            reason: super::closing::ended(*reason).into(),
         },
         ClientState::Closed(reason) => SessionState::Closed {
-            reason: format!("The match connection closed ({reason:?})."),
+            reason: super::closing::closed(reason, replica.slot().is_some()).into(),
         },
         ClientState::Playing | ClientState::Behind
             if replica.world().game.screen.session.hosted =>

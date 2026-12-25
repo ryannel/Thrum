@@ -136,6 +136,10 @@ pub(crate) fn borrow(
             let reason = format!("it borrows motion from {motion:?}, and there is no such file");
             refuse(motion, reason, "Write its path from this file's folder")
         })?;
+        if found == path {
+            let reason = format!("{motion:?} is this model itself, whose clips it has already");
+            return Err(refuse(motion, reason, "Take it out of `motion`"));
+        }
         let (lender, _) = crate::mesh::open(&root.join(&found))?;
         for animation in lender.animations() {
             let name = animation.name().map_or("", str::trim);

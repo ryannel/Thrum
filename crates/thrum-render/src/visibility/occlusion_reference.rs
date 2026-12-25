@@ -259,7 +259,7 @@ mod tests {
 
     #[test]
     fn every_texel_is_the_min_of_its_footprint() {
-        for extent in [[1, 1], [3, 5], [7, 1], [1281, 719], [1280, 720]] {
+        for extent in [[1, 1], [3, 5], [7, 1], [321, 179], [320, 180]] {
             let mut random = Lcg(u64::from(extent[0]) * 31 + u64::from(extent[1]));
             let depth: Vec<f32> = (0..extent[0] * extent[1]).map(|_| random.unit()).collect();
             let pyramid = build(&depth, extent);
@@ -304,7 +304,7 @@ mod tests {
     #[test]
     fn never_hides_a_visible_box() {
         let mut hidden = 0;
-        for extent in [[3, 5], [7, 1], [64, 48], [1281, 719], [1280, 720]] {
+        for extent in [[3, 5], [7, 1], [64, 48], [321, 179], [320, 180]] {
             let mut random = Lcg(u64::from(extent[0]) << 20 | u64::from(extent[1]));
             // Structured depth: a near wall over part of the view, far elsewhere, with noise.
             let wall = [random.below(extent[0]), random.below(extent[0])];

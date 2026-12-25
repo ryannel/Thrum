@@ -1,6 +1,6 @@
 //! A two-legged stop: wait for double support, then move one lock at a time.
 //! All probes and decisions happen on the committed tick. A draw interpolates one interval.
-use super::{Body, Damped, Locomotion, Pose, Quat, Snapshot, Vec3, ground, smooth};
+use super::{Body, Damped, Locomotion, Pose, Quat, Snapshot, Support, Vec3, ground, smooth};
 use glam::Mat4;
 use thrum_asset::animation::LoopRole;
 
@@ -154,25 +154,53 @@ impl Stop {
             .map(|s| (s.from.0.lerp(s.to.0, alpha), s.from.1.slerp(s.to.1, alpha)))
     }
 
-    /// Intersect the lifted foot's swing with the supporting foot's contact, including
-    /// a contact across phase zero. Keep the ordinary entity phase on a two-foot start.
+    /// Where gait `playing` starts for a step under way. Keep the ordinary entity phase on a
+    /// two-foot start.
     pub(super) fn phase(self, loc: &Locomotion, playing: usize) -> Option<f32> {
-        let step = self.active()?;
-        let lifted = loc.set().contact(playing, step.leg);
-        let planted = loc.set().contact(playing, 1 - step.leg);
-        let start = (planted.start - lifted.end).rem_euclid(1.0);
-        let mut longest = 0.0;
-        let mut phase = None;
-        for begin in [start - 1.0, start] {
-            let lo = begin.max(0.0);
-            let hi = (begin + planted.duty()).min(1.0 - lifted.duty());
-            if hi - lo > longest {
-                longest = hi - lo;
-                phase = Some((lifted.end + lo + 0.5 * longest).rem_euclid(1.0));
-            }
-        }
-        phase
+        swinging(loc, playing, self.active()?.leg)
     }
+}
+
+/// Where gait `playing` has `leg` swinging and the other planted. Intersect the lifted foot's swing
+/// with the supporting foot's contact, including a contact across phase zero.
+fn swinging(loc: &Locomotion, playing: usize, leg: usize) -> Option<f32> {
+    let lifted = loc.set().contact(playing, leg);
+    let planted = loc.set().contact(playing, 1 - leg);
+    let start = (planted.start - lifted.end).rem_euclid(1.0);
+    let mut longest = 0.0;
+    let mut phase = None;
+    for begin in [start - 1.0, start] {
+        let lo = begin.max(0.0);
+        let hi = (begin + planted.duty()).min(1.0 - lifted.duty());
+        if hi - lo > longest {
+            longest = hi - lo;
+            phase = Some((lifted.end + lo + 0.5 * longest).rem_euclid(1.0));
+        }
+    }
+    phase
+}
+
+/// Where gait `playing` starts for a figure that stands and takes a `step`: the foot that is up
+/// already swings, or else the hinder one, and the other bears it. At another moment of the gait
+/// both could leave the ground at once, and the figure would leap.
+pub(super) fn sets_off(
+    loc: &Locomotion,
+    now: &Snapshot,
+    playing: usize,
+    step: Vec3,
+) -> Option<f32> {
+    let set = loc.set();
+    let stood = now.at.support == Support::Ground && !set.loops()[now.playing].role().goes();
+    if !stood || set.legs().len() != 2 || set.soles().is_empty() {
+        return None;
+    }
+    let leg = match [now.feet[0].held, now.feet[1].held] {
+        [Some((left, _)), Some((right, _))] => usize::from((right - left).dot(step) < 0.0),
+        [None, Some(_)] => 0,
+        [Some(_), None] => 1,
+        [None, None] => return None,
+    };
+    swinging(loc, playing, leg)
 }
 
 fn further(held: [Plant; 2], target: [Plant; 2], pelvis: Vec3, reach: f32) -> Option<usize> {

@@ -88,61 +88,40 @@ fn same(a: &Window, b: &Window) {
     }
 }
 
-// Simulate preparation completing as early as possible off the frame
-// thread. The other schedule gets only its slice, right up to delivery.
-fn finish_now(schedule: &mut Schedule) {
-    if let Some(pending) = &mut schedule.pending {
-        let countdown = pending.remaining;
-        while pending.ready.is_none() {
-            pending.advance();
-        }
-        pending.remaining = countdown;
+// The reference takes the whole window of a request at once, with nothing taken over from the
+// window before, and holds it until its delivery. The other schedule gets only its slice, right
+// up to delivery.
+fn submit_whole(schedule: &mut Schedule) {
+    let whole = schedule.next.as_ref().map(|next| Request {
+        origin: next.origin,
+        map: next.map.clone(),
+        hollows: Arc::clone(&next.hollows),
+        level: next.level,
+    });
+    schedule.submit();
+    if let Some(request) = whole {
+        let (window, _) = request.immediate(Window::default(), &Window::default());
+        schedule.pending.as_mut().expect("a request").ready = Some(window);
     }
 }
 
 #[derive(Default)]
 struct Crossing {
-    expected: Option<Window>,
-    snapshot: Option<(u32, Map)>,
-    previous: Option<[i32; 2]>,
+    /// Where the window stood and the map it was made of.
+    previous: Option<([i32; 2], [u64; 2])>,
     activated: u32,
 }
 
 impl Crossing {
-    fn check(&mut self, step: &Schedule, tick: u32, level: usize, uploaded: bool, map: &Map) {
-        let origin = step.origin();
-        if let Some(old) = self.previous
-            && old != origin
-        {
-            assert!(origin[0].abs_diff(old[0]).max(origin[1].abs_diff(old[1])) >= 8);
-            assert!(uploaded);
+    fn check(&mut self, step: &Schedule, uploaded: bool) {
+        let key = step.active.key.expect("prepared window");
+        if let Some(before) = self.previous {
+            assert_eq!(uploaded, before != key);
+            let [across, along] = [0, 1].map(|axis| key.0[axis].abs_diff(before.0[axis]));
+            assert!(across.max(along) == 0 || across.max(along) >= 8);
         }
-        self.previous = Some(origin);
-        if uploaded {
-            self.activated += 1;
-            let source = if tick == 0 {
-                map
-            } else {
-                let (begin, snapshot) = self.snapshot.as_ref().unwrap();
-                assert!(*begin < tick);
-                snapshot
-            };
-            let request = Request {
-                map: source.clone(),
-                origin,
-                hollows: Arc::default(),
-                level,
-            };
-            let old = self.expected.take().unwrap_or_default();
-            let key = old.key;
-            let (fresh, _) = request.immediate(old, &Window::default());
-            assert_ne!(key, fresh.key);
-            self.expected = Some(fresh);
-        }
-        same(&step.active, self.expected.as_ref().unwrap());
-        if step.next.is_some() {
-            self.snapshot = Some((tick, map.clone()));
-        }
+        self.previous = Some(key);
+        self.activated += u32::from(uploaded);
     }
 }
 
@@ -177,7 +156,7 @@ fn passage(rising: bool) {
                 upload,
                 reference.select(&map, &hollows, level, target, motion)
             );
-            crossings[level].check(step, tick, level, upload, &map);
+            crossings[level].check(step, upload);
             same(&step.active, &reference.active);
             if level != FINE {
                 let at = x / m - f64::from(step.origin()[0]);
@@ -187,8 +166,7 @@ fn passage(rising: bool) {
                 );
             }
             step.submit();
-            reference.submit();
-            finish_now(reference);
+            submit_whole(reference);
             work += step.work;
         }
         if tick > 0 {

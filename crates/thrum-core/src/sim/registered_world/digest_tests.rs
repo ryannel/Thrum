@@ -36,14 +36,20 @@ fn every_covered_metadata_kind_changes_the_digest_independently() {
         ("structural tick", |world| {
             world.slots[0].structural_tick += 1;
         }),
-        ("free-list order", |world| world.free.swap(0, 1)),
+        ("free-list order", |world| {
+            world.free.swap(0, 1);
+            world.measure_used();
+        }),
         ("component presence", |world| {
             world.column_mut_index::<u32>(0).remove(0);
         }),
         ("component value", |world| {
             world.column_mut_index::<u32>(0).insert(0, 2);
         }),
-        ("change tick", |world| world.change_ticks[0] += 1),
+        ("change tick", |world| {
+            world.change_ticks[0] += 1;
+            world.trails[0].revised();
+        }),
         ("identity index", |world| world.ids.remove(StableId(1))),
         ("row directory", |world| {
             world
@@ -61,6 +67,18 @@ fn every_covered_metadata_kind_changes_the_digest_independently() {
     }
     let world = fixture();
     assert_ne!(digest(&world, 0), digest(&world, 1));
+}
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "was written past its Trail")]
+fn a_write_that_nobody_noted_is_found() {
+    let mut world = fixture();
+    digest(&world, 0);
+    world.change_ticks[0] += 1;
+    for tick in 1..64 {
+        digest(&world, tick);
+    }
 }
 
 /// An engine component that a game never uses leaves its recorded runs as they are.

@@ -79,7 +79,9 @@ impl Placed {
     pub(super) fn holds(&self, at: Vec3) -> bool {
         let local = self.pose.rotation.inverse().rotate(at - self.pose.position);
         let (radius, tall) = (self.half.x, self.half.y);
-        let across = local.x * local.x + local.z * local.z;
+        // As deep as it is wide, whatever its depth.
+        let deep = local.z * (radius / self.half.z);
+        let across = local.x * local.x + deep * deep;
         let over = match self.solid {
             Solid::Cuboid | Solid::Asset(_) => {
                 return local.x.abs() <= self.half.x
@@ -102,7 +104,8 @@ impl Placed {
     /// Turn the solid's outline about its axis. Every corner is on the round.
     fn lathe(&self) -> Result<MeshSource, SourceError> {
         let (radius, tall) = (self.half.x, self.half.y);
-        let sides = sides(radius);
+        let sides = sides(radius.max(self.half.z));
+        let deep = self.half.z / radius;
         // The outline from the foot to the top, as distances out and up.
         let outline: Vec<(Num, Num)> = if self.solid == Solid::Cylinder {
             vec![(radius, -tall), (radius, tall)]
@@ -133,7 +136,7 @@ impl Placed {
         for &(out, up) in &outline {
             corners.extend((0..sides).map(|side| {
                 let turn = Angle::turns(Num::from(side) / sides).direction();
-                point(vec3(turn.x * out, up, turn.y * out))
+                point(vec3(turn.x * out, up, turn.y * out * deep))
             }));
         }
         let rings = i32::try_from(outline.len()).map_err(|_| SourceError::Layout)?;
@@ -219,6 +222,8 @@ mod tests {
             Model::sphere(0.8),
             Model::capsule(0.4, 2),
             Model::cylinder(0.6, 1.5),
+            Model::capsule(0.4, 2).size(0.8, 2, 0.3),
+            Model::cylinder(0.6, 1.5).size(0.5, 1.5, 1.4),
         ] {
             let placed = Placed::new(&model, pose);
             assert!(placed.fault().is_none());
@@ -229,6 +234,8 @@ mod tests {
                 (vec3(0, -half.y, 0), vec3(0, -1, 0)),
                 (vec3(half.x, 0, 0), vec3(1, 0, 0)),
                 (vec3(-half.x, 0, 0), vec3(-1, 0, 0)),
+                (vec3(0, 0, half.z), vec3(0, 0, 1)),
+                (vec3(0, 0, -half.z), vec3(0, 0, -1)),
             ] {
                 let world = |at: Vec3| pose.position + pose.rotation.rotate(at);
                 assert!(

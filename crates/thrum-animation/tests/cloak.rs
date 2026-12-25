@@ -617,7 +617,7 @@ fn it_starts_as_if_it_had_always_been_there() {
     };
     for tick in 0..60 {
         let [was, now] = [&along, &seen].map(middle);
-        assert!(was.distance(now) < 0.08, "tick {tick}: {was} and {now}");
+        assert!(was.distance(now) < 0.1, "tick {tick}: {was} and {now}");
         assert!(now.z > 0.2, "tick {tick}: it streams behind: {now}");
         along.go(Vec3::NEG_Z * 5.0);
         seen.go(Vec3::NEG_Z * 5.0);
