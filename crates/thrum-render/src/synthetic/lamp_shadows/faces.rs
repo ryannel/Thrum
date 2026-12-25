@@ -164,15 +164,17 @@ pub(super) fn seen_from(
     )
 }
 
-/// Whoever carries the lamp of a map.
-pub(super) fn carrier(lamp: &[[f32; 4]; 5]) -> Option<Carrier> {
+/// Where the lamp of a map is and whoever carries it.
+pub(super) fn carrier(lamp: &[[f32; 4]; 5]) -> Option<([f32; 3], Carrier)> {
+    let [at_x, at_y, at_z, _] = lamp[0];
     let [x, y, z, radius] = lamp[4];
     let height = lamp[3][3];
-    (height > 0.0).then_some(Carrier {
+    let carrier = Carrier {
         foot: [x, y, z],
         radius,
         height,
-    })
+    };
+    (height > 0.0).then_some(([at_x, at_y, at_z], carrier))
 }
 
 /// Say how large the faces of so many lamps are drawn.

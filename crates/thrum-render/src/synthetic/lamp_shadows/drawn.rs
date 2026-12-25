@@ -138,7 +138,7 @@ impl Recorded {
                 let centre = Vec3::new(x, y, z);
                 // Most casters are out of most lamps' reach.
                 if away_squared(filled, centre) > reach * reach
-                    || faces::carrier(lamp).is_some_and(|carrier| carrier.holds(foot))
+                    || faces::carrier(lamp).is_some_and(|(lamp, carrier)| carrier.holds(lamp, foot))
                 {
                     continue;
                 }

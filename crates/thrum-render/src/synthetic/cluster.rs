@@ -69,10 +69,12 @@ pub struct Carrier {
 }
 
 impl Carrier {
-    /// Whether what stands at a place is the carrier, or something they wear or hold.
-    pub(crate) fn holds(&self, at: [f32; 3]) -> bool {
+    /// Whether what stands at a place is the carrier of a lamp, something they wear, or what the lamp is
+    /// held by.
+    pub(crate) fn holds(&self, lamp: [f32; 3], at: [f32; 3]) -> bool {
         let [x, y, z] = std::array::from_fn(|axis| at[axis] - self.foot[axis]);
         x.hypot(z) <= self.radius && (-SOLE..=self.height).contains(&y)
+            || Vec3::from_array(lamp).distance(Vec3::from_array(at)) <= HELD_BY
     }
 
     fn valid(&self) -> bool {
@@ -85,6 +87,9 @@ impl Carrier {
 
 /// How far below the foot of a carrier what they wear may start, in world units.
 const SOLE: f32 = 0.05;
+/// How far from the flame the middle of what it is held by may be, in world units: the stick of a torch, or the
+/// frame of a lantern.
+const HELD_BY: f32 = 0.3;
 /// What is in the hand is drawn at no more than a quarter of its distance, so its light is as soft
 /// as if it stood this far from the lamp, in world units.
 const IN_HAND: f32 = 1.2;

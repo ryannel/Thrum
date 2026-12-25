@@ -7,10 +7,12 @@
 // Pieces of whoever carries a lamp that one ray goes through before it stops at the next.
 const PIECES: u32 = 8u;
 
-// Whether what stands at `foot` is whoever carries the lamp, or is worn by them. `Carrier::holds` in cluster.rs.
-fn lamp_carried_by(carrier: vec4<f32>, height: f32, foot: vec3<f32>) -> bool {
+// Whether what stands at `foot` is whoever carries the lamp, or is worn by them or holds it. `Carrier::holds` in
+// cluster.rs.
+fn lamp_carried_by(lamp: vec3<f32>, carrier: vec4<f32>, height: f32, foot: vec3<f32>) -> bool {
     let away = foot-carrier.xyz;
-    return height > 0.0 && length(away.xz) <= carrier.w && away.y >= -0.05 && away.y <= height;
+    return height > 0.0 && (distance(lamp,foot) <= 0.3
+        || (length(away.xz) <= carrier.w && away.y >= -0.05 && away.y <= height));
 }
 
 // Metal takes no ray query that is made inside a loop.
@@ -32,7 +34,7 @@ fn trace(@builtin(global_invocation_id) id: vec3<u32>) {
     for (var piece = 0u; piece < PIECES; piece++) {
         let hit = nearest(RayDesc(RAY_FLAG_FORCE_OPAQUE,1u,start,max(row[0].w,start),row[0].xyz,direction));
         if hit.kind == RAY_QUERY_INTERSECTION_NONE { break; }
-        if !lamp_carried_by(row[4],row[3].w,hit.object_to_world[3]) {
+        if !lamp_carried_by(row[0].xyz,row[4],row[3].w,hit.object_to_world[3]) {
             away = hit.t;
             break;
         }

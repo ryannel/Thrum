@@ -23,7 +23,7 @@ const BODY: [f32; 2] = [0.002, 200.0];
 const WHOLE_CONE: f32 = 0.6;
 /// How near the light of a carried lamp goes on growing, in metres: about as far as the lamp swings
 /// and sways in the hand, so that a wall it is held up to does not burn white.
-const HAND_SOFT: f32 = 0.5;
+const HAND_SOFT: f32 = 0.7;
 /// How far a flame that wavers wholly moves about, in metres.
 const FLAME: f32 = 0.05;
 

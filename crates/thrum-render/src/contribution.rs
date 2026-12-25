@@ -792,13 +792,13 @@ impl SecondaryShadowCascade {
         self.lamp.is_some_and(|lamp| lamp.beyond_rays)
     }
 
-    /// Whether what stands at `foot` is whoever carries this lamp, or is worn by them, and does not
-    /// shade it.
+    /// Whether what stands at `foot` is whoever carries this lamp, or is worn or held by them, and does
+    /// not shade it.
     #[must_use]
     pub fn carried_by(&self, foot: [f32; 3]) -> bool {
         self.lamp
             .and_then(|lamp| lamp.carrier)
-            .is_some_and(|carrier| carrier.holds(foot))
+            .is_some_and(|(lamp, carrier)| carrier.holds(lamp, foot))
     }
 
     /// World width of the cascade's narrower lateral clip axis. Meaningful for the orthographic
@@ -837,7 +837,8 @@ impl ShadowBounds {
 #[derive(Clone, Copy, Default)]
 pub(crate) struct LampFace {
     pub(crate) beyond_rays: bool,
-    pub(crate) carrier: Option<crate::synthetic::Carrier>,
+    /// Where the lamp is and whoever carries it.
+    pub(crate) carrier: Option<([f32; 3], crate::synthetic::Carrier)>,
 }
 
 /// The lamps whose shadow maps this frame makes, each a place and a reach, so that a contribution
