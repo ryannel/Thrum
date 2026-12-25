@@ -94,11 +94,7 @@ impl SoilAsset {
     }
 
     /// The catalog's name for it, unless it is one material.
-    #[cfg(all(
-        feature = "play",
-        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-    ))]
-    pub(crate) const fn name(self) -> Option<&'static str> {
+    pub(crate) const fn label(self) -> Option<&'static str> {
         match self.0 {
             MadeOf::Pictures(name) => name.label,
             MadeOf::Plain(_) => None,
