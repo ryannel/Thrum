@@ -78,10 +78,7 @@ fn vertex_at(vertex_index: u32, slot: u32) -> VertexOutput {
     let model = presented_model(slot);
     let world = model * vec4(local,1.0);
     output.position = view.view_proj * world;
-    // A post and the end of its wall often lie in one plane. Were they equally near, each would show
-    // in shreds that change with every picture. So each thing is nearer than the last by a part in
-    // half a million, a tenth of a millimetre at most from two metres off.
-    output.position.z *= 1.0 + 2e-6*f32(slot & 31u);
+    output.position.z *= presented_nearer(slot);
     output.current_clip = view.unjittered_view_proj * world;
     if instance.ids.w == 0u { output.position = vec4(2.0, 2.0, 2.0, 1.0); }
     output.world_position = world.xyz;

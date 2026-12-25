@@ -45,3 +45,11 @@ fn presented_normal(slot: u32, model: mat4x4<f32>) -> mat3x3<f32> {
     return mat3x3<f32>(across / volume, cross(model[2].xyz, model[0].xyz) / volume,
         cross(model[0].xyz, model[1].xyz) / volume);
 }
+
+// What a slot's depth is multiplied by. A post and the end of its wall often lie in one plane. Were they
+// equally near, each would show in shreds that change with every picture. So an instance is a little further off
+// than the one before it, by its own number and not by its row, which moves when others come and go: by a
+// two-millionth part, and by a third of a millimetre at most from twenty metres off.
+fn presented_nearer(slot: u32) -> f32 {
+    return 1.0 - 5e-7*f32(instances[slot].ids.x & 31u);
+}
