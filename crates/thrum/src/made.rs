@@ -3,12 +3,18 @@
 //! Only a game built with `dev` keeps it. It is not part of the world: two things that differ in
 //! nothing else are the same thing, so no digest, save or comparison sees it.
 
-#[cfg(feature = "dev")]
-use std::collections::{HashMap, VecDeque};
 use std::panic::Location;
+#[cfg(feature = "dev")]
+use std::{
+    collections::{BTreeMap, BTreeSet, HashMap, VecDeque},
+    sync::{Arc, Mutex, PoisonError},
+};
 
 #[cfg(feature = "dev")]
-use crate::Entity;
+use serde::{Deserialize, Serialize};
+
+#[cfg(feature = "dev")]
+use crate::{Entity, runtime::State};
 
 /// How many entities that have gone are still known, for a rewind that brings them back.
 #[cfg(feature = "dev")]
@@ -16,7 +22,28 @@ const GONE: usize = 4096;
 
 /// The line that made something, where a `dev` build knows it.
 #[derive(Clone, Copy, Default)]
-pub(crate) struct Made(#[cfg(feature = "dev")] Option<&'static Location<'static>>);
+pub(crate) struct Made(#[cfg(feature = "dev")] Option<Line>);
+
+/// A line of Rust, in the code that ran it.
+#[cfg(feature = "dev")]
+#[derive(Clone, Copy)]
+struct Line {
+    file: &'static str,
+    number: u32,
+    /// Whether the game's code has been loaded again since, so that the line may stand elsewhere.
+    earlier: bool,
+}
+
+#[cfg(feature = "dev")]
+impl From<&'static Location<'static>> for Line {
+    fn from(caller: &'static Location<'static>) -> Self {
+        Self {
+            file: caller.file(),
+            number: caller.line(),
+            earlier: false,
+        }
+    }
+}
 
 impl PartialEq for Made {
     fn eq(&self, _: &Self) -> bool {
@@ -37,7 +64,7 @@ impl Made {
     pub(crate) fn here() -> Self {
         Self(
             #[cfg(feature = "dev")]
-            Some(Location::caller()),
+            Some(Location::caller().into()),
         )
     }
 }
@@ -50,24 +77,33 @@ impl From<&'static Location<'static>> for Made {
     fn from(caller: &'static Location<'static>) -> Self {
         Self(
             #[cfg(feature = "dev")]
-            Some(caller),
+            Some(caller.into()),
         )
     }
 }
 
 #[cfg(feature = "dev")]
 impl Made {
+    /// The line, or nothing for what the SDK itself made.
+    fn own(self) -> Option<Line> {
+        let own = file!().trim_end_matches("made.rs");
+        self.0
+            .filter(|line| cfg!(test) || !line.file.starts_with(own))
+    }
+
     /// The game's own file and line, or nothing for what the SDK itself made.
     pub(crate) fn line(self) -> Option<(&'static str, u32)> {
-        let caller = self.0?;
-        let own = file!().trim_end_matches("made.rs");
-        (cfg!(test) || !caller.file().starts_with(own)).then(|| (caller.file(), caller.line()))
+        self.own().map(|line| (line.file, line.number))
     }
 
     #[cfg(feature = "play")]
     pub(crate) fn json(self) -> Option<serde_json::Value> {
-        let (file, line) = self.line()?;
-        Some(serde_json::json!({"file": file, "line": line}))
+        let line = self.own()?;
+        let mut told = serde_json::json!({"file": line.file, "line": line.number});
+        if line.earlier {
+            told["before_reload"] = true.into();
+        }
+        Some(told)
     }
 }
 
@@ -102,13 +138,112 @@ impl Makers {
         self.of.get(&entity).copied().unwrap_or_default()
     }
 
-    /// Keep what an earlier build of the game made, for the entities a reload carries over.
-    #[cfg(feature = "play")]
-    pub(crate) fn inherit(&mut self, earlier: &Self) {
-        for (entity, made) in &earlier.of {
-            self.of.entry(*entity).or_insert(*made);
+    fn all(&self) -> impl Iterator<Item = (Entity, Made)> + '_ {
+        self.of.iter().map(|(entity, made)| (*entity, *made))
+    }
+}
+
+/// What the lines of an image made. An image of the world has none of them, and what goes on from it
+/// is another world, or the same one under other code.
+#[cfg(feature = "dev")]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Carried(Vec<Of>);
+
+/// Everything that one line made: entities, pieces of a 2D level and pieces of a 3D one.
+#[cfg(feature = "dev")]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct Of {
+    file: String,
+    line: u32,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    before_reload: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    entities: Vec<u128>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pieces: Vec<u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pieces3d: Vec<u64>,
+}
+
+#[cfg(feature = "dev")]
+impl Carried {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Say that the code of the game that goes on is not the code of these lines.
+    pub(crate) fn before_reload(&mut self) {
+        for of in &mut self.0 {
+            of.before_reload = true;
         }
     }
+
+    /// Note what made everything that stands in a world.
+    pub(crate) fn of(state: &State, makers: &Makers, lives: impl Fn(Entity) -> bool) -> Self {
+        let mut lines: BTreeMap<_, Of> = BTreeMap::new();
+        let mut note = |made: Made, thing: &dyn Fn(&mut Of)| {
+            let Some(line) = made.own() else { return };
+            let key = (line.file, line.number, line.earlier);
+            let of = lines.entry(key).or_insert_with(|| Of {
+                file: line.file.to_owned(),
+                line: line.number,
+                before_reload: line.earlier,
+                ..Of::default()
+            });
+            thing(of);
+        };
+        let mut entities: Vec<_> = makers.all().filter(|(entity, _)| lives(*entity)).collect();
+        entities.sort_unstable_by_key(|(entity, _)| entity.0);
+        for (entity, made) in entities {
+            note(made, &|of| of.entities.push(entity.0));
+        }
+        for (piece, made) in state.level.made_by() {
+            note(made, &|of| of.pieces.push(piece));
+        }
+        for (piece, made) in state.level3d.recipe.made_by() {
+            note(made, &|of| of.pieces3d.push(piece));
+        }
+        Self(lines.into_values().collect())
+    }
+
+    /// Give the lines to a world that was read from their image.
+    pub(crate) fn give(&self, state: &mut State, makers: &mut Makers) {
+        if self.is_empty() {
+            return;
+        }
+        let (mut flat, mut deep) = (HashMap::new(), HashMap::new());
+        for of in &self.0 {
+            let made = Made(Some(Line {
+                file: kept(&of.file),
+                number: of.line,
+                earlier: of.before_reload,
+            }));
+            for &entity in &of.entities {
+                makers.of.insert(Entity(entity), made);
+            }
+            flat.extend(of.pieces.iter().map(|piece| (*piece, made)));
+            deep.extend(of.pieces3d.iter().map(|piece| (*piece, made)));
+        }
+        if !flat.is_empty() {
+            Arc::make_mut(&mut state.level).give_makers(&flat);
+        }
+        if !deep.is_empty() {
+            Arc::make_mut(&mut state.level3d.recipe).give_makers(&deep);
+        }
+    }
+}
+
+/// A file's name for as long as the program runs, once for each file.
+#[cfg(feature = "dev")]
+fn kept(file: &str) -> &'static str {
+    static FILES: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+    let mut files = FILES.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(known) = files.get(file) {
+        return known;
+    }
+    let file: &'static str = Box::leak(file.to_owned().into_boxed_str());
+    files.insert(file);
+    file
 }
 
 #[cfg(all(test, feature = "dev"))]
