@@ -209,11 +209,12 @@ impl Joined {
     }
 
     fn pump(&mut self, clock: Instant) -> Result {
+        let budget = self.replica.settings().unwrap_or_default().catch_up;
         drive::advance_replica(
             &mut self.replica,
             &mut self.ordered,
             micros(clock),
-            Settings::default().catch_up,
+            budget,
             |_| {},
         )
         .map(drop)

@@ -43,7 +43,7 @@ win is gone.
 ## Proving a gain
 
 - **Start from what is measured already.** [Paired timing](../PAIRED-TIMING.md) lists the tool for each kind of cost.
-  `sh scripts/check_g5_tripwires.sh` times a saved asset reaching the picture and the hitch it causes.
+  `./dev slow tripwires` times a saved asset reaching the picture and the hitch it causes.
 - **Compare like with like.** `scripts/paired_timing.py` alternates two versions on one device
   ([how](../PAIRED-TIMING.md)). Two runs taken an hour apart mostly measure what else the Mac was doing.
 - **Say what you kept fixed.** Either the picture is the same and the cost fell, or the cost is the same and the picture

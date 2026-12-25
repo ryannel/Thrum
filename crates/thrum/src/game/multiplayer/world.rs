@@ -135,6 +135,17 @@ impl MatchWorld {
         self.game.runtime.epoch()
     }
 
+    /// The bounds of a match of this game, at its tick rate.
+    pub(super) fn settings(&self) -> Result<Settings> {
+        self.game
+            .multiplayer
+            .as_ref()
+            .ok_or_else(|| {
+                Error::invalid("match host", "declare Multiplayer::players before hosting")
+            })?
+            .settings(self.game.authority.program.rate())
+    }
+
     pub(super) fn host(
         self,
         mut settings: Settings,
@@ -151,12 +162,12 @@ impl MatchWorld {
                 ));
             }
         };
-        let options = self.game.multiplayer.as_ref().ok_or_else(|| {
-            Error::invalid("match host", "declare Multiplayer::players before hosting")
-        })?;
-        let player_limit = *options.players.end();
-        let rate = self.game.authority.program.rate();
-        let own = options.settings(rate)?;
+        let own = self.settings()?;
+        let player_limit = self
+            .game
+            .multiplayer
+            .as_ref()
+            .map_or(1, super::Multiplayer::seat_limit);
         settings.tick_us = own.tick_us;
         settings.grace = own.grace;
         let seed = self.game.authority.state.seed;
@@ -257,6 +268,7 @@ impl MatchWorld {
     /// the seat up and take this machine in as a new player.
     #[cfg(feature = "play")]
     pub(super) fn relink(&mut self) {
+        self.game.lobby_asks_again();
         self.local_stay = None;
         self.resend_profile();
     }

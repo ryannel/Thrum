@@ -8,9 +8,6 @@ use thrum_transport::{Lane, Link, LinkError, RELIABLE_LIMIT};
 
 pub(super) const SET_PREFIX: usize = 10;
 pub(super) const INPUT_PREFIX: usize = 16;
-pub(super) const PROTOCOL_CLOSE: u32 = 1;
-pub(super) const RESPONSE_CLOSE: u32 = 2;
-pub(super) const TIMEOUT_CLOSE: u32 = 3;
 pub(super) const MAX_SET: usize =
     4 + 8 + SLOTS * (1 + 3 * 2 + 10 + 10 + 1 + MAX_ACTIONS * (6 + MAX_ACTION_BYTES));
 
@@ -123,6 +120,7 @@ pub(super) fn write_settings(out: &mut Vec<u8>, settings: Settings) {
         settings.grace,
         settings.command_cap,
         settings.digest_history,
+        settings.steady,
     ] {
         out.extend(bound.to_le_bytes());
     }
@@ -149,6 +147,7 @@ pub(super) fn read_settings(input: &mut Read<'_>) -> Option<Settings> {
         grace: input.u16()?,
         command_cap: input.u16()?,
         digest_history: input.u16()?,
+        steady: input.u16()?,
         repairs: input.byte()?,
         link_cap: input.byte()?,
     };

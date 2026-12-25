@@ -107,6 +107,7 @@ impl Tree {
                 .copied(),
         );
         self.refresh_visibility(&order);
+        self.stamp.renew();
         Ok(())
     }
 }

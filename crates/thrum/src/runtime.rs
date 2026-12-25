@@ -989,6 +989,8 @@ pub(crate) struct Candidate {
     pub(crate) save_requests: Vec<crate::save::params::SaveRequest>,
     pub(crate) entities: LiveDirectory,
     pub(crate) entities_valid: bool,
+    /// The world and its count of lives that `entities` lists, if it lists a whole world.
+    pub(crate) entities_at: Option<(u64, u64)>,
     pub(crate) hierarchy_rows: crate::rule::query::HierarchyRows,
     pub(crate) changed_entities: Vec<Entity>,
     // Whether this rule boundary has a world edit staged, so the runtime's
@@ -1012,6 +1014,26 @@ pub(crate) struct Candidate {
 }
 
 impl Candidate {
+    /// List the living entities, unless the list already is the world's.
+    pub(crate) fn list_entities(&mut self, world: &WorldRead<'_>) {
+        if std::mem::replace(&mut self.entities_valid, true) {
+            return;
+        }
+        let now = Some((world.instance(), world.lives()));
+        if self.entities_at != now {
+            let entities = Arc::get_mut(&mut self.entities).expect("directory loans ended");
+            collect_entities(world, entities);
+            self.hierarchy_rows.invalidate();
+            self.entities_at = now;
+        }
+    }
+
+    /// Whether the list of entities is all of the world's. It is not while the entities of the
+    /// scene that ends are on their way out.
+    pub(crate) fn lists_world(&self, world: &WorldRead<'_>) -> bool {
+        self.entities_at == Some((world.instance(), world.lives()))
+    }
+
     pub(crate) fn end_motion(&mut self) {
         self.space.get_mut().expect("motion scratch").end_motion();
         self.space3d.get_mut().expect("motion scratch").end_motion();
@@ -1118,7 +1140,6 @@ impl TickGame for Authority {
         candidate.save_requests.clear();
         candidate.recycle_edits();
         candidate.entities_valid = false;
-        candidate.hierarchy_rows.invalidate();
         candidate.changed_entities.clear();
         candidate.staged_world_edits = false;
         candidate.departed.clear();
@@ -1178,6 +1199,9 @@ impl TickGame for Authority {
                 entities.push((entity, handle));
             }
         }
+        candidate.entities_at = candidate
+            .entities_valid
+            .then(|| (world.instance(), world.lives()));
         if candidate.state.space_cell.is_some() && !candidate.spawned_entities.is_empty() {
             let mut space = candidate.space.lock().expect("space births");
             for &entity in &candidate.spawned_entities {
@@ -1259,7 +1283,8 @@ impl TickGame for Authority {
 
 pub(crate) fn collect_entities(world: &WorldRead<'_>, entities: &mut Vec<(Entity, Handle)>) {
     entities.clear();
-    for slot in 0..world.capacity() {
+    world.look_at(world.used_slots());
+    for slot in 0..world.used_slots() {
         if let Some(slot) =
             world.live_at_slot(u32::try_from(slot).expect("world capacity is checked"))
         {
@@ -1275,7 +1300,7 @@ pub(crate) fn despawn_all(
     world: &WorldRead<'_>,
     staged_world_edits: &mut bool,
 ) {
-    for slot in 0..world.capacity() {
+    for slot in 0..world.used_slots() {
         if let Some(slot) =
             world.live_at_slot(u32::try_from(slot).expect("world capacity is checked"))
         {

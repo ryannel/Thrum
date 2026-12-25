@@ -828,8 +828,7 @@ def prove_chrome(folder, log):
             url = wait_for(address, "tool's loopback URL", timeout=480)
             profile = folder / ("chrome-profile-" + template)
             profile.mkdir()
-            run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
-            run(log, ["/usr/bin/caffeinate", "-d", "-i", "node",
+            run(log, ["node",
                       ROOT / "scripts" / "sdk_outside_chrome.mjs", url, captures,
                       template, profile, rules, asset, replacement, repin], ROOT)
     assert (first / "src/lib.rs").read_bytes() == parent

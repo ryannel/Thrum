@@ -11,10 +11,12 @@ pub(super) trait StorageColumn: Send + Sync {
     fn as_any_mut(&mut self) -> &mut dyn Any;
     fn active_presence(&self) -> Option<&[u64]>;
     fn present(&self, row: usize) -> bool;
+    /// A bit for each row that holds a value.
+    fn presence(&self) -> &[u64];
     /// Whether no row holds a value.
     fn is_empty(&self) -> bool;
-    /// Make the rows now, for a reader of the whole column.
-    fn make_rows(&mut self);
+    /// How often a value was put in or taken out. It never goes back.
+    fn revision(&self) -> u64;
     fn swap_rows(&mut self, first: usize, second: usize);
     fn clear_slot(&mut self, slot: usize);
     fn clear_all(&mut self);
@@ -22,10 +24,16 @@ pub(super) trait StorageColumn: Send + Sync {
 }
 
 pub(super) struct TypedStore<T> {
-    /// No rows until the first value: most games register components that they never spawn.
+    /// As many rows as the last one that held a value needs, so a component of a few entities
+    /// takes their room and not the world's.
     values: Vec<Option<T>>,
     capacity: usize,
     presence: Vec<u64>,
+    /// How many rows hold a value.
+    held: usize,
+    revision: u64,
+    /// Moves on when a value comes to a row that had none, or goes from one, or moves.
+    members: u64,
     active: Option<ActiveIndex<T>>,
 }
 
@@ -58,6 +66,9 @@ impl<T> TypedStore<T> {
             values: Vec::new(),
             capacity,
             presence: vec![0; capacity.div_ceil(64)],
+            held: 0,
+            revision: 0,
+            members: 0,
             active: None,
         }
     }
@@ -73,28 +84,46 @@ impl<T> TypedStore<T> {
     }
 
     pub(super) fn get(&self, slot: usize) -> Option<&T> {
-        if self.values.is_empty() {
-            return None;
-        }
-        self.values[slot].as_ref()
+        self.values.get(slot)?.as_ref()
     }
 
-    fn make_rows(&mut self) {
-        if self.values.is_empty() {
-            self.values.resize_with(self.capacity, || None);
+    /// See the field.
+    pub(super) fn members(&self) -> u64 {
+        self.members
+    }
+
+    pub(super) fn held(&self) -> usize {
+        self.held
+    }
+
+    pub(super) fn rows_present(&self) -> impl Iterator<Item = usize> + '_ {
+        self.presence.iter().enumerate().flat_map(|(word, &bits)| {
+            std::iter::successors((bits != 0).then_some(bits), |&bits| {
+                let bits = bits & (bits - 1);
+                (bits != 0).then_some(bits)
+            })
+            .map(move |bits| word * 64 + bits.trailing_zeros() as usize)
+        })
+    }
+
+    fn make_rows(&mut self, count: usize) {
+        const FEWEST: usize = 64;
+        if self.values.len() < count {
+            assert!(count <= self.capacity, "a row of the world");
+            let count = count.next_power_of_two().max(FEWEST).min(self.capacity);
+            self.values.reserve_exact(count - self.values.len());
+            self.values.resize_with(count, || None);
         }
     }
 
     /// Reevaluate an indexed value after direct mutable access, before any
     /// active-presence query can observe the store. Ordinary columns do no work.
     pub(super) fn refresh_active(&mut self, slot: usize) {
-        if self.values.is_empty() {
-            return;
-        }
         if let Some(active) = &mut self.active {
             let bit = 1_u64 << (slot % 64);
             let word = &mut active.words[slot / 64];
-            if self.values[slot].as_ref().is_some_and(active.predicate) {
+            let value = self.values.get(slot).and_then(Option::as_ref);
+            if value.is_some_and(active.predicate) {
                 *word |= bit;
             } else {
                 *word &= !bit;
@@ -103,9 +132,11 @@ impl<T> TypedStore<T> {
     }
 
     pub(super) fn swap_rows(&mut self, first: usize, second: usize) {
-        if self.values.is_empty() {
+        self.members += 1;
+        if self.get(first).is_none() && self.get(second).is_none() {
             return;
         }
+        self.make_rows(first.max(second) + 1);
         self.values.swap(first, second);
         for row in [first, second] {
             let bit = 1_u64 << (row % 64);
@@ -126,19 +157,24 @@ impl<T> TypedStore<T> {
     }
 
     pub(super) fn insert(&mut self, slot: usize, value: T) -> Option<T> {
-        self.make_rows();
+        self.make_rows(slot + 1);
         let prior = self.values[slot].replace(value);
+        self.revision += 1;
+        if prior.is_none() {
+            self.held += 1;
+            self.members += 1;
+        }
         self.presence[slot / 64] |= 1_u64 << (slot % 64);
         self.refresh_active(slot);
         prior
     }
 
     pub(super) fn remove(&mut self, slot: usize) -> Option<T> {
-        if self.values.is_empty() {
-            return None;
-        }
-        let prior = self.values[slot].take();
+        let prior = self.values.get_mut(slot)?.take();
         if prior.is_some() {
+            self.revision += 1;
+            self.held -= 1;
+            self.members += 1;
             self.presence[slot / 64] &= !(1_u64 << (slot % 64));
         }
         if let Some(active) = &mut self.active {
@@ -150,7 +186,7 @@ impl<T> TypedStore<T> {
     /// Split values, presence and any active index for word-aligned chunked
     /// kernels. Callers must refresh the active words of every visited row.
     pub(super) fn split_for_chunks(&mut self) -> StoreParts<'_, T> {
-        self.make_rows();
+        self.make_rows(self.capacity);
         StoreParts {
             values: &mut self.values,
             presence: &self.presence,
@@ -162,7 +198,8 @@ impl<T> TypedStore<T> {
     }
 
     /// The addresses of a column's rows and presence. The rows are only there to read where the
-    /// presence says so, and no value is added while a rule holds the addresses.
+    /// presence says so, and no value is added while a rule holds the addresses. A row that the
+    /// column has not made yet has no presence.
     pub(super) fn rule_addresses(
         &mut self,
     ) -> (std::ptr::NonNull<()>, std::ptr::NonNull<u64>, usize) {
@@ -170,10 +207,6 @@ impl<T> TypedStore<T> {
             .expect("Vec storage has a non-null address");
         let presence = std::ptr::NonNull::from(self.presence.as_slice()).cast();
         (values.cast(), presence, self.capacity)
-    }
-
-    pub(super) fn values(&self) -> &[Option<T>] {
-        &self.values
     }
 
     pub(super) fn presence(&self) -> &[u64] {
@@ -186,12 +219,16 @@ impl<T: Send + Sync + 'static> StorageColumn for TypedStore<T> {
         self.get(row).is_some()
     }
 
-    fn is_empty(&self) -> bool {
-        self.presence.iter().all(|&word| word == 0)
+    fn presence(&self) -> &[u64] {
+        &self.presence
     }
 
-    fn make_rows(&mut self) {
-        Self::make_rows(self);
+    fn is_empty(&self) -> bool {
+        self.held == 0
+    }
+
+    fn revision(&self) -> u64 {
+        self.revision
     }
 
     fn as_any(&self) -> &dyn Any {
@@ -218,6 +255,9 @@ impl<T: Send + Sync + 'static> StorageColumn for TypedStore<T> {
         for value in &mut self.values {
             *value = None;
         }
+        self.held = 0;
+        self.revision += 1;
+        self.members += 1;
         self.presence.fill(0);
         if let Some(active) = &mut self.active {
             active.words.fill(0);
@@ -374,6 +414,21 @@ mod tests {
         undo.restore_into(&mut store, &mut [0; 65], 0, 1, None);
         assert_eq!(store.get(64), Some(&2));
         assert_eq!(store.active_presence(), Some(&[0, 0][..]));
+    }
+
+    #[test]
+    fn a_store_has_the_rows_that_its_values_need() {
+        let mut store = TypedStore::<u32>::new(16_000);
+        assert_eq!((store.values.len(), store.get(15_999)), (0, None));
+        store.insert(3, 7);
+        assert_eq!(store.values.len(), 64);
+        store.insert(200, 8);
+        assert_eq!(store.values.len(), 256);
+        assert_eq!(store.rows_present().collect::<Vec<_>>(), [3, 200]);
+        assert_eq!((store.held(), store.remove(200)), (2, Some(8)));
+        assert_eq!((store.held(), store.get(3)), (1, Some(&7)));
+        store.insert(15_999, 9);
+        assert_eq!(store.values.len(), 16_000);
     }
 
     #[test]

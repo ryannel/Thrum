@@ -1,5 +1,5 @@
+use crate::fs::{self, Run as _};
 use std::{
-    fs,
     path::{Path, PathBuf},
     process::{Command, Output},
 };
@@ -66,7 +66,7 @@ fn workspace_root(directory: &Path) -> Result<PathBuf> {
     let output = Command::new("cargo")
         .args(["locate-project", "--workspace", "--message-format", "plain"])
         .current_dir(directory)
-        .output()?;
+        .run_and_read()?;
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr)
             .trim()
@@ -74,10 +74,10 @@ fn workspace_root(directory: &Path) -> Result<PathBuf> {
             .into());
     }
     let manifest = std::str::from_utf8(&output.stdout)?.trim();
-    Ok(Path::new(manifest)
-        .parent()
-        .ok_or("Cargo did not report a workspace root")?
-        .canonicalize()?)
+    let root = Path::new(manifest).parent();
+    Ok(fs::canonicalize(
+        root.ok_or("Cargo did not report a workspace root")?,
+    )?)
 }
 
 pub(super) fn package<'a>(metadata: &'a Value, directory: &Path) -> Result<&'a Value> {
@@ -101,7 +101,7 @@ pub(super) fn package<'a>(metadata: &'a Value, directory: &Path) -> Result<&'a V
 fn resolve(directory: &Path, locked: bool, offline: bool) -> Result<Output> {
     Ok(query(directory, "metadata", locked, offline)
         .args(["--format-version", "1"])
-        .output()?)
+        .run_and_read()?)
 }
 
 fn query(directory: &Path, subcommand: &str, locked: bool, offline: bool) -> Command {
@@ -139,8 +139,7 @@ struct Scratch(PathBuf);
 
 impl Scratch {
     fn mirror(workspace: &Path, game: &Path) -> Result<(Self, PathBuf)> {
-        let root = std::env::temp_dir()
-            .canonicalize()?
+        let root = fs::canonicalize(std::env::temp_dir())?
             .join(format!("thrum-resolve-{}", std::process::id()));
         fs::create_dir(&root)?;
         let scratch = Self(root);

@@ -7,6 +7,7 @@ use crate::{Handle, StableId, WorldEpoch};
 
 use super::{
     ComponentKey, ComponentRegistry, DirtyPage, SnapshotId, StructuralChange,
+    column_store::TypedStore,
     dense_directory::DenseDirectory,
     registered_world::{RegisteredWorld, WorldUndo},
 };
@@ -112,7 +113,9 @@ pub(super) trait ErasedPublicationColumn: Send + Sync {
 /// Physical-row values owned by an immutable publication page. A previous
 /// column exists only when the registry selected temporal sampling for `T`.
 pub(super) struct PublicationColumn<T> {
+    // As many rows as the last one that ever held a value needs. The rest hold none.
     current: Vec<Option<T>>,
+    capacity: usize,
     previous: Option<Vec<Option<T>>>,
     // Overrides address physical rows; candidates and undo identities stay logical.
     override_words: Vec<u64>,
@@ -131,8 +134,9 @@ impl<T> PublicationColumn<T> {
         nested_bytes: fn(&T) -> usize,
     ) -> Self {
         Self {
-            current: std::iter::repeat_with(|| None).take(capacity).collect(),
-            previous: temporal.then(|| std::iter::repeat_with(|| None).take(capacity).collect()),
+            current: Vec::new(),
+            capacity,
+            previous: temporal.then(Vec::new),
             override_words: if temporal {
                 vec![0; capacity.div_ceil(64)]
             } else {
@@ -148,6 +152,23 @@ impl<T> PublicationColumn<T> {
     /// Whether this selected column stores adjacent-tick previous values.
     fn supports_previous(&self) -> bool {
         self.previous.is_some()
+    }
+
+    fn row(&self, index: usize) -> Option<&T> {
+        self.current.get(index)?.as_ref()
+    }
+
+    /// Have at least this many rows.
+    fn make_rows(&mut self, count: usize) {
+        const FEWEST: usize = 64;
+        if self.current.len() < count {
+            assert!(count <= self.capacity, "a row of the page");
+            let count = count.next_power_of_two().max(FEWEST).min(self.capacity);
+            self.current.resize_with(count, || None);
+            if let Some(previous) = &mut self.previous {
+                previous.resize_with(count, || None);
+            }
+        }
     }
 
     fn previous_at(&self, index: usize) -> Option<&T> {
@@ -166,7 +187,9 @@ impl<T> PublicationColumn<T> {
             for &slot in slots {
                 let index = row_of(directory, slot as usize);
                 self.override_words[index / 64] &= !(1 << (index % 64));
-                previous[index] = None;
+                if let Some(previous) = previous.get_mut(index) {
+                    *previous = None;
+                }
             }
         }
     }
@@ -191,6 +214,9 @@ impl<T> PublicationColumn<T> {
     /// Overlay an owned independent copy of one final-tick preimage. Bind this
     /// typed column once, then apply preimages without per-row type lookup.
     fn set_previous(&mut self, slot: u32, row: usize, prior: Option<&T>) {
+        if self.previous.is_some() {
+            self.make_rows(row + 1);
+        }
         if let Some(previous) = &mut self.previous {
             let index = row;
             previous[index] = prior.map(self.snapshot);
@@ -199,12 +225,14 @@ impl<T> PublicationColumn<T> {
         }
     }
 
-    fn refresh_slot(&mut self, source: &[Option<T>], slot: usize, source_row: usize)
+    fn refresh_slot(&mut self, source: &TypedStore<T>, slot: usize, source_row: usize)
     where
         T: PartialEq,
     {
-        if self.current[slot] != source[source_row] {
-            self.current[slot] = source[source_row].as_ref().map(self.snapshot);
+        let value = source.get(source_row);
+        if self.row(slot) != value {
+            self.make_rows(slot + 1);
+            self.current[slot] = value.map(self.snapshot);
         }
     }
 }
@@ -240,12 +268,13 @@ impl<T: PartialEq + Send + Sync + 'static> PublicationColumn<T> {
         &mut self,
         capture: WarmColumnCapture<'_>,
         source: &Self,
-        world: &[Option<T>],
+        world: &TypedStore<T>,
         temporal: bool,
     ) {
         use rayon::prelude::*;
 
-        let rows = self.current.len();
+        let rows = self.capacity;
+        self.make_rows(rows);
         let chunks = rows.div_ceil(CAPTURE_CHUNK_ROWS);
         if self.chunk_work.len() < chunks {
             // A chunk holds at most one candidate per page row, so lists
@@ -318,8 +347,9 @@ impl<T: PartialEq + Send + Sync + 'static> PublicationColumn<T> {
                     } else {
                         registered.row_of_slot(*slot)
                     };
-                    if current[local] != world[row] {
-                        current[local] = world[row].as_ref().map(snapshot);
+                    let value = world.get(row);
+                    if current[local].as_ref() != value {
+                        current[local] = value.map(snapshot);
                     }
                 }
                 if *flags & UNPAIR != 0 {
@@ -331,7 +361,7 @@ impl<T: PartialEq + Send + Sync + 'static> PublicationColumn<T> {
                 } else {
                     row_of(source_directory, *slot as usize)
                 };
-                let current_changed = current[local] != source.current[source_row]
+                let current_changed = current[local].as_ref() != source.row(source_row)
                     || (current[local].is_some() && *flags & IDENTITY != 0);
                 if current_changed {
                     *flags |= ENDPOINT_CHANGED;
@@ -414,12 +444,15 @@ impl<T: PartialEq + Send + Sync + 'static> ErasedPublicationColumn for Publicati
         directory: Option<&DenseDirectory>,
     ) {
         self.clear_previous_overrides();
-        let source = world.column_at::<T>(component).values();
-        assert_eq!(source.len(), self.current.len(), "publication capacity");
-        for (page_row, destination) in self.current.iter_mut().enumerate() {
-            let slot = directory.map_or(page_row, |directory| directory.slot_at(page_row));
-            let row = world.row_of_slot(u32::try_from(slot).expect("validated capacity"));
-            *destination = source[row].as_ref().map(self.snapshot);
+        let source = world.column_at::<T>(component);
+        for value in &mut self.current {
+            *value = None;
+        }
+        for row in source.rows_present() {
+            let slot = world.slot_at_row(row);
+            let page_row = row_of(directory, slot);
+            self.make_rows(page_row + 1);
+            self.current[page_row] = source.get(row).map(self.snapshot);
         }
     }
 
@@ -434,7 +467,7 @@ impl<T: PartialEq + Send + Sync + 'static> ErasedPublicationColumn for Publicati
         } else {
             self.clear_previous_overrides();
         }
-        let world = capture.world.column_at::<T>(capture.component).values();
+        let world = capture.world.column_at::<T>(capture.component);
         let temporal = self.supports_previous();
         capture.scratch.fill(0);
         if temporal {
@@ -444,7 +477,7 @@ impl<T: PartialEq + Send + Sync + 'static> ErasedPublicationColumn for Publicati
         }
         #[cfg(not(target_arch = "wasm32"))]
         if capture.parallel
-            && self.current.len() > CAPTURE_CHUNK_ROWS
+            && self.capacity > CAPTURE_CHUNK_ROWS
             && Self::parallel_worthwhile(&capture, temporal)
         {
             self.capture_warm_parallel(capture, source, world, temporal);
@@ -464,7 +497,7 @@ impl<T: PartialEq + Send + Sync + 'static> ErasedPublicationColumn for Publicati
                 let mask = 1_u64 << bit;
                 candidates &= candidates - 1;
                 let index = word * 64 + bit;
-                if index >= self.current.len() {
+                if index >= self.capacity {
                     continue;
                 }
                 let page_row = row_of(capture.directory, index);
@@ -485,10 +518,14 @@ impl<T: PartialEq + Send + Sync + 'static> ErasedPublicationColumn for Publicati
                 }
                 if temporal && capture.pair_valid[word] & mask == 0 {
                     self.override_words[page_row / 64] &= !(1 << (page_row % 64));
-                    self.previous.as_mut().expect("temporal column")[page_row] = None;
+                    let previous = self.previous.as_mut().expect("temporal column");
+                    if let Some(previous) = previous.get_mut(page_row) {
+                        *previous = None;
+                    }
                 }
-                let current_changed = self.current[page_row] != source.current[source_row]
-                    || (self.current[page_row].is_some() && capture.identities[word] & mask != 0);
+                let current = self.row(page_row);
+                let current_changed = current != source.row(source_row)
+                    || (current.is_some() && capture.identities[word] & mask != 0);
                 let slot = u32::try_from(index).expect("validated slot address");
                 if current_changed {
                     endpoint |= mask;
@@ -516,7 +553,7 @@ impl<T: PartialEq + Send + Sync + 'static> ErasedPublicationColumn for Publicati
         structural_words: &[u64],
         directory: Option<&DenseDirectory>,
     ) {
-        let source = world.column_at::<T>(component).values();
+        let source = world.column_at::<T>(component);
         for (word, (&component, &structural)) in
             component_words.iter().zip(structural_words).enumerate()
         {
@@ -524,7 +561,7 @@ impl<T: PartialEq + Send + Sync + 'static> ErasedPublicationColumn for Publicati
             while bits != 0 {
                 let index = word * 64 + bits.trailing_zeros() as usize;
                 bits &= bits - 1;
-                if index < self.current.len() {
+                if index < self.capacity {
                     let row = world.row_of_slot(u32::try_from(index).expect("validated capacity"));
                     self.refresh_slot(source, row_of(directory, index), row);
                 }
@@ -586,15 +623,15 @@ impl<T: PartialEq + Send + Sync + 'static> ErasedPublicationColumn for Publicati
                 let bit = remaining.trailing_zeros() as usize;
                 remaining &= remaining - 1;
                 let index = word * 64 + bit;
-                if index >= self.current.len() {
+                if index >= self.capacity {
                     continue;
                 }
                 let row = row_of(directories.0, index);
                 let baseline_row = row_of(directories.1, index);
-                if self.current[row] != baseline.current[baseline_row]
+                if self.row(row) != baseline.row(baseline_row)
                     || (temporal_pair
                         && self.previous_at(row) != baseline.previous_at(baseline_row))
-                    || (self.current[row].is_some()
+                    || (self.row(row).is_some()
                         && identities.is_some_and(|words| words[word] & (1 << bit) != 0))
                 {
                     dirty[word] |= 1_u64 << bit;
@@ -613,7 +650,10 @@ impl<T: PartialEq + Send + Sync + 'static> ErasedPublicationColumn for Publicati
     }
 
     fn swap_rows(&mut self, row: usize, other: usize) {
-        self.current.swap(row, other);
+        if self.row(row).is_some() || self.row(other).is_some() {
+            self.make_rows(row.max(other) + 1);
+            self.current.swap(row, other);
+        }
     }
 
     fn reserved_bytes(&self) -> usize {
@@ -1052,13 +1092,10 @@ impl PublicationPage {
     pub fn component<T: 'static>(&self, handle: Handle) -> Option<&T> {
         (self.handle(handle.slot) == Some(handle))
             .then(|| {
-                self.column::<T>()?
-                    .current
-                    .get(row_of(
-                        self.columns.directory.as_ref(),
-                        handle.slot as usize,
-                    ))?
-                    .as_ref()
+                self.column::<T>()?.row(row_of(
+                    self.columns.directory.as_ref(),
+                    handle.slot as usize,
+                ))
             })
             .flatten()
     }
@@ -1121,8 +1158,8 @@ impl PublicationPage {
             visit(
                 handle,
                 id,
-                first.and_then(|column| column.current[row].as_ref()),
-                second.and_then(|column| column.current[row].as_ref()),
+                first.and_then(|column| column.row(row)),
+                second.and_then(|column| column.row(row)),
             );
         });
     }
@@ -1133,19 +1170,15 @@ impl PublicationPage {
     ///
     /// Panics only if runtime setup violated the u32 slot address bound.
     pub fn visit_rows(&self, mut visit: impl FnMut(Handle, StableId, usize)) {
-        for (slot, id) in self.ids.iter().enumerate() {
-            if let Some(id) = id {
-                let slot = u32::try_from(slot).expect("validated slot capacity");
-                visit(
-                    Handle {
-                        epoch: self.id.epoch,
-                        slot,
-                        generation: self.generations[slot as usize],
-                    },
-                    *id,
-                    row_of(self.columns.directory.as_ref(), slot as usize),
-                );
-            }
+        for slot in dirty_slots(&self.live_words, &self.live_words, self.ids.len()) {
+            let index = slot as usize;
+            let handle = Handle {
+                epoch: self.id.epoch,
+                slot,
+                generation: self.generations[index],
+            };
+            let id = self.ids[index].expect("a live slot's identity");
+            visit(handle, id, row_of(self.columns.directory.as_ref(), index));
         }
     }
 

@@ -432,7 +432,7 @@ impl EditScratch {
         }
         self.builders_used = 0;
         self.spawn_ids.clear();
-        world.copy_free_slots(&mut self.spawn_slots);
+        self.spawn_slots.clear();
         for edit in edits {
             if let EditKind::Despawn { handle, .. } = &edit.inner {
                 world.entity(*handle).map_err(EditError::World)?;
@@ -441,6 +441,8 @@ impl EditScratch {
                 }
             }
         }
+        // The slots the batch gives back are taken first, then the world's own from the end.
+        let mut free = world.free_slots().iter().rev();
         let mut available = world.free_count();
         let mut spawns = 0;
         for edit in edits {
@@ -530,7 +532,10 @@ impl EditScratch {
                     world
                         .prepare_bundle(
                             builder,
-                            self.spawn_slots.pop().ok_or(EditError::Capacity)?,
+                            self.spawn_slots
+                                .pop()
+                                .or_else(|| free.next().copied())
+                                .ok_or(EditError::Capacity)?,
                             |writer| fill(candidate, *index, writer),
                         )
                         .map_err(EditError::World)?;

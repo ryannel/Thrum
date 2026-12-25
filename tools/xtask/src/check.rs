@@ -17,7 +17,7 @@ use crate::{
     doc_tests::{self, Examples},
     lane,
     load_verdict::{self, Verdict},
-    long_tests::{FeatureTests, MainTierList},
+    long_tests::{self, FeatureTests, MainTierList},
     nextest::{self, PoolWidth, SLOW_TEST_SECONDS, TestTime},
     python_cpu_only, script_suites,
     selection::{
@@ -299,6 +299,12 @@ pub(crate) fn run(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Bo
         |step, record| run_step(step, record, root, &graph, &selection, all),
     );
     record.summary(command, started)?;
+    if all {
+        let changed = CheckSelection::for_checkout(root).packages;
+        if let Some(line) = long_tests::left_out(root, changed.as_ref())? {
+            writeln!(std::io::stdout().lock(), "{line}")?;
+        }
+    }
     record.exit(result)
 }
 

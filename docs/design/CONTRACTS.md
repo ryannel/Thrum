@@ -143,7 +143,7 @@ One tick, in the order it happens:
   their hash. `HEAD` is 64 bytes, names a manifest and is replaced atomically. A reader sees the old set or the new one,
   never a mix, and needs no lock.
 - **One cooker writes; games only read.** `thrum-cook/src/cas.rs` takes a lock file. A shipped game does not link
-  `thrum-cook`: `python3 scripts/g5_shipping_links.py` builds one and looks.
+  `thrum-cook`: `scripts/repo_check.py` reads what each one is built from.
 - **A cook key names everything that shaped the output** (`thrum-cook/src/cooker/identity.rs`): library versions, the
   container format, the recipe version, the settings and every input's path and hash. Change what a cook writes and its
   recipe version must change, or old output is served as new. That version is the digest of the recipe's golden outputs.
@@ -340,8 +340,8 @@ One tick, in the order it happens:
 - **Joining needs the same rules.** A peer whose protocol or rule set differs is refused before it plays. A joiner gets
   a world image, then the sets since.
 - **A mismatch is repaired whole.** Every 30 ticks, by default, a peer reports its world digest. If it differs, the host
-  records which parts did and sends a new image. After three repairs the peer is closed, because an image will not cure
-  its fault.
+  records which parts did and sends a new image. After three repairs with no steady minute between them the peer is
+  closed, because an image will not cure its fault. Limits counted in ticks last as long at every tick rate.
 - **What the host does with an input.** The binding of peer, connection and actor is checked before anything else.
   Frames for a tick that has passed are lost. When a frame is missing, axes hold for up to 30 ticks by default and then
   go neutral, and no action is invented. Ordered commands arrive exactly once and in order. The sender learns whether

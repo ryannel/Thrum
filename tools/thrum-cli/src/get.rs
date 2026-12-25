@@ -1,7 +1,7 @@
 //! What brings the engine to a game: `thrum get`, and `thrum new` with an engine that arrives compiled.
 
 use std::{
-    fs, io,
+    io,
     path::{Path, PathBuf},
     process::ExitCode,
     thread,
@@ -15,7 +15,7 @@ use crate::{
     command_table::{CliContext, CliEntry, FORMAT},
     editor,
     engine::{self, Stage, parts},
-    metadata, rules, source,
+    fs, metadata, rules, source,
 };
 
 /// Fetch the engine of a game that was just made, draw the game with it and return the picture. The
@@ -30,7 +30,7 @@ pub(crate) fn first_picture(
     let Some((release, [making, _])) = release.zip(sets) else {
         return Ok(None);
     };
-    let folder = &folder.canonicalize()?;
+    let folder = &fs::canonicalize(folder)?;
     // Without rustup there may be no use for the engine, which the build then says.
     if parts::rustup() {
         thread::scope(|scope| {

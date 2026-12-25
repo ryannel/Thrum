@@ -29,20 +29,21 @@ impl DirtyUnion {
         }
     }
 
-    fn clear(&mut self) {
+    /// Clear the first `used` words, which are all that any mark is in.
+    fn clear(&mut self, used: usize) {
         for words in &mut self.components {
-            words.fill(0);
+            words[..used].fill(0);
         }
-        self.structural.fill(0);
+        self.structural[..used].fill(0);
     }
 
-    fn merge(&mut self, source: &Self) {
+    fn merge(&mut self, source: &Self, used: usize) {
         for (destination, source) in self.components.iter_mut().zip(&source.components) {
-            for (destination, &source) in destination.iter_mut().zip(source) {
+            for (destination, &source) in destination[..used].iter_mut().zip(source) {
                 *destination |= source;
             }
         }
-        for (destination, &source) in self.structural.iter_mut().zip(&source.structural) {
+        for (destination, &source) in self.structural[..used].iter_mut().zip(&source.structural) {
             *destination |= source;
         }
     }
@@ -158,6 +159,9 @@ pub struct SnapshotRing<T> {
     outbound: DirtyUnion,
     scratch: DirtyUnion,
     capacity: usize,
+    /// How many words of each union, from the first, a mark was ever in. A world hands out its
+    /// lowest slots first, so this follows the entities it held and not its room.
+    used: usize,
     cursor: usize,
     latest: Option<Arc<T>>,
     previous: Option<Arc<T>>,
@@ -181,6 +185,7 @@ impl<T> SnapshotRing<T> {
             outbound: DirtyUnion::new(capacity, component_count),
             scratch: DirtyUnion::new(capacity, component_count),
             capacity,
+            used: 0,
             cursor: 0,
             latest: None,
             previous: None,
@@ -243,16 +248,17 @@ impl<T> SnapshotRing<T> {
     /// never mutates leased payloads or allocates. Immediate `mark_component` and
     /// `mark_structural` changes remain in their unions.
     pub fn merge_changes(&mut self) {
-        self.outbound.merge(&self.scratch);
+        self.outbound.merge(&self.scratch, self.used);
         for page in &mut self.changes {
-            page.dirty.merge(&self.scratch);
+            page.dirty.merge(&self.scratch, self.used);
         }
-        self.scratch.clear();
+        self.scratch.clear(self.used);
     }
 
-    fn slot_bit(&self, slot: u32) -> (usize, u64) {
+    fn slot_bit(&mut self, slot: u32) -> (usize, u64) {
         let slot = slot as usize;
         assert!(slot < self.capacity, "publication slot capacity");
+        self.used = self.used.max(slot / 64 + 1);
         (slot / 64, 1_u64 << (slot % 64))
     }
 
@@ -289,9 +295,9 @@ impl<T> SnapshotRing<T> {
             self.outbound.view(),
             self.latest.as_deref().or(self.retired_source.as_deref()),
         );
-        self.changes[index].dirty.clear();
+        self.changes[index].dirty.clear(self.used);
         self.changes[index].captured = true;
-        self.outbound.clear();
+        self.outbound.clear(self.used);
         self.cursor = (index + 1) % self.pages.len();
         self.previous = self.latest.take();
         self.retired_source = None;

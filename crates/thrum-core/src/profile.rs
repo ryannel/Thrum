@@ -3,8 +3,10 @@
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
 mod reader;
+mod runs;
 mod turn;
 pub use reader::{StateDecodeError, StateReader};
+pub(crate) use runs::{Countdown, Repeated};
 pub use turn::{
     direction_turn, normalize_turn, rotate_horizontal, rotate_vector, rotation_vectors,
 };
@@ -194,30 +196,64 @@ impl StateBytes {
 
 /// Integer-only FNV-1a encoding accumulator, with explicitly ordered bytes.
 #[derive(Debug)]
-pub struct Digest<'a>(u64, bool, Option<&'a mut StateBytes>);
+pub struct Digest<'a> {
+    state: u64,
+    finite: bool,
+    into: Into<'a>,
+}
+
+/// What becomes of the bytes given to a [`Digest`].
+#[derive(Debug)]
+enum Into<'a> {
+    Hashed,
+    Recorded(&'a mut StateBytes),
+    /// Nothing: only whether each number is finite is asked.
+    Checked,
+}
+
 impl Default for Digest<'_> {
     fn default() -> Self {
-        Self(0xcbf2_9ce4_8422_2325, true, None)
+        Self::from_state(0xcbf2_9ce4_8422_2325)
     }
 }
 impl<'a> Digest<'a> {
+    fn from_state(state: u64) -> Self {
+        Self {
+            state,
+            finite: true,
+            into: Into::Hashed,
+        }
+    }
+
     pub(crate) fn record(bytes: &'a mut StateBytes) -> Self {
-        Self(0, true, Some(bytes))
+        Self {
+            into: Into::Recorded(bytes),
+            ..Self::from_state(0)
+        }
+    }
+
+    fn check() -> Self {
+        Self {
+            into: Into::Checked,
+            ..Self::from_state(0)
+        }
     }
 
     /// Append bytes in the caller's canonical order.
     pub fn bytes(&mut self, bytes: &[u8]) {
-        if let Some(output) = &mut self.2 {
-            output.append(bytes);
-            return;
-        }
-        for byte in bytes {
-            self.0 = (self.0 ^ u64::from(*byte)).wrapping_mul(0x100_0000_01b3);
+        match &mut self.into {
+            Into::Hashed => {
+                for byte in bytes {
+                    self.state = (self.state ^ u64::from(*byte)).wrapping_mul(0x100_0000_01b3);
+                }
+            }
+            Into::Recorded(output) => output.append(bytes),
+            Into::Checked => {}
         }
     }
     /// Current digest.
     pub fn finish(&self) -> u64 {
-        self.0
+        self.state
     }
 }
 
@@ -229,9 +265,9 @@ pub trait StateEncode {
     /// Whether all nested profile values are finite. The default validates the
     /// complete encoding. An override must propagate every nested value's validity.
     fn is_finite(&self) -> bool {
-        let mut digest = Digest::default();
+        let mut digest = Digest::check();
         self.encode(&mut digest);
-        digest.1
+        digest.finite
     }
 }
 
@@ -276,7 +312,12 @@ pub trait StateDecode: StateEncode {
 macro_rules! integers {
     ($($ty:ty),*) => { $(
         impl StateEncode for $ty {
-            fn encode(&self, digest: &mut Digest<'_>) { digest.bytes(&self.to_le_bytes()); }
+            #[inline]
+            fn encode(&self, digest: &mut Digest<'_>) {
+                if !matches!(digest.into, Into::Checked) {
+                    digest.integer(&self.to_le_bytes());
+                }
+            }
             fn is_finite(&self) -> bool { true }
         }
         impl StateDecode for $ty {
@@ -330,8 +371,12 @@ impl<T: StateDecode, const N: usize> StateDecode for [T; N] {
     }
 }
 impl StateEncode for Number {
+    #[inline]
     fn encode(&self, digest: &mut Digest<'_>) {
-        digest.1 &= self.0.is_finite();
+        digest.finite &= self.0.is_finite();
+        if matches!(digest.into, Into::Checked) {
+            return;
+        }
         let bits = if self.0.is_nan() {
             0x7fc0_0000
         } else {
@@ -339,6 +384,7 @@ impl StateEncode for Number {
         };
         bits.encode(digest);
     }
+    #[inline]
     fn is_finite(&self) -> bool {
         self.0.is_finite()
     }

@@ -8,6 +8,7 @@ use std::{
 use crate::{Error, Result, Seconds, names::type_name};
 
 pub(crate) mod access;
+pub(crate) mod looked;
 pub(crate) mod params;
 pub(crate) mod query;
 
