@@ -44,6 +44,11 @@ const CLEAR: f32 = 0.15;
 const SAME_PLACE: f32 = 0.05;
 // No probe sees further than this, to the spacing: past the furthest place that asks it.
 const FURTHEST: f32 = 2.3;
+// A place on a surface reads the eight probes round it, so it stands no further than this from each of
+// them along any axis, to the spacing. A probe with nothing as near is in the open air.
+const READ_FROM: f32 = 1.3;
+// The samples that the mean of a probe in the open air has before it waits.
+const OPEN_AIR_AGE: u32 = 16u;
 // The open space round a direction, to the spacing, at least and at most.
 const TIGHTEST: f32 = 0.02;
 const WIDEST: f32 = 4.0;
@@ -153,7 +158,14 @@ fn rays_see(direction: vec3<f32>, rays: u32, furthest: f32) -> f32 {
     var weight = 0.0;
     for (var r = 0u; r < rays; r = r + 1u) {
         let d = max(min(shared_dist[r], furthest) * select(1.0, 0.2, shared_kind[r] == 2u), 1e-3);
-        let w = pow(max(dot(direction, shared_dir[r]), 0.0), 64.0);
+        // To the power of 64.
+        var w = max(dot(direction, shared_dir[r]), 0.0);
+        w *= w;
+        w *= w;
+        w *= w;
+        w *= w;
+        w *= w;
+        w *= w;
         nearness += w / (d * d * d);
         weight += w;
     }
@@ -287,6 +299,7 @@ fn main(
         var lit_rays = 0.0;
         var lamps = 0.0;
         var bounced = 0.0;
+        var nearest = 1e9;
         // The middle of the grid, which is where the camera is.
         let c = probe_config.cascades[cascade_idx];
         let outwards = req0.origin - (vec3<f32>(c.origin_cell) + 0.5 * vec3<f32>(dims)) * spacing;
@@ -295,6 +308,10 @@ fn main(
             let kind = shared_kind[r];
             let d = shared_dist[r];
             let dir = shared_dir[r];
+            if kind != 0u {
+                let at = abs(st.offset + dir * d);
+                nearest = min(nearest, max(at.x, max(at.y, at.z)));
+            }
             if kind == 2u {
                 backfaces = backfaces + 1u;
                 // Of two ways out as short, a wall's middle has them, the one towards the camera. Probes
@@ -417,7 +434,9 @@ fn main(
         let next_age = select(select(min(averaged, 32u), prev_age, inside), 0u, restart);
         let next_moves = min(prev_moves + u32(moved), RESTARTING_MOVES);
         let next_kind = select(PROBE_STATE_ACTIVE, PROBE_STATE_INACTIVE, inside);
-        st.state = next_kind | (next_age << 8u) | (next_moves << 16u);
+        let rests = select(averaged >= OPEN_AIR_AGE && st.seen.w == 0.0, prev_kind == PROBE_STATE_INACTIVE, inside);
+        let open_air = select(0u, PROBE_OPEN_AIR, rests && nearest > READ_FROM * spacing);
+        st.state = next_kind | (next_age << 8u) | (next_moves << 16u) | open_air;
         probe_states[probe_idx] = st;
         probe_places[probe_idx] = probe_place(next_kind, next_offset, spacing);
     }

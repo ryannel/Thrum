@@ -4,6 +4,9 @@
 const PROBE_STATE_NEW: u32 = 0u;
 // More samples than a fill gives any probe.
 const SETTLED_AGE: u32 = 8u;
+// A probe that no surface reads takes one of so many turns. That is still soon enough for whatever
+// comes near it, and most probes out of doors are such.
+const OPEN_AIR_TURNS: u32 = 4u;
 const GOLDEN_RATIO: f32 = 1.618034;
 const TAU: f32 = 6.28318530718;
 
@@ -72,7 +75,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let settled = probe_config.filling != 0u
         && (st.state & 0xffu) != PROBE_STATE_NEW
         && ((st.state >> 8u) & 0xffu) >= SETTLED_AGE;
-    let reach = select(PROBE_REACH, 0.0, settled);
+    let turn = (idx + probe_config.schedule.x) / stride;
+    let waits = probe_config.filling == 0u
+        && (st.state & PROBE_OPEN_AIR) != 0u
+        && turn % OPEN_AIR_TURNS != 0u;
+    let reach = select(PROBE_REACH, 0.0, settled || waits);
     let rot = mat3x3<f32>(
         probe_config.ray_rot_x.xyz,
         probe_config.ray_rot_y.xyz,

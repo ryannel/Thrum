@@ -10,6 +10,7 @@ struct ProbeCascade {
 
 struct ProbeState {
     offset: vec3<f32>,
+    // Its kind, the samples in its mean and its moves, a byte each, and whether it is in the open air.
     state: u32,
     // [mean, variance, evidence of a change, updates left to follow it] of the light its rays see.
     seen: vec4<f32>,
@@ -19,6 +20,9 @@ struct ProbeState {
     lamplit: f32,
     padding: vec2<f32>,
 }
+
+// No surface near a probe in the open air is close enough to read it.
+const PROBE_OPEN_AIR: u32 = 1u << 24u;
 
 // One step that updates probes.
 struct ProbeVolumeConfig {
