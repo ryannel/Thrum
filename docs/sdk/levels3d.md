@@ -193,7 +193,7 @@ fn hero(joined: Joined, level: Level3d) -> impl Spawn + use<> {
 ```
 
 `Space3d::move_shape` is the same move, stopped by other entities' colliders too. Name the mover with
-`except`. In a player's own control function, `Entity` is the character it moves. A rule takes six
+`except`. In a player's own control function, `Entity` is the character it moves. A rule takes eight
 parameters at most, so a walk that needs more groups some in a struct that derives
 [`Params`](rules.md#bundle-parameters-a-rule-needs):
 

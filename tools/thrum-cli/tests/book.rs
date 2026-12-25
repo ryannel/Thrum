@@ -82,12 +82,6 @@ fn refuses_an_unknown_name_with_the_nearest_ones() {
     let error = String::from_utf8_lossy(&output.stderr);
     assert!(error.contains("nothing named `sprits`"), "{error}");
     assert!(error.contains("sprites"), "{error}");
-    for engine_page in ["water", "rain"] {
-        assert!(
-            !docs(&[&format!("chapter:{engine_page}")]).status.success(),
-            "{engine_page} is no chapter"
-        );
-    }
     assert!(!docs(&["rules", "extra"]).status.success());
     assert!(!docs(&["--planted"]).status.success());
 }

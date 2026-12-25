@@ -145,15 +145,10 @@ pub(crate) fn document(
         "schema_version": SCHEMA_VERSION,
         "thrum": {"version": source::VERSION, "revision": source::REVISION},
     });
+    let name = name.map(str::trim).filter(|name| !name.is_empty());
+    // Words with no section ask what a game can do.
+    let section = section.or(name.and(Some("capabilities")));
     let Some(section) = section else {
-        if name.is_some() {
-            return Err(Refusal::new(
-                "invalid-arguments",
-                "name an entry together with its section",
-            )
-            .with("field", "section")
-            .with("allowed", SECTIONS));
-        }
         index(table, &mut document);
         return Ok(document);
     };
@@ -248,7 +243,7 @@ fn names(table: &CommandTable, section: &str) -> Vec<String> {
 /// A whole section, with the longest entries cut to what a reader chooses by.
 fn rows(table: &CommandTable, section: &str) -> Value {
     match section {
-        "capabilities" => reach::rows(),
+        "capabilities" => reach::brief(),
         "tools" => table
             .entries()
             .iter()
@@ -469,7 +464,12 @@ mod tests {
         );
         for section in SECTIONS {
             let rows = document(&table, Some(section), None).unwrap();
-            assert!(!rows[*section].as_array().unwrap().is_empty(), "{section}");
+            // What a game can do is a list to choose a question from, and the rest are rows.
+            let rows = match *section {
+                "capabilities" => &rows["capabilities"]["not_built"],
+                section => &rows[section],
+            };
+            assert!(!rows.as_array().unwrap().is_empty(), "{section}");
             for name in names(&table, section) {
                 let one = document(&table, Some(section), Some(&name)).unwrap();
                 assert!(one[*section][0].is_object(), "{section} {name}");
