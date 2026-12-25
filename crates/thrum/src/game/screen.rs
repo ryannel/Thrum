@@ -254,14 +254,24 @@ impl TestGame {
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
     ))]
     fn way(&mut self, key: Key) -> Option<u64> {
-        use super::play::hosted::interface::Display;
         let way = [Key::Left, Key::Right, Key::Up, Key::Down];
         let way = way.iter().position(|way| *way == key)?;
         let interface = self.screen.interface.get_mut();
         let from = interface.focus.filter(|_| interface.goes_by_place(key))?;
-        let ways = Display::ways(&self.theme, ([1280, 720], 1.0), &interface.submitted).ok()?;
+        let ways = self.ways()?;
         let own = ways.iter().find(|(id, _)| *id == from);
         Some(own.and_then(|(_, ways)| ways[way]).unwrap_or(from))
+    }
+
+    /// Where the keys go from each control that a window of the usual size would have in sight.
+    #[cfg(all(
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    fn ways(&self) -> Option<Vec<(u64, [Option<u64>; 4])>> {
+        use super::play::hosted::interface::Display;
+        let interface = self.screen.interface.borrow();
+        Display::ways(&self.theme, ([1280, 720], 1.0), &interface.submitted).ok()
     }
 
     /// Take a reading of this screen's pad, and work a modal with its new presses.
@@ -389,10 +399,22 @@ impl TestGame {
     }
 
     fn apply_screen_interface(&mut self) {
+        self.screen.interface.get_mut().submit();
+        // A window's own layout says what of a menu stands beyond the picture. Without one, this does.
+        #[cfg(all(
+            feature = "ui",
+            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+        ))]
+        if !self.hosted
+            && self.screen.interface.get_mut().strays()
+            && let Some(ways) = self.ways()
+        {
+            let interface = self.screen.interface.get_mut();
+            interface.laid_out(|id| ways.iter().any(|(own, _)| *own == id));
+        }
         let screen = &mut self.screen;
         let interface = screen.interface.get_mut();
         let wish = interface.draft_pause;
-        interface.submit();
         let changed = wish != interface.owns_pause;
         if changed {
             interface.owns_pause = wish;
@@ -1842,7 +1864,7 @@ impl TestScreen<'_> {
         let game = &mut *self.0;
         let interface = game.screen.interface.get_mut();
         let (id, edit) = target.resolve(interface, value)?;
-        // The layout id contains a host-sized ordinal and cannot travel
+        // The layout id is a hash of numbers that a page has smaller, so it cannot travel
         // between a native recording and a browser replay.
         game.observe_input(|| match (&target, value) {
             (TestTarget::Label(text), Some(value)) => Raw::SetValue(text.clone(), value.to_owned()),

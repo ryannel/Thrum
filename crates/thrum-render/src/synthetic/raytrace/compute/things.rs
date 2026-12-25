@@ -9,6 +9,7 @@ use std::collections::{HashMap, HashSet};
 use bytemuck::cast_slice;
 use glam::{Affine3A, Mat4};
 
+use super::super::RayMotion;
 use super::shape::{Form, RayShape};
 use super::tree::{self, Bounds, Tree};
 use crate::records::{RayNode, RayThing};
@@ -33,11 +34,12 @@ pub(super) struct Look {
     pub(super) lamp: bool,
     /// Which rays see it, as the instance masks of a hardware structure say.
     pub(super) mask: u8,
+    pub(super) motion: RayMotion,
 }
 
 impl Look {
     fn flags(self) -> u32 {
-        u32::from(self.mask) | if self.lamp { LAMP } else { 0 }
+        u32::from(self.mask) | if self.lamp { LAMP } else { 0 } | self.motion.flags()
     }
 }
 
@@ -330,7 +332,7 @@ impl Things {
                 if let Some(leaf) = leaf {
                     let record = &mut self.resting.things[leaf as usize];
                     (record.color, record.emission) = (look.color, look.emission);
-                    record.flags = record.flags & !(0xff | LAMP) | look.flags();
+                    record.flags = record.flags & !(0xff | RayMotion::MASK | LAMP) | look.flags();
                     self.changes.patched.push(leaf);
                 }
             }
@@ -757,6 +759,7 @@ mod tests {
                         emission: [0.0; 3],
                         lamp: false,
                         mask: RAY_MASK_OPAQUE,
+                        motion: RayMotion::default(),
                     };
                     things.offer(key, &piece.shape, piece.to_world, look);
                 }
@@ -818,6 +821,7 @@ mod tests {
             emission: [0.0; 3],
             lamp: false,
             mask: RAY_MASK_OPAQUE,
+            motion: RayMotion::default(),
         };
         let Form::Mesh(vase) = &shapes[0].shape().form else {
             panic!("a vase fills no solid")
@@ -848,6 +852,7 @@ mod tests {
             emission: [0.0; 3],
             lamp: false,
             mask: RAY_MASK_OPAQUE,
+            motion: RayMotion::default(),
         };
         let Form::Mesh(vase) = &shapes[0].shape().form else {
             panic!("a vase fills no solid")

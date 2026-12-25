@@ -120,7 +120,7 @@ struct Asked {
 /// strikes it, and [`rise`](Self::rise) has it get up from however it lies. From one to the other
 /// its picture never jumps. While it is not [up](Self::is_up) the entity's `Transform3d` is the
 /// ground under its hips, which `physics3d::step` writes, so leave its walking be. A `Body3d` that
-/// it has is out of the world until then.
+/// it has is out of the world meanwhile, and comes back at rest where it stands once it is up.
 ///
 /// ```
 /// use thrum::prelude::*;
@@ -426,10 +426,10 @@ impl Scratch {
         Ok(())
     }
 
-    /// Whether an entity's own body is out of the world.
+    /// Whether an entity's own body is out of the world: while it is down, and while it gets up.
     pub(super) fn has(&self, entity: Entity) -> bool {
         let found = self.fallen.binary_search_by_key(&entity, |own| own.entity);
-        found.is_ok_and(|at| self.fallen[at].doll.phase == Phase::Down)
+        found.is_ok_and(|at| self.fallen[at].doll.phase != Phase::Up)
     }
 
     /// Put the limbs after the bodies and the joints that the world has itself.
@@ -488,8 +488,12 @@ impl Scratch {
                 }
                 *joints.bodied.get_mut(entity).expect(GIVEN).1 = doll;
                 let (_, body, own, _) = rows.get_mut(entity).expect(GIVEN);
+                // It goes along, so that the step does not take the way back into the world for a
+                // rule's move and sweep over all that is on it.
+                (body.state.position, body.state.turn) = (point(at.position), turn_of(at.rotation));
                 (body.state.linear, body.state.angular) = (Vector3::ZERO, Vector3::ZERO);
                 body.state.clear_applied();
+                body.state.wake();
                 body.acceleration = Vec3::ZERO;
                 (own.position, own.rotation) = (at.position, at.rotation);
             } else {

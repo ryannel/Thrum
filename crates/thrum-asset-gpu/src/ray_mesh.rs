@@ -84,19 +84,20 @@ impl RayMesh {
         }
     }
 
-    /// Offer one placement of the mesh, with the mean colour of what it wears.
+    /// Offer one placement of the mesh, with the mean colour of what it wears. Its transforms are where it
+    /// stands and where it stood in the last picture.
     pub(crate) fn offer(
         &self,
         instances: &mut RayInstances<'_>,
-        transform: [f32; 12],
+        transforms: [[f32; 12]; 2],
         mask: u8,
         colour: [f32; 3],
     ) {
         match self {
             Self::Structure(RayStructure { blas, normals, .. }) => {
-                instances.offer_reflected(blas, transform, mask, Some(colour), normals.as_ref());
+                instances.offer_reflected(blas, transforms, mask, Some(colour), normals.as_ref());
             }
-            Self::Shape(shape) => instances.offer_shape(shape, transform, mask, Some(colour)),
+            Self::Shape(shape) => instances.offer_shape(shape, transforms, mask, Some(colour)),
         }
     }
 }

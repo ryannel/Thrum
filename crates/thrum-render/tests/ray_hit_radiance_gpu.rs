@@ -394,7 +394,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
                 let transform = [1.0, 0.0, 0.0, 30.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0];
                 instances.offer_reflected(
                     blas,
-                    transform,
+                    [transform; 2],
                     shared.panel_mask,
                     Some(shared.panel_color),
                     self.panel_normals.as_ref(),
