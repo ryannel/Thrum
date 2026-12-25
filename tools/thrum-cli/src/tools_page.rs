@@ -1,6 +1,7 @@
 //! Loopback tools page and routing between browser clients and the launched game.
 
 mod broker;
+mod changes;
 mod keep;
 mod polls;
 pub(crate) use broker::MAX_REQUESTS;
@@ -34,6 +35,7 @@ use broker::Broker;
 const PAGE: &str = include_str!("../support/tools.html");
 const SCRIPT: &str = include_str!("../support/tools.js");
 const TIME: &str = include_str!("../support/time.js");
+const CHANGES: &str = include_str!("../support/changes.js");
 const STYLE: &str = include_str!("../support/tools.css");
 const TICK: Duration = Duration::from_millis(12);
 const MARKER: &str = "target/.thrum-tools";
@@ -131,6 +133,30 @@ impl Bridge {
         );
     }
 
+    /// The game was made from a copy of its files that is thrown away, so nothing can be kept there.
+    pub(super) fn without_source(&self) {
+        self.0.lock().expect("tools broker").changes.game = None;
+    }
+
+    /// Say in the terminal which changes go with the game, since nobody kept them.
+    pub(super) fn tell_what_is_left(&self) {
+        let left = self.0.lock().expect("tools broker").changes.left();
+        if !left.is_empty() {
+            let left = left.join("\n  ");
+            let _told = writeln!(std::io::stderr().lock(), "changed by hand, and not in your source:\n  {left}");
+        }
+    }
+
+    /// The source goes to the compiler, or what went there runs now. An entity says which line made it
+    /// by the code that ran then.
+    pub(super) fn source_built(&self, runs: bool) {
+        let mut broker = self.0.lock().expect("tools broker");
+        let errand = if runs { changes::Errand::Running } else { changes::Errand::Building };
+        broker.changes.errands.push_back(errand);
+        drop(broker);
+        self.1.notify_all();
+    }
+
     pub(super) fn ready(&self) -> bool {
         self.0.lock().expect("tools broker").ready()
     }
@@ -220,8 +246,10 @@ pub(super) struct Server {
 impl Server {
     /// Name the files of a game whose tools keep their marker elsewhere, such as a replay's.
     pub(super) fn of(self, game: &Path) -> Self {
-        self.bridge.0.lock().expect("tools broker").sources =
-            Some(crate::pointed::Sources::new(game));
+        let mut broker = self.bridge.0.lock().expect("tools broker");
+        broker.sources = Some(crate::pointed::Sources::new(game));
+        broker.changes.game = None;
+        drop(broker);
         self
     }
 
@@ -231,7 +259,11 @@ impl Server {
         let address = format!("http://{socket}");
         http.set_nonblocking(true)?;
         let bridge = Bridge::default();
-        bridge.0.lock().expect("tools broker").sources = Some(crate::pointed::Sources::new(game));
+        {
+            let mut broker = bridge.0.lock().expect("tools broker");
+            broker.sources = Some(crate::pointed::Sources::new(game));
+            broker.changes.game = Some(game.to_owned());
+        }
         let stop = Arc::new(AtomicBool::new(false));
         let marker = game.join(MARKER);
         let before = marked(&marker).map(|(socket, _)| format!("http://{socket}"));
@@ -269,6 +301,16 @@ impl Server {
                 let stage = Stage::new(game, &browser.vars);
                 let keeper = Keeper::new(game, &server.address, browser);
                 move || serve(&http, socket, &bridge, &stop, stage, &keeper)
+            })?);
+        server
+            .workers
+            .push(thread::Builder::new().name("tools source".into()).spawn({
+                let Bridge(broker, told) = server.bridge.clone();
+                let stop = Arc::clone(&server.stop);
+                move || {
+                    changes::keep_on(&broker, &told, &stop);
+                    Ok(())
+                }
             })?);
         if named {
             fs::create_dir_all(game.join("target"))?;
@@ -602,6 +644,7 @@ fn respond(
         ("GET", "/") => ("text/html; charset=utf-8", PAGE),
         ("GET", "/tools.js") => ("text/javascript", SCRIPT),
         ("GET", "/time.js") => ("text/javascript", TIME),
+        ("GET", "/changes.js") => ("text/javascript", CHANGES),
         ("GET", "/tools.css") => ("text/css", STYLE),
         ("GET", "/health") if bridge.0.lock().expect("tools broker").ready() => {
             ("text/plain", HEALTH)

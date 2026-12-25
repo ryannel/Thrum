@@ -96,7 +96,6 @@ impl Made {
         self.own().map(|line| (line.file, line.number))
     }
 
-    #[cfg(feature = "play")]
     pub(crate) fn json(self) -> Option<serde_json::Value> {
         let line = self.own()?;
         let mut told = serde_json::json!({"file": line.file, "line": line.number});

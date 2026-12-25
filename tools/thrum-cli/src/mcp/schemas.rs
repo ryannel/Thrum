@@ -544,7 +544,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "settings",
-            "List the game's settings with ranges and owners, or set one. The reply gives what was stored: a value outside the range moves to its end.",
+            "List the game's settings with ranges and owners, and a 3D scene's sky, camera and exposure under `scene`, or set one. The reply gives what was stored: a value outside the range moves to its end.",
             vec![
                 (
                     "operation",
@@ -704,18 +704,19 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
         time_tool(),
         tool(
             "edit",
-            "Change the world: a component's or resource's field, or spawn or despawn an entity.",
+            "Change the world: a component's or resource's field, or spawn or despawn an entity. changes lists what anybody set by hand here, with where the source says it. undo takes one back, and keep writes it into the source.",
             vec![
                 (
                     "operation",
                     choice(
-                        "component needs entity, name, field and value, resource all but entity, spawn prefab and despawn entity.",
-                        &["component", "resource", "spawn", "despawn"],
+                        "component needs entity, name, field and value, resource all but entity, spawn prefab, despawn entity, undo and keep change.",
+                        &["component", "resource", "spawn", "despawn", "changes", "undo", "keep"],
                     ),
                     true,
                 ),
                 ("entity", text(ENTITY), false),
                 ("prefab", text("A prefab from `catalog`."), false),
+                ("change", whole("A number from changes. Every new value has another.", 1, None), false),
                 ("name", text("The component or resource name."), false),
                 (
                     "field",
@@ -748,6 +749,16 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                     field: "operation",
                     value: "despawn",
                     needs: &["entity"],
+                },
+                Need {
+                    field: "operation",
+                    value: "undo",
+                    needs: &["change"],
+                },
+                Need {
+                    field: "operation",
+                    value: "keep",
+                    needs: &["change"],
                 },
             ],
         ),

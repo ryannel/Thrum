@@ -112,6 +112,8 @@ pub(crate) struct Definition {
     pub(crate) camera: Option<crate::Camera2d>,
     pub(crate) camera3d: Option<crate::Camera3d>,
     pub(crate) sky: Option<crate::Sky>,
+    #[cfg(feature = "dev")]
+    pub(crate) lines: crate::game::dev::tuned::Lines,
     pub(crate) ground: Option<crate::Ground>,
     pub(crate) acoustics: Option<crate::Acoustics>,
     /// The lens the scene starts with, and the text the display draws it with.
@@ -141,6 +143,16 @@ impl Definition {
 
     pub(crate) fn level_limit(&self) -> usize {
         self.level_limit.unwrap_or(256)
+    }
+
+    /// The frame functions that take a value of the screen, by its type.
+    #[cfg(feature = "dev")]
+    pub(crate) fn setters(&self) -> Vec<(TypeId, &'static str)> {
+        let each = |frame: &crate::frame::FrameCallback| {
+            let name = frame.name;
+            frame.screen_types().map(move |kind| (kind, name)).collect::<Vec<_>>()
+        };
+        self.frames.iter().flat_map(each).collect()
     }
 
     #[cfg(feature = "dev")]
@@ -449,7 +461,12 @@ impl<S: SceneType> Scene<S> {
     /// let mut valley = thrum::Scene::<()>::default();
     /// valley.camera(thrum::Camera3d::following_my_character());
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn camera(&mut self, camera: impl Into<SceneCamera>) {
+        #[cfg(feature = "dev")]
+        {
+            self.definition.lines.camera = crate::made::Made::here();
+        }
         match camera.into() {
             SceneCamera::Flat(camera) => self.definition.camera = Some(camera),
             SceneCamera::Deep(camera) => self.definition.camera3d = Some(camera),
@@ -463,8 +480,13 @@ impl<S: SceneType> Scene<S> {
     /// let mut scene = thrum::Scene::<()>::default();
     /// scene.sky(thrum::Sky::clear().sun(22.0, 235.0));
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn sky(&mut self, sky: crate::Sky) {
         self.definition.sky = Some(sky);
+        #[cfg(feature = "dev")]
+        {
+            self.definition.lines.sky = crate::made::Made::here();
+        }
     }
 
     /// Lay the ground a 3D scene stands on: level to the horizon, or a [`Terrain`](crate::Terrain).

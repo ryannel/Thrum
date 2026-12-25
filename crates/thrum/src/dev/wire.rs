@@ -238,6 +238,24 @@ pub(crate) enum Request {
         key: String,
         value: Value,
     },
+    /// The sky, the camera and the look of the running 3D scene, as controls.
+    SceneValues,
+    SetSceneValue {
+        key: String,
+        value: f32,
+        /// The scene that it is of, where that may not be the running one.
+        #[serde(default)]
+        scene: Option<String>,
+        /// Whether the scene has it again when it starts anew. The tool that wrote it into the source
+        /// lets it go.
+        #[serde(default = "yes")]
+        hold: bool,
+    },
+    /// The line that made an entity, or those that say how the running scene is seen.
+    Made {
+        #[serde(default)]
+        entity: Option<String>,
+    },
     Input {
         #[serde(flatten)]
         action: SeatAction,
@@ -273,6 +291,10 @@ pub(crate) enum Request {
         library: String,
         pass: Value,
     },
+}
+
+const fn yes() -> bool {
+    true
 }
 
 /// Where a tool points.

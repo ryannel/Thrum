@@ -18,6 +18,7 @@ mod point;
     any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
 )))]
 mod point_nowhere;
+pub(crate) mod tuned;
 mod world;
 
 use super::recording::DevEdit;
@@ -1053,6 +1054,16 @@ impl TestGame {
                 }
                 Ok(Reply::Now(Value::Null))
             }
+            Request::SceneValues => self.dev_scene_values().map(Reply::Now),
+            Request::SetSceneValue {
+                key,
+                value,
+                scene,
+                hold,
+            } => self
+                .dev_set_scene_value(&key, value, scene.as_deref(), hold)
+                .map(Reply::Now),
+            Request::Made { entity } => self.dev_made(entity.as_deref()).map(Reply::Now),
             Request::Screen { hand } => {
                 Ok(self.ask_hands(id, hand)?.map_or(Reply::Defer, Reply::Now))
             }

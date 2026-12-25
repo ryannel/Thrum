@@ -376,7 +376,8 @@ impl Solids {
     /// Whether `game` asks for the look this scene was prepared with.
     #[cfg(all(feature = "dev", target_os = "macos"))]
     pub(super) fn draws(&self, game: &TestGame) -> bool {
-        self.asked == game.look
+        // The exposure is read for each picture.
+        self.asked.exposure(0.0) == game.look.exposure(0.0)
             && self.lens.is_some() == glass(game).is_some()
             && self.clouds_below.draws(game)
     }
@@ -888,7 +889,7 @@ impl Solids {
                 });
         let lens = game.screen.value::<crate::Lens>().filter(|_| shown);
         let lens = lens.unwrap_or_default();
-        let exposure = self.asked.exposure + brighter + lens.stops();
+        let exposure = game.look.exposure + brighter + lens.stops();
         let mut seen = device_picture::meter_daylight(&seen, exposure, DARKEST_EV)?
             .with_lens(lens.picture(view.bend, game.screen.seconds_f64))?;
         // By day the sky outshines every star, and a view with none does not draw their pass.

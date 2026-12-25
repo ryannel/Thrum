@@ -42,6 +42,7 @@ mod template;
 mod tools_page;
 mod view;
 mod web_tool;
+mod written;
 
 use args::{Action, Cook, ExportTarget, GameCommand, Mode};
 #[doc(hidden)]

@@ -1022,6 +1022,12 @@ impl FrameCallback {
         self.reads_events && events.tells_between(self.cursor.last, through)
     }
 
+    /// The types that the function takes as `Screen<T>`.
+    #[cfg(feature = "dev")]
+    pub(crate) fn screen_types(&self) -> impl Iterator<Item = std::any::TypeId> + '_ {
+        self.screens.iter().map(|&(kind, _)| kind)
+    }
+
     /// Whether the function takes `Screen<T>` for the type with this identity.
     pub(crate) fn takes_screen(&self, kind: std::any::TypeId) -> bool {
         self.screens.iter().any(|&(screen, _)| screen == kind)

@@ -124,6 +124,7 @@ impl Live {
         let cook_ms = elapsed(cook);
         let promotion = if plan.code {
             self.generation += 1;
+            host.tools.bridge.source_built(false);
             let promotion = match promote_code(host, &cargo, self, &next) {
                 Err(why) if mac_reload::link_again(&*why) => {
                     self.generation += 1;
@@ -131,6 +132,7 @@ impl Live {
                 }
                 result => result?,
             };
+            host.tools.bridge.source_built(true);
             self.native_shaders = None;
             self.native_effects = None;
             promotion
@@ -542,6 +544,7 @@ impl AgentGame {
         let mut latest = Value::Null;
         loop {
             if let Some(status) = self.exited()? {
+                self.tools.bridge.tell_what_is_left();
                 return if status.success() {
                     Ok(())
                 } else {

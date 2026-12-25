@@ -20,6 +20,11 @@ pub(super) struct SceneView {
     /// other scene over the sky.
     pub(super) aimed: bool,
     pub(super) sky: crate::Sky,
+    #[cfg(feature = "dev")]
+    pub(super) lines: super::dev::tuned::Lines,
+    /// The frame functions that take a value of the screen to change it, by its type.
+    #[cfg(feature = "dev")]
+    pub(super) setters: Vec<(std::any::TypeId, &'static str)>,
     pub(super) ground: Option<crate::Ground>,
     pub(super) acoustics: crate::Acoustics,
     pub(super) lens: Option<(crate::Lens, crate::frame::lens::Glass)>,
@@ -681,6 +686,8 @@ impl TestGame {
         let effective_viewport = viewport.or(screen.test_window);
         if entering {
             self.views[state.scene].start(screen, effective_viewport);
+            #[cfg(feature = "dev")]
+            self.tuned.again(self.authority.program.scenes[state.scene].label, screen, &mut self.look);
             self.shown_scene = Some(entry);
         } else if let Some(viewport) = effective_viewport
             && let Some(mut camera) = screen.value::<crate::Camera2d>()
