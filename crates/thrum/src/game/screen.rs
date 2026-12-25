@@ -134,7 +134,7 @@ impl TestGame {
             let camera = view.camera3d.filter(|_| !self.is_playing_back());
             self.screen
                 .input
-                .begin_scene(camera.and_then(|camera| camera.first_look));
+                .begin_scene(camera.and_then(crate::Camera3d::begins));
             self.input_scene = Some(entry);
             self.screen.seats.seating.enter_scene();
         }

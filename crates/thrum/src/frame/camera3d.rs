@@ -67,7 +67,8 @@ pub struct Camera3d {
     rig: Rig,
     pub(crate) target: Target,
     pub(crate) look: Option<LiveLook>,
-    pub(crate) first_look: Option<FirstLook>,
+    /// Where the look starts: how far to the left and up, in degrees.
+    first_look: Option<[f32; 2]>,
     /// The time the camera takes to close most of the gap to the point it follows, or for a
     /// chasing one to turn behind it. The player's look is never damped.
     ///
@@ -600,7 +601,8 @@ impl Camera3d {
     /// degrees, as [`Aim`](crate::Aim) counts them. From there the player's own hand turns the look.
     ///
     /// It is the look itself that starts there, which the rules read too, so nothing else has to know
-    /// of it. Without it a look goes on from the scene before.
+    /// of it. Without it a look goes on from the scene before. A camera with no [`look`](Self::look) to
+    /// start is refused.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -611,9 +613,19 @@ impl Camera3d {
     /// ```
     #[must_use]
     pub fn first_look(mut self, left: f32, up: f32) -> Self {
-        let degrees = [finite(left, 0.0), finite(up, 0.0)];
-        self.first_look = self.look.map(|look| FirstLook { look, degrees });
+        self.first_look = Some([finite(left, 0.0), finite(up, 0.0)]);
         self
+    }
+
+    /// Whether it says where a look starts and names none.
+    pub(crate) const fn starts_no_look(self) -> bool {
+        self.first_look.is_some() && self.look.is_none()
+    }
+
+    /// The look that a scene of this camera begins with, if it says one.
+    pub(crate) fn begins(self) -> Option<FirstLook> {
+        let (look, degrees) = self.look.zip(self.first_look)?;
+        Some(FirstLook { look, degrees })
     }
 
     /// Stay this far behind the point the camera follows, in metres.

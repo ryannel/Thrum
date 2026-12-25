@@ -390,7 +390,7 @@ impl ScreenInput {
 
     /// A scene begins, and says where its players start to look or nothing of it.
     pub(crate) fn begin_scene(&mut self, first_look: Option<FirstLook>) {
-        self.looks_held = false;
+        self.hold_looks(false);
         self.look_first(first_look);
         for friend in &mut self.friends {
             friend.input.look_first(first_look);

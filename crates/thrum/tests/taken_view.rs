@@ -88,9 +88,10 @@ fn game(shown: &Shown) -> Result<TestGame> {
         })
         .scene(move |scene: &mut Scene<Hall>| {
             scene.camera(
+                // Either may be written first.
                 Camera3d::eyes_of_my_character()
-                    .look(Steer::WAY)
-                    .first_look(90.0, 0.0),
+                    .first_look(90.0, 0.0)
+                    .look(Steer::WAY),
             );
             scene.players().spawn(rules::sleeper);
             scene.rules(rules::hear);
@@ -165,6 +166,18 @@ fn a_scene_says_where_its_player_starts_to_look_and_the_hand_goes_on_from_there(
         look(-72, 10).direction(),
     );
     Ok(())
+}
+
+#[test]
+fn a_first_look_with_no_look_to_start_is_refused() {
+    let refused = Game::new("Asleep")
+        .scene(|scene: &mut Scene| {
+            scene.camera(Camera3d::looking_at([0.0, 1.0, 5.0], [0.0; 3]).first_look(-72.0, 0.0));
+        })
+        .test();
+    let error = refused.err().expect("nothing turns this camera");
+    assert_eq!(error.code(), "T0221");
+    assert!(error.to_string().contains(".look(Walk::LOOK)"), "{error}");
 }
 
 #[test]
