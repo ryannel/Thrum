@@ -50,7 +50,7 @@ Checked against the code on 25 December 2026.
 | [8](https://github.com/ryannel/Thrum/issues/8) Shapes that follow a joint | Correctives multiply shapes only | One angle with a range, times shapes |
 | [9](https://github.com/ryannel/Thrum/issues/9) Skin, eyes, hair, wrinkles | A blend is cut at half alpha, a clear coat is left out with a note | Four slices, eyes first |
 | [10](https://github.com/ryannel/Thrum/issues/10) Clothes in layers | One layer, cloaks and capes only | [Cloth](cloth.md#slices), slices 2 and 10 |
-| [11](https://github.com/ryannel/Thrum/issues/11) Read a pose, cameras of one's own | `rig::posed` has joints and vertices of any clip on the processor, and no command writes them | `thrum inspect --clip --time`, then `thrum view --cameras` |
+| [11](https://github.com/ryannel/Thrum/issues/11) Read a pose, cameras of one's own | `thrum inspect --clip --time` writes [any pose in numbers](../../sdk/view.md#read-a-pose-in-numbers), without shapes. Pictures have the sheet's own cameras | `thrum view --cameras`, and shapes in the numbers |
 | [12](https://github.com/ryannel/Thrum/issues/12) Bounds and large meshes | Both hold: a copy's box covers every clip and joint turn in every pass, and indices have 32 bits from the cook to the picture | Two tests that keep it so, and shapes in the box |
 
 ## Decisions
@@ -77,20 +77,17 @@ Checked against the code on 25 December 2026.
 
 ## Slices
 Judged on the Mac and in Chrome, in motion, by somebody who did not build it.
-1. **Read a pose.** `thrum inspect person.glb --clip Walk --time 0.4 --out pose/` writes the joints as JSON and the
-   vertices as `f32`, in the order of the file: the cook welds and sorts its own, so each vertex of the file is looked up.
-   No picture and no window. *Proof:* a file with two clips against an independent reader of glTF, joints within 0.01 mm
-   and vertices within 0.05, at the times the cook samples and between them.
-2. **A face.** Issues 6 and 7, `say`, `shape`, the eyes and the blink. *Proof:* a person says a line and blinks a metre
-   from the camera, at rest and walking, with teeth and eyes in place; the drawn vertices are within 0.05 mm of the
-   processor's; the shadow's mouth opens; a crowd without shapes costs what it did; one speaking person and a room of
-   twenty are timed.
-3. **Shapes that follow a joint.** *Proof:* an arm raised keeps its shoulder, in a clip and in a fall.
-4. **Eyes.** The clear coat, and with the [glass of the roadmap](../ROADMAP.md#2-what-an-ambitious-3d-game-misses) a cornea
+1. **A face.** Issues 6 and 7, `say`, `shape`, the eyes and the blink. The cook says which of its vertices each of the
+   file's became (`thrum-cook/src/weld.rs`), and `thrum_cook::pose` poses them all for a check. *Proof:* a person says a
+   line and blinks a metre from the camera, at rest and walking, with teeth and eyes in place; the drawn vertices are
+   within 0.05 mm of the processor's; the shadow's mouth opens; a crowd without shapes costs what it did; one speaking
+   person and a room of twenty are timed.
+2. **Shapes that follow a joint.** *Proof:* an arm raised keeps its shoulder, in a clip and in a fall.
+3. **Eyes.** The clear coat, and with the [glass of the roadmap](../ROADMAP.md#2-what-an-ambitious-3d-game-misses) a cornea
    that bends what is under it. *Proof:* a highlight that stays sharp over a rough iris, at noon and by a candle.
-5. **Skin,** then **hair,** then **wrinkles** that a shape brings with it. *Proof:* for each, an inspection list written
+4. **Skin,** then **hair,** then **wrinkles** that a shape brings with it. *Proof:* for each, an inspection list written
    first, noon, low Sun and a lamp, what it costs one person who fills the picture, and a copy on a device that lacks it.
-6. **Cameras of one's own.** `thrum view person.glb --cameras cameras.json` draws a picture for each, with its lens in the
+5. **Cameras of one's own.** `thrum view person.glb --cameras cameras.json` draws a picture for each, with its lens in the
    middle. *Proof:* the corners of a known box within half a pixel of the numbers.
 
 Two tests come first and alone: a figure sent to a far pose is drawn in its first picture and casts its shadow, and a skin
@@ -99,5 +96,5 @@ of 70,000 triangles is drawn whole.
 ## What it must not break
 - **What a crowd costs.** Two hundred people who act take 6.2 ms of the processor and 7.0 of graphics in a picture of an
   M3 Max. With no shape at work they still do.
-- **`*.face.glb` heads** cook and evaluate as they do, until slice 2 gives them the same path.
+- **`*.face.glb` heads** cook and evaluate as they do, until slice 1 gives them the same path.
 - **Vertex order.** The cook joins equal vertices, and only those whose offsets are equal too.

@@ -97,7 +97,7 @@ A client reads the list of tools into every conversation, so that list leaves so
 
 | Tool | What it is for |
 |---|---|
-| `inspect` | Look a model file over, with `picture` for [a sheet of it](view.md) |
+| `inspect` | Look a model file over, with `picture` for [a sheet of it](view.md), or with `clip`, `time` and `out` for [a pose in numbers](view.md#read-a-pose-in-numbers) |
 | `takes` | [Keep, compare, mark and restore turns](compare.md#record-a-turn-as-motion), and [keep what was just played](compare.md#keep-what-was-just-played) |
 | `minds` | [What characters have in mind](minds.md#see-what-they-think-and-test-it), in words |
 | `figure` | What the last picture had each `Figure` doing: its clip, and how far each planted foot slid or hung in the air. `worst` adds [the worst steps of the last eight seconds](figures.md#when-a-step-looks-wrong), each with its tick |

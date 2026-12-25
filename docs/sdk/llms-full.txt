@@ -4370,6 +4370,55 @@ model or a file that it is read from.
 `thrum inspect fox.glb` gives the words alone, at once, and reports on pictures and sounds as well. In
 `thrum mcp` the tool `inspect` does the same, and with `picture` set it shows the sheet too.
 
+## Read a pose in numbers
+
+To compare a model with Blender or Three.js, ask where each joint and each vertex is at a moment. It takes a tenth of a
+second, and draws nothing:
+
+```sh
+thrum inspect person.glb --clip Walk --time 0.4 --out pose/
+thrum inspect person.glb --out rest/
+```
+
+The second has the model as its file rests. `--time` is in seconds from the start of the clip. Without `--out` the folder is
+called `person.pose`, where you are or in `target/view` inside a game. It gets three files:
+
+| File | What it holds |
+| --- | --- |
+| `vertices.f32` | Three little-endian `f32` for each vertex: x, y and z in metres, +Y up and right-handed as in glTF |
+| `normals.f32` | The same for the way each vertex faces |
+| `pose.json` | Whose the vertices are, the joints, the moment, the box, and what the cook had to say |
+
+The vertices are those of the file, in its order. A game has fewer, because equal ones become one, and each vertex of the
+file is looked up in what it became. In Python:
+
+```python
+import json, numpy
+pose = json.load(open("pose/pose.json"))
+vertices = numpy.fromfile("pose/vertices.f32", "<f4").reshape(-1, 3)
+for mesh in pose["meshes"]:
+    own = vertices[mesh["first_vertex"]:][:mesh["vertex_count"]]
+```
+
+- **`meshes`** has an entry for each primitive of each node that draws it: `node`, `mesh`, `primitive` and `material` as the
+  file counts them, with their names. `unused` counts the vertices of no triangle, which no game has.
+- **`joints`** has each node that moves or bends something, by its name in the file. `parent` is a place in the same list.
+  `translation`, `rotation` and `scale` are below the parent, and `matrix` goes from the joint to the model, column after
+  column.
+- **`moment`** says where the moment lies. A clip is cooked into samples, some 30 a second, and a game goes straight from one
+  to the next. `between` names the two samples, and `along` how far the moment is from the first to the second.
+  `joints_off` and `vertices_off` say how many metres that is from the file's own keys at worst. What differs by more
+  has another cause.
+- **`cook`** has `failed`, `refused` and `notes`: what a game goes without, what of the file has no vertices here, and what is
+  drawn another way.
+
+Two things differ from other programs by themselves. A clip begins at its first key, so where that lies at 0.5 seconds,
+`--time 0.4` is at 0.9 in Three.js: `time_in_file` has that number. And a key that jumps, as a step does, becomes a quick
+slide over one sample.
+
+A model with a [`Figure`](figures.md) is moved further by the game, which plants its feet and lets its cloth swing. The
+numbers are the clip alone. In `thrum mcp` the tool `inspect` takes `clip`, `time` and `out`.
+
 ## Turn it in a window
 
 ```sh
@@ -12134,7 +12183,7 @@ A client reads the list of tools into every conversation, so that list leaves so
 
 | Tool | What it is for |
 |---|---|
-| `inspect` | Look a model file over, with `picture` for [a sheet of it](view.md) |
+| `inspect` | Look a model file over, with `picture` for [a sheet of it](view.md), or with `clip`, `time` and `out` for [a pose in numbers](view.md#read-a-pose-in-numbers) |
 | `takes` | [Keep, compare, mark and restore turns](compare.md#record-a-turn-as-motion), and [keep what was just played](compare.md#keep-what-was-just-played) |
 | `minds` | [What characters have in mind](minds.md#see-what-they-think-and-test-it), in words |
 | `figure` | What the last picture had each `Figure` doing: its clip, and how far each planted foot slid or hung in the air. `worst` adds [the worst steps of the last eight seconds](figures.md#when-a-step-looks-wrong), each with its tick |
@@ -15164,6 +15213,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Offer the player a choice of cards | An `Offer` in a rule, and `Ui::card` on the screen | [Make menus and pages](menus.md#let-the-player-choose-an-upgrade) |
 | Show a burst or a flash where something happened | `Draw2d` and `EffectAsset` | [Add effects](effects.md) |
 | See a model as the game will show it, and what is wrong with it | `thrum view fox.glb` | [Look at a model](view.md) |
+| Compare a model's pose with Blender or Three.js, joint by joint and vertex by vertex | `thrum inspect person.glb --clip Walk --time 0.4 --out pose/` | [Look at a model](view.md#read-a-pose-in-numbers) |
 | Show a person who walks, runs and jumps | A `Figure` beside a rigged `Model` | [Make a person walk](figures.md) |
 | Give the interface a font, colours and drawn frames | `Game::theme` with a `Theme` | [Show a game's interface](interface.md#choose-how-it-all-looks) |
 | Put lamps in a 3D scene | `Light3d` on an entity, and `Shown<Light3d>` for a flicker | [Light a 3D scene](light3d.md) |
@@ -15794,7 +15844,7 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `unknown-tool` | There is no MCP tool by that name. `nearest` lists the closest. |
 | `invalid-request` | The game could not read a dev link request. |
 | `unknown-request` | The tools server passes on no request by that name. |
-| `unknown-name` | `docs`, `describe` or `catalog` has nothing by that name. `nearest` lists the closest. |
+| `unknown-name` | `docs`, `describe` or `catalog` has nothing by that name, or the model no such clip. `nearest` lists the closest. |
 | `no-game` | This folder holds no Thrum game, or its SDK does not match this tool. |
 | `no-running-game` | No game is running here. Start one with `thrum run` or the `start` tool. |
 | `already-running` | Stop the current game before starting another. |

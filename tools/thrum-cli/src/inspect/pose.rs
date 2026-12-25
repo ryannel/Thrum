@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 use thrum_cook::pose::{Moment, Pose, PoseError, pose};
 
-use crate::{Result, fs, refusal::Refusal};
+use crate::{Result, fs, refusal::Refusal, view::words::count};
 
 /// Which moment is asked for, and where it goes.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -217,10 +217,10 @@ fn words(name: &str, folder: &Path, pose: &Pose) -> String {
     });
     let used = pose.vertex_count - pose.meshes.iter().map(|mesh| mesh.unused).sum::<usize>();
     said.push(format!(
-        "{} joints, {} vertices in {} primitives. The cook made {} of them.",
-        pose.joints.len(),
+        "{}, {} vertices in {}. The cook made {} of them.",
+        count(pose.joints.len(), "joint"),
         pose.vertex_count,
-        pose.meshes.len(),
+        count(pose.meshes.len(), "primitive"),
         pose.cooked_vertices
     ));
     let corner = |at: [f32; 3]| at.map(|along| format!("{along:.3}")).join(" ");
@@ -261,10 +261,13 @@ fn sampling(at: &Moment) -> Vec<String> {
             at.along
         )
     };
-    let millimetres = |metres: f32| format!("{:.3} mm", metres * 1000.0);
+    let millimetres = |metres: f32| match metres * 1000.0 {
+        nothing if nothing < 0.001 => "less than 0.001 mm".to_owned(),
+        off => format!("{off:.3} mm"),
+    };
     let mut said = vec![format!(
-        "{place} Sampling puts joints up to {} and vertices up to {} from where the file's own \
-         keys have them. What differs by more has another cause.",
+        "{place} By sampling, the farthest joint is {} and the farthest vertex {} from where the \
+         file's own keys have them. What differs by more has another cause.",
         millimetres(at.joints_off),
         millimetres(at.vertices_off)
     )];
