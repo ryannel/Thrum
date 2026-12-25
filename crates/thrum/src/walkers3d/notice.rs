@@ -26,7 +26,8 @@ use super::{
 pub(super) const EYES: Num = num(0.9);
 /// How near somebody is noticed wherever one looks.
 const BESIDE: Num = num(1.5);
-/// How long after he was lost somebody is still followed, so that a chase turns the corner.
+/// How long after he was lost somebody is still followed, so that a chase turns the corner. Whoever was
+/// told of him knows the same as the one who cried.
 const FOLLOWED: Seconds = Seconds::lit(0.5);
 /// How often one looks round.
 const EVERY: Seconds = Seconds::lit(0.1);
@@ -320,6 +321,10 @@ pub(super) fn step(
         let (at, collider) = walker.or_else(other)?;
         Body::new(tree, who, &at, collider)
     };
+    // What was told is a tick older too, or it would be news to whoever knows it already.
+    for (.., ago) in noises.0.iter_mut().filter_map(|noise| noise.tells.as_mut()) {
+        *ago += passed;
+    }
     for mind in &mut minds {
         mind.remember(passed, tick, &body);
         mind.listen(&noises.0, tick, &body);
@@ -363,6 +368,10 @@ fn look(
     let tree = family.tree();
     let now = tick.number().0;
     let every = EVERY.ticks(tick.rate).max(1);
+    // Whoever sees 0 metres far needs no look to see nobody.
+    for mind in minds.iter_mut().filter(|mind| mind.senses.reach <= 0) {
+        mind.senses.see(&[], tick);
+    }
     let mut due: Vec<(Option<u64>, usize)> = minds
         .iter()
         .enumerate()
@@ -476,7 +485,6 @@ impl Mind {
                 continue;
             }
             if let Some(there) = there
-                && known.how == How::Lost
                 && known.since < FOLLOWED
             {
                 known.place = there.feet;
@@ -516,7 +524,12 @@ impl Mind {
                         }
                         continue;
                     }
-                    None if who.is_none() => heard = (place, ago),
+                    None if who.is_none() => {
+                        if !senses.is_news(senses.noise.as_ref(), ago) {
+                            continue;
+                        }
+                        heard = (place, ago);
+                    }
                     _ => {}
                 }
             }
@@ -531,7 +544,7 @@ impl Mind {
                 place,
                 how: How::Told,
                 since,
-                left: senses.remembers,
+                left: senses.remembers - since,
                 memory,
             });
             senses.notice(Event::Heard, tick);
@@ -576,14 +589,21 @@ impl Senses3d {
         self.known.get_mut(index?)
     }
 
+    /// Whether what somebody says was so long ago is later than what he knows of it himself. What he would
+    /// have forgotten by now is no news either, or two who tell each other all they know never forget.
+    fn is_news(&self, known: Option<&Known>, ago: Seconds) -> bool {
+        ago < self.remembers
+            && known.is_none_or(|known| known.how != How::Seen && ago < known.since)
+    }
+
     /// Somebody else says where one of those is whom he watches for.
     fn hear_of(&mut self, who: Entity, place: Vec3, ago: Seconds, tick: Tick) {
-        let known = self.known.iter().flatten();
-        let mut known = known.filter(|known| known.who == Some(who));
-        if known.any(|known| known.how == How::Seen || known.since <= ago) {
+        let mut known = self.known.iter().flatten();
+        let known = known.find(|known| known.who == Some(who));
+        if !self.is_news(known, ago) {
             return;
         }
-        let (memory, left) = (self.another(), self.remembers);
+        let (memory, left) = (self.another(), self.remembers - ago);
         if let Some(slot) = self.slot(who) {
             let new = slot.is_none_or(|known| known.who != Some(who));
             *slot = Some(Known {
