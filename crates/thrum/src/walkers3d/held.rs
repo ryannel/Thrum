@@ -25,12 +25,12 @@ struct Said {
 }
 
 /// Note whether somebody is held up in this tick, and say it once he has been for long. `by` says where
-/// he goes and who is in his way.
+/// he goes and who or what is in his way, or nothing when that has been told already.
 pub(super) fn note(
     who: Entity,
     stuck: bool,
     tick: Tick,
-    by: impl FnOnce() -> (Vec3, Option<Entity>),
+    by: impl FnOnce() -> Option<(Vec3, Option<Entity>)>,
 ) {
     if let Some(line) = noted(who, stuck, (tick.number().0, tick.rate), by) {
         crate::notice::say(&line);
@@ -41,7 +41,7 @@ fn noted(
     who: Entity,
     stuck: bool,
     (now, rate): (u64, u32),
-    by: impl FnOnce() -> (Vec3, Option<Entity>),
+    by: impl FnOnce() -> Option<(Vec3, Option<Entity>)>,
 ) -> Option<String> {
     SAID.with_borrow_mut(|said| {
         if !stuck {
@@ -59,7 +59,7 @@ fn noted(
         }
         *told = true;
         let since = *since;
-        let (goal, by) = by();
+        let (goal, by) = by()?;
         if said.pairs.contains(&(who, by)) {
             return None;
         }
@@ -91,7 +91,7 @@ mod tests {
         let mut hold = |ticks: std::ops::Range<u64>, by: Option<Entity>| {
             for tick in ticks {
                 let stuck = by.is_some();
-                said.extend(noted(guard, stuck, (tick, 60), || (Vec3::X * 2, by)));
+                said.extend(noted(guard, stuck, (tick, 60), || Some((Vec3::X * 2, by))));
             }
         };
         hold(1_000..1_100, Some(player));
