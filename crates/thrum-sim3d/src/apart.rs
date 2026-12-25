@@ -32,6 +32,15 @@ impl Core {
                 half_edges = edges;
                 [center; 3]
             }
+            // The box round it reaches at least as far.
+            Shape::Hull { hull, center, axes } => {
+                let half = Number::ONE / n(2);
+                let [middle, extent] = [hull.high + hull.low, hull.high - hull.low];
+                let [middle, extent] = [middle, extent].map(|v| [v.x, v.y, v.z]);
+                half_edges = std::array::from_fn(|axis| axes[axis] * (extent[axis] * half));
+                let places = axes.iter().zip(middle);
+                [places.fold(center, |at, (&axis, along)| at + axis * (along * half)); 3]
+            }
             Shape::Triangle { corners } => corners,
         };
         Self {

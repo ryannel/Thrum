@@ -208,6 +208,7 @@ fn shape(row: &mut String, shape: Shape) {
                 vector(row, edge);
             }
         }
+        Shape::Hull { .. } => unreachable!("the vectors were kept before there were hulls"),
         Shape::Triangle { corners } => {
             row.push_str(" triangle");
             for corner in corners {

@@ -23,7 +23,7 @@ fn center(shape: Shape) -> Vector3 {
     match shape {
         Shape::Sphere { center, .. } | Shape::Cuboid { center, .. } => center,
         Shape::Capsule { ends, .. } => (ends[0] + ends[1]) / n(2),
-        Shape::Triangle { .. } => panic!("no triangle colliders in the oracle"),
+        Shape::Triangle { .. } | Shape::Hull { .. } => panic!("not a collider of the oracle"),
     }
 }
 
@@ -238,7 +238,7 @@ fn mixed() {
             Shape::Sphere { .. } => kinds[0] += 1,
             Shape::Capsule { .. } => kinds[1] += 1,
             Shape::Cuboid { .. } => kinds[2] += 1,
-            Shape::Triangle { .. } => {
+            Shape::Triangle { .. } | Shape::Hull { .. } => {
                 unreachable!("mixed collider fixture contains three solid shapes")
             }
         }

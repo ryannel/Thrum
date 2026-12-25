@@ -357,7 +357,7 @@ fn build_box_face_manifold(
 
     let (inc_axis, inc_sign) = inc_box.incident_face(ref_normal);
     let quad = inc_box.face_quad(inc_axis, inc_sign);
-    let mut poly = ClipPoly::new();
+    let mut poly = ClipPoly::<MAX_CLIP_VERTS>::new();
     for (pos, vid) in quad {
         let (feat_a, feat_b) = if ref_is_a {
             (ref_fid, vid)
@@ -594,7 +594,7 @@ fn build_tri_ref_manifold(
     let ref_normal = -normal_a_to_b;
     let (inc_axis, inc_sign) = a.incident_face(ref_normal);
     let quad = a.face_quad(inc_axis, inc_sign);
-    let mut poly = ClipPoly::new();
+    let mut poly = ClipPoly::<MAX_CLIP_VERTS>::new();
     for (pos, vid) in quad {
         poly.push(ClipVertex {
             pos,
@@ -670,7 +670,7 @@ fn build_box_ref_tri_manifold(
     let ref_face_center = a.center + a.half_edges[ref_axis] * ref_sign;
     let ref_fid = face_id(ref_axis, ref_sign);
 
-    let mut poly = ClipPoly::new();
+    let mut poly = ClipPoly::<MAX_CLIP_VERTS>::new();
     for (idx, &corner) in t.iter().enumerate() {
         poly.push(ClipVertex {
             pos: corner,

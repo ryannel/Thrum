@@ -3,6 +3,7 @@
 mod cases;
 mod compound;
 mod conformance;
+mod convex;
 mod depth;
 mod domain;
 mod fixed_boundaries;

@@ -4,7 +4,7 @@ use std::cmp::Ordering;
 
 use thrum_core::profile::Number;
 
-use crate::{Shape, SweepGap, Vector3, n};
+use crate::{Shape, SweepGap, Vector3, convex::Solid, n};
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Bounds {
@@ -36,6 +36,13 @@ impl Bounds {
                     min: center - extent,
                     max: center + extent,
                 }
+            }
+            Shape::Hull { .. } => {
+                let solid = Solid::new(shape, Vector3::ZERO);
+                let corners = solid.corners().iter().map(|&corner| Self::point(corner));
+                corners
+                    .reduce(Self::union)
+                    .unwrap_or(Self::point(Vector3::ZERO))
             }
             Shape::Triangle { corners: [a, b, c] } => {
                 Self::point(a).union(Self::point(b)).union(Self::point(c))

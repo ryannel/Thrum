@@ -151,6 +151,7 @@ fn part_volume(shape: PartShape) -> N {
         PartShape::Cuboid { half_extents } => {
             N::from_i32(8) * half_extents.x * half_extents.y * half_extents.z
         }
+        PartShape::Hull { hull, size } => hull.volume(size),
     }
 }
 
@@ -162,6 +163,10 @@ fn part_inertia(shape: PartShape, mass: N) -> Inertia {
             radius,
         } => Inertia::capsule(mass, half_height, radius),
         PartShape::Cuboid { half_extents } => Inertia::cuboid(mass, half_extents),
+        PartShape::Hull { hull, size } => {
+            let density = mass / hull.volume(size);
+            Inertia::of_moments(hull.moments(size).map(|moment| moment * density))
+        }
     }
 }
 

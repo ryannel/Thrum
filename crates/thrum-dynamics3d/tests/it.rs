@@ -5,6 +5,7 @@ mod compound_queries;
 mod contacts;
 mod fast;
 mod floor;
+mod hulls;
 mod joints;
 mod limbs;
 mod sensors_and_events;

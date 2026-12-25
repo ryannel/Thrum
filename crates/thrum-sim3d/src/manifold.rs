@@ -6,6 +6,7 @@
 mod clip;
 mod cuboid;
 mod face;
+mod solid;
 
 use thrum_core::profile::{Number, StateEncode};
 
@@ -21,6 +22,7 @@ pub use self::face::face_contact_manifold;
 use self::{
     clip::{clip_segment_against_plane, closest_segment_segment},
     cuboid::{LocalBox, cuboid_cuboid, cuboid_triangle},
+    solid::{line_solid, solid_solid},
 };
 
 /// One contact point in a 3D [`ContactManifold`] between two shapes `A` and `B`.
@@ -93,7 +95,8 @@ fn shape_rank(shape: Shape) -> u8 {
         Shape::Sphere { .. } => 0,
         Shape::Capsule { .. } => 1,
         Shape::Cuboid { .. } => 2,
-        Shape::Triangle { .. } => 3,
+        Shape::Hull { .. } => 3,
+        Shape::Triangle { .. } => 4,
     }
 }
 
@@ -161,6 +164,7 @@ fn leads(first: Shape, second: Shape) -> bool {
         Shape::Sphere { radius, .. } => [radius, Number::ZERO, Number::ZERO],
         Shape::Capsule { ends, radius } => [radius, lean(ends[1] - ends[0]), Number::ZERO],
         Shape::Cuboid { half_edges, .. } => half_edges.map(lean),
+        Shape::Hull { axes, .. } => axes.map(lean),
         Shape::Triangle { .. } => [Number::ZERO; 3],
     };
     let (a, b) = (key(first), key(second));
@@ -234,6 +238,10 @@ fn compute_ordered(first: Shape, second: Shape, margin: Number) -> ContactManifo
         (Shape::Cuboid { center, half_edges }, Shape::Triangle { corners }) => {
             cuboid_triangle(center, half_edges, corners, margin)
         }
+        (Shape::Sphere { .. } | Shape::Capsule { .. }, Shape::Hull { .. }) => {
+            line_solid(first, second, margin)
+        }
+        (_, Shape::Hull { .. }) | (Shape::Hull { .. }, _) => solid_solid(first, second, margin),
         _ => ContactManifold::default(),
     }
 }

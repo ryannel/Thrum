@@ -48,6 +48,7 @@ impl Hull {
             Shape::Triangle { corners } => {
                 Self::Triangle(corners.map(|point| Vertex::new(local(point))))
             }
+            Shape::Hull { .. } => unreachable!("a pair with a hull has its own test"),
         }
     }
 

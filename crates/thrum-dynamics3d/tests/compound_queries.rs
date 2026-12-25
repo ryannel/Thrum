@@ -58,6 +58,7 @@ fn shape_centre(shape: Shape) -> Vector3 {
         Shape::Sphere { center, .. } | Shape::Cuboid { center, .. } => center,
         Shape::Capsule { ends, .. } => (ends[0] + ends[1]) * (N::ONE / N::from_i32(2)),
         Shape::Triangle { corners } => corners[0],
+        Shape::Hull { center, .. } => center,
     }
 }
 

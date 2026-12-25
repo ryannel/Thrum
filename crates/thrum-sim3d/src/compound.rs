@@ -7,7 +7,7 @@ use thrum_core::{
     profile::{Digest, Number, StateDecode, StateDecodeError, StateEncode, StateReader},
 };
 
-use crate::{BuildError, Collider, ColliderIndex, QueryError, Shape, Vector3, n};
+use crate::{BuildError, Collider, ColliderIndex, ConvexHull, QueryError, Shape, Vector3, n};
 
 /// Tolerance on `|norm - 1|` for accepting a unit quaternion in the rules profile.
 const UNIT_TURN_TOLERANCE_DENOMINATOR: i32 = 1 << 16;
@@ -163,6 +163,13 @@ pub enum PartShape {
         /// Half-extents along local X, Y and Z.
         half_extents: Vector3,
     },
+    /// A hull about the middle of its mass.
+    Hull {
+        /// Its corners and faces.
+        hull: &'static ConvexHull,
+        /// How many times as large it is along local X, Y and Z, each strictly positive.
+        size: Vector3,
+    },
 }
 
 impl PartShape {
@@ -179,7 +186,10 @@ impl PartShape {
                     && radius.is_finite()
                     && radius > Number::ZERO
             }
-            Self::Cuboid { half_extents } => [half_extents.x, half_extents.y, half_extents.z]
+            Self::Cuboid {
+                half_extents: sides,
+            }
+            | Self::Hull { size: sides, .. } => [sides.x, sides.y, sides.z]
                 .iter()
                 .all(|edge| edge.is_finite() && *edge > Number::ZERO),
         }
@@ -194,6 +204,7 @@ impl PartShape {
                 radius,
             } => half_height + radius,
             Self::Cuboid { half_extents } => half_extents.length(),
+            Self::Hull { hull, size } => hull.reach(size),
         }
     }
 
@@ -247,6 +258,15 @@ impl PartShape {
                     world_turn.rotate(Vector3::new(Number::ZERO, Number::ZERO, half_extents.z)),
                 ],
             },
+            Self::Hull { hull, size } => Shape::Hull {
+                hull,
+                center: world_center,
+                axes: [
+                    world_turn.rotate(Vector3::new(size.x, Number::ZERO, Number::ZERO)),
+                    world_turn.rotate(Vector3::new(Number::ZERO, size.y, Number::ZERO)),
+                    world_turn.rotate(Vector3::new(Number::ZERO, Number::ZERO, size.z)),
+                ],
+            },
         }
     }
 }
@@ -270,6 +290,11 @@ impl StateEncode for PartShape {
                 2_u8.encode(digest);
                 encode_vec(*half_extents, digest);
             }
+            Self::Hull { hull, size } => {
+                3_u8.encode(digest);
+                hull.id().encode(digest);
+                encode_vec(*size, digest);
+            }
         }
     }
 }
@@ -286,6 +311,11 @@ impl StateDecode for PartShape {
             },
             2 => Self::Cuboid {
                 half_extents: decode_vec(reader)?,
+            },
+            // Every program of a game keeps the hulls of its models before it reads a world.
+            3 => Self::Hull {
+                hull: ConvexHull::find(u64::decode(reader)?).ok_or(StateDecodeError::Invalid)?,
+                size: decode_vec(reader)?,
             },
             _ => return Err(StateDecodeError::Invalid),
         };

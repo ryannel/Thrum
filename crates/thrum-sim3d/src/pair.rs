@@ -78,6 +78,9 @@ pub(crate) fn near_pair(first: Shape, second: Shape, gap: Number) -> Option<Pair
 }
 
 pub(crate) fn pair(first: Shape, second: Shape) -> Pair {
+    if matches!(first, Shape::Hull { .. }) || matches!(second, Shape::Hull { .. }) {
+        return crate::convex::pair(first, second);
+    }
     let origin = first.reference();
     let first_radius = first.radius();
     let second_radius = second.radius();

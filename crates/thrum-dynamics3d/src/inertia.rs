@@ -57,6 +57,18 @@ impl Inertia {
         Self::principal(third * (y + z), third * (x + z), third * (x + y))
     }
 
+    /// A thing whose mass has these second moments about its centre: `xx yy zz xy xz yz`.
+    pub fn of_moments([xx, yy, zz, xy, xz, yz]: [N; 6]) -> Self {
+        Self {
+            xx: yy + zz,
+            yy: xx + zz,
+            zz: xx + yy,
+            xy: -xy,
+            xz: -xz,
+            yz: -yz,
+        }
+    }
+
     /// A solid ball of a mass and radius, about its centre.
     pub fn sphere(mass: N, radius: N) -> Self {
         let moment = N::from_i32(2) * mass * radius * radius / N::from_i32(5);

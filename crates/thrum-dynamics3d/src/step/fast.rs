@@ -122,6 +122,14 @@ fn slim(shape: Shape) -> Shape {
                 edge * (slimmed(width) / width)
             }),
         },
+        Shape::Hull { hull, center, axes } => {
+            let width = shape.inner_radius();
+            Shape::Hull {
+                hull,
+                center,
+                axes: axes.map(|axis| axis * (slimmed(width) / width)),
+            }
+        }
         Shape::Triangle { .. } => shape,
     }
 }
@@ -135,6 +143,7 @@ fn heart(shape: Shape) -> (Vector3, N) {
             let [x, y, z] = half_edges.map(Vector3::length);
             (center, x.min(y).min(z))
         }
+        Shape::Hull { center, .. } => (center, shape.inner_radius()),
         Shape::Triangle { corners } => (corners[0], N::ZERO),
     }
 }

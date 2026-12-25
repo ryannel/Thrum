@@ -82,7 +82,7 @@ pub(super) fn settle_on_surface(
         Shape::Cuboid { center, half_edges } => {
             settle_on_box(manifold, part, (center, half_edges), index, near, margin)
         }
-        Shape::Sphere { .. } | Shape::Capsule { .. } => manifold,
+        Shape::Sphere { .. } | Shape::Capsule { .. } | Shape::Hull { .. } => manifold,
     }
 }
 
@@ -126,7 +126,7 @@ fn settle_on_triangle(
         return kept;
     }
     let found = on_face(part, &corners, open, margin, deepest(&manifold));
-    if found.is_empty() && matches!(part, Shape::Cuboid { .. }) {
+    if found.is_empty() && matches!(part, Shape::Cuboid { .. } | Shape::Hull { .. }) {
         return on_rim(part, corners, face, index, near, margin);
     }
     found
@@ -269,7 +269,7 @@ fn sides_facing(shape: Shape, from: Vector3) -> [Option<(Vector3, Vector3)>; 3] 
                 }
             }
         }
-        Shape::Sphere { .. } | Shape::Capsule { .. } => {}
+        Shape::Sphere { .. } | Shape::Capsule { .. } | Shape::Hull { .. } => {}
     }
     sides
 }
@@ -302,7 +302,7 @@ fn leans(at: Vector3, to: Vector3, out: Vector3) -> bool {
 
 /// Whether `shape`, which passes through `at`, reaches further along `out` than `at` does.
 ///
-/// A triangle or box is the hull of its corners, so its corners answer for all of it.
+/// A flat-sided shape is the hull of its corners, so its corners answer for all of it.
 fn points_into(shape: Shape, at: Vector3, out: Vector3) -> bool {
     let past = |corner: Vector3| leans(at, corner, out);
     match shape {
@@ -318,6 +318,7 @@ fn points_into(shape: Shape, at: Vector3, out: Vector3) -> bool {
             });
             past(furthest)
         }
+        Shape::Hull { .. } => past(shape.farthest(out)),
         Shape::Sphere { .. } | Shape::Capsule { .. } => false,
     }
 }
@@ -402,6 +403,7 @@ fn nearest(shape: Shape, at: Vector3) -> Vector3 {
                 found + edge * (from.dot(edge) / square).clamp(-N::ONE, N::ONE)
             })
         }
+        Shape::Hull { .. } => shape.nearest(at),
         Shape::Sphere { center, .. } => center,
         Shape::Capsule { ends, .. } => nearest_on_segment(ends[0], ends[1], at),
     }
@@ -447,7 +449,9 @@ fn largest(at: Vector3) -> N {
 
 fn middle(part: Shape) -> Vector3 {
     match part {
-        Shape::Sphere { center, .. } | Shape::Cuboid { center, .. } => center,
+        Shape::Sphere { center, .. }
+        | Shape::Cuboid { center, .. }
+        | Shape::Hull { center, .. } => center,
         Shape::Capsule { ends, .. } => (ends[0] + ends[1]) * (N::ONE / N::from_i32(2)),
         Shape::Triangle { corners } => corners[0],
     }
@@ -460,6 +464,7 @@ fn least_half_width(part: Shape) -> N {
             .into_iter()
             .map(Vector3::length)
             .fold(LIP / LIP_SHARE, N::min),
+        Shape::Hull { .. } => part.inner_radius().min(LIP / LIP_SHARE),
         Shape::Triangle { .. } => N::ZERO,
     }
 }

@@ -64,6 +64,22 @@ impl Vector3 {
     }
 
     #[inline]
+    pub(crate) fn least(self, other: Self) -> Self {
+        Self::new(
+            self.x.min(other.x),
+            self.y.min(other.y),
+            self.z.min(other.z),
+        )
+    }
+
+    pub(crate) fn most(self, other: Self) -> Self {
+        Self::new(
+            self.x.max(other.x),
+            self.y.max(other.y),
+            self.z.max(other.z),
+        )
+    }
+
     pub(crate) fn unit(self) -> Option<Self> {
         let scale = self.max_component();
         if scale == Number::ZERO {

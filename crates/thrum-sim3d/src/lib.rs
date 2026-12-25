@@ -2,6 +2,7 @@
 
 mod apart;
 mod compound;
+mod convex;
 mod fixed;
 mod hull;
 mod index;
@@ -20,6 +21,7 @@ pub use compound::{
     CompoundBuildError, CompoundError, CompoundIndex, CompoundPlacement, CompoundShape, PartShape,
     PartSlot, PlacedPart, ShapePart, UnitTurn,
 };
+pub use convex::{ConvexHull, HullError, MAX_HULL_CORNERS};
 pub use fixed::{
     FixedHit, FixedLevel, FixedNeighbor, FixedPrimitive, HeightTiles, Heightfield, MeshPlacement,
     MeshShape, MeshSource, Piece, PieceBuilder, PrimitiveId, SourceError, TILE_CELLS,

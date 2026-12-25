@@ -6,8 +6,9 @@ use super::clip::{
     clip_segment_against_plane, reduce_to_four,
 };
 use super::cuboid::LocalBox;
+use super::solid::MAX_SOLID_VERTS;
 use super::{ContactManifold, ManifoldPoint, pack_feature, single_point_manifold};
-use crate::{QueryError, Shape, Vector3, n, shape::validate_point};
+use crate::{QueryError, Shape, Vector3, convex::Solid, n, shape::validate_point};
 
 /// Feature identity of a triangle's or quad's face, as the other routines give it.
 const FACE_FEATURE: u16 = 6;
@@ -50,7 +51,9 @@ pub fn face_contact_manifold(
     }
     let half = Number::ONE / n(2);
     let center = match shape {
-        Shape::Sphere { center, .. } | Shape::Cuboid { center, .. } => center,
+        Shape::Sphere { center, .. }
+        | Shape::Cuboid { center, .. }
+        | Shape::Hull { center, .. } => center,
         Shape::Capsule { ends, .. } => (ends[0] + ends[1]) * half,
         Shape::Triangle { .. } => return Err(QueryError::TriangleMover),
     };
@@ -68,7 +71,18 @@ pub fn face_contact_manifold(
             face.capsule(ends.map(|end| end - origin), radius, origin, margin)
         }
         Shape::Cuboid { center, half_edges } => {
-            face.cuboid(&LocalBox::new(center, half_edges, origin), origin, margin)
+            let cuboid = LocalBox::new(center, half_edges, origin);
+            let (axis, sign) = cuboid.incident_face(face.normal);
+            face.polygon::<MAX_CLIP_VERTS>(cuboid.face_quad(axis, sign), origin, margin)
+        }
+        Shape::Hull { .. } => {
+            let solid = Solid::new(shape, origin);
+            let Some((_, nearest, _)) = solid.facing(face.normal) else {
+                return Ok(ContactManifold::default());
+            };
+            let corners = nearest.iter();
+            let corners = corners.map(|&corner| (solid.corner(corner), u16::from(corner)));
+            face.polygon::<MAX_SOLID_VERTS>(corners, origin, margin)
         }
         Shape::Triangle { .. } => ContactManifold::default(),
     })
@@ -174,10 +188,15 @@ impl Face {
         manifold
     }
 
-    fn cuboid(&self, cuboid: &LocalBox, origin: Vector3, margin: Number) -> ContactManifold {
-        let (axis, sign) = cuboid.incident_face(self.normal);
-        let mut poly = ClipPoly::new();
-        for (pos, corner) in cuboid.face_quad(axis, sign) {
+    /// Contact with the face of a solid that looks at this one.
+    fn polygon<const N: usize>(
+        &self,
+        corners: impl IntoIterator<Item = (Vector3, u16)>,
+        origin: Vector3,
+        margin: Number,
+    ) -> ContactManifold {
+        let mut poly = ClipPoly::<N>::new();
+        for (pos, corner) in corners {
             poly.push(ClipVertex {
                 pos,
                 feat_a: corner,
@@ -188,7 +207,7 @@ impl Face {
             poly = clip_polygon_against_plane(&poly, point, out, false, 16 + edge);
         }
         let half = Number::ONE / n(2);
-        let mut candidates = [CandidatePoint::default(); MAX_CLIP_VERTS];
+        let mut candidates = [CandidatePoint::default(); N];
         let mut count = 0;
         for vertex in &poly.verts[..poly.count] {
             let separation = self.height(vertex.pos);

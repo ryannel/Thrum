@@ -19,7 +19,7 @@ const BOX_PRIMITIVE_ID: u32 = u32::MAX;
 fn roundness(shape: Shape) -> N {
     match shape {
         Shape::Sphere { radius, .. } | Shape::Capsule { radius, .. } => radius,
-        Shape::Cuboid { .. } | Shape::Triangle { .. } => N::ZERO,
+        Shape::Cuboid { .. } | Shape::Hull { .. } | Shape::Triangle { .. } => N::ZERO,
     }
 }
 

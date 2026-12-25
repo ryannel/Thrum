@@ -119,6 +119,7 @@ fn placement_and_index_are_canonical_and_order_independent_at_origin_and_corner(
                 Shape::Sphere { center, .. } | Shape::Cuboid { center, .. } => center,
                 Shape::Capsule { ends, .. } => (ends[0] + ends[1]) * (N::ONE / N::from_i32(2)),
                 Shape::Triangle { corners } => corners[0],
+                Shape::Hull { center, .. } => center,
             };
             let start = target - v(0.0, 0.0, 4.0);
             let motion = v(0.0, 0.0, 8.0);
