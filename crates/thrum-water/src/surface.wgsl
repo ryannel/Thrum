@@ -76,6 +76,29 @@ fn transported_field(motion: CascadeMotion, band: u32) -> Field {
     return sample;
 }
 
+// The height of `transported_field` by itself. Where it may be `slack` metres out, the sampler
+// interpolates the packed halves, which takes two reads and not eight.
+fn cascade_height(point: vec2<f32>, band: u32, slack: f32) -> f32 {
+    let uv = point / water.lengths[band];
+    let layer = i32(band * 5u);
+    var height = 0.0;
+    if slack < 0.0005 {
+        height = displacement_at(cascades, uv, layer, 256, true, WIND_BASE_MIP).y;
+    } else {
+        height = textureSampleLevel(cascades, periodic, uv, layer, 0.0).y
+            + textureSampleLevel(cascades, periodic, uv, layer + 4, 0.0).z;
+    }
+    let age = water.cache[5u + band].w;
+    if age != 0.0 { height += age * textureSampleLevel(cascades, periodic, uv, layer + 2, 0.0).y; }
+    return height;
+}
+
+fn transported_height(motion: CascadeMotion, band: u32, slack: f32) -> f32 {
+    let height = cascade_height(motion.departure, band, slack);
+    if motion.blend == 1.0 { return height; }
+    return mix(cascade_height(motion.second, band, slack), height, motion.blend);
+}
+
 fn field_at(point: vec2<f32>, spacing: f32, row: SurfaceRow) -> Field {
     return field_at_with_long(point, spacing, row, true);
 }

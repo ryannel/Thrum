@@ -26,6 +26,7 @@ pub mod query;
 mod rain;
 pub use rain::{RainImpactReport, SpatialRain};
 mod records;
+mod sight;
 #[cfg(test)]
 mod sampling_tests;
 mod surf;
@@ -295,6 +296,8 @@ pub struct Water {
     layer_heights: [f32; 4],
     force_heights: [f32; 4],
     display_only: [bool; 3],
+    raised: wave_quality::Raised,
+    sheets: sight::Sheets,
     offshore_base: [f32; 2],
     offshore_displacement: [f32; 2],
     foam_source: FoamSource,
@@ -774,6 +777,8 @@ impl Water {
             layer_heights,
             force_heights,
             display_only,
+            raised: wave_quality::Raised::default(),
+            sheets: sight::Sheets::default(),
             offshore_base: offshore_displacement,
             offshore_displacement,
             foam_source,
@@ -1709,7 +1714,13 @@ impl SceneContribution for Water {
         // A different triangulation can invalidate water reprojection even
         // while the camera and opaque scene still have a valid predecessor.
         self.invalid |= cache_changed || self.submitted_mesh_density != mesh_density;
-        let refresh = frame.history_reset || frame.time.capture || gale_hitch;
+        let raised = {
+            let map = self.map.lock().expect("water map lock");
+            // Surf and live waves shape the fields beyond what a body's gains say.
+            let plain = self.mapped && live.is_none() && map.surf_profile().is_none();
+            self.raised.record(plain.then_some(&map))
+        };
+        let refresh = frame.history_reset || frame.time.capture || gale_hitch || raised;
         let anchor = [f64::from(frame.camera[0]), f64::from(frame.camera[2])];
         let (rebuild_cache, cache_age) = self.cache_cadence.record(
             self.cache_quality.knobs()[1].value,
@@ -1722,8 +1733,9 @@ impl SceneContribution for Water {
         if let Some(ambient) = &mut p.ambient {
             ambient.set_active_cache_levels(cache_levels);
             ambient.set_display_work(
-                self.display_only.map(|visual| rebuild_visual || !visual),
-                rebuild_cache,
+                self.raised
+                    .wind(self.display_only.map(|visual| rebuild_visual || !visual)),
+                rebuild_cache && self.raised.swell(),
             );
         }
         let previous = self.previous.map_or(now, |p| p.seconds);
@@ -1779,10 +1791,12 @@ impl SceneContribution for Water {
             .as_ref()
             .map(caustics::quality::Values::read);
         if let Some((caustics, quality)) = p.caustics.as_mut().zip(light_quality) {
+            self.sheets.record(displayed_map, frame.view_proj);
             caustics.record(
                 &p.queue,
                 frame,
-                self.mapped.then_some((displayed_map, columns_changed)),
+                self.mapped
+                    .then_some((displayed_map, columns_changed, &self.sheets)),
                 row.level,
                 live.as_ref()
                     .map_or(self.spectrum.tail_slope_variance, |sample| {
@@ -2618,11 +2632,15 @@ impl SceneContribution for Water {
                     .as_ref()
                     .map(underwater::history::History::history_valid);
                 report.submitted_wind_bands = p.ambient.as_ref().map(|_| {
-                    self.display_only
-                        .map(|visual| !visual || self.cascade_cadence.evaluates())
+                    self.raised.wind(
+                        self.display_only
+                            .map(|visual| !visual || self.cascade_cadence.evaluates()),
+                    )
                 });
-                report.submitted_long_cache =
-                    p.ambient.as_ref().map(|_| self.cache_cadence.evaluates());
+                report.submitted_long_cache = p
+                    .ambient
+                    .as_ref()
+                    .map(|_| self.cache_cadence.evaluates() && self.raised.swell());
                 report.submitted_surface_history_valid = Some(!self.invalid);
                 let drawn = p
                     .recorded_indices
