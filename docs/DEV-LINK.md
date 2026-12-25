@@ -12,7 +12,7 @@ list of nested field names.
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
 | `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, `lamps`, with `shown`, `left_out` and `most`, and `rate`, with `governed` and, when it is, `screen_hertz`, `pictures_a_second`, `picture_may_take_ms`, `order`, `gave_way`, `all_given`, `limited_by` and `why`. A game that goes on from a take adds [`turn`](sdk/compare.md#play-two-versions-side-by-side) |
-| `picture` | `step?`, `show?`, `fresh?`, `starts?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64), and `physics` if it is shown |
+| `picture` | `step?`, `show?`, `fresh?`, `starts?`, `size?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64), and `physics` if it is shown |
 | `show` | `show` | An empty reply, and every picture from then on has those layers over it. `status` lists under `shows` what the game has |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](sdk/why.md#read-what-a-frame-cost) of one pictured submission. |
 | `pixel` | `x?`, `y?`, `entity?`, `show?`, `parts?` | [What the pixel is](sdk/why.md#ask-what-a-pixel-is), or without a place what the person points at. `parts` adds [why it looks as it does](sdk/why.md#ask-why-it-looks-as-it-does). A long answer sends `progress` messages first. |

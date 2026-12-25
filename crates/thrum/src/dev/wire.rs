@@ -57,6 +57,10 @@ pub(crate) enum Request {
         /// It is the first of a turn that is compared with the same one after a save.
         #[serde(default)]
         starts: bool,
+        /// How many pixels across and down this picture has, and the next. Only a game without a
+        /// window can change that.
+        #[serde(default)]
+        size: Option<[u32; 2]>,
     },
     /// Draw these over the running game from now on, for the player to see.
     Show {
@@ -449,6 +453,21 @@ pub(crate) struct Connection {
 }
 
 impl Connection {
+    /// Take the size that the pictures have from now on, unless a window or a page has it.
+    #[cfg_attr(
+        not(all(feature = "play", target_os = "macos")),
+        expect(clippy::unused_self, reason = "only a Mac plays without a window")
+    )]
+    pub(crate) fn take_size(&mut self, size: [u32; 2]) -> bool {
+        #[cfg(all(feature = "play", target_os = "macos"))]
+        if let Some(extent) = &mut self.offscreen_extent {
+            *extent = size;
+            return true;
+        }
+        let _ = size;
+        false
+    }
+
     /// Whether the screen's time comes from ticks alone, because no display gives it any.
     #[cfg(feature = "play")]
     #[cfg_attr(

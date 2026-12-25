@@ -47,6 +47,15 @@ pub(super) fn hear(
     if pictures.request.is_none() {
         pictures.endpoints.clear();
     }
+    // With the picture itself, whose frame may be the next to be drawn.
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    if let Some(link) = &mut game.dev_link {
+        frames
+            .costs
+            .lock()
+            .expect("frame costs")
+            .hear(&mut link.costs);
+    }
     Ok(())
 }
 
@@ -90,6 +99,12 @@ impl World {
 impl World {
     pub(in crate::game::play) fn dev_attached(&self) -> bool {
         self.game.borrow_mut().dev_link.is_some()
+    }
+
+    /// How large the tools want the pictures.
+    pub(in crate::game::play) fn wished_extent(&self) -> Option<[u32; 2]> {
+        let game = self.game.borrow_mut();
+        game.dev_link.as_ref()?.offscreen_extent
     }
 
     /// Send the picture that is ready.

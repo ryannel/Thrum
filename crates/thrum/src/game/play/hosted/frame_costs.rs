@@ -53,7 +53,17 @@ impl Mail {
         self.samples.push_back(sample);
     }
 
-    pub(super) fn disarm(&mut self) {
+    /// Follow what the tools ask for, and give them the samples that have come.
+    pub(super) fn hear(&mut self, recorder: &mut costs::Recorder) {
+        let (armed, gpu) = (recorder.armed(), recorder.wants_gpu());
+        if self.armed && !armed {
+            self.disarm();
+        }
+        (self.armed, self.gpu) = (armed, gpu);
+        self.join(recorder);
+    }
+
+    fn disarm(&mut self) {
         self.samples.clear();
         self.call = None;
         self.bound_session = None;

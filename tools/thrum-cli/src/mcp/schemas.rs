@@ -123,7 +123,7 @@ const MAP: &str = "An action map from `catalog`.";
 const ACTION: &str = "An action of that map.";
 const PATH: &str = "The field's path, such as [\"position\", \"x\"].";
 const ENTITY: &str = "An ID from `entities`.";
-const SMALL: &str = "Half the width and height: a quarter of the tokens.";
+const SMALL: &str = "Half the size: a quarter of the tokens.";
 const SIDE: &str = "Which version.";
 const GPU: &str = "Time GPU passes. Default true.";
 
@@ -248,9 +248,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "folder",
-                    text(
-                        "An engine scene of this workspace, as `scenes` lists it. Default: this folder.",
-                    ),
+                    text("An engine scene, as `scenes` lists it. Default: this folder."),
                     false,
                 ),
                 (
@@ -323,7 +321,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "reload",
-            "Bring saved Rust, content, shader and art edits into the running solo game. Says what was kept and each step's time.",
+            "Bring saved Rust, content, shader and art edits into the solo game. Says what was kept and each step's time.",
             vec![],
             &[],
         ),
@@ -420,13 +418,13 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
             "status",
-            "The committed tick, scene, phase, pause state, sound and what this game supports. `sound` lists what plays, the loops near, and what was not heard and why.",
+            "The committed tick, scene, phase, pause state, what this game supports, and `sound`: what plays, the loops near, what was not heard and why.",
             vec![],
             &[],
         ),
         tool(
             "catalog",
-            "The running game's own names: scenes, phases, prefabs, components with entity counts and fields, actions with their edits, settings with ranges.",
+            "The running game's names: scenes, phases, prefabs, components with entity counts and fields, actions with their edits, settings with ranges.",
             vec![
                 (
                     "section",
@@ -544,7 +542,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "settings",
-            "List the game's settings with ranges and owners, or set one. The reply gives what was stored: a value outside the range moves to its end.",
+            "List the game's settings with ranges and owners, or set one. A value outside its range moves to the end.",
             vec![
                 (
                     "operation",
@@ -623,7 +621,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
             "screen",
-            "Play as a player does: click, press or steer, through the game's own menus, bindings and pauses. Gives the screen's texts and controls. With no arguments, only reads.",
+            "Play as a player does: click, press or steer, through the game's menus, bindings and pauses. Gives the screen's texts and controls. With no arguments, only reads.",
             vec![
                 ("click", text("A button's label."), false),
                 (
@@ -812,8 +810,9 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
             "Picture what the game shows.",
             vec![
                 ("step", whole("First step a paused solo game this many ticks.", 0, Some(120)), false),
-                ("show", choices("Draw over a 3D game what its characters have in mind, or joints and wheels.", &["minds", "physics"]), false),
+                ("show", choices("Draw characters' minds, or joints and wheels, over a 3D game.", &["minds", "physics"]), false),
                 ("small", flag(SMALL), false),
+                ("size", pair("Width and height in pixels from now on. Offscreen only."), false),
                 ("costs", flag("Add this frame's costs."), false),
                 ("gpu", flag(GPU), false),
             ],

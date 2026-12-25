@@ -63,6 +63,26 @@ fn the_players_own_pause_leaves_the_screen_running() {
     assert_eq!(seen(), [1.0 / 60.0; 2]);
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn a_tool_chooses_how_large_the_pictures_of_a_game_with_no_window_are() {
+    let (mut game, _tool, _) = attached();
+    let extent = |game: &TestGame| game.dev_link.as_ref().unwrap().offscreen_extent;
+    let refused = game.size_pictures(Some([1920, 1080])).unwrap_err();
+    assert!(
+        refused.to_string().contains("Start it offscreen"),
+        "{refused}"
+    );
+    assert_eq!(extent(&game), None, "a window keeps its size");
+    game.dev_link.as_mut().unwrap().offscreen_extent = Some([960, 540]);
+    for never in [[0, 540], [960, 5000]] {
+        assert!(game.size_pictures(Some(never)).is_err());
+    }
+    game.size_pictures(Some([1920, 1080])).unwrap();
+    game.size_pictures(None).unwrap();
+    assert_eq!(extent(&game), Some([1920, 1080]));
+}
+
 /// Draw as the off-screen host does until the picture that was asked for is taken. Returns how many
 /// were drawn, and the ticks the game had run at each.
 #[cfg(target_os = "macos")]
