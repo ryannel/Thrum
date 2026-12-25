@@ -6,7 +6,7 @@ use super::Reply;
 use crate::{
     Entity, Error, Result, TestGame,
     dev::{
-        self, Pointed,
+        Pointed,
         pointing::{Asker, By, Mark},
     },
     game::play::hosted::pick::{entity_told, label},
@@ -184,7 +184,7 @@ impl TestGame {
             && link.pixel.is_none()
             && link.picture.is_none()
         {
-            link.pixel = Some(dev::PixelAsk {
+            link.pixel = Some(crate::dev::PixelAsk {
                 id,
                 pixel,
                 parts,

@@ -11469,11 +11469,11 @@ picture serves no tick of its own, so its rules read as above.
 
 ## Ask what a pixel is
 
-Take a `picture`, find the thing you mean in it, and call `pixel` with the
-place, in pixels of that picture from its top left: `{"x": 480, "y": 400}`. The
-answer names what was drawn there, in 2D and in 3D:
+Take a `picture`, find the thing you mean in it, and call `pixel` with
+`{"x": 480, "y": 400}`, the place in pixels of that picture from its top left.
+The answer names what was drawn there, in 2D and in 3D:
 
-```json
+```text
 {"pixel": [480, 400], "extent": [960, 540], "identity": {
   "says": "model crates/barrel, made at src/rules.rs:41, in front of ground arena of thrum/grass.",
   "things": [
@@ -11509,7 +11509,7 @@ the picture to ask about exactly what you saw. What a shader moves, what is
 skinned, half dissolved or cut out by its texture is where the picture has it,
 because the pixel is drawn again to answer.
 
-`{"entity": "3f…", "show": true}` puts a frame with its name round an entity in
+Calling `pixel` with `{"entity": "3f…", "show": true}` puts a frame with its name round an entity in
 the window, for the person at the screen. `show` with `x` and `y` marks what is
 there. `show` alone takes the mark away.
 
