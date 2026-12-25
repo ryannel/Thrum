@@ -120,8 +120,8 @@ samples, so it costs no second search. It runs alone when occlusion is off or tr
 ### The probe volume
 
 Four nested grids of 20 × 10 × 20 probes follow the camera, spaced 1, 2, 4 and 8 m. Each probe holds the light arriving
-from every direction and how far it sees. One probe in eight updates each frame with 64 rays: 128,000 rays, whatever the
-resolution, and about 24 MB. The sizes are in `probe_volume/math.rs`, and its shaders get them from there. The method is
+from every direction and how far it sees. One probe in eight updates each frame with 64 rays, and up to 128 more where
+something moves or the light changes: 128,000 to 136,000 rays, whatever the resolution, and about 24 MB. The sizes are in `probe_volume/math.rs`, and its shaders get them from there. The method is
 Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocation and scrolling grids.
 
 - **One storage buffer and one image hold all that is read**, because a browser's pass reads no more than sixteen images
@@ -169,11 +169,25 @@ Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocat
   first rays, and the walls passed it on for a thousand pictures.
 - **Rest is steady, and a change hurries it.** A probe averages its first 32 updates and then keeps 97% of the old
   value. Each probe also keeps the mean and the spread of the light its rays see. When it and the four beside it have
-  together stayed far enough to one side of their means, it takes most of each new sample for some updates. One stray
-  sample is never enough: a ray that chances on a small bright spot looks like a change to its own probe. Those beside a
-  probe that follows a change follow it too, for one update less each, or patches of the old light stay behind when a
-  door shuts. A room brightens with the door that opens it. When the Sun's direction or strength changes enough, or the
-  cloud in the sky (`AtmosphereFrame::with_overlay_state`), every probe keeps less for some frames.
+  together stayed far enough to one side of their means, it follows the change for 96 pictures. One stray sample is
+  never enough: a ray that chances on a small bright spot looks like a change to its own probe. Those beside a probe
+  that follows a change follow it too, for eight pictures less each, or patches of the old light stay behind when a
+  door shuts. When the Sun's direction or strength changes enough, or the cloud in the sky
+  (`AtmosphereFrame::with_overlay_state`), every probe keeps less for some frames.
+- **A probe that follows a change is hurried**, and so is one that sees something move, before the door it sees lets any
+  light in. It updates in every picture and not in one of eight (`hurried_probe` in `probe_volume/generate.wgsl`), a
+  twentieth to a seventh of the way to each sample, and evens out half the difference with its neighbours each time. So
+  a room brightens with its door in one soft fall. When it took most of a sample every eighth picture, the few rays that
+  met the patch of Sun by the door showed one by one as bright and green blobs on the ceiling. A picture serves 128, one
+  for each place in a box of 8 by 6 probes two high, the finest grid first. The others wait for their own turn and take
+  up to half of it.
+- **What passes by leaves nothing behind.** A thing that crosses three quarters of a cell between two turns of a probe,
+  5.6 metres a second for the finest grid, has gone when the light its rays found is read, and a red car drew a warm
+  streak on the road behind it. Rays that meet such a thing bring no light, a probe close beside it keeps the light it
+  holds, and one inside it gives none until the thing is gone. The colour that a car throws on the road beside it is the
+  screen-space bounce's. A probe that has more of such things round it than of all else rides in a train with the
+  camera, and takes its light like any other. Each thing in the rays' scene tells how it moves (`RayMotion` in
+  `raytrace/motion.rs`).
 - **A mean goes with the sky.** At dusk the light halves in the time a mean takes to turn over, and probes that each
   found it out by themselves left a lawn in bright and dark patches. So what a probe holds is scaled by what the sky
   gives now over what it gave at the last update, but for the part that lamps and glowing things give, which each probe

@@ -114,7 +114,7 @@ impl Bound {
             if let Some(ray) = &mesh.ray_mesh {
                 let transform = std::array::from_fn(|index| mesh.model.row(index / 4)[index % 4]);
                 let mask = mesh.ray_mask | thrum_render::contribution::RAY_MASK_REFLECTED;
-                ray.offer(instances, transform, mask, mesh.reflection_colour);
+                ray.offer(instances, [transform; 2], mask, mesh.reflection_colour);
             }
         }
         if let Some(copies) = &self.instances {

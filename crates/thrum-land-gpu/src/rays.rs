@@ -258,10 +258,10 @@ impl Rays {
         let colour = soils.first().map(|soil| soil.far_colour);
         match &self.stage {
             Stage::Ready(Shape::Structure(mesh, normals)) if self.building.is_none() => {
-                instances.offer_reflected(mesh, still, RAY_MASK_OPAQUE, colour, Some(normals));
+                instances.offer_reflected(mesh, [still; 2], RAY_MASK_OPAQUE, colour, Some(normals));
             }
             Stage::Ready(Shape::Tree(shape)) => {
-                instances.offer_shape(shape, still, RAY_MASK_OPAQUE, colour);
+                instances.offer_shape(shape, [still; 2], RAY_MASK_OPAQUE, colour);
             }
             _ => {}
         }

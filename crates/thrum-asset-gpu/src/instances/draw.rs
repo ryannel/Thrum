@@ -1163,9 +1163,11 @@ impl BoundInstances for Bound {
             let colour = crate::draw::model::reflection_colour(&neutral, &shape.model);
             for copy in wear.copies.iter().filter(|copy| copy.traced) {
                 let row = copy.row as usize;
-                let transform = std::array::from_fn(|at| state.data[row + at / 4][at % 4]);
+                // Where it stood in the last picture comes after where it stands.
+                let transforms = [row, row + 3]
+                    .map(|row| std::array::from_fn(|at| state.data[row + at / 4][at % 4]));
                 let mask = if copy.casts { 0b11 } else { 0b10 } | RAY_MASK_REFLECTED;
-                ray.offer(instances, transform, mask, colour);
+                ray.offer(instances, transforms, mask, colour);
             }
         }
     }

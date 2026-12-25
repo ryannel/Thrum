@@ -1,6 +1,7 @@
 //! What a player sees of the light that bounces and of daylight at the edges of a room, put in
-//! numbers: a flat ceiling takes light without patches, a lawn darkens evenly at dusk, no daylight
-//! comes through the joints of a closed room, and the ground is dark where a round foot meets it.
+//! numbers: a flat ceiling takes light without patches, also while a door opens, a fast car leaves no
+//! trail of its colour, a lawn darkens evenly at dusk, no daylight comes through the joints of a
+//! closed room, and the ground is dark where a round foot meets it.
 use super::probe_volume_gpu::{
     Draw, EXTENT, base_scene, both_ways, closed_white_room, cube, linear_lum, portable_device, rgb,
     sky_light,
@@ -91,6 +92,135 @@ fn light_from_a_door_falls_across_a_ceiling_without_patches_gpu() {
         assert!((0.05..0.9).contains(&light), "the ceiling is lit: {light}");
         assert!(first < 0.08, "patches after a cut: {first:.3}");
         assert!(settled < 0.045, "patches on the ceiling: {settled:.3}");
+    }
+}
+
+/// The door of that room slides open in half a second, on a lawn in the Sun. Its light grows through
+/// the room as one soft fall: the ceiling has no patches of its own while the light comes, and never
+/// loses what it had.
+#[test]
+fn light_grows_without_patches_as_a_door_opens_gpu() {
+    for (provider, gpu) in both_ways("a door that opens") {
+        let mut scene = room_with_a_door();
+        scene.materials.push(MaterialRecord {
+            base_rgba: [0.25, 0.4, 0.08, 1.0],
+            ..Default::default()
+        });
+        scene.instances[0] = cube(0, 0, Vec3::new(0.0, -0.5, 0.0), Vec3::new(3.5, 0.5, 3.0));
+        let lawn = [Vec3::new(0.0, -0.51, 0.0), Vec3::new(40.0, 0.5, 40.0)];
+        let door = [Vec3::new(0.2, 1.05, -3.085), Vec3::new(0.55, 1.05, 0.075)];
+        scene.instances.push(cube(8, 1, lawn[0], lawn[1]));
+        scene.instances.push(cube(9, 0, door[0], door[1]));
+        let mut room = Draw::new(&gpu, scene, sky_light(sun_at(35.0, 170.0), 1.8)).lit_by(provider);
+        room.settle(60);
+        let (mut uneven, mut lights) = (Vec::new(), Vec::new());
+        for step in 1..=60_u16 {
+            let open = f32::from(step.min(30)) / 30.0;
+            room.go(9, door[0] + Vec3::X * 1.155 * open);
+            let bytes = room.frame(step % 3 == 0);
+            if step % 3 == 0 {
+                uneven.push(patches(&room, &bytes));
+                let ceiling = Vec3::new(0.0, 2.7, -1.5);
+                lights.push(linear_lum(rgb(&room.scene.view, &bytes, ceiling)));
+            }
+        }
+        println!("{provider:?}: unevenness every 3 pictures {uneven:.2?}, light {lights:.2?}");
+        assert!(lights[0] < 0.01, "the shut room is dark: {lights:.3?}");
+        assert!(lights[14] > 0.1, "the open door lights it: {lights:.3?}");
+        let mut most = 0.0_f32;
+        for light in &lights {
+            assert!(
+                *light > 0.9 * most - 0.002,
+                "the light goes back: {lights:.3?}"
+            );
+            most = most.max(*light);
+        }
+        let worst = uneven.iter().copied().fold(0.0, f32::max);
+        assert!(worst < 0.35, "patches as the door opens: {uneven:.2?}");
+        let open = uneven[12..].iter().copied().fold(0.0, f32::max);
+        assert!(open < 0.1, "patches once it is open: {uneven:.2?}");
+    }
+}
+
+/// A red car goes by at 28 metres a second, 100 km/h, with the camera beside it. The road behind it
+/// has the colour of a clean road, and close to it no more red than one that stands still gives.
+#[test]
+fn a_fast_car_leaves_no_trail_of_its_colour_gpu() {
+    const STEP: f32 = 28.0 / 60.0;
+    const BEHIND: [f32; 5] = [3.0, 5.0, 7.0, 9.0, 11.0];
+    const READINGS: u16 = 16;
+    let coloured = |[r, g, b]: [f32; 3]| MaterialRecord {
+        base_rgba: [r, g, b, 1.0],
+        ..Default::default()
+    };
+    for (provider, gpu) in both_ways("a road behind a car") {
+        let mut scene = base_scene([0.0, 4.0, 11.0], [0.0; 3], true);
+        scene.materials = vec![
+            coloured([0.18, 0.18, 0.18]),
+            coloured([0.8, 0.03, 0.02]),
+            coloured([0.3, 0.35, 0.1]),
+        ];
+        scene.instances = vec![
+            cube(0, 0, Vec3::new(0.0, -0.5, 0.0), Vec3::new(400.0, 0.5, 4.0)),
+            cube(1, 1, Vec3::new(-60.0, 0.8, 0.0), Vec3::new(2.1, 0.6, 0.9)),
+            cube(
+                2,
+                2,
+                Vec3::new(0.0, -0.52, 0.0),
+                Vec3::new(400.0, 0.5, 400.0),
+            ),
+        ];
+        let mut road = Draw::new(&gpu, scene, sky_light(sun_at(40.0, 30.0), 3.0)).lit_by(provider);
+        let mut at = -60.0;
+        let mut drive = |road: &mut Draw<'_>, by: f32, capture: bool| {
+            at += by;
+            road.go(1, Vec3::new(at, 0.8, 0.0));
+            let eye = [at - 6.0, 4.0, 11.0];
+            let target = [at - 6.0, 0.0, 0.0];
+            road.scene.view =
+                SyntheticView::perspective(eye, target, [0.0, 1.0, 0.0], 1.4, 1.0, 0.05, 300.0)
+                    .unwrap()
+                    .with_exposure(1.0 / 40_000.0)
+                    .unwrap();
+            let bytes = road.frame(capture);
+            if !capture {
+                return [0.0; 5];
+            }
+            // How much more red to blue there is than at the edge of the road.
+            let warmth = |behind: f32, z: f32| {
+                let place = Vec3::new(at - behind, 0.0, z);
+                let [r, _, b] = rgb(&road.scene.view, &bytes, place).map(f32::from);
+                (r / b).powf(2.2)
+            };
+            let clean = warmth(9.0, 3.7);
+            BEHIND.map(|behind| {
+                let across = [-1.0, 0.0, 1.0].map(|z| warmth(behind, z));
+                across.into_iter().fold(0.0, f32::max) / clean - 1.0
+            })
+        };
+        let mut trail = [0.0_f32; 5];
+        for picture in 0..60 + 7 * READINGS {
+            let read = picture >= 60 && picture % 7 == 0;
+            let warmth = drive(&mut road, STEP, read);
+            for (sum, warmth) in trail.iter_mut().zip(warmth) {
+                *sum += warmth / f32::from(READINGS);
+            }
+        }
+        for _ in 0..60 {
+            drive(&mut road, 0.0, false);
+        }
+        let stands = drive(&mut road, 0.0, true);
+        println!(
+            "{provider:?}: warmth {BEHIND:?} m behind a fast car {trail:.3?}, and one that stands {stands:.3?}"
+        );
+        assert!(
+            trail[0] < stands[0] + 0.01,
+            "red behind the car, {trail:.3?}, and {stands:.3?} once it stands"
+        );
+        assert!(
+            trail[1..].iter().all(|warmth| warmth.abs() < 0.015),
+            "a trail behind the car: {trail:.3?}"
+        );
     }
 }
 
