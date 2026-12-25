@@ -146,7 +146,9 @@ mod rules {
             }
             Stunt::Leaves => Model::arch(1, 1.2, 0.4, 0.2).material(Material::brick(Color::RED)),
             // Seen from so near and so far that it has another mesh.
-            Stunt::Jumps => Model::cylinder(0.3, 1.2).hollow(0.05).material(Color::WHITE),
+            Stunt::Jumps => Model::cylinder(0.3, 1.2)
+                .hollow(0.05)
+                .material(Color::WHITE),
             _ => Model::cuboid(0.5, 1.2, 0.5).material(Color::WHITE),
         }
     }

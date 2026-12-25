@@ -291,9 +291,7 @@ impl Shape {
     /// Its surface about the middle of its box, with as many sides as `sides` gives a radius.
     pub(crate) fn build(&self, sides: impl Fn(Num) -> i32) -> Built {
         let middle = self.middle();
-        self.asked
-            .build(&sides)
-            .bent(|corner| corner.at -= middle)
+        self.asked.build(&sides).bent(|corner| corner.at -= middle)
     }
 
     /// What stands on it, about the middle of its box, within 5 mm of what is drawn.

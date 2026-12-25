@@ -243,7 +243,9 @@ pub fn prefabs(game: Game) -> Game {
     );
     let [wide, high] = DOOR;
     let leaf = (
-        Model::cuboid(wide, high, 0.06).standing().material(WOOD),
+        Model::cuboid(wide, high, 0.06)
+            .standing()
+            .material(Material::planks(WOOD.1)),
         Collider3d::cuboid(wide, high, 0.06).standing().on(STONE),
     );
     let lantern = (
@@ -292,8 +294,11 @@ fn build(mut level: LevelMut3d) {
         level.add(tree, vec3(x, 0, z), STONE);
     }
     let well = Model::cylinder(1.1, 0.9).hollow(0.25).standing();
-    let stones = Material::stone(WALL.1);
-    level.add(well.material(stones), vec3(-9.5, 0, 5), STONE);
+    level.add(
+        well.material(Material::stone(WALL.1)),
+        vec3(-9.5, 0, 5),
+        STONE,
+    );
     for (mark, [x, y, z]) in ROUNDS {
         level.set_mark(mark, vec3(x, y, z));
     }

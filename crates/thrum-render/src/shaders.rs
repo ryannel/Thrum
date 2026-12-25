@@ -885,6 +885,8 @@ shader_catalog! {
     ProbeVolumeWrite => crate::synthetic::probe_volume::step_wgsl(&[
         wgsl!("synthetic/probe_volume/write.wgsl"),
     ]);
+    LaidGrain => crate::synthetic::laid::grain_source();
+    LaidGrainHalving => wgsl!("synthetic/laid/halve.wgsl");
 }
 
 impl Shader {

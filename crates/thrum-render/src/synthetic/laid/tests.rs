@@ -72,8 +72,8 @@ fn every_scene_can_ask_what_is_laid_on_a_surface() {
 
 #[test]
 fn the_grains_are_sound_shaders() {
-    sound_shader("grain", &grain_source());
-    sound_shader("halve", wgsl!(@file "synthetic/laid/halve.wgsl"));
+    sound_shader("grain", &Shader::LaidGrain.source());
+    sound_shader("halve", &Shader::LaidGrainHalving.source());
 }
 
 #[test]

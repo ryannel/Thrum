@@ -449,7 +449,8 @@ fn sampler(device: &wgpu::Device) -> wgpu::Sampler {
     })
 }
 
-fn grain_source() -> String {
+/// What makes the grains, for the catalog of shaders.
+pub(crate) fn grain_source() -> String {
     let metres = GRAINS
         .map(|(_, [x, y])| format!("vec2({x:?}, {y:?})"))
         .join(", ");
@@ -492,11 +493,8 @@ fn make(device: &DeviceSite, queue: &wgpu::Queue) -> [wgpu::TextureView; 2] {
             view_formats: &[],
         })
     });
-    let program = |label, source: String, entry| {
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some(label),
-            source: wgpu::ShaderSource::Wgsl(source.into()),
-        });
+    let program = |label, shader: Shader, entry| {
+        let module = shader.compile(device, label);
         device.compute(&wgpu::ComputePipelineDescriptor {
             label: Some(label),
             layout: None,
@@ -506,13 +504,9 @@ fn make(device: &DeviceSite, queue: &wgpu::Queue) -> [wgpu::TextureView; 2] {
             cache: None,
         })
     };
-    let raise = program("laid grain heights", grain_source(), "raise");
-    let lean = program("laid grain leans", grain_source(), "lean");
-    let halve = program(
-        "laid grain halving",
-        wgsl!(@file "synthetic/laid/halve.wgsl").to_owned(),
-        "halve",
-    );
+    let raise = program("laid grain heights", Shader::LaidGrain, "raise");
+    let lean = program("laid grain leans", Shader::LaidGrain, "lean");
+    let halve = program("laid grain halving", Shader::LaidGrainHalving, "halve");
     let raised = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("laid grain heights"),
         size: u64::from(SIDE) * u64::from(SIDE) * 16,
