@@ -6,7 +6,7 @@ The [reproduction package](../../.orchestrate/evidence/GAME-SDK/docking-loop/exa
 starts from `thrum new narrows --template 2d`. Its Rust rules, HUD, harbour, channel data, shader,
 input schedule and comparison script were written for this exercise. The [package notes][narrows]
 give the command to run the four steering variants, keep the selected rules and check them in a new game. The
-[short template exercise](../sdk/agent.md#repeat-a-turn-from-the-same-tick) works independently.
+[short template exercise](../sdk/compare.md#repeat-a-turn-from-the-same-tick) works independently.
 
 | Input | SHA-256 |
 |---|---|

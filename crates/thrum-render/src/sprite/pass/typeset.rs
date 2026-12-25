@@ -83,6 +83,12 @@ impl GlyphPage {
         }
     }
 
+    /// The place of each frame in the table, and its size.
+    pub(super) fn sizes(&self) -> impl Iterator<Item = (u32, [u32; 2])> {
+        let tiles = std::iter::once([1; 2]).chain(self.tiles.iter().copied());
+        (self.base..).zip(tiles)
+    }
+
     /// The packed row of a plate or an uploaded glyph, or none for one that cannot be drawn.
     pub(super) fn row(&self, mut row: SpriteRow) -> Option<GpuRow> {
         let size = if row.frame == 0 {

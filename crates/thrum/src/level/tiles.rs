@@ -7,6 +7,7 @@ use std::{
 use crate::{
     Data, Error, Num, Prefab, Result, SolidLayer, Spawn, Vec2,
     data::{DataReader, DataWriter, InvalidData, schema_id},
+    made::Made,
     rule::{
         Invocation, ReadFunction, RuleNames, RuleOrigin,
         params::{Param, ParameterList, ReadContext, ReadOnly},
@@ -377,7 +378,7 @@ impl Tileset {
             any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
         )
     ))]
-    pub(super) fn drawn(&self, glyph: char) -> Option<&str> {
+    pub(crate) fn drawn(&self, glyph: char) -> Option<&str> {
         self.glyphs.get(&glyph)?.tile.as_deref()
     }
 
@@ -463,8 +464,12 @@ impl Tileset {
     /// fn coin(placed: Placed) -> impl Spawn { (Transform2d::at(placed.at.x, placed.at.y),) }
     /// let _set = Tileset::new("stone").spawns('o', coin);
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn spawns<M>(mut self, glyph: char, spawn: impl TileSpawn<M>) -> Self {
-        self.glyphs.entry(glyph).or_default().spawn = Some(spawn.prepare());
+        self.glyphs.entry(glyph).or_default().spawn = Some(GlyphSpawn {
+            made: Made::here(),
+            ..spawn.prepare()
+        });
         self
     }
 
@@ -543,6 +548,12 @@ impl TileSpawn<()> for Prefab {
 pub struct GlyphSpawn {
     pub(crate) invoke: Mutex<Invocation<()>>,
     prefab: Option<u128>,
+    /// Where the tile set was given it.
+    #[cfg_attr(
+        not(feature = "dev"),
+        expect(dead_code, reason = "a dev build names it")
+    )]
+    pub(crate) made: Made,
 }
 
 impl GlyphSpawn {
@@ -568,6 +579,7 @@ impl GlyphSpawn {
         Self {
             invoke: Mutex::new(invoke),
             prefab,
+            made: Made::default(),
         }
     }
 

@@ -637,25 +637,37 @@ mod flow {
             }
             if arm < 3 {
                 let gain = [0.9, 0.9, 0.035][arm];
-                let error = |speed| {
-                    observed
-                        .iter()
-                        .map(|&(point, time, height)| {
-                            let x = [point[0] - speed * time, point[1]];
-                            let estimate = (0..2)
-                                .map(|band| bands.sample(band, x, time).height * gain)
-                                .sum::<f64>();
-                            (height - estimate).powi(2)
-                        })
+                let estimate = |point: [f64; 2], time: f64, speed: f64| {
+                    let x = [point[0] - speed * time, point[1]];
+                    (0..2)
+                        .map(|band| bands.sample(band, x, time).height * gain)
                         .sum::<f64>()
                 };
                 let nominal = [0.5, 1.5, 0.0][arm];
-                let best = (-4..=16)
-                    .map(|n| f64::from(n) * 0.125)
-                    .min_by(|&a, &b| error(a).total_cmp(&error(b)))
-                    .expect("speed fit");
-                println!("lane {arm}: fitted current {best:.3} m/s (declared {nominal:.3})");
-                assert!((best - nominal).abs() <= nominal.mul_add(0.2, 0.002));
+                // The surface is drawn to a tenth of a pixel, which is a centimetre in a picture nine
+                // pixels tall. That shows a current's waves and not the pool's ripples.
+                let pixel = 2.0 * 20.0_f64.to_radians().tan() / f64::from(EXTENT[1]);
+                let tenth = 0.1 * pixel * (2.35 - LEVEL);
+                for &(point, time, height) in &observed {
+                    let off = (height - estimate(point, time, nominal)).abs();
+                    assert!(off <= tenth, "lane {arm}: drawn {off} m from the wave");
+                }
+                if arm < 2 {
+                    let error = |speed| {
+                        observed
+                            .iter()
+                            .map(|&(point, time, height)| {
+                                (height - estimate(point, time, speed)).powi(2)
+                            })
+                            .sum::<f64>()
+                    };
+                    let best = (-4..=16)
+                        .map(|n| f64::from(n) * 0.125)
+                        .min_by(|&a, &b| error(a).total_cmp(&error(b)))
+                        .expect("speed fit");
+                    println!("lane {arm}: fitted current {best:.3} m/s (declared {nominal:.3})");
+                    assert!((best - nominal).abs() <= nominal.mul_add(0.2, 0.002));
+                }
             }
         }
         assert_choice(&scene.fixture, choice, "depth");

@@ -103,6 +103,7 @@ impl Recipe {
                 _ if has_sheet => return Err(StateDecodeError::Invalid),
                 _ => None,
             };
+            let made = crate::made::Made::default();
             let mut feel = Feel::default();
             if marks & FEEL != 0 {
                 feel = Feel::read(&mut input).map_err(invalid)?;
@@ -114,6 +115,7 @@ impl Recipe {
                 id,
                 solid,
                 sheet,
+                made,
                 feel,
             });
         }
@@ -154,6 +156,7 @@ mod tests {
                         Layer::new("wall"),
                     ),
                     sheet: None,
+                    made: crate::made::Made::default(),
                     feel: Feel {
                         friction: crate::num(0.02),
                         bounce: crate::num(0.8),
@@ -163,6 +166,7 @@ mod tests {
                     id: LevelPiece(4),
                     solid: SolidPiece::Map(2, vec2(1, 0)),
                     sheet: Some(Arc::from("snow")),
+                    made: crate::made::Made::default(),
                     feel: Feel::default(),
                 },
             ],

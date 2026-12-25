@@ -77,9 +77,18 @@ impl Session<'_> {
                 "Choose 1 to 120 consecutive ticks inside the retained recording.",
             ));
         };
-        if ["input", "recording", "width", "height", "target", "costs"]
-            .iter()
-            .any(|field| query.get(field).is_some())
+        if [
+            "input",
+            "recording",
+            "width",
+            "height",
+            "target",
+            "costs",
+            "x",
+            "y",
+        ]
+        .iter()
+        .any(|field| query.get(field).is_some())
             || query.get("pictures").is_some_and(|v| v != false)
         {
             return Ok(refusal(
@@ -128,6 +137,7 @@ impl Session<'_> {
             && self.inspect_live
             && query["pictures"] != true
             && query["costs"] != true
+            && pointed(query).is_none()
             && query.get("recording").is_none()
             && (target == "chrome-webgpu") == (self.target == Mode::Web)
         {
@@ -173,6 +183,10 @@ impl Session<'_> {
                 ..super::Purpose::default()
             },
         )?;
+        if target == "chrome-webgpu" {
+            // A page fetches its models, and only then can the people of the replay walk.
+            let _start = replay.wire("picture", json!({}))?;
+        }
         let prepared = replay.wire("trace_prepare", request)?;
         if prepared.get("error").is_some() {
             return Ok(prepared);
@@ -198,6 +212,13 @@ impl Session<'_> {
         } else {
             None
         };
+        if let Some([x, y]) = pointed(query) {
+            let mut pixel = replay.wire("pixel", json!({"x": x, "y": y}))?;
+            if let Some(message) = pixel["error"].as_str() {
+                return Err(message.to_owned().into());
+            }
+            result["result"]["pixel"] = pixel["result"].take();
+        }
         if let (Some(before), Some(after)) = (before, after) {
             result["result"]["screen"]["pixels"] = pixels::pair(before, after)?;
         }
@@ -276,10 +297,25 @@ fn misfit(query: &Value) -> Option<Value> {
     }) {
         return Some(refusal("T0903", "Choose chrome-webgpu or offscreen."));
     }
+    let axes = [query.get("x"), query.get("y")];
+    if axes != [None, None]
+        && pointed(query).is_none_or(|at| at[0] >= extent[0] || at[1] >= extent[1])
+    {
+        return Some(refusal(
+            "T0903",
+            "Give both x and y, inside the replay's width and height.",
+        ));
+    }
     ["pictures", "costs"]
         .into_iter()
         .find(|field| query.get(field).is_some_and(|v| !v.is_boolean()))
         .map(|field| refusal("T0903", format!("{field} must be a boolean.")))
+}
+
+/// The pixel that a query asks about.
+fn pointed(query: &Value) -> Option<[u32; 2]> {
+    let axis = |name: &str| u32::try_from(query.get(name)?.as_u64()?).ok();
+    Some([axis("x")?, axis("y")?])
 }
 
 fn valid_shape(s: &str, extent: [u32; 2]) -> bool {

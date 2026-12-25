@@ -184,7 +184,7 @@ impl Underwater {
                 let upper = if near {
                     band.height_bound(centre, radius, seconds)
                 } else {
-                    band.amplitude * 1.001
+                    band.crest * 1.001
                 };
                 // The shortest bands can be faded out on this mesh. A
                 // negative crest bound only helps when every draw node uses it.
@@ -212,9 +212,9 @@ impl Underwater {
         let heights = self.heights.map(f64::from);
         let envelopes = [
             self.long_amplitude,
-            self.short[0].amplitude * self.short[0].geometry_weight(0.25),
-            self.short[1].amplitude * self.short[1].geometry_weight(0.25),
-            self.short[2].amplitude * self.short[2].geometry_weight(0.25),
+            self.short[0].crest * self.short[0].geometry_weight(0.25),
+            self.short[1].crest * self.short[1].geometry_weight(0.25),
+            self.short[2].crest * self.short[2].geometry_weight(0.25),
         ];
         (0..)
             .map_while(|index| map.body(index).map(|body| (index, body)))

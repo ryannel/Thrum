@@ -50,7 +50,11 @@ impl AskedPixel {
         }
         let explained = output.explain_pixel(ask.pixel, now, settle, ask.parts, &mut told);
         match explained {
-            Ok(pixel) => game.borrow_mut().dev_answer(ask.id, Ok(pixel.report())),
+            Ok(pixel) => {
+                let mut report = pixel.report();
+                report["identity"] = ask.identity;
+                game.borrow_mut().dev_answer(ask.id, Ok(report));
+            }
             Err(PixelError::Host(error)) => return Err(error),
             Err(refused) => {
                 let error = crate::Error::invalid("dev pixel", refused.to_string());

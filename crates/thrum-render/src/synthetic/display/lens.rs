@@ -61,6 +61,61 @@ impl LensPicture {
         (1.0 + bend * BEND * r2) / (1.0 + bend * BEND)
     }
 
+    /// The pixel of an unbent picture that a bent one shows at `pixel`.
+    pub(crate) fn pixel_behind(bend: f32, pixel: [u32; 2], extent: [u32; 2]) -> [u32; 2] {
+        let size = extent.map(|side| side as f32);
+        let away = [0, 1].map(|axis| pixel[axis] as f32 + 0.5 - size[axis] * 0.5);
+        let corner = size[0].hypot(size[1]) * 0.5;
+        let r = away[0].hypot(away[1]) / corner;
+        let nearer = Self::bent(bend, r * r);
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "held to the picture"
+        )]
+        [0, 1].map(|axis| {
+            let at = away[axis] * nearer + size[axis] * 0.5;
+            at.clamp(0.0, size[axis] - 1.0) as u32
+        })
+    }
+
+    /// The box round what a bent picture shows of a box in an unbent one: left, top, right, bottom.
+    pub(crate) fn box_before(bend: f32, filled: [f32; 4], extent: [u32; 2]) -> [f32; 4] {
+        if bend <= 0.0 {
+            return filled;
+        }
+        let half = extent.map(|side| side as f32 * 0.5);
+        let corner = half[0].hypot(half[1]);
+        let mut whole = [
+            f32::INFINITY,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::NEG_INFINITY,
+        ];
+        let [left, top, right, bottom] = filled;
+        for x in [left, left.midpoint(right), right] {
+            for y in [top, top.midpoint(bottom), bottom] {
+                let away = [x - half[0], y - half[1]];
+                let far = away[0].hypot(away[1]) / corner;
+                // The answer of r · bent(r²) = far, by Newton's steps.
+                let bow = bend * BEND;
+                let mut r = far;
+                for _ in 0..4 {
+                    r -= (r + bow * r * r * r - far * (1.0 + bow)) / (1.0 + 3.0 * bow * r * r);
+                }
+                let farther = if far > 0.0 { r / far } else { 1.0 };
+                let at = [0, 1].map(|axis| away[axis] * farther + half[axis]);
+                whole = [
+                    whole[0].min(at[0]),
+                    whole[1].min(at[1]),
+                    whole[2].max(at[0]),
+                    whole[3].max(at[1]),
+                ];
+            }
+        }
+        whole
+    }
+
     fn parts(self) -> [f32; 4] {
         [self.vignette, self.grain, self.fringe, self.bend]
     }
@@ -90,5 +145,29 @@ mod tests {
         assert!((LensPicture::bent(1.0, 1.0) - 1.0).abs() < 1e-6);
         assert!((LensPicture::bent(1.0, 0.0) - 0.8).abs() < 1e-6);
         assert!((LensPicture::bent(0.0, 0.3) - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_pixel_and_a_box_go_through_the_bend_and_back() {
+        let extent = [960, 540];
+        assert_eq!(
+            LensPicture::pixel_behind(0.0, [700, 100], extent),
+            [700, 100]
+        );
+        for shown in [[700, 100], [480, 270], [3, 500]] {
+            let behind = LensPicture::pixel_behind(1.0, shown, extent);
+            let [x, y] = behind.map(|axis| axis as f32 + 0.5);
+            let back = LensPicture::box_before(1.0, [x, y, x, y], extent);
+            for axis in 0..2 {
+                assert!((back[axis] - shown[axis] as f32 - 0.5).abs() < 1.3);
+            }
+        }
+        let still = LensPicture::box_before(0.0, [1.0, 2.0, 3.0, 4.0], extent);
+        assert!(
+            still
+                .iter()
+                .zip([1.0, 2.0, 3.0, 4.0])
+                .all(|(a, b)| (a - b).abs() < 1e-6)
+        );
     }
 }

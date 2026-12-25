@@ -23,6 +23,7 @@ use crate::{
         sight::{Shapes, Sight},
         spot::{Spot, Spot3d, Spotted},
     },
+    made::Made,
 };
 
 /// One live particle of a 3D picture, returned by [`crate::TestScreen::particles3d`].
@@ -188,6 +189,7 @@ pub(crate) struct Aim {
     pub(crate) place: Spotted,
     pub(crate) toward: Option<[f32; 3]>,
     pub(crate) drift: [f32; 3],
+    pub(crate) made: Made,
 }
 
 impl Aim {
@@ -216,6 +218,15 @@ pub(crate) struct Group {
     pub(crate) place: Spotted,
     /// It throws once, and is no stream.
     pub(crate) burst: bool,
+    #[cfg_attr(
+        not(all(
+            feature = "dev",
+            feature = "play",
+            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+        )),
+        expect(dead_code, reason = "only a tool beside a drawn game asks")
+    )]
+    pub(crate) made: Made,
     drift: [f32; 3],
     /// The strongest wind that its particles can have felt.
     strongest: f32,
@@ -240,6 +251,7 @@ impl Group {
             spot: aim.spot,
             place: aim.place,
             burst,
+            made: aim.made,
             drift: aim.drift,
             strongest: Point::from_array(aim.drift).length(),
             mark: false,
@@ -375,6 +387,7 @@ impl Birth {
         }
         let speed = sample_range(spec.speed, self.seed, 2);
         LiveParticle {
+            made: aim.made,
             effect: self.effect,
             stream_id: 0,
             birth_time: self.time,
@@ -442,7 +455,13 @@ pub(crate) struct Scene<'a> {
 }
 
 impl ScreenParticles {
-    pub(crate) fn burst3d(&mut self, asked: &Burst3d, place: Spotted, scene: &Scene<'_>) {
+    pub(crate) fn burst3d(
+        &mut self,
+        asked: &Burst3d,
+        place: Spotted,
+        made: Made,
+        scene: &Scene<'_>,
+    ) {
         let known = scene.effects.get(&asked.effect.id);
         if known.is_some_and(|spec| !self.fits(asked.effect, spec, true))
             || !place.at.iter().all(|part| part.is_finite())
@@ -455,6 +474,7 @@ impl ScreenParticles {
             place,
             toward: asked.toward,
             drift: asked.drift,
+            made,
         };
         let count = if known.is_some() {
             thrown(spec.count, asked.rate, scene.amount)

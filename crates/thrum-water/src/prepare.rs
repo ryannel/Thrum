@@ -2198,6 +2198,10 @@ fn lend_shore_support(source: &str) -> String {
     let above = row.bed - row.level;
     let fade_start = 0.0;
     let residual = RUNUP_SURF;";
+    let (before, after) = source
+        .split_once("const FILM_DAMP: bool = false;")
+        .expect("shore film of damp ground");
+    let source = format!("{before}const FILM_DAMP: bool = true;{after}");
     let (before, after) = source.split_once(SUPPORT).expect("shore film support");
     format!(
         "{before}let wet_shore_row = film_wet_shore(ground, answer.body, answer.body == map.size_count_sea.w);

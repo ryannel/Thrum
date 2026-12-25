@@ -748,10 +748,6 @@ class LedgerShape(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.root = Path(self.directory.name)
-        (self.root / "docs/sdk").mkdir(parents=True)
-        (self.root / "docs/sdk/llms.txt").write_text("- [Skies](skies.md): Light a sky.\n")
-        (self.root / "crates/thrum-sky").mkdir(parents=True)
-        (self.root / "crates/thrum-sky/Cargo.toml").write_text("")
 
     def tearDown(self):
         self.directory.cleanup()
@@ -762,10 +758,10 @@ class LedgerShape(unittest.TestCase):
             "targets": ["mac-metal", "chrome-webgpu"], "state_vocabulary": copy.deepcopy(ledger.VOCABULARY),
             "responsibilities": [{"id": "E1", "name": "Environment"}],
             "capabilities": [
-                {"id": "clear_sky", "name": "A clear sky", "responsibility": "E1", "reach": "crate thrum-sky", "modules": ["SKY"],
+                {"id": "clear_sky", "name": "A clear sky", "responsibility": "E1", "modules": ["SKY"],
                  "implementation": "partial", "correctness": "passed", "visuals": "inspected",
                  "device": {"mac-metal": "under_load"}, "rests_on": ["SKY:WP1"], "waits_on": ["SKY:WP3 measures it in Chrome"]},
-                {"id": "night_sky", "name": "A night sky", "responsibility": "E1", "reach": "none", "modules": [],
+                {"id": "night_sky", "name": "A night sky", "responsibility": "E1", "modules": [],
                  "implementation": "not_started", "correctness": "not_run", "visuals": "not_reviewed",
                  "device": {}, "rests_on": []}],
             "techniques": [{"technique": "Analytic sky", "source": "https://example.org", "owner": "render",
@@ -799,7 +795,7 @@ class LedgerShape(unittest.TestCase):
         value["capabilities"][0]["status_record"] = "Done by review"
         self.refused(value, "clear_sky", "status_record", "five rules")
 
-    def test_ledger_refuses_row_field_outside_the_twelve(self):
+    def test_ledger_refuses_an_unknown_row_field(self):
         value = self.ledger()
         value["capabilities"][0]["colour"] = "blue"
         self.refused(value, "maturity row clear_sky", "colour", "use only")
@@ -809,19 +805,10 @@ class LedgerShape(unittest.TestCase):
         del value["capabilities"][0]["visuals"]
         self.refused(value, "maturity row clear_sky", "visuals is missing")
 
-    def test_ledger_keeps_a_true_reach_on_every_row(self):
+    def test_ledger_sends_what_a_game_can_use_to_the_book(self):
         value = self.ledger()
         value["capabilities"][0]["reach"] = "sdk skies"
-        self.assertEqual(self.faults(value), [])
-        for reach, why in (("sdk clouds", "no chapter 'clouds'"), ("crate thrum-sky thrum-moon", "no crate thrum-moon"),
-                           ("soon", "is not a reach"), ("sdk", "is not a reach"), ("none yet", "is not a reach")):
-            value["capabilities"][0]["reach"] = reach
-            self.refused(value, "maturity row clear_sky", why, "thrum describe")
-        value = self.ledger()
-        value["capabilities"][1]["reach"] = "crate thrum-sky"
-        self.refused(value, "maturity row night_sky", "nothing is built, so its reach is none")
-        del value["capabilities"][1]["reach"]
-        self.refused(value, "maturity row night_sky", "reach is missing")
+        self.refused(value, "maturity row clear_sky", "field reach is gone", "docs/sdk/not-built.md")
 
     def test_ledger_refuses_state_outside_the_vocabulary(self):
         value = self.ledger()

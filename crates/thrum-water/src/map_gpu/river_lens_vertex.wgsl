@@ -5,7 +5,7 @@
         let distance = max(max(delta.x, delta.y), delta.z);
         let id = surface_body(body);
         if distance < 2.0 * vertex.z && sampled_river(id) {
-            var height = river_column_level(world.xz, vertex.z, surface_vertex(world.xz, body));
+            var height = river_column_level(world.xz, vertex.z, surface_vertex(world.xz, body), 0.0);
             // A wake cell can fill the lens. Resolve its corner over two
             // focused node intervals before both the raster and lens cut.
             if distance < 2.5 * lens_near {

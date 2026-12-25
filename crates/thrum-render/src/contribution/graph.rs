@@ -102,6 +102,10 @@ pub struct EffectGraph {
     pub resources: Vec<(ResourceDescriptor, ResourceScope)>,
     /// Ordered simulate passes.
     pub passes: Vec<EffectPass>,
+    /// Compute passes of `passes` that go on in the encoder of the one before, in rising order. To
+    /// open an encoder for the last levels of a mip chain costs more than the levels do. The time of
+    /// a chain is under the name of the first of it that runs.
+    pub chained: Vec<usize>,
     /// Ordered compute passes executed outside the frame.
     pub tick_passes: Vec<TickPass>,
     /// Resources read by the fixed opaque draw callback. Late-only outputs stay out of forward.
@@ -152,6 +156,39 @@ impl EffectResources {
 }
 
 impl EffectGraph {
+    /// Encode the passes declared from `first` on together, as the steps of one job.
+    pub fn chain_from(&mut self, first: usize) {
+        self.chained.extend(first + 1..self.passes.len());
+    }
+
+    /// The passes that share an encoder with this one, itself among them.
+    pub(crate) fn chain(&self, index: usize) -> Range<usize> {
+        let goes_on = |pass: &usize| self.chained.binary_search(pass).is_ok();
+        let first = (0..=index).rev().find(|pass| !goes_on(pass)).unwrap_or(0);
+        let after = (index + 1..self.passes.len()).find(|pass| !goes_on(pass));
+        first..after.unwrap_or(self.passes.len())
+    }
+
+    pub(crate) fn writes_overlay(&self, index: usize) -> bool {
+        self.passes[index].accesses.iter().any(|access| {
+            access.kind == AccessKind::StorageWrite && self.sky_overlays.contains(&access.resource)
+        })
+    }
+
+    fn validate_chains(&self) -> Result<(), EffectGraphError> {
+        for (at, &index) in self.chained.iter().enumerate() {
+            let pair = index
+                .checked_sub(1)
+                .and_then(|before| self.passes.get(before..=index));
+            let compute = pair
+                .is_some_and(|pair| pair.iter().all(|pass| pass.attachments().next().is_none()));
+            if !compute || at > 0 && self.chained[at - 1] >= index {
+                return Err(EffectGraphError::ChainedPass(index));
+            }
+        }
+        Ok(())
+    }
+
     fn sun_path_read_indices(&self) -> Result<Option<[usize; 2]>, EffectGraphError> {
         use EffectGraphError as Error;
         let path = match self.sun_paths.as_slice() {
@@ -344,6 +381,7 @@ impl EffectGraph {
         use EffectGraphError as Error;
 
         self.validate_simulate_draws()?;
+        self.validate_chains()?;
         self.sun_path_read_indices()?;
         self.medium_read()?;
         self.ground_band_read_index()?;

@@ -539,6 +539,7 @@ impl Bands {
                 history: None,
             }
         };
+        let first = graph.passes.len();
         for mip in 0..u64::from(MIPS) {
             let mut accesses = vec![access(mip, AccessKind::StorageWrite)];
             if mip == 0 {
@@ -563,6 +564,7 @@ impl Bands {
                 accesses,
             });
         }
+        graph.chain_from(first);
         (0..u64::from(MIPS))
             .map(|mip| access(mip, AccessKind::SampledRead))
             .collect()

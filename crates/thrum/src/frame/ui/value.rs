@@ -556,6 +556,7 @@ impl<'a> Ui<'a> {
     ///     ui.slider("Music", &mut mix.music, 0.0..=1.0);
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn slider<'v>(
         &mut self,
         label: impl Into<String>,
@@ -578,6 +579,7 @@ impl<'a> Ui<'a> {
     ///     ui.toggle("Subtitles", &mut subtitles);
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn toggle<'v>(
         &mut self,
         label: impl Into<String>,
@@ -600,6 +602,7 @@ impl<'a> Ui<'a> {
     ///     ui.choice("Speed", &mut *speed);
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn choice<'v, T: Choice>(
         &mut self,
         label: impl Into<String>,
@@ -671,6 +674,7 @@ impl<'a> Ui<'a> {
         after
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn holding(&mut self, label: String, works: Works) -> Handle<'a> {
         let handle = self.control(label, None);
         handle.control(|control| control.works = works);
