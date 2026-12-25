@@ -1221,6 +1221,67 @@ such as `"start"`. Write `Text<N>` as a quoted string; it keeps up to `N` bytes.
 as a whole tick count, such as `120`. Write a `PhaseClock` as `(elapsed: 2.5, remaining: Some(4.25))`
 in seconds, with `None` for no end. Write an idle `Timer` as `Idle` and a ready `Cooldown` as `Ready`.
 
+## Say something from a rule
+
+`log!` says a line of your own, from a rule or a frame function. It takes what `println!` takes, and may
+begin with the entity it is about:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Barrel {
+    held: u32,
+}
+
+fn leak(mut barrels: Query<'_, (Entity, &mut Barrel)>) {
+    for (entity, barrel) in &mut barrels {
+        barrel.held = barrel.held.saturating_sub(1);
+        log!(entity, "holds {}", barrel.held);
+    }
+    log!("{} barrels", barrels.len());
+}
+```
+
+The terminal of `thrum run` shows the line of your source, the tick, the rule and the entity:
+
+```text
+src/rules.rs:11:9: tick 412, leak, entity c: holds 7 (the newest of 60)
+```
+
+A rule runs sixty times a second, so the terminal shows each line of your source at most once a second,
+with its newest words and how many there were. Everything it said is in the
+[tools' **Log** tab](tools.md#read-what-the-game-says) and in an agent's [`log`](agent.md#the-tools), by
+rule, entity and tick, and `thrum trace --live --tick 412` lists what that one tick said. In a test it goes where
+a test's output goes, which `cargo test -- --nocapture` shows.
+
+It is no part of the world. A replay says nothing twice, and a finished game has none of it: `log!` does
+nothing there, and what it would say is never worked out.
+
+`println!` and `dbg!` work too, in a program on your Mac. `thrum run` shows them as they come and the tools
+keep them, without a tick or a rule. A page in Chrome shows nowhere what they print, so `thrum run --web`
+names the lines that do it, and only `log!` is heard there.
+
+## When a rule fails
+
+A rule that panics or returns an error ends its tick, and the world stays as the tick before left it. The
+message names the rule and its tick, your file and line, the entity that a loop over a query was at, what
+happened, and what to do:
+
+```text
+T0307: rule marsh::rules::fall_in at tick 31, src/rules.rs:277:33, with entity 6 in hand: panicked: index
+out of bounds: the len is 3 but the index is 3. Take it with `.get(..)`, which gives an Option, or correct
+what the index is made from.
+```
+
+`Error::invalid("hero", "sank")` is a refusal of your own, with the same places in it. `assert!` says that
+something in the rule has to hold.
+
+Under `thrum run`, `thrum mcp` and `thrum tools` the game then waits at the last tick that worked. It keeps
+drawing, and saving a correction takes the game on from there. A frame function that fails is left out of
+the picture until then. [When a game stops](errors.md#when-a-rule-fails-hangs-or-crashes) tells the same of a
+rule that never comes back.
+
 ## When something goes wrong
 
 | Code | Example | Fix |
@@ -1228,7 +1289,7 @@ in seconds, with `None` for no end. Write an idle `Timer` as `Idle` and a ready 
 | `T0204` | A closure takes `Random`. | Make the rule a named function. |
 | `T0205` | `scene.phases(..)` is called twice. | Name the first phase once. |
 | `T0208` | A registered rule is defined outside the declared rules module. | Move it into `src/rules.rs`. |
-| `T0304` | A `Single` matched no entity or two. | Make exactly one match, or use `Query` or `Option<Single<...>>`. |
+| `T0304` | A `Single` matched no entity or two. The message names those it matched. | Make exactly one match, or use `Query` or `Option<Single<...>>`. |
 | `T0305` | A rule asks for a scene the game never registered. | Add it with `Game::scene`. |
 | `T0600` | A content folder is missing or two files have the same record name. | Correct the path or rename the duplicate. |
 | `T0601` | A numeric field has text in RON or is declared as `f32` in Rust. | Use a RON decimal and a `Num` field. |
@@ -7128,7 +7189,8 @@ page's **Review** tab plays the two side by side.
 
 The next playtest of a scenario clears away the recordings of the last one. Copy a file you want to keep.
 
-A rule that panics ends its own play and no other. The report gives its words, its line, the tick and
+A rule that panics ends its own play and no other. `log!` is quiet in a playtest, because a thousand plays
+would say it a thousand times: the trace above lists what its tick said. The report gives its words, its line, the tick and
 every seed it happened on. A tick that takes ten seconds is taken to hang, and its play is stopped and
 named; `--stuck-after` changes the ten, down to one. Plays that broke are counted apart and never as a
 missed goal, so a bug doesn't look like a hard game.
@@ -7140,6 +7202,10 @@ be had those seeds gone against the variant ahead. It names a winner only if tha
 A shipped game contains none of this. `.playtest(..)` does nothing in an exported build.
 
 ## Read a refusal
+
+A rule that fails in a step is that step's error, and says [which rule, where and with what in
+hand](rules.md#when-a-rule-fails). One that never comes back is named after a second and a half, and ends the
+test's program after a minute, because nothing else in it can.
 
 Every refusal is an `Error`. `Error::Invalid` names a value a rule refused with `Error::invalid`;
 `Error::Refused` carries a `Diagnostic`, the SDK's own refusal with a stable code and what to do about
@@ -10611,6 +10677,16 @@ starting value in `populate` to keep it fixed next run. You can also
 edit a position. It is drawn between committed poses, just like a
 move made by a rule.
 
+## Read what the game says
+
+The **Log** tab shows what went wrong and what your rules say with
+[`log!`](rules.md#say-something-from-a-rule). Each line of your source has one row, with how often it spoke
+and what it said last. Search by rule, entity, tick or words: `c` in **Entity** leaves what was said about
+that one thing. What a `println!` or a `dbg!` wrote is listed below.
+
+When a rule fails, the page says so whichever tab is open, and the game waits at the tick before for a
+correction.
+
 ## Point at a thing in the game
 
 Often you see the wrong thing before you know its name. Press **Point in the
@@ -10762,7 +10838,30 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `trace_input` | [Read a turn's controls](#read-the-controls-for-a-turn) in one request, or follow a single tick through UI, rules and screen changes with optional pictures. `x` and `y` add [what a pixel was](#ask-about-a-moment-that-has-passed) after that tick. `costs` adds the replayed picture's cost report. |
 | `profile` | Start or stop timing rules and frame passes. Start with `operation` of `start`, then drain samples with `events` while the game commits ticks and submits pictures. Stop with the subscription ID. |
 | `network` | In a match, read (`operation: "get"`) or set (`operation: "set"`) one-way `delay_ms`, `jitter_ms`, and `loss_ppm` (optionally for a `seat` on the host) and read live RTT, loss, ticks ahead, and corrections. |
-| `log` | Drain coded dev-link errors since the last log read. For an engine scene, also the saved files it refuses. |
+| `log` | [What went wrong and what the game said](#read-what-the-game-says) since the last call. For an engine scene, also the saved files it refuses. |
+
+## Read what the game says
+
+`log` with `{}` answers with everything since the last call: `errors`, what the rules said with
+[`log!`](rules.md#say-something-from-a-rule) under `said`, and under `printed` what came from a `println!` or
+a `dbg!`. Each line of the source has one row, however often it spoke:
+
+```json
+{"errors":[],"said":[{"at":"src/rules.rs:11:9","rule":"casks::rules::leak","times":180,"ticks":[1,90],
+ "last":[{"tick":90,"entity":"1","text":"holds 4"},{"tick":90,"entity":"c","text":"holds 7"}]}]}
+```
+
+`rule`, `entity`, `tick` and `text` search all that is kept, and `last` says how many rows of each line you
+want. `trace_input` lists what one tick said, under `log`.
+
+A rule or a frame function that fails answers the call that ran it. `fault` holds its `rule` or
+`frame_function`, its `tick`, the line `at` which it failed and the `entities` in hand. The game then waits
+at the tick before: `status` says `paused` and why under `stopped`, and a picture has `stopped` too. Save a
+correction and `reload`, and it goes on from that tick. `time` runs the same tick again.
+
+A rule that never comes back is told as `T0318` to whoever asks for anything, within two seconds. Correct
+the file and call `reload` as always: the game goes on at the tick before
+([what happens meanwhile](errors.md#when-a-rule-fails-hangs-or-crashes)).
 
 ## Play as a player does
 
@@ -13634,6 +13733,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Let an agent see and drive the game | `thrum mcp` | [Look into a running game with an agent](agent.md) |
 | Let an agent press keys, buttons and a pad, and read the screen | `screen` in `thrum mcp` | [Look into a running game with an agent](agent.md#play-as-a-player-does) |
 | Find the names a running game uses | `catalog` in `thrum mcp` | [Look into a running game with an agent](agent.md) |
+| Print a value from a rule | `log!(entity, "holds {}", barrel.held)` | [Write your first rule](rules.md#say-something-from-a-rule) |
+| Find the line that crashed, or a rule that hangs | The message names it, and the game waits for the correction | [When something goes wrong](errors.md#when-a-rule-fails-hangs-or-crashes) |
 | Find out why a rule did nothing | `thrum trace --live --tick 42`, and read what its queries matched | [Look into a running game with an agent](agent.md) |
 | Find out why a key press did nothing | `thrum trace --live --tick 42 --input key:Space` | [Look into a running game with an agent](agent.md) |
 
@@ -13685,6 +13786,7 @@ Searching for one, as in `thrum docs --search raycast`, shows its section first.
 | directional light, skybox, ambient | `Sky`, whose Sun lights the scene | [Light a 3D scene](light3d.md#the-sky) |
 | point light, spot light, spotlight | `Light3d` | [Light a 3D scene](light3d.md#lamps) |
 | mesh, material, primitive | `Model` | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
+| print, printf, println, debug log, console log, logging, trace a value | `log!` | [Write your first rule](rules.md#say-something-from-a-rule) |
 | playerprefs, persistence, serialize | `#[derive(Save)]` | [Save progress and replays](saves.md#choose-what-a-save-keeps) |
 
 [When something goes wrong](errors.md)
@@ -13717,6 +13819,28 @@ file under `assets/` is refused, the document has its `file`, `line`, `column`
 and `suggested_fix` instead. When the check passes, `notes` lists what the game
 describes and [nothing in it reads](rules.md#see-what-nothing-reads). [Every refusal](#when-the-tool-refuses-a-command)
 has the same first fields.
+
+## When a rule fails, hangs or crashes
+
+A failure in your own code names the rule or the frame function, its tick, your file and line, and the
+entity in hand. The terminal, an agent, the tools page, a test and a playtest all say it in the same words
+([an example](rules.md#when-a-rule-fails)). `error.code()` is `T0307` for a panic, and the refusal's own
+code otherwise.
+
+What happens next depends on what runs the game:
+
+| | A panic or a refusal | A rule that never comes back | A stack that is full |
+|---|---|---|---|
+| `thrum run` and `thrum mcp` on the Mac | The game waits at the tick before. | Every caller hears which rule after a second. After ten, the program ends and another goes on at the tick before, where it waits. A save does that at once. | The program ends, and another goes on at the last tick and waits. |
+| The same in Chrome | The page waits at the tick before. | Every caller hears it after a second. After five, the rule is stopped, and the page waits. | The page waits at the tick before. |
+| A test | `step` returns the error. | The test's program names the rule after a second and a half, and ends after a minute. | The program ends, and its last line names the rule. |
+| `thrum playtest` | That play broke, and the report says how. | The play is stopped after `--stuck-after`. | That play broke. |
+
+Saving a correction takes a waiting game on from its tick, with the world as it was. A tick that made the
+world, or the first two after it, may take a minute before it counts as one that hangs.
+
+In Chrome a loop is noticed by its rounds, which `thrum` counts in your game's own code. One that never
+ends inside the engine or another package is not, and the page then hangs as a page does.
 
 ## When `thrum check` refuses the rules
 
@@ -13804,7 +13928,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0303 | Two queries of one rule reach the same component and one writes. | Make the queries match disjoint entities. |
 | T0304 | `Single` matched no entity or several. | Make exactly one match, or use `Query`. |
 | T0305 | The first scene, or a requested scene, was never registered. | Add it with `Game::scene`. |
-| T0307 | A rule panicked. | Fix the rule; the tick is refused and the world kept. |
+| T0307 | A rule or a frame function panicked, or ended the program. | Correct the line that the message names. The tick is refused and the world kept. |
 | T0308 | A world value holds a non-finite `Num`. | Supply a finite value. |
 | T0309 | A part was asked of an entity whose prefab has no such part. | Declare it with `PrefabDef::part` ([prefabs](prefabs.md)). |
 | T0310 | Collision geometry is invalid. | Use finite positions and sizes that are not negative ([2D](levels.md), [3D](levels3d.md)). |
@@ -13815,6 +13939,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0315 | The player's kept settings or controls can't be read, so the game uses its defaults. | Correct the kept file the message names, or leave it. |
 | T0316 | Settings or controls can't be written, or the browser keeps nothing for the page. | Free some disk space, or allow the page to store data. |
 | T0317 | A level shows more tiles than the scene can draw. | Show fewer tiles at once or raise `Game::max_entities`. |
+| T0318 | A rule or a frame function does not come back. | Find the loop in it whose end never comes, and [save the correction](#when-a-rule-fails-hangs-or-crashes). |
 | T0401 | A rule returned `Error::invalid` for one of its values. | Correct the value the message names. |
 
 ### In a test: T05
@@ -19725,6 +19850,7 @@ pub fn insert<T: WritableComponent>(&mut self, entity: Entity, value: T)
 ```
 
 Insert or replace a component. An entity spawned earlier in the same rule is born with it.
+One that is gone stays gone, and the game's log says so once for this line.
 ```rust
 use thrum::{Component, Entities, Entity};
 #[derive(Component)] struct Health(u32);
@@ -19877,18 +20003,20 @@ pub struct Entity(_);
 ```
 
 The handle for one spawned entity.
+
+It prints as the tools write it, so what a game prints can be asked for with `entity`.
 ```rust
 use thrum::Entity;
 fn remember(entity: Entity) -> Option<Entity> { Some(entity) }
 ```
 
-Implements `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `From<Entity>`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `QueryData`.
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Display`, `Eq`, `From<Entity>`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `QueryData`.
 
 ## `thrum::Error`
 
 ```rust
 pub enum Error {
-    Invalid { object: String, cause: String },
+    Invalid { object: String, cause: String, made: Made },
     Refused(Diagnostic),
 }
 ```
@@ -21893,7 +22021,9 @@ fn read(invite: &thrum::Invite) -> Option<&str> { invite.link() }
 ## `thrum::Iter`
 
 ```rust
-pub struct Iter<'a, D: QueryData>(_, _, _);
+pub struct Iter<'a, D: QueryData> {
+    /* private fields */
+}
 ```
 
 Shared traversal of a query's matching rows.
@@ -21903,12 +22033,14 @@ fn visit(query: thrum::Query<thrum::Entity>) {
 }
 ```
 
-Implements `Iterator`.
+Implements `ExactSizeIterator`, `Iterator`.
 
 ## `thrum::IterMut`
 
 ```rust
-pub struct IterMut<'a, D: QueryData>(_, _, _);
+pub struct IterMut<'a, D: QueryData> {
+    /* private fields */
+}
 ```
 
 Mutable traversal of a query's matching rows.
@@ -26612,7 +26744,14 @@ let (column, row) = (num(2.5), num(1.0));
 assert_eq!(column * 0.5 - (4 - row) * 0.25, 0.5);
 ```
 
-Implements `Add<Num>`, `Add<Rhs>`, `AddAssign<Rhs>`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<Num>`, `Div<Rhs>`, `DivAssign<Rhs>`, `From<Axis>`, `From<Pull>`, `From<f32>`, `From<i128>`, `From<i16>`, `From<i32>`, `From<i64>`, `From<i8>`, `From<isize>`, `From<u128>`, `From<u16>`, `From<u32>`, `From<u64>`, `From<u8>`, `From<usize>`, `Mul<Num>`, `Mul<Rhs>`, `Mul<Vec2>`, `Mul<Vec3>`, `MulAssign<Num>`, `MulAssign<Rhs>`, `Neg`, `PartialEq`, `PartialEq<Axis>`, `PartialEq<Num>`, `PartialEq<f32>`, `PartialEq<i32>`, `PartialOrd`, `PartialOrd<Axis>`, `PartialOrd<Num>`, `PartialOrd<f32>`, `PartialOrd<i32>`, `StructuralPartialEq`, `Sub<Num>`, `Sub<Rhs>`, `SubAssign<Rhs>`, `Sum`, `TrivialClone`.
+It prints as the number it is.
+
+```rust
+use thrum::prelude::*;
+assert_eq!(format!("{} {:.1} {}", num(2.5), num(1.0), vec2(1, 2)), "2.5 1.0 (1, 2)");
+```
+
+Implements `Add<Num>`, `Add<Rhs>`, `AddAssign<Rhs>`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Display`, `Div<Num>`, `Div<Rhs>`, `DivAssign<Rhs>`, `From<Axis>`, `From<Pull>`, `From<f32>`, `From<i128>`, `From<i16>`, `From<i32>`, `From<i64>`, `From<i8>`, `From<isize>`, `From<u128>`, `From<u16>`, `From<u32>`, `From<u64>`, `From<u8>`, `From<usize>`, `Mul<Num>`, `Mul<Rhs>`, `Mul<Vec2>`, `Mul<Vec3>`, `MulAssign<Num>`, `MulAssign<Rhs>`, `Neg`, `PartialEq`, `PartialEq<Axis>`, `PartialEq<Num>`, `PartialEq<f32>`, `PartialEq<i32>`, `PartialOrd`, `PartialOrd<Axis>`, `PartialOrd<Num>`, `PartialOrd<f32>`, `PartialOrd<i32>`, `StructuralPartialEq`, `Sub<Num>`, `Sub<Rhs>`, `SubAssign<Rhs>`, `Sum`, `TrivialClone`.
 
 ### `Num::ZERO`
 
@@ -40822,7 +40961,7 @@ use thrum::{Num, Vec2, vec2};
 assert_eq!(vec2(1, 2), Vec2 { x: Num::ONE, y: Num::from(2) });
 ```
 
-Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<T>`, `DivAssign<T>`, `From<Stick>`, `From<Vec2>`, `Mul<T>`, `Mul<Vec2>`, `MulAssign<T>`, `Neg`, `PartialEq`, `PartialEq<Stick>`, `PartialEq<Vec2>`, `Sub`, `SubAssign`, `Sum`.
+Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Display`, `Div<T>`, `DivAssign<T>`, `From<Stick>`, `From<Vec2>`, `Mul<T>`, `Mul<Vec2>`, `MulAssign<T>`, `Neg`, `PartialEq`, `PartialEq<Stick>`, `PartialEq<Vec2>`, `Sub`, `SubAssign`, `Sum`.
 
 ### `Vec2::ZERO`
 
@@ -41000,7 +41139,7 @@ use thrum::prelude::*;
 assert_eq!(vec3(2, 3, 4), Vec3 { x: Num::from(2), y: Num::from(3), z: Num::from(4) });
 ```
 
-Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<T>`, `DivAssign<T>`, `From<Vec3>`, `Mul<T>`, `Mul<Vec3>`, `MulAssign<T>`, `Neg`, `PartialEq`, `Sub`, `SubAssign`, `Sum`.
+Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Display`, `Div<T>`, `DivAssign<T>`, `From<Vec3>`, `Mul<T>`, `Mul<Vec3>`, `MulAssign<T>`, `Neg`, `PartialEq`, `Sub`, `SubAssign`, `Sum`.
 
 ### `Vec3::ZERO`
 
@@ -42218,6 +42357,31 @@ let error = Game::new("Untaken ID")
     .expect("the linked ID must resolve before the first tick");
 assert_eq!(error.code(), "T0602");
 assert!(error.to_string().contains("BAT"));
+```
+
+## `thrum::log`
+
+```rust
+macro_rules! log { ... }
+```
+
+Say something from a rule or a frame function while the game is made.
+
+It takes what `println!` takes, after the entity it is about if there is one. What it says is kept
+with the tick, the rule and the line, for the terminal, for an agent's `log` and for the tools page.
+It is no part of the world. A finished game leaves it out, and does not work out its values.
+
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Fuel(u32);
+fn burn(mut tanks: Query<(Entity, &mut Fuel)>) {
+    for (tank, fuel) in &mut tanks {
+        fuel.0 = fuel.0.saturating_sub(1);
+        if fuel.0 == 3 {
+            log!(tank, "nearly empty, {} left", fuel.0);
+        }
+    }
+}
 ```
 
 ## `thrum::num`

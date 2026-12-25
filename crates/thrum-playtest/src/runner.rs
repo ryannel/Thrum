@@ -196,7 +196,9 @@ impl Runner {
                     }
                 }
                 Ok(Ok(Answer::Hangs { id, error })) => {
-                    hangs = Some(error).filter(|_| id == index).or(hangs);
+                    if id == index {
+                        hangs = Some(error);
+                    }
                 }
                 Ok(Ok(answer)) => return Err(RunnerError::Garbled(format!("{answer:?}"))),
                 Ok(Err(line)) => return Err(RunnerError::Garbled(line)),

@@ -643,7 +643,8 @@ page's **Review** tab plays the two side by side.
 
 The next playtest of a scenario clears away the recordings of the last one. Copy a file you want to keep.
 
-A rule that panics ends its own play and no other. The report gives its words, its line, the tick and
+A rule that panics ends its own play and no other. `log!` is quiet in a playtest, because a thousand plays
+would say it a thousand times: the trace above lists what its tick said. The report gives its words, its line, the tick and
 every seed it happened on. A tick that takes ten seconds is taken to hang, and its play is stopped and
 named; `--stuck-after` changes the ten, down to one. Plays that broke are counted apart and never as a
 missed goal, so a bug doesn't look like a hard game.
@@ -655,6 +656,10 @@ be had those seeds gone against the variant ahead. It names a winner only if tha
 A shipped game contains none of this. `.playtest(..)` does nothing in an exported build.
 
 ## Read a refusal
+
+A rule that fails in a step is that step's error, and says [which rule, where and with what in
+hand](rules.md#when-a-rule-fails). One that never comes back is named after a second and a half, and ends the
+test's program after a minute, because nothing else in it can.
 
 Every refusal is an `Error`. `Error::Invalid` names a value a rule refused with `Error::invalid`;
 `Error::Refused` carries a `Diagnostic`, the SDK's own refusal with a stable code and what to do about

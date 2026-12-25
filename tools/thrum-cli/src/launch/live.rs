@@ -230,6 +230,7 @@ fn promote_code(
         // is served, a lost reply can leave the tab running this generation.
         host.code_unconfirmed |= server.serving(number);
         let reply = outcome?;
+        super::web::tell_prints(cargo, &host.tools.bridge)?;
         built.accepted(cargo)?;
         return Ok(Promotion::compiled(
             &built,

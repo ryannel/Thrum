@@ -2,6 +2,7 @@
 //! panic began. None of it is part of the world.
 
 use std::{
+    backtrace::{Backtrace, BacktraceStatus},
     cell::{Cell, RefCell},
     panic::{self, PanicHookInfo},
     sync::{
@@ -92,7 +93,8 @@ fn listen() {
             return;
         }
         let heard = Panic::of(info);
-        if std::env::var_os("RUST_BACKTRACE").is_some_and(|asked| asked != "0") {
+        // Whoever asked for a backtrace gets the message that carries one as well.
+        if Backtrace::capture().status() == BacktraceStatus::Captured {
             before(info);
         }
         if LENDING.get() {

@@ -342,9 +342,6 @@ pub struct FrameCallback {
     pub(crate) actions: Vec<actions::ActionMap>,
     /// Whether it is the scene's own [`PauseMenu`].
     is_menu: bool,
-    /// It failed, and is left out of the pictures until the game tries again.
-    #[cfg(feature = "dev")]
-    pub(crate) failed: bool,
 }
 
 #[doc(hidden)]
@@ -999,8 +996,6 @@ impl FrameCallback {
             touch: Vec::new(),
             actions: Vec::new(),
             is_menu: false,
-            #[cfg(feature = "dev")]
-            failed: false,
         }
     }
 }
@@ -1056,8 +1051,6 @@ macro_rules! functions {
                     touch,
                     actions,
                     is_menu: false,
-                    #[cfg(feature = "dev")]
-                    failed: false,
                 }
             }
         }
@@ -1220,9 +1213,10 @@ pub(crate) struct ScreenState {
     /// What went wrong in the game's own code, and whether the game waits for a correction.
     #[cfg(feature = "dev")]
     pub(crate) stopped: Option<Box<Stopped>>,
-    /// Whether the game waits when a frame function fails, and does not end.
+    /// The frame functions that failed, which are left out of the pictures until the game tries again.
+    /// None in a game that no tool looks at, because that one ends.
     #[cfg(feature = "dev")]
-    pub(crate) goes_on: bool,
+    pub(crate) left_out: Option<Vec<&'static str>>,
     pub(crate) player: Option<crate::Player>,
     pub(crate) warned_commands: HashMap<usize, crate::input::command::Message>,
     /// What the maker is told once.
@@ -1511,7 +1505,7 @@ impl ScreenState {
                 self.values.entry(kind).or_insert_with(make);
             }
             #[cfg(feature = "dev")]
-            if callback.failed {
+            if (self.left_out.iter().flatten()).any(|name| *name == callback.name) {
                 continue;
             }
             #[cfg(feature = "dev")]
@@ -1570,11 +1564,11 @@ impl ScreenState {
             if let Err(error) = ran.and_then(|()| fault.map_or(Ok(()), Err)) {
                 let error = error.failed(at);
                 #[cfg(feature = "dev")]
-                if self.goes_on {
+                if let Some(left_out) = &mut self.left_out {
                     // The rest of the picture is drawn without it.
-                    callback.failed = true;
+                    left_out.push(callback.name);
                     self.interface.get_mut().leave_part();
-                    self.stopped = Some(Stopped::by(&error));
+                    self.stopped = Some(Box::new(Stopped::by(&error)));
                     continue;
                 }
                 return Err(error);

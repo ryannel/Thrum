@@ -19,10 +19,7 @@ use std::{
 };
 
 use serde_json::{Value, json};
-use thrum_link::{
-    pulse::{self, Busy, HANGS},
-    said,
-};
+use thrum_link::pulse::{self, Busy, HANGS};
 
 use crate::{
     Result,
@@ -98,7 +95,6 @@ impl Program {
         command
             .arg("--thrum-keep")
             .arg(keep)
-            .env(said::VARIABLE, "1")
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         let words = Arc::default();
@@ -250,8 +246,8 @@ impl Held {
 
     fn look_at_rule(&mut self, bridge: &Bridge) {
         let busy = self.busy();
-        let same = |(at, _): &&(Busy, Instant)| Some(at.turn) == busy.as_ref().map(|now| now.turn);
-        if self.at.as_ref().filter(same).is_none() {
+        let now = busy.as_ref().map(|now| now.turn);
+        if self.at.as_ref().is_none_or(|(at, _)| Some(at.turn) != now) {
             if self
                 .at
                 .take()
@@ -365,4 +361,97 @@ impl Held {
 
 fn say(line: &str) {
     let _said = writeln!(io::stderr().lock(), "{line}");
+}
+
+#[cfg(test)]
+mod tests {
+    use thrum_link::pulse::Pulse;
+
+    use super::*;
+
+    /// A program in shell that first does this and then waits, which keeps a run of one line.
+    fn program(name: &str, first: &str) -> (Program, Bridge, PathBuf) {
+        let keep = std::env::temp_dir().join(format!("thrum-{name}-{}", std::process::id()));
+        fs::create_dir_all(&keep).unwrap();
+        fs::write(keep.join("run.thrum-rec"), "a run").unwrap();
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", &format!("{first}; exec sleep 60"), "game"]);
+        let bridge = Bridge::default();
+        (
+            Program::start(command, &keep, true, &bridge).unwrap(),
+            bridge,
+            keep,
+        )
+    }
+
+    fn until(what: impl Fn() -> bool) {
+        let start = Instant::now();
+        while !what() {
+            assert!(start.elapsed() < Duration::from_secs(20), "it did not come");
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn a_rule_that_hangs_is_told_to_everybody_and_its_program_starts_again() {
+        let (program, bridge, keep) = program("hangs", "echo hello");
+        let pulse = Pulse::in_file(&keep.join(pulse::FILE)).unwrap();
+        pulse.begin("marsh::rules::fall_in", 30, false);
+        let start = Instant::now();
+        until(|| bridge.hanging().is_some());
+        assert!(start.elapsed() >= TOLD);
+        // It is told to a request, whether or not the game has a link.
+        let ask = json!({"client": "mcp", "requests": [{"id": 4, "request": "status"}]});
+        let told = bridge.poll(&ask).unwrap();
+        assert_eq!(
+            (&told[0]["id"], &told[0]["error_code"]),
+            (&json!(4), &json!("T0318"))
+        );
+        assert_eq!(
+            told[0]["fault"],
+            json!({"rule": "marsh::rules::fall_in", "tick": 30})
+        );
+        let error = told[0]["error"].as_str().unwrap();
+        assert!(
+            error.starts_with(
+                "T0318: rule marsh::rules::fall_in at tick 30: has not come back for 1."
+            ),
+            "{error}"
+        );
+
+        let before = lock(&program.held).child.id();
+        let fault = bridge.hanging().unwrap();
+        lock(&program.held).end_and_go_on(&fault, &bridge).unwrap();
+        assert_ne!(lock(&program.held).child.id(), before);
+        assert!(bridge.hanging().is_none() && program.over().is_none());
+        let why = fs::read_to_string(keep.join("stopped.json")).unwrap();
+        assert_eq!(
+            serde_json::from_str::<Value>(&why).unwrap()["fault"]["tick"],
+            30
+        );
+        drop(program);
+        fs::remove_dir_all(keep).unwrap();
+    }
+
+    #[test]
+    fn a_program_that_a_rule_ends_starts_again_until_it_ends_too_often() {
+        let falls = "echo 'thread main has overflowed its stack' >&2; exit 134";
+        let (program, bridge, keep) = program("falls", falls);
+        until(|| program.over().is_some());
+        let ended = program.over().unwrap();
+        assert_eq!(ended.status.code(), Some(134));
+        assert_eq!(program.started_again(), AGAIN);
+        assert!(
+            ended
+                .to_string()
+                .contains("It said last: thread main has overflowed"),
+            "{ended}"
+        );
+        let log = json!({"client": "mcp", "requests": [{"id": 1, "request": "log"}]});
+        let log = bridge.poll(&log).unwrap();
+        let faults = log[0]["result"]["faults"].as_array().unwrap();
+        assert_eq!(faults.len(), AGAIN + 1, "{faults:?}");
+        drop(program);
+        fs::remove_dir_all(keep).unwrap();
+    }
 }

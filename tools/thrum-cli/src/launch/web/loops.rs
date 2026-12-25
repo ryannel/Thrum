@@ -360,7 +360,7 @@ mod tests {
         let mut custom = vec![4];
         custom.extend(b"name");
         custom.push(1);
-        custom.push(names.len() as u8);
+        custom.push(u8::try_from(names.len()).unwrap());
         custom.extend(names);
         section(0, &custom);
         wasm

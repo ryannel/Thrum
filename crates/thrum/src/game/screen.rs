@@ -713,10 +713,6 @@ impl TestGame {
             .asked_options
             .get_mut()
             .clone_from(&self.inputs.settings);
-        #[cfg(feature = "dev")]
-        {
-            screen.goes_on = self.dev_link.is_some();
-        }
         screen.draw(
             &mut self.frames[frame_scene],
             state,

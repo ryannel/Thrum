@@ -144,6 +144,11 @@ impl Bridge {
             .line(line, output);
     }
 
+    /// Tell the maker something, here and for whoever asks later.
+    pub(super) fn notice(&self, notice: String) {
+        self.0.lock().expect("tools broker").voice.notice(notice);
+    }
+
     /// Once in a while, show what the game said last, although it says nothing more.
     pub(super) fn show_waiting(&self) {
         self.0.lock().expect("tools broker").voice.show_waiting();

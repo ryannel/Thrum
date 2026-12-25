@@ -1,5 +1,10 @@
 //! What is said of a failure in a game's own code, word for word.
 
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "a rule takes its parameters by value"
+)]
+
 use thrum::{prelude::*, seconds};
 
 #[derive(Component)]
@@ -19,7 +24,7 @@ fn barrels<M>(rule: impl Rules<M> + Copy + Send + Sync + 'static) -> thrum::Test
         .component::<Barrel>()
         .scene(scene)
         .test()
-        .unwrap()
+        .expect("the game starts")
 }
 
 fn why<M>(rule: impl Rules<M> + Copy + Send + Sync + 'static) -> String {
@@ -59,12 +64,6 @@ fn the_entity_in_hand_is_the_one_of_the_loops_that_failed() {
             barrel.0 = 10 / barrel.0;
         }
     }
-    let said = why(share);
-    assert!(
-        said.contains(", with entity 2 in hand: panicked: attempt to divide by zero. "),
-        "{said}"
-    );
-
     fn pairs(barrels: Query<'_, &Barrel>) {
         for one in &barrels {
             for other in &barrels {
@@ -72,6 +71,20 @@ fn the_entity_in_hand_is_the_one_of_the_loops_that_failed() {
             }
         }
     }
+    fn together(mut barrels: Query<'_, &mut Barrel>) {
+        barrels.par_each(|barrel| barrel.0 = 10 / barrel.0);
+    }
+    fn lost(barrels: Query<'_, &Barrel>, mut entities: Entities<'_>) {
+        let bare = entities.spawn(());
+        let _held = barrels.get(bare).unwrap().0;
+    }
+
+    let said = why(share);
+    assert!(
+        said.contains(", with entity 2 in hand: panicked: attempt to divide by zero. "),
+        "{said}"
+    );
+
     let said = why(pairs);
     assert!(
         said.contains(
@@ -80,9 +93,6 @@ fn the_entity_in_hand_is_the_one_of_the_loops_that_failed() {
         "{said}"
     );
 
-    fn together(mut barrels: Query<'_, &mut Barrel>) {
-        barrels.par_each(|barrel| barrel.0 = 10 / barrel.0);
-    }
     let said = why(together);
     assert!(said.contains("tests/faults.rs:"), "{said}");
     assert!(
@@ -90,10 +100,6 @@ fn the_entity_in_hand_is_the_one_of_the_loops_that_failed() {
         "{said}"
     );
 
-    fn lost(barrels: Query<'_, &Barrel>, mut entities: Entities<'_>) {
-        let bare = entities.spawn(());
-        let _held = barrels.get(bare).unwrap().0;
-    }
     let said = why(lost);
     assert!(
         said.contains("(the query it asked last does not hold entity 4). What this line expects"),
@@ -156,7 +162,11 @@ fn a_refused_operation_names_the_line_that_asked_for_it() {
     fn build(mut level: LevelMut3d<'_>) {
         level.add(Model::cuboid(1, 0, 1), Vec3::ZERO, Layer::new("ground"));
     }
-    let line = line!() - 2;
+    fn single(barrels: Single<'_, &Barrel>) {
+        assert!(barrels.0 > 0);
+    }
+
+    let line = line!() - 6;
     let said = why(build);
     let at = format!("::build at tick 1, {}:{line}:15: ", file!());
     assert!(
@@ -164,9 +174,6 @@ fn a_refused_operation_names_the_line_that_asked_for_it() {
         "{said}"
     );
 
-    fn single(barrels: Single<'_, &Barrel>) {
-        let _held = barrels.0;
-    }
     let said = why(single);
     assert!(
         said.contains(": Single<&it::faults::Barrel> matches 3 entities, 1, 2 and 3. "),

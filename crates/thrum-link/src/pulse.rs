@@ -75,9 +75,11 @@ impl Pulse {
     fn map(file: &std::fs::File) -> std::io::Result<&'static Self> {
         // SAFETY: The program changes the file through this mapping alone, and the tool only reads it.
         let map = Box::leak(Box::new(unsafe { memmap2::MmapMut::map_mut(file) }?));
-        // SAFETY: A mapping starts on a page and holds the size that was set. Every pattern of bits is
-        // a number, and it is leaked, so it stays for as long as the program does.
-        Ok(unsafe { &*map.as_ptr().cast::<Self>() })
+        #[expect(clippy::cast_ptr_alignment, reason = "a mapping starts on a page")]
+        let pulse = map.as_ptr().cast::<Self>();
+        // SAFETY: It starts on a page and holds the size that was set. Every pattern of bits is a
+        // number, and it is leaked, so it stays for as long as the program does.
+        Ok(unsafe { &*pulse })
     }
 
     /// Note what begins now.
@@ -202,43 +204,5 @@ impl Busy {
             tick,
             draws: shape & DRAWS != 0,
         })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn another_program_reads_what_one_is_at() {
-        let file = std::env::temp_dir().join(format!("thrum-pulse-{}", std::process::id()));
-        let pulse = Pulse::in_file(&file).unwrap();
-        let read = || Busy::read(&std::fs::read(&file).unwrap());
-        assert_eq!(read(), None);
-        pulse.begin("marsh::rules::fall_in", 30, false);
-        let first = read().unwrap();
-        assert_eq!(
-            (&*first.name, first.tick, first.draws),
-            ("marsh::rules::fall_in", 30, false)
-        );
-        assert_eq!(
-            read().unwrap().turn,
-            first.turn,
-            "it is still at the same call"
-        );
-        let mut last = Vec::new();
-        pulse.last_words(&mut |words| last.extend(words));
-        let last = String::from_utf8(last).unwrap();
-        assert!(
-            last.starts_with("T0307: rule marsh::rules::fall_in at tick 30: ended"),
-            "{last}"
-        );
-        pulse.end();
-        assert_eq!(read(), None);
-        let long = format!("{}::draw", "a".repeat(400));
-        pulse.begin(&long, 31, true);
-        let second = read().unwrap();
-        assert!(second.turn > first.turn && second.draws && second.name.ends_with("a::draw"));
-        std::fs::remove_file(file).unwrap();
     }
 }

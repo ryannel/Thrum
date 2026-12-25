@@ -58,6 +58,10 @@ impl fmt::Display for At {
     }
 }
 
+/// A line of the game's source, as a message writes it.
+#[derive(Debug)]
+pub(crate) struct Written(String);
+
 /// Where a rule or a frame function failed.
 #[derive(Debug)]
 pub(crate) struct Fault {
@@ -136,12 +140,14 @@ fn panicked(payload: &(dyn Any + Send)) -> Error {
     }
     #[cfg(feature = "dev")]
     if let Some(entity) = dev::missed().filter(|_| words.contains(NOTHING)) {
-        cause += &format!(" (the query it asked last does not hold entity {entity})");
+        cause.push_str(
+            &format_args!(" (the query it asked last does not hold entity {entity})").to_string(),
+        );
     }
     let mut error = Error::refused("T0307", "", cause, remedy(words));
     if let Error::Refused(diagnostic) = &mut error {
         diagnostic.made = Made::default();
-        diagnostic.line = line;
+        diagnostic.line = line.map(|line| Box::new(Written(line)));
     }
     error
 }
@@ -209,7 +215,10 @@ impl Error {
         }
         diagnostic.fault = Some(Box::new(Fault {
             at,
-            line: diagnostic.line.take().or_else(|| diagnostic.made.written()),
+            line: match diagnostic.line.take() {
+                Some(line) => Some(line.0),
+                None => diagnostic.made.written(),
+            },
             hands,
         }));
         Self::Refused(diagnostic)

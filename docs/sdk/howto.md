@@ -112,6 +112,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Let an agent see and drive the game | `thrum mcp` | [Look into a running game with an agent](agent.md) |
 | Let an agent press keys, buttons and a pad, and read the screen | `screen` in `thrum mcp` | [Look into a running game with an agent](agent.md#play-as-a-player-does) |
 | Find the names a running game uses | `catalog` in `thrum mcp` | [Look into a running game with an agent](agent.md) |
+| Print a value from a rule | `log!(entity, "holds {}", barrel.held)` | [Write your first rule](rules.md#say-something-from-a-rule) |
+| Find the line that crashed, or a rule that hangs | The message names it, and the game waits for the correction | [When something goes wrong](errors.md#when-a-rule-fails-hangs-or-crashes) |
 | Find out why a rule did nothing | `thrum trace --live --tick 42`, and read what its queries matched | [Look into a running game with an agent](agent.md) |
 | Find out why a key press did nothing | `thrum trace --live --tick 42 --input key:Space` | [Look into a running game with an agent](agent.md) |
 
@@ -163,6 +165,7 @@ Searching for one, as in `thrum docs --search raycast`, shows its section first.
 | directional light, skybox, ambient | `Sky`, whose Sun lights the scene | [Light a 3D scene](light3d.md#the-sky) |
 | point light, spot light, spotlight | `Light3d` | [Light a 3D scene](light3d.md#lamps) |
 | mesh, material, primitive | `Model` | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
+| print, printf, println, debug log, console log, logging, trace a value | `log!` | [Write your first rule](rules.md#say-something-from-a-rule) |
 | playerprefs, persistence, serialize | `#[derive(Save)]` | [Save progress and replays](saves.md#choose-what-a-save-keeps) |
 
 [When something goes wrong](errors.md)

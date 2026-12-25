@@ -37,6 +37,7 @@ pub(in crate::game) fn keep_in(folder: &Path) -> Result {
     let pulse =
         thrum_link::pulse::Pulse::in_file(&folder.join(thrum_link::pulse::FILE)).map_err(error)?;
     crate::fault::beat(pulse);
+    crate::fault::said::to_tool();
     let _once = FOLDER.set(folder.to_owned());
     let tool = std::os::unix::process::parent_id();
     let alone = move || {
@@ -131,10 +132,9 @@ impl Game {
         game.screen.tool_hold = held;
         // One that drew when the program ended would end this one too.
         let drew = why["fault"]["frame_function"].as_str();
-        for function in game.frames.iter_mut().flatten() {
-            function.failed = drew == Some(function.name);
-        }
-        game.screen.stopped = Some(Stopped::before(why));
+        let names = game.frames.iter().flatten().map(|function| function.name);
+        game.screen.left_out = Some(names.filter(|name| drew == Some(name)).collect());
+        game.screen.stopped = Some(Box::new(Stopped::before(why)));
         Ok(Ok(game))
     }
 }

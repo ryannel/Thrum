@@ -70,8 +70,7 @@ impl Voice {
             }
         } else if let Some(notice) = line.strip_prefix(NOTICE) {
             if let Ok(notice) = serde_json::from_str::<String>(notice) {
-                show(&notice);
-                keep(&mut self.notices, &mut self.next, FEW, notice);
+                self.notice(notice);
             }
         } else {
             if output && self.shows {
@@ -81,6 +80,12 @@ impl Voice {
             }
             keep(&mut self.printed, &mut self.next, FEW, line.to_owned());
         }
+    }
+
+    /// Tell the maker something, here and for whoever asks later.
+    pub(super) fn notice(&mut self, notice: String) {
+        show(&notice);
+        keep(&mut self.notices, &mut self.next, FEW, notice);
     }
 
     pub(super) fn said(&mut self, said: Said) {

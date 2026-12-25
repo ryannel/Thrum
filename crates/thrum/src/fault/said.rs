@@ -51,7 +51,7 @@ static COUNTS: Mutex<BTreeMap<Place, u32>> = Mutex::new(BTreeMap::new());
 
 /// A tool reads the program's standard output.
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
-static TOLD: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+static TOLD: AtomicBool = AtomicBool::new(false);
 /// A program that draws its game says the same things sixty times a second, and a test does not.
 static OFTEN: AtomicBool = AtomicBool::new(false);
 #[cfg(feature = "play")]
@@ -206,17 +206,23 @@ fn hear(ear: &Ear, said: Said) {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(said),
-        Ear::Everyone => tell(said),
+        Ear::Everyone => tell(&said),
     }
 }
 
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
-fn tell(said: Said) {
-    if let Ok(line) = serde_json::to_string(&said)
+fn tell(said: &Said) {
+    if let Ok(line) = serde_json::to_string(said)
         && !mark(thrum_link::said::MARK, &line)
     {
-        show(&said);
+        show(said);
     }
+}
+
+/// Mark what the game says, for the tool that reads this program's output from now on.
+#[cfg(all(feature = "play", target_os = "macos"))]
+pub(crate) fn to_tool() {
+    TOLD.store(true, Ordering::Relaxed);
 }
 
 /// Hand a line for the game's maker to the tool. False without one.
@@ -229,7 +235,7 @@ pub(crate) fn notice(line: &str) -> bool {
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 fn mark(mark: &str, line: &str) -> bool {
     use std::io::Write as _;
-    let read = *TOLD.get_or_init(|| std::env::var_os(thrum_link::said::VARIABLE).is_some());
+    let read = TOLD.load(Ordering::Relaxed);
     if read {
         // A tool that went away hears nothing more, and the game goes on.
         let _heard = writeln!(std::io::stdout().lock(), "{mark}{line}");
@@ -238,11 +244,11 @@ fn mark(mark: &str, line: &str) -> bool {
 }
 
 #[cfg(any(target_arch = "wasm32", target_os = "ios"))]
-fn tell(said: Said) {
-    show(&said);
+fn tell(said: &Said) {
+    show(said);
     let mut waiting = WAITING.lock().unwrap_or_else(PoisonError::into_inner);
     if waiting.len() < WAITS {
-        waiting.push(said);
+        waiting.push(said.clone());
     } else if let Some(last) = waiting.last_mut() {
         last.more += 1;
     }

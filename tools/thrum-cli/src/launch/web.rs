@@ -81,6 +81,9 @@ pub(super) fn serve(
             });
             match rebuilt {
                 Ok(page) => {
+                    if let Some(tools) = &tools {
+                        tell_prints(cargo, &tools.bridge)?;
+                    }
                     let handoff = tools
                         .as_ref()
                         .filter(|tools| tools.bridge.ready())
@@ -190,6 +193,9 @@ fn initial(
             .map(|tools| tools.of(cargo.directory))
         })
         .transpose()?;
+    if let Some(tools) = &tools {
+        tell_prints(cargo, &tools.bridge)?;
+    }
     let tools_url =
         serde_json::to_string(&tools.as_ref().map(|server| format!("{}/", server.address)))?;
     let root = session.0.join("1");
@@ -271,13 +277,21 @@ pub(super) fn development(
     Ok((tools.expect("MCP uses the dev link"), server))
 }
 
+/// Tell the maker of lines that print, because what they print in a page is lost.
+pub(super) fn tell_prints(cargo: &Cargo<'_>, bridge: &tools_page::Bridge) -> Result<()> {
+    if let Some(note) = crate::rules::prints::note(cargo)? {
+        bridge.notice(note);
+    }
+    Ok(())
+}
+
 /// The names of the crates that a game's makers write: its own and those it has by path.
 fn own_crates(cargo: &Cargo<'_>) -> Vec<String> {
     let packages = cargo.metadata["packages"].as_array().into_iter().flatten();
     let own = packages.filter(|package| package["source"].is_null());
     let targets = own.flat_map(|package| package["targets"].as_array().into_iter().flatten());
     let names = targets.filter_map(|target| target["name"].as_str());
-    let names = names.filter(|name| !name.starts_with("thrum"));
+    let names = names.filter(|name| *name != "thrum" && !name.starts_with("thrum_"));
     names.map(str::to_owned).collect()
 }
 
@@ -296,7 +310,8 @@ fn bind(cargo: &Cargo<'_>, wasm: &Path, root: &Path, compact: bool, dev: bool) -
     }
     // A program that nobody edits here is played, and its loops stay as the compiler made them.
     let counted = root.join("counted.wasm");
-    let wasm = match loops::counted(&fs::read(wasm)?, &own_crates(cargo)).filter(|_| dev) {
+    let program = fs::read(wasm).ok().filter(|_| dev);
+    let wasm = match program.and_then(|program| loops::counted(&program, &own_crates(cargo))) {
         Some(program) => {
             fs::write(&counted, program)?;
             &counted

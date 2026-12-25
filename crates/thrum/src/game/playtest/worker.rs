@@ -35,18 +35,22 @@ static PANIC: Mutex<Option<(String, Option<String>)>> = Mutex::new(None);
 /// Why a play went no further, and whose code said so.
 struct Broken {
     who: Option<String>,
-    why: Error,
+    why: Box<Error>,
 }
 
 impl From<Error> for Broken {
     fn from(why: Error) -> Self {
+        let why = Box::new(why);
         Self { who: None, why }
     }
 }
 
 fn by(who: impl Into<String>) -> impl FnOnce(Error) -> Broken {
     let who = Some(who.into());
-    move |why| Broken { who, why }
+    move |why| Broken {
+        who,
+        why: Box::new(why),
+    }
 }
 
 impl Game {

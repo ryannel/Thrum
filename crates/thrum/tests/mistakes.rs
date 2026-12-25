@@ -372,7 +372,7 @@ fn runtime_reports_unknown_component_capacity_single_scene_and_rule_failure() ->
         &game
             .step()
             .expect_err("test fixture deliberately refuses this operation"),
-        &["T0304", "only_one", "matched 0", "exactly one"],
+        &["T0304", "only_one", "matches no entity", "Option<Single"],
     );
     assert_eq!(game.digest(), before);
     game.spawn((Health(1),))?;
@@ -382,7 +382,7 @@ fn runtime_reports_unknown_component_capacity_single_scene_and_rule_failure() ->
         &game
             .step()
             .expect_err("test fixture deliberately refuses this operation"),
-        &["T0304", "only_one", "matched 2", "exactly one"],
+        &["T0304", "only_one", "matches 2 entities", "With<..>"],
     );
     assert_eq!(game.digest(), before);
 

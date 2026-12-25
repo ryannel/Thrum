@@ -85,7 +85,30 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `trace_input` | [Read a turn's controls](#read-the-controls-for-a-turn) in one request, or follow a single tick through UI, rules and screen changes with optional pictures. `x` and `y` add [what a pixel was](#ask-about-a-moment-that-has-passed) after that tick. `costs` adds the replayed picture's cost report. |
 | `profile` | Start or stop timing rules and frame passes. Start with `operation` of `start`, then drain samples with `events` while the game commits ticks and submits pictures. Stop with the subscription ID. |
 | `network` | In a match, read (`operation: "get"`) or set (`operation: "set"`) one-way `delay_ms`, `jitter_ms`, and `loss_ppm` (optionally for a `seat` on the host) and read live RTT, loss, ticks ahead, and corrections. |
-| `log` | Drain coded dev-link errors since the last log read. For an engine scene, also the saved files it refuses. |
+| `log` | [What went wrong and what the game said](#read-what-the-game-says) since the last call. For an engine scene, also the saved files it refuses. |
+
+## Read what the game says
+
+`log` with `{}` answers with everything since the last call: `errors`, what the rules said with
+[`log!`](rules.md#say-something-from-a-rule) under `said`, and under `printed` what came from a `println!` or
+a `dbg!`. Each line of the source has one row, however often it spoke:
+
+```json
+{"errors":[],"said":[{"at":"src/rules.rs:11:9","rule":"casks::rules::leak","times":180,"ticks":[1,90],
+ "last":[{"tick":90,"entity":"1","text":"holds 4"},{"tick":90,"entity":"c","text":"holds 7"}]}]}
+```
+
+`rule`, `entity`, `tick` and `text` search all that is kept, and `last` says how many rows of each line you
+want. `trace_input` lists what one tick said, under `log`.
+
+A rule or a frame function that fails answers the call that ran it. `fault` holds its `rule` or
+`frame_function`, its `tick`, the line `at` which it failed and the `entities` in hand. The game then waits
+at the tick before: `status` says `paused` and why under `stopped`, and a picture has `stopped` too. Save a
+correction and `reload`, and it goes on from that tick. `time` runs the same tick again.
+
+A rule that never comes back is told as `T0318` to whoever asks for anything, within two seconds. Correct
+the file and call `reload` as always: the game goes on at the tick before
+([what happens meanwhile](errors.md#when-a-rule-fails-hangs-or-crashes)).
 
 ## Play as a player does
 

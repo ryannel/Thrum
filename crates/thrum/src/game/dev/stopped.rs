@@ -53,24 +53,24 @@ pub(crate) fn refusal(id: u64, tick: u64, error: &Error) -> Value {
 impl Stopped {
     /// What stopped the program before this one, which its tool has told already.
     #[cfg(all(feature = "play", target_os = "macos"))]
-    pub(crate) fn before(why: Value) -> Box<Self> {
+    pub(crate) fn before(why: Value) -> Self {
         let told = match why {
             Value::Object(told) => told,
             _ => Map::new(),
         };
-        Box::new(Self {
+        Self {
             told,
             waits: true,
             said: true,
-        })
+        }
     }
 
-    pub(crate) fn by(error: &Error) -> Box<Self> {
-        Box::new(Self {
+    pub(crate) fn by(error: &Error) -> Self {
+        Self {
             told: told(error),
             waits: true,
             said: false,
-        })
+        }
     }
 }
 
@@ -83,7 +83,7 @@ impl TestGame {
 
     /// Stay at the last tick that worked, because of this error.
     pub(in crate::game) fn stop_at(&mut self, error: &Error) {
-        self.screen.stopped = Some(Stopped::by(error));
+        self.screen.stopped = Some(Box::new(Stopped::by(error)));
         self.say_stopped();
     }
 
@@ -108,8 +108,8 @@ impl TestGame {
     pub(in crate::game) fn try_again(&mut self) {
         if let Some(stopped) = &mut self.screen.stopped {
             stopped.waits = false;
-            for function in self.frames.iter_mut().flatten() {
-                function.failed = false;
+            if let Some(left_out) = &mut self.screen.left_out {
+                left_out.clear();
             }
         }
     }
@@ -119,7 +119,7 @@ impl TestGame {
         self.try_again();
         act(self).inspect_err(|error| {
             if error.fault().is_some() {
-                self.screen.stopped = Some(Stopped::by(error));
+                self.screen.stopped = Some(Box::new(Stopped::by(error)));
             }
         })
     }

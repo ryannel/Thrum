@@ -146,6 +146,7 @@ impl TestGame {
         let Some(link) = &mut self.dev_link else {
             return false;
         };
+        self.screen.left_out.get_or_insert_default();
         for Envelope { id, request } in link.receive() {
             if let Request::Picture {
                 step,
