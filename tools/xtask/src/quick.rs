@@ -14,7 +14,7 @@ use std::{
 use crate::{
     check::{self, CheckRecord},
     cpu_tests::{self, Depth},
-    doc_tests::{self, Examples},
+    doc_tests,
     nextest::PoolWidth,
     python_cpu_only, script_suites,
     selection::{self, Change, Graph, MAIN_BRANCH, suites},
@@ -117,7 +117,6 @@ fn examples(root: &Path, graph: &Graph, base: &str) -> Result<BTreeSet<String>, 
 
 pub(crate) fn run(root: &Path, since: Option<&str>) -> Result<u8, Box<dyn Error>> {
     let started = Instant::now();
-    crate::BUILD_INCREMENTALLY.store(true, std::sync::atomic::Ordering::Relaxed);
     let (whence, base, paths) = change(root, since)?;
     let existing: Vec<&str> = paths
         .iter()
@@ -149,14 +148,12 @@ pub(crate) fn run(root: &Path, since: Option<&str>) -> Result<u8, Box<dyn Error>
     let mut left = vec![
         "Clippy on the packages that depend on these",
         "Windows and wasm",
-        "the tests of the feature lines",
-        if scope.examples.is_empty() {
-            "doc tests"
-        } else {
-            "the doc tests behind a feature"
-        },
-        "the whole-repository guards",
+        "these packages without the feature lines' features",
     ];
+    if scope.examples.is_empty() {
+        left.push("doc tests");
+    }
+    left.push("the whole-repository guards");
     let mut later = "; for ./dev slow check-all: the tests of the packages that depend on these";
     if scope.packages.is_empty() {
         left = vec![
@@ -195,35 +192,21 @@ fn beside<'scope>(
     })
 }
 
-/// Runs the tests of the scope's packages. Beside them, where they cost a run little time, run the
-/// doc tests that the change can break, and Clippy on the code that the packages hide behind the
-/// features of a line of `.config/long-tests.txt`, such as the SDK's `dev`.
+/// Runs the tests of the scope's packages, and beside them the doc tests that the change can break.
 fn tests(record: &mut CheckRecord, root: &Path, graph: &Graph, scope: &Scope) -> crate::TaskResult {
-    let lint = check::feature_lint(root, Some(&scope.packages))?;
-    let (mut ran, others) = thread::scope(|threads| {
-        let mut others = Vec::new();
-        if let Some(args) = &lint {
-            let name = "Clippy with the feature lines' features";
-            others.push(beside(threads, record, name, || {
-                check::clippy(&args.iter().map(String::as_str).collect::<Vec<_>>())
-            }));
-        }
-        if !scope.examples.is_empty() {
-            others.push(beside(threads, record, "doc tests", || {
-                doc_tests::run(root, graph, Some(&scope.examples), Examples::OfTheWorkspace)
-            }));
-        }
+    let (mut ran, examples) = thread::scope(|threads| {
+        let examples = (!scope.examples.is_empty()).then(|| {
+            beside(threads, record, "doc tests", || {
+                doc_tests::run(graph, Some(&scope.examples))
+            })
+        });
         let ran = record.step("tests", |record| {
             cpu_tests::run(record, root, graph, Some(&scope.packages), Depth::Quick)
         });
-        let others: Vec<_> = others
-            .into_iter()
-            .map(thread::ScopedJoinHandle::join)
-            .collect();
-        (ran, others)
+        (ran, examples.map(thread::ScopedJoinHandle::join))
     });
-    for other in others {
-        let (beside, step) = other.map_err(|_| "a step beside the tests panicked")?;
+    if let Some(examples) = examples {
+        let (beside, step) = examples.map_err(|_| "the doc tests' step panicked")?;
         record.add(beside);
         ran = ran.and(step.map_err(Into::into));
     }
@@ -259,11 +242,7 @@ fn steps(
     })?;
     if !scope.packages.is_empty() {
         check::require_nextest()?;
-        record.step("Clippy", |_| {
-            let mut args = cpu_tests::package_selection(&scope.packages)?;
-            args.push("--all-targets".into());
-            check::clippy(&args.iter().map(String::as_str).collect::<Vec<_>>())
-        })?;
+        record.step("Clippy", |_| check::clippy_selected(&scope.packages))?;
         tests(record, root, graph, scope)?;
     }
     if !matches!(&scope.suites, suites::Selection::Suites(names) if names.is_empty()) {

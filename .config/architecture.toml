@@ -520,6 +520,12 @@ allowed_workspace_dependencies = ["thrum-asset", "thrum-build-id", "thrum-cook",
 manifest = "tools/xtask/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-cli"]
 
+[packages.dev-features]
+manifest = "tools/dev-features/Cargo.toml"
+# Turns on what the workspace's own builds need, so that each crate is compiled once (scripts/dev_features.py).
+features_only = true
+allowed_workspace_dependencies = ["bodies-sdk", "bodies3d-sdk", "thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-build-id", "thrum-cli", "thrum-cook", "thrum-core", "thrum-engine", "thrum-link", "thrum-render", "thrum-test-support", "thrum-transport", "v1-game", "walkers3d-sdk"]
+
 [packages.v1-game]
 manifest = "examples/v1-game/Cargo.toml"
 # thrum-asset-gpu draws cooked products (a mapped store natively, a fetched generation on wasm32); thrum-cook and thrum-river-model

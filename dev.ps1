@@ -16,12 +16,6 @@ try {
     $compiler = & rustup which --toolchain $channel rustc
     if ($LASTEXITCODE -ne 0) { throw "Rust $channel is not installed: run ./dev.ps1 compiler install" }
     $env:PATH = "$(Split-Path $compiler)$([IO.Path]::PathSeparator)$previousPath"
-    # The checks that judge a commit do not reuse rustc's incremental query cache. The rest build with it.
-    if ($args[0] -in "check", "check-all", "gpu-tests", "long-tests", "slow") {
-        $env:CARGO_INCREMENTAL = "0"
-    } elseif ($args[0] -in "cargo", "quick") {
-        $env:CARGO_INCREMENTAL = $null
-    }
     # A CPU command refuses a GPU, so a test that opens one without being listed fails.
     if ($args[0] -in "quick", "check", "check-all") {
         $env:THRUM_REQUIRE_GPU = $null
@@ -30,7 +24,20 @@ try {
         $env:THRUM_FORBID_GPU = $null
     }
     if ($args[0] -eq "cargo") {
+        $env:CARGO_INCREMENTAL = $null
         $rest = @($args | Select-Object -Skip 1)
+        # The features `./dev quick` builds with, for a command that names packages and not how to build. See `dev`.
+        $words = if ($rest[0] -eq "nextest") { 2 } else { 1 }
+        $own = @($rest | Select-Object -Skip $words)
+        $end = [array]::IndexOf($own, "--")
+        if ($end -ge 0) { $own = @($own | Select-Object -First $end) }
+        $says = "^(-r|--release|--target(=.*)?|--manifest-path.*|--no-default-features|--all-features|--workspace|--all|--cargo-profile.*)$"
+        if ($rest[0] -in "build", "b", "check", "c", "clippy", "test", "t", "nextest" -and
+            ($own -match "^(-p.*|--package(=.*)?)$") -and -not ($own -match $says) -and
+            -not ($words -eq 1 -and ($own -match "^--profile(=.*)?$"))) {
+            $after = @($rest | Select-Object -Skip $words)
+            $rest = @($rest | Select-Object -First $words) + "-p", "dev-features", "--features", "dev-features/lines" + $after
+        }
         & rustup run $channel cargo --config build.incremental=true @rest
     } elseif ($args[0] -eq "play") {
         & rustup run $channel cargo run --locked --offline --quiet --package xtask -- @args

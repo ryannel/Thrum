@@ -114,12 +114,17 @@ def public_names(document):
 def tool_surface(lines=()):
     """The tool's commands, flags, templates, chapters and MCP schemas, and why it refuses each
     of `lines` (argument lists without the leading `thrum`)."""
-    result = subprocess.run(
-        ["cargo", "run", "--quiet", "--locked", "--offline", "-p", "thrum-cli", "--example",
-         "book_surface"],
-        cwd=ROOT, input=json.dumps([list(line) for line in lines]), text=True, check=True,
-        stdout=subprocess.PIPE,
+    # With the features that `./dev quick` builds with, so that the engine is not compiled again for this.
+    built = subprocess.run(
+        ["cargo", "build", "--quiet", "--locked", "--offline", "-p", "thrum-cli", "-p", "dev-features",
+         "--features", "dev-features/lines", "--example", "book_surface",
+         "--message-format=json-render-diagnostics"],
+        cwd=ROOT, text=True, check=True, stdout=subprocess.PIPE,
     )
+    program = next(event["executable"] for event in map(json.loads, built.stdout.splitlines())
+                   if event.get("executable") and event["target"]["name"] == "book_surface")
+    result = subprocess.run([program], cwd=ROOT, input=json.dumps([list(line) for line in lines]), text=True,
+                            check=True, stdout=subprocess.PIPE)
     return json.loads(result.stdout)
 
 
