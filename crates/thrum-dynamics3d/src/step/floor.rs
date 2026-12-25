@@ -9,13 +9,12 @@
 //! gives it what it lacks, as far as its grip on the deck allows. Friction then turns it against that
 //! part and not against the whole, and damping slows it toward that part. What comes onto a deck has
 //! as much of the deck's speed as it brings along: a ball that jumps on a deck has all of it, and one
-//! that drops from rest has none. [`BodyState::rolls_free`](crate::BodyState) leaves a body to
-//! friction alone.
+//! that drops from rest has none. [`Riding::Free`] leaves a body to friction alone.
 use thrum_core::profile::Number as N;
 use thrum_sim3d::Vector3;
 
 use super::{BodyEntry, BodyStep, Settings};
-use crate::{BodyKind, BodyShape, PartShape};
+use crate::{BodyKind, BodyShape, PartShape, Riding};
 
 /// The least upright that a surface can be and carry what is on it: 60 degrees from level.
 const FLOOR: N = N::literal(0.5);
@@ -118,7 +117,7 @@ impl BodyStep {
                 continue;
             };
             let body = &bodies[self.order[rank]].body;
-            if body.rolls_free || body.is_upright() || !is_round(body.shape()) {
+            if body.riding == Riding::Free || body.is_upright() || !is_round(body.shape()) {
                 continue;
             }
             let contact = &mut self.constraints[floor.contact];

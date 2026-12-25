@@ -1,6 +1,8 @@
 //! What stands on decks that swing, turn and rise, above a floor of ice between walls of rubber.
 use thrum_core::profile::Number as N;
-use thrum_dynamics3d::{Body, BodyShape, FixedLevel, Material, PieceBuilder, Turn, Vector3};
+use thrum_dynamics3d::{
+    Body, BodyShape, FixedLevel, Material, PieceBuilder, Riding, Turn, Vector3,
+};
 
 use super::{Scene, World, cuboid, n, sine};
 use crate::v;
@@ -62,7 +64,9 @@ fn build(world: &mut World) {
             // Each in a lane of its own.
             let place = Vector3::new(n(across), n(high), row(at) + n(across * 1.5 + 1.0));
             let mut body = Body::solid(shape.clone(), N::ONE, place, still).expect("a body");
-            body.rolls_free = across > 0.0;
+            if across > 0.0 {
+                body.riding = Riding::Free;
+            }
             world.add(body);
         }
         let place = Vector3::new(N::ZERO, n(0.4), row(at) - n(2.5));

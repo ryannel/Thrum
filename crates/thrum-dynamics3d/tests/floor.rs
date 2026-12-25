@@ -8,7 +8,7 @@ use thrum_core::{
 };
 use thrum_dynamics3d::{
     Body, BodyEntry, BodyShape, BodyState, BodyStep, Contacts, FixedLevel, LevelInput, Material,
-    PieceBuilder, Settings, Turn, Vector3,
+    PieceBuilder, Riding, Settings, Turn, Vector3,
 };
 
 const BALL: usize = 0;
@@ -105,7 +105,7 @@ fn a_ball_rides_a_deck_that_swings() {
 #[test]
 fn a_ball_that_rolls_free_keeps_two_sevenths_of_its_decks_speed() {
     let mut world = World::ball();
-    world.bodies[BALL].body.rolls_free = true;
+    world.bodies[BALL].body.riding = Riding::Free;
     world.run(60, |_, world| {
         world.bodies[DECK].body.linear = v(2.1, 0.0, 0.0);
     });
@@ -259,9 +259,9 @@ fn a_body_is_written_as_before_until_a_floor_moves_it() {
         world.bodies[DECK].body.linear = v(1.5, 0.0, 0.0);
     });
     let mut ball = world.bodies[BALL].body.state();
-    ball.rolls_free = true;
+    ball.riding = Riding::Free;
     let mut plain = ball;
-    (plain.rolls_free, plain.rides) = (false, Vector3::ZERO);
+    (plain.riding, plain.rides) = (Riding::Rides, Vector3::ZERO);
     let mut deck = world.bodies[DECK].body.state();
     deck.went = Some([v(1.0, 2.0, 3.0), v(0.0, 1.0, 0.0)]);
     for (state, longer) in [(ball, 12), (deck, 24)] {

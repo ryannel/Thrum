@@ -22,6 +22,16 @@ pub enum BodyKind {
     Dynamic,
 }
 
+/// How a round body goes with a kinematic one that it stands on.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Riding {
+    /// The floor takes it along as it takes a crate.
+    #[default]
+    Rides,
+    /// Friction alone moves it, so that a ball is left behind as a real one is.
+    Free,
+}
+
 /// A body's shape, centred on the body's origin and turned with it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum BodyShape {
@@ -431,10 +441,6 @@ impl DerefMut for Body {
 /// it asleep there. Reading it, or borrowing it mutably, does not.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[must_use]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each says one thing of a body, and a rule sets each by itself"
-)]
 pub struct BodyState {
     kind: BodyKind,
     inverse_mass: N,
@@ -464,9 +470,8 @@ pub struct BodyState {
     pub gravity_scale: N,
     /// When true, this body is a sensor: tests exact overlap, adds no solver constraint.
     pub sensor: bool,
-    /// Whether only friction takes a round body along on a kinematic one, so that a ball is left
-    /// behind as a real one is.
-    pub rolls_free: bool,
+    /// How a round body goes with a kinematic one that it stands on.
+    pub riding: Riding,
     /// The velocity of the moving floor that a dynamic body stood on in the last step, where it
     /// stood. The step writes it, and starts from it.
     pub rides: Vector3,
@@ -500,7 +505,7 @@ impl BodyState {
             friction: N::literal(0.6),
             gravity_scale: N::ONE,
             sensor: false,
-            rolls_free: false,
+            riding: Riding::Rides,
             rides: Vector3::ZERO,
             went: None,
             force: Vector3::ZERO,
@@ -989,7 +994,7 @@ impl BodyState {
         let marks = (u8::from(self.sensor) * SENSOR)
             | (u8::from(self.upright) * UPRIGHT)
             | (u8::from(self.asleep) * ASLEEP)
-            | (u8::from(self.rolls_free) * ROLLS_FREE)
+            | (u8::from(self.riding == Riding::Free) * ROLLS_FREE)
             | (u8::from(self.rides != Vector3::ZERO) * RIDES)
             | (u8::from(self.went.is_some()) * WENT);
         marks.encode(digest);
@@ -1028,7 +1033,7 @@ impl BodyState {
             friction: N::decode(reader)?,
             gravity_scale: N::decode(reader)?,
             sensor: false,
-            rolls_free: false,
+            riding: Riding::Rides,
             rides: Vector3::ZERO,
             went: None,
             force: Vector3::ZERO,
@@ -1043,7 +1048,9 @@ impl BodyState {
         body.sensor = marks & SENSOR != 0;
         body.upright = marks & UPRIGHT != 0;
         body.asleep = marks & ASLEEP != 0;
-        body.rolls_free = marks & ROLLS_FREE != 0;
+        if marks & ROLLS_FREE != 0 {
+            body.riding = Riding::Free;
+        }
         if body.asleep && kind != BodyKind::Dynamic {
             return Err(StateDecodeError::Invalid);
         }

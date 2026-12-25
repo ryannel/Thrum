@@ -21,7 +21,7 @@ mod joint;
 mod step;
 mod turn;
 
-pub use body::{Body, BodyError, BodyKind, BodyShape, BodyState, Mass};
+pub use body::{Body, BodyError, BodyKind, BodyShape, BodyState, Mass, Riding};
 pub use car::{Axle, Car, CarEntry, CarError, CarReading, Wheel, Wish};
 pub use contacts::{
     ContactEntry, ContactEvent, ContactEventKind, ContactKey, ContactPartner, ContactPoint,

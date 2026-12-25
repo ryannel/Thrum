@@ -26,7 +26,7 @@ use thrum_core::{
 use thrum_dynamics3d::{
     Body, BodyEntry, BodyKind, BodyShape, BodyState, BodyStep, CompoundShape, ContactEvent,
     ContactEventKind, ContactPartner, Contacts, Joined, LevelInput, Mass, Material, PartShape,
-    Settings, ShapePart, StepError, StepStats, Turn, Vector3,
+    Riding, Settings, ShapePart, StepError, StepStats, Turn, Vector3,
 };
 
 #[cfg(feature = "play")]
@@ -216,7 +216,7 @@ impl Body3d {
     /// ```
     #[must_use]
     pub fn rolls_free(mut self) -> Self {
-        self.state.rolls_free = true;
+        self.state.riding = Riding::Free;
         self
     }
 
@@ -609,7 +609,7 @@ impl Data for Body3d {
             "sensor": self.state.sensor,
             "bounce": Num(self.state.restitution).dev_read(),
             "friction": Num(self.state.friction).dev_read(),
-            "rolls_free": self.state.rolls_free,
+            "rolls_free": self.state.riding == Riding::Free,
             "floor_velocity": self.floor_velocity().dev_read(),
         })
     }
