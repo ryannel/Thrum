@@ -8726,7 +8726,7 @@ Anywhere water asks for a place it takes an `(x, z)` or a `Vec3`, whose height i
 passes one on takes a `GroundPoint`:
 
 ```rust
-use thrum::prelude::*;
+use thrum::{GroundPoint, prelude::*};
 
 fn puddle(at: impl Into<GroundPoint>) -> Water {
     Water::lake(at).dug(6, 1)

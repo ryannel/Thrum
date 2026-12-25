@@ -34,7 +34,7 @@ fn somebody_wades_in_and_swims_while_the_river_brings_its_leaves() -> Result {
 #[test]
 fn every_leaf_comes_to_the_lake_and_they_lie_apart_there() -> Result {
     let mut game = valley::game().test()?;
-    game.step_for(seconds(180))?;
+    game.step_for(seconds(150))?;
     let leaves: Vec<Vec3> = game.run(|leaves: Query<'_, &Transform3d, With<Leaf>>| {
         leaves.iter().map(|at| at.position).collect()
     })?;
