@@ -1,7 +1,5 @@
 //! Checks required fields, defaults, variants, and authored prefab children.
 
-extern crate thrum_engine as thrum;
-
 use thrum::prelude::*;
 
 mod save_kept;
@@ -99,8 +97,8 @@ fn populate(mut entities: Entities<'_>, mut actors: ResMut<'_, Actors>) {
     actors.0 = Some([bat, elite, gem, shot]);
 }
 
-fn main() -> Result {
-    if std::env::args().nth(1).as_deref() == Some("save-kept") {
+pub(crate) fn play() -> Result {
+    if crate::case().as_deref() == Some("save-kept") {
         return save_kept::prove();
     }
     let mut game = prefabs(
@@ -285,45 +283,14 @@ fn point_placement_and_required_inputs() -> Result {
 }
 
 // Count allocation inside spawn calls as a small wave grows to world capacity.
-use std::{
-    alloc::{GlobalAlloc, Layout, System},
-    cell::Cell,
-};
-
-struct CountAllocations;
+use std::cell::Cell;
 
 thread_local! {
     static ALLOCATIONS: Cell<Option<usize>> = const { Cell::new(None) };
 }
 
-#[expect(
-    unsafe_code,
-    reason = "the test allocator forwards unchanged requests to System"
-)]
-// SAFETY: Every request is forwarded unchanged to the system allocator.
-unsafe impl GlobalAlloc for CountAllocations {
-    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        count_allocation();
-        // SAFETY: The caller made this allocation request through GlobalAlloc.
-        unsafe { System.alloc(layout) }
-    }
-
-    unsafe fn realloc(&self, pointer: *mut u8, layout: Layout, size: usize) -> *mut u8 {
-        count_allocation();
-        // SAFETY: The pointer and layouts are forwarded to their allocator.
-        unsafe { System.realloc(pointer, layout, size) }
-    }
-
-    unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
-        // SAFETY: The pointer and layout are forwarded to their allocator.
-        unsafe { System.dealloc(pointer, layout) }
-    }
-}
-
-#[global_allocator]
-static ALLOCATOR: CountAllocations = CountAllocations;
-
-fn count_allocation() {
+/// The program's allocator was asked for something.
+pub(crate) fn count_allocation() {
     let _ = ALLOCATIONS.try_with(|count| {
         if let Some(current) = count.get() {
             count.set(Some(current + 1));

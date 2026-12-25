@@ -48,7 +48,10 @@ mod wheel_tests;
 pub(crate) use dev::hands::{Hand, Hands};
 mod idle;
 mod input;
+mod labels;
 mod leaving;
+#[cfg(feature = "sound")]
+mod listen;
 mod models;
 #[cfg(feature = "multiplayer")]
 pub(crate) mod multiplayer;
@@ -228,6 +231,9 @@ impl Game {
     /// Choose the key that opens the tools page in a game started by the tool.
     ///
     /// The default is F1. Choose `None` to leave the page accessible only through the tool.
+    ///
+    /// F2, or F1 when the tools are on F2, keeps what was just played and gives its marker. A game
+    /// with an action on that key has it for itself, and `None` leaves both keys to the game.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -931,6 +937,7 @@ impl Game {
             ))]
             recorded_file: None,
             replay_finished: false,
+            audience: recording::Audience::Maker,
             playback: None,
             #[cfg(feature = "dev")]
             carried: None,
@@ -940,6 +947,10 @@ impl Game {
             #[cfg(feature = "dev")]
             held_before: Vec::new(),
             rules_digest: rules_module.and_then(RulesModule::digest),
+            #[cfg(feature = "sound")]
+            rules_module,
+            #[cfg(feature = "sound")]
+            listening: false,
             initial_entry: if installed_image {
                 None
             } else {
@@ -1395,6 +1406,13 @@ impl TestSetup {
 }
 
 #[doc = harness_example!("The headless game harness, stepped by a test without a window.", "let _: &mut thrum::TestGame = &mut game;", "game.step().unwrap();")]
+#[cfg_attr(
+    feature = "sound",
+    expect(
+        clippy::struct_excessive_bools,
+        reason = "facts that do not depend on each other"
+    )
+)]
 pub struct TestGame {
     /// What a loading screen and a match's messages call the game.
     #[cfg(any(feature = "ui", feature = "multiplayer"))]
@@ -1419,6 +1437,8 @@ pub struct TestGame {
     ))]
     recorded_file: Option<recording::Stream>,
     replay_finished: bool,
+    /// Who a recorded play is shown to.
+    audience: recording::Audience,
     playback: Option<recording::Playback>,
     #[cfg(feature = "dev")]
     carried: Option<recording::carried::Carried>,
@@ -1431,6 +1451,12 @@ pub struct TestGame {
     #[cfg(feature = "dev")]
     held_before: Vec<dev::holds::Held>,
     rules_digest: Option<&'static str>,
+    /// Where the game's cooked sounds are found, for a test that listens.
+    #[cfg(feature = "sound")]
+    rules_module: Option<RulesModule>,
+    /// A picture follows each tick, so that its sounds are heard.
+    #[cfg(feature = "sound")]
+    listening: bool,
     initial_entry: Option<recording::Start>,
     #[cfg(all(
         feature = "dev",
@@ -1807,6 +1833,8 @@ impl TestGame {
         if let Some(input) = recorded {
             self.record_commit(input);
         }
+        #[cfg(feature = "sound")]
+        self.hear_tick()?;
         Ok(())
     }
 

@@ -67,46 +67,27 @@ fn other_spawn_overrides_do_not_satisfy_required_inputs() {
 
 #[test]
 fn linked_declaration_with_a_defined_sibling_is_refused_at_startup() {
-    assert_missing_declaration(
-        env!("CARGO_BIN_EXE_sdk-fixture-undefined-prefab"),
-        &["sibling"],
-    );
+    assert_missing_declaration("undefined_prefab", &["sibling"]);
 }
 
 #[test]
 fn linked_declaration_from_an_unused_block_is_refused_at_startup() {
-    assert_missing_declaration(
-        env!("CARGO_BIN_EXE_sdk-fixture-undefined-prefab-alone"),
-        &[],
-    );
+    assert_missing_declaration("undefined_prefab_alone", &[]);
 }
 
 #[test]
 fn linked_declaration_used_as_a_base_is_refused_at_startup() {
-    assert_missing_declaration(
-        env!("CARGO_BIN_EXE_sdk-fixture-undefined-prefab"),
-        &["base"],
-    );
+    assert_missing_declaration("undefined_prefab", &["base"]);
 }
 
 #[test]
 fn linked_declaration_used_as_a_part_is_refused_at_startup() {
-    assert_missing_declaration(
-        env!("CARGO_BIN_EXE_sdk-fixture-undefined-prefab"),
-        &["part"],
-    );
+    assert_missing_declaration("undefined_prefab", &["part"]);
 }
 
-fn assert_missing_declaration(binary: &str, args: &[&str]) {
-    let output = crate::fixture(binary, args);
-    let block = format!(
-        "prefabs! block {} at ",
-        std::path::Path::new(binary)
-            .file_stem()
-            .and_then(std::ffi::OsStr::to_str)
-            .expect("fixture binary")
-            .replace('-', "_")
-    );
+fn assert_missing_declaration(game: &str, args: &[&str]) {
+    let output = crate::fixture(game, args);
+    let block = format!("prefabs! block sdk_fixtures::{game} at ");
     assert_text(
         &String::from_utf8_lossy(&output.stdout),
         &[
@@ -122,7 +103,7 @@ fn assert_missing_declaration(binary: &str, args: &[&str]) {
 
 #[test]
 fn prefab_components_are_checked_against_rule_parameters_at_startup() {
-    let output = crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-prefab-overlap"), &[]);
+    let output = crate::fixture("prefab_overlap", &[]);
     assert_text(
         &String::from_utf8_lossy(&output.stdout),
         &[
@@ -140,7 +121,7 @@ fn prefab_components_are_checked_against_rule_parameters_at_startup() {
 
 #[test]
 fn tuple_part_overlap_names_the_owning_prefab() {
-    let output = crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-tuple-part-overlap"), &[]);
+    let output = crate::fixture("tuple_part_overlap", &[]);
     assert_text(
         &String::from_utf8_lossy(&output.stdout),
         &[
@@ -157,10 +138,7 @@ fn tuple_part_overlap_names_the_owning_prefab() {
 
 #[test]
 fn startup_overlap_includes_disabled_ancestors() {
-    let output = crate::fixture(
-        env!("CARGO_BIN_EXE_sdk-fixture-disabled-ancestor-overlap"),
-        &[],
-    );
+    let output = crate::fixture("disabled_ancestor_overlap", &[]);
     assert_text(
         &String::from_utf8_lossy(&output.stdout),
         &[
@@ -263,7 +241,7 @@ fn invalid_family_edits_leave_the_tick_and_places_unchanged() -> Result {
 
 #[test]
 fn a_missing_named_part_refuses_the_prefab_tick() {
-    let output = crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-missing-part"), &[]);
+    let output = crate::fixture("missing_part", &[]);
     assert_text(
         &String::from_utf8_lossy(&output.stdout),
         &["T0309", "inspect", "eye", "no such part", "PrefabDef::part"],

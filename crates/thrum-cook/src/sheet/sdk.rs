@@ -642,7 +642,10 @@ pub(crate) fn catalog_with_limit(
             let path = entry.path();
             if entry.file_type()?.is_dir() {
                 directories.push(path);
-            } else if sound::is_recording(&path) || sound::is_music(&path) {
+            } else if sound::is_recording(&path)
+                || sound::is_music(&path)
+                || crate::audio::is_stand_in(&path)
+            {
                 audio.push(path);
             } else if effect::is_effect(&path) {
                 effects.push(path);
@@ -745,6 +748,7 @@ mod sound {
     use serde_json::{Value, json};
 
     use super::{Diagnostic, at, distance};
+    use crate::audio::is_stand_in;
 
     pub(super) fn is_recording(path: &Path) -> bool {
         path.extension()
@@ -960,7 +964,19 @@ mod sound {
                 }));
             }
         }
-        records.extend(sounds.into_keys().map(|name| json!({ "sound": name })));
+        // A recording takes the place of the stand-in with its name.
+        for path in paths.iter().filter(|path| is_stand_in(path)) {
+            let named = path.with_extension("").with_extension("");
+            let name = logical(root, &named).ok_or("non-UTF-8 asset path")?;
+            sounds.entry(name).or_insert_with(|| path.clone());
+        }
+        records.extend(sounds.into_iter().map(|(name, path)| {
+            if is_stand_in(&path) {
+                json!({ "sound": name, "stand_in": true })
+            } else {
+                json!({ "sound": name })
+            }
+        }));
         Ok(Ok(records))
     }
 }

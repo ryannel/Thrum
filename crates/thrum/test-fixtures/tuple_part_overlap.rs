@@ -1,7 +1,5 @@
 //! Checks a conflicting query against a tuple part's components.
 
-extern crate thrum_engine as thrum;
-
 use thrum::prelude::*;
 #[derive(Component)]
 struct Charge(u32);
@@ -20,7 +18,7 @@ fn conflicting(_: Access<'_>) {}
     clippy::print_stdout,
     reason = "the integration test reads the fixture output"
 )]
-fn main() {
+pub(crate) fn play() {
     let game = Game::new("tuple part overlap")
         .prefab(
             PACK,

@@ -159,6 +159,11 @@ impl Declaration {
         }
     }
 
+    /// The module and the line it stands on.
+    pub(crate) const fn place(&self) -> &'static str {
+        self.block
+    }
+
     /// Attach the readable name of the required component type for diagnostics.
     #[doc(hidden)]
     /// ```

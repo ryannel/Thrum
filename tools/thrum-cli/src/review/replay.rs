@@ -339,6 +339,20 @@ impl Replay {
     }
 }
 
+/// The settings of the screen that a take was made with, which no world holds.
+pub(crate) fn local_settings(take: &thrum_review::Take) -> Vec<(String, Value)> {
+    let controls = take.settings["controls"].as_array().into_iter().flatten();
+    controls
+        .filter(|control| control["owner"] == "local")
+        .filter_map(|control| {
+            Some((
+                control["key"].as_str()?.to_owned(),
+                control["value"].clone(),
+            ))
+        })
+        .collect()
+}
+
 /// Bring a retained frame's world back, live and paused, from its take alone.
 pub(super) fn restore(
     project_dir: &Path,
@@ -380,18 +394,7 @@ pub(super) fn restore(
             .collect::<Vec<_>>(),
     );
     // The start state holds the world's own settings. A screen's come from the take's snapshot.
-    let local: Vec<(String, Value)> = take.settings["controls"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|control| control["owner"] == "local")
-        .filter_map(|control| {
-            Some((
-                control["key"].as_str()?.to_owned(),
-                control["value"].clone(),
-            ))
-        })
-        .collect();
+    let local = local_settings(take);
     let mut replay = Replayer {
         project_dir,
         environment,

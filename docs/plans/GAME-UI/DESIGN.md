@@ -4,7 +4,7 @@ GAME-UI draws health bars, timers, prompts, menus and a join screen over a 2D or
 Text is exact to the pixel. A menu works with keys, a pad, a mouse or a finger, and while one is open the game does not
 act on the player's keys.
 
-[The interface chapter](../../sdk/interface.md) teaches the public calls. [Draw an interface in a game
+[The interface chapter](../../sdk/interface.md) and [the menu chapter](../../sdk/menus.md) teach the public calls. [Draw an interface in a game
 frame](../../GAME-INTERFACE.md) shows the parts used without the SDK. Paths below are inside `crates/`. `ui/` stands for
 `thrum-ui/src/` and `hosted/interface.rs` for `thrum/src/game/play/hosted/interface.rs`.
 
@@ -31,7 +31,8 @@ builds a new tree when a box moved. An SDK game never sees a node.
 
 ### A frame
 
-1. Frame functions describe groups in nine places, and perhaps a modal or a page.
+1. Frame functions describe groups in nine places, at places of their own and over things in the world, and perhaps a
+   modal or a page. A group is a flat list of elements in which a box is an opening and a closing (`frame/ui/nest.rs`).
 2. `Display::paint` lays them out, updates the tree and asks for a paint list. If nothing changed it does neither, and
    gets the list it had.
 3. The stage uploads only rows that differ and draws them once, after the picture's display transform.
@@ -55,6 +56,44 @@ activated or cancelled, or the event handed on to the game.
 | Letters drawn so far | `Atlas`; can be redrawn from the font. A cooked font's are its product's |
 
 ## Decisions that bind
+
+### A label is placed by the picture that shows it
+
+`ui.over` names a thing and never its place on the screen (`frame/ui/over.rs`). Where that is depends on the camera, which
+a later frame function may still move, so `game/labels.rs` works it out when every frame function has run, from the view
+and the poses that the picture itself is drawn with. A label is where its thing is in the same picture, between two ticks
+too.
+
+`hosted/interface/labels.rs` lays a label out only when what it says changes, and moves the rows it holds for the rest.
+So a crowd with names costs a projection and a copy each. The far ones are left out first when there are more rows than
+the list holds. A ray through the level decides whether a wall hides one, for those that ask. Two hundred names with a bar
+each took 0.16 ms of the main thread for each picture, and 0.56 ms with the rays (M3 Max, 25 December 2026).
+
+### A box is set in two steps, and the focus follows what is seen
+
+A row, a column, a grid, a list, a tile and a map are measured first and set second (`hosted/interface/layout/nest.rs`).
+What is too wide gives up a like part of what it can spare before a row breaks into even lines. Then
+`layout/ways.rs` works out where the four ways lead from each control, from where they stand and with what is scrolled
+away put back in its place. The router is told these ways (`Button::settled`) and does not guess its own. A test without a window
+asks the same layout (`TestGame::menu_key`), so that it, the `screen` tool and a pad in a player's hands go the same way. What is off the picture, or has faded away, is not there to
+be chosen.
+
+### Letters go to a field before they are keys
+
+`ui.field` changes a `String` of the game's (`frame/ui/field.rs`). While a field is written in, `reader::write` takes the
+letters, and the keys that edit, before the router and play see any of them. Keys write as soon as the field has the focus
+in a menu, and once it is pressed during play. A finger brings up the system's own keyboard, and the interface is laid
+out over the part of the screen that such a keyboard leaves: the shells do not say how tall it is, so it is taken as 44
+per cent of a sideways phone and 56 of an upright one. A pad gets a sheet of letters, which is an ordinary modal.
+
+### What the screen says is sent in words
+
+The screen a blind player hears is the description itself (`thrum_ui::Spoken`, made by `hosted/interface/reader.rs`): each
+text, picture, control and value with the box it was drawn in. The Mac and the iPhone turn it into the system's own tree
+with AccessKit (`thrum-app/src/reader.rs`), and make nothing until a reader asks. The page keeps hidden elements over the
+canvas (`thrum/src/game/play/web/reader.js`), at most four times a second. What a reader asks comes back as an
+`Event::Ask` and does what a press would. An overlay that was drawn as well had lost
+([drawn last](#drawn-last-in-the-outputs-own-pixels)); this one is only heard, and lends a phone its text field.
 
 ### Drawn last, in the output's own pixels
 
@@ -124,8 +163,8 @@ have a part of the picture each and scroll there (`layout/lanes.rs`). A sideways
 needs 44 of them, so a menu at half size was one that could be read and not pressed.
 
 The display owns how far each band is scrolled (`hosted/interface/reach.rs`), as it owns the focus: neither belongs in
-the game's values. A wheel, a drag and a fling move the band, and a focus that moves takes the band with it. There is no
-clipping, so a row fades out within the space between two rows as it leaves its band.
+the game's values. A wheel, a drag and a fling move the band, and a focus that moves takes the band with it. A list
+(`ui.list`) is a band too. A row is clipped at the edge of its band and fades over its last points.
 
 ### A value is worked where it stands
 
@@ -164,7 +203,7 @@ A fraction of a parent that fits its children has no answer, so it is refused wh
 
 The SDK's interface settles its boxes before the tree, in pixels, and uses only the overlay.
 
-There is no clipping, so nothing may be drawn outside its parent. A box that does not fit is cut to the room left, down
+A tree has no clipping of its own, so nothing may be drawn outside its parent. A box that does not fit is cut to the room left, down
 to nothing, and `Tree::overflows` names it. Text that does not fit loses its end to an ellipsis, and `Tree::elisions`
 names it instead. A button cut to nothing still takes focus and touches.
 
@@ -199,8 +238,7 @@ closing go unused. A change to one path needs a look at the other.
 
 ### Text drops and the clipboard
 
-There is no text field. A **text drop** is a whole string that arrives at once, such as an invite code. Typing would
-need an input method, a cursor, selection and a phone keyboard, and a join screen needs none of them.
+A **text drop** is a whole string that arrives at once, such as an invite code. A join screen needs no field for one.
 
 | Target | From a link | From a paste |
 |---|---|---|
@@ -228,7 +266,7 @@ it was laid out with (`PaintList::glyphs`), and the stage adds those it lacks be
 |---|---|
 | A paint list is for one output size; a list for another size is drawn unscaled and flagged | `sprite/interface.rs` |
 | Interface colours are clamped to 0–1, and flash and glow are ignored | `paint_row`, `thrum-render/src/sprite/pass.rs` |
-| The interface has eight sheets of its own; the SDK uses one, its page of letters | `Display::config`, `hosted/interface.rs` |
+| The interface has eight sheets of its own: the SDK's page of letters, and seven of the game's pictures | `Display::config`, `hosted/interface.rs` |
 | The page is 2,048 pixels square, one byte each, and holds 2,048 letters | `GlyphSheet`, `sprite/interface.rs` |
 | A cooked font has scales 1, 2 and 3; up to 2,048 characters; outline sizes up to 256 points | `thrum-cook/src/font.rs`, `font/outline.rs` |
 | The SDK's paint list holds 8,192 rows | `ROWS`, `hosted/interface.rs` |
@@ -241,14 +279,13 @@ focus lands on whatever takes that place.
 
 ## Known limits
 
-- **The SDK reaches a small part of this.** An SDK game cannot put an image in its interface, choose a column's width, or
-  place text in the world.
 - **A modal can be answered at once.** The router can hold a new scope closed for a moment, but the SDK opens its modals
   with no delay (`Display::submitted`), so a player hammering a button may choose a card before seeing it.
-- **Two copies of the menu keys.** `TestScreen` moves focus with its own short rule (`Interface::key`,
-  `thrum/src/frame/ui.rs`), not the router. The two agree while SDK menus are single columns.
+- **What an input method is composing is not shown.** Japanese or an accent typed in two strokes appears in the field when
+  it is finished. There is no selection within a field.
+- **A phone's keyboard is taken to be of a usual height.** Neither shell reports the real one.
 - **Letters stand one after another, from left to right.** There is no right-to-left text and there are no joined
   scripts. The SDK's font has Latin, Greek and Cyrillic; another script needs a font that has it. There is no support for
   translated strings.
-- **Not built:** clipping, animation, text entry, and links to screen readers. The words of the SDK's own menu are
+- **Not built:** a game's own shader on a control, video, and drag and drop. The words of the SDK's own menu are
   English.

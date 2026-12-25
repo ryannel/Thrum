@@ -38,7 +38,8 @@ one encoding: `AppleAstc`, `DesktopBc` or `Portable` (uncompressed).
    and every input's hash. A known key is a cache hit.
 3. Each missing source is decoded once and encoded for every profile, in parallel. The runtime's own reader checks each
    product before it is stored.
-4. If the manifest changed, the cooker stores it and then replaces `HEAD`.
+4. If the manifest changed, the cooker stores it and then replaces `HEAD`. Steps 2 to 4 are one turn. Every tool that
+   is open in a game's folder watches it, and the first to have its turn cooks a save. The others find it done.
 5. A loader thread sees the new `HEAD` (it looks every 20 ms), opens the products it lacks and plans the copies. In a
    browser `DevClient` fetches them and the page thread does this work (`gpu/load.rs`).
 6. Each frame records at most one upload budget of copies. The old set keeps drawing (`gpu/staging.rs`).
@@ -50,7 +51,7 @@ one encoding: `AppleAstc`, `DesktopBc` or `Portable` (uncompressed).
 
 | State | Owner |
 |---|---|
-| Products, manifests, `HEAD`, action cache, stat cache | the one `Cooker` that holds the store's lock |
+| Products, manifests, `HEAD`, action cache, stat cache | the `Cooker` whose turn it is, of all that have the store open |
 | Which publication is drawn | `CookedAssets`; `CookedStats` reports `drawn` with `drawn_manifest_hash` |
 | Textures, buffers and staging memory of cooked content | `CookedAssets`, for one device generation |
 | Geometry of cooked entities | the renderer's mesh arena (`thrum-render/src/synthetic/mesh_rows.rs`) |
@@ -192,7 +193,7 @@ for [paired timing](../../PAIRED-TIMING.md).
 | A file changed within 1 s of being hashed is hashed again | `RACY_WINDOW_NS`, `cook/stat_cache.rs` |
 | Notices settle for 8 ms and batch for at most 250 ms; sweeps are at least 500 ms and ten sweep times apart, and leave a file written in the last 250 ms | `cook/watch.rs` |
 | `thrum-cook watch` prints `serving http://…` and `generation N`, which a script reads | `scripts/check_v1_browser.mjs` |
-| One writer for each store | the lock taken in `cook/cas.rs` |
+| One writer at a time in each store. A cooker takes its turn for one cycle, and goes on from what the others published | `Cas::turn` in `cook/cas.rs`, `catch_up` in `cook/cooker.rs` |
 | Staging of four chunks, each one frame's budget (8 MiB by default), in copies of at most 1 MiB | `gpu/staging.rs` |
 | A shipped program links no cooking library | `scripts/repo_check.py`, in every check |
 | Time from edit to picture, and the hitch of a swap | `./dev slow tripwires` |

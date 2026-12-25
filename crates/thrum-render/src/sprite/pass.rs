@@ -145,7 +145,7 @@ impl SpritePass {
             .cooked
             .iter()
             .enumerate()
-            .any(|(index, sheet)| sheet.slot as usize != scene.sheets.len() + index)
+            .any(|(index, sheet)| sheet.slot as usize != scene.first_cooked() + index)
         {
             return Err(RenderError::InvalidSpriteSheet(
                 "embedded sheet slots changed after cooked sheet registration".into(),
@@ -365,12 +365,18 @@ impl SpritePass {
         entry: &str,
         constants: &[(&str, f64)],
     ) -> crate::runtime::RenderPipeline {
+        // The interface's module has a vertex entry of its own beside its fragments.
+        let vertex = if entry == typeset::FRAGMENT {
+            typeset::VERTEX
+        } else {
+            "vertex"
+        };
         device.render(&wgpu::RenderPipelineDescriptor {
             label: Some(label),
             layout,
             vertex: wgpu::VertexState {
                 module: shader,
-                entry_point: Some("vertex"),
+                entry_point: Some(vertex),
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
                 buffers: &[],
             },
@@ -470,7 +476,7 @@ impl SpritePass {
         cooked_slots: usize,
         pipeline: &crate::runtime::RenderPipeline,
     ) -> wgpu::BindGroup {
-        let frames = self.cooked.buffer.as_ref().unwrap_or(&self.frames);
+        let frames = self.table();
         let placeholder = &self.sheets.last().expect("at least one bound sheet").1;
         let embedded_slots = self.sheets.len().saturating_sub(1);
         let mut entries = Vec::with_capacity(5 + SHEET_SLOTS);
@@ -565,9 +571,14 @@ impl SpritePass {
         if (row.sheet as usize) < scene.sheets.len() {
             embedded(scene, &self.frame_bases, row).ok_or(Missing::Frame)
         } else {
-            self.cooked
-                .frame(row.sheet as usize - scene.sheets.len(), row.frame)
+            let slot = (row.sheet as usize).checked_sub(scene.first_cooked());
+            self.cooked.frame(slot.ok_or(Missing::Sheet)?, row.frame)
         }
+    }
+
+    /// The frame table the bindings read now.
+    fn table(&self) -> &wgpu::Buffer {
+        self.cooked.buffer.as_ref().unwrap_or(&self.frames)
     }
 
     pub(super) fn sync_paint_sheets(
@@ -617,13 +628,25 @@ impl SpritePass {
             .glyphs
             .as_ref()
             .filter(|_| row.sheet as usize == scene.sheets.len());
-        if let Some(glyphs) = typeset {
-            return glyphs.row(row);
-        }
-        let row = paint_row(row)?;
-        world::describe(scene, row, true, 0)?;
-        let input = self.resolve(scene, row).ok()?;
-        Some(pack(input, row, row.into()))
+        let clip = row.layer;
+        let mut gpu = if let Some(glyphs) = typeset {
+            glyphs.row(row)?
+        } else {
+            let edges = self.glyphs.as_ref().and_then(|_| typeset::edges(&row));
+            let row = paint_row(row)?;
+            world::describe(scene, row, true, 0)?;
+            let input = self.resolve(scene, row).ok()?;
+            let mut gpu = pack(input, row, row.into());
+            if let Some((texels, stretch)) = edges {
+                (gpu.flash, gpu.additive) = (texels, stretch);
+                // Its corners say how large it is. A trimmed margin would move them.
+                gpu.trim_from_pivot = [0.0; 2];
+            }
+            gpu
+        };
+        let clipped = self.glyphs.as_ref();
+        let clipped = clipped.is_none_or(|glyphs| glyphs.clip(clip, &mut gpu));
+        clipped.then_some(gpu)
     }
 
     pub(super) fn upload_paint_rows(

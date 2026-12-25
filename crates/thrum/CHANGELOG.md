@@ -21,6 +21,19 @@
 - `walker.within(0.6).run_to(thief)` ends an order that near to somebody, and no longer always a metre short.
   `Collider3d::set_solid` changes whether a shape stops moves. Whoever is held up for five seconds is told of once in
   the terminal. `Going` has an `AtDoor`. A game with walkers has other digests than before.
+- A game's interface has pictures and boxes. `ui.image`, `ui.slot` for a hotbar or a bag, `ui.tile`, and `ui.row`, `ui.column`,
+  `ui.grid` and `ui.list` one inside another; `ui.at` for a place of your own; `ui.map` for a map in the corner; and `Words`
+  with parts in another weight or colour or a picture among them. A `Theme` takes a `Skin` for its panels, buttons and slots.
+  See [show a game's interface](../../docs/sdk/interface.md).
+- `ui.over(thing, ..)` keeps a name, a bar or a number over a thing of the world, in 2D and 3D, with no lag. Walls hide it if
+  you ask. See [names over heads](../../docs/sdk/interface.md#put-names-over-heads).
+- `ui.field` is a line for the player to write in, with a keyboard, the phone's own keyboard or a pad. `ui.ease`,
+  `ui.arriving` and a box's `.offset`, `.alpha` and `.grown` move and fade things. See
+  [make menus and pages](../../docs/sdk/menus.md).
+- VoiceOver on the Mac and the iPhone, and the reader of a browser, hear what the screen says and work it. A picture is known
+  by the name of its file, or by `.called("..")`. The `screen` tool and `TestScreen` know it by the same words.
+- `Key::Digit0` to `Key::Digit9` are the row of numbers, for a hotbar.
+- A pad and the arrow keys go to the control an eye would go to, and never to one that is out of sight.
 - `thrum describe capabilities <any words>` says whether a game can do something: yes with what to use and a line of code, or
   no with what there is instead, from [How do I](../../docs/sdk/howto.md) and [What is not built](../../docs/sdk/not-built.md).
   The document's `schema_version` is 2: the capabilities have `answer`, `use`, `not_built` and `instead`, and no levels of

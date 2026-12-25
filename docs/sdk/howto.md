@@ -31,8 +31,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Run rules only in one part of a round | Declare phases with the `Phase` derive | [Write your first rule](rules.md) |
 | Roll dice the same way on every machine | Take `Random` in a named rule | [Write your first rule](rules.md) |
 | Read keys, the mouse, a pad or touch | An action map with `#[derive(Actions)]` and `#[bind(..)]` | [Read the player's controls](input.md) |
-| Give the game a pause and an options menu | `Scene::pause_menu` | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
-| Offer the player a difficulty or another choice of the game's own | `Game::options`, `#[choice]` | [Show a game's interface](interface.md#offer-the-games-own-options) |
+| Give the game a pause and an options menu | `Scene::pause_menu` | [Make menus and pages](menus.md#give-the-game-its-options-menu) |
+| Offer the player a difficulty or another choice of the game's own | `Game::options`, `#[choice]` | [Make menus and pages](menus.md#offer-the-games-own-options) |
 | Let the player remap a key | `Scene::pause_menu`, or `Bindings` in a menu of your own | [Read the player's controls](input.md#let-the-player-remap-controls) |
 | Send a choice from a menu to the rules | `#[derive(Command)]`, `Outbox` on the screen and `Commands` in a rule | [Read the player's controls](input.md) |
 | Make many things of one kind | A `Prefab`, spawned with `Spawn` | [Make things from prefabs](prefabs.md) |
@@ -84,12 +84,19 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | I want to | Do this | Chapter |
 |---|---|---|
 | Show health or a score | A frame function with `Ui` | [Show a game's interface](interface.md) |
-| Pause with a menu | `Pause` and `Ui::modal` | [Show a game's interface](interface.md) |
-| Offer the player a choice of cards | An `Offer` in a rule, and `Ui::card` on the screen | [Show a game's interface](interface.md) |
+| Show the items a player carries | A row or a grid of `ui.slot` | [Show a game's interface](interface.md#show-what-the-player-carries) |
+| Put a name or a bar of health over a head | `ui.over(entity, ..)` | [Show a game's interface](interface.md#put-names-over-heads) |
+| Show a map in the corner | `ui.map` | [Show a game's interface](interface.md#put-a-map-in-the-corner) |
+| Set pictures and words side by side | `ui.row`, `ui.column`, `ui.image` | [Show a game's interface](interface.md#show-pictures-beside-words) |
+| Slide, fade or pop something in | `ui.ease`, `ui.arriving` and a box's `.offset`, `.alpha`, `.grown` | [Show a game's interface](interface.md#let-things-move-fade-and-answer) |
+| Pause with a menu | `Pause` and `Ui::modal` | [Make menus and pages](menus.md#make-a-menu-of-your-own) |
+| Let the player write a name | `ui.field` | [Make menus and pages](menus.md#let-the-player-write-a-name) |
+| Show a shop or a long list | `ui.list` with a `ui.tile` for each thing | [Make menus and pages](menus.md#make-a-list-that-scrolls) |
+| Offer the player a choice of cards | An `Offer` in a rule, and `Ui::card` on the screen | [Make menus and pages](menus.md#let-the-player-choose-an-upgrade) |
 | Show a burst or a flash where something happened | `Draw2d` and `EffectAsset` | [Add effects](effects.md) |
 | See a model as the game will show it, and what is wrong with it | `thrum view fox.glb` | [Look at a model](view.md) |
 | Show a person who walks, runs and jumps | A `Figure` beside a rigged `Model` | [Make a person walk](figures.md) |
-| Give the interface a font and colours | `Game::theme` with a `Theme` | [Show a game's interface](interface.md) |
+| Give the interface a font, colours and drawn frames | `Game::theme` with a `Theme` | [Show a game's interface](interface.md#choose-how-it-all-looks) |
 | Put lamps in a 3D scene | `Light3d` on an entity, and `Shown<Light3d>` for a flicker | [Light a 3D scene](light3d.md) |
 | Set the time of day or the haze in 3D | `scene.sky` with `Sky::dusk()`, `Sky::night()` or `.haze(0.4)` | [Light a 3D scene](light3d.md) |
 | Hang a course or an island in the sky | `Sky::clear().open()`, or `.over_clouds(-40.0)` for a sea of cloud | [Light a 3D scene](light3d.md#what-is-below) |
@@ -105,6 +112,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Have shaded corners, bounced light, reflections and a gentle glow in 3D | Nothing: `Look::standard()` is what every 3D game has | [Light a 3D scene](light3d.md#the-look) |
 | Turn part of a 3D game's look off or up | `Game::look` with a `Look` | [Light a 3D scene](light3d.md) |
 | Play a sound when something happens | `PlaySound` from a frame function | [Give a game sound](sound.md) |
+| Hear what a player hears, and find out what clips or drowns | `thrum listen`, or `TestGame::listen` in a test | [Give a game sound](sound.md#listen-to-the-game) |
+| Have a sound before there is a recording | A stand-in, which is a small file that ends in .standin.ron, and `Audio::play` | [Give a game sound](sound.md#start-before-you-have-recordings) |
 | Give a cave or a valley its echo | `scene.acoustics(Acoustics::cave())` | [Give a game sound](sound.md) |
 | Make the music follow play | `scene.music(..)` and `Music::layer_volume` | [Give a game sound](sound.md) |
 
@@ -184,19 +193,29 @@ shows its section first.
 | peer to peer, P2P, listen server | `thrum run --host`: one player's machine is the host | [Play the same game alone or together](multiplayer.md) |
 | local player, my character, own player, own character, which player am I | `Me::character`, `Me::player` | [Make a 3D game feel good](feel.md#kick-the-camera) |
 | couch co-op, local multiplayer, drop-in, second controller, same screen, shared screen, two players on one keyboard, hot seat | `LocalPlayers`, `LocalSeats` | [Play together at one screen](together.md) |
-| UI scale, text size, bigger text | `Theme::scale`, and the player's own `Accessibility` | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
-| button, buttons, UI button, menu button, clickable button, menu navigation with a pad, focus | `Ui::button` | [Show a game's interface](interface.md#make-a-menu-of-your-own) |
-| title screen, main menu, start screen, start menu, game over, game over screen, result screen, victory screen | `Ui::page` in a scene of its own | [Show a game's interface](interface.md#make-a-title-page-and-result-page) |
+| UI scale, text size, bigger text | `Theme::scale`, and the player's own `Accessibility` | [Make menus and pages](menus.md#give-the-game-its-options-menu) |
+| button, buttons, UI button, menu button, clickable button, menu navigation with a pad, focus | `Ui::button` | [Make menus and pages](menus.md#make-a-menu-of-your-own) |
+| title screen, main menu, start screen, start menu, game over, game over screen, result screen, victory screen | `Ui::page` in a scene of its own | [Make menus and pages](menus.md#make-a-title-page-and-result-page) |
 | button prompt, button glyph, controls hint, input prompt | `Ui::prompt` | [Show a game's interface](interface.md#show-which-button-does-what) |
 | notification, toast, announcement, message on screen | `Ui::banner` | [Show a game's interface](interface.md) |
-| subtitles, closed captions, captions | `Ui::text` on a `Panel`, with a `#[toggle]` to hide them | [Show a game's interface](interface.md#offer-the-games-own-options) |
-| difficulty, easy mode, difficulty setting | `Game::options` with a `#[choice]` | [Show a game's interface](interface.md#offer-the-games-own-options) |
+| subtitles, closed captions, captions | `Ui::text` on a `Panel`, with a `#[toggle]` to hide them | [Make menus and pages](menus.md#offer-the-games-own-options) |
+| difficulty, easy mode, difficulty setting | `Game::options` with a `#[choice]` | [Make menus and pages](menus.md#offer-the-games-own-options) |
 | aspect ratio, letterbox, black bars, virtual resolution, pixel perfect, pixel perfect camera | `Camera2d::exactly`, `Camera2d::fit` | [Levels and character moves in 2D](levels.md#keep-the-camera-inside-the-level) |
 | hud, canvas, widget, menu, UI, GUI, user interface, interface, text on screen, on-screen text, text, uGUI, UMG, UI Toolkit, popup, modal, confirmation | `Ui` | [Show a game's interface](interface.md) |
-| full screen, window size, resolution, 4K, windowed mode, resize the window, window resizing, resizable window | `PauseMenu` offers full screen, and a picture has as many pixels as its window | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
-| pause menu, settings menu, options screen, preferences, key bindings screen, accessibility, pause, pause the game, pause button, pause screen, options menu, settings, comfort settings | `PauseMenu`, `Options` | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
-| checkbox, switch, dropdown, combo box, spinner, volume slider, slider, toggle, radio button, select box | `ui.toggle`, `ui.choice`, `ui.slider` | [Show a game's interface](interface.md#offer-the-games-own-options) |
-| scroll view, scroll rect, list view | `Ui::page` and `Ui::modal`: one too tall for the picture scrolls by itself | [Show a game's interface](interface.md#say-what-is-there-and-where) |
+| full screen, window size, resolution, 4K, windowed mode, resize the window, window resizing, resizable window | `PauseMenu` offers full screen, and a picture has as many pixels as its window | [Make menus and pages](menus.md#give-the-game-its-options-menu) |
+| pause menu, settings menu, options screen, preferences, key bindings screen, accessibility, pause, pause the game, pause button, pause screen, options menu, settings, comfort settings | `PauseMenu`, `Options` | [Make menus and pages](menus.md#give-the-game-its-options-menu) |
+| checkbox, switch, dropdown, combo box, spinner, volume slider, slider, toggle, radio button, select box | `ui.toggle`, `ui.choice`, `ui.slider` | [Make menus and pages](menus.md#offer-the-games-own-options) |
+| scroll view, scroll rect, list view | `ui.list`; a menu too tall for the picture scrolls by itself | [Make menus and pages](menus.md#make-a-list-that-scrolls) |
+| text field, text input, text box, input field, line edit, typing a name, on-screen keyboard, virtual keyboard | `ui.field` | [Make menus and pages](menus.md#let-the-player-write-a-name) |
+| hbox, vbox, stack, grid layout, flexbox, layout group, anchor | `ui.row`, `ui.column`, `ui.grid`, `ui.at` | [Show a game's interface](interface.md#show-pictures-beside-words) |
+| hotbar, inventory slot, item slot, cooldown | `ui.slot` | [Show a game's interface](interface.md#show-what-the-player-carries) |
+| name plate, nameplate, health bar over a head, world space text, text in the world, text over a head, text above a character, name over a head, name tag, world space canvas, Label3D, floating damage number, damage numbers, speech bubble, floating text, objective marker, quest marker, health bar over an enemy, health bar above an enemy, text over a character, label above a character, world space UI | `ui.over` | [Show a game's interface](interface.md#put-names-over-heads) |
+| minimap, map in the corner, radar, waypoint | `ui.map`, `.kept_on_map()`, `.kept_on_screen()` | [Show a game's interface](interface.md#put-a-map-in-the-corner) |
+| nine slice, nine patch, 9-slice, stylebox | `Skin` | [Show a game's interface](interface.md#choose-how-it-all-looks) |
+| rich text, bold word, inline icon, BBCode, markup, Markdown | `Words` | [Show a game's interface](interface.md#show-pictures-beside-words) |
+| tween, transition, tweening, DOTween, fade, animated menu | `ui.ease`, `ui.arriving` | [Show a game's interface](interface.md#let-things-move-fade-and-answer) |
+| screen reader, voice over accessibility, VoiceOver, alt text, blind players | Words you already wrote, and `.called(..)` for a picture | [Make menus and pages](menus.md#know-what-a-player-who-cant-see-it-hears) |
+| icon, icon in the HUD, image in the interface, image in the UI, picture in the UI, UI image, UI sprite, logo | `ui.image`, and `.icon(picture)` on a button | [Show a game's interface](interface.md#show-pictures-beside-words) |
 | directional light, skybox, ambient, sun, sunlight, sky, sky light, ambient light, sky dome | `Sky`, whose Sun lights the scene | [Light a 3D scene](light3d.md#the-sky) |
 | point light, spot light, spotlight, light, lights, lamp, lighting, torch, flashlight, lantern, candle, flickering light, OmniLight3D, light source, headlight, taillight, street light | `Light3d` | [Light a 3D scene](light3d.md#lamps) |
 | frustum culling, culling, view culling, GPU culling | `Model`: one out of the picture is skipped by itself, on the graphics processor | [Make a 3D scene](scenes3d.md) |
@@ -270,6 +289,8 @@ shows its section first.
 | pitch, random pitch, sound variation, voice limit | `PlaySound::pitch_between`, `PlaySound::limit` | [Give a game sound](sound.md#play-a-sound-when-something-happens) |
 | spatial sound, spatial audio, 3D sound, positional audio, AudioSource, AudioStreamPlayer3D, AudioListener, 3D audio, pan sound left and right | `Sound` on a thing, `PlaySound::at` | [Give a game sound](sound.md#hear-a-3d-scene) |
 | audio occlusion, sound occlusion, muffled sound, low pass filter | `Acoustics`: walls muffle by themselves, and `.muffled(0.7)` says it by hand | [Give a game sound](sound.md#hear-a-3d-scene) |
+| audio meter, loudness, LUFS, waveform, spectrogram, audio profiler | `thrum listen` | [Give a game sound](sound.md#listen-to-the-game) |
+| placeholder sound, generated sound, beep, sfxr | A stand-in, played with `Audio::play` | [Give a game sound](sound.md#start-before-you-have-recordings) |
 | reverb, reverb zone, echo | `Acoustics` | [Give a game sound](sound.md#give-a-place-its-echo) |
 | music, streamed music, adaptive music, soundtrack, crossfade music, background music, dynamic music, interactive music, loop music, fade music | `Music` with a `MusicAsset` | [Give a game sound](sound.md#add-sounds-and-music) |
 | netcode, rollback, client prediction, lag compensation, online multiplayer, networking, replication, RPC, NetworkVariable, multiplayer, multiplayer game, online, online play, online game, network, networked game, co-op, PvP, versus, latency, lag, state sync, LAN, LAN game, play over the internet, internet play, how many players, number of players, player count, maximum players | `Multiplayer::players(1..=4)`, and the rules as they are | [Play the same game alone or together](multiplayer.md) |
@@ -302,7 +323,7 @@ shows its section first.
 | web build, browser game, HTML5, WASM, WebAssembly, WebGPU, itch.io, browser, web, web game, web page, play in the browser, web export, HTML, embed in a website, iframe | `thrum export --web` | [Ship a game and host its matches](ship.md#the-web-folder) |
 | iPhone, iPad, iOS, App Store, Xcode, mobile export, mobile, mobile game, phone, phone game, tablet, TestFlight | `thrum export --ios` | [Ship a game and host its matches](ship.md#the-xcode-project) |
 | macOS app, Mac build, export, desktop app, desktop game, standalone build, release build, distribute the game, publish the game, macOS | `thrum export --mac` | [Ship a game and host its matches](ship.md#the-mac-app) |
-| vsync, 120 Hz, ProMotion, frame rate cap, high refresh rate, refresh rate, 144 Hz, 120 fps, 120fps, unlock the frame rate, battery, power saving, low power mode | `PauseMenu`, whose Picture page has them | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
+| vsync, 120 Hz, ProMotion, frame rate cap, high refresh rate, refresh rate, 144 Hz, 120 fps, 120fps, unlock the frame rate, battery, power saving, low power mode | `PauseMenu`, whose Picture page has them | [Make menus and pages](menus.md#give-the-game-its-options-menu) |
 | add-on, addon, plugin, third party library, crate | `cargo add` | [Pin the SDK in your game](manifest.md#use-cargo-as-you-always-do) |
 | free assets, 3D models to download, texture library, sound library, AI generated art, art, assets, where to get art | `thrum view stump.glb` looks a file over, and the chapter names the places | [Get art and sound](art.md) |
 

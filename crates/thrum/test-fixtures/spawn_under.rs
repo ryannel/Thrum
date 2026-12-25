@@ -1,7 +1,5 @@
 //! Checks when a child spawned under a prefab parent becomes visible.
 
-extern crate thrum_engine as thrum;
-
 use thrum::prelude::*;
 prefabs! { const CHILD: Prefab = "child"; }
 #[derive(Resource, Default)]
@@ -22,7 +20,7 @@ fn inspect(family: Family<'_>, handles: Res<'_, Handles>) {
     assert_eq!(family.parent(child), Some(parent));
     assert_eq!(family.world2d(child), Transform2d::at(2, 3));
 }
-fn main() -> Result {
+pub(crate) fn play() -> Result {
     let mut game = Game::new("spawn under")
         .max_entities(4)
         .prefab(CHILD, ())

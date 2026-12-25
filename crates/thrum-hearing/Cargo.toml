@@ -1,0 +1,17 @@
+[package]
+name = "thrum-hearing"
+description = "What a listener would say of a stereo mix: how loud, what was heard and what hid it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.154"
+
+[lints]
+workspace = true
