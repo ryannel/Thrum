@@ -1092,6 +1092,7 @@ pub(crate) fn composed_source(variant: crate::shaders::SceneVariant) -> String {
     } else {
         variant.charts.source(&source, 1)
     };
+    let source = variant.charts.lent_source(source);
     if variant.translucent {
         super::translucent::compose_translucent(source)
     } else {

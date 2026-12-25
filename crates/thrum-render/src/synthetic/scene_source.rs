@@ -656,6 +656,7 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
     } else {
         variant.charts.source(&source, 1)
     };
+    let source = variant.charts.lent_source(source);
     let source = traced(
         source,
         variant.shadows,

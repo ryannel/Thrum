@@ -1329,8 +1329,8 @@ struct LightFeatures {
     reflections: bool,
 }
 
-/// The light step's layout. What the picture can best do without gives way until its images fit
-/// one pass of this device: first the bounce the camera sees, which tints contacts, and then the
+/// The light step's layout. What the picture can best do without gives way until its images and records
+/// fit one pass of this device: first the bounce the camera sees, which tints contacts, and then the
 /// reflections. A scene lit by probes keeps both, because a device that traces has images to spare.
 fn fit_lights(
     limits: &wgpu::Limits,
@@ -1357,7 +1357,7 @@ fn forward_layout(
     air_shadow: bool,
     mut features: LightFeatures,
 ) -> Result<(forward::Weather, Vec<wgpu::BindGroupLayoutEntry>, usize), RenderError> {
-    use crate::atmosphere::overlay::ChartBindings;
+    use crate::atmosphere::overlay::{ChartBindings, LENT};
     let mut charts = ChartBindings::for_ground(features.cloud.ground());
     let (mut entries, mut mapped) = light_layout_entries(features, charts);
     let count = |entries: &[wgpu::BindGroupLayoutEntry]| {
@@ -1380,16 +1380,28 @@ fn forward_layout(
     textures(&entries, mapped)?;
     // View and auxiliary record, optional shadow, and up to two cooked
     // material records (foliage sample and clock). The mapped layout used
-    // by mirrors also has a per-view clip record.
-    let shared = 4 + u32::from(shadows);
-    let uniforms = count(&entries)
-        .uniform_buffers
-        .max(count(&entries[..mapped]).uniform_buffers + 1);
-    if features.overlay
-        && matches!(charts, ChartBindings::Uniform)
-        && shared + uniforms > limits.max_uniform_buffers_per_shader_stage
-    {
-        charts = ChartBindings::Storage;
+    // by mirrors also has a per-view clip record. A material's table is in
+    // storage. WebGPU gives a stage twelve uniform buffers, and one more
+    // leaves the whole page black.
+    let fits = |entries: &[wgpu::BindGroupLayoutEntry], mapped: usize| {
+        let (all, mirror) = (count(entries), count(&entries[..mapped]));
+        let uniforms = all.uniform_buffers.max(mirror.uniform_buffers + 1);
+        4 + u32::from(shadows) + uniforms <= limits.max_uniform_buffers_per_shader_stage
+            && 1 + all.storage_buffers <= limits.max_storage_buffers_per_shader_stage
+    };
+    while !fits(&entries, mapped) {
+        charts = match charts {
+            ChartBindings::Uniform => ChartBindings::Storage,
+            ChartBindings::Storage => ChartBindings::Lent(1),
+            ChartBindings::Lent(records) if records < LENT.len() => {
+                ChartBindings::Lent(records + 1)
+            }
+            ChartBindings::Lent(_) if features.cloud.ground() => {
+                features.cloud = features.cloud.without_ground();
+                ChartBindings::Storage
+            }
+            ChartBindings::Lent(_) => return Err(AbiError::DeviceLimits.into()),
+        };
         (entries, mapped) = light_layout_entries(features, charts);
     }
     Ok((
@@ -1544,6 +1556,7 @@ fn light_layout_entries(
     if reflections {
         light_entries.extend(super::screen_reflection::light_layout_entries());
     }
+    charts.lend(&mut light_entries);
     (light_entries, mapped)
 }
 

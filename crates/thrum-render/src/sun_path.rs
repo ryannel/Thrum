@@ -136,7 +136,9 @@ impl SunPathTarget {
         let mapping = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Sun-path window mapping"),
             size: MAPPING_BYTES,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            usage: wgpu::BufferUsages::UNIFORM
+                | wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         Ok(Self {

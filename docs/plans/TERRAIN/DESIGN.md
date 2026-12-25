@@ -55,8 +55,9 @@ somebody needs it. A scene can stand on it (`scene.ground`), and it can be loade
   would be made again in every frame.
 - **Soils** are two pictures each (`soils.wgsl`): Thrum makes six on the GPU (`made.wgsl`), and `thrum-cook` cooks a game's
   own from a folder under `soils/`.
-- **One uniform buffer in the fragment.** A page in Chrome gives a stage twelve, and a scene with water and clouds has
-  eleven before its ground. A thirteenth leaves the page black, and a Mac says nothing.
+- **One uniform buffer in the fragment.** A page in Chrome gives a stage twelve. The light step keeps itself to ten and
+  leaves two for what a draw brings: it reads small records from storage when it is short (`LENT` in
+  `atmosphere/overlay.rs`). A thirteenth leaves the page black, and a Mac says nothing.
 
 ### Pages of cooked ground
 
