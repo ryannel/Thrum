@@ -91,6 +91,7 @@ pub(super) fn replace(
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
     )))]
     let _ = assets;
+    next.__walk_on_from(current);
     next.dev_link = current.dev_link.take();
     // What it draws next owes nothing to the last game's pictures.
     #[cfg(target_os = "macos")]

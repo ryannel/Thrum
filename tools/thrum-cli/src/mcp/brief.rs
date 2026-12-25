@@ -20,6 +20,18 @@ pub(super) fn answer(name: &str, reply: &mut Value) {
     }
 }
 
+/// Shorten the refusal of the tool `name`. An experiment's holds the picture of what still runs.
+pub(super) fn refusal(name: &str, reply: &mut Value) {
+    if let Some(reply) = reply.as_object_mut() {
+        reply.remove("id");
+    }
+    if name == "experiment"
+        && let Some(frame) = reply.pointer_mut("/running/frame")
+    {
+        picture(frame);
+    }
+}
+
 fn drop_all(from: &mut Value, names: &[&str]) {
     if let Some(from) = from.as_object_mut() {
         for name in names {
@@ -114,6 +126,12 @@ mod tests {
         assert_eq!(
             still["result"],
             json!({"submission":3,"newer_tick":9,"extent":[2,1]})
+        );
+        let mut refused = json!({"id":3,"error":"no","running":{"frame":frame(1.)["result"]}});
+        super::refusal("experiment", &mut refused);
+        assert_eq!(
+            refused,
+            json!({"error":"no","running":{"frame":{"submission":3,"newer_tick":9,"extent":[2,1]}}})
         );
         let mut moving = frame(0.5);
         answer("picture", &mut moving);

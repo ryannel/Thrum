@@ -99,12 +99,14 @@ fn on(layers: Option<&Layers>, layer: Layer) -> bool {
 
 impl Stage {
     /// The level and the solid entities as the last commit left them. A sensor bears nobody, and
-    /// neither does another figure or what it wears and holds.
+    /// neither does another figure or what it wears and holds. With `copied`, `last` is the same
+    /// tick of the game that this one goes on from, and says what moved in it.
     pub(super) fn new(
         last: &Self,
         standing: Standing<'_>,
         colliders: &[(Handle, Entity, Collider3d)],
         figures: &[(Handle, Entity, Figure)],
+        copied: bool,
     ) -> Self {
         let state = standing.state();
         let mut stage = Self {
@@ -128,13 +130,20 @@ impl Stage {
             .map(|(handle, entity, collider)| {
                 let id = identity(*entity);
                 let now = standing.ends::<Transform3d>(*handle, *entity).now;
-                let cut = standing.cut(*entity);
+                let last = last.solid(id);
+                let cut = if copied {
+                    last.is_some_and(|last| last.cut)
+                } else {
+                    standing.cut(*entity)
+                };
                 let solid = Solid {
                     id,
                     layer: collider.layer(),
                     now,
                     // The commit is over, so where it came from is known only here.
-                    from: last.solid(id).filter(|_| !cut).map_or(now, |last| last.now),
+                    from: last
+                        .filter(|_| !cut)
+                        .map_or(now, |last| if copied { last.from } else { last.now }),
                     cut,
                 };
                 (solid, collider)
