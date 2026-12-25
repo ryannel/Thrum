@@ -30,8 +30,8 @@ it, and when Rust itself changes.
 
 It all lives in `~/.thrum`, or in the folder that `THRUM_HOME` names. You can
 delete it when nothing is building. Thrum itself removes engines that no game has
-used for two weeks, and the oldest ones once the others add up to more than
-10 GiB. If you use a compiler cache such as `sccache`, through `RUSTC_WRAPPER` or
+used for two weeks, and says so. When the disk has less than 20 GiB free, those that
+no game has used for a day go too, the oldest first. If you use a compiler cache such as `sccache`, through `RUSTC_WRAPPER` or
 Cargo's configuration, the engine is compiled through it as well.
 
 ## Use Cargo as you always do

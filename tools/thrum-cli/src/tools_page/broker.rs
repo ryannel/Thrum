@@ -408,6 +408,13 @@ impl Broker {
 mod tests {
     use super::*;
 
+    impl Broker {
+        pub(crate) fn asked_since(&self, then: Instant) -> bool {
+            let mut outside = self.clients.iter().filter(|(name, _)| *name != "mcp");
+            outside.any(|(_, client)| client.seen > then)
+        }
+    }
+
     #[test]
     fn watcher_observation_cannot_outlive_the_reader_or_the_deadline() {
         let client = "mcp-attach-42-1";

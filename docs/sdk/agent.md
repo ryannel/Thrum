@@ -39,7 +39,7 @@ With a game running, `catalog` returns the game's own names:
 | `scenes` | Each scene with its phases and the fields that enter it. `scene` beside them is the running one. |
 | `prefabs`, `components` | Each name with how many live entities have it. A component has the type of each field. A prefab with `spawnable` false needs values that only a rule supplies. |
 | `resources` | Each resource with its fields. `read_only` marks the ones an edit cannot change. |
-| `actions` | Each action map with its fields, whether each is a button, axis, stick or heading, the kinds of `edit` it takes and its bindings. |
+| `actions` | Each action map with its fields, whether each is a button, axis, stick, heading, aim or zoom, the kinds of `edit` it takes and its bindings. |
 | `settings` | Each key with its value, `min`, `max` and `step`. A `step` of 0 takes any value between them. |
 
 Call `catalog` with `{"section":"components","name":"Hero"}` to read one entry.

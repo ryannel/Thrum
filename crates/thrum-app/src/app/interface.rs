@@ -141,13 +141,17 @@ impl<G: WindowGame + 'static> App<G> {
         self.interface_event(event)
     }
 
+    /// Where the pointer is on the picture. A game without an interface is not told where, and nothing is there.
+    fn interface_pointer(&self) -> [f64; 2] {
+        self.interface_input
+            .cursor
+            .map_or([-1e6; 2], |cursor| self.picture_point(cursor))
+    }
+
     /// A wheel or two fingers on a trackpad moved what is under the pointer.
     pub(super) fn interface_wheel(&mut self, delta: MouseScrollDelta) -> Result<(), String> {
         /// How far one notch of a wheel goes, in points.
         const NOTCH: f64 = 40.0;
-        let Some(cursor) = self.interface_input.cursor else {
-            return Ok(());
-        };
         let by = match delta {
             MouseScrollDelta::LineDelta(x, y) => [x, y].map(|lines| f64::from(lines) * NOTCH),
             MouseScrollDelta::PixelDelta(pixels) => {
@@ -158,7 +162,12 @@ impl<G: WindowGame + 'static> App<G> {
                 [pixels.x, pixels.y].map(|side| side / density)
             }
         };
-        self.interface_event(Event::Scroll(self.picture_point(cursor), by))
+        self.interface_event(Event::Scroll(self.interface_pointer(), by))
+    }
+
+    /// Two fingers moved apart on a trackpad, by so large a part of what is under the pointer.
+    pub(super) fn interface_pinch(&mut self, larger: f64) -> Result<(), String> {
+        self.interface_event(Event::Pinch(self.interface_pointer(), 1.0 + larger))
     }
 
     pub(super) fn interface_touch(&mut self, touch: Touch) -> Result<(), String> {

@@ -112,7 +112,7 @@ fn edit() -> Value {
         &json!({
             "kind": choice("Press or hold a button, steer by x and y, or release either.",
                 &["press", "hold", "release", "steer"]),
-            "x": {"type": "number", "description": "From -1 to 1, or a heading or yaw in turns."},
+            "x": {"type": "number", "description": "From -1 to 1, a heading or yaw in turns, or the size of a zoom."},
             "y": {"type": "number", "description": "The second axis, or a pitch in turns."},
         }),
         &["kind"],

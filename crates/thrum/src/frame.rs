@@ -4,6 +4,7 @@ pub(crate) mod camera;
 pub(crate) mod camera3d;
 pub(crate) mod cloth;
 pub(crate) mod draw3d;
+pub(crate) mod events;
 pub(crate) mod figure;
 pub(crate) mod held;
 pub(crate) mod input;
@@ -29,6 +30,7 @@ pub(crate) mod standing;
 pub(crate) mod touch;
 pub(crate) mod ui;
 pub(crate) mod window;
+pub(crate) mod zoom;
 pub use input::{InputContext, MyInput, Pointer, PointerCapture};
 pub use menu::{Accessibility, Holding, Options, OptionsPart, PauseMenu, TextSize};
 pub use pad::{Binding, Bindings, Device, Pad, PadId, Rumble, RumblePulse};
@@ -46,9 +48,10 @@ use std::{
     ops::{Deref, DerefMut},
 };
 
+use events::{EventCounts, EventRing, at_the_end};
+
 use crate::{
-    Cooldown, Data, Error, Event, Events, Res, Result, Tick, TickNumber, Timer,
-    runtime::{EventBuffers, State},
+    Cooldown, Data, Error, Event, Events, Res, Result, Tick, TickNumber, Timer, runtime::State,
 };
 
 /// The screen's elapsed time and the game's time at the sampled picture.
@@ -59,7 +62,7 @@ use crate::{
 #[derive(Clone, Copy, Debug)]
 pub struct Frame {
     pub(crate) tick: Tick,
-    behind: f32,
+    pub(crate) behind: f32,
     age: f32,
     dt: f32,
 }
@@ -444,7 +447,8 @@ pub struct FrameContext<'a> {
     pub(crate) world: &'a State,
     pub(crate) names: &'a crate::scene::Names,
     pub(crate) events: &'a EventRing,
-    pub(crate) committed_tick: u64,
+    /// The last [moment](events) that this picture has reached.
+    pub(crate) reached: u64,
     pub(crate) page: &'a thrum_core::sim::PublicationPage,
     /// Where the picture's entities stand.
     pub(crate) standing: standing::Standing<'a>,
@@ -491,9 +495,18 @@ type Runtime = thrum_core::sim::GameRuntime<crate::runtime::Authority>;
 /// let _ = thrum::__derive::EventCursor::default();
 /// ```
 pub struct EventCursor {
-    last_tick: Option<u64>,
+    /// The last [moment](events) it read.
+    last: Option<u64>,
     branch: u64,
     baseline: Option<std::sync::Arc<EventCounts>>,
+}
+
+impl EventCursor {
+    /// How far a picture reads that has reached this moment. A clock that goes on after a pause can
+    /// show a tick from its middle again, and nothing is read twice for that.
+    fn reaches(&self, reached: u64) -> u64 {
+        self.last.map_or(reached, |last| last.max(reached))
+    }
 }
 
 #[doc(hidden)]
@@ -892,7 +905,8 @@ pub struct FrameEvents<E> {
     events: Vec<E>,
     #[cfg(feature = "multiplayer")]
     predicted_through: u64,
-    tick: Option<u64>,
+    /// The last [moment](events) it read, and the events of its type to there.
+    moment: Option<u64>,
     read: u64,
     branch: u64,
 }
@@ -903,7 +917,7 @@ impl<E> Default for FrameEvents<E> {
             events: Vec::new(),
             #[cfg(feature = "multiplayer")]
             predicted_through: 0,
-            tick: None,
+            moment: None,
             read: 0,
             branch: 0,
         }
@@ -925,7 +939,7 @@ impl<E: Event> FrameArgument for Events<'_, E> {
         cursor: &EventCursor,
     ) -> Result<Events<'a, E>> {
         if scratch.branch != cursor.branch {
-            scratch.tick = cursor.last_tick;
+            scratch.moment = cursor.last;
             scratch.read = cursor
                 .baseline
                 .as_ref()
@@ -936,7 +950,7 @@ impl<E: Event> FrameArgument for Events<'_, E> {
         }
         let missed = context
             .events
-            .read(cursor.last_tick, context.committed_tick, scratch);
+            .read(cursor.last, cursor.reaches(context.reached), scratch);
         #[cfg(feature = "multiplayer")]
         context
             .predicted_events
@@ -947,7 +961,7 @@ impl<E: Event> FrameArgument for Events<'_, E> {
 
 impl FrameCallback {
     pub(crate) fn enter_scene(&mut self, tick: u64, before: &std::sync::Arc<EventCounts>) {
-        self.set_event_cursor(tick.checked_sub(1), before);
+        self.set_event_cursor(tick.checked_sub(1).map(at_the_end), before);
     }
 
     /// Whether the function takes `Screen<T>` for the type with this identity.
@@ -955,9 +969,9 @@ impl FrameCallback {
         self.screens.iter().any(|&(screen, _)| screen == kind)
     }
 
-    fn set_event_cursor(&mut self, tick: Option<u64>, baseline: &std::sync::Arc<EventCounts>) {
+    fn set_event_cursor(&mut self, last: Option<u64>, baseline: &std::sync::Arc<EventCounts>) {
         if self.reads_events {
-            self.cursor.last_tick = tick;
+            self.cursor.last = last;
             self.cursor.branch = self.cursor.branch.wrapping_add(1);
             self.cursor.baseline = Some(std::sync::Arc::clone(baseline));
         }
@@ -969,8 +983,9 @@ impl FrameCallback {
         restored: &std::sync::Arc<EventCounts>,
         lost_counts: bool,
     ) {
-        if lost_counts || self.cursor.last_tick.is_some_and(|last| last > tick) {
-            self.set_event_cursor(Some(tick), restored);
+        let end = at_the_end(tick);
+        if lost_counts || self.cursor.last.is_some_and(|last| last > end) {
+            self.set_event_cursor(Some(end), restored);
         }
     }
 }
@@ -1061,138 +1076,6 @@ functions!((A a 0), (A a 0, B b 1), (A a 0, B b 1, C c 2),
     (A a 0, B b 1, C c 2, D d 3, E e 4, G g 5),
     (A a 0, B b 1, C c 2, D d 3, E e 4, G g 5, H h 6),
     (A a 0, B b 1, C c 2, D d 3, E e 4, G g 5, H h 6, I i 7));
-
-#[derive(Default)]
-pub(crate) struct EventRing {
-    ticks: VecDeque<EventTick>,
-    overwritten_through: Option<u64>,
-    overwritten: EventCounts,
-}
-
-/// What one tick told the screen.
-#[derive(Default)]
-struct EventTick {
-    tick: u64,
-    events: EventBuffers,
-    /// Where each entity that went in the tick last stood, for as long as an event can name it.
-    departed: Vec<(crate::Entity, crate::Transform3d)>,
-}
-
-type EventCounts = HashMap<std::any::TypeId, u64>;
-
-impl EventRing {
-    /// Where an entity that is gone last stood in the world.
-    pub(crate) fn departed(&self, entity: crate::Entity) -> Option<crate::Transform3d> {
-        let ticks = self.ticks.iter().rev();
-        ticks
-            .flat_map(|recorded| &recorded.departed)
-            .find_map(|&(gone, at)| (gone == entity).then_some(at))
-    }
-
-    pub(crate) fn counts_through(&self, tick: Option<u64>) -> std::sync::Arc<EventCounts> {
-        let mut counts = self.overwritten.clone();
-        for recorded in self
-            .ticks
-            .iter()
-            .take_while(|recorded| tick.is_some_and(|tick| recorded.tick <= tick))
-        {
-            for (kind, count) in recorded.events.lengths().filter(|(_, count)| *count != 0) {
-                let total = counts.entry(kind).or_default();
-                *total = total.saturating_add(count as u64);
-            }
-        }
-        std::sync::Arc::new(counts)
-    }
-
-    pub(crate) fn push(
-        &mut self,
-        tick: u64,
-        capacity: usize,
-        events: &EventBuffers,
-        departed: &[(crate::Entity, crate::Transform3d)],
-        skip: impl Fn(std::any::TypeId) -> usize,
-    ) {
-        if let Some(latest) = self.ticks.back_mut()
-            && latest.tick == tick
-        {
-            latest.events.copy_events(events, skip);
-            departed.clone_into(&mut latest.departed);
-            return;
-        }
-        let mut reusable = if self.ticks.len() == capacity {
-            let oldest = self.ticks.pop_front().expect("full event ring");
-            self.overwritten_through = Some(oldest.tick);
-            for (kind, count) in oldest.events.lengths().filter(|(_, count)| *count != 0) {
-                let total = self.overwritten.entry(kind).or_default();
-                *total = total.saturating_add(count as u64);
-            }
-            oldest
-        } else {
-            EventTick::default()
-        };
-        reusable.tick = tick;
-        reusable.events.copy_events(events, skip);
-        departed.clone_into(&mut reusable.departed);
-        self.ticks.push_back(reusable);
-    }
-
-    fn read<E: Event>(
-        &self,
-        after: Option<u64>,
-        through: u64,
-        scratch: &mut FrameEvents<E>,
-    ) -> u32 {
-        scratch.events.clear();
-        if scratch.tick == after && after == Some(through) {
-            return 0;
-        }
-        let first = after.map_or(0, |tick| tick.saturating_add(1));
-        let mutable_cursor = scratch.tick != after;
-        let mut previous = if mutable_cursor {
-            self.overwritten
-                .get(&std::any::TypeId::of::<E>())
-                .copied()
-                .unwrap_or(0)
-        } else {
-            scratch.read
-        };
-        let mut through_count = self
-            .overwritten
-            .get(&std::any::TypeId::of::<E>())
-            .copied()
-            .unwrap_or(0);
-        for EventTick { tick, events, .. } in self
-            .ticks
-            .iter()
-            .take_while(|recorded| recorded.tick <= through)
-        {
-            let values = events.read::<E>();
-            through_count = through_count.saturating_add(values.len() as u64);
-            if *tick >= first {
-                scratch.events.extend_from_slice(values);
-            } else if mutable_cursor {
-                previous = through_count;
-            }
-        }
-        scratch.tick = Some(through);
-        scratch.read = through_count;
-        let missed = through_count
-            .saturating_sub(previous)
-            .saturating_sub(scratch.events.len() as u64);
-        u32::try_from(missed).unwrap_or(u32::MAX)
-    }
-
-    // Returns whether the rewind predates the cumulative counts we can restore.
-    pub(crate) fn truncate(&mut self, tick: u64) -> bool {
-        self.ticks.retain(|recorded| recorded.tick <= tick);
-        if self.overwritten_through.is_some_and(|last| tick < last) {
-            self.overwritten_through = None;
-            self.overwritten.clear();
-            return true;
-        }
-        false
-    }
-}
 
 #[derive(Default)]
 pub(crate) struct ScreenState {
@@ -1468,7 +1351,7 @@ impl ScreenState {
         world: &State,
         names: &crate::scene::Names,
         events: &EventRing,
-        tick: u64,
+        reached: u64,
         frame: Frame,
         runtime: &Runtime,
         page: &thrum_core::sim::PublicationPage,
@@ -1511,7 +1394,7 @@ impl ScreenState {
                 world,
                 names,
                 events,
-                committed_tick: tick,
+                reached,
                 page,
                 standing: self.standing(world, runtime, standing::Source::Page(page)),
                 alpha,
@@ -1553,7 +1436,7 @@ impl ScreenState {
             if let Some(before) = observation {
                 before.record(self);
             }
-            callback.cursor.last_tick = Some(tick);
+            callback.cursor.last = Some(callback.cursor.reaches(reached));
             callback.cursor.baseline = None;
         }
         self.interface.get_mut().settle();

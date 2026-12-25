@@ -74,6 +74,67 @@ pub(super) fn limits(map: &Ident, field: &Field, sent: bool) -> syn::Result<Toke
     Ok(quote!(::thrum::__derive::AimLimits::new(#low, #high)))
 }
 
+/// The limits a field's `#[zoom(least..=most)]` gives, or the default ones.
+pub(super) fn zoom_limits(map: &Ident, field: &Field, sent: bool) -> syn::Result<Tokens> {
+    let mut attributes = field
+        .attrs
+        .iter()
+        .filter(|attr| attr.path().is_ident("zoom"));
+    let Some(attribute) = attributes.next() else {
+        return Ok(quote!(::thrum::__derive::ZoomLimits::DEFAULT));
+    };
+    let name = field.ident.as_ref().expect("named field");
+    let refuse = |span, problem: &str| {
+        syn::Error::new(
+            span,
+            format!(
+                "T0242: {map}::{name} {problem} Write #[zoom(0.5..=4.0)], in times as large, from the furthest out to the furthest in."
+            ),
+        )
+    };
+    if let Some(second) = attributes.next() {
+        return Err(refuse(
+            second.span(),
+            "has two #[zoom] attributes. Keep one.",
+        ));
+    }
+    if sent {
+        return Err(syn::Error::new(
+            attribute.span(),
+            format!(
+                "T0242: {map}::{name} is #[sent], so no device changes it. Remove #[zoom], or replace #[sent] with #[bind(..)]."
+            ),
+        ));
+    }
+    let [low, high] = attribute
+        .parse_args_with(|input: ParseStream<'_>| {
+            let low = degrees(input)?;
+            input.parse::<Token![..=]>()?;
+            Ok([low, degrees(input)?])
+        })
+        .map_err(|error| {
+            refuse(
+                error.span(),
+                "has no zoom range the SDK can read, which takes numbers and no constants.",
+            )
+        })?;
+    if low >= high {
+        return Err(refuse(
+            attribute.span(),
+            &format!("has a zoom range out of order, from {low} to {high}."),
+        ));
+    }
+    if low < 1.0 / 256.0 || high > 256.0 {
+        return Err(refuse(
+            attribute.span(),
+            &format!(
+                "has a zoom range past what is drawn, from {low} to {high}. Keep it from 1/256 to 256."
+            ),
+        ));
+    }
+    Ok(quote!(::thrum::__derive::ZoomLimits::new(#low, #high)))
+}
+
 fn degrees(input: ParseStream<'_>) -> syn::Result<f32> {
     let minus = input.parse::<Option<Token![-]>>()?.is_some();
     let value = match input.parse::<syn::Lit>()? {
@@ -136,6 +197,15 @@ impl<'a> Looks<'a> {
                 &this_aims,
                 &format!(
                     "T0242: {map}::{name} is not an Aim, so it has no pitch to limit. Remove #[aim], or make the field an Aim."
+                ),
+            );
+        }
+        if field.attrs.iter().any(|attr| attr.path().is_ident("zoom")) {
+            self.check(
+                ty.span(),
+                &quote!(<#ty as ::thrum::__derive::BoundField>::KIND == 64),
+                &format!(
+                    "T0242: {map}::{name} is not a Zoom, so it has nothing to limit. Remove #[zoom], or make the field a Zoom."
                 ),
             );
         }
