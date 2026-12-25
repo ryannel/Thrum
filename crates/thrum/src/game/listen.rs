@@ -141,7 +141,7 @@ impl TestGame {
         self.finish_unseen_tick()?;
         let stepped = f64::from(ticks) / f64::from(self.authority.program.rate());
         let stepped = if ticks == 0 { 10.0 } else { stepped };
-        let seconds = seconds.unwrap_or(stepped);
+        let seconds = seconds.unwrap_or(stepped).max(0.0);
         let heard = self.hear_last(seconds).ok_or_else(|| {
             Error::invalid(
                 "listen",

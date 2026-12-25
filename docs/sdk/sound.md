@@ -366,7 +366,7 @@ pitch with the names on it, and a line for each sound that is green where it com
 
 `thrum mcp` has the same for the game that is running. `listen` with `{"ticks":300}` plays a paused game on and tells of
 those five seconds. `listen` with `{"seconds":20}` tells of the last twenty of a game that somebody is playing, of which
-two minutes are kept, and `listen` with `{"path":"assets/sounds/step.wav","all":true}` of a recording. `all` is `--all`.
+two minutes are kept, and `"all":true` is `--all`.
 
 ### Make a sound come through
 

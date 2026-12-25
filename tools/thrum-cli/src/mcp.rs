@@ -348,6 +348,13 @@ impl<'a> Session<'a> {
         if arguments.is_null() {
             arguments = json!({});
         }
+        if name == "more"
+            && let Some(inner) = arguments["arguments"].as_str()
+            && let Ok(inner @ Value::Object(_)) = serde_json::from_str(inner)
+        {
+            // Some clients write an object of any shape as text.
+            arguments["arguments"] = inner;
+        }
         arguments::settle(&tool.input_schema, &mut arguments);
         arguments::check(name, tool, &arguments)?;
         if name == "more" {
@@ -638,13 +645,9 @@ impl<'a> Session<'a> {
         Ok(reply)
     }
 
-    /// What a player would have heard of the running game, or what a recording is like.
+    /// What a player would have heard of the running game.
     fn listen(&mut self, input: &Value) -> Result<Value> {
         let all = input["all"] == true;
-        if let Some(file) = input["path"].as_str() {
-            let file = self.game.join(file);
-            return crate::listen::tell(&file, &crate::fs::read(&file)?, all, None)?.answer();
-        }
         let ticks = input["ticks"].as_u64().unwrap_or(0);
         let mut left = ticks;
         while left > 0 {

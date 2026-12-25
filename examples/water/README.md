@@ -152,7 +152,7 @@ surveys hold discharge constant. Use `?walk=river` for the spring and its changi
 
 To put your own surveyed river on the map, start from
 [the surveyed river example](examples/surveyed_river.rs) and
-[its guide](../../docs/sdk/water.md#use-a-river-you-surveyed).
+[its guide](../../docs/WATER.md#use-a-river-you-surveyed).
 
 `python3 scripts/valley_cost.py guard replay` checks the CPU surveys, instancing and comparator.
 `python3 scripts/valley_cost.py guard chart-support` checks the prepared indices against

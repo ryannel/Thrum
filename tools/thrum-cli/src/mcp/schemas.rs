@@ -163,7 +163,8 @@ pub(crate) fn builtin_tools() -> Vec<(&'static str, McpEntry)> {
 }
 
 /// The tools that `more` calls. `takes` is a module's own, which says there that it is one.
-const SELDOM: [&str; 9] = [
+const SELDOM: [&str; 10] = [
+    "inspect",
     "takes",
     "minds",
     "frame_costs",
@@ -178,7 +179,7 @@ const SELDOM: [&str; 9] = [
 fn more() -> (&'static str, McpEntry) {
     tool(
         "more",
-        "Call a tool that this list leaves out. takes keeps, replays, compares and marks recorded turns. minds says what 3D characters think. frame_costs reads a picture's costs again. profile times every rule and watch_entity follows an entity; events drains their rows and unsubscribe ends them. network reads or worsens a match's link. scenes lists engine scenes.",
+        "Call a tool that this list leaves out. takes keeps, replays and compares recorded turns. minds says what 3D characters think. frame_costs reads a picture's costs again. profile times every rule, watch_entity follows an entity, events drains their rows and unsubscribe ends them. network reads or worsens a match's link. inspect reports on a model's file. scenes lists engine scenes.",
         vec![
             ("tool", choice("Which tool.", &SELDOM), true),
             (
@@ -192,9 +193,8 @@ fn more() -> (&'static str, McpEntry) {
 }
 
 /// The tools that look at, or change, one of two versions of a game.
-const ONE_SIDED: [&str; 10] = [
-    "status", "entities", "entity", "resource", "settings", "edit", "picture", "pixel", "listen",
-    "log",
+const ONE_SIDED: [&str; 9] = [
+    "status", "entities", "entity", "resource", "settings", "edit", "picture", "pixel", "log",
 ];
 
 fn beside() -> Value {
@@ -396,7 +396,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "describe",
-            "Whether a game can do something: section capabilities with any words as name, such as split screen, answers yes with code, or no with what there is instead. Also commands, tools, errors and settings. Default: the index.",
+            "Whether a game can do something: any words as name, such as split screen, get yes with code, or no with what there is instead. With a section, one of its entries. Default: the index.",
             vec![
                 (
                     "section",
@@ -405,7 +405,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "name",
-                    text("With a section, the one entry to read, or for capabilities a question."),
+                    text("A question, or the section's entry to read."),
                     false,
                 ),
             ],
@@ -784,12 +784,11 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "listen",
-            "What a player hears, in words, a picture and a WAV file: what clips, each sound with its line, side and what hid it, and what was not heard.",
+            "What a player hears, in words, a picture and a WAV file: what clips, what hid what and what was not heard.",
             vec![
-                ("ticks", whole("First step a paused solo game this many ticks, and tell of those.", 0, Some(7200)), false),
-                ("seconds", json!({"type": "number", "minimum": 0.1, "maximum": 120, "description": "Tell of the last ones. Default 10."}), false),
-                ("all", flag("Tell of every play and every sound."), false),
-                ("path", text("A recording to tell of instead."), false),
+                ("ticks", whole("First step a paused solo game this many.", 0, Some(7200)), false),
+                ("seconds", json!({"type": "number", "description": "Tell of the last ones."}), false),
+                ("all", flag("Tell of every play."), false),
             ],
             &[],
         ),

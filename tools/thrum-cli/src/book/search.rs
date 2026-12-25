@@ -1,6 +1,9 @@
 //! Rank everything the book names against a few words.
 
-use super::{chapter, chapters, codes, items, sections};
+use super::{
+    chapter, chapters, codes, items, sections,
+    words::{Search, rank},
+};
 use crate::{
     command_table::CommandTable,
     reach::{self, Kind},
@@ -15,52 +18,6 @@ const MOST: usize = 10;
 pub(crate) struct Hit {
     pub(crate) name: String,
     pub(crate) about: String,
-}
-
-/// Somebody's words, as they are compared: each in one spelling, without the common ones.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Search {
-    said: Vec<String>,
-    /// The parts of names written as other engines write them.
-    apart: Vec<String>,
-}
-
-impl Search {
-    pub(crate) fn new(words: &str) -> Self {
-        Self {
-            said: spelled(words),
-            apart: spelled(&parted(words)),
-        }
-    }
-
-    /// How many words it is, with `HingeJoint2D` as three.
-    pub(crate) fn len(&self) -> usize {
-        self.said.len().max(self.apart.len())
-    }
-
-    /// Whether every word of a name was said.
-    pub(crate) fn holds(&self, name: &Self) -> bool {
-        let all = |words: &[String]| {
-            let said = |word| self.said.contains(word) || self.apart.contains(word);
-            !words.is_empty() && words.iter().all(said)
-        };
-        all(&name.said) || all(&name.apart)
-    }
-
-    /// Whether it has a word that none of these have.
-    pub(crate) fn adds_to(&self, others: &[&Self]) -> bool {
-        let known = |word| {
-            others
-                .iter()
-                .any(|other| other.said.contains(word) || other.apart.contains(word))
-        };
-        !self.said.iter().all(known) && !self.apart.iter().all(known)
-    }
-
-    /// How many of the words a text has, and how well: a title counts for more than a body.
-    pub(crate) fn rank(&self, title: &str, body: &str) -> (usize, usize) {
-        rank(&self.said, title, body)
-    }
 }
 
 /// The closest headings, items, codes, commands, tools, tasks and things that are not built, best
@@ -112,7 +69,7 @@ fn named(table: &CommandTable, words: &[String], hits: &mut Vec<Ranked>) {
     for want in reach::wants() {
         if want.kind == Kind::Task {
             let about = format!("{}: {}", want.asked, want.told);
-            add(want.read.clone(), &about, want.asked, want.told);
+            add(want.read.clone(), &about, want.asked, &want.told);
         } else if want.kind == Kind::Missing {
             let about = format!("Not built: {}. Instead: {}", want.asked, want.told);
             add("not-built".to_owned(), &about, want.asked, "");
@@ -141,48 +98,6 @@ fn named(table: &CommandTable, words: &[String], hits: &mut Vec<Ranked>) {
     }
 }
 
-/// The parts of names written as other engines write them: `RigidBody3D` is a rigid body in 3D.
-fn parted(words: &str) -> String {
-    let mut apart = String::new();
-    for word in words.split(|character: char| !character.is_alphanumeric()) {
-        let (flat, size) = ["2D", "3D", "2d", "3d"]
-            .iter()
-            .find_map(|size| Some((word.strip_suffix(size)?, *size)))
-            .unwrap_or((word, ""));
-        let mut before = ' ';
-        for character in flat.chars() {
-            if character.is_uppercase() && before.is_lowercase() {
-                apart.push(' ');
-            }
-            apart.push(character);
-            before = character;
-        }
-        apart.push(' ');
-        apart.push_str(size);
-        apart.push(' ');
-    }
-    apart
-}
-
-/// The words that say something, each in one spelling for a noun and its plural.
-fn spelled(words: &str) -> Vec<String> {
-    words
-        .split(|character: char| !character.is_alphanumeric() && character != '_')
-        .filter(|word| word.len() > 1 && !COMMON.contains(&word.to_lowercase().as_str()))
-        .map(|word| {
-            let word = word.to_lowercase();
-            if let Some(stem) = word.strip_suffix("ies").filter(|stem| stem.len() > 2) {
-                return format!("{stem}y");
-            }
-            word.strip_suffix("es")
-                .filter(|stem| stem.ends_with("sh") || stem.ends_with("ch") || stem.ends_with('x'))
-                .or_else(|| word.strip_suffix('s'))
-                .filter(|stem| stem.len() > 2 && !stem.ends_with('s'))
-                .map_or(word.clone(), str::to_owned)
-        })
-        .collect()
-}
-
 /// A result with the words it matched and its score.
 type Ranked = (usize, usize, String, String);
 
@@ -193,7 +108,7 @@ fn asked_by_name(words: &Search) -> Vec<Ranked> {
     rows.filter(|row| row.want.kind != Kind::Task)
         .map(|row| {
             let (said, want) = (row.said, row.want);
-            let first = if want.built() && row.len() < 2 {
+            let first = if want.built() && row.words < 2 {
                 0
             } else {
                 100
@@ -203,37 +118,9 @@ fn asked_by_name(words: &Search) -> Vec<Ranked> {
             } else {
                 format!("Not built: {said}. Instead: {}", want.told)
             };
-            (first + row.len(), 1000, want.read.clone(), about)
+            (first + row.words, 1000, want.read.clone(), about)
         })
         .collect()
-}
-
-const COMMON: &[&str] = &[
-    "a", "an", "and", "are", "be", "can", "did", "do", "does", "for", "from", "how", "i", "in",
-    "is", "it", "my", "not", "of", "on", "or", "so", "that", "the", "this", "to", "what", "when",
-    "where", "which", "why", "with",
-];
-
-/// How many of the words a text has, and how well: a title counts for more than a body.
-fn rank(words: &[String], title: &str, body: &str) -> (usize, usize) {
-    let (title, body) = (title.to_lowercase(), body.to_lowercase());
-    let (mut matched, mut score) = (0, 0);
-    for word in words {
-        let whole = title
-            .split(|character: char| !character.is_alphanumeric())
-            .any(|part| part == word || part.strip_suffix('s') == Some(word));
-        let points = if whole {
-            40
-        } else if title.contains(word.as_str()) {
-            15
-        } else {
-            body.matches(word.as_str()).count().min(6)
-        };
-        matched += usize::from(points > 0);
-        score += points;
-    }
-    // Among equal matches, the shorter title is the closer one.
-    (matched, score * 100 / (100 + title.len()))
 }
 
 #[cfg(test)]
