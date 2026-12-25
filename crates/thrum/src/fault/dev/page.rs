@@ -51,13 +51,16 @@ const TOLD: f64 = 1000.0;
 const STOPS: f64 = 5000.0;
 /// The most rounds of loops between two readings of the clock.
 const MOST: u32 = 1 << 12;
+/// The most that one reading adds to how long a rule runs, in milliseconds. A page that a busy computer
+/// leaves standing comes back to one long step, and a rule that hangs takes many short ones.
+const LONGEST: f64 = 250.0;
 
 /// How far the running rule is.
 #[derive(Clone, Copy)]
 struct Watch {
-    /// The call that `since` belongs to.
+    /// The call that `taking` belongs to.
     call: u64,
-    since: f64,
+    taking: f64,
     read: f64,
     rounds: u32,
     told: bool,
@@ -68,7 +71,7 @@ thread_local! {
     static WATCH: Cell<Watch> = const {
         Cell::new(Watch {
             call: 0,
-            since: 0.0,
+            taking: 0.0,
             read: 0.0,
             rounds: MOST,
             told: false,
@@ -125,7 +128,7 @@ pub extern "C" fn thrum_look() -> u32 {
     if watch.call != call {
         watch = Watch {
             call,
-            since: time,
+            taking: 0.0,
             read: time,
             rounds: watch.rounds,
             told: false,
@@ -140,7 +143,8 @@ pub extern "C" fn thrum_look() -> u32 {
     } else if step < 5.0 {
         watch.rounds = (watch.rounds * 2).min(MOST);
     }
-    let taking = time - watch.since;
+    watch.taking += step.min(LONGEST);
+    let taking = watch.taking;
     if taking > TOLD && !watch.told {
         watch.told = true;
         let busy = Busy {

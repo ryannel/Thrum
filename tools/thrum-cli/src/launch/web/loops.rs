@@ -14,6 +14,12 @@ pub(in crate::launch) const LOOK: &str = "thrum_look";
 /// The rounds before the first call. One more would need a second byte, or the program reads it as a
 /// number below zero, which is four thousand million rounds.
 const ROUNDS: u8 = 63;
+/// The number of the stack's end, by the name it is exported under.
+const STACK: &str = "__stack_pointer";
+/// The bytes to leave below the stack's end while the engine is called, 256 as an instruction holds it.
+/// A function that calls no other keeps up to 128 there without moving the end, and the engine would
+/// write over them.
+const SPARED: [u8; 2] = [0x80, 0x02];
 
 /// The same program with the loops of these crates counted, or nothing if it can't be read.
 pub(super) fn counted(wasm: &[u8], crates: &[String]) -> Option<Vec<u8>> {
@@ -27,7 +33,9 @@ pub(super) fn counted(wasm: &[u8], crates: &[String]) -> Option<Vec<u8>> {
     let sections = sections(wasm)?;
     let find = |id: u8| sections.iter().find(|section| section.id == id);
     let imports = find(2).map_or(Some(Imports::default()), |it| imports(it.body))?;
-    let look = exported(find(7)?.body, LOOK)?;
+    let exports = find(7)?.body;
+    let look = exported(exports, 0, LOOK)?;
+    let stack = exported(exports, 3, STACK)?;
     let globals = Reader(find(6)?.body).number()?;
     let count = u32::try_from(imports.globals + globals).ok()?;
     let own = own_functions(&sections, &marks)?;
@@ -44,7 +52,7 @@ pub(super) fn counted(wasm: &[u8], crates: &[String]) -> Option<Vec<u8>> {
                 body.extend([0x7f, 1, 0x41, ROUNDS, 0x0b]);
                 body
             }
-            10 => code(section.body, imports.functions, &own, look, count)?,
+            10 => code(section.body, imports.functions, &own, [look, stack, count])?,
             _ => section.body.to_vec(),
         };
         out.push(section.id);
@@ -103,14 +111,14 @@ fn imports(body: &[u8]) -> Option<Imports> {
     Some(found)
 }
 
-/// The index of the function with this name among the exports.
-fn exported(body: &[u8], wanted: &str) -> Option<u32> {
+/// The index of the export of this kind and name.
+fn exported(body: &[u8], wanted: u8, name: &str) -> Option<u32> {
     let mut rest = Reader(body);
     for _ in 0..rest.number()? {
-        let name = rest.name()?;
+        let found = rest.name()?;
         let kind = rest.byte()?;
         let index = rest.number()?;
-        if name == wanted.as_bytes() && kind == 0 {
+        if found == name.as_bytes() && kind == wanted {
             return u32::try_from(index).ok();
         }
     }
@@ -146,19 +154,30 @@ fn own_functions(sections: &[Section<'_>], marks: &[String]) -> Option<Vec<u64>>
     None
 }
 
-fn code(body: &[u8], imported: u64, own: &[u64], look: u32, count: u32) -> Option<Vec<u8>> {
-    let (mut get, mut set, mut ask) = (vec![0x23], vec![0x24], vec![0x10]);
-    write(&mut get, count.into());
-    write(&mut set, count.into());
-    write(&mut ask, look.into());
+fn code(
+    body: &[u8],
+    imported: u64,
+    own: &[u64],
+    [look, stack, count]: [u32; 3],
+) -> Option<Vec<u8>> {
+    let with = |opcode: u8, index: u32| {
+        let mut instruction = vec![opcode];
+        write(&mut instruction, index.into());
+        instruction
+    };
+    let (get, set, ask) = (with(0x23, count), with(0x24, count), with(0x10, look));
+    let (end, to_end) = (with(0x23, stack), with(0x24, stack));
+    let spared = |opcode: u8| [&end, &[0x41][..], &SPARED, &[opcode], &to_end].concat();
     // When none is left, the engine says how many there are now. Then take one.
     let none_left = [0x45, 0x04, 0x40];
     let less_one = [0x41, 1, 0x6b];
     let begins = [
         &get,
         &none_left[..],
+        &spared(0x6b),
         &ask,
         &set,
+        &spared(0x6a),
         &[0x0b],
         &get,
         &less_one,
@@ -344,9 +363,11 @@ mod tests {
         section(1, &[2, 0x60, 0, 0, 0x60, 0, 1, 0x7f]);
         section(3, &[3, 0, 0, 1]);
         section(6, &[1, 0x7f, 1, 0x41, 0, 0x0b]);
-        let mut exports = vec![1, 10];
+        let mut exports = vec![2, 10];
         exports.extend(LOOK.as_bytes());
-        exports.extend([0, 2]);
+        exports.extend([0, 2, 15]);
+        exports.extend(STACK.as_bytes());
+        exports.extend([3, 0]);
         section(7, &exports);
         let endless = [7, 0, 0x03, 0x40, 0x0c, 0, 0x0b, 0x0b];
         let mut code = vec![3];
@@ -371,11 +392,15 @@ mod tests {
     fn only_the_games_own_loops_are_counted() {
         let wasm = program();
         let counted = counted(&wasm, &["marsh".to_owned()]).expect("a program that can be read");
-        // The engine's function is number 2, and the new global number 1.
+        // The engine's function is number 2, the stack's end global 0, and the new global number 1.
         let round = [
-            0x03, 0x40, 0x23, 1, 0x45, 0x04, 0x40, 0x10, 2, 0x24, 1, 0x0b, 0x23, 1, 0x41, 1, 0x6b,
-            0x24, 1, 0x0c, 0, 0x0b, 0x0b,
-        ];
+            &[0x03, 0x40, 0x23, 1, 0x45, 0x04, 0x40][..],
+            &[0x23, 0, 0x41, 0x80, 2, 0x6b, 0x24, 0],
+            &[0x10, 2, 0x24, 1],
+            &[0x23, 0, 0x41, 0x80, 2, 0x6a, 0x24, 0],
+            &[0x0b, 0x23, 1, 0x41, 1, 0x6b, 0x24, 1, 0x0c, 0, 0x0b, 0x0b],
+        ]
+        .concat();
         let rounds = |code: &[u8]| counted.windows(code.len()).filter(|at| *at == code).count();
         assert_eq!(rounds(&round), 1);
         assert_eq!(
