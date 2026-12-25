@@ -1,5 +1,9 @@
 //! The house, the square and the town: what stands in them, who walks there and what he is told.
 
+mod manor;
+
+pub use manor::manor;
+
 use thrum::{SceneType, prelude::*};
 
 /// What the player does.
@@ -14,7 +18,7 @@ pub struct Walk {
 }
 
 pub(crate) const GROUND: Layer = Layer::new("ground");
-pub(crate) const PEOPLE: Layer = Layer::new("people");
+const PEOPLE: Layer = Layer::new("people");
 const STALL: Mark = Mark::new("stall");
 /// Where people stand in the shop.
 const COUNTER: Mark = Mark::new("counter");

@@ -157,6 +157,9 @@ fn sounds(used: Events<DoorUsed3d>, mut audio: Audio) {
 - **Lamps shine through as it opens,** for the leaf is a model like any other, and its shadow turns with it.
 - **A player's own walk** has to meet it: `Space3d::move_shape` does, with the leaf's layer in `.on(..)`, and
   `Level3d::move_shape` knows only the level.
+- **In a match** everybody has the same doors, open at the same tick. A leaf moves as everybody's input comes in, so a
+  player's walk that meets one takes `Space3d` and is
+  [`.unpredicted()`](multiplayer.md#one-controller).
 
 A door that hangs loose, creaks in the wind and is pushed by what bumps into it is [a hinge](joints.md#hang-a-door), and
 walkers do not open it. In 2D there are no walkers and no `Door3d`.

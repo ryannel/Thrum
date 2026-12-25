@@ -11,7 +11,6 @@
 )]
 
 pub mod judge;
-mod manor;
 pub mod rehearsal;
 mod rules;
 
@@ -35,8 +34,8 @@ pub fn house() -> Game {
 /// Describe the manor and its six guards.
 pub fn manor() -> Game {
     Game::new("Manor")
-        .add(rules_module!(crate::manor))
-        .scene(manor::manor)
+        .add(rules_module!(crate::rules))
+        .scene(rules::manor)
 }
 
 /// Describe the square with the requested number of people.

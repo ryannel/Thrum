@@ -66,10 +66,11 @@ mod rules {
         }
     }
 
-    pub(super) fn patrol(mut guards: Query<'_, &mut Walker3d>, tick: Tick) {
-        let north = tick.number().0 / 300 % 2 == 0;
-        for guard in &mut guards {
-            guard.walk_to(vec3(1, 0, if north { -3 } else { 3 }));
+    pub(super) fn patrol(mut guards: Query<'_, (&mut Walker3d, &Transform3d)>) {
+        for (guard, at) in &mut guards {
+            if guard.stood() > seconds(1) {
+                guard.walk_to(vec3(1, 0, if at.position.z > 0 { -3 } else { 3 }));
+            }
         }
     }
 }
@@ -87,7 +88,11 @@ fn house() -> Game {
         .scene(|scene: &mut Scene| {
             scene.ground(Ground::flat().on(GROUND));
             scene.on_enter(rules::build);
-            scene.players().spawn(rules::walker).control(rules::walk);
+            scene
+                .players()
+                .spawn(rules::walker)
+                .control(rules::walk)
+                .unpredicted();
             scene.rules((rules::hand, rules::patrol));
             scene.rules((doors3d::step, walkers3d::step));
         })
