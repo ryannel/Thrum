@@ -260,7 +260,7 @@ impl PreparedSynthetic {
         }
         if let Some(view) = self.pending_view.take() {
             self.view_sample = view;
-            self.jitter_phase = (self.jitter_phase + 1) % super::view::JITTER_FRAMES;
+            self.jitter_phase = (self.phase_of(&view) + 1) % super::view::JITTER_FRAMES;
             self.history.submitted();
             if let Some(soft) = self.soft_sun.as_mut() {
                 soft.submitted();
@@ -277,6 +277,14 @@ impl PreparedSynthetic {
             if let Some(probes) = &mut self.probe_volume {
                 probes.submitted();
             }
+        }
+    }
+
+    /// Have a detached capture read the light that the probes hold, and leave it for the picture after
+    /// it. `cut` says that they may hold another place's.
+    pub(crate) fn hold_probes(&mut self, queue: &wgpu::Queue, cut: bool) {
+        if let Some(probes) = &mut self.probe_volume {
+            probes.hold(queue, cut);
         }
     }
 

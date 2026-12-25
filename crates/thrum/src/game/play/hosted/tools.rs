@@ -78,7 +78,7 @@ impl World {
             ));
         }
         let link = game.dev_link.as_mut();
-        link.map(|link| link.browser_send()).unwrap_or_default()
+        link.map_or_default(|link| link.browser_send())
     }
 }
 

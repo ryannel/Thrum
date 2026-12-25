@@ -1385,17 +1385,10 @@ impl PreparedSynthetic {
         if drawn != output && !self.supports_render_scale() {
             return Err(RenderError::UnsupportedRenderScale);
         }
-        if scene.view.history_reset() {
-            // Frames that build on nothing begin the sequence too, so that a view which is cut to
-            // twice is the same picture twice.
-            self.jitter_phase = 0;
-        }
         let view = if scene.view.jitter_enabled() || scene.view.reconstruction() {
-            // Nothing drawn before a cut is seen after it, not even in where the samples lie.
-            if scene.view.history_reset() {
-                self.jitter_phase = 0;
-            }
-            scene.view.at_jitter_phase(self.jitter_phase, drawn)
+            scene
+                .view
+                .at_jitter_phase(self.phase_of(&scene.view), drawn)
         } else {
             scene.view
         };
@@ -1591,6 +1584,16 @@ impl PreparedSynthetic {
                 .as_ref()
                 .is_some_and(SyntheticView::history_reset),
         )
+    }
+
+    /// Where in the sequence of sample positions a view is drawn. Nothing drawn before a cut is seen
+    /// after it, not even in where the samples lie, so a view cut to twice is the same picture twice.
+    fn phase_of(&self, view: &SyntheticView) -> u32 {
+        if view.history_reset() {
+            0
+        } else {
+            self.jitter_phase
+        }
     }
 
     pub(crate) fn pending_jitter_phase(&self) -> Option<u32> {
