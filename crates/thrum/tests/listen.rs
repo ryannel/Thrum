@@ -169,3 +169,23 @@ fn a_game_without_cooked_sounds_says_what_to_do() -> Result {
     );
     Ok(())
 }
+
+/// A tool that pauses a game and steps it hears the loops that a pause holds.
+#[cfg(feature = "dev")]
+#[test]
+fn a_game_that_is_stepped_keeps_its_loops() -> Result {
+    let mut game = Game::new("Night")
+        .scene(night)
+        .component::<Hinge>()
+        .test()?;
+    game.__listen_to(products())?;
+    let mut link = super::frame_costs::Link::to(game);
+    link.request(serde_json::json!({"request": "pause"}));
+    let stepped = link.request(serde_json::json!({"request": "step", "ticks": 30}));
+    assert!(stepped["error"].is_null(), "{stepped}");
+    let heard = link.game.heard();
+    assert!(heard.of(RAIN).loudness() > -40.0, "{heard}");
+    let told = link.request(serde_json::json!({"request": "listen", "ticks": 30}));
+    assert!(told["result"]["wav"].is_string(), "{told}");
+    Ok(())
+}

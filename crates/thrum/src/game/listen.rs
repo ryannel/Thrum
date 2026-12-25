@@ -103,6 +103,11 @@ impl TestGame {
     pub(super) fn hear_tick(&mut self) -> Result {
         if self.listening {
             let tick = crate::Num::ratio(1, u64::from(self.authority.program.rate()));
+            // Only a tool steps a game that a tool holds.
+            #[cfg(all(feature = "dev", feature = "play"))]
+            {
+                self.screen.speaker.get_mut().stepped = self.screen.tool_hold.is_some();
+            }
             self.draw(tick.float())?;
             self.submit_screen_picture();
         }

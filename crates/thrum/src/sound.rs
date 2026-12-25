@@ -993,6 +993,8 @@ pub(crate) struct Speaker {
     entities: BTreeMap<Entity, EntityVoice>,
     /// The entities' places are in a 3D scene.
     deep: bool,
+    /// The picture is of a tick that a tool stepped in a game it holds, whose sounds go on for it.
+    pub(crate) stepped: bool,
     music: Option<PlayingMusic>,
     seed: u64,
     next_event: u64,
@@ -1297,7 +1299,7 @@ impl Speaker {
         place: &dyn Fn(thrum_core::Handle, Entity) -> Option<[f32; 3]>,
     ) {
         use crate::data::Stored;
-        let held = crate::runtime::State::paused(world);
+        let held = crate::runtime::State::paused(world) && !self.stepped;
         let shown = &self.shown;
         let mut entities = BTreeMap::new();
         let mut hear = |handle, id: thrum_core::StableId, sound: Option<&Stored<Sound>>, stands| {
