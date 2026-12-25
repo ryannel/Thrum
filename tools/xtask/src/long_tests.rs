@@ -1,4 +1,4 @@
-//! `./dev long-tests`: the ignored long tests and the device tests behind a Cargo feature, from
+//! `./dev long-tests [<package>...]`: the ignored long tests and the device tests behind a Cargo feature, from
 //! `.config/long-tests.txt`. Everything is built first. Each build's cases then run side by side, each in
 //! a process of its own, while the run holds the GPU.
 
@@ -154,6 +154,38 @@ impl MainTierList {
             }
         }
         Ok(list)
+    }
+
+    /// The packages of the list among `changed`, or all of them where it is not known what changed.
+    fn packages(&self, changed: Option<&BTreeSet<String>>) -> BTreeSet<&str> {
+        let long = self.long.iter().map(|entry| &entry.package);
+        let packages = long.chain(self.features.iter().map(|entry| &entry.package));
+        let kept = packages.filter(|name| changed.is_none_or(|changed| changed.contains(*name)));
+        kept.map(String::as_str).collect()
+    }
+
+    /// The lines of these packages, or why there is one with none.
+    fn lines_of(&self, packages: &[String]) -> Result<Vec<String>, String> {
+        let known = self.packages(None);
+        if let Some(name) = packages.iter().find(|name| !known.contains(name.as_str())) {
+            let known: Vec<&str> = known.into_iter().collect();
+            return Err(format!(
+                "{name} has no line in {LIST}; those that have are {}",
+                known.join(", ")
+            ));
+        }
+        let long = self
+            .long
+            .iter()
+            .filter(|entry| packages.contains(&entry.package));
+        let features = self
+            .features
+            .iter()
+            .filter(|entry| packages.contains(&entry.package));
+        Ok(long
+            .map(LongTestBinary::label)
+            .chain(features.map(FeatureTests::variant))
+            .collect())
     }
 
     /// Keeps the entries `only` names, as an earlier run names those it did not pass. A name the
@@ -378,6 +410,29 @@ impl Outcome {
     }
 }
 
+/// `./dev long-tests [<package>...]`: the whole list, or the lines of these packages.
+pub(crate) fn command(root: &Path, packages: &[String]) -> Result<u8, Box<dyn Error>> {
+    let only = MainTierList::read(root)?.lines_of(packages)?;
+    Ok(run(root, &only)?.code)
+}
+
+/// What a check that ran every CPU test of `changed` packages leaves to the long tests, which take
+/// minutes to build and the GPU to run.
+pub(crate) fn left_out(
+    root: &Path,
+    changed: Option<&BTreeSet<String>>,
+) -> Result<Option<String>, Box<dyn Error>> {
+    let list = MainTierList::read(root)?;
+    let packages: Vec<&str> = list.packages(changed).into_iter().collect();
+    Ok((!packages.is_empty()).then(|| {
+        let names = packages.join(" ");
+        let names = if changed.is_none() { "" } else { &names };
+        format!("not run: the long tests of what changed. Run ./dev long-tests {names}")
+            .trim_end()
+            .to_owned()
+    }))
+}
+
 /// Runs the list, or the lines `only` names. A GPU is required. A feature line's case that its time
 /// limit stopped runs once more, alone, after every other.
 pub(crate) fn run(root: &Path, only: &[String]) -> Result<Judged, Box<dyn Error>> {
@@ -551,6 +606,23 @@ mod tests {
             "feature:game:draw,render/x".into(),
         ]);
         assert_eq!((list.long.len(), list.features.len()), (1, 1));
+        let whole = MainTierList::parse(TEXT).unwrap();
+        let changed = BTreeSet::from(["model".to_owned(), "game".into(), "other".into()]);
+        assert_eq!(
+            Vec::from_iter(whole.packages(Some(&changed))),
+            ["game", "model"]
+        );
+        assert_eq!(whole.packages(None).len(), 4);
+        assert_eq!(
+            whole.lines_of(&["game".into(), "sea".into()]).unwrap(),
+            ["sea it", "feature:game:draw,render/x"]
+        );
+        assert!(
+            whole
+                .lines_of(&["other".into()])
+                .unwrap_err()
+                .contains("game, model")
+        );
         // A repeat of an entry that left the list repeats everything, never nothing.
         list.narrow(&["model blend".into(), "sea gone".into()]);
         assert_eq!((list.long.len(), list.features.len()), (1, 1));

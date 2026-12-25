@@ -87,6 +87,8 @@ use thrum_render::contribution::{
 };
 use thrum_render::solid::Solid;
 
+use ray_mesh::RayDemand;
+
 /// Name of the quality knob that scales every foliage detail range, in percent of the reference
 /// view height ([`CookedConfig::set_foliage_detail_scale`]).
 pub const FOLIAGE_DETAIL_KNOB: &str = "foliage-detail-percent";
@@ -1006,8 +1008,9 @@ struct Live {
     #[cfg(feature = "draw-probe")]
     sun_caster_draws: std::cell::RefCell<Vec<usize>>,
     generation: u64,
+    /// Set where the device builds structures of the meshes, which the first drawing waits for.
     ray_queue: Option<wgpu::Queue>,
-    ray_hit_radiance: bool,
+    rays: RayDemand,
     stop: Arc<AtomicBool>,
     /// The loader's shared observations, so retirement can fence its last writes.
     stats: Arc<Mutex<CookedStats>>,
@@ -1298,7 +1301,7 @@ struct PreparedCooked {
     generation: u64,
     secondary_count: usize,
     ray_queue: Option<wgpu::Queue>,
-    ray_hit_radiance: bool,
+    rays: RayDemand,
 }
 
 /// Cooked products drawn in the scene. Attach with
@@ -1595,8 +1598,7 @@ impl CookedAssets {
         pipelines: &draw::Pipelines,
     ) -> load::Loader {
         let mut loader = self.texture_loader(surface.device, surface.generation);
-        loader.ray_demand = surface.ray_demand;
-        loader.ray_hit_radiance_demand = surface.ray_hit_radiance_demand;
+        loader.rays = RayDemand::of(surface);
         #[cfg(all(feature = "draw-probe", target_os = "macos"))]
         {
             loader.ray_build_probe.clone_from(&surface.ray_build_probe);
@@ -1611,8 +1613,7 @@ impl CookedAssets {
     fn texture_loader(&self, device: &wgpu::Device, generation: u64) -> load::Loader {
         let features = device.features();
         load::Loader {
-            ray_demand: false,
-            ray_hit_radiance_demand: false,
+            rays: RayDemand::Nothing,
             #[cfg(all(feature = "draw-probe", target_os = "macos"))]
             ray_build_probe: None,
             indirect: false,
@@ -1639,11 +1640,11 @@ impl CookedAssets {
         if let Ok(mut stats) = self.stats.lock() {
             stats.profile_choice = Some(loader.choice.clone());
         }
-        let (ray_queue, ray_hit_radiance, pipelines, secondary_count, current, readback) = draw
-            .map_or((None, false, None, 0, None, None), |draw| {
+        let (ray_queue, rays, pipelines, secondary_count, current, readback) =
+            draw.map_or((None, RayDemand::Nothing, None, 0, None, None), |draw| {
                 (
                     draw.ray_queue,
-                    draw.ray_hit_radiance,
+                    draw.rays,
                     Some(draw.pipelines),
                     draw.secondary_count,
                     draw.current.map(|(set, bound)| (set, Some(bound))),
@@ -1712,7 +1713,7 @@ impl CookedAssets {
             sun_caster_draws: std::cell::RefCell::default(),
             generation,
             ray_queue,
-            ray_hit_radiance,
+            rays,
             stop,
             stats: Arc::clone(&self.stats),
             loader: handle,
@@ -1768,14 +1769,14 @@ impl CookedAssets {
             pipelines
         };
         let stages = pipelines.uses_mesh_stages();
+        let rays = RayDemand::of(surface);
         let reuse = self.live.as_ref().filter(|live| {
             live.generation == surface.generation
                 && live
                     .pipelines
                     .as_ref()
                     .is_some_and(|pipelines| pipelines.uses_mesh_stages() == stages)
-                && (!surface.ray_demand || live.ray_queue.is_some())
-                && (!surface.ray_hit_radiance_demand || live.ray_hit_radiance)
+                && live.rays.serves(rays)
         });
         let retiring_rays =
             reuse.is_some_and(|live| live.ray_queue.is_some() && !surface.ray_demand);
@@ -1808,7 +1809,7 @@ impl CookedAssets {
             generation: surface.generation,
             secondary_count: surface.secondary_surfaces.len(),
             ray_queue: surface.ray_demand.then(|| surface.queue.clone()),
-            ray_hit_radiance: surface.ray_hit_radiance_demand,
+            rays,
         }
     }
 

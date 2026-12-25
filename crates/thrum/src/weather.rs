@@ -9,6 +9,8 @@
 
 use crate::{Angle, Data, Num, Seconds, Vec3, num, vec3};
 
+mod cover;
+
 /// Parts of a metre in which the air's travel is counted.
 const PARTS: i64 = 65_536;
 /// Parts of a metre in which a gust's phase is counted. Three waves of whole cycles in
@@ -130,47 +132,36 @@ impl Conditions {
         }
     }
 
+    /// The same sky, with a kind of cloud that can cover as much of it as is asked for.
+    fn covering(self) -> Self {
+        Self {
+            kind: cover::covering(self.kind, self.cover),
+            ..self
+        }
+    }
+
     /// The state `share` of the way through a turn.
     ///
-    /// On the way to a clear sky the cloud keeps its kind and goes. Between two skies with cloud the
-    /// kind moves so that the sky closes, or opens, at an even pace, and there is enough cover
-    /// for a deck by the time the kind is one.
-    fn turned(&self, to: &Self, share: Num) -> Self {
-        if share >= Num::ONE {
-            return *to;
-        }
+    /// Out of a clear sky and into one, cloud keeps its kind and gathers or goes. Between two skies
+    /// with cloud the kind moves so that the sky closes, or opens, at an even pace.
+    fn turned(self, to: Self, share: Num) -> Self {
         let clear = |side: &Self| side.cover <= Num::ZERO;
-        if share <= Num::ZERO && !clear(self) {
-            return *self;
+        if share >= Num::ONE {
+            return to;
+        }
+        if share <= Num::ZERO && !clear(&self) {
+            return self;
         }
         let even = smooth(share);
-        let (cover, kind) = if clear(to) && !clear(self) {
-            (self.cover * (Num::ONE - clearing(share)), self.kind)
-        } else if clear(self) {
+        let (cover, kind) = if clear(&self) {
             // There is no cloud to show that the kind changes at once.
             (blend(self.cover, to.cover, even), to.kind)
+        } else if clear(&to) {
+            (blend(self.cover, to.cover, even), self.kind)
+        } else if closed(self.kind) <= closed(to.kind) {
+            self.closing(to, even)
         } else {
-            let [from, end] = [closed(self.kind), closed(to.kind)];
-            let (before, after) = (from.min(end), from.max(end));
-            // The part of the turn in which the kind is one of heaps.
-            let heaps = if after > before {
-                part(BANKS, before.float(), after.float())
-            } else {
-                Num::ONE
-            };
-            let covered = if from == end || heaps <= Num::ZERO {
-                even
-            } else if end > from {
-                (even / heaps).min(Num::ONE)
-            } else {
-                Num::ONE - ((Num::ONE - even) / heaps).min(Num::ONE)
-            };
-            let kind = if from == end {
-                blend(self.kind, to.kind, even)
-            } else {
-                kind_of(blend(from, end, even))
-            };
-            (blend(self.cover, to.cover, covered), kind)
+            to.closing(self, Num::ONE - even)
         };
         let rain = if to.rain > self.rain {
             part(share, 0.5, 1.0)
@@ -183,6 +174,43 @@ impl Conditions {
             wind: self.wind + (to.wind - self.wind) * share,
             rain: blend(self.rain, to.rain, rain),
         }
+    }
+
+    /// The cover and the kind on the way from this sky to one whose kind is more closed.
+    ///
+    /// Heaps grow until they are banks, and from there the cover follows what each kind can cover.
+    fn closing(&self, shut: Self, even: Num) -> (Num, Num) {
+        let [from, end] = [closed(self.kind), closed(shut.kind)];
+        if from == end {
+            let kind = blend(self.kind, shut.kind, even);
+            return (blend(self.cover, shut.cover, even), kind);
+        }
+        let kind = kind_of(blend(from, end, even));
+        let heaps = part(BANKS, from.float(), end.float());
+        // What the first banks cover, and how far they have closed since.
+        let first = kind_of(from.max(BANKS).min(end));
+        let [least, now, most] = [first, kind, shut.kind].map(cover::most);
+        let banks = if heaps > Num::ZERO {
+            let share = shut.cover * least / most;
+            share.clamp(self.cover.min(shut.cover), self.cover.max(shut.cover))
+        } else {
+            self.cover
+        };
+        let closed = if even <= heaps {
+            Num::ZERO
+        } else if most > least {
+            ((now - least) / (most - least)).clamp(Num::ZERO, Num::ONE)
+        } else {
+            (even - heaps) / (Num::ONE - heaps)
+        };
+        // Heaps that are nearly banks still take a while to grow.
+        let grown = if heaps > Num::ZERO {
+            (even / heaps.max(num(0.2))).min(Num::ONE)
+        } else {
+            Num::ONE
+        };
+        let cover = blend(self.cover, blend(banks, shut.cover, closed), grown);
+        (cover, kind)
     }
 }
 
@@ -204,15 +232,15 @@ const CLOSED: [(f32, f32); 6] = [
 const BANKS: Num = num(0.3);
 
 fn closed(kind: Num) -> Num {
-    along(CLOSED.map(|(closed, kind)| (-kind, closed)), -kind)
+    along(&CLOSED.map(|(closed, kind)| (-kind, closed)), -kind)
 }
 
 fn kind_of(closed: Num) -> Num {
-    along(CLOSED, closed)
+    along(&CLOSED, closed)
 }
 
 /// The value at `at` on the line through these points.
-fn along(points: [(f32, f32); 6], at: Num) -> Num {
+fn along(points: &[(f32, f32)], at: Num) -> Num {
     let mut value = num(points[0].1);
     for pair in points.windows(2) {
         let [(from, start), (to, end)] = [pair[0], pair[1]];
@@ -228,13 +256,6 @@ fn part(share: Num, start: f32, end: f32) -> Num {
 
 fn smooth(share: Num) -> Num {
     share * share * (num(3.0) - share * 2)
-}
-
-/// The share of the cloud gone on the way to a clear sky: it thins, opens, and the last heaps go.
-fn clearing(share: Num) -> Num {
-    smooth(part(share, 0.0, 0.133)) * 0.20
-        + smooth(part(share, 0.133, 0.85)) * 0.26
-        + smooth(part(share, 0.85, 1.0)) * 0.54
 }
 
 /// The weather of a scene: its clouds, its wind, its rain and how wet the ground is.
@@ -307,7 +328,7 @@ impl Weather {
     /// assert!(Weather::cloudy().cover_now() > Weather::fair().cover_now());
     /// ```
     pub fn cloudy() -> Self {
-        Self::of(0.9, 0.455, 6.0, 0.0)
+        Self::of(0.6, 0.455, 6.0, 0.0)
     }
 
     /// A closed grey deck, and a wind of 5 metres a second.
@@ -358,7 +379,8 @@ impl Weather {
         self
     }
 
-    /// This weather with this share of the sky in cloud, from 0 to 1.
+    /// This weather with this share of the sky in cloud, from 0 to 1. Banks and decks close the sky at 1,
+    /// and the heaps of a fair sky stand apart at any share.
     /// ```
     /// use thrum::{Weather, num};
     /// assert_eq!(Weather::fair().cover(0.25).cover_now(), num(0.25));
@@ -477,9 +499,10 @@ impl Weather {
     fn now(&self) -> Conditions {
         let length = self.ticks();
         if self.gone >= length {
-            self.to
+            self.to.covering()
         } else {
-            self.from.turned(&self.to, Num::ratio(self.gone, length))
+            let share = Num::ratio(self.gone, length);
+            self.from.turned(self.to.covering(), share)
         }
     }
 
@@ -539,7 +562,7 @@ impl Weather {
         };
         let air = &self.air;
         Shown {
-            cover: number(now.cover),
+            coverage: number(cover::coverage(now.kind, now.cover)),
             kind: number(now.kind),
             wind: [now.wind.x, now.wind.z].map(|axis| 2.0 * number(axis)),
             travel: metres(air.travel),
@@ -569,7 +592,8 @@ impl Weather {
 #[cfg(feature = "outdoors")]
 #[cfg_attr(test, derive(Debug, PartialEq))]
 pub(crate) struct Shown {
-    pub(crate) cover: f64,
+    /// The coverage of the cloud model, which is not the share of the sky.
+    pub(crate) coverage: f64,
     pub(crate) kind: f64,
     /// The clouds' own wind and travel, in metres.
     pub(crate) wind: [f64; 2],

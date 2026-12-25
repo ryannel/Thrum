@@ -11,6 +11,7 @@ use rules::{Walk, Walker, yard};
 
 mod people;
 mod rides;
+mod turns;
 
 pub(super) mod rules {
     use thrum::prelude::*;
@@ -368,6 +369,10 @@ fn a_second_player_sees_the_first_walk_through_dropped_ticks() -> Result {
             let Some(pose) = screen.screen().model_pose(who) else {
                 continue;
             };
+            // Its own person hurries after the match, and what carries it there carries its feet.
+            if who == own && (128..156).contains(&tick) {
+                continue;
+            }
             let look = screen.screen().figure(who);
             let look = look.unwrap_or_else(|| panic!("tick {tick}: no body for {who:?}"));
             seen.check(&look, flat(pose.position), &format!("tick {tick}"));

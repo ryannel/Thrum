@@ -19,8 +19,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   finger, levels, [hills with soils](../sdk/worlds.md), characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are
   knocked over as in 2D. A first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick.
   Bursts, streams, flashes of light, tracers, trails and decals are calls a 2D maker knows, and effect files need no art.
-  It is drawn with the standard look, with lamps that stop at walls on every device and a sky that can be hazy, dusk or
-  night ([light a 3D scene](../sdk/light3d.md)). It holds an even rate by itself, and says which part of the picture gave way.
+  It is drawn with the standard look and a sky that can be hazy, dusk or night ([light a 3D scene](../sdk/light3d.md)). On
+  every device, Chrome too, lamps stop at walls and light bounces: a wall lights who stands before it, and a closed room is
+  dark. It holds an even rate by itself, and says which part of the picture gave way.
 - **A 3D game can have a lake and a river.** Two calls pour them. The river cuts its own bed in the scene's hills, and a rule asks
   how high and deep the water is and where it runs ([weather, lakes and rivers](../sdk/outdoors.md)).
 - **Somebody new can make a 3D game in an hour.** On 24 December 2026 an agent that had never seen Thrum, with only the
@@ -55,10 +56,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 
 | Slice | What a game maker gets | Known by |
 |---|---|---|
-| Light | Bounced light on devices without rays. In Chrome a person in front of a lamp is nearly black, and a sealed room still takes the sky's light | The yard, street and room of `examples/lamplight` pass the same look review in Chrome and on the Mac |
 | Rate | 120 pictures a second over the Mac's whole screen, at two thirds of its size or more. Today a game settles there at an even 60 | A minute of each of those scenes and of the templates at full screen with no late picture |
 | Characters | Waving, holding and looking ([design](next/people.md)), beside the walking, jumping, riding and climbing that are there | A person from a public animation set walks the template's course, takes a torch and looks at who passes |
-| World | Rain, woods, a lake that rises and boats that ride its waves as SDK calls ([design](next/world.md)), beside the [weather, lakes and rivers](../sdk/outdoors.md) that are there | `examples/starter` and the river valley are ported and lose their engine code |
+| World | Rain, woods, a lake that rises and boats that ride its waves as SDK calls ([design](next/world.md)), beside the [weather, lakes and rivers](../sdk/outdoors.md) that are there. And a first start with weather in under 5 seconds: on 24 December it took 5 to 6 on a busy Mac and 4.5 to 5 in Chrome, where one without takes 4.7 and 1.8, because a scene is prepared twice when it has weather and Chrome stops for half a second after | `examples/starter` and the river valley are ported and lose their engine code |
 
 River Gun, which patches the engine today, then builds without its patches.
 
@@ -172,8 +172,8 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **Craft, ropes and falls** ([design](next/joints.md)): ropes, ragdolls and a hover craft that is good to fly, as steady
   in a replay as the bodies are. [Doors, chains and cranes](../sdk/joints.md) and [cars](../sdk/cars.md) are built. Nobody
   who did not build the car has driven it yet.
-- **Characters with a mind** ([design](next/minds.md)): a guard who looks and listens, a herd that weighs what it wants,
-  cover, doors and ladders, in 2D too. In 3D they already [find their own way](../sdk/minds.md), hundreds at once.
+- **Characters with a mind** ([design](next/minds.md)): a herd that weighs what it wants, cover, doors and ladders, in 2D
+  too. In 3D hundreds already [find their own way](../sdk/minds.md), and guards look, listen, remember and search.
 - **2D papercuts from three outside games:** plain numbers in frame functions, shared modules for rules, fades, parallax,
   styled text, enums in content, sheets packed in one order.
 - **Rules beside the picture** ([design](next/lane.md)), so a heavy tick, a save or a level load never drops a picture.

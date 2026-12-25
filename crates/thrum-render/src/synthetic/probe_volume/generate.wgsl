@@ -1,7 +1,5 @@
-// LIGHTING WP2: Probe volume scroll invalidation and ray-batch request generation.
-//
-// Never names hardware ray queries: emits generic RayBatchRequest records for
-// the active ray provider to trace.
+// Forget the probes whose cells have just come into the volume, and ask for the rays of those whose
+// turn it is. What traces them, the device's hardware or a shader, is the batch's own affair.
 
 const PROBE_STATE_NEW: u32 = 0u;
 // More samples than a fill gives any probe.
@@ -29,16 +27,14 @@ fn fibonacci_direction(ray_index: u32, ray_count: u32) -> vec3<f32> {
 
 @compute @workgroup_size(64, 1, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
-    let dims = probe_config.dims_frame.xyz;
-    let probes_per_cascade = dims.x * dims.y * dims.z;
-    let total_probes = probes_per_cascade * 4u;
+    let dims = PROBE_GRID;
     let idx = gid.x;
-    if idx >= total_probes {
+    if idx >= PROBE_COUNT {
         return;
     }
 
-    let cascade_idx = idx / probes_per_cascade;
-    let local_idx = idx - cascade_idx * probes_per_cascade;
+    let cascade_idx = idx / PROBES_IN_CASCADE;
+    let local_idx = idx - cascade_idx * PROBES_IN_CASCADE;
     let sx = local_idx % dims.x;
     let yz = local_idx / dims.x;
     let sz = yz % dims.z;
@@ -63,29 +59,27 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         probe_states[idx] = st;
     }
 
-    let frame_index = probe_config.dims_frame.w;
-    let stride = max(probe_config.schedule.y, 1u);
-    if (idx + frame_index) % stride != 0u {
+    let stride = probe_config.schedule.y;
+    if (idx + probe_config.schedule.x) % stride != 0u {
         return;
     }
 
     let slot = idx / stride;
-    let rays_per_probe = probe_config.schedule.x;
     let origin = (vec3<f32>(wc) + vec3<f32>(0.5)) * c.spacing + st.offset;
     // A fill leaves the probes that already hold their light alone.
-    let settled = probe_config.params.x > 0.0
+    let settled = probe_config.filling != 0u
         && (st.state & 0xffu) != PROBE_STATE_NEW
         && ((st.state >> 8u) & 0xffu) >= SETTLED_AGE;
-    let reach = select(probe_config.params.z, 0.0, settled);
+    let reach = select(PROBE_REACH, 0.0, settled);
     let rot = mat3x3<f32>(
         probe_config.ray_rot_x.xyz,
         probe_config.ray_rot_y.xyz,
         probe_config.ray_rot_z.xyz,
     );
 
-    let base_ray = slot * rays_per_probe;
-    for (var r = 0u; r < rays_per_probe; r = r + 1u) {
-        let dir = normalize(rot * fibonacci_direction(r, rays_per_probe));
-        ray_requests[base_ray + r] = RayBatchRequest(origin, reach, dir, idx);
+    let rays = probe_config.rays;
+    for (var r = 0u; r < rays; r = r + 1u) {
+        let dir = normalize(rot * fibonacci_direction(r, rays));
+        ray_requests[slot * rays + r] = RayBatchRequest(origin, reach, dir, idx);
     }
 }

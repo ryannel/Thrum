@@ -313,7 +313,7 @@ def chrome(log, output, tool, game, env, scratch):
         url = wait_for(address, "tool's loopback URL", timeout=480)
         profile = Path(tempfile.mkdtemp(prefix="chrome-", dir=scratch))
         try:
-            run(log, ["/usr/bin/caffeinate", "-d", "-i", "node",
+            run(log, ["node",
                       ROOT / "scripts/sdk_outside_chrome.mjs", url, output, "publish-2d", profile], ROOT)
         finally:
             shutil.rmtree(profile)

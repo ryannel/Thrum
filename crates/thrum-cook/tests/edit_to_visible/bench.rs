@@ -1,8 +1,8 @@
-//! G5 tripwire measurements: source scan latency, watcher-driven edit-to-visible stages, engine
+//! Tripwire measurements: source scan latency, watcher-driven edit-to-visible stages, engine
 //! startup and frame hitch during product swaps.
 //!
 //! Short native run (about ten seconds, light GPU use). Figures are tripwires on a shared machine,
-//! not budgets. `cargo bench -p thrum-cook --bench edit_to_visible`; set `THRUM_G5_BENCH_OUT` to also
+//! not budgets. `cargo bench -p thrum-cook --bench edit_to_visible`; set `THRUM_TRIPWIRES_REPORT` to also
 //! write the report to a file.
 
 use std::fmt::Write as _;
@@ -95,7 +95,7 @@ const RULES: &[Rule] = &[
 fn main() {
     let root = thrum_test_support::Scratch::new("g5-bench");
     let mut report = String::new();
-    writeln!(report, "# G5 edit-to-visible tripwires").ok();
+    writeln!(report, "# Edit-to-visible tripwires").ok();
     writeln!(
         report,
         "build: release bench, {} {}",
@@ -130,7 +130,7 @@ fn main() {
             .map_or_else(ToString::to_string, Clone::clone),
     );
     std::io::stdout().write_all(report.as_bytes()).ok();
-    if let Some(path) = std::env::var_os("THRUM_G5_BENCH_OUT") {
+    if let Some(path) = std::env::var_os("THRUM_TRIPWIRES_REPORT") {
         std::fs::write(path, &report).expect("write report");
     }
     if verdict.is_err() {

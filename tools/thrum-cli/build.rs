@@ -1,5 +1,10 @@
 //! Keep checkout tool identity separate from the packaged release's version.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "a build script has no crate::fs, and only the engine's own builders see it fail"
+)]
+
 use std::{fmt::Write as _, io, path::PathBuf, process::Command};
 
 fn git(args: &[&str]) -> io::Result<String> {

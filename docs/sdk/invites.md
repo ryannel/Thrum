@@ -104,9 +104,9 @@ never write these yourself:
 | `host_did_not_start` | The match service could not start a match. Try again shortly. |
 | `other_build` | This match runs a different version of the game. Update to the host's version to join. |
 | `no_such_match` | No match has that code. Check the code and try again. |
-| `too_large` | The game could not ask the match service (too_large). Update the game, or tell its makers. |
+| `too_large` | This game asked too much of the match service at once. Update the game, or tell its makers. |
 | `too_slow` | The request was too slow to reach the match service. Try again shortly. |
-| `not_understood` | The game could not ask the match service (not_understood). Update the game, or tell its makers. |
+| `not_understood` | The match service did not understand this game. Update the game, or tell its makers. |
 | `busy` | The match service is busy. Try again shortly. |
 | no answer, or a page that is not the service's | The match service could not be reached. Try again shortly. |
 | a certificate this device does not trust | This device does not trust the match service's certificate. Tell the game's makers. |
@@ -116,7 +116,7 @@ Each line comes with **Back**. When asking again could help, it also offers **Ho
 cannot read, or an untrusted certificate, asking again cannot help, so the lobby offers only **Back**.
 
 Once a match is found, the host itself can still refuse a join: "The match is full. Try again when a seat
-is free." when every seat is taken.
+is free." when every seat is taken, or "This match has ended. Host a new one, or join another."
 
 ## Test against a service in a test
 

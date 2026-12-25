@@ -261,7 +261,8 @@ rules:
 What a contribution draws is its own to report. `SceneContribution::caster_changes` says which of its casters came, went or
 moved, and by how much. One that doesn't say has every map drawn whole in every picture. Plants in wind report how far
 their leaves can have moved, a skinned figure the farthest any of its limbs or cloths did, and layered ground the patches
-that slide at the end of a ring. A plant that changes its level of detail is taken up within half a second.
+that slide at the end of a ring. A plant that changes its level of detail is taken up within half a second. A capture is
+no frame: it draws every map whole, and so does the picture after it.
 
 **Wind over a forest makes a fine map last a picture or two**, and then keeping it costs more than it saves: a map that is
 kept holds the plants on every side of the camera. So such a map is drawn for one picture. It is emptied, and holds only
@@ -320,6 +321,9 @@ with a thickness of at most 0.2 m, so a thin post does not darken everything beh
 ## Known limits
 
 - Night has one scattering order, no city glow and no Moon. Far terrain shadows can show the height map's 32 m steps.
+- The Sun's maps let a thread of light in at the joints of a closed room. Where a wall takes the Sun at a slant, the
+  filter reaches round 15 cm of the wall in front from 8 m off, so the far corner shows a hairline and the jamb of a shut
+  door 5 cm thick is lit. It is a thousandth of the Sun in the corner, which shows because the room is dark.
 - Sky light is the same across the land, so a deep valley is lit as if it saw the whole sky. Estimating the visible sky
   from the caster height map was tried, and moved shaded valley ground by only 1 to 4 display codes.
 - The view volume knows nothing of rooms, so mist indoors is lit by the outdoor sky. Lamps do not light the air.

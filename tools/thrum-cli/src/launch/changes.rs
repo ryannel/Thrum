@@ -1,7 +1,7 @@
+use crate::fs;
 use std::{
     cell::RefCell,
     collections::BTreeMap,
-    fs,
     hash::{DefaultHasher, Hash, Hasher},
     path::{Path, PathBuf},
     time::{Duration, Instant, SystemTime},

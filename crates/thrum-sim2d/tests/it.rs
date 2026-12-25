@@ -7,6 +7,7 @@ static ALLOCATOR: thrum_test_support::CountingAllocator = thrum_test_support::Co
 mod allocations;
 mod bodies;
 mod domain;
+mod moving;
 mod oracle;
 mod piles;
 mod predicates;

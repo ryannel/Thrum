@@ -1,10 +1,10 @@
-//! G5 in the game at realistic sizes: edit-to-visible stages and per-frame cost while cooked
+//! Cooked assets in the game at realistic sizes: edit-to-visible stages and per-frame cost while cooked
 //! products upload under the per-frame budget, against the single-submit `write_texture` path.
 //!
 //! Short native run (light GPU use). Each frame is driven and then waited for, so a frame's time
 //! is its whole CPU-plus-GPU latency, not pipelined throughput: a conservative per-frame cost.
 //! Figures are tripwires on a shared machine, not budgets.
-//! `cargo bench -p v1-game --bench cooked_edit`; `THRUM_G5_BENCH_OUT` also writes the report.
+//! `cargo bench -p v1-game --bench cooked_edit`; `THRUM_TRIPWIRES_REPORT` also writes the report.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -160,7 +160,7 @@ fn main() {
     {
         eprint!("{report}");
     }
-    if let Some(path) = std::env::var_os("THRUM_G5_BENCH_OUT") {
+    if let Some(path) = std::env::var_os("THRUM_TRIPWIRES_REPORT") {
         std::fs::write(path, &report).expect("write report");
     }
     if verdict.is_err() {

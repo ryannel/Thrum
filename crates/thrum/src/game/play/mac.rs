@@ -21,7 +21,7 @@ pub(super) mod host_dylib;
 mod launch_arguments;
 mod pad;
 use crate::{Error, Result};
-use launch_arguments::{ARGUMENTS, TOOL, left_out};
+use launch_arguments::{ARGUMENTS, TOOL, left_out, wrong_value};
 
 pub(super) fn measure(
     game: Game,
@@ -85,6 +85,16 @@ pub(super) fn measure(
 /// Play a checked game, once what its program was started with is something it takes.
 pub(super) fn launch(game: Game) -> Result {
     let options = LaunchOptions::read()?;
+    check_or_launch(game, options)
+}
+
+/// Check a game for the tool that built it, before it opens anything, or play it.
+fn check_or_launch(game: Game, options: LaunchOptions) -> Result {
+    #[cfg(feature = "dev")]
+    if let Some(pass) = &options.check_candidate {
+        game.verify_dev_rules(pass)?;
+        return game.checked_start().map(drop);
+    }
     game.__require_rules_pass()?;
     launch_with_options(game, options)
 }
@@ -516,135 +526,145 @@ impl LaunchOptions {
     fn of(given: Vec<Given>) -> Result<Self> {
         let mut options = Self::default();
         for (flag, value) in given {
-            match flag {
-                #[cfg(feature = "multiplayer")]
-                "--thrum-host" => {
-                    let address = value.to_string_lossy().parse().map_err(
-                        |why: std::net::AddrParseError| {
-                            Error::invalid("match bind address", why.to_string())
-                        },
-                    )?;
-                    options.table = Some(TableMode::Listen(address));
-                }
-                #[cfg(feature = "multiplayer")]
-                "--thrum-join" => {
-                    options.table = Some(TableMode::Join(
-                        super::super::multiplayer::live::MatchTicket::read(
-                            &value.to_string_lossy(),
-                        )?,
-                    ));
-                }
-                "--thrum-slot-directory" => options.slots = Some(value.into()),
-                #[cfg(feature = "ui")]
-                "--thrum-window-interface-proof" => options.interface_script = Some(value.into()),
-                "--thrum-proof-window" => options.proof_window = Some(value.into()),
-                #[cfg(feature = "dev")]
-                "--thrum-check-candidate" => {
-                    options.check_candidate = Some(
-                        serde_json::from_str(&value.to_string_lossy())
-                            .map_err(|why| Error::invalid("rules receipt", why.to_string()))?,
-                    );
-                }
-                #[cfg(feature = "dev")]
-                "--thrum-dev-session" => {
-                    options.dev_paused = true;
-                    options.dev_offscreen = value == "offscreen";
-                }
-                #[cfg(feature = "dev")]
-                "--thrum-dev-link" => {
-                    let address = value.to_string_lossy().parse().map_err(
-                        |error: std::net::AddrParseError| {
-                            Error::invalid("dev link", error.to_string())
-                        },
-                    )?;
-                    options.dev_link = Some(address);
-                }
-                "--thrum-record" => options.record = Some(value.into()),
-                #[cfg(feature = "dev")]
-                "--thrum-trace-content" => options.trace_content = Some(value.into()),
-                "--thrum-replay" => options.replay = Some(value.into()),
-                #[cfg(feature = "dev")]
-                "--thrum-turn" => options.turn = Some(value.into()),
-                "--thrum-replay-start" => {
-                    options.replay_start = Some(value.to_string_lossy().parse().map_err(
-                        |why: std::num::ParseIntError| {
-                            Error::invalid("replay start", why.to_string())
-                        },
-                    )?);
-                }
-                "--thrum-entry-in" => options.entry_input = Some(value.into()),
-                "--thrum-entry-out" => options.entry_output = Some(value.into()),
-                "--thrum-fixed" => options.capture = Some(value.into()),
-                "--thrum-realtime" => {
-                    options.capture = Some(value.into());
-                    options.realtime = true;
-                }
-                "--thrum-capture-plan" => options.capture_plan = Some(value.into()),
-                "--thrum-costs" => options.costs = Some(Costs::Record(value.into())),
-                "--thrum-paired" => options.costs = Some(Costs::TakeTurns),
-                "--thrum-pad-script" => options.pad.script = Some(value.into()),
-                "--thrum-pad-trace" => options.pad.trace = Some(value.into()),
-                #[cfg(feature = "sound")]
-                "--thrum-sound" => options.sound = Some(value == "on"),
-                #[cfg(feature = "sound")]
-                "--thrum-sound-tap" => options.sound_tap = Some(value.into()),
-                #[cfg(feature = "sound")]
-                "--thrum-sound-tap-seconds" => {
-                    options.sound_tap_seconds = Some(value.to_string_lossy().parse().map_err(
-                        |why: std::num::ParseIntError| {
-                            Error::invalid("sound tap seconds", why.to_string())
-                        },
-                    )?);
-                }
-                "--thrum-window-witness" | "--thrum-window-pointer-proof" => {
-                    options.window_witness =
-                        Some((value.into(), flag == "--thrum-window-pointer-proof"));
-                }
-                "--thrum-full-screen" => {
-                    let seconds = value
-                        .to_string_lossy()
-                        .parse()
-                        .ok()
-                        .filter(|seconds| (1..=600).contains(seconds))
-                        .ok_or_else(|| {
-                            Error::invalid("full screen", "expected a number of seconds up to 600")
-                        })?;
-                    options.full_screen = Some(Duration::from_secs(seconds));
-                }
-                "--thrum-shot" => options.shot = Some(value.into()),
-                "--thrum-shot-witness" => options.shot_witness = Some(value.into()),
-                "--thrum-shot-density" => {
-                    let density = value
-                        .to_string_lossy()
-                        .parse::<f64>()
-                        .ok()
-                        .filter(|density| density.is_finite() && *density > 0.0)
-                        .ok_or_else(|| {
-                            Error::invalid("shot density", "expected a positive number")
-                        })?;
-                    options.shot_density = Some(density);
-                }
-                "--thrum-shot-size" => {
-                    let value = value.to_string_lossy();
-                    let invalid = || Error::invalid("shot size", "expected WIDTHxHEIGHT");
-                    let (width, height) = value.split_once('x').ok_or_else(invalid)?;
-                    options.shot_size = Some([
-                        width.parse().map_err(|_| invalid())?,
-                        height.parse().map_err(|_| invalid())?,
-                    ]);
-                }
-                "--thrum-scene" => {
-                    options.scene = Some(
-                        value
-                            .into_string()
-                            .map_err(|_| Error::invalid("scene", "expected UTF-8 RON"))?,
-                    );
-                }
-                "--thrum-log" => crate::logging::listen(&value.to_string_lossy())?,
-                _ => return Err(Error::invalid(flag, "this build has no such launch option")),
-            }
+            let shown = value.to_string_lossy().into_owned();
+            options
+                .take(flag, value)
+                .map_err(|refused| wrong_value(flag, &shown, &refused))?;
         }
         Ok(options)
+    }
+
+    /// Read one argument that the program was started with.
+    fn take(&mut self, flag: &str, value: std::ffi::OsString) -> Result {
+        let options = self;
+        match flag {
+            #[cfg(feature = "multiplayer")]
+            "--thrum-host" => {
+                let address =
+                    value
+                        .to_string_lossy()
+                        .parse()
+                        .map_err(|why: std::net::AddrParseError| {
+                            Error::invalid("match bind address", why.to_string())
+                        })?;
+                options.table = Some(TableMode::Listen(address));
+            }
+            #[cfg(feature = "multiplayer")]
+            "--thrum-join" => {
+                options.table = Some(TableMode::Join(
+                    super::super::multiplayer::live::MatchTicket::read(&value.to_string_lossy())?,
+                ));
+            }
+            "--thrum-slot-directory" => options.slots = Some(value.into()),
+            #[cfg(feature = "ui")]
+            "--thrum-window-interface-proof" => options.interface_script = Some(value.into()),
+            "--thrum-proof-window" => options.proof_window = Some(value.into()),
+            #[cfg(feature = "dev")]
+            "--thrum-check-candidate" => {
+                options.check_candidate = Some(
+                    serde_json::from_str(&value.to_string_lossy())
+                        .map_err(|why| Error::invalid("rules receipt", why.to_string()))?,
+                );
+            }
+            #[cfg(feature = "dev")]
+            "--thrum-dev-session" => {
+                options.dev_paused = true;
+                options.dev_offscreen = value == "offscreen";
+            }
+            #[cfg(feature = "dev")]
+            "--thrum-dev-link" => {
+                let address = value.to_string_lossy().parse().map_err(
+                    |error: std::net::AddrParseError| Error::invalid("dev link", error.to_string()),
+                )?;
+                options.dev_link = Some(address);
+            }
+            "--thrum-record" => options.record = Some(value.into()),
+            #[cfg(feature = "dev")]
+            "--thrum-trace-content" => options.trace_content = Some(value.into()),
+            "--thrum-replay" => options.replay = Some(value.into()),
+            #[cfg(feature = "dev")]
+            "--thrum-turn" => options.turn = Some(value.into()),
+            "--thrum-replay-start" => {
+                options.replay_start = Some(value.to_string_lossy().parse().map_err(
+                    |why: std::num::ParseIntError| Error::invalid("replay start", why.to_string()),
+                )?);
+            }
+            "--thrum-entry-in" => options.entry_input = Some(value.into()),
+            "--thrum-entry-out" => options.entry_output = Some(value.into()),
+            "--thrum-fixed" => options.capture = Some(value.into()),
+            "--thrum-realtime" => {
+                options.capture = Some(value.into());
+                options.realtime = true;
+            }
+            "--thrum-capture-plan" => options.capture_plan = Some(value.into()),
+            "--thrum-costs" => options.costs = Some(Costs::Record(value.into())),
+            "--thrum-paired" => options.costs = Some(Costs::TakeTurns),
+            "--thrum-pad-script" => options.pad.script = Some(value.into()),
+            "--thrum-pad-trace" => options.pad.trace = Some(value.into()),
+            #[cfg(feature = "sound")]
+            "--thrum-sound" => {
+                options.sound = Some(match value.to_str() {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => return Err(Error::invalid("sound", "expected on or off")),
+                });
+            }
+            #[cfg(feature = "sound")]
+            "--thrum-sound-tap" => options.sound_tap = Some(value.into()),
+            #[cfg(feature = "sound")]
+            "--thrum-sound-tap-seconds" => {
+                options.sound_tap_seconds = Some(value.to_string_lossy().parse().map_err(
+                    |why: std::num::ParseIntError| {
+                        Error::invalid("sound tap seconds", why.to_string())
+                    },
+                )?);
+            }
+            "--thrum-window-witness" | "--thrum-window-pointer-proof" => {
+                options.window_witness =
+                    Some((value.into(), flag == "--thrum-window-pointer-proof"));
+            }
+            "--thrum-full-screen" => {
+                let seconds = value
+                    .to_string_lossy()
+                    .parse()
+                    .ok()
+                    .filter(|seconds| (1..=600).contains(seconds))
+                    .ok_or_else(|| {
+                        Error::invalid("full screen", "expected a number of seconds up to 600")
+                    })?;
+                options.full_screen = Some(Duration::from_secs(seconds));
+            }
+            "--thrum-shot" => options.shot = Some(value.into()),
+            "--thrum-shot-witness" => options.shot_witness = Some(value.into()),
+            "--thrum-shot-density" => {
+                let density = value
+                    .to_string_lossy()
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|density| density.is_finite() && *density > 0.0)
+                    .ok_or_else(|| Error::invalid("shot density", "expected a positive number"))?;
+                options.shot_density = Some(density);
+            }
+            "--thrum-shot-size" => {
+                let value = value.to_string_lossy();
+                let invalid = || Error::invalid("shot size", "expected WIDTHxHEIGHT");
+                let (width, height) = value.split_once('x').ok_or_else(invalid)?;
+                options.shot_size = Some([
+                    width.parse().map_err(|_| invalid())?,
+                    height.parse().map_err(|_| invalid())?,
+                ]);
+            }
+            "--thrum-scene" => {
+                options.scene = Some(
+                    value
+                        .into_string()
+                        .map_err(|_| Error::invalid("scene", "expected UTF-8 RON"))?,
+                );
+            }
+            "--thrum-log" => crate::logging::listen(&value.to_string_lossy())?,
+            _ => return Err(Error::invalid(flag, "this build has no such launch option")),
+        }
+        Ok(())
     }
 }
 
@@ -780,7 +800,7 @@ fn write_picture(file: &Path, png: &[u8]) -> std::result::Result<(), String> {
 }
 
 /// Draw the same moment again until what it should show has loaded.
-fn settle(
+pub(super) fn settle(
     offscreen: &mut Offscreen<Hosted>,
     now: Duration,
 ) -> std::result::Result<(), Box<dyn std::error::Error>> {
@@ -819,9 +839,12 @@ mod tests {
         for argument in ARGUMENTS {
             let value = match argument.name {
                 "--thrum-shot-size" => "64x36",
-                "--thrum-shot-density" | "--thrum-replay-start" | "--thrum-sound-tap-seconds" => {
-                    "2"
-                }
+                "--thrum-shot-density"
+                | "--thrum-replay-start"
+                | "--thrum-full-screen"
+                | "--thrum-sound-tap-seconds" => "2",
+                "--thrum-log" => "warn",
+                "--thrum-sound" => "on",
                 "--thrum-host" | "--thrum-dev-link" => "127.0.0.1:0",
                 "--thrum-check-candidate" => "{}",
                 // A ticket is read whole, so this one is refused as a ticket.
@@ -831,10 +854,46 @@ mod tests {
             let read = LaunchOptions::of(vec![(argument.name, value.into())]);
             let refused = read.err().map(|error| error.to_string());
             if argument.name == "--thrum-join" {
-                assert!(!refused.expect("a wrong ticket").contains("--thrum-join"));
+                assert!(!refused.expect("a wrong ticket").contains("no such launch"));
             } else {
                 assert_eq!(refused, None, "{}", argument.name);
             }
+        }
+    }
+
+    #[test]
+    fn the_help_lists_every_argument_that_a_game_reads() {
+        let read = include_str!("mac.rs")
+            .lines()
+            .take_while(|line| *line != "mod tests {")
+            .filter_map(|line| line.trim_start().strip_prefix("\"--thrum-"))
+            .filter_map(|rest| rest.split('"').next());
+        let parts: String = include_str!("mac/launch_arguments.rs").into();
+        let missing: Vec<_> = read
+            .filter(|name| !parts.contains(&format!("\"--thrum-{name}\"")))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "refused before they are read: {missing:?}"
+        );
+    }
+
+    #[test]
+    fn a_wrong_value_is_refused_in_words_with_what_would_be_right() {
+        for (name, value, right) in [
+            ("--thrum-shot-size", "12", "<width>x<height>"),
+            ("--thrum-replay-start", "soon", "<tick>"),
+            ("--thrum-shot-density", "-1", "a positive number"),
+        ] {
+            let refused = LaunchOptions::of(vec![(name, value.into())]);
+            // As Rust prints what `main` returns.
+            let text = format!("{:?}", refused.err().expect(name));
+            assert!(
+                text.starts_with(&format!("T0401: {name} {value}: ")),
+                "{text}"
+            );
+            assert!(text.contains(right), "{text}");
+            assert!(!text.contains("Refused("), "{text}");
         }
     }
 

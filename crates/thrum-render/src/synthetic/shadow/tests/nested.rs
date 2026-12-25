@@ -622,6 +622,103 @@ fn sun_cascades_gpu_kept_maps_match_a_cold_frame() {
     }
 }
 
+/// Bounds too large to fit leave a contribution's casters out of a picture. The maps it drew are
+/// drawn again with them when they fit once more.
+#[test]
+fn sun_cascades_gpu_casters_left_out_of_one_picture_come_back() {
+    use crate::contribution::{
+        CasterChanges, ContributionFrame, ContributionPasses, SceneContribution, SceneSurface,
+        SecondaryShadowCascade, ShadowBounds,
+    };
+    use crate::synthetic::FrameLighting;
+    use std::cell::Cell;
+
+    /// Something that says it never moves, and how many layers asked for it.
+    struct Still(Option<ShadowBounds>, Cell<usize>);
+
+    impl SceneContribution for Still {
+        fn passes(&self) -> ContributionPasses {
+            ContributionPasses {
+                upload: true,
+                compute: false,
+            }
+        }
+        fn rebuild(&mut self, _: &SceneSurface<'_>) -> Result<(), crate::runtime::FrameError> {
+            Ok(())
+        }
+        fn encode_upload(&mut self, _: &mut wgpu::CommandEncoder, _: &ContributionFrame) {}
+        fn shadow_bounds(&self) -> Option<ShadowBounds> {
+            self.0
+        }
+        fn caster_changes(&self, _: &mut CasterChanges) {}
+        fn draw_main_shadow(&self, _: &SecondaryShadowCascade, _: &mut wgpu::RenderPass<'_>) {
+            self.1.set(self.1.get() + 1);
+        }
+    }
+
+    let Some((device, queue)) = observer::device("Sun casters left out once", None) else {
+        return;
+    };
+    let light = SyntheticLight {
+        direction_to_light: Vec3::new(0.5, 2.0, 2.0).normalize().to_array(),
+        irradiance: [1.0; 3],
+    };
+    let mut scene = scene(1);
+    let mut prepared = pollster::block_on(PreparedSynthetic::prepare_with_light(
+        &device, &queue, 31, &scene, light,
+    ))
+    .unwrap();
+    let mut target = OffscreenTarget::new(&device, &prepared, 32, 32).unwrap();
+    let near = ShadowBounds::new([-1.0, 0.0, -9.0], [1.0, 2.0, -7.0]);
+    let endless = ShadowBounds::new([-3e38; 3], [3e38; 3]);
+    let mut still = Still(near, Cell::new(0));
+    // While its bounds do not fit, the camera goes far enough for the near maps to go along.
+    let layers = [
+        (near, 0.0),
+        (near, 0.0),
+        (endless, 9.0),
+        (near, 9.0),
+        (near, 9.0),
+    ]
+    .map(|(bounds, walked)| {
+        still.0 = bounds;
+        scene.view = SyntheticView::perspective(
+            [walked, 0.0, 0.0],
+            [walked, 0.0, -1.0],
+            [0.0, 1.0, 0.0],
+            1.0,
+            1.0,
+            0.1,
+            4000.0,
+        )
+        .unwrap();
+        let lighting = FrameLighting::Diagnostic(light);
+        prepared
+            .update_frame(&queue, &mut target, &scene, lighting, 1.0)
+            .unwrap();
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        prepared
+            .encode_contributed(
+                &mut encoder,
+                31,
+                &target,
+                None,
+                None,
+                Some(&mut still),
+                None,
+                &mut Vec::new(),
+                None,
+            )
+            .unwrap();
+        queue.submit([encoder.finish()]);
+        prepared.commit_frame();
+        still.1.take()
+    });
+    let all = layers[0];
+    assert!(all > 0);
+    assert_eq!(layers, [all, 0, 0, all, 0]);
+}
+
 #[test]
 fn sun_cascades_gpu_live_view_and_sun_match_a_cold_frame() {
     use crate::synthetic::tests::support::sun_depth_differences;

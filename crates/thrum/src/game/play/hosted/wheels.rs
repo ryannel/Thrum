@@ -48,8 +48,9 @@ pub(super) struct Wheels {
     room: u32,
     /// The cars of the last tick, in the order of their rows, and each one's life in the renderer.
     cars: Vec<(Entity, u64)>,
-    /// There were more cars than rows.
+    /// A tick had more cars than have rows, and somebody was told.
     crowded: bool,
+    told: bool,
 }
 
 /// One wheel in a picture.
@@ -76,6 +77,7 @@ impl Wheels {
             room,
             cars: Vec::new(),
             crowded: false,
+            told: false,
         }
     }
 
@@ -97,10 +99,14 @@ impl Wheels {
         own().into_iter().chain(given).collect()
     }
 
-    /// Say once that some wheels are not drawn.
+    /// Say once that some wheels are not drawn, however long that goes on.
     pub(super) fn take_notice(&mut self) -> Option<String> {
-        std::mem::take(&mut self.crowded)
-            .then(|| format!("a scene draws the wheels of {CARS} cars, and this one has more"))
+        (self.crowded && !std::mem::replace(&mut self.told, true)).then(|| {
+            format!(
+                "The scene draws the wheels of {CARS} cars, and it has more. Wheels that Car::wheel \
+                 makes from a model of the game's assets have no such limit."
+            )
+        })
     }
 
     /// Take in the cars of a tick. Each material that changes is written to its place in
@@ -115,15 +121,17 @@ impl Wheels {
         if self.room == 0 {
             return;
         }
-        let before = self.cars.len();
         self.cars.clear();
         page.visit(|handle, identity| {
             let Some(car) = page.component::<Stored<Car>>(handle) else {
                 return;
             };
+            if from_asset(car.0.wheel_model()).is_some() {
+                return;
+            }
             let at = u32::try_from(self.cars.len()).unwrap_or(u32::MAX);
             if at >= self.room {
-                self.crowded |= before <= self.cars.len();
+                self.crowded = true;
                 return;
             }
             if let Some(model) = car.0.wheel_model() {
@@ -305,6 +313,11 @@ pub(super) fn hubs(
     }))
 }
 
+/// What an asset draws for a wheel, which takes no row.
+fn from_asset(wheel: Option<Model>) -> Option<Model> {
+    wheel.filter(|model| matches!(model.solid, Solid::Asset(_)))
+}
+
 /// A wheel that an asset draws.
 pub(super) struct Shown {
     pub(super) model: Model,
@@ -323,8 +336,7 @@ pub(super) fn from_assets(
     page.visit(|handle, identity| {
         let Some(model) = page
             .component::<Stored<Car>>(handle)
-            .and_then(|car| car.0.wheel_model())
-            .filter(|model| matches!(model.solid, Solid::Asset(_)))
+            .and_then(|car| from_asset(car.0.wheel_model()))
         else {
             return;
         };
@@ -487,7 +499,7 @@ fn add(mesh: &mut SyntheticMesh, other: &SyntheticMesh) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Body3d, Camera3d, Game, Ground, ModelAsset, Scene, physics3d, vec3};
+    use crate::{Body3d, Camera3d, Game, Ground, ModelAsset, Query, Scene, physics3d, vec3};
 
     const HOOP: ModelAsset = ModelAsset::new("hoop", [-0.1, -0.3, -0.3], [0.1, 0.3, 0.3]);
 
@@ -589,6 +601,40 @@ mod tests {
         });
         keys.dedup();
         assert_eq!(keys.len(), 4);
+        Ok(())
+    }
+
+    #[test]
+    fn a_crowd_of_cars_is_told_once_of_the_wheels_that_are_not_drawn() -> crate::Result {
+        let mut game = Game::new("Rally")
+            .scene(|scene: &mut Scene| {
+                scene.camera(Camera3d::default());
+                scene.rules(|_: Query<'_, &Car>| ());
+            })
+            .test()?;
+        let mut wheels = Wheels::new(Wheels::cars_in(&game, 256), 1000, 50);
+        let mut told = |game: &TestGame| {
+            wheels.follow(&game.runtime.latest().unwrap(), |_| 7, &mut [], |_| ());
+            (wheels.cars.len(), wheels.take_notice())
+        };
+        let car = Car::four_wheels(1.5, 2.6, 0.34);
+        let enter = |game: &mut TestGame, car: Car, count: u32| {
+            for _ in 0..count {
+                game.spawn((Transform3d::ORIGIN, car))?;
+            }
+            game.step()
+        };
+        // Those with a model of the game's own take no row.
+        enter(&mut game, car.wheel(Model::new(HOOP)), 3)?;
+        enter(&mut game, car, CARS)?;
+        assert_eq!(told(&game), (64, None));
+        enter(&mut game, car, 1)?;
+        let (drawn, said) = told(&game);
+        assert!(drawn == 64 && said.unwrap().contains("64 cars"));
+        for _ in 0..3 {
+            game.step()?;
+            assert_eq!(told(&game), (64, None));
+        }
         Ok(())
     }
 }

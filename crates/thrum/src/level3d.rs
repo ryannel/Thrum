@@ -309,6 +309,16 @@ impl Floor {
     }
 }
 
+impl crate::Ground {
+    /// How high the ground lies above or below a place, whether or not it is solid.
+    pub(crate) fn height_at(&self, at: Vec3) -> Option<Num> {
+        match self.land() {
+            Some(land) => land.surface(at),
+            None => Some(Num::ZERO),
+        }
+    }
+}
+
 /// What built a piece of collision, so that a changed level builds only what changed.
 struct Source {
     solid: Solid,
@@ -1129,13 +1139,15 @@ impl<'t> Level3d<'t> {
         })
     }
 
+    /// Whether a solid piece is seen as well. A box that a rule adds is not.
+    pub(crate) fn drawn(&self, piece: usize) -> bool {
+        let source = &self.built.sources[piece];
+        source.entry.is_none() || !matches!(source.solid, Solid::Box(..))
+    }
+
     /// How much of the way between two points a ball can go before it meets something that is both
     /// solid and drawn, from none to one.
     pub(crate) fn clear_way(&self, from: Vec3, to: Vec3, radius: Num) -> Num {
-        let shows = |piece: usize| {
-            let source = &self.built.sources[piece];
-            source.entry.is_none() || !matches!(source.solid, Solid::Box(..))
-        };
         let mut way = Num::ONE;
         // A view from outside the world has nothing to meet.
         let _ = self.built.index.each_approach(
@@ -1143,7 +1155,7 @@ impl<'t> Level3d<'t> {
             point(to - from),
             u64::MAX,
             |found| {
-                if shows(found.id.piece) {
+                if self.drawn(found.id.piece) {
                     way = way.min(Num(found.hit));
                 }
             },

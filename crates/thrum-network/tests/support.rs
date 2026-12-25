@@ -188,6 +188,7 @@ pub struct Game {
     runtime: GameRuntime<Rules>,
     candidate: Candidate,
     epoch: u128,
+    images: std::cell::Cell<usize>,
 }
 
 #[derive(Debug)]
@@ -243,6 +244,7 @@ impl Game {
             .expect("registered game"),
             candidate: Candidate::default(),
             epoch,
+            images: std::cell::Cell::new(0),
         };
         if published {
             game.runtime
@@ -257,6 +259,16 @@ impl Game {
 
     pub fn log(&self) -> &[(u64, usize, u16)] {
         &self.rules.log
+    }
+
+    /// How many whole images of this world have been written.
+    pub fn images(&self) -> usize {
+        self.images.get()
+    }
+
+    /// Change this copy alone, as a machine whose rules went wrong would.
+    pub fn go_wrong(&mut self) {
+        self.rules.resources.signature ^= 1;
     }
 }
 
@@ -314,6 +326,7 @@ impl World for Game {
     }
 
     fn image(&self, destination: &mut StateBytes) -> Result<(), Failure> {
+        self.images.set(self.images.get() + 1);
         self.runtime
             .write_bounded_world_image(self.identity(), &self.rules.resources, destination)
             .map_err(|_| Failure::Image)

@@ -56,6 +56,10 @@ is rolling ground for judging grass: its scene takes the wind, the clouds, the S
   would be made again in every frame.
 - **Soils** are two pictures each (`soils.wgsl`): Thrum makes six on the GPU (`made.wgsl`), and `thrum-cook` cooks a game's
   own from a folder under `soils/`.
+- **Rays of light meet one coarse mesh of the whole land** (`rays.rs`), closed below so that a place under the ground
+  takes no light. It has at most 512 squares a side for the hardware, and 256 where
+  [a shader traces them](../RAY-TRACING/DESIGN.md#without-the-hardware-two-trees-in-a-shader), because a page of the web
+  makes that tree within one frame.
 - **One uniform buffer in the fragment.** A page in Chrome gives a stage twelve, and a scene with water and clouds has
   eleven before its ground. A thirteenth leaves the page black, and a Mac says nothing.
 
@@ -232,5 +236,7 @@ to a level of its own (`examples/v1-game/src/navigation.rs`).
 - **Grass throws no shadow** on anything but itself, and that one is worked out from how deep in it a point lies.
 - **Grass stands under water too**, where a river or a lake covers a soil that grows it. Ground with a `.shore` has none
   there.
-- **Layered ground is not in secondary views.** A mirror and water show the sky over it, and light that comes back from it
-  has the first soil's colour.
+- **No blades stand in a view that the scene draws again**, such as a lake's mirror on a Mac. The ground there wears the
+  colour and light of a whole meadow, as far ground does.
+- **Light that comes back from layered ground has the first soil's colour.** So does a reflection of ground outside the
+  picture, but for a view that the scene draws again: the ground is in those with all its soils.

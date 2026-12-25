@@ -159,8 +159,9 @@ impl Pedals {
         } else if turns_round {
             N::ZERO
         } else {
+            // One that something else made faster than its engine can is not braked by its gas.
             let quick = squared(going.ahead.max(N::ZERO) / car.top_speed);
-            gas * launch * (N::ONE - N::literal(0.7) * quick)
+            gas * launch * (N::ONE - N::literal(0.7) * quick).max(N::ZERO)
         };
         Self {
             pull,
@@ -318,7 +319,8 @@ fn push(car: &Car, driven: &Driven<'_>, going: &Going, up: Vector3, launch: N) -
     let points_ahead = slide.abs() < n(1.75);
     let mut turn = N::ZERO;
     if down > 0 {
-        let presses = GRAVITY * squared(going.ahead / car.top_speed);
+        // Past its top speed, down a cliff or off a boost, it is held no harder than at it.
+        let presses = GRAVITY * squared(share(going.ahead.abs() / car.top_speed));
         shove.linear = shove.linear - up * presses;
         turn = -(turning * n(0.75) * car.grip.min(N::ONE));
         if !car.wish.handbrake {

@@ -923,6 +923,8 @@ struct Scratch {
     events: Vec<ContactEvent>,
     pieces: Vec<u64>,
     carried: Vec<Carried>,
+    /// The dynamic bodies that a rule put somewhere else.
+    placed: Vec<usize>,
     moved: Vec<usize>,
     /// The bodies whose entities are attached to others, in entity order.
     attached: Vec<Attached>,
@@ -1075,7 +1077,10 @@ pub fn step(
         let shapes = &scratch.shapes;
         let scale = |rank: usize| shapes[rank].1.0;
         scratch.joints.gather(&joints, &scratch.entries, scale)?;
-        scratch.cars.gather(&joints.cars, &scratch.entries, scale)?;
+        let placed = &scratch.placed;
+        scratch
+            .cars
+            .gather(&joints.cars, &scratch.entries, placed, scale)?;
         scratch.run(&settings, &mut contacts, &level, tick)?;
         scratch.write(&mut bodies, &family);
         scratch.joints.write(&mut joints, scratch.step.breaks());
@@ -1118,6 +1123,7 @@ impl Scratch {
     /// Join each body to its shape, with what the rules since the last step did to it.
     fn gather(&mut self, bodies: &Rows<'_, '_, '_, '_>, settings: &Settings) -> crate::Result {
         self.carried.clear();
+        self.placed.clear();
         let mut rank = 0;
         let mut attached = self.attached.iter_mut().peekable();
         for (entity, body, own, collider) in bodies.iter() {
@@ -1182,9 +1188,12 @@ impl Scratch {
                     state.linear = (position - state.position) * (N::ONE / settings.tick);
                     state.angular = turned_in(state.turn, turn, settings.tick);
                 }
-                Some(_) => {
+                Some(moved) => {
                     stood.wake();
                     state = stood;
+                    if moved != Moved::WithParent {
+                        self.placed.push(rank);
+                    }
                 }
             }
             if let Some(hung) = hung {

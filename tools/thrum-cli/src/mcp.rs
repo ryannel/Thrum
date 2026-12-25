@@ -513,7 +513,7 @@ impl<'a> Session<'a> {
         let action = input["operation"].as_str().unwrap_or_default();
         let request = match (name, action) {
             (
-                "status" | "entities" | "entity" | "resource" | "input" | "picture"
+                "status" | "entities" | "entity" | "minds" | "resource" | "input" | "picture"
                 | "watch_entity" | "pixel",
                 _,
             ) => name,
@@ -1373,7 +1373,7 @@ mod tests {
         third.join().expect("the third page");
         drop(session);
         drop(tools);
-        std::fs::remove_dir_all(folder)?;
+        crate::fs::remove_dir_all(folder)?;
         Ok(())
     }
 

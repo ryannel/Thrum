@@ -198,5 +198,5 @@ or lay a second soil over it with `.patchy(30, 0.4)`.
 
 - It has one height at each point. A cave or an overhang is [a model](models.md) that you add to the level.
 - Light that comes back from the ground, and a reflection of ground outside the picture, have the first soil's colour all
-  over.
+  over. Only a lake on a Mac mirrors that ground as it is, green where grass grows but with no blades.
 - A `Terrain` in one plain material that a rule loads is drawn whole, as one mesh in that material.

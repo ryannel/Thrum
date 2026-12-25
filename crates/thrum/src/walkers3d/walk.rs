@@ -11,16 +11,18 @@ use thrum_npc::{Crowd, EASE, Held, Moved, Obstacle, Share, Stance, Walker};
 use thrum_sim3d::Vector3;
 
 use crate::{
-    Collider3d, Entity, Error, Level3d, Num, Players, Query, Result, Rot3, Seconds, Tick,
-    Transform3d, Vec3, Without, num,
+    Body3d, Collider3d, Entity, Error, Family, Level3d, Num, Players, Query, Random, Result, Rot3,
+    Seconds, Tick, Transform3d, Vec3, Without, num,
     space::Filter,
     space3d::{Move3d, Solid, from_point, point},
     vec3,
 };
 
 use super::{
-    Footing, Goal3d, Going, Others, Walker3d, Walkers, WalkersGround3d,
+    Goal3d, Going, Others, Walker3d, Walkers, WalkersGround3d, Workers,
     ground::{self, Ask, STEP, Wanted},
+    notice::{EYES, place},
+    orders::{CHOOSE, Heads, Searcher},
 };
 
 /// Half the width of the body that touches others, as a share of the collider's.
@@ -42,7 +44,7 @@ const STRAYS: Num = num(1.0);
 /// How fast somebody who runs slows down to stop, in metres a second each second.
 const SLOWS: Num = num(4.0);
 /// Ticks without progress after which a walker is said to wait.
-const HELD: u8 = 90;
+pub(super) const HELD: u8 = 90;
 /// How many ticks apart those far from every player steer.
 const APART: u32 = 4;
 /// How many ticks apart those on their way look for ground that is still to be made.
@@ -89,6 +91,7 @@ struct Row {
     awaits: bool,
     lacks: bool,
     /// Where its order sends it now, if it has one.
+    heads: Option<Heads>,
     target: Option<Vec3>,
     /// Whether it stood and something took it well away from there.
     strayed: bool,
@@ -146,49 +149,82 @@ fn unfit(entity: Entity, why: &str) -> Error {
     )
 }
 
+/// What a tick walks through, besides the ground it makes.
+pub(super) struct World<'a, 't> {
+    pub(super) level: &'a Level3d<'t>,
+    pub(super) family: &'a Family<'t>,
+    pub(super) settings: super::Walkers3d,
+    pub(super) random: &'a Random,
+    pub(super) workers: Workers,
+    pub(super) tick: Tick,
+}
+
 pub(super) fn step(
-    walkers: &mut Walkers<'_, '_, '_, '_, '_>,
+    walkers: &mut Walkers<'_, '_, '_, '_, '_, '_>,
     others: &Others<'_, '_, '_, '_>,
     places: &Query<'_, &Transform3d, Without<Walker3d>>,
-    footing: Footing<'_>,
+    ground: &mut WalkersGround3d,
+    world: &World<'_, '_>,
     players: Players<'_>,
-    tick: Tick,
 ) -> Result {
-    let Footing {
-        mut ground,
-        settings,
+    let &World {
         level,
+        family,
+        settings,
+        random,
         workers,
-    } = footing;
-    let ground = &mut *ground;
+        tick,
+    } = world;
     SCRATCH.with_borrow_mut(|scratch| {
-        scratch.gather(ground, walkers, places)?;
+        scratch.gather(ground, walkers, places, level)?;
+        scratch.head(walkers, tick);
         let characters = players
             .iter()
             .filter_map(|player| players.character(player));
         let characters: Vec<Entity> = characters.collect();
-        ground.settle_boxes(&level, tick, boxes(others, &characters));
-        scratch.lay_ground(ground, walkers, &level, workers, tick);
+        let others = || apart(others, places, family);
+        ground.settle_boxes(level, tick, boxes(others(), &characters));
+        scratch.lay_ground(ground, walkers, level, workers, tick);
         let dt = tick.dt();
         let seen = characters
             .iter()
             .filter_map(|&character| Some((character, places.get(character).copied()?.position)));
         let seen = ground.follow_players(seen, dt);
         scratch.share(walkers, &seen, settings.full as usize, tick);
-        scratch.place(ground, walkers, &level);
-        scratch.find_ways(ground, walkers, &level, tick);
-        let obstacles = obstacles(ground, others, &seen);
+        scratch.place(ground, walkers, level);
+        scratch.look_round(ground, walkers, level, random);
+        scratch.find_ways(ground, walkers, level, tick);
+        let obstacles = obstacles(ground, others(), &seen);
         scratch.steer(ground, walkers, &obstacles, tick);
         scratch.land(ground, dt);
-        scratch.write(ground, walkers, &level, dt);
+        scratch.write(ground, walkers, level, dt);
         Ok(())
     })
 }
 
+/// Everything else with a collider where it is in the world, without what a walker carries.
+fn apart<'a>(
+    others: &'a Others<'_, '_, '_, '_>,
+    places: &'a Query<'_, &Transform3d, Without<Walker3d>>,
+    family: &'a Family<'_>,
+) -> impl Iterator<Item = Other<'a>> {
+    let tree = family.tree();
+    let carried = move |who| {
+        let whole = tree.ancestors(who).last();
+        whole.is_some_and(|whole| places.get(whole).is_none())
+    };
+    let apart = others.iter().filter(move |(who, ..)| !carried(*who));
+    apart.map(|(who, own, collider, body)| (who, place(family, who, own), collider, body))
+}
+
+type Other<'a> = (Entity, Transform3d, &'a Collider3d, Option<&'a Body3d>);
+
 /// The boxes and compounds with a body that could come to rest and be ground, by entity.
-fn boxes(others: &Others<'_, '_, '_, '_>, characters: &[Entity]) -> Vec<(Entity, Vec<NavSolid>)> {
+fn boxes<'a>(
+    others: impl Iterator<Item = Other<'a>>,
+    characters: &[Entity],
+) -> Vec<(Entity, Vec<NavSolid>)> {
     let mut boxes: Vec<_> = others
-        .iter()
         .filter(|(entity, _, collider, body)| {
             body.is_some() && !collider.is_sensor() && !characters.contains(entity)
         })
@@ -196,7 +232,7 @@ fn boxes(others: &Others<'_, '_, '_, '_>, characters: &[Entity]) -> Vec<(Entity,
             let solids = collider
                 .parts()
                 .iter()
-                .filter_map(|part| match part.placed(*at) {
+                .filter_map(|part| match part.placed(at) {
                     thrum_sim3d::Shape::Cuboid { center, half_edges } => {
                         Some(NavSolid { center, half_edges })
                     }
@@ -211,9 +247,9 @@ fn boxes(others: &Others<'_, '_, '_, '_>, characters: &[Entity]) -> Vec<(Entity,
 }
 
 /// Everything that is neither a walker nor ground, as walkers go round it.
-fn obstacles(
+fn obstacles<'a>(
     ground: &WalkersGround3d,
-    others: &Others<'_, '_, '_, '_>,
+    others: impl Iterator<Item = Other<'a>>,
     players: &[(Entity, Vec3, Vec3)],
 ) -> Vec<Obstacle> {
     let mut obstacles = Vec::new();
@@ -224,7 +260,7 @@ fn obstacles(
         let player = players.iter().find(|(who, ..)| *who == entity);
         let velocity = player
             .map(|(_, _, velocity)| *velocity)
-            .or(body.map(crate::Body3d::velocity))
+            .or(body.map(Body3d::velocity))
             .unwrap_or(Vec3::ZERO);
         let velocity = vec3(velocity.x, 0, velocity.z);
         // Nobody dodges what flies at him faster than a man runs.
@@ -232,7 +268,7 @@ fn obstacles(
             continue;
         }
         for part in collider.parts() {
-            obstacles.extend(obstacle(part.placed(*at), velocity));
+            obstacles.extend(obstacle(part.placed(at), velocity));
         }
     }
     obstacles
@@ -297,12 +333,13 @@ impl Scratch {
     fn gather(
         &mut self,
         ground: &mut WalkersGround3d,
-        walkers: &mut Walkers<'_, '_, '_, '_, '_>,
+        walkers: &mut Walkers<'_, '_, '_, '_, '_, '_>,
         places: &Query<'_, &Transform3d, Without<Walker3d>>,
+        level: &Level3d<'_>,
     ) -> Result {
         self.rows.clear();
-        for (entity, walker, at, collider, body) in walkers.iter() {
-            if body.is_some_and(crate::Body3d::is_dynamic) {
+        for (entity, walker, at, collider, body, _) in walkers.iter() {
+            if body.is_some_and(Body3d::is_dynamic) {
                 return Err(unfit(entity, "has a dynamic body, which only forces move"));
             }
             let (radius, height) = size(walker, collider, at).map_err(|why| unfit(entity, why))?;
@@ -323,14 +360,17 @@ impl Scratch {
                     "Give walkers one of four sizes and sets of layers. Sizes within a tenth are one, and a size asked of Walkable3d counts.",
                 )
             })?;
-            let target = walker.order.map(|order| match order {
+            let resolve = |goal| match goal {
                 Goal3d::Place(place) => place,
+                Goal3d::Noticed(noticed) => noticed.place,
                 Goal3d::Entity(entity) => walkers
                     .get(entity)
-                    .map(|(_, _, at, _, _)| at.position)
+                    .map(|(_, _, at, ..)| at.position)
                     .or_else(|| places.get(entity).map(|at| at.position))
                     .unwrap_or(walker.goal),
-            });
+            };
+            let heads = walker.heads(at.position, level, resolve);
+            let heads = heads.map_err(|missing| walker.no_mark(entity, &missing))?;
             let left = at.position.distance(walker.goal);
             self.rows.push(Row {
                 sort,
@@ -339,8 +379,9 @@ impl Scratch {
                 spot: None,
                 awaits: false,
                 lacks: false,
-                target,
-                strayed: target.is_some() && walker.stands() && left > walker.left + STRAYS,
+                heads,
+                target: heads.map(|heads| heads.to),
+                strayed: heads.is_some() && walker.stands() && left > walker.left + STRAYS,
                 goal: None,
                 lead: None,
                 wants: Vec3::ZERO,
@@ -350,21 +391,59 @@ impl Scratch {
         Ok(())
     }
 
+    /// Have those on a round or a search go on to where their orders send them now.
+    fn head(&self, walkers: &mut Walkers<'_, '_, '_, '_, '_, '_>, tick: Tick) {
+        let now = tick.number().0;
+        for ((_, walker, at, _, _, senses), row) in walkers.iter_mut().zip(&self.rows) {
+            let noticed = senses.and_then(|senses| senses.notes.last());
+            walker.notes.note(|notes| notes.settle(now, noticed));
+            if let Some(heads) = row.heads {
+                walker.head(heads, flat_facing(at));
+            }
+        }
+    }
+
+    /// Choose where those look next who have looked about in a search for long enough.
+    fn look_round(
+        &mut self,
+        ground: &WalkersGround3d,
+        walkers: &mut Walkers<'_, '_, '_, '_, '_, '_>,
+        level: &Level3d<'_>,
+        random: &Random,
+    ) {
+        let mut chosen = 0;
+        for ((entity, walker, _, _, _, senses), row) in walkers.iter_mut().zip(&mut self.rows) {
+            let Some(spot) = row.spot.filter(|_| chosen < CHOOSE && walker.looks_on()) else {
+                continue;
+            };
+            chosen += 1;
+            let searcher = Searcher {
+                entity,
+                spot,
+                sort: row.sort,
+                eyes: row.height * EYES,
+                senses: senses.as_deref(),
+            };
+            row.target = Some(walker.look_round(&searcher, ground, level, random));
+            row.strayed = false;
+        }
+    }
+
     /// Mend and make ground for those who want some. Whoever is on his way looks for it only now and
     /// then, as the line to where he goes was made before he set off.
     fn lay_ground(
         &mut self,
         ground: &mut WalkersGround3d,
-        walkers: &Walkers<'_, '_, '_, '_, '_>,
+        walkers: &Walkers<'_, '_, '_, '_, '_, '_>,
         level: &Level3d<'_>,
-        workers: super::walkable::Workers,
+        workers: Workers,
         tick: Tick,
     ) {
         ground.ready(level, Some(workers.0));
         let turn = tick.number().0;
         let mut wanted = Vec::new();
         let mut who = Vec::new();
-        for (index, ((_, walker, at, _, _), row)) in walkers.iter().zip(&self.rows).enumerate() {
+        for (index, ((_, walker, at, ..), row)) in walkers.iter().zip(&self.rows).enumerate() {
             let leaves = walker.fresh || row.moves(walker) || row.strayed;
             let asks = leaves
                 || walker.going == Going::Waiting
@@ -390,7 +469,7 @@ impl Scratch {
     /// Say who steers in this tick: those nearest a player, and some of the others in turn.
     fn share(
         &mut self,
-        walkers: &Walkers<'_, '_, '_, '_, '_>,
+        walkers: &Walkers<'_, '_, '_, '_, '_, '_>,
         players: &[(Entity, Vec3, Vec3)],
         full: usize,
         tick: Tick,
@@ -401,7 +480,7 @@ impl Scratch {
         let mut far: Vec<(u32, u32)> = walkers
             .iter()
             .zip(0..)
-            .map(|((_, _, at, _, _), index)| {
+            .map(|((_, _, at, ..), index)| {
                 let off = players.iter().map(|(_, player, _)| {
                     let to = at.position - *player;
                     to.dot(to)
@@ -424,10 +503,10 @@ impl Scratch {
     fn place(
         &mut self,
         ground: &mut WalkersGround3d,
-        walkers: &Walkers<'_, '_, '_, '_, '_>,
+        walkers: &Walkers<'_, '_, '_, '_, '_, '_>,
         level: &Level3d<'_>,
     ) {
-        for ((_, walker, at, _, _), row) in walkers.iter().zip(&mut self.rows) {
+        for ((_, walker, at, ..), row) in walkers.iter().zip(&mut self.rows) {
             if walker.thrown != Vec3::ZERO {
                 continue;
             }
@@ -446,7 +525,7 @@ impl Scratch {
     fn find_ways(
         &mut self,
         ground: &mut WalkersGround3d,
-        walkers: &mut Walkers<'_, '_, '_, '_, '_>,
+        walkers: &mut Walkers<'_, '_, '_, '_, '_, '_>,
         level: &Level3d<'_>,
         tick: Tick,
     ) {
@@ -454,7 +533,7 @@ impl Scratch {
         let mut goals: BTreeMap<(usize, u32, [u32; 3]), Place> = BTreeMap::new();
         let mut trees: Vec<(usize, PolyRef)> = Vec::new();
         let mut asks: Vec<(u64, usize, Ask)> = Vec::new();
-        for (index, ((entity, walker, _, _, _), row)) in
+        for (index, ((entity, walker, ..), row)) in
             walkers.iter_mut().zip(&mut self.rows).enumerate()
         {
             if std::mem::take(&mut walker.fresh) {
@@ -467,7 +546,7 @@ impl Scratch {
             let Some(spot) = row.spot else {
                 continue;
             };
-            let person = matches!(walker.order, Some(Goal3d::Entity(_)));
+            let person = walker.meets();
             let moved = row.moves(walker);
             if moved {
                 walker.goal = target;
@@ -575,12 +654,12 @@ impl Scratch {
     fn steer(
         &mut self,
         ground: &WalkersGround3d,
-        walkers: &mut Walkers<'_, '_, '_, '_, '_>,
+        walkers: &mut Walkers<'_, '_, '_, '_, '_, '_>,
         obstacles: &[Obstacle],
         tick: Tick,
     ) {
         self.walkers.clear();
-        for ((_, walker, at, _, _), row) in walkers.iter_mut().zip(&mut self.rows) {
+        for ((_, walker, at, ..), row) in walkers.iter_mut().zip(&mut self.rows) {
             if row.spot.is_some() {
                 row.wants = wants(walker, row);
             }
@@ -729,13 +808,13 @@ impl Scratch {
     fn write(
         &mut self,
         ground: &WalkersGround3d,
-        walkers: &mut Walkers<'_, '_, '_, '_, '_>,
+        walkers: &mut Walkers<'_, '_, '_, '_, '_, '_>,
         level: &Level3d<'_>,
         dt: Num,
     ) {
         let tick = Seconds::lit(1.0) * dt;
         let resting: Vec<NavSolid> = ground.resting().copied().collect();
-        for (index, (entity, walker, at, collider, _)) in walkers.iter_mut().enumerate() {
+        for (index, (entity, walker, at, collider, ..)) in walkers.iter_mut().enumerate() {
             let row = &self.rows[index];
             let moved = &self.moved[index];
             let filter = ground::filter(&ground.sort(row.sort).on);
@@ -830,7 +909,7 @@ fn follow(walker: &mut Walker3d, row: &Row, moved: &Moved, gone: Vec3, place: Sp
     };
     let left = from_point(goal.at - place.at);
     let left = vec3(left.x, 0, left.z).length();
-    let person = matches!(walker.order, Some(Goal3d::Entity(_)));
+    let person = walker.meets();
     let there = if person && reaches {
         let to = row.target.unwrap_or(walker.goal) - from_point(place.at);
         let straight = row.lead.is_some_and(|lead| lead.after.is_none());
@@ -892,7 +971,7 @@ fn wants(walker: &Walker3d, row: &Row) -> Vec3 {
         way = (way + next * (near / 2)).normalized_or_zero();
         return way * pace;
     }
-    let person = matches!(walker.order, Some(Goal3d::Entity(_))) && walker.going != Going::NoWay;
+    let person = walker.meets() && walker.going != Going::NoWay;
     // Within reach of somebody is near enough, so he aims a little nearer than that.
     let left = if person {
         length - SHORT + num(0.1)
@@ -929,11 +1008,12 @@ fn as_seen(walker: &Walker3d, at: &Transform3d, row: &Row) -> Walker {
     } else {
         Stance::Walking
     };
-    let person = matches!(walker.order, Some(Goal3d::Entity(_)));
+    let person = walker.meets();
     let looks = walker
         .face
         .or(row.target.filter(|_| person && walker.arrived()))
-        .map_or(Vec3::ZERO, |place| place - at.position);
+        .map(|place| place - at.position);
+    let looks = looks.or_else(|| walker.looks_about()).unwrap_or(Vec3::ZERO);
     let facing = flat_facing(at);
     let facing = if facing == Vec3::ZERO {
         vec3(0, 0, -1)
@@ -1058,7 +1138,7 @@ fn say_no_way(entity: Entity, goal: Vec3, why: impl FnOnce() -> String) {
 }
 
 /// Why no way leads to a goal for somebody who can get as near to it as a place.
-fn no_way(ground: &WalkersGround3d, sort: usize, goal: Vec3, place: Vec3) -> String {
+pub(super) fn no_way(ground: &WalkersGround3d, sort: usize, goal: Vec3, place: Vec3) -> String {
     let any = ground.ground(sort).toward(point(goal), |_| true);
     let metres = |length: Num| (length.f32() * 100.0).round() / 100.0;
     let Some(any) = any.map(|spot| from_point(spot.at)) else {

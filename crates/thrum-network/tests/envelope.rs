@@ -36,7 +36,8 @@ fn exact_golden_header_and_borrowed_payload() {
 #[test]
 fn malformed_header_and_length_refuse() {
     let mut bytes = [0u8; 64];
-    envelope::encode(header(Kind::Clock), &[], &mut bytes).expect("test operation should succeed");
+    envelope::encode(header(Kind::MatchEnded), &[], &mut bytes)
+        .expect("test operation should succeed");
     assert!(matches!(
         envelope::decode(&bytes[..63]),
         Err(EnvelopeError::Length)
@@ -45,7 +46,8 @@ fn malformed_header_and_length_refuse() {
         (0, b'X', EnvelopeError::Magic),
         (4, 2, EnvelopeError::Version),
         (6, 0, EnvelopeError::ReservedKind),
-        (6, 10, EnvelopeError::ReservedKind),
+        (6, 4, EnvelopeError::ReservedKind),
+        (6, 14, EnvelopeError::ReservedKind),
         (6, 19, EnvelopeError::ReservedKind),
         (7, 1, EnvelopeError::ReservedField),
         (12, 1, EnvelopeError::ReservedField),
@@ -55,7 +57,7 @@ fn malformed_header_and_length_refuse() {
         invalid[offset] = value;
         assert!(matches!(envelope::decode(&invalid), Err(error) if error == expected));
     }
-    for ordinal in [2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13] {
+    for ordinal in [2, 3, 5, 6, 7, 9, 15, 16, 17, 18] {
         let mut recognized = bytes;
         recognized[6] = ordinal;
         assert_eq!(
@@ -126,12 +128,12 @@ fn hello_zero_identity_and_exact_size_caps() {
         payload.len()
     );
     assert_eq!(
-        envelope::encode(header(Kind::Clock), &payload, &mut max[..63]),
+        envelope::encode(header(Kind::MatchEnded), &payload, &mut max[..63]),
         Err(EnvelopeError::DestinationTooSmall)
     );
     assert_eq!(
         envelope::encode(
-            header(Kind::Clock),
+            header(Kind::MatchEnded),
             &vec![0u8; envelope::MAX_MESSAGE_BYTES],
             &mut max
         ),

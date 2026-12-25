@@ -56,6 +56,7 @@ mod screen_input;
 #[cfg(feature = "dev")]
 mod screen_link;
 mod screen_numbers;
+mod senses3d;
 mod settings_panel;
 mod shader_values;
 mod solo_pause;
@@ -79,6 +80,7 @@ mod ownership;
 mod prefabs;
 mod support;
 
+mod capacity;
 mod carried_rider;
 mod content_fields;
 mod followed_moves;

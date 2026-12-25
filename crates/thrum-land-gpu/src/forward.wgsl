@@ -48,12 +48,12 @@ fn ground_plain(input: GroundOutput) -> VertexOutput {
     output.position = input.position;
     output.uv = input.uv;
     output.material = input.material;
-    output.normal = input.normal;
     output.world_position = input.world_position;
     output.clip_delta = input.clip_delta;
     output.history_valid = input.history_valid;
     output.current_clip = input.current_clip;
     output.plant_cover = input.plant_cover;
+    output.normal = normalize(input.normal);
     return ground_receives(output, input.surface);
 }
 
@@ -198,7 +198,9 @@ fn ground_surface(input: GroundOutput) -> GroundSurface {
             let thinned = grass_fills(distance(input.world_position, ground.grass_eye),
                 ground.grass_near, ground.grass_thins);
             // So does it from blades that a picture leaves out, as far as wider ones do not hide it.
-            let far = 1.0 - (1.0 - thinned) * pow(max(ground.grass_wider, 1.0), -0.67);
+            // A view that draws no blades has nothing but it.
+            let far = select(1.0, 1.0 - (1.0 - thinned) * pow(max(ground.grass_wider, 1.0), -0.67),
+                GROUND_HAS_BLADES);
             // The lower the Sun, the less of it comes down between them.
             let shade = mix(0.16, 0.62, saturate(light.direction_to_light.y * 1.3));
             surface.grown = look.grown;
@@ -266,10 +268,8 @@ fn ground_surface(input: GroundOutput) -> GroundSurface {
     return surface;
 }
 
-fn ground_shade(input: GroundOutput, front_facing: bool, shadowed: bool) -> OpaqueFragmentOutput {
+fn ground_shade(input: GroundOutput, plain: VertexOutput, front_facing: bool, shadowed: bool) -> vec4<f32> {
     let surface = ground_surface(input);
-    var plain = ground_plain(input);
-    plain.normal = normalize(input.normal);
     var receiver = unshadowed_receiver(plain);
     if shadowed { receiver = forward_shadow_receiver(plain); }
     var material: MaterialRecord;
@@ -277,19 +277,8 @@ fn ground_shade(input: GroundOutput, front_facing: bool, shadowed: bool) -> Opaq
     material.surface = vec4(1.0);
     // From among blades little is thrown back along the ground, however low the Sun is.
     surface_sheen = 1.0 - surface.grown;
-    let colour = shade_texels(plain, receiver, front_facing, shadowed, material,
+    return shade_texels(plain, receiver, front_facing, shadowed, material,
         surface.normal,
         vec4(surface.colour, 1.0), vec4(surface.occlusion, surface.roughness, surface.metal, 1.0),
         vec4(0.0));
-    return opaque_fragment_output(plain, colour);
-}
-
-@fragment fn ground_fragment(input: GroundOutput, @builtin(front_facing) front_facing: bool)
-    -> OpaqueFragmentOutput {
-    return ground_shade(input, front_facing, false);
-}
-
-@fragment fn ground_shadowed_fragment(input: GroundOutput, @builtin(front_facing) front_facing: bool)
-    -> OpaqueFragmentOutput {
-    return ground_shade(input, front_facing, true);
 }

@@ -650,10 +650,7 @@ fn join_pair(count: u32) -> Value {
     game.advance_to(game.tick() + 65);
     let both_played = game.tick();
     let free_slot = game.players[first].slot();
-    game.players[first]
-        .client
-        .goodbye(game.now)
-        .expect("fault scenario witness");
+    game.players[first].client.leave();
     game.until(45, |game| {
         game.host.roster().occupied & (1 << free_slot) == 0
     });

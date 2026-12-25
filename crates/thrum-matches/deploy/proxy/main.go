@@ -84,7 +84,7 @@ func (e *edge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid peer address", http.StatusBadRequest)
 		return
 	}
-	client := peer.Addr().Unmap()
+	client := network(peer.Addr().Unmap())
 	// A full upstream can reply before it reads any of the request body.
 	if err := http.NewResponseController(w).EnableFullDuplex(); err != nil {
 		http.Error(w, "cannot stream request", http.StatusInternalServerError)
@@ -104,6 +104,15 @@ func (e *edge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer e.admissions.release(client)
 	e.reverse.ServeHTTP(w, r)
+}
+
+// network is whom a limit counts, as in the match service: an IPv4 address, or the /64 a home or a phone is given.
+func network(address netip.Addr) netip.Addr {
+	if address.Is4() {
+		return address
+	}
+	prefix, _ := address.WithZone("").Prefix(64) // every IPv6 address has one
+	return prefix.Addr()
 }
 
 type slots struct {
@@ -139,7 +148,7 @@ func main() {
 	flag.StringVar(&cfg.cert, "cert", "", "TLS certificate or chain (PEM)")
 	flag.StringVar(&cfg.key, "key", "", "TLS private key (PEM)")
 	flag.StringVar(&cfg.origins, "origins", "", "comma-separated game origins (same as THRUM_MATCH_ORIGINS)")
-	flag.IntVar(&cfg.perClient, "per-client", 8, "unfinished requests per IP (same as THRUM_MATCH_UNFINISHED_PER_IP)")
+	flag.IntVar(&cfg.perClient, "per-client", 8, "unfinished requests per IPv4 address or IPv6 /64 network (same as THRUM_MATCH_UNFINISHED_PER_IP)")
 	flag.Parse()
 	server, err := cfg.server()
 	if err != nil {

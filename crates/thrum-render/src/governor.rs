@@ -135,6 +135,8 @@ pub enum GivesWay {
     Air,
     /// How many lamps have their shadows traced again for each picture.
     LampShadows,
+    /// How soon light that bounces about the scene follows a change.
+    BouncedLight,
     /// How finely contact shading and the light that bounces between near surfaces are gathered.
     Contact,
     /// Reflections of what the camera sees.
@@ -148,10 +150,11 @@ pub enum GivesWay {
 
 impl GivesWay {
     /// Every part, as [`Order::STANDARD`] has them.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Size,
         Self::Air,
         Self::LampShadows,
+        Self::BouncedLight,
         Self::Contact,
         Self::Effects,
         Self::Particles,
@@ -165,6 +168,7 @@ impl GivesWay {
             Self::Size => "size",
             Self::Air => "air",
             Self::LampShadows => "lamp shadows",
+            Self::BouncedLight => "bounced light",
             Self::Contact => "contact shading",
             Self::Reflections => "reflections",
             Self::Effects => "effects",

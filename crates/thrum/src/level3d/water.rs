@@ -207,8 +207,19 @@ impl Water {
         {
             return Some(format!("point {index} is not a place"));
         }
+        // The same bound as the rest of a level has. What is worked out along a river takes time by
+        // its length, so one that goes on for ever would never be done.
+        let bound = Num::from(thrum_sim3d::DOMAIN_BOUND);
+        if let Some(index) = places
+            .iter()
+            .position(|at| at.x.abs() > bound || at.z.abs() > bound)
+        {
+            return Some(format!(
+                "point {index} is over 32,768 m from the origin on an axis"
+            ));
+        }
         let size = |name: &str, metres: Num| {
-            (!metres.0.is_finite() || metres <= 0)
+            (!metres.0.is_finite() || metres <= 0 || metres > bound)
                 .then(|| format!("{name}: {} m is not a size", metres.float()))
         };
         match &self.kind {
@@ -241,11 +252,15 @@ impl Water {
     /// The error of water that cannot be poured.
     pub(super) fn refused(&self, reason: String) -> Error {
         match &self.kind {
-            Kind::Lake { at, .. } => Error::refused(
+            Kind::Lake { at, dug, .. } => Error::refused(
                 "T0620",
                 format!("the lake at {}", at.said()),
                 reason,
-                "Dig a hollow with .dug(radius, depth), or put the surface lower with .height(y).",
+                if dug.is_some() {
+                    "Dig it deeper or wider, or use a terrain of smaller cells."
+                } else {
+                    "Dig a hollow with .dug(radius, depth), or put the surface lower with .height(y)."
+                },
             ),
             Kind::River { along, .. } => Error::refused(
                 "T0621",

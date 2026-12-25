@@ -202,22 +202,23 @@ fn dev_feature_refused() {
 fn release_closure_has_no_dev() {
     let game = Game::new("closure", "\"multiplayer\"", GAME);
     let dev = ["--features".to_owned(), "thrum/dev".to_owned()];
-    for target in ["mac", "web", "ios", "server"] {
-        let release = thrum_cli::export_features(&game.0, &checkout(), target, &[])
-            .unwrap_or_else(|error| panic!("{target}: {error}"));
-        assert!(
-            release.iter().any(|feature| feature == "multiplayer"),
-            "{target}: {release:?}"
-        );
-        assert!(
-            !release.iter().any(|feature| feature == "dev"),
-            "{target}: {release:?}"
-        );
-        let developed = thrum_cli::export_features(&game.0, &checkout(), target, &dev)
-            .unwrap_or_else(|error| panic!("{target} with dev: {error}"));
-        assert!(
-            developed.iter().any(|feature| feature == "dev"),
-            "{target} with dev: {developed:?}"
+    // How `dev` reads when a build has it is the same for every target.
+    let builds: [(&str, &[String]); 5] = [
+        ("mac", &[]),
+        ("web", &[]),
+        ("ios", &[]),
+        ("server", &[]),
+        ("mac", &dev),
+    ];
+    let resolved = thrum_cli::export_features(&game.0, &checkout(), &builds)
+        .unwrap_or_else(|error| panic!("{error}"));
+    for ((target, extra), features) in builds.into_iter().zip(resolved) {
+        let has = |name: &str| features.iter().any(|feature| feature == name);
+        assert!(has("multiplayer"), "{target}: {features:?}");
+        assert_eq!(
+            has("dev"),
+            !extra.is_empty(),
+            "{target} {extra:?}: {features:?}"
         );
     }
 }

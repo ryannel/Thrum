@@ -10,8 +10,9 @@ It does not find routes ([NAVIGATION](../NAVIGATION/DESIGN.md)), move bodies (th
 inside `crates/thrum-npc/src/`, and `tests/` is beside it, unless they start with a top-level folder.
 
 **A 3D game made with the SDK uses one part of it:** `Crowd` steers and moves everybody who has a `Walker3d`
-([the chapter](../../sdk/minds.md)), without the passes below. The rest still waits for an SDK game
-([what comes next](../next/minds.md)). Its users are the reference
+([the chapter](../../sdk/minds.md)), without the passes below. Its `Senses3d` are the SDK's own
+(`crates/thrum/src/walkers3d/notice.rs`), and `senses/` here serves only the hosts below. The rest still waits for an SDK
+game ([what comes next](../next/minds.md)). Its users are the reference
 scenes in `examples/herd-3d` (run by `examples/npc-run`) and the proving ground's wildlife in
 `examples/v1-game/src/wildlife/`. Each is its own **host**: the code that calls the passes and connects them to the
 level. No host joins it all yet. The wildlife uses neighbours, steering, avoidance, senses, choice and spots over a real

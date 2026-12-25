@@ -97,7 +97,7 @@ impl ConditionedLink {
         }
         let driver = Self {
             inner,
-            outer: outer.clone(),
+            outer: outer.io(),
             profile,
             conditioner,
             random: conditioner.seed,
@@ -357,6 +357,20 @@ impl ConditionedLink {
             lane,
             bytes,
         });
+    }
+}
+
+/// A game that lets both handles go at once still tells the peer the code its own end closed with.
+impl Drop for ConditionedLink {
+    fn drop(&mut self) {
+        let closed = self
+            .outer
+            .state
+            .lock()
+            .map_or(None, |state| state.closed.clone());
+        if let Some(CloseReason::Local(code)) = closed {
+            self.inner.close(code);
+        }
     }
 }
 
