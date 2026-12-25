@@ -1,9 +1,8 @@
 use std::{
-    env,
     fs::{self, File},
     path::{Path, PathBuf},
     thread,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 use crowd_2d_view::{Arm, CrowdView, proof};
@@ -15,7 +14,7 @@ use thrum_app::{
     offscreen::Offscreen,
 };
 use thrum_render::{
-    capabilities::{DeviceRecipe, OpenedDevice},
+    capabilities::{DeviceCapabilities, DeviceRecipe, OpenedDevice},
     runtime::CaptureLimits,
 };
 
@@ -51,6 +50,11 @@ pub(super) const ARGUMENTS: &[Argument] = &[
         value: "<whole|close>",
         says: "Where the camera is: over the whole crowd unless this says close.",
     },
+    Argument {
+        name: "--run-id",
+        value: "<name>",
+        says: "A name kept in the record, which tells it from another launch's: made up unless this gives one.",
+    },
 ];
 
 /// One replay with no window.
@@ -60,6 +64,7 @@ pub(super) struct Record {
     extent: [u32; 2],
     close: bool,
     output: PathBuf,
+    run_id: String,
 }
 
 impl Record {
@@ -70,6 +75,7 @@ impl Record {
             extent: [1920, 1080],
             close: false,
             output: PathBuf::new(),
+            run_id: String::new(),
         };
         for (name, value) in given {
             let text = value.to_string_lossy().into_owned();
@@ -80,6 +86,7 @@ impl Record {
             match name {
                 "--record" => record.action = text,
                 "--output" => record.output = value.into(),
+                "--run-id" => record.run_id = text,
                 "--count" => {
                     record.count = text.parse().map_err(|_| wrong("a number of bodies"))?;
                 }
@@ -98,6 +105,12 @@ impl Record {
                     };
                 }
             }
+        }
+        if record.action.is_empty() {
+            return Err(Stop::Refused {
+                argument: "--record".into(),
+                cause: "it is missing, and says what to draw. --help lists what it takes".into(),
+            });
         }
         let known = [
             "crowd",
@@ -121,8 +134,22 @@ impl Record {
                 cause: "a record needs a path to go to".into(),
             });
         }
+        if record.run_id.is_empty() {
+            let since = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+            let since = since.map_or(0, |since| since.as_nanos());
+            record.run_id = format!("{since:x}-{}", std::process::id());
+        }
         Ok(record)
     }
+}
+
+/// Write a record, or say which could not be written.
+fn keep(output: &Path, record: &serde_json::Value) -> Result<(), Failure> {
+    fs::write(output, serde_json::to_vec(record)?).map_err(|error| unwritten(output, &error))
+}
+
+fn unwritten(output: &Path, error: &std::io::Error) -> Failure {
+    format!("could not write {}: {error}", output.display()).into()
 }
 
 pub(super) fn proof(record: &Record) -> Result<(), Failure> {
@@ -132,6 +159,7 @@ pub(super) fn proof(record: &Record) -> Result<(), Failure> {
         extent,
         close,
         output,
+        run_id,
     } = record;
     let (count, extent) = (*count, *extent);
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
@@ -157,14 +185,14 @@ pub(super) fn proof(record: &Record) -> Result<(), Failure> {
     if let Some(arm) = action.strip_prefix("essentials-") {
         let arm = Arm::parse(arm).ok_or("expected essentials-plain, -dressed or -drawn")?;
         let game = game.exact_steps().two_pictures_per_tick().with_arm(arm);
-        return essentials(game, count, &device, &capabilities, &queue, extent, output);
+        let opened = (&device, &capabilities, &queue);
+        return essentials(game, count, opened, extent, output, run_id);
     }
     let costs = match action.as_str() {
         "crowd" => false,
         "crowd-costs" => true,
         _ => return Err(format!("unknown Crowd action {action}").into()),
     };
-    let run_id = env::var("THRUM_CROWD_RUN_ID")?;
     let mut runtime = Offscreen::new(game.exact_steps(), &device, &capabilities, &queue, extent)?;
     runtime.set_timing_requested(costs);
     let passes = proof::passes(runtime.host())?;
@@ -201,22 +229,22 @@ pub(super) fn proof(record: &Record) -> Result<(), Failure> {
             thread::sleep(Duration::from_micros(200));
         }
     }
-    fs::write(
+    keep(
         output,
-        serde_json::to_vec(&json!({
+        &json!({
             "workload": "retained Crowd", "target": "mac-metal", "count": count, "extent": extent,
             "run_id": run_id, "passes": passes, "adapter": format!("{:?}", capabilities.adapter()),
             "recipe": format!("{:?}", capabilities.recipe()), "features": format!("{:?}", device.features()), "publications": publications, "samples": samples,
-        }))?,
-    )?;
-    Ok(())
+        }),
+    )
 }
 
 fn capture(runtime: &mut Offscreen<CrowdView>, mode: &str, output: &Path) -> Result<(), Failure> {
-    fs::create_dir_all(output)?;
+    fs::create_dir_all(output).map_err(|error| unwritten(output, &error))?;
+    let frames = output.join("frames.spool");
     let realtime = mode == "realtime";
     let writer = ImageWriter::start_with_frame_limit(
-        File::create(output.join("frames.spool"))?,
+        File::create(&frames).map_err(|error| unwritten(&frames, &error))?,
         24,
         4 * 1024 * 1024 * 1024,
         SpoolEncoding::ZstdDelta,
@@ -285,14 +313,14 @@ fn capture(runtime: &mut Offscreen<CrowdView>, mode: &str, output: &Path) -> Res
     let writer = writer.finish(Duration::from_secs(30))?;
     let omitted = runtime.omissions();
     let hashes = writer.frame_hashes;
-    fs::write(
-        output.join("runtime.json"),
-        serde_json::to_vec(&json!({
+    keep(
+        &output.join("runtime.json"),
+        &json!({
             "target": "mac-metal", "workload": "retained Crowd", "mode": mode,
             "clock": "monotonic elapsed host time", "encoding": "ZstdDelta",
             "images": frames, "hashes": hashes, "opportunities": opportunities, "omissions": omitted,
             "writer_omissions": rejected, "expected": expected,
-        }))?,
+        }),
     )?;
     if expected == 0
         || frames.len() != expected
@@ -330,15 +358,13 @@ fn drain(
 fn essentials(
     game: CrowdView,
     count: u32,
-    device: &wgpu::Device,
-    capabilities: &thrum_render::capabilities::DeviceCapabilities,
-    queue: &wgpu::Queue,
+    (device, capabilities, queue): (&wgpu::Device, &DeviceCapabilities, &wgpu::Queue),
     extent: [u32; 2],
     output: &Path,
+    run_id: &str,
 ) -> Result<(), Failure> {
     const TICKS: u64 = 240;
     const SETTLED: usize = 20;
-    let run_id = env::var("THRUM_CROWD_RUN_ID")?;
     let mut runtime = Offscreen::new(game, device, capabilities, queue, extent)?;
     runtime.set_timing_requested(true);
     let passes = proof::passes(runtime.host())?;
@@ -358,24 +384,23 @@ fn essentials(
         publication["new_tick"] = json!(new_tick);
         publication["submission"] = json!(runtime.last_submission());
         publications.push(publication);
-        samples.push(retire(&mut runtime, tick, &run_id)?);
+        samples.push(retire(&mut runtime, tick, run_id)?);
         if publications.len() == SETTLED {
             settled = Some(resources(&runtime, device));
         }
     }
     let settled = settled.ok_or("the take ended before its first pictures settled")?;
     let finished = resources(&runtime, device);
-    fs::write(
+    keep(
         output,
-        serde_json::to_vec(&json!({
+        &json!({
             "workload": "retained Crowd", "target": "mac-metal", "count": count,
             "extent": extent, "run_id": run_id, "passes": passes,
             "adapter": format!("{:?}", capabilities.adapter()), "recipe": format!("{:?}", capabilities.recipe()),
             "publications": publications, "samples": samples,
             "resources": {"settled_after_pictures": SETTLED, "settled": settled, "finished": finished},
-        }))?,
-    )?;
-    Ok(())
+        }),
+    )
 }
 
 fn retire(
