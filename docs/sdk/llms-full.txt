@@ -2818,8 +2818,9 @@ Rigid bodies slide and bounce on a piece as its layer says: `WALLS.friction(0.02
 here and in a tileset's `solid` ([the rules](bodies.md#ice-rubber-and-a-moving-deck)).
 
 `add_rect` and `add_segment` give a `LevelPiece`, and `remove` takes it away once. `add_tiles(map, origin)`
-places another map beside the first, and `clear` empties the level. A scene holds 256 pieces unless
-`scene.level_shapes` sets another limit.
+places another map beside the first, and `clear` empties the level. `level.redraw(piece, sheet)` draws a map that
+stands with another sheet, at dusk or in winter: its walls and what it spawned stay, where loading it again would spawn
+its coins once more. A scene holds 256 pieces unless `scene.level_shapes` sets another limit.
 
 ## Move a character through the level
 
@@ -23433,6 +23434,23 @@ Add a map beside the existing pieces.
 use thrum::prelude::*;
 fn extend(mut level: LevelMut2d, map: &Tilemap) -> LevelPiece {
     level.add_tiles(map, vec2(16, 0)).piece()
+}
+```
+
+### `LevelMut2d::redraw`
+
+```rust
+pub fn redraw(&mut self, piece: LevelPiece, sheet: impl Into<Arc<str>>) -> bool
+```
+
+Draw a map that stands with another sheet, whose tiles have the same names. Its walls and what
+it spawned stay, so dusk falls without a second set of coins. Gives whether the piece is a map
+that stands.
+
+```rust
+use thrum::prelude::*;
+fn nightfall(mut level: LevelMut2d, streets: LevelPiece) -> bool {
+    level.redraw(streets, "night")
 }
 ```
 

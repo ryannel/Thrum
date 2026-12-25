@@ -1149,6 +1149,26 @@ impl LevelMut2d<'_> {
         }
     }
 
+    /// Draw a map that stands with another sheet, whose tiles have the same names. Its walls and what
+    /// it spawned stay, so dusk falls without a second set of coins. Gives whether the piece is a map
+    /// that stands.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn nightfall(mut level: LevelMut2d, streets: LevelPiece) -> bool {
+    ///     level.redraw(streets, "night")
+    /// }
+    /// ```
+    pub fn redraw(&mut self, piece: LevelPiece, sheet: impl Into<Arc<str>>) -> bool {
+        let mut pieces = self.recipe().pieces.iter_mut();
+        let entry = pieces.find(|entry| entry.id == piece);
+        let Some(drawn) = entry.and_then(|entry| entry.sheet.as_mut()) else {
+            return false;
+        };
+        *drawn = sheet.into();
+        true
+    }
+
     /// Add a solid rectangle. The layer says how slippery and how bouncy it is, as
     /// `WALLS.bounce(0.8)`.
     ///

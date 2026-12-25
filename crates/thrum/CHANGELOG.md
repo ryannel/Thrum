@@ -7,6 +7,9 @@
 
 ## Unreleased
 
+- `LevelMut2d::redraw(piece, sheet)` draws a map that stands with another sheet, without spawning its things again. The
+  platformer template did that with a second `load`, which doubled its coins, and a hero who runs off its roofs now returns
+  to the checkpoint. If your game started from that template, take both over from its `rules.rs`.
 - `thrum playtest --explore` searches a game for what is wrong with it, with no scenario. It tries the declared actions, goes
   back to every place it reached, and tells what breaks, where a player falls out or is shut in, where it never gets and
   what an edit put out of reach, each with a recording and a map of the level. See
