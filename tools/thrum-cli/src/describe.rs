@@ -192,6 +192,11 @@ const ENVIRONMENT: &[(&str, bool, &str)] = &[
         "How long a trace's replay may commit no tick.",
     ),
     (
+        "THRUM_ONLY_COMPILE",
+        false,
+        "1 ends `run`, `shot` or `view` once everything it needs is compiled.",
+    ),
+    (
         "THRUM_LEASE_BUILD_MODE",
         false,
         "Build under a display lease.",

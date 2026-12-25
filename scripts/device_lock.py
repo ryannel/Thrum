@@ -13,6 +13,7 @@ command to end. The simulator has one screen and takes one command at a time.
 
 A device is a lock file of this user's, shared by every checkout, with `./dev gpu-tests` and
 `./dev long-tests` (tools/xtask/src/gpu_slot.rs), which draw; the lock ends with this process.
+`thrum view`, `thrum shot` and `thrum run` compile the engine and the game before the wait begins.
 COMMAND finds what is held for it in THRUM_LOCKS_HELD, and a lock taken again inside it is not
 waited for.
 """
@@ -196,6 +197,12 @@ def take(name, wait, alone=False, turn=None):
     return files
 
 
+def compiles_first(argv):
+    """Whether COMMAND is a tool of a game that can compile what it needs before it draws. The engine alone takes
+    minutes the first time, and nobody else may draw meanwhile."""
+    return len(argv) > 1 and Path(argv[0]).stem == "thrum" and argv[1] in ("view", "shot", "run")
+
+
 def run(devices, argv, wait):
     alone = QUIET in devices
     wanted = {*DEVICES, QUIET} if alone else set(devices)
@@ -204,6 +211,10 @@ def run(devices, argv, wait):
         print(f"the command around this one holds {', '.join(sorted(already))} beside others that draw, so nothing "
               "inside it can be alone: start the outer command under quiet", file=sys.stderr)
         return 2
+    if wanted - already and compiles_first(argv):
+        code = subprocess.call(argv, env=dict(os.environ, THRUM_ONLY_COMPILE="1"))
+        if code:
+            return code if code > 0 else 128 - code
     handles = []
     # In one order everywhere, so two runs that each want two devices cannot hold one apiece.
     for name in DEVICES:
