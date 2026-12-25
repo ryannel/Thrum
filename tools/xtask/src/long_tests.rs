@@ -7,7 +7,7 @@ use std::{collections::BTreeSet, error::Error, io::Write, path::Path};
 use crate::{
     NEXTEST_STORE,
     check::require_nextest,
-    cpu_tests,
+    cpu_tests::{self, Features},
     device_tests::{self, EXIT_UNJUDGED, Inventory, TestCase},
     gpu_slot,
     lane::Builds,
@@ -76,17 +76,6 @@ impl FeatureTests {
     /// Its configuration in the device-test list.
     pub(crate) fn variant(&self) -> String {
         format!("feature:{}:{}", self.package, self.features.join(","))
-    }
-
-    /// Its features as a command that builds several packages names them.
-    pub(crate) fn named_features(&self) -> impl Iterator<Item = String> {
-        self.features.iter().map(|feature| {
-            if feature.contains('/') {
-                feature.clone()
-            } else {
-                format!("{}/{feature}", self.package)
-            }
-        })
     }
 
     pub(crate) fn covers(&self, target: &TestTarget) -> bool {
@@ -272,7 +261,7 @@ impl<'a> Batch<'a> {
     /// The ignored tests of `entries`, all built one way.
     fn long(entries: Vec<&'a LongTestBinary>, release: bool) -> Result<Self, Box<dyn Error>> {
         let packages = entries.iter().map(|entry| entry.package.clone()).collect();
-        let mut args = cpu_tests::package_selection(&packages)?;
+        let mut args = cpu_tests::package_selection(&packages, Features::OfTheWorkspace)?;
         // Built as the profile says, `release` keeps overflow checks and no debug assertions, as the
         // flights choose their length by them.
         let build = if release { LONG_PROFILE } else { "test" };
@@ -303,11 +292,7 @@ impl<'a> Batch<'a> {
             .iter()
             .flat_map(|(line, _)| ["-p".into(), line.package.clone()])
             .collect();
-        let features: Vec<String> = lines
-            .iter()
-            .flat_map(|(line, _)| line.named_features())
-            .collect();
-        args.extend(["--features".into(), features.join(",")]);
+        args.extend(Features::WithTheLines.args());
         args.extend(["--tests", "--ignore-default-filter", "--no-tests=fail"].map(Into::into));
         for (_, cases) in &lines {
             args.extend(device_tests::nextest_filter_args(cases));

@@ -9,6 +9,7 @@ showing, and plays two versions at once.
 | What the last save changed | [`experiment` with `{}`](#see-what-a-save-changed) |
 | How the same turn plays under another number | [`experiment` with a turn](#repeat-a-turn-from-the-same-tick) |
 | The frame somebody pointed at | [A marker](#point-at-a-moment) |
+| What was just played | [Keep it](#keep-what-was-just-played), or [go back in it](#go-to-any-tick-of-the-play) |
 | Movement | [`takes`](#record-a-turn-as-motion) |
 | Where two versions part | [`start` with `beside`](#play-two-versions-side-by-side) |
 | Which number is better over a thousand plays | [`playtest`](testing.md#play-it-a-thousand-times) |
@@ -115,16 +116,24 @@ thrum takes --replay stock --target offscreen --message-format json
 ### Point at a moment
 
 A **marker** is one line of text that names one frame of a kept take, and
-optionally a point in it. A designer copies it from the **Review** tab of
-the tools page (`thrum tools`), clicking the picture first if they mean a
-spot, and pastes it beside their own words. It looks like this:
+optionally a point in it. A designer gets one by pressing F2 in the game or
+**Keep the last 30 s** on the tools page (`thrum tools`), or copies one from
+its **Review** tab, clicking the picture first if they mean a spot. They paste
+it beside their own words. It looks like this:
 
 ```text
 thrum1:<project>:<take>:f3:t13:1:0.25,0.5
 ```
 
-When you see one, resolve it before anything else. You need the project's
-folder and no running game:
+When you see one, stand there. `start` with `{"marker":"thrum1:..."}` opens a
+game of your own, paused at that tick, and never touches the one the designer
+plays. `stands` in the reply says whether its `digest` is the recorded one
+and what the person had `pointed` at. If the rules were edited since, `stands.says`
+tells you so, and `status` gives the tick where the two worlds parted. Look about with
+the ordinary tools, `go` back a few ticks to see how it came about, and `trace_input`
+any tick on the way.
+
+To read what a marker names without a game, resolve it:
 
 ```sh
 thrum takes --resolve "thrum1:..." --message-format json
@@ -134,7 +143,9 @@ or `takes` `{"operation":"resolve","marker":"thrum1:..."}`. The reply gives
 the take, and under `frame` the capture session, submission, tick pair,
 fraction, drawn publication, view and extent, with the path of the picture
 while it is kept. `point` has the share of the frame and the pixel. Its
-`object` is `null` when nothing is known to be there. A marker
+`object` is what the person clicked there in the game, with its entity and
+the line that made it, and `null` when they clicked nothing. `pointed` is the
+last thing they pointed at in the turn, wherever it was. A marker
 that can't be resolved exactly is refused with the reason, such as a take
 that is no longer kept or another project's marker. No other frame is
 offered in its place. Pin a take whose marker has to last.
@@ -149,7 +160,28 @@ thrum takes --mark stock --frame 3 --point 0.25,0.5
 
 or `takes` `{"operation":"mark","label":"stock","frame":3,"point":[0.25,0.5]}`.
 Commit `.thrum/project-id`, so that every clone of the project is known as
-the same one. The takes themselves stay on the machine that made them.
+the same one. The takes themselves stay on the machine that made them, until
+you [send one](run.md#send-a-play-to-somebody).
+
+### Keep what was just played
+
+`takes` `{"operation":"keep"}` keeps the last 30 seconds of your game, or of the one you attached to, and
+answers with a `marker` of the tick it pictured. `seconds` takes up to 300, and `label` and `pin` are as in
+`experiment`. The game doesn't stop for it. In a shell, `thrum takes --keep` keeps the open game's and prints
+the marker alone.
+
+### Go to any tick of the play
+
+`time` `{"operation":"go","tick":1200}` stands at a tick from `recording.first_tick` to `recording.latest_tick`
+of `status`, back or forward. The world is the one that was there, with the same digest, whatever you did
+since. From there `step` and `resume` play what happened then, and `status` tells under `turn` how much of
+it is left. An input or an edit of yours parts from it. `take_over` forgets what came after, so that the next step is a
+new one. A solo game remembers its last five minutes, or less when its world is very large. A match, a replay and a game
+started with `--record` can't go.
+
+Remembering costs a copy of the world every ten seconds, less often where the copy takes longer than 4 ms. On an M3 Max a
+small 3D game grew by 57 MB in its first nine minutes of play. Going to a tick took under 0.1 s there, and about a
+second in a world of 5,000 moving things.
 
 ### Record a turn as motion
 
@@ -174,8 +206,7 @@ thrum takes --record realtime --frames 60 --label live --action '{"map":"Pilot",
 or `takes` `{"operation":"record","mode":"fixed","ticks":12}`, with
 `settings`, `actions`, `read`, `label` and `pin` as in `experiment`. Repeat
 `--set`, `--action` and `--read` for more. A recording starts its own game from
-the saved source, so you don't need `start`, and a game you have started must be
-stopped first. `target` is `offscreen` or
+the saved source, so you don't need `start`, and no open game is touched. `target` is `offscreen` or
 `chrome-webgpu`. For `fixed` it can also be `attach`, which records a paused
 `thrum run` from where it is and then puts it back. A realtime capture stops at
 `frames` (`--frames`, up to 600) or `duration_ms` (`--duration-ms`, up to

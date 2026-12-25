@@ -2,7 +2,7 @@ use thrum::prelude::*;
 
 #[test]
 fn choosing_children_and_querying_their_owner() {
-    crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-ownership-game"), &[]);
+    crate::fixture("ownership_game", &[]);
 }
 
 #[derive(Component)]
@@ -137,7 +137,7 @@ fn under_yields_distinct_mutable_rows_in_attachment_order() -> Result {
 
 #[test]
 fn spawning_under_a_parent_retired_in_the_same_rule_refuses_the_batch() {
-    crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-retired-parent"), &[]);
+    crate::fixture("retired_parent", &[]);
 }
 
 #[test]

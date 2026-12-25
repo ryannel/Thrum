@@ -70,6 +70,9 @@ pub struct PickAsk {
     pub id: u64,
     /// Pixels from the left and the top of the picture.
     pub pixel: [u32; 2],
+    /// How many of the interface's rows are the picture's own, from the first on. Those after them
+    /// are a tool's marks, and are looked through. `None` when all are the picture's.
+    pub interface: Option<u32>,
 }
 
 /// What one frame drew at a pixel.
@@ -89,6 +92,26 @@ pub struct Picked {
     pub at: Option<[f64; 3]>,
     /// More things lie over one another here than a pick looks at.
     pub cut: bool,
+}
+
+impl Picked {
+    /// Have each box hold the pixel that its thing was found at. A box is of a thing as its rows
+    /// place it, and a shader may have bent it out of there.
+    pub(crate) fn hold_pixel(&mut self) {
+        let [x, y] = self.ask.pixel.map(|side| side as f32);
+        for bounds in self
+            .things
+            .iter_mut()
+            .filter_map(|thing| thing.bounds.as_mut())
+        {
+            *bounds = [
+                bounds[0].min(x),
+                bounds[1].min(y),
+                bounds[2].max(x + 1.0),
+                bounds[3].max(y + 1.0),
+            ];
+        }
+    }
 }
 
 /// Where a pick looks.

@@ -228,6 +228,7 @@ pub(crate) fn build_sdk_cooker(profile: &str) -> Result<(), Box<dyn Error>> {
     let status = crate::cargo_command()
         .args(["build", "--locked", "--offline", "-p", "thrum-cook"])
         .args(["--profile", profile])
+        .args(crate::cpu_tests::Features::OfTheWorkspace.args())
         .status()?;
     if !status.success() {
         return Err(format!("cargo build -p thrum-cook failed with {status}").into());

@@ -248,9 +248,6 @@ pub struct ResolvedPoint {
     pub share: [f64; 2],
     /// Pixel `[x, y]` of the recorded extent.
     pub pixel: [u32; 2],
-    /// Name of the object drawn there, when one is known. A take records none yet, so a point
-    /// over the sky and a point over a ship both have `None`.
-    pub object: Option<String>,
 }
 
 /// The one frame a marker names, as its take recorded it.
@@ -299,7 +296,6 @@ impl TakeStore {
         let point = marker.point.map(|point| ResolvedPoint {
             share: point.share(),
             pixel: point.pixel(frame.extent),
-            object: None,
         });
         Ok(ResolvedMarker {
             marker: marker.clone(),

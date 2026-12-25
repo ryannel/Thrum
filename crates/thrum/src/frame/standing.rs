@@ -235,7 +235,24 @@ impl<'a> Standing<'a> {
 
     /// The entity's place in the world's rows, or `None` once it is gone.
     pub(crate) fn handle(self, entity: Entity) -> Option<Handle> {
-        self.runtime.handle(entity.stable())
+        let handle = self.runtime.handle(entity.stable());
+        match self.source {
+            // The page of a scene that the world has left still has who stood in it.
+            Source::Page(page)
+                if handle.is_none()
+                    && (page.id().tick != self.runtime.tick()
+                        || !self.runtime.has_current_publication()) =>
+            {
+                let mut stood = None;
+                page.visit(|handle, id| {
+                    if id == entity.stable() {
+                        stood = Some(handle);
+                    }
+                });
+                stood
+            }
+            _ => handle,
+        }
     }
 
     /// One component of an entity at this tick.
@@ -257,19 +274,19 @@ impl<'a> Standing<'a> {
             .borrow_mut()
             .by(self.asking)
             .answer(&self.state.tree, entity, |entity, parent| {
-                self.hang(entity, self.runtime.handle(entity.stable()), parent)
+                self.hang(entity, self.handle(entity), parent)
             })
     }
 
     /// Where the world has the entity, or `None` when it is gone or has no such transform.
     pub(crate) fn stands<T: Placed>(self, entity: Entity) -> Option<T> {
-        let handle = self.runtime.handle(entity.stable())?;
+        let handle = self.handle(entity)?;
         self.read::<T>(handle)?;
         Some(self.ends(handle, entity).now)
     }
 
     fn ends_of<T: Placed>(self, entity: Entity) -> Ends<T> {
-        match self.runtime.handle(entity.stable()) {
+        match self.handle(entity) {
             Some(handle) => self.ends(handle, entity),
             None => self.hang(entity, None, None),
         }
@@ -339,8 +356,7 @@ impl<'a> Standing<'a> {
         };
         let work = |entity: Entity, parent: Option<Option<T>>| {
             let handle = self
-                .runtime
-                .handle(entity.stable())
+                .handle(entity)
                 .filter(|handle| page.pair_valid(handle.slot))?;
             if self.state.cuts.contains(&entity) {
                 return None;
@@ -517,7 +533,7 @@ impl Showing<'_> {
         let climb = answers.by(self.asking);
         Some(
             climb.answer(&standing.state.tree, entity, |entity, parent| {
-                let handle = standing.runtime.handle(entity.stable());
+                let handle = standing.handle(entity);
                 self.picture(entity, handle, parent)
             }),
         )

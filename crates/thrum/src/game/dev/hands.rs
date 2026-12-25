@@ -14,7 +14,7 @@ use crate::{
     Key, Pad,
     frame::{
         pad::{Device, PadId, PadIntent},
-        ui::{Control, Element, Group, Place, Rank, TestTarget, Works},
+        ui::{Control, Element, Group, Kind, Place, Rank, TestTarget, Thing, Works},
     },
     game::{
         screen_events::{Contact, ScreenEvent as Raw},
@@ -317,6 +317,7 @@ impl TestGame {
     /// Let one tick pass while a tool holds the clock, as it would for a player: the game's own
     /// pause holds the world, and admits what the screen asked for.
     fn player_tick(&mut self) -> Result {
+        self.go_on_from_the_end()?;
         let asks = !self.inputs.pause.is_empty();
         if !asks && !self.own_pause() {
             self.inputs.time_step = self.authority.state.paused();
@@ -703,7 +704,7 @@ impl TestGame {
         // As they are painted: a modal over everything else.
         for over in [false, true] {
             for (index, group) in interface.submitted.iter().enumerate() {
-                if group.place.exclusive() == over {
+                if group.exclusive() == over {
                     rows.extend(group_rows(group, index, focus, modal && !over, fingers));
                 }
             }
@@ -754,17 +755,38 @@ fn group_rows<'a>(
         Place::Modal => "modal",
         Place::Page => "page",
         Place::Cover => "loading",
+        Place::Free if group.over_play => "over the modal",
+        Place::Free => "its own place",
+        Place::Over => "over a thing",
     };
+    let over = group.over.map(|over| match over.thing {
+        Thing::Entity(entity) => format!("{entity:?}"),
+        Thing::Spot(spot) => format!("{spot:?}"),
+        Thing::Flat(place) => format!("{place:?}"),
+    });
     group
         .elements
         .iter()
         .enumerate()
-        .map(move |(element, value)| {
+        .filter_map(move |(element, value)| {
             let mut spot = Spot::Element(index, element);
             let mut row = match value {
-                Element::Text(text, Rank::Text, _) => json!({"text": text}),
-                Element::Text(text, ..) => json!({"title": text}),
-                Element::Bar(fraction) => json!({"bar": fraction}),
+                Element::Text(words, Rank::Text, _) => json!({"text": words.text}),
+                Element::Text(words, ..) => json!({"title": words.text}),
+                Element::Bar(bar) if bar.words.is_empty() => json!({"bar": bar.fraction}),
+                Element::Bar(bar) => json!({"bar": bar.fraction, "called": bar.words}),
+                Element::Image(picture) if picture.words.is_empty() => return None,
+                Element::Image(picture) => json!({"picture": picture.words}),
+                Element::Open(nest) => match nest.kind {
+                    Kind::Map(chart) => {
+                        json!({"map": {"middle": chart.middle, "across": chart.across}})
+                    }
+                    _ => return None,
+                },
+                Element::Mark(mark) if !mark.words.is_empty() => {
+                    json!({"on the map": mark.words, "place": mark.at})
+                }
+                Element::Mark(_) | Element::Close | Element::Space => return None,
                 Element::Prompt(prompt) => {
                     let device = match prompt.device {
                         Device::Keys => "keys",
@@ -777,6 +799,26 @@ fn group_rows<'a>(
                     spot = Spot::Control(control.id);
                     let mut row = json!({"enabled": control.enabled && !under});
                     match &control.works {
+                        Works::Slot(cell) => {
+                            row["slot"] = json!(control.label);
+                            if cell.selected {
+                                row["selected"] = true.into();
+                            }
+                            if cell.cooling > 0.0 {
+                                row["cooling"] = json!(cell.cooling);
+                            }
+                            if let Some(prompt) = &cell.prompt {
+                                row["prompt"] = json!(prompt.label);
+                            }
+                        }
+                        Works::Tile => row["tile"] = json!(control.label),
+                        Works::Field(written) => {
+                            row["field"] = json!(control.label);
+                            row["letters at most"] = json!(written.most);
+                            if written.caret.is_some() {
+                                row["typing"] = true.into();
+                            }
+                        }
                         Works::Press => {
                             let kind = if control.detail.is_some() {
                                 "card"
@@ -819,10 +861,13 @@ fn group_rows<'a>(
                 }
             };
             row["in"] = place.into();
+            if let Some(over) = &over {
+                row["over"] = json!(over);
+            }
             if let Some(at) = fingers.place(spot) {
                 row["at"] = json!(at.map(f64::round));
             }
-            row
+            Some(row)
         })
 }
 

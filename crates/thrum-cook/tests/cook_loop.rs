@@ -437,13 +437,58 @@ fn a_damaged_head_does_not_restart_generations() {
 }
 
 #[test]
-fn only_one_cooker_may_write_a_store() {
+fn a_save_is_cooked_once_for_every_cooker_of_a_store() {
     let fixture = Fixture::new();
-    let _first = Cooker::open(fixture.config()).expect("open");
-    let second = Cooker::open(fixture.config());
-    assert!(
-        matches!(second, Err(thrum_cook::CookError::Io(error)) if error.kind() == std::io::ErrorKind::WouldBlock)
-    );
+    let mut open_game = Cooker::open(fixture.config()).expect("open");
+    let mut beside = Cooker::open(fixture.config()).expect("a second cooker");
+    let first = open_game.cook_all().expect("cook").published;
+    let joined = beside.cook_all().expect("cook");
+    assert_eq!((joined.cooked, joined.published), (0, None));
+    assert_eq!(joined.followed, first);
+
+    let path = fixture.source().join("textures/checker.png");
+    demo::write_checker_png(&path, 64, [40, 40, 200]).expect("edit");
+    let cooked = beside.cook_all().expect("cook");
+    assert!(cooked.cooked > 0);
+    let found = open_game
+        .cook_changed(std::slice::from_ref(&path))
+        .expect("cook");
+    assert_eq!((found.cooked, found.published), (0, None));
+    assert_eq!(found.followed, cooked.published);
+    assert_eq!(open_game.generation(), beside.generation());
+}
+
+/// One cooker reads a save, and a second save is cooked by another before the first has its turn.
+#[cfg(feature = "fault-probe")]
+#[test]
+fn a_cooker_that_waited_publishes_the_later_save() {
+    let fixture = Fixture::new();
+    let mut slow = Cooker::open(fixture.config()).expect("open");
+    let mut quick = Cooker::open(fixture.config()).expect("open");
+    slow.cook_all().expect("cook");
+    let path = fixture.source().join("textures/checker.png");
+    demo::write_checker_png(&path, 64, [1, 2, 3]).expect("edit");
+    let mut later = None;
+    let report = slow
+        .cook_with_save_after_scan(|| {
+            demo::write_checker_png(&path, 64, [200, 20, 30]).expect("edit");
+            later = quick.cook_all().expect("cook").published;
+        })
+        .expect("cook");
+    assert!(later.is_some());
+    assert_eq!((report.published, report.followed), (None, later));
+}
+
+#[test]
+fn a_store_deleted_under_its_cooker_is_made_again() {
+    let fixture = Fixture::new();
+    let mut cooker = Cooker::open(fixture.config()).expect("open");
+    let first = cooker.cook_all().expect("cook").published.expect("first");
+    std::fs::remove_dir_all(fixture.store().root()).expect("delete the store");
+    let again = cooker.cook_all().expect("cook").published.expect("again");
+    assert_eq!(again.generation, first.generation + 1);
+    let manifest = fixture.store().load_manifest(&again).expect("manifest");
+    assert!(manifest.entries().count() > 0);
 }
 
 #[test]

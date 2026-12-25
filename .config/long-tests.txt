@@ -41,7 +41,8 @@ thrum-sim2d it release # piles::sleep::two_thousand_*: a pile of 2,000 poured ci
 # these tests and runs their CPU cases when the package changes, in one build with every line's
 # features on, and `./dev long-tests` runs their device cases. `cpu-later` leaves the CPU cases to
 # `./dev check-all`, for a line whose few cases are not worth its build in every check. A feature the
-# workspace's own build turns on needs no line.
+# workspace's own build turns on needs no line. `lines` in tools/dev-features/Cargo.toml turns every one on
+# for `./dev quick`, and the repository's check says when one is missing there.
 #
 thrum-render features=creation-counters cpu-later
 thrum-asset-gpu features=draw-probe,fault-probe it lib

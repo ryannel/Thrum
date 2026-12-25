@@ -13,7 +13,11 @@ use std::{
     process::{Command, ExitStatus, Stdio},
 };
 
-use crate::{TaskResult, cpu_tests::package_selection, long_tests::MainTierList, selection::Graph};
+use crate::{
+    TaskResult,
+    cpu_tests::{Features, package_selection},
+    selection::Graph,
+};
 
 /// Set on the Cargo that runs the doc tests, to the rustdoc that this program then stands in for.
 const STANDS_FOR: &str = "THRUM_XTASK_RUSTDOC";
@@ -29,22 +33,8 @@ pub(crate) fn packages(graph: &Graph, names: Option<&BTreeSet<String>>) -> BTree
         .collect()
 }
 
-/// Which examples to run: those behind a feature need a build of their own.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Examples {
-    /// Those of the features the workspace build has, which the other tests have built already.
-    OfTheWorkspace,
-    /// Those of the packages' feature lines as well.
-    All,
-}
-
-/// The doc tests of `names`, or of every package that has any.
-pub(crate) fn run(
-    root: &Path,
-    graph: &Graph,
-    names: Option<&BTreeSet<String>>,
-    examples: Examples,
-) -> TaskResult {
+/// The doc tests of `names`, or of every package that has any, those behind a line's features too.
+pub(crate) fn run(graph: &Graph, names: Option<&BTreeSet<String>>) -> TaskResult {
     let with_docs = packages(graph, names);
     if with_docs.is_empty() {
         writeln!(
@@ -56,19 +46,7 @@ pub(crate) fn run(
     let mut args: Vec<String> = ["test", "--locked", "--offline", "--doc"]
         .map(Into::into)
         .into();
-    args.extend(package_selection(&with_docs)?);
-    let lines = match examples {
-        Examples::OfTheWorkspace => Vec::new(),
-        Examples::All => MainTierList::read(root)?.features,
-    };
-    for line in &lines {
-        if with_docs.contains(&line.package) && !line.cpu_later {
-            args.extend(
-                line.named_features()
-                    .flat_map(|name| ["--features".into(), name]),
-            );
-        }
-    }
+    args.extend(package_selection(&with_docs, Features::WithTheLines)?);
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let mut cargo = crate::cpu_only(env!("CARGO"), &args);
     cargo.env("RUSTDOC", env::current_exe()?).env(

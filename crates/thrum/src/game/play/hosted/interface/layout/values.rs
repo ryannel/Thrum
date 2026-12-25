@@ -3,9 +3,9 @@
 
 use thrum_ui::Plate;
 
-use crate::frame::ui::{Align, Control, Prompt, Works, linear};
+use crate::frame::ui::{Align, Control, Place, Prompt, Works, Written, linear};
 
-use super::{Block, Column, Draw, Identity, Set, State, Type};
+use super::{Block, Clip, Column, Draw, Held, Identity, Item, Set, State, Type};
 
 /// How a pointer works a control that holds a value, by the box it is in.
 #[derive(Clone, Debug, PartialEq)]
@@ -48,12 +48,54 @@ pub(super) struct Tones {
     mark: [f32; 4],
 }
 
+impl Tones {
+    /// These on their way to those, `share` of it gone.
+    fn toward(self, to: Self, share: f32) -> Self {
+        Self {
+            fill: blend(self.fill, to.fill, share),
+            rim: blend(self.rim, to.rim, share),
+            text: blend(self.text, to.text, share),
+            mark: blend(self.mark, to.mark, share),
+        }
+    }
+}
+
+/// A colour between two, wholly the first at 0 and the second at 1.
+pub(super) fn blend(from: [f32; 4], to: [f32; 4], share: f32) -> [f32; 4] {
+    if share <= 0.0 {
+        return from;
+    }
+    if share >= 1.0 {
+        return to;
+    }
+    std::array::from_fn(|channel| (to[channel] - from[channel]).mul_add(share, from[channel]))
+}
+
 const fn tinted([r, g, b, _]: [f32; 4], a: f32) -> [f32; 4] {
     [r, g, b, a]
 }
 
 impl Column<'_> {
-    pub(super) fn tones(&self, enabled: bool, state: State) -> Tones {
+    /// The colours of a row held like this, on their way from how it was held before.
+    pub(super) fn tones(&self, enabled: bool, held: Held) -> Tones {
+        let resting = self.tones_of(enabled, State::Idle);
+        if !enabled {
+            return resting;
+        }
+        // On a picture of the game's own the letters keep their colour, and a line round it shows
+        // the focus.
+        if self.theme.skins.button.is_some() {
+            return Tones {
+                mark: resting.text,
+                ..resting
+            };
+        }
+        resting
+            .toward(self.tones_of(enabled, State::Focused), held.lit)
+            .toward(self.tones_of(enabled, State::Pressed), held.sunk)
+    }
+
+    fn tones_of(&self, enabled: bool, state: State) -> Tones {
         let theme = self.theme;
         let ink = linear(theme.ink);
         let accent = linear(theme.accent);
@@ -110,8 +152,9 @@ impl Column<'_> {
     /// The least a value takes of its row's width.
     fn value_width(&self, kind: &mut Type, works: &Works) -> f64 {
         match works {
-            Works::Press | Works::Tabs(..) => 0.0,
+            Works::Press | Works::Tabs(..) | Works::Slot(_) | Works::Tile => 0.0,
             Works::Slider(_) => self.px(168.0),
+            Works::Field(_) => self.px(190.0),
             Works::Toggle(_) => self.px(84.0),
             Works::Choice(options, _) => {
                 let widest = options
@@ -143,7 +186,10 @@ impl Column<'_> {
         let label = kind.set(&control.label, self.strong(16.0), 1e6, Align::Left, true);
         let value = self.value_width(kind, &control.works);
         let least = self.px(match self.place {
-            crate::frame::ui::Place::Modal | crate::frame::ui::Place::Page => 420.0,
+            _ if self.nested => 200.0,
+            // A title page has a name to write in among its buttons.
+            Place::Page if matches!(control.works, Works::Field(_)) => super::PAGE_BUTTON,
+            Place::Modal | Place::Page => 420.0,
             _ => 280.0,
         });
         (label.size()[0] + value + 3.0 * self.px(14.0)).clamp(least, self.px(520.0).max(least))
@@ -155,11 +201,11 @@ impl Column<'_> {
         &self,
         kind: &mut Type,
         control: &Control,
-        state: State,
+        held: Held,
         width: f64,
     ) -> Block {
         let mut block = Block::default();
-        let tones = self.tones(control.enabled, state);
+        let tones = self.tones(control.enabled, held);
         let side = self.px(14.0);
         let inside = (width - 2.0 * side).max(1.0);
         // Values start at one place down a menu, unless one needs more room.
@@ -198,7 +244,7 @@ impl Column<'_> {
         let noted = note.as_ref().map_or(0.0, |(set, _)| set.size()[1]);
         let height = (line + below + noted + 2.0 * pad).max(self.px(44.0));
         let key = |part: u8| Identity::Control(control.id, part);
-        self.plate(&mut block, control, &tones, [width, height]);
+        self.plate(&mut block, control, (&tones, held), [width, height]);
         let mut top = ((height - line - below - noted) / 2.0).round();
         let [wide, tall] = label.size();
         let rect = [side, top + ((line - tall) / 2.0).round(), wide, tall];
@@ -218,7 +264,7 @@ impl Column<'_> {
             let [wide, tall] = set.size();
             let rect = [side, height - pad - tall, wide, tall];
             // A warning keeps its colour whatever the row is doing.
-            let tint = match state {
+            let tint = match held.state {
                 State::Idle => [1.0, 0.45, 0.10, 1.0],
                 _ => tones.text,
             };
@@ -234,7 +280,7 @@ impl Column<'_> {
         &self,
         block: &mut Block,
         control: &Control,
-        tones: &Tones,
+        (tones, held): (&Tones, Held),
         [width, height]: [f64; 2],
     ) {
         block.push(
@@ -242,10 +288,30 @@ impl Column<'_> {
             [0.0, 0.0, width, height],
             Draw::Button {
                 enabled: control.enabled,
-                near: [None; 2],
                 within: None,
             },
         );
+        if let Some(skin) = self.button_skin(held, control.enabled) {
+            let whole = [0.0, 0.0, width, height];
+            block.push(Identity::Control(control.id, 1), whole, skin);
+            if held.lit > 0.0 {
+                let [r, g, b, _] = blend(linear(self.theme.accent), [1.0; 4], 0.35);
+                let out = self.px(3.0).max(2.0);
+                let ring = Plate {
+                    radius: self.corner() + length(out),
+                    border: length(out),
+                    edge: [r, g, b, held.lit],
+                    ..Plate::default()
+                };
+                let rect = [-out, -out, width + 2.0 * out, height + 2.0 * out];
+                block.push(
+                    Identity::Control(control.id, 250),
+                    rect,
+                    Draw::Plate(ring, None),
+                );
+            }
+            return;
+        }
         block.push(
             Identity::Control(control.id, 1),
             [0.0, 0.0, width, height],
@@ -255,7 +321,7 @@ impl Column<'_> {
                     fill: tones.fill,
                     border: self.border(),
                     edge: tones.rim,
-                    blur: 0.0,
+                    ..Plate::default()
                 },
                 self.bare.then(|| self.shadow(12.0, 0.35)),
             ),
@@ -383,7 +449,104 @@ impl Column<'_> {
                     }
                 }
             }
-            Works::Press | Works::Tabs(..) => {}
+            Works::Field(written) => {
+                self.written(
+                    kind,
+                    block,
+                    (control, written),
+                    tones,
+                    [left, top, width, height],
+                );
+            }
+            Works::Press | Works::Tabs(..) | Works::Slot(_) | Works::Tile => {}
+        }
+    }
+
+    /// The letters of a field on a darker ground, with the line where the next one goes.
+    fn written(
+        &self,
+        kind: &mut Type,
+        block: &mut Block,
+        (control, written): (&Control, &Written),
+        tones: &Tones,
+        [left, top, width, height]: [f64; 4],
+    ) {
+        let key = |part: u8| Identity::Control(control.id, part);
+        let typing = written.caret.filter(|_| control.enabled);
+        let ground = Plate {
+            radius: length(self.px(6.0)),
+            fill: [
+                0.0,
+                0.002,
+                0.008,
+                if typing.is_some() { 0.62 } else { 0.42 },
+            ],
+            border: length(self.px(1.0).max(1.0)),
+            edge: tinted(tones.text, if typing.is_some() { 0.7 } else { 0.22 }),
+            ..Plate::default()
+        };
+        let tall = self.px(32.0).min(height.max(self.px(28.0)));
+        let top = top + ((height - tall) / 2.0).round();
+        block.push(key(4), [left, top, width, tall], Draw::Plate(ground, None));
+        let side = self.px(9.0);
+        let room = (width - 2.0 * side).max(1.0);
+        // On its own dark ground a letter is pale, whatever the row is doing.
+        let ink = if control.enabled {
+            [0.94, 0.97, 1.0, 1.0]
+        } else {
+            tones.text
+        };
+        let (shown, tint) = if written.text.is_empty() {
+            (written.hint.as_str(), tinted(ink, 0.45))
+        } else {
+            (written.text.as_str(), ink)
+        };
+        let set = self.words(kind, shown, 1e6);
+        let caret = typing.map(|at| {
+            let before: String = written.text.chars().take(at).collect();
+            let mut wide = |text: &str| self.words(kind, text, 1e6).size()[0];
+            // The end mark keeps the width of a space before it.
+            (wide(&format!("{before}|")) - wide("|")).max(0.0)
+        });
+        // A text longer than its field shows the part the player is at.
+        let over = caret.map_or(0.0, |at| (at + self.px(4.0) - room).max(0.0));
+        let clip = Clip {
+            rect: [left + side - self.px(4.0), top, room + self.px(8.0), tall],
+            radius: 0.0,
+            fade: self.px(3.0),
+        };
+        let mut inside = |part: u8, rect: [f64; 4], draw: Draw| {
+            let mut item = Item::new(key(part), rect, draw);
+            item.clipped(clip);
+            block.items.push(item);
+        };
+        let [wide, high] = set.size();
+        let rect = [
+            (left + side - over).round(),
+            top + ((tall - high) / 2.0).round(),
+            wide,
+            high,
+        ];
+        if !shown.is_empty() {
+            inside(5, rect, Draw::Marks(kind.marks(&set, tint, false)));
+        }
+        if let Some(at) = caret {
+            let line = self.px(18.0);
+            let at = [
+                (left + side + at - over).round(),
+                top + ((tall - line) / 2.0).round(),
+                self.px(2.0).max(1.0),
+                line,
+            ];
+            let plate = Plate {
+                fill: ink,
+                ..Plate::default()
+            };
+            inside(6, at, Draw::Plate(plate, None));
+        }
+        if !shown.is_empty() {
+            let seen = [rect[0].max(left), rect[1], wide.min(room), high];
+            block.say(key(5), shown, self.place, set.pixels, seen);
         }
     }
 
@@ -403,7 +566,7 @@ impl Column<'_> {
                     fill,
                     border: if edge.is_some() { 1.0 } else { 0.0 },
                     edge: edge.unwrap_or_default(),
-                    blur: 0.0,
+                    ..Plate::default()
                 },
                 None,
             ),
@@ -411,7 +574,7 @@ impl Column<'_> {
     }
 
     /// A prompt's caps without its caption.
-    fn caps_alone(&self, kind: &mut Type, cap: &Prompt) -> Block {
+    pub(super) fn caps_alone(&self, kind: &mut Type, cap: &Prompt) -> Block {
         let mut cap = cap.clone();
         cap.caption = None;
         self.prompt(kind, (0, &cap), 0.0, 1e6)
@@ -460,7 +623,7 @@ impl Column<'_> {
         kind: &mut Type,
         control: &Control,
         (names, open): (&[String], usize),
-        state: State,
+        held: Held,
         width: f64,
     ) -> Block {
         let mut block = Block::default();
@@ -486,7 +649,6 @@ impl Column<'_> {
             [0.0, 0.0, whole, height],
             Draw::Button {
                 enabled: control.enabled,
-                near: [None; 2],
                 within: None,
             },
         );
@@ -500,8 +662,8 @@ impl Column<'_> {
                 block.push(Identity::Control(control.id, part), rect, item.draw);
             }
         }
-        let here = self.tones(true, State::Focused);
-        let calm = self.tones(true, State::Idle);
+        let here = self.tones_of(true, State::Focused);
+        let calm = self.tones_of(true, State::Idle);
         let mut pages = Vec::new();
         for (line, (wide, tabs)) in lines.into_iter().enumerate() {
             // The room a line leaves is shared, so the names reach from edge to edge.
@@ -512,7 +674,7 @@ impl Column<'_> {
                 let wide = wide + spare;
                 let rect = [x, y, wide, tall];
                 let is_open = at == open;
-                let focused = is_open && state != State::Idle;
+                let focused = is_open && held.state != State::Idle;
                 let part = u8::try_from(at * 3).unwrap_or(0);
                 let key = |more: u8| Identity::Control(control.id, 1 + part + more);
                 if is_open {
@@ -532,7 +694,7 @@ impl Column<'_> {
                                 fill,
                                 border: self.border(),
                                 edge,
-                                blur: 0.0,
+                                ..Plate::default()
                             },
                             None,
                         ),

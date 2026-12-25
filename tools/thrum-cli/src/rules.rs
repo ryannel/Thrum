@@ -253,6 +253,7 @@ fn validate_probe(
     }
     let (_, mut notes) = probe::run(cargo, probe, Some("validate"))?;
     notes.extend(layers::notes(cargo)?);
+    notes.extend(cargo.assets.stand_ins());
     Ok(notes)
 }
 

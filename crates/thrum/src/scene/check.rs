@@ -218,6 +218,7 @@ pub(crate) fn frames(
                 | NeedKind::Offer
                 | NeedKind::Flat
                 | NeedKind::Deep
+                | NeedKind::Pointer
                 | NeedKind::Content
                 | NeedKind::Actions(_) => {}
                 NeedKind::Phase => {

@@ -15,6 +15,9 @@ const LOST: u32 = 600;
 /// The most questions that wait. An agent asks one at a time, and a person's pointer keeps one.
 const MOST_WAITING: usize = 16;
 
+/// How long a tool's words stay on the picture.
+const WORDS: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// Who asks, and what for.
 #[derive(Clone, Debug)]
 pub(crate) enum Asker {
@@ -49,6 +52,8 @@ pub(crate) struct Mark {
     pub(crate) at: Option<[u32; 2]>,
     /// Its frame on the last picture, in pixels: left, top, right and bottom.
     pub(crate) bounds: Option<[f32; 4]>,
+    /// Whether a picture has been drawn since, so that its frame is where the thing is.
+    pub(crate) placed: bool,
 }
 
 /// Whose mark it is. Each has one at a time.
@@ -60,12 +65,16 @@ pub(crate) enum By {
     Person,
     /// What an agent shows the person.
     Agent,
+    /// Words of a tool, which go by themselves.
+    Notice,
 }
 
 #[derive(Default)]
 pub(crate) struct Pointing {
     /// The subscription for which the person's pointer picks things and does not play.
     on: Option<u64>,
+    /// When the words of a tool came up.
+    said: Option<super::Instant>,
     pointer: Option<[u32; 2]>,
     pressed: bool,
     /// Pictures since the person's pointer was last asked about.
@@ -129,6 +138,7 @@ impl Pointing {
             ask: PickAsk {
                 id: self.last,
                 pixel,
+                interface: None,
             },
             by,
         }
@@ -197,10 +207,39 @@ impl Pointing {
         }
     }
 
+    /// Show words over the picture for a few seconds, in the place of any before them.
+    pub(crate) fn say(&mut self, text: String) {
+        self.marks.retain(|old| old.by != By::Notice);
+        self.marks.push(Mark {
+            things: Vec::new(),
+            entity: None,
+            label: text,
+            by: By::Notice,
+            at: Some([0, 0]),
+            bounds: None,
+            // Words have no thing to wait for.
+            placed: true,
+        });
+        self.said = Some(super::Instant::now());
+    }
+
+    /// Take away words that have been read by now.
+    pub(crate) fn forget_words(&mut self) {
+        if self.said.is_some_and(|said| said.elapsed() > WORDS) {
+            self.said = None;
+            self.marks.retain(|old| old.by != By::Notice);
+        }
+    }
+
     /// Have an agent's thing marked, or nothing.
     pub(crate) fn show(&mut self, mark: Option<Mark>) {
         self.marks.retain(|old| old.by != By::Agent);
         self.marks.extend(mark);
+    }
+
+    /// Whether a mark waits for a picture that tells where it is.
+    pub(crate) fn unplaced(&self) -> bool {
+        self.marks.iter().any(|mark| !mark.placed)
     }
 
     /// What the person points at: what was chosen, and what is under the pointer now.
@@ -225,6 +264,7 @@ mod tests {
             by: By::Hover,
             at: None,
             bounds: None,
+            placed: false,
         };
         (json!(name), Some(mark))
     }

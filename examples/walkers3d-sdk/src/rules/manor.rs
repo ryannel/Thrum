@@ -5,12 +5,12 @@ use thrum::prelude::*;
 use super::{GROUND, PEOPLE, Shopper, person};
 
 /// How far the middles of two rooms are apart, and how thick a wall is.
-const ROOM: f32 = 5.0;
-const THICK: f32 = 0.2;
+const ROOM: Num = num(5.0);
+const THICK: Num = num(0.2);
 /// How high a wall is, and how wide and high a doorway.
-const HIGH: f32 = 2.8;
-const WIDE: f32 = 0.95;
-const TALL: f32 = 2.1;
+const HIGH: Num = num(2.8);
+const WIDE: Num = num(0.95);
+const TALL: Num = num(2.1);
 
 const PLASTER: Color = Color::hex(0xd8_c7_ad);
 const OAK: Color = Color::hex(0x6b_4a_33);
@@ -80,8 +80,8 @@ pub(crate) fn manor(scene: &mut Scene) {
 }
 
 fn build(mut level: LevelMut3d<'_>) {
-    let half = ROOM / 2.0;
-    let mut wall = |at: Vec3, along_x: bool, long: f32, high: f32| {
+    let half = ROOM / 2;
+    let mut wall = |at: Vec3, along_x: bool, long: Num, high: Num| {
         let block = if along_x {
             Model::cuboid(long, high, THICK)
         } else {
@@ -92,8 +92,8 @@ fn build(mut level: LevelMut3d<'_>) {
     for line in [-3, -1, 1, 3] {
         for cell in [-2, 0, 2] {
             for along_x in [true, false] {
-                let place = |off: f32| {
-                    let (on, across) = (cell as f32 * half + off, line as f32 * half);
+                let place = |off: Num| {
+                    let (on, across) = (half * cell + off, half * line);
                     if along_x {
                         vec3(on, 0, across)
                     } else {
@@ -103,27 +103,32 @@ fn build(mut level: LevelMut3d<'_>) {
                 let spot = if along_x { [cell, line] } else { [line, cell] };
                 let door = DOORS.iter().find(|(at, _)| *at == spot);
                 let Some((_, hangs)) = door else {
-                    wall(place(0.0), along_x, ROOM + THICK, HIGH);
+                    wall(place(Num::ZERO), along_x, ROOM + THICK, HIGH);
                     continue;
                 };
                 let gap = if *hangs == Hangs::Double {
-                    WIDE * 2.0
+                    WIDE * 2
                 } else {
                     WIDE
                 };
-                let long = (ROOM + THICK - gap) / 2.0;
-                for side in [-1.0, 1.0] {
-                    wall(place(side * (gap + long) / 2.0), along_x, long, HIGH);
+                let long = (ROOM + THICK - gap) / 2;
+                for side in [-1, 1] {
+                    wall(place((gap + long) / 2 * side), along_x, long, HIGH);
                 }
-                wall(place(0.0) + vec3(0, TALL, 0), along_x, gap, HIGH - TALL);
+                wall(
+                    place(Num::ZERO) + vec3(0, TALL, 0),
+                    along_x,
+                    gap,
+                    HIGH - TALL,
+                );
             }
         }
     }
     for (round, rooms) in ROUNDS.into_iter().zip(ROOMS) {
         for (index, &(column, row)) in rooms.iter().enumerate() {
             // A little off the middle, so that no two rounds have one place.
-            let off = if index % 2 == 0 { 0.7 } else { -0.8 };
-            let at = vec3(column as f32 * ROOM + off, 0, row as f32 * ROOM - off);
+            let off = if index % 2 == 0 { num(0.7) } else { num(-0.8) };
+            let at = vec3(ROOM * column + off, 0, ROOM * row - off);
             level.set_mark(round, at);
         }
     }
@@ -131,11 +136,10 @@ fn build(mut level: LevelMut3d<'_>) {
 
 fn hang(mut entities: Entities<'_>) {
     for ([x, z], hangs) in DOORS {
-        let half = ROOM / 2.0;
+        let half = ROOM / 2;
         let turn = if x % 2 == 0 { 0 } else { 90 };
-        let at =
-            Transform3d::at(x as f32 * half, 0, z as f32 * half).turned_y(Angle::degrees(turn));
-        let mut leaf = |off: f32, door: Door3d| {
+        let at = Transform3d::at(half * x, 0, half * z).turned_y(Angle::degrees(turn));
+        let mut leaf = |off: Num, door: Door3d| {
             let place = at.position + at.rotation.rotate(vec3(off, 0, 0));
             let steel = matches!(hangs, Hangs::Slides | Hangs::Locked);
             entities.spawn((
@@ -148,13 +152,13 @@ fn hang(mut entities: Entities<'_>) {
             ));
         };
         match hangs {
-            Hangs::Plain => leaf(0.0, Door3d::swings()),
-            Hangs::Shuts => leaf(0.0, Door3d::swings().shuts_after(seconds(1))),
-            Hangs::Slides => leaf(0.0, Door3d::slides().shuts_after(seconds(2))),
-            Hangs::Locked => leaf(0.0, Door3d::swings().shuts_after(seconds(1)).locked()),
+            Hangs::Plain => leaf(Num::ZERO, Door3d::swings()),
+            Hangs::Shuts => leaf(Num::ZERO, Door3d::swings().shuts_after(seconds(1))),
+            Hangs::Slides => leaf(Num::ZERO, Door3d::slides().shuts_after(seconds(2))),
+            Hangs::Locked => leaf(Num::ZERO, Door3d::swings().shuts_after(seconds(1)).locked()),
             Hangs::Double => {
-                leaf(WIDE / -2.0, Door3d::swings());
-                leaf(WIDE / 2.0, Door3d::swings().on_the_right());
+                leaf(WIDE / -2, Door3d::swings());
+                leaf(WIDE / 2, Door3d::swings().on_the_right());
             }
         }
     }

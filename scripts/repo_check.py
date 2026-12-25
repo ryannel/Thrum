@@ -17,6 +17,7 @@ import sys
 import tomllib
 from urllib.parse import unquote, urlsplit
 
+import dev_features
 import ledger as maturity_ledger
 import rust_compiler
 import shape_rules
@@ -282,6 +283,8 @@ def check_unused_direct_dependencies(metadata, policy):
         if package["id"] not in members:
             continue
         directory = Path(package["manifest_path"]).parent
+        if policy["packages"][package["name"]].get("features_only"):
+            continue  # It has no code: its dependencies only turn features on.
         implicit = policy["packages"][package["name"]].get("implicit_dependencies", {})
         declared = {
             (dependency.get("rename") or dependency["name"])
@@ -1001,6 +1004,8 @@ def only(paths):
         errors += maturity_ledger.check(ROOT)
     if any(path.endswith(("Cargo.toml", "Cargo.lock", "architecture.toml")) for path in files):
         errors += check_crate_policy(ROOT)[0]
+    if any(path.endswith(dev_features.INPUTS) for path in files):
+        errors += dev_features.check(ROOT, *workspace_metadata(ROOT))
     folders = {ROOT / path[:path.index("/tests/")] for path in paths if "/tests/" in path and path.endswith(".rs")}
     if folders:
         metadata, _ = workspace_metadata(ROOT)
@@ -1043,6 +1048,7 @@ def main():
         errors.append("the packaged portable profiles must match each other and the workspace profile")
     errors += check_shipping_runtime_closures(ROOT, channel)
     errors += check_sdk_headless_closure(ROOT, channel)
+    errors += dev_features.check(ROOT, metadata, channel)
     long_tests = (ROOT / LONG_TESTS).read_text(encoding="utf-8")
     # These three guards inspect the same test and library roots. Share
     # their Rust module walks for this invocation only.

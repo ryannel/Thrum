@@ -49,10 +49,17 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   Rust that made it, in 2D and 3D, on the Mac and in Chrome, in about a tenth of a second. A person points in the running
   game and an agent reads what they chose ([ask what a pixel is](../sdk/why.md#ask-what-a-pixel-is)). An engine scene names
   the part that drew it, and which system holds its graphics memory.
+- **A designer plays and an agent works beside them in the same folder.** Neither locks the other out, and a save is cooked
+  once for both. One key keeps the last half minute as a marker, and the agent stands on that tick with the same digest. The
+  open game goes back to any tick of its last five minutes, and a play goes to another copy, or an exported page, as one
+  small file ([go back](../sdk/tools.md#go-back-and-keep-what-just-happened)).
 - **An agent plays as a player does.** The `screen` tool reads the texts and buttons on the screen and presses them, and keys and
   a pad, with no window, no sound and none of the player's own saves.
 - **A game can be played a thousand times in seconds.** `thrum playtest` compares two values of a setting over seeds with no
   window, and any play of it opens in the trace, in an agent's session and on the review page.
+- **A game is searched for what is wrong with it.** `thrum playtest --explore` needs no scenario. It finishes the 2D and the 3D
+  template by itself, says where a player gets to, where it falls out or is shut in, what breaks and what an edit put out of
+  reach, each with a recording and a map ([find out what nobody asked](../sdk/testing.md#find-out-what-nobody-asked)).
 - **Checks follow the change.** `./dev quick` checks an edit while you work, `./dev check` runs once before a push, and
   `./dev slow` runs the rest.
 - **A game's window keeps its rate beside a build.** With the Mac at a load of 100, the slowest twentieth of frames took
@@ -70,7 +77,6 @@ designer, and as a player's machine. Their findings set this order.
 
 | Slice | What they get | Known by |
 |---|---|---|
-| Beside | While a game is open, an agent takes pictures, records and compares in the same folder. Today one of the two is locked out. The last half minute of any play can be kept and handed over as a marker, and a play can be sent to somebody as one small file | A film of both at work at once, and a fault that "just happened" found on its tick |
 | Keep | What is tuned by hand is listed, undone, or written into the source. A changed number shows in a tenth of a second with no compile | Five things tuned on the page, two undone and three kept, with the diff |
 | Say | A rule can write a line to the log. A panic, a refusal and a loop that never ends name the rule, the file and the line, and the session goes on | An agent finds three planted faults from the answers alone |
 | See | What is solid is drawn over the picture, in 2D and 3D. A late picture is remembered with its cause | A collider half a metre too wide found from one picture, and planted hitches named afterwards |
@@ -162,10 +168,10 @@ Known by: `scripts/iteration_bench.py` and `scripts/agent_bench.py` on a quiet a
 
 *Ambitions 1, 6 and 8.* `thrum playtest` plays a scenario from the game's own code over seeds and settings, names the better
 setting with its interval, and keeps the seeds worth opening ([play it a thousand times](../sdk/testing.md#play-it-a-thousand-times)).
-Still to come: a player that needs no scenario and explores by itself, and a scenario with several players.
+`--explore` needs no scenario and looks for what is wrong. Still to come: a scenario and a search with several players.
 
-Known by: with nothing written for it, it finishes two templates and finds a hole cut in a level. A third newcomer makes
-another game and meets none of the faults that the first two wrote down.
+Known by: a match of two is searched as one player's game is. A third newcomer makes another game and meets none of the
+faults that the first two wrote down.
 
 ### 7. Good to look at with nothing set
 

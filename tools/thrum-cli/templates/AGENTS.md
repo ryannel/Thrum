@@ -22,9 +22,11 @@ Use `thrum check` to validate startup and the rules. Use `thrum run` on macOS an
 `thrum run --web` for Chrome. The tool cooks the assets and writes `src/art.rs`, and
 `thrum check --cook` does so with no window.
 
-Use `thrum mcp` to start a solo game with `{"target":"offscreen"}`. It has no window and no sound, and keeps its saves
+Use `thrum mcp` to start a solo game with `{"target":"offscreen"}`. It has no window and no loudspeaker, and keeps its saves
 under `target`. Read the screen with `screen` and `{}`, and play with `{"key":["Enter"]}`, `{"click":"Resume"}` or
 `{"pad":["START"]}`. Step to a useful tick.
+To hear the game, run `thrum listen` or call `listen` with `{"ticks":300}`: how loud, what clips, what was heard and what
+hid it. `thrum docs sound` has stand-ins for sounds you have no recording of.
 To compare a turn, call `experiment` with `{"frames":[0,3,6],"actions":[{"map":"Pilot","field":"steer","edit":{"kind":"steer","x":1},"ticks":6}]}`,
 using your game's action names. It returns submitted pictures and rewinds the paused world.
 Save a change, then call `experiment` with `{"pairs":true}` for both versions or `{}` for the new pictures.

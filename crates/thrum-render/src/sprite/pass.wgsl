@@ -56,6 +56,11 @@ fn picture_signed_scale(row: SpriteRow) -> vec2<f32> {
 }
 
 @vertex fn vertex(@builtin(vertex_index) index: u32, @builtin(instance_index) instance: u32) -> Vertex {
+    let row = rows[order[instance]];
+    return sprite_corner(index, instance, row.rotation + row.rotation_delta * view.alpha);
+}
+
+fn sprite_corner(index: u32, instance: u32, angle: f32) -> Vertex {
     let corners = array(vec2(0.0, 0.0), vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(1.0, 1.0));
     let corner = corners[index];
     let row_index = order[instance];
@@ -63,7 +68,6 @@ fn picture_signed_scale(row: SpriteRow) -> vec2<f32> {
     let frame = frames[row.frame];
     let size = vec2<f32>(frame.size);
     let pivot = picture_pivot(row);
-    let angle = row.rotation + row.rotation_delta * view.alpha;
     let scale = picture_signed_scale(row);
     let footprint = 1.0 / max(vec2(0.000001), abs(scale * view.pixels_per_unit));
     // A standalone sprite can reach across its outline. Tiles must retain

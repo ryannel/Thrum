@@ -15,6 +15,8 @@ You can also open the same page from another terminal in the game's folder.
 thrum tools
 ```
 
+The strip under the page's title [holds the play so far](#go-back-and-keep-what-just-happened).
+
 The page connects to this local development run. It is not part of an exported
 game. To keep F1 available for your game, choose a different key in the game
 description. Pass `None` if you want to open the tools only by command.
@@ -28,6 +30,30 @@ pub fn game() -> Game {
         .dev_key(Some(Key::F2))
 }
 ```
+
+## Go back, and keep what just happened
+
+Something odd happened, and it is over. Press **F2** in the game, or **Keep the last 30 s** on the tools page.
+The last half minute is kept as a [take](compare.md#point-at-a-moment) and the game goes on. What you get is one line,
+a **marker** of that very tick:
+
+```text
+thrum1:7a7a16af…:07e1253a…:f0:t1870:0.4
+```
+
+F2 puts it on your clipboard. Paste it to your agent beside your own words, and the agent stands at that tick in a
+game of its own, in the same world, with everything you did before it. If you
+[pointed at a thing](#point-at-a-thing-in-the-game) on the way, the marker names that too.
+
+You can also go back yourself. **Pause** the game on the page and drag the strip: the game stands at any tick of the
+last five minutes, as it was. **Play** shows what you did from there again and then hands the game back. **Play on
+from here** forgets what came after and lets you try something else. A match can't go back, because its ticks are made
+by every machine in it.
+
+Your own agent, or `thrum takes --keep` in the game's folder, keeps the same thing. `--seconds` takes up to 300. To
+give a play to somebody else, [send it](run.md#send-a-play-to-somebody).
+
+F2 is yours when an action of the game is bound to it.
 
 ## Find out what is slow
 
@@ -202,7 +228,7 @@ good one there when you have found it. An exported page or app has no
 panel, no profiler and no way to change them. What a player should be able
 to change is an option: `Game::options` and `Game::local_options` take the
 same `#[derive(Settings)]`, keep the player's choice on their machine and put
-it in [the options menu](interface.md#offer-the-games-own-options).
+it in [the options menu](menus.md#offer-the-games-own-options).
 
 ## Draw over the game
 
