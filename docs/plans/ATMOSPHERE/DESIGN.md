@@ -279,7 +279,8 @@ rules:
    How far a caster rises is measured from the place and not from its plane: a wall's plane climbs by metres in a texel
    there, past any roof, and the daylight came in teeth, one to a texel.
 5. **A caster must be 1.5 texels thick to enter a map**, by its [cast width](../GLOSSARY.md#cast-width) and not its
-   bounds. Bounds made a cactus's shadow blink, because its arms are wide and its trunk thin.
+   bounds. Bounds made a cactus's shadow blink, because its arms are wide and its trunk thin. A thing that goes round a
+   space, as a cup or a hut does, is as wide as that space and not as its wall.
 6. **The maps of radius 16 m and less are drawn four times**, shifted by parts of a texel. A turning Sun slides the grid
    under each edge, and one drawing makes the edge creep and then jump a whole texel.
 7. **A map is drawn again only where a caster changed** (`synthetic/shadow/kept.rs`). It empties that patch and draws the
