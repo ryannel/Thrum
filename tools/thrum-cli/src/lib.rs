@@ -282,9 +282,14 @@ pub fn entry_with_table(
                     answer(stdout, &document, &text, json)
                 })
         }
-        Action::Inspect(path) => std::env::current_dir()
+        Action::Inspect(path, ask) => std::env::current_dir()
             .map_err(Into::into)
-            .and_then(|directory| inspect::run_cli(&directory, path.as_deref(), json, stdout))
+            .and_then(|directory| match &path {
+                Some(path) if ask != inspect::pose::Ask::default() => {
+                    inspect::run_pose(&directory, path, &ask, json, stdout)
+                }
+                _ => inspect::run_cli(&directory, path.as_deref(), json, stdout),
+            })
             .map(|()| ExitCode::SUCCESS),
         Action::Mcp => std::env::current_dir()
             .map_err(Into::into)

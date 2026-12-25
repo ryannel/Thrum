@@ -49,7 +49,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   use and a line of code, or no with what there is instead, and a check holds the names in both to the public crate. `thrum docs`
   answers a name or a question, and a wrong request is refused with the field at fault and what it may be.
 - **A model is seen before it is used.** `thrum view fox.glb` draws it as a game will, at four hours of the day, from every
-  side and in every clip, and says in words what is wrong with it ([look at a model](../sdk/view.md)).
+  side and in every clip, and says in words what is wrong with it ([look at a model](../sdk/view.md)). With
+  `--clip Walk --time 0.4`, `thrum inspect` writes where its joints and vertices are, in the order of the file, for a
+  maker's own checks.
 - **Point at a thing in a picture and know what it is.** `pixel` names the entity, its prefab, file and mesh and the line of
   Rust that made it, in 2D and 3D, on the Mac and in Chrome, in about a tenth of a second. A person points in the running
   game and an agent reads what they chose ([ask what a pixel is](../sdk/why.md#ask-what-a-pixel-is)). An engine scene names
@@ -203,9 +205,9 @@ second on this Mac and never below 30. It is published only when [the owner has 
 In rough order, by what each does for the vision. Take one when the item before it needs it or a builder is free.
 
 - **People seen close** ([design](next/faces.md)). The character work asks for them in
-  [issues 6 to 12](https://github.com/ryannel/Thrum/issues), and not at once. First a command that writes any pose of a
-  model as numbers, which its own checks can use. Then a face that speaks and blinks from one file, shapes that follow a
-  joint, eyes, skin and hair, and pictures from cameras of one's own. Clothes in layers come
+  [issues 6 to 12](https://github.com/ryannel/Thrum/issues), and not at once. First a face that speaks and blinks from one
+  file, whose vertices its own checks can now [read in numbers](../sdk/view.md#read-a-pose-in-numbers). Then shapes that
+  follow a joint, eyes, skin and hair, and pictures from cameras of one's own. Clothes in layers come
   [with the cloth](next/cloth.md#slices).
 - **What meets what,** and shapes from models: layers that pass through each other, hulls for moving bodies, and in 2D the
   joints, sensors and compound shapes that 3D has.

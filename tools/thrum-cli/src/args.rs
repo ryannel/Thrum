@@ -18,7 +18,7 @@ pub(crate) enum Action {
         section: Option<String>,
         name: Option<String>,
     },
-    Inspect(Option<PathBuf>),
+    Inspect(Option<PathBuf>, crate::inspect::pose::Ask),
     Trace(Vec<String>),
     New {
         folder: PathBuf,
@@ -128,17 +128,43 @@ fn names<const MOST: usize>(
     Ok(found)
 }
 
-/// `thrum inspect [<file>]`.
-fn inspect(table: &CommandTable, input: impl Iterator<Item = String>) -> Result<Action, String> {
+/// `thrum inspect [<file>] [--clip <name>] [--time <seconds>] [--out <folder>]`.
+fn inspect(
+    table: &CommandTable,
+    mut input: impl Iterator<Item = String>,
+) -> Result<Action, String> {
     let mut path = None;
-    for option in input {
+    let mut ask = crate::inspect::pose::Ask::default();
+    while let Some(option) = input.next() {
         table.check_cli_flag("inspect", &option)?;
+        match &*option {
+            "--clip" => {
+                ask.clip = Some(argument(&mut input, "--clip")?);
+                continue;
+            }
+            "--out" => {
+                ask.out = Some(argument(&mut input, "--out")?.into());
+                continue;
+            }
+            "--time" => {
+                let time = argument(&mut input, "--time")?;
+                let seconds = time.parse::<f32>().ok().filter(|time| time.is_finite());
+                ask.time = Some(seconds.ok_or_else(|| {
+                    format!("--time takes seconds, such as 0.4, and {time} is no number")
+                })?);
+                continue;
+            }
+            _ => {}
+        }
         if option.starts_with('-') || path.is_some() {
             return Err(format!("unexpected argument {option}"));
         }
         path = Some(PathBuf::from(option));
     }
-    Ok(Action::Inspect(path))
+    if let Some(why) = ask.fault(path.as_deref()) {
+        return Err(why);
+    }
+    Ok(Action::Inspect(path, ask))
 }
 
 /// Whether a command line asks for JSON, read even from one that is refused.
