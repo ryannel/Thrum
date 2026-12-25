@@ -162,11 +162,12 @@ On the host, alone and in a rule, `confirmed()` reads what `read()` and the valu
 ### A crowd is too much to play ahead
 
 To mend a wrong guess, a machine steps the last ticks again, some ten of them at 100 ms there and back. A small world
-has time for that many times over: a yard with two cars takes 0.1 ms a tick on a busy Mac, and one with sixteen cars,
-their balls and their boxes 0.3 ms. A crowd of thousands has not. So each guest's machine measures what a tick costs it,
-and plays the whole world ahead only while mending takes no more than half of a tick's time. When it takes more for half
-a second, only the player's own character runs ahead, by its control function alone. The crowd and the other players are
-then shown at a tick the host has confirmed. You choose nothing. Making a tick cheaper is what gets a large world back.
+has time for that many times over: a yard with two cars takes 0.02 ms a tick on a Mac in a release build, and one with
+sixteen cars 0.09 ms. Under `thrum run`, beside much other work, the first took some 0.1 ms. A crowd of thousands has
+not. So each guest's machine measures what a tick costs it, and plays the whole world ahead only while mending takes no
+more than half of a tick's time. When it takes more for half a second, only the player's own character runs ahead, by
+its control function alone. The crowd and the other players are then shown at a tick the host has confirmed. You choose
+nothing. Making a tick cheaper is what gets a large world back.
 
 A control function can be run alone when it reads its own character, its player's actions, events, resources and the
 level. One that queries the crowd or takes a `Body2d` or a `Body3d` needs the rest of the world, and in a crowd its

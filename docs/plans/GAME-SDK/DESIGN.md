@@ -266,11 +266,12 @@ join.
 
 **A small world is played ahead whole.** `multiplayer/ahead.rs` measures what a tick costs this machine and hands it to
 SESSION, which [decides](../SESSION/DESIGN.md#the-world-played-ahead). It times the rows of ticks that are stepped
-again. A tick by itself costs two to five times as much, because the caches are cold, and taking that for the price kept
-a yard of two cars from being played ahead at all on a busy Mac. Before there has been a row, half of a lone tick stands
-for it. A guess is an ordinary tick of the running game, and the history that rewinds a solo game takes it back, so
-nothing has to be declared, copied or kept apart. What must not be guessed waits: another scene, a save, and an answer
-to the machine's own tools.
+again, for that is what a wrong guess costs. Before there has been a row, half of a lone tick stands for it. That is
+hopeful: on a busy Mac a tick in a row took from half to three times as long as a lone one, and in the middle the same.
+But a world that proves too dear is given up in half a second, and one that is never tried is never found out. A guess
+is an ordinary tick of the running game, and the history that rewinds a solo game takes it back, so nothing has to be
+declared, copied or kept apart. What must not be guessed waits: another scene, a save, and an answer to the machine's
+own tools.
 
 **What a wrong guess looks like** is `multiplayer/prediction/`:
 

@@ -27,8 +27,9 @@ use web_time::Instant;
 
 /// The last ticks whose cost is kept. Their middle one speaks for all, so that a stall of the machine does not.
 const COSTS: usize = 32;
-/// What a tick in a row of ticks costs of one by itself, before any row has been stepped: the caches are warm by
-/// then, and the machine has woken.
+/// What a tick in a row of ticks is taken to cost of one by itself, before any row has been stepped. It is hopeful: the
+/// two cost about the same. A world that proves too dear is given up in half a second, and one that is never tried
+/// is never found out.
 const IN_A_ROW: f64 = 0.5;
 
 /// What a tick of this world costs here, where it is one of the row of ticks that a wrong guess takes back.
