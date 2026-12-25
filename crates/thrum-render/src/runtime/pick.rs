@@ -19,18 +19,11 @@ const KEEP: u32 = 120;
 #[derive(Default)]
 pub(super) struct Desk {
     asked: Option<PickAsk>,
-    flying: Option<Box<Taken>>,
+    pub(super) flying: Option<Box<Taken>>,
     landed: Option<Result<Picked, RenderError>>,
-    scratch: Vec<Scratch>,
+    pub(super) scratch: Vec<Scratch>,
     generation: u64,
     idle: u32,
-}
-
-#[cfg(test)]
-impl Desk {
-    pub(super) fn is_empty(&self) -> bool {
-        self.flying.is_none() && self.landed.is_none() && self.scratch.is_empty()
-    }
 }
 
 impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {

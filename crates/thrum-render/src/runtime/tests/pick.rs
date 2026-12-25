@@ -111,7 +111,10 @@ fn a_pixel_names_the_row_that_drew_it_and_an_unasked_picture_makes_nothing() {
                 .poll(wgpu::PollType::wait_indefinitely())
                 .expect("the picture's end");
         }
-        assert!(host.pick.is_empty(), "nobody asked");
+        assert!(
+            host.pick.flying.is_none() && host.pick.scratch.is_empty(),
+            "nobody asked"
+        );
         let middle = ask(&mut host, [80, 45]);
         assert_eq!(middle.things[0].thing, Thing::Instance(0), "{middle:?}");
         assert_eq!(middle.extent, [160, 90]);
