@@ -237,6 +237,7 @@ An M3 Max, and none of it quiet. [The clouds' cost](#weather) is above.
 | Water, river walk, Mac, 720p | Surface 5.7 ms and shore film 5.3 of a 50 to 60 ms frame (same) |
 | Water map | 16 bytes a cell a layer: about 8 MiB for a lake and a river at 257², 128 MiB at 1,025² (calculated) |
 | The valley's lake and river, Mac, 960 × 540 | They add 20 to 37 ms to a picture's GPU time: 27 to 64 on the shore, 25 to 58 on the river, 18 to 38 from above. The quietest tenth of the pictures: 13 to 37, 14 to 35 and 15 to 32. Surface 12 to 20, shore film 5 to 12, telling the bed from what is above water up to 7 (the example with and without water, in turns, beside other work: load 42 to 118) |
+| The lake and the river apart, Mac, 960 × 540 | On the shore the lake adds 26 ms and the river 2 more: 18, 44 and 46. By the river the lake adds 16 and the river 12: 15, 30 and 43. The quietest tenth: 12, 29 and 35, and 13, 24 and 29. The hills in the lake's mirror are 1.3 to 1.7 ms of it (in turns, 9 to 15 pictures each, nothing else drawing but builds running, load 25 to 57) |
 | The same in Chrome, 643 × 371 | They add about 4 ms: 12.7 to 16.7 on the shore, 16.6 to 20.5 on the river, 14.9 to 18.9 from above. The quietest tenth: 6 to 8 ms (the same turns, load 63 to 75) |
 | Trees, forest walk, Mac, 720p | Plant shadows 12.5 ms of a 28 to 30 ms frame, all surfaces 10.8 (same audit) |
 | Pouring a lake and a river into 256 m of ground | 6 to 10 ms at 257², 37 to 147 ms at 513², 0.5 to 0.7 s at 1,025². Taking the river out again is a tenth of that (Mac, load 39) |
