@@ -180,11 +180,12 @@ and come back when there is room.
 | --- | --- |
 | `Size` | The picture is drawn at 85, 75 and then 67 parts of a hundred of the screen's size in each direction and rebuilt to fit it. It is a little softer in motion. It never goes lower. |
 | `Outdoors` | The edge of a cloud is a little softer while the camera turns. |
+| `Water` | Foam and the ripples of a current follow in small steps, and the net of light on the bed is softer and ends sooner. |
 | `Air` | The light of the sky and the haze follow a moving Sun in small steps. |
 | `LampShadows` | The shadow of something quick beside a lamp lags. |
 | `Contact` | Shade in corners is coarser. |
 | `Particles` | New bursts and streams throw 60 and then 30 parts of a hundred of their particles. |
-| `Reflections` | A dull floor loses its reflections, then a smooth one too. |
+| `Reflections` | A dull floor loses its reflections, then a smooth one too. A lake then mirrors only what the camera sees. |
 
 That is the order with nothing set. `Look::gives_way` sets another. What it leaves out never gives way,
 and an empty list gives nothing up:

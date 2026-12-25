@@ -328,8 +328,10 @@ level instead of being deleted. The governor starts at the preset's value and ne
 - Ultra differs from High only in shaft steps, 32 against 16.
 - No preset draws caustics less than every frame, because a net that updates every other frame twinkles.
 - No preset's foam field is under 192 cells. At 128 it ended 16 m from the camera and showed as a slab.
-- **The governor can still go lower than any preset.** Each module's `quality()` lists its steps and `shape` only caps them,
-  so its lowest tier gives 128 foam cells and caustics every fourth frame (`foam.rs`, `caustics/quality.rs`).
+- **The governor takes only what a player does not see go.** Each module's `quality()` lists its steps and `shape` caps
+  them. The net of light gets coarser cells and a smaller window, and never fewer pictures or depths. How far a shore is
+  reflected and how far down the water is clear are not governed, because both change while somebody looks at them. The
+  mirror views go with the scene's other reflections, last of all (`GivesWay` in `thrum-render/src/governor.rs`).
 
 ### Checks
 

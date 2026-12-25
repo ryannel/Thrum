@@ -146,8 +146,8 @@ it decides at a frame boundary.
   is over it only for what it takes beyond the budget and beyond the slowest thread, since the two overlap.
 - **Down.** Three frames in a row too long for the graphics chip take one step. Where nothing timed the chip, three missed
   display ticks do, if the processor had time to spare.
-- **The order.** Parts give way one after another, each as far as it goes: size, air, lamp shadows, contact shading, an
-  effect's own settings, reflections (`governor::Order`). A game sets its own with `Look::gives_way`. The size goes first
+- **The order.** Parts give way one after another, each as far as it goes: size, water, air, lamp shadows, contact shading,
+  an effect's own settings, reflections (`governor::Order`). A game sets its own with `Look::gives_way`. The size goes first
   because it is one uniform and keeps every effect, and it stops at two thirds of the display in each direction, counted
   with the output scale. That is the owner's floor. Under it the picture looks soft whatever else is on.
 - **When all is given and pictures still come late,** a display faster than 90 Hz shows every second refresh. An even 60

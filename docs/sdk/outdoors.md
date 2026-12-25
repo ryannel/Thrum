@@ -278,6 +278,33 @@ The surface a rule reads is still. The picture draws waves on it, higher as the 
 storm. They are only seen, and a body from [`Body3d`](bodies.md) falls through water as through air. Water is drawn
 through an open hull.
 
+`Look::water` says how much of the water a picture draws, and means the same on every device:
+
+| `WaterDetail` | What is drawn |
+| --- | --- |
+| `Simple` | Waves, colour and foam. The water mirrors what the camera sees of the shore, and the sky. `Look::plain()` has this. |
+| `Standard` | It also mirrors land that the camera does not see, and the Sun draws a net of light on the bed. A game has this with nothing set. |
+| `Fine` | Every ripple, a sharper mirror and a finer net, for water that is looked at from near by. |
+
+```rust
+use thrum::prelude::*;
+use thrum::WaterDetail;
+
+fn game() -> Game {
+    Game::new("Cove")
+        .look(Look::standard().water(WaterDetail::Fine))
+        .scene(|scene: &mut Scene| {
+            scene.ground(Terrain::flat(128));
+            scene.on_enter(|mut level: LevelMut3d| {
+                level.pour(Water::lake((0, 0)).dug(20, 3));
+            });
+        })
+}
+```
+
+Water that covers little of the picture costs little, and what a hill hides costs almost nothing. A device that cannot
+draw it in time [gives way](light3d.md#when-a-device-cannot-keep-up) in parts of it that nobody looks for.
+
 `examples/valley` in Thrum's repository is this valley with leaves on its river and somebody to wade in.
 
 ## Test it
