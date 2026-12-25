@@ -43,6 +43,7 @@ mod mesh;
 #[cfg(target_os = "macos")]
 pub mod metallib;
 mod nav;
+pub mod pose;
 mod ragdoll;
 #[expect(clippy::disallowed_methods, reason = "`ReleaseError` has the path")]
 mod release;
@@ -54,6 +55,7 @@ mod stat_cache;
 mod texture;
 pub mod tripwire;
 mod watch;
+mod weld;
 mod write;
 
 use std::fmt;

@@ -137,7 +137,7 @@ fn populate(mut entities: Entities<'_>) {
 fn drift(mut enemies: Query<'_, &mut Transform2d, With<Health>>, tuning: Res<'_, Tuning>, tick: Tick) {
     for enemy in &mut enemies {
         enemy.position.x += tuning.speed * tick.dt();
-        if enemy.position.x > num(10.0) {
+        if enemy.position.x > 10.0 {
             enemy.position.x = num(-10.0);
         }
     }

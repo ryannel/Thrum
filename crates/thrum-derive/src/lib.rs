@@ -1150,10 +1150,16 @@ fn value_traits(
     )
 }
 
-/// Bundle named rule parameters into one user-defined parameter.
+/// Bundle named parameters into one, for a rule or for a frame function.
 ///
-/// The struct's one lifetime is the rule's run, and every loan in a field names it, a query's
+/// The struct's one lifetime is the function's run, and every loan in a field names it, a query's
 /// components too: `decks: Query<'t, &'t Deck>`.
+///
+/// Its fields say who can take it. With something of the screen in it, such as `Me`, `Screen`,
+/// `Shown`, `Ui` or a pose, a frame function can. With something that changes the world, or a
+/// transform, a rule can. One that only reads what both read serves both. `#[params(frame)]` says
+/// that it is for a frame function alone, so that a field which none can take is refused where it
+/// is written.
 #[proc_macro_derive(Params, attributes(params))]
 pub fn params(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -1185,10 +1191,35 @@ fn lasting(ty: Tokens) -> Option<proc_macro2::Span> {
     None
 }
 
-/// A parameter for a struct that was refused already, so that its rules are not refused as well.
+/// A field's type as one run lends it: for `'__thrum` in place of the struct's own lifetime.
+fn lent(ty: Tokens, lifetime: &syn::Lifetime) -> Tokens {
+    use proc_macro2::{Span, TokenTree};
+    let mut quoted = false;
+    let lent = ty.into_iter().map(|token| {
+        let named = std::mem::take(&mut quoted);
+        match token {
+            TokenTree::Ident(name) if named && name == lifetime.ident => {
+                Ident::new("__thrum", Span::call_site()).into()
+            }
+            TokenTree::Group(group) => {
+                let mut inner =
+                    proc_macro2::Group::new(group.delimiter(), lent(group.stream(), lifetime));
+                inner.set_span(group.span());
+                inner.into()
+            }
+            TokenTree::Punct(mark) => {
+                quoted = mark.as_char() == '\'';
+                mark.into()
+            }
+            other => other,
+        }
+    });
+    lent.collect()
+}
+
+/// A parameter for a struct that was refused already, so that nothing which takes it is refused as well.
 fn refused_params(name: &Ident, frame: bool) -> Tokens {
-    if frame {
-        return quote! {
+    let for_a_picture = quote! {
             impl ::thrum::__derive::FrameArgument for #name<'_> {
                 type Scratch = ();
                 type Item<'__thrum> = #name<'__thrum>;
@@ -1198,9 +1229,12 @@ fn refused_params(name: &Ident, frame: bool) -> Tokens {
                     _: &::thrum::__derive::EventCursor,
                 ) -> ::thrum::Result<Self::Item<'__thrum>> { loop {} }
             }
-        };
+    };
+    if frame {
+        return for_a_picture;
     }
     quote! {
+        #for_a_picture
         unsafe impl ::thrum::__derive::Param for #name<'_> {
             type State = ();
             type Item<'__thrum> = #name<'__thrum>;
@@ -1262,13 +1296,27 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
         let stub = refused_params(name, frame);
         return Ok(quote!(#refusal #stub));
     }
-    if frame {
+    // The types of the fields decide who can take the struct, and never what they are called: an
+    // alias hides a write, and a game may have a `Session` of its own. So it serves a rule where
+    // every field does and a frame function where every field does. The lifetime of each bound lets
+    // it name a type that never meets it.
+    let lent: Vec<_> = field_types
+        .iter()
+        .map(|ty| lent(quote!(#ty), lifetime))
+        .collect();
+    let takes = |parameter: Tokens| quote!(where #(#field_types: for<'__thrum> ::thrum::__derive::#parameter<Item<'__thrum> = #lent>,)*);
+    let for_a_picture = {
+        let bounds = if frame {
+            Tokens::new()
+        } else {
+            takes(quote!(FrameArgument))
+        };
         let construct = construct(quote!(#name), &data.fields, &members, field_types.iter().zip(&indices).map(|(ty, index)| {
             quote!(<#ty as ::thrum::__derive::FrameArgument>::item(&mut scratch.#index, context, cursor)?)
         }));
-        return Ok(quote! {
+        quote! {
             #[automatically_derived]
-            impl<#lifetime> ::thrum::__derive::FrameArgument for #name<#lifetime> {
+            impl<#lifetime> ::thrum::__derive::FrameArgument for #name<#lifetime> #bounds {
                 type Scratch = (#(<#field_types as ::thrum::__derive::FrameArgument>::Scratch,)*);
                 type Item<'__thrum> = #name<'__thrum>;
                 const READS_EVENTS: bool = false #(|| <#field_types as ::thrum::__derive::FrameArgument>::READS_EVENTS)*;
@@ -1300,15 +1348,20 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
                     Ok(#construct)
                 }
             }
-        });
+        }
+    };
+    if frame {
+        return Ok(for_a_picture);
     }
     let labels = members.iter().map(|member| quote!(#member).to_string());
+    let bounds = takes(quote!(Param));
     let construct = construct(quote!(#name), &data.fields, &members, field_types.iter().zip(&indices).map(|(ty, index)| {
         quote!(<#ty as ::thrum::__derive::Param>::item(&mut state.#index, context))
     }));
     Ok(quote! {
+        #for_a_picture
         #[automatically_derived]
-        unsafe impl<#lifetime> ::thrum::__derive::Param for #name<#lifetime> {
+        unsafe impl<#lifetime> ::thrum::__derive::Param for #name<#lifetime> #bounds {
             type State = (#(<#field_types as ::thrum::__derive::Param>::State,)*);
             type Item<'__thrum> = #name<'__thrum>;
             fn describe(name: &str, list: &mut ::thrum::__derive::ParameterList) {
@@ -1333,9 +1386,8 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
         }
         #[automatically_derived]
         impl<#lifetime> ::thrum::__derive::ReadOnly for #name<#lifetime>
-        where #(#field_types: ::thrum::__derive::ReadOnly,)*
+        #bounds #(#field_types: for<'__thrum> ::thrum::__derive::ReadOnly,)*
         {}
-
     })
 }
 

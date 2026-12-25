@@ -96,12 +96,15 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Offer the player a choice of cards | An `Offer` in a rule, and `Ui::card` on the screen | [Make menus and pages](menus.md#let-the-player-choose-an-upgrade) |
 | Show a burst or a flash where something happened | `Draw2d` and `EffectAsset` | [Add effects](effects.md) |
 | See a model as the game will show it, and what is wrong with it | `thrum view fox.glb` | [Look at a model](view.md) |
+| Compare a model's pose with Blender or Three.js, joint by joint and vertex by vertex | `thrum inspect person.glb --clip Walk --time 0.4 --out pose/` | [Look at a model](view.md#read-a-pose-in-numbers) |
 | Show a person who walks, runs and jumps | A `Figure` beside a rigged `Model` | [Make a person walk](figures.md) |
 | Give the interface a font, colours and drawn frames | `Game::theme` with a `Theme` | [Show a game's interface](interface.md#choose-how-it-all-looks) |
 | Put lamps in a 3D scene | `Light3d` on an entity, and `Shown<Light3d>` for a flicker | [Light a 3D scene](light3d.md) |
 | Set the time of day or the haze in 3D | `scene.sky` with `Sky::dusk()`, `Sky::night()` or `.haze(0.4)` | [Light a 3D scene](light3d.md) |
 | Hang a course or an island in the sky | `Sky::clear().open()`, or `.over_clouds(-40.0)` for a sea of cloud | [Light a 3D scene](light3d.md#what-is-below) |
 | Show smoke, a flash, a tracer or a bullet hole in 3D | `Draw3d::burst` with an effect file | [Make a 3D game feel good](feel.md) |
+| Start a player looking a certain way | `.first_look(-72.0, 0.0)` on the camera, after `.look(..)` | [Make a 3D scene](scenes3d.md#say-where-a-look-starts-and-take-the-view-for-a-moment) |
+| Turn the view to something for a moment, and give it back | `camera.look_at(place, seconds(0.3))` in a frame function, for as long as it lasts; `look_from` moves the camera too | [Make a 3D scene](scenes3d.md#say-where-a-look-starts-and-take-the-view-for-a-moment) |
 | Kick the camera for a shot or a landing in 3D | `camera.kick(Kick::up(1.5))` on `Screen<Camera3d>` | [Make a 3D game feel good](feel.md) |
 | Make a person or an animal walk | A `Figure` beside its `Model` | [Make a person walk](figures.md) |
 | Have somebody wave, reload or roll | `figure.play`, `figure.perform` and `figure.stance` | [Have people act](acting.md#wave-crouch-and-roll) |
@@ -291,7 +294,7 @@ shows its section first.
 | sprite animation, sprite sheet, atlas, flipbook, AnimatedSprite2D, SpriteRenderer, animation, sprite, sprites, 2D sprite, 2D animation, draw an image, image, spritesheet, frame animation, pixel art | `Sprite` | [Add your first sprite](sprites.md) |
 | transparent sprite, opacity, alpha, sprite alpha, fade a sprite, tint a sprite, flash a sprite, hit flash, transparency in 2D, transparent picture | `ShownSprite::alpha`, `ShownSprite::tint`, `ShownSprite::flash` | [Add your first sprite](sprites.md#how-alpha-blends) |
 | draw a line, draw a circle, draw a shape, rectangle, circle, vector graphics, draw_line | `Draw2d::line`, `Draw2d::rect`, `Draw2d::circle` | [Add effects](effects.md#draw-rectangles-lines-discs-and-rings) |
-| 2D light, 2D lighting, Light2D, PointLight2D, CanvasModulate | `Light2d`, `Lighting2d` | [Light a scene at night](lights.md) |
+| 2D light, 2D lighting, Light2D, PointLight2D, CanvasModulate | `Light2d`, `Lighting2d` | [Light a 2D scene at night](lights.md) |
 | custom shader, fragment shader, sprite shader, WGSL, 2D shader, shader, shaders | In 2D `Scene::shader`, with numbers from `ShaderInputs` | [Add effects](effects.md#shade-a-scenes-sprites) |
 | rumble, force feedback, controller vibration, haptics, haptic feedback, vibration, vibrate | `Rumble` shakes a game pad | [Read the player's controls](input.md#support-game-pads) |
 | touch control, touch screen, virtual joystick, mobile control, touch, touch input, virtual button, tap, multitouch, mobile input | `#[bind(Touch::stick())]` | [Read the player's controls](input.md#add-touch-controls) |

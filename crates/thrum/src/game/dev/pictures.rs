@@ -31,6 +31,7 @@ impl TestGame {
         while let Some(asked) = self.dev_link.as_deref_mut().and_then(next) {
             let ready = self.check_picture_steps(asked.step);
             let ready = ready.and_then(|()| self.check_layers(asked.show));
+            let ready = ready.and_then(|()| self.size_pictures(asked.size));
             if ready.is_ok() && asked.starts {
                 self.start_bodies();
             }
@@ -46,7 +47,7 @@ impl TestGame {
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             {
                 link.walking = false;
-                link.fresh = asked.fresh;
+                link.fresh = asked.fresh || asked.size.is_some();
             }
         }
     }
@@ -70,6 +71,7 @@ mod tests {
             show: Layers::default(),
             fresh: false,
             starts: false,
+            size: None,
         };
         let mut game = Game::new("Watched")
             .scene(|_: &mut Scene| {})

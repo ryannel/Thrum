@@ -331,7 +331,6 @@ fn haunt(ghosts: Query<'_, (Entity, &Pose2d), With<Ghost>>, mut shown: Shown<'_,
 #[test]
 fn the_ghost_is_squashed_and_faded() -> Result {
     let mut game = Game::new("Haunt")
-        .component::<Ghost>()
         .scene(|scene: &mut Scene| {
             scene.each_frame(haunt);
         })

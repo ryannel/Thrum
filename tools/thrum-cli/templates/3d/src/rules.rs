@@ -258,7 +258,7 @@ fn take_embers(
 ) {
     for (hero, at) in &mut heroes {
         for (ember, place) in &embers {
-            let chest = at.position + Vec3::UP * num(0.8);
+            let chest = at.position + Vec3::UP * 0.8;
             if chest.distance(place.position) < 1 && entities.despawn(ember) {
                 climb.embers += 1;
                 hero.safe = at.position;
@@ -271,7 +271,7 @@ fn take_embers(
 /// The sea is not solid. It gives the hero back where the last ember was.
 fn fall_in(mut heroes: Query<(&mut Hero, &mut Transform3d)>, mut heard: Emit<Heard>) {
     for (hero, at) in &mut heroes {
-        if at.position.y < num(-0.8) {
+        if at.position.y < -0.8 {
             at.teleport(hero.safe);
             hero.velocity = Vec3::ZERO;
             heard.send(Heard::Splash);
@@ -294,7 +294,7 @@ fn light_the_beacon(
         let flame = Model::cone(0.55, 2.2)
             .standing()
             .material(Material::glowing(FIRE).glow(0.5));
-        entities.spawn((Transform3d::from(BEACON + Vec3::UP * num(0.9)), flame));
+        entities.spawn((Transform3d::from(BEACON + Vec3::UP * 0.9), flame));
     }
 }
 

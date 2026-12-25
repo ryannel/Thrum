@@ -102,6 +102,14 @@ fn settings(scene: &Definition, deep: bool) -> Result {
             ));
         }
     }
+    if scene.camera3d.is_some_and(Camera3d::starts_no_look) {
+        return Err(Error::refused(
+            UNUSED,
+            named(scene.label),
+            "the camera's .first_look(..) says where a look starts, and the camera has no look",
+            "Name the action that turns the view with .look(..), such as .look(Walk::LOOK), or take .first_look(..) out.",
+        ));
+    }
     Ok(())
 }
 

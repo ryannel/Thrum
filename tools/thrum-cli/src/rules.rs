@@ -774,10 +774,13 @@ fn compiler_report(messages: &[Value], root: &Path) -> String {
     let mut report = String::new();
     for message in compiler_errors(messages) {
         let rendered = message["rendered"].as_str().unwrap_or_default();
-        if report.contains(rendered) {
+        let quoted = literals::quoted(rendered, |name| {
+            fs::read_to_string(rules_file(root, name)?).ok()
+        });
+        if report.contains(&quoted) {
             continue;
         }
-        report.push_str(rendered);
+        report.push_str(&quoted);
         if let Some(help) = advice(
             message["code"]["code"].as_str().unwrap_or_default(),
             message["message"].as_str().unwrap_or_default(),

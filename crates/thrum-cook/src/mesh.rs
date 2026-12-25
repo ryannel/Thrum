@@ -10,7 +10,7 @@
 //! product, one for each submesh ([`crate::material`]), with their texture coordinates when they use
 //! another set than `TEXCOORD_0`, which textures a caller names always keep.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use glam::{Mat3, Mat4, Vec3};
 use thrum_asset::ModelMaterials;
@@ -19,7 +19,12 @@ use thrum_asset::layout::{
 };
 
 use crate::CookError;
+use crate::inspect::{
+    Bounds3, InspectError, MaterialSummary, MeshInspection, MissingInput, from_the_top,
+    game_assets, shared_folder,
+};
 use crate::material::Model;
+use crate::weld::{Became, Run};
 use crate::write::ContainerWriter;
 
 /// Meshlet vertex limit; 64 suits mesh-shader hardware and compute-expanded portable culling.
@@ -116,6 +121,8 @@ pub(crate) struct Primitive {
     pub(crate) material: u32,
     /// The node that draws it.
     pub(crate) node: usize,
+    /// Its index in the node's mesh.
+    pub(crate) index: usize,
     /// Whether the file has its normals, which are worked out from the triangles otherwise.
     pub(crate) own_normals: bool,
 }
@@ -138,6 +145,14 @@ pub(crate) fn primitives(
 
 /// Cook a glTF or GLB file into a meshlet mesh container.
 pub(crate) fn cook(path: &Path, model: &Model) -> Result<Vec<u8>, CookError> {
+    Ok(cook_told(path, model)?.0)
+}
+
+/// The same, with the vertex of the mesh that each of the file's became.
+pub(crate) fn cook_told(
+    path: &Path,
+    model: &Model,
+) -> Result<(Vec<u8>, Became<Vertex>), CookError> {
     let (document, buffers) = open(path)?;
     let primitives = primitives(&document, &buffers, model)?;
     if primitives.is_empty() {
@@ -243,87 +258,105 @@ pub(crate) fn open(path: &Path) -> Result<(gltf::Gltf, Vec<gltf::buffer::Data>),
     Ok((document, buffers))
 }
 
-/// Inspect a glTF or GLB static model without writing any files.
-pub(crate) fn inspect(
-    path: &Path,
-) -> Result<crate::inspect::MeshInspection, crate::inspect::InspectError> {
-    use crate::inspect::{
-        Bounds3, InspectError, MaterialSummary, MeshInspection, MissingInput, from_the_top,
-        game_assets, shared_folder,
-    };
+/// A model that was opened to be reported on, where it lies.
+pub(crate) struct Read {
+    pub(crate) path: PathBuf,
+    /// The folder it is read from, as a game's `assets` is.
+    pub(crate) root: PathBuf,
+    pub(crate) document: gltf::Gltf,
+    pub(crate) buffers: Vec<gltf::buffer::Data>,
+    pub(crate) model: Model,
+    /// The pictures that it names and that are not there.
+    pub(crate) pictures_missing: Vec<MissingInput>,
+}
 
-    let path: &Path = &from_the_top(path).map_err(|source| InspectError::Io {
+/// Open the model at `path` without writing any files.
+pub(crate) fn read(path: &Path) -> Result<Read, InspectError> {
+    let path = from_the_top(path).map_err(|source| InspectError::Io {
         path: path.to_path_buf(),
         source,
     })?;
+    let invalid = |reason: String| InspectError::InvalidSource {
+        path: path.clone(),
+        reason,
+    };
+    let document = crate::document::open(&path).map_err(|error| invalid(error.to_string()))?;
 
-    let document = crate::document::open(path).map_err(|error| InspectError::InvalidSource {
-        path: path.to_path_buf(),
-        reason: error.to_string(),
-    })?;
-
-    let base_dir = path.parent().unwrap_or_else(|| Path::new(""));
-    // One that lies outside the source tree is there, and is told when the model is read.
-    let is_missing =
-        |uri: &str| crate::material::beside(base_dir, uri).is_some_and(|file| !file.is_file());
-    let mut missing = Vec::new();
-
-    for buffer in document.buffers() {
-        if let gltf::buffer::Source::Uri(uri) = buffer.source()
-            && !uri.starts_with("data:")
-            && is_missing(uri)
-        {
+    let folder = path.parent().unwrap_or(Path::new(""));
+    let missing = |kind: &str, uris: Vec<&str>| {
+        let mut missing = Vec::new();
+        for uri in uris.into_iter().filter(|uri| !uri.starts_with("data:")) {
+            // One that lies outside the source tree is there, and is told when the model is read.
+            let beside = crate::material::beside(folder, uri);
             let entry = MissingInput {
-                kind: "buffer".into(),
+                kind: kind.into(),
                 path: uri.to_owned(),
             };
-            if !missing.contains(&entry) {
+            if beside.is_some_and(|file| !file.is_file()) && !missing.contains(&entry) {
                 missing.push(entry);
             }
         }
-    }
-
-    for image in document.images() {
-        if let gltf::image::Source::Uri { uri, .. } = image.source()
-            && !uri.starts_with("data:")
-            && is_missing(uri)
-        {
-            let entry = MissingInput {
-                kind: "texture".into(),
-                path: uri.to_owned(),
-            };
-            if !missing.contains(&entry) {
-                missing.push(entry);
-            }
-        }
-    }
-
-    if !missing.is_empty() {
+        missing
+    };
+    let buffers = document
+        .buffers()
+        .filter_map(|buffer| match buffer.source() {
+            gltf::buffer::Source::Uri(uri) => Some(uri),
+            gltf::buffer::Source::Bin => None,
+        });
+    let mut buffers_missing = missing("buffer", buffers.collect());
+    let pictures = document.images().filter_map(|image| match image.source() {
+        gltf::image::Source::Uri { uri, .. } => Some(uri),
+        gltf::image::Source::View { .. } => None,
+    });
+    let pictures_missing = missing("texture", pictures.collect());
+    if !buffers_missing.is_empty() {
+        buffers_missing.extend(pictures_missing);
         return Err(InspectError::MissingInputs {
-            path: path.to_path_buf(),
-            missing,
+            path,
+            missing: buffers_missing,
         });
     }
 
-    let buffers =
-        crate::document::buffers(&document, document.blob.clone(), path).map_err(|error| {
-            InspectError::InvalidSource {
-                path: path.to_path_buf(),
-                reason: error.to_string(),
-            }
-        })?;
+    let buffers = crate::document::buffers(&document, document.blob.clone(), &path)
+        .map_err(|error| invalid(error.to_string()))?;
+    let bytes = crate::fs::read(&path).map_err(|error| invalid(error.to_string()))?;
+    // A game reads what lies in its `assets`. Outside one, whatever the model names is read.
+    let game = game_assets(&path);
+    let within = game.unwrap_or(Path::new(""));
+    let model = Model::read(within, path.strip_prefix(within).unwrap_or(&path), &bytes)
+        .map_err(|error| invalid(error.to_string()))?;
+    let root = game.map_or_else(|| shared_folder(&path, &model.files()), Path::to_owned);
+    Ok(Read {
+        path,
+        root,
+        document,
+        buffers,
+        model,
+        pictures_missing,
+    })
+}
 
+/// Inspect a glTF or GLB static model without writing any files.
+pub(crate) fn inspect(path: &Path) -> Result<MeshInspection, InspectError> {
+    let Read {
+        path,
+        root,
+        document,
+        buffers,
+        model,
+        pictures_missing,
+    } = read(path)?;
+    if !pictures_missing.is_empty() {
+        return Err(InspectError::MissingInputs {
+            path,
+            missing: pictures_missing,
+        });
+    }
     let invalid = |reason: String| InspectError::InvalidSource {
-        path: path.to_path_buf(),
+        path: path.clone(),
         reason,
     };
-    let bytes = crate::fs::read(path).map_err(|error| invalid(error.to_string()))?;
-    // A game reads what lies in its `assets`. Outside one, whatever the model names is read.
-    let game = game_assets(path);
-    let within = game.unwrap_or(Path::new(""));
-    let model = Model::read(within, path.strip_prefix(within).unwrap_or(path), &bytes)
-        .map_err(|error| invalid(error.to_string()))?;
-    let root = game.map_or_else(|| shared_folder(path, &model.files()), Path::to_owned);
 
     let scene = document
         .default_scene()
@@ -337,10 +370,7 @@ pub(crate) fn inspect(
         primitives(&document, &buffers, &model).map_err(|error| invalid(error.to_string()))?;
 
     if primitives.is_empty() {
-        return Err(InspectError::InvalidSource {
-            path: path.to_path_buf(),
-            reason: "no triangle primitives".into(),
-        });
+        return Err(invalid("no triangle primitives".into()));
     }
 
     let primitive_count = primitives.len();
@@ -351,10 +381,7 @@ pub(crate) fn inspect(
             .iter()
             .flat_map(|part| part.vertices.iter().map(|v| v.position)),
     )
-    .ok_or_else(|| InspectError::InvalidSource {
-        path: path.to_path_buf(),
-        reason: "mesh has no vertices".into(),
-    })?;
+    .ok_or_else(|| invalid("mesh has no vertices".into()))?;
 
     let materials: Vec<MaterialSummary> = document
         .materials()
@@ -407,7 +434,7 @@ pub(crate) fn inspect(
         material_count: materials.len(),
         materials,
         notes: model.notes,
-        model: crate::appraise(&root, path).map_err(|error| invalid(error.to_string()))?,
+        model: crate::appraise(&root, &path).map_err(|error| invalid(error.to_string()))?,
     })
 }
 
@@ -517,6 +544,7 @@ fn gather(
                 indices,
                 material: part.material,
                 node: node.index(),
+                index: primitive.index(),
                 own_normals: primitive.get(&gltf::Semantic::Normals).is_some(),
             });
         }
@@ -564,6 +592,14 @@ pub(crate) fn octahedral(n: [f32; 3]) -> [i16; 2] {
     [quantize(x), quantize(y)]
 }
 
+/// The unit vector that [`octahedral`] packed.
+pub(crate) fn unpacked(oct: [i16; 2]) -> Vec3 {
+    let [x, y] = oct.map(|v| (f32::from(v) / 32767.0).max(-1.0));
+    let z = 1.0 - x.abs() - y.abs();
+    let fold = (-z).max(0.0);
+    Vec3::new(x - fold.copysign(x), y - fold.copysign(y), z).normalize()
+}
+
 struct Built {
     positions: Vec<[f32; 3]>,
     attributes: Vec<VertexAttributes>,
@@ -577,13 +613,22 @@ struct Built {
     submeshes: Vec<Submesh>,
 }
 
-fn build(primitives: Vec<Primitive>, model: &Model) -> Result<Vec<u8>, CookError> {
+fn build(
+    primitives: Vec<Primitive>,
+    model: &Model,
+) -> Result<(Vec<u8>, Became<Vertex>), CookError> {
     // Concatenate, then weld identical vertices across the whole mesh.
     let mut vertices = Vec::new();
     let mut ranges = Vec::new();
     let mut indices = Vec::new();
     let mut worn = Vec::with_capacity(primitives.len());
+    let mut runs = Vec::with_capacity(primitives.len());
     for primitive in primitives {
+        runs.push(Run {
+            node: primitive.node,
+            primitive: primitive.index,
+            count: primitive.vertices.len(),
+        });
         let base = u32::try_from(vertices.len()).unwrap_or(u32::MAX);
         vertices.extend(primitive.vertices);
         let start = indices.len();
@@ -592,7 +637,8 @@ fn build(primitives: Vec<Primitive>, model: &Model) -> Result<Vec<u8>, CookError
         ranges.push(start..indices.len());
     }
     let (unique, remap) = meshopt::generate_vertex_remap(&vertices, Some(&indices));
-    let mut vertices = meshopt::remap_vertex_buffer(&vertices, unique, &remap);
+    let whole = std::mem::take(&mut vertices);
+    let mut vertices = meshopt::remap_vertex_buffer(&whole, unique, &remap);
     let mut indices = meshopt::remap_index_buffer(Some(&indices), unique, &remap);
     for range in &ranges {
         let submesh = &mut indices[range.clone()];
@@ -600,6 +646,7 @@ fn build(primitives: Vec<Primitive>, model: &Model) -> Result<Vec<u8>, CookError
         let adapter = adapter(&vertices);
         meshopt::optimize_overdraw_in_place(submesh, &adapter, OVERDRAW_THRESHOLD);
     }
+    let became = Became::follow(runs, whole.into_iter(), (unique, &remap), &indices);
     meshopt::optimize_vertex_fetch_in_place(&mut indices, &mut vertices);
 
     let mut built = Built {
@@ -667,7 +714,7 @@ fn build(primitives: Vec<Primitive>, model: &Model) -> Result<Vec<u8>, CookError
             meshlet_count: u32::try_from(built.meshlets.len() - meshlet_offset).unwrap_or(u32::MAX),
         });
     }
-    Ok(encode(&built, model.table(worn)?.as_ref()))
+    Ok((encode(&built, model.table(worn)?.as_ref()), became))
 }
 
 fn adapter(vertices: &[Vertex]) -> meshopt::VertexDataAdapter<'_> {

@@ -79,15 +79,17 @@ fn sparkle(mut entities: Entities<'_>) {
 }
 
 fn game() -> Game {
-    Game::new("Sparks")
-        .component::<Spark>()
-        .scene(|scene: &mut Scene| scene.on_enter(sparkle))
+    Game::new("Sparks").scene(|scene: &mut Scene| {
+        scene.camera(Camera2d::fit_height(6.0));
+        scene.on_enter(sparkle);
+    })
 }
 ```
 
-A component that no rule's signature names, such as `Spark` here, which is only spawned and never
-read, must be registered with `Game::component`. Without it the first spawn is refused with T0301.
-A component a rule reads, such as `&Spark` in a `Query`, is registered by that rule.
+A component is in the world because something reads it: a rule or a frame function that names it, such as
+`&Spark` in a `Query`, or a prefab that holds it. Nothing reads `Spark` here yet, so the world leaves it
+out of what is spawned, and the terminal says so once. `Game::component::<Spark>()` keeps it all the same,
+for a test or an agent to look at.
 
 Use a prefab when the same thing is spawned in more than one place, when it has parts, or when content
 records name it.
@@ -248,7 +250,8 @@ Notice:
   prefab that lost it.
 - `Family` reads the hierarchy as it stood when the rule began: `parent`, `children` in attachment order,
   `part`, `alive` and `world2d` or `world3d`, the transform composed through every parent. `Entities` has
-  the same reads for a rule that also changes things.
+  the same reads for a rule that also changes things. Its `part`, `world2d` and `world3d` know what the
+  rule has just spawned too, so the next thing can be put where the last one stands.
 - Everything a player sees and hears goes with the parent, in 2D and 3D: a child's sprite, shape or model, a
   lamp or a sound on it, a camera that follows it and a name tag read from its `Pose2d` or `Pose3d`. It turns
   and scales with the parent, jumps when the parent teleports, and is moved, squashed or hidden by what a

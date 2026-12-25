@@ -126,9 +126,15 @@ impl TestGame {
         if self.input_scene != Some(entry) {
             self.screen.requested_scene.get_mut().take();
             *self.screen.interface.get_mut() = Interface::default();
-            let context = self.views[state.scene].context;
+            let view = &self.views[state.scene];
+            let context = view.context;
             self.screen.set_value(context);
             self.screen.input.context(context);
+            // A recording has every look its player had.
+            let camera = view.camera3d.filter(|_| !self.is_playing_back());
+            self.screen
+                .input
+                .begin_scene(camera.and_then(crate::Camera3d::begins));
             self.input_scene = Some(entry);
             self.screen.seats.seating.enter_scene();
         }

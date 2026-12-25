@@ -12,6 +12,7 @@ mod bodies2d_match;
 mod bodies3d;
 #[cfg(feature = "multiplayer")]
 mod bodies3d_match;
+mod bundles;
 mod camera_follow;
 mod camera_rig;
 mod camera_zoom;
@@ -76,6 +77,7 @@ mod space;
 mod space3d;
 mod sprite_looks;
 mod sweeps;
+mod taken_view;
 mod test_screen;
 mod ui_style;
 mod whole_game_recordings;

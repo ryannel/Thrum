@@ -322,29 +322,37 @@ fn optional_writers_share_empty_cells_and_lend_present_disjoint_rows() -> Result
 #[test]
 #[expect(
     clippy::items_after_statements,
+    clippy::needless_pass_by_value,
     reason = "each diagnostic control is shown beside its assertion"
 )]
 fn runtime_reports_unknown_component_capacity_single_scene_and_rule_failure() -> Result {
-    fn unknown(mut entities: Entities<'_>) {
-        entities.spawn((Unknown,));
+    // One that nothing reads yet is left out, and the rest of the entity is there.
+    fn unknown(mut entities: Entities<'_>, healthy: Query<'_, Entity, With<Health>>) {
+        for healthy in &healthy {
+            entities.insert(healthy, Unknown);
+        }
+        entities.spawn((Unknown, Health(3)));
     }
     let mut game = Game::new("unknown component")
         .scene(|scene: &mut Scene| scene.rules(unknown))
         .test()?;
-    let before = game.digest();
+    game.step()?;
+    game.step()?;
+    let healthy = game.find::<With<Health>>();
+    assert_eq!(healthy.len(), 2);
+    assert_eq!(game.get::<Health>(healthy[0])?, Health(3));
     diagnostic(
-        &game
-            .step()
-            .expect_err("test fixture deliberately refuses this operation"),
+        &game.get::<Unknown>(healthy[0]).expect_err("it is left out"),
         &[
-            "T0301",
-            "unknown",
-            "Unknown",
-            "is not registered",
+            "T0502",
+            "nothing in the game reads Unknown",
             "Game::component",
         ],
     );
-    assert_eq!(game.digest(), before);
+    diagnostic(
+        &game.single::<With<Unknown>>().expect_err("it is left out"),
+        &["T0304", "nothing in the game reads Unknown"],
+    );
 
     fn over_capacity(mut entities: Entities<'_>) {
         entities.spawn(());
