@@ -150,8 +150,8 @@ and a wall round a door needs no thought. On an entity the pattern belongs to th
 moves with it. Pieces of a level that turn against each other meet at a corner as real walls do.
 
 From far off a pattern becomes its mean colour, so a long wall neither speckles nor crawls. A room of them
-that fills a picture of 1920 by 1080 costs an M3 Max two milliseconds more than the same room in plain colours, and a
-scene that has none pays nothing.
+that fills a picture of 1920 by 1080 costs an M3 Max two milliseconds more than the same room in plain colours. The
+room in plain colours takes no longer to draw because patterns could have been there.
 
 The [soils](worlds.md) that Thrum makes lie on shapes too: `Model::sphere(1).material(SoilAsset::ROCK)` is a
 boulder. `Ground::flat()` takes any of these surfaces for its floor.

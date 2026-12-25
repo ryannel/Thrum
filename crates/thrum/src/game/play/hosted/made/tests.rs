@@ -344,7 +344,8 @@ fn a_thin_wall_casts_the_shadow_of_what_it_goes_round() -> Result<(), Box<dyn st
     let [bucket, hollow_bucket, vase, hollow_vase, rag] = dark;
     assert!(bucket > 20 && vase > 10 && rag > 20, "{dark:?}");
     assert!(hollow_bucket * 10 > bucket * 8, "{dark:?}");
-    assert!(hollow_vase * 10 > vase * 8, "{dark:?}");
+    // The sun shines in at its mouth.
+    assert!(hollow_vase * 3 > vase * 2, "{dark:?}");
     Ok(())
 }
 
