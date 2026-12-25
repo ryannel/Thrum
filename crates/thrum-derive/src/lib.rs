@@ -834,7 +834,8 @@ fn expand_data_with(
             ));
         }
     };
-    let (implementation, same_encoding) = value_traits(name, &input.generics, &variants);
+    let own_debug = has_own_debug(input);
+    let (implementation, same_encoding) = value_traits(name, own_debug, &input.generics, &variants);
     let field_types = variants.iter().flat_map(|(_, fields)| types(fields));
     let variant_sizes = variants.iter().map(|(_, fields)| {
         let types = types(fields);
@@ -956,6 +957,9 @@ fn data_codec(input: &DeriveInput) -> syn::Result<Option<syn::Path>> {
         .filter(|attr| attr.path().is_ident("data"))
     {
         attr.parse_nested_meta(|meta| {
+            if meta.path.is_ident(OWN_DEBUG) {
+                return Ok(());
+            }
             if !meta.path.is_ident("codec") || codec.is_some() {
                 return Err(meta.error("expected a single data codec"));
             }
@@ -1038,8 +1042,21 @@ fn construct(
     }
 }
 
+/// What `data` says of a type that writes its own `Debug`.
+const OWN_DEBUG: &str = "own_debug";
+
+fn has_own_debug(input: &DeriveInput) -> bool {
+    let data = input
+        .attrs
+        .iter()
+        .filter(|attr| attr.path().is_ident("data"));
+    let mut words = data.filter_map(|attr| attr.parse_args::<Ident>().ok());
+    words.any(|word| word == OWN_DEBUG)
+}
+
 fn value_traits(
     name: &Ident,
+    own_debug: bool,
     generics: &syn::Generics,
     variants: &[(Tokens, &Fields)],
 ) -> (Tokens, Tokens) {
@@ -1106,6 +1123,16 @@ fn value_traits(
         debug.extend(quote!(#pattern => #value,));
     }
     let different = (variants.len() > 1).then(|| quote!(_ => false,));
+    let debug = (!own_debug).then(|| {
+        quote! {
+            #[automatically_derived]
+            impl #parameters ::core::fmt::Debug for #name #args #requirements {
+                fn fmt(&self, formatter: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                    match self { #debug }
+                }
+            }
+        }
+    });
     let implementation = quote! {
         #[automatically_derived]
         impl #parameters ::core::clone::Clone for #name #args #requirements {
@@ -1115,12 +1142,7 @@ fn value_traits(
         impl #parameters ::core::cmp::PartialEq for #name #args #requirements {
             fn eq(&self, other: &Self) -> bool { match (self, other) { #equality #different } }
         }
-        #[automatically_derived]
-        impl #parameters ::core::fmt::Debug for #name #args #requirements {
-            fn fmt(&self, formatter: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                match self { #debug }
-            }
-        }
+        #debug
     };
     (
         implementation,
@@ -1300,24 +1322,31 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
                 const READS_EVENTS: bool = false #(|| <#field_types as ::thrum::__derive::FrameArgument>::READS_EVENTS)*;
                 const USES_UI: bool = false #(|| <#field_types as ::thrum::__derive::FrameArgument>::USES_UI)*;
 
+                #[inline]
                 fn screens(values: &mut Vec<::thrum::__derive::MakeValue>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::screens(values);)*
                 }
+                #[inline]
                 fn captures(bindings: &mut Vec<(Option<::thrum::InputContext>, bool)>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::captures(bindings);)*
                 }
+                #[inline]
                 fn touch_bindings(bindings: &mut Vec<(Option<::thrum::InputContext>, &'static [::thrum::__derive::TouchBinding])>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::touch_bindings(bindings);)*
                 }
+                #[inline]
                 fn actions(maps: &mut Vec<::thrum::__derive::ActionMap>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::actions(maps);)*
                 }
+                #[inline]
                 fn columns(columns: &mut Vec<::thrum::__derive::Column>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::columns(columns);)*
                 }
+                #[inline]
                 fn needs(needs: &mut Vec<::thrum::__derive::Need>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::needs(needs);)*
                 }
+                #[inline]
                 fn item<'__thrum>(
                     scratch: &'__thrum mut Self::Scratch,
                     context: &'__thrum ::thrum::__derive::FrameContext<'_>,
@@ -1342,21 +1371,26 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
         unsafe impl<#lifetime> ::thrum::__derive::Param for #name<#lifetime> #bounds {
             type State = (#(<#field_types as ::thrum::__derive::Param>::State,)*);
             type Item<'__thrum> = #name<'__thrum>;
+            #[inline]
             fn describe(name: &str, list: &mut ::thrum::__derive::ParameterList) {
                 #(<#field_types as ::thrum::__derive::Param>::describe(&format!("{name}.{}", #labels), list);)*
             }
+            #[inline]
             fn read(state: &mut Self::State, context: &::thrum::__derive::ReadContext<'_>) -> ::thrum::Result {
                 #(<#field_types as ::thrum::__derive::Param>::read(&mut state.#indices, context)?;)*
                 Ok(())
             }
+            #[inline]
             fn item<'__thrum>(state: &'__thrum mut Self::State, context: &::thrum::__derive::ReadContext<'_>) -> Self::Item<'__thrum> {
                 #construct
             }
+            #[inline]
             fn journal(state: &mut Self::State, context: &mut ::thrum::__derive::Context<'_, '_>) -> ::thrum::Result {
                 let result = Ok(());
                 #(let result = result.and(<#field_types as ::thrum::__derive::Param>::journal(&mut state.#indices, context));)*
                 result
             }
+            #[inline]
             fn write(state: &mut Self::State, context: &mut ::thrum::__derive::Context<'_, '_>) -> ::thrum::Result {
                 #(<#field_types as ::thrum::__derive::Param>::write(&mut state.#indices, context)?;)*
                 Ok(())

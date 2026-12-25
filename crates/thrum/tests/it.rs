@@ -141,6 +141,8 @@ mod walkers3d;
 mod zoom;
 
 mod demo_traps;
+#[cfg(feature = "dev")]
+mod faults;
 #[cfg(all(feature = "dev", feature = "ui"))]
 mod input_trace_routing;
 mod input_trace_rules;

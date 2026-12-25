@@ -1,6 +1,5 @@
 use std::{
     any::TypeId,
-    panic::{AssertUnwindSafe, catch_unwind},
     sync::{Arc, Mutex},
 };
 
@@ -9,8 +8,9 @@ use thrum_core::sim::Executor;
 use super::{Landing, Names, Program, Step};
 use crate::game::multiplayer::prediction::Snapshot;
 use crate::{
-    Error, Result, Tick, TickNumber,
+    Result, Tick, TickNumber,
     entity::Changes,
+    fault::{self, At},
     rule::{
         Invocation, ReadContextParts,
         access::{Bindings, Column},
@@ -164,7 +164,7 @@ impl ControllerRules {
 
             candidate.heard_a_hand();
             let before = candidate.events.lengths().collect::<Vec<_>>();
-            let result = catch_unwind(AssertUnwindSafe(|| {
+            let result = (|| {
                 for condition in &rule.conditions {
                     if !condition.predict(|invocation| {
                         self.invoke(invocation, snapshot, candidate, &mut changes)
@@ -173,10 +173,8 @@ impl ControllerRules {
                     }
                 }
                 self.invoke(&mut rule.invoke, snapshot, candidate, &mut changes)
-            }));
-            result.unwrap_or_else(|_| {
-                Err(Error::invalid(rule.invoke.name, "predicted rule panicked"))
-            })?;
+            })();
+            result?;
             crate::game::multiplayer::prediction::EmissionRange::record(
                 candidate
                     .control_emissions
@@ -229,8 +227,11 @@ impl ControllerRules {
             changes,
             name: invocation.name,
         };
-        let output = catch_unwind(AssertUnwindSafe(|| invocation.call(&mut context, &parts)))
-            .unwrap_or_else(|_| Err(Error::invalid(invocation.name, "predicted rule panicked")))?;
+        let at = At::rule(invocation.name, snapshot.tick);
+        // The tick that the host makes says it too.
+        let output = fault::quietly(|| fault::run(at, || invocation.call(&mut context, &parts)))
+            .flatten()
+            .map_err(|error| error.failed(at))?;
         if let Some(error) = candidate
             .requests
             .lock()
@@ -238,7 +239,7 @@ impl ControllerRules {
             .error
             .take()
         {
-            return Err(error);
+            return Err(error.failed(at));
         }
         Ok(output)
     }

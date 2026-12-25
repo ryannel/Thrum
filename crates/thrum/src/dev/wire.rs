@@ -5,6 +5,8 @@ use std::{
 
 use serde::Deserialize;
 use serde_json::Value;
+#[cfg(any(target_arch = "wasm32", target_os = "ios"))]
+use serde_json::json;
 use thrum_link::Link;
 
 use super::SeatAction;
@@ -598,12 +600,24 @@ impl Connection {
 
     #[cfg(all(feature = "play", target_arch = "wasm32"))]
     pub(crate) fn browser_send(&mut self) -> String {
+        self.send_said();
         self.link.take_output()
+    }
+
+    /// Pass on what the game said, from a page or a phone, whose output no tool reads.
+    #[cfg(any(target_arch = "wasm32", target_os = "ios"))]
+    fn send_said(&mut self) {
+        let said = crate::fault::said::waiting();
+        if !said.is_empty() {
+            self.link.send(&json!({"event": "said", "rows": said}));
+        }
     }
 
     /// Write what is queued. A window has its own rate to keep, and leaves to its next frame what the
     /// socket has no room for. With no display there is nothing better to do than to finish.
     pub(crate) fn flush(&mut self) {
+        #[cfg(target_os = "ios")]
+        self.send_said();
         #[cfg(all(feature = "play", target_os = "macos"))]
         if self.has_no_display() {
             return self.link.flush_all(std::time::Duration::from_secs(2));

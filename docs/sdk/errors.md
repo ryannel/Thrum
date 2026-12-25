@@ -27,6 +27,37 @@ and `suggested_fix` instead. When the check passes, `notes` lists what the game
 describes and [nothing in it reads](rules.md#see-what-nothing-reads). [Every refusal](#when-the-tool-refuses-a-command)
 has the same first fields.
 
+## When a rule fails, hangs or crashes
+
+A failure in your own code names the rule or the frame function, its tick, your file and line, and the
+entity in hand. The terminal, an agent, the tools page, a test and a playtest all say it in the same words
+([an example](rules.md#when-a-rule-fails)). `error.code()` is `T0307` for a panic, and the refusal's own
+code otherwise.
+
+What happens next depends on what runs the game:
+
+| | A panic or a refusal | A rule that never comes back | A stack that is full |
+|---|---|---|---|
+| `thrum run` and `thrum mcp` on the Mac | The game waits at the tick before. | Every caller hears which rule after a second. After ten, the program ends and another goes on at the tick before, where it waits. A save does that at once. | The program ends, and another goes on at the last tick and waits. |
+| The same in Chrome | The page waits at the tick before. | Every caller hears it after a second. After five, the rule is stopped, and the page waits. | The page waits at the tick before. |
+| A test | `step` returns the error. | The test's program names the rule after a second and a half, and ends after a minute. | The program ends, and its last line names the rule. |
+| `thrum playtest` | That play broke, and the report says how. | The play is stopped after `--stuck-after`. | That play broke. |
+
+Saving a correction takes a waiting game on from its tick, with the world as it was. In a game that already
+runs, a tick that made the world, or the first two after it, may take a minute before it counts as one that
+hangs.
+
+`game()` itself can fail and hang as a rule does, and is named in the same way. `thrum check` and every start
+run it and the first tick once by themselves. A check whose rule takes ten seconds ends there and says which
+one. An agent is answered after a second and a half, because it hears nothing before that. If the rule only
+has much to do, asking again without a change gives it 20 seconds.
+
+A program that keeps ending by itself is started again four times within a minute, and then the session
+ends and says so. A save, or a tick that somebody asked for, begins that count anew.
+
+In Chrome a loop is noticed by its rounds, which `thrum` counts in your game's own code. One that never
+ends inside the engine or another package is not, and the page then hangs as a page does.
+
 ## When `thrum check` refuses the rules
 
 The rules module must give the same answer on every machine of a match, so
@@ -112,7 +143,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0303 | Two queries of one rule reach the same component and one writes. | Make the queries match disjoint entities. |
 | T0304 | `Single` matched no entity or several. | Make exactly one match, or use `Query`. |
 | T0305 | The first scene, or a requested scene, was never registered. | Add it with `Game::scene`. |
-| T0307 | A rule panicked. | Fix the rule; the tick is refused and the world kept. |
+| T0307 | A rule or a frame function panicked, or ended the program. | Correct the line that the message names. The tick is refused and the world kept. |
 | T0308 | A world value holds a non-finite `Num`. | Supply a finite value. |
 | T0309 | A part was asked of an entity whose prefab has no such part. | Declare it with `PrefabDef::part` ([prefabs](prefabs.md)). |
 | T0310 | Collision geometry is invalid. | Use finite positions and sizes that are not negative ([2D](levels.md), [3D](levels3d.md)). |
@@ -123,6 +154,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0315 | The player's kept settings or controls can't be read, so the game uses its defaults. | Correct the kept file the message names, or leave it. |
 | T0316 | Settings or controls can't be written, or the browser keeps nothing for the page. | Free some disk space, or allow the page to store data. |
 | T0317 | A level shows more tiles than the scene can draw. | Show fewer tiles at once or raise `Game::max_entities`. |
+| T0318 | A rule, a frame function or `game()` does not come back. | Find the loop in it whose end never comes, and [save the correction](#when-a-rule-fails-hangs-or-crashes). |
 | T0401 | A rule returned `Error::invalid` for one of its values. | Correct the value the message names. |
 
 ### In a test: T05

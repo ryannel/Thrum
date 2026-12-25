@@ -71,9 +71,9 @@ fn yard(scene: &mut Scene) {
 - **`walker.going()` says how it goes,** as a `Going`: `Walking`, `Arrived`, `Waiting`, `NoWay`, `AtDoor` or `Falling`.
   `walker.stood()` is how long he has been where he was sent.
 - **No way there?** He goes as near as he can and stands, and `going()` is `NoWay`. He sets off by himself when a way
-  opens. The terminal says once why: *Entity(3) finds no way to (12, 3, 4): a step of 0.5 m, and it climbs 0.3 m.*
-- **Held up?** One who gets nowhere for five seconds is told of once, too: *Entity(3) has been held up on its way to
-  (12, 3, 4) since tick 1204 by Entity(7), which stands in its way.*
+  opens. The terminal says once why: *Entity 3 finds no way to (12, 3, 4): a step of 0.5 m, and it climbs 0.3 m.*
+- **Held up?** One who gets nowhere for five seconds is told of once, too: *Entity 3 has been held up on its way to
+  (12, 3, 4) since tick 1204 by entity 7, which stands in its way.*
 - **He walks up steps of 0.3 m and slopes of 45 degrees,** as `move_shape` does with its `step_up`. His size is his
   collider's. He takes the way his body fits through, so somebody larger may have to go round.
 - **To choose what is ground and wall,** name the layers: `Walker3d::new().on((GROUND, GLASS))`. Without it every solid

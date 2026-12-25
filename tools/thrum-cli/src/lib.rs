@@ -38,6 +38,7 @@ mod rules;
 mod scene;
 mod source;
 mod stages;
+mod starts;
 mod template;
 mod tools_page;
 mod view;
@@ -621,6 +622,7 @@ fn prepared_game<T>(
         assets: &assets,
         legacy,
         structured_findings: command.json,
+        agent: command.mcp,
         launch_jobs: None,
         web,
         compiler,
@@ -659,6 +661,7 @@ pub fn export_features(
         assets: &assets,
         legacy: Some(checkout),
         structured_findings: false,
+        agent: false,
         launch_jobs: None,
         web: None,
         compiler,

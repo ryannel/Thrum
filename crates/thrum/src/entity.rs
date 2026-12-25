@@ -3,6 +3,7 @@ mod newborn;
 
 use std::{
     any::{Any, TypeId},
+    fmt,
     sync::{Arc, Mutex},
 };
 
@@ -17,13 +18,28 @@ use crate::{
 };
 
 /// The handle for one spawned entity.
+///
+/// It prints as the tools write it, so what a game prints can be asked for with `entity`.
 /// ```
 /// use thrum::Entity;
 /// fn remember(entity: Entity) -> Option<Entity> { Some(entity) }
 /// ```
 #[derive(Data, Copy, Eq, Hash, PartialOrd, Ord)]
+#[data(own_debug)]
 #[data(codec = Self)]
 pub struct Entity(pub(crate) u128);
+
+impl fmt::Display for Entity {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(output, "{:x}", self.0)
+    }
+}
+
+impl fmt::Debug for Entity {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(output, "Entity({:x})", self.0)
+    }
+}
 
 impl Entity {
     /// Write its number, or what a writer that goes by who and what calls it.
@@ -180,12 +196,16 @@ impl Entities<'_> {
     }
 
     /// Insert or replace a component. An entity spawned earlier in the same rule is born with it.
+    /// One that is gone stays gone, and the game's log says so once for this line.
     /// ```
     /// use thrum::{Component, Entities, Entity};
     /// #[derive(Component)] struct Health(u32);
     /// fn heal(mut entities: Entities, entity: Entity) { entities.insert(entity, Health(10)); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn insert<T: WritableComponent>(&mut self, entity: Entity, value: T) {
+        #[cfg(feature = "dev")]
+        self.0.tell_gone::<T>(entity, "insert");
         self.0
             .set_explicit(entity, ComponentChange::<T>(Some(Stored(value))));
     }
@@ -197,7 +217,10 @@ impl Entities<'_> {
     /// #[derive(Component)] struct Wounded;
     /// fn cure(mut entities: Entities, entity: Entity) { entities.remove::<Wounded>(entity); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn remove<T: WritableComponent>(&mut self, entity: Entity) {
+        #[cfg(feature = "dev")]
+        self.0.tell_gone::<T>(entity, "remove");
         self.0.set_explicit(entity, ComponentChange::<T>(None));
     }
 
@@ -213,6 +236,19 @@ impl Entities<'_> {
 
 #[cfg(feature = "dev")]
 impl Changes {
+    /// Say that a change to an entity which is gone does nothing. Two rules often meet the same entity
+    /// in a tick, so it is no error, but whoever waits for the component wonders.
+    #[track_caller]
+    fn tell_gone<T: 'static>(&self, entity: Entity, call: &str) {
+        if !self.knows(entity) || self.retiring(entity) {
+            let what = crate::names::type_name::<T>();
+            crate::fault::said::once(
+                entity,
+                format_args!("{call} of {what} did nothing, because this entity is gone"),
+            );
+        }
+    }
+
     pub(crate) fn dev_set<T: Data>(&mut self, entity: Entity, value: T) {
         self.set_explicit(entity, ComponentChange(Some(Stored(value))));
     }
@@ -1438,7 +1474,7 @@ impl Changes {
                         if !self.knows(entity) || self.family_retired.contains(&entity) {
                             return Err(Error::refused(
                                 "T0313",
-                                format!("{entity:?}"),
+                                format!("entity {entity}"),
                                 "attachment needs a live or reserved entity",
                                 "Use a handle that has not been despawned.",
                             ));
