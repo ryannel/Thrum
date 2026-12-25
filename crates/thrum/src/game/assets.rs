@@ -548,6 +548,9 @@ impl Assets {
                 self.model(model, "the level")?;
             }
         }
+        for (_, wood) in game.authority.state.level3d.woods() {
+            self.model(wood.model(), "the level")?;
+        }
         let cooked = !self.sheets.is_empty() || !self.models.is_empty();
         if cooked && !available(self.store.as_ref()) {
             return Err(missing_store());

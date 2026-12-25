@@ -7,6 +7,10 @@
 
 ## Unreleased
 
+- `thrum listen` says where the level of a sound went that comes through badly: what its recording has, and what its
+  volume, the player's and the way here take. It names a loop or a track that clicks or falls still each time it goes round,
+  and of a recording by itself it says too when nothing is wrong.
+- A sound that a thing plays round and round no longer clicks at each turn when its file isn't at 48 kHz.
 - A game that `thrum run --offscreen` plays goes on after a saved rule. It stood still for good once it had played for longer
   than half a second.
 - Music that goes round no longer clicks where it does, and a sound recorded at another rate than 48 kHz keeps its last

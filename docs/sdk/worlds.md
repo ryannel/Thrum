@@ -139,6 +139,83 @@ chosen for each picture, so they cost nothing to load. A device that cannot keep
 Blades stand for 110 cells round you and never farther than 105 m. So keep a meadow's cells at a metre: on cells of a
 quarter of a metre the blades end 27 m off, and you can see where.
 
+## Plant a wood
+
+`level.plant` scatters one sort of tree over the ground, and a wood of two sorts is two calls:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+const TREES: Layer = Layer::new("trees");
+
+fn oak() -> Plants {
+    Plants::of(Model::cylinder(0.4, 4).material(Color::hex(0x5b_4a_38)))
+        .with(Model::sphere(2.7).material(Color::hex(0x4a_6b_2a)), vec3(0, 5.6, 0))
+}
+
+fn grow(mut level: LevelMut3d) {
+    level.plant(Plants::of(Model::new(art::SPRUCE)).apart(8).solid(0.3, TREES).keep_clear((0, 30), 12));
+    level.plant(oak().apart(11).solid(0.4, TREES).seed(4));
+}
+```
+
+Run it as the scene opens, `scene.on_enter(grow)`, and after whatever they must keep off. A tree is [a glTF
+model](models.md) of your own, foot at its origin, or shapes put together with `.with`. Each is turned its own way, is from
+0.78 to 1.24 times its size, and is a little lighter or darker than the next.
+
+| Setting | Unless said | What it does |
+|---|---|---|
+| `.apart(metres)` | 6 | The least distance between two of them |
+| `.keep_clear(place, radius)` | nowhere | None here. Say it again for each clearing |
+| `.solid(radius, layer)` | not solid | An upright trunk, as tall as the plant and flat on top, that stops moves and rays |
+| `.seed(number)` | 0 | Another scatter of the same wood |
+
+- **None stands** in water or on its bank, on a face over 30 degrees, or in anything solid that the level holds when you
+  plant. So plant after the river and the cabin. Nothing added or taken away later moves a tree, and neither does a new
+  look: a model saved again, another colour or another crown stands where the last did. Water poured over some takes them
+  away, and they are back when it goes.
+- **A solid one is like any other solid piece.** Whoever lands on a planted stone stands on it, and `ground_height` over
+  a trunk is the height of its top. For the ground under it, send
+  [a ray](levels3d.md#ask-what-is-near-in-sight-and-underfoot) down `.on(GROUND)`.
+- **The second sort** fills the gaps that the first left, and grows where that stood if it goes. Grass stays under both as
+  the soil says.
+- **They lean in the wind** that `weather.wind_at` reads, so the gust that lifts a kite crosses the trees under it.
+- **Any detail will do.** The engine makes a picture of your model from every side as the game starts, and shows a tree far
+  off by it. There is no simpler model to make, and none is ever left out: a wooded hill is wooded from the next one.
+  So what costs is the leaves close to you, not how far the wood goes on. The pictures of one sort take 25 MB of
+  graphics memory, so ten sorts take a quarter of a gigabyte.
+- **The Sun throws their shadows, and a lamp may not.** Where the hardware traces rays, as on a Mac, the light of a
+  lamp or a campfire goes through a planted tree. Elsewhere it is stopped, but not by a model of more than 24,000
+  triangles. [Light that bounces](light3d.md#light-that-bounces) goes through one everywhere. Where a tree's shadow by
+  firelight matters, spawn those round the fire as entities, as below.
+- **At most 20,000** stand in one planting. `plant` returns one `LevelPiece`, and `level.remove` takes the whole wood away.
+
+A planted tree is scenery: no rule can name it. For trees that can be felled, ask where they would stand and spawn them:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Tree { wood: u8 }
+
+fn pine() -> Model {
+    Model::cone(1.6, 7).standing().material(Color::hex(0x2f_5d_3a))
+}
+
+fn fellable(level: Level3d, mut entities: Entities) {
+    for place in level.scatter(Plants::of(pine()).apart(12)) {
+        entities.spawn((place, pine(), Tree { wood: 3 }));
+    }
+}
+```
+
+`trace` in [`thrum mcp`](agent.md) lists for each planting how many stand, and how many places it left out for water, a
+slope, a clearing, a solid piece or another planting. If trees lean over a path, keep a wider strip of it
+clear: `apart` and `keep_clear` measure from trunk to trunk, not from leaf to leaf. In a model's leaves, a material with
+`alphaMode` `MASK` that is `doubleSided` is lit as a leaf is, with the Sun coming through it from behind.
+
 ## Bring your own soils
 
 Put a folder with a soil's pictures in a folder named `soils`, with the names the free libraries give them: a colour, and

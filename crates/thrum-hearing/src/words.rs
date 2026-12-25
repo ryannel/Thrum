@@ -27,11 +27,13 @@ impl Report {
         let mut out = String::new();
         self.whole(&mut out)?;
         if !self.sounds.is_empty() {
-            writeln!(out, "\nHeard, the loudest first (LUFS):")?;
+            let echo = self.sounds.iter().any(|sound| sound.kind == Kind::Echo);
+            let last = if echo { " and the echo last" } else { "" };
+            writeln!(out, "\nHeard, the loudest first{last} (LUFS):")?;
         }
         let most = if all { usize::MAX } else { MOST };
         for sound in self.sounds.iter().take(most) {
-            sound.line(&mut out, self.seconds, all)?;
+            sound.line(&mut out, self, all)?;
         }
         if self.sounds.len() > most {
             writeln!(out, "  and {} quieter ones", self.sounds.len() - most)?;
@@ -170,7 +172,31 @@ impl Sound {
         }
     }
 
-    fn line(&self, out: &mut String, whole: f32, all: bool) -> fmt::Result {
+    /// Where the level of a play went between its recording and the ear.
+    fn went(&self, play: &Played, volumes: Option<[f32; 3]>) -> Option<String> {
+        let file = self.recording?.loudness;
+        let [master, _, effects] = volumes.unwrap_or([1.0; 3]);
+        let takes = |volume: f32| -crate::decibels(f64::from(volume).powi(2) + 1e-9);
+        let (own, player) = (takes(play.volume), takes(master * effects));
+        let way = file - play.loudness - own - player;
+        let parts: Vec<_> = [
+            ("its volume", own),
+            ("the player's volume", player),
+            ("the way here", way),
+        ]
+        .into_iter()
+        .filter(|part| part.1 >= 1.5)
+        .map(|(name, taken)| format!("{name} takes {taken:.0} dB"))
+        .collect();
+        Some(if parts.is_empty() {
+            format!("its recording is {file:.1} LUFS, and nothing takes any of that")
+        } else {
+            format!("its recording is {file:.1} LUFS: {}", parts.join(", "))
+        })
+    }
+
+    fn line(&self, out: &mut String, report: &Report, all: bool) -> fmt::Result {
+        let whole = report.seconds;
         write!(out, "  {:>5.1}  {}", self.loudness, self.name)?;
         if self.kind == Kind::Play || self.plays.len() > 1 {
             write!(
@@ -227,7 +253,25 @@ impl Sound {
         {
             writeln!(out, "         {fault}")?;
         }
+        for fault in self
+            .join
+            .into_iter()
+            .flat_map(crate::recording::Join::faults)
+        {
+            writeln!(out, "         the recording {fault}")?;
+        }
         if !all {
+            // What came through badly is what somebody wants louder.
+            let loudest = self
+                .plays
+                .iter()
+                .max_by(|a, b| a.loudness.total_cmp(&b.loudness));
+            if let Some(went) = loudest
+                .filter(|_| self.through < 0.7)
+                .and_then(|play| self.went(play, report.volumes))
+            {
+                writeln!(out, "         {went}")?;
+            }
             return Ok(());
         }
         for play in &self.plays {
@@ -245,11 +289,15 @@ impl Sound {
             if play.muffle > 0.0 {
                 write!(out, ", {:.0} % muffled", play.muffle * 100.0)?;
             }
-            writeln!(
+            write!(
                 out,
                 ": {}",
                 verdict(play.through, play.over, play.hidden_by.as_deref())
             )?;
+            if let Some(went) = self.went(play, report.volumes) {
+                write!(out, "; {went}")?;
+            }
+            writeln!(out)?;
         }
         Ok(())
     }

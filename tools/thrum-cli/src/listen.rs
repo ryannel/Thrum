@@ -289,8 +289,20 @@ pub(crate) fn tell(file: &Path, bytes: &[u8], all: bool, to: Option<&Path>) -> R
     let report = told.unwrap_or_else(|| Report::plain(frames.clone()));
     let mut text = report.words(all)?;
     if recorded {
-        let own = recording::look(&frames);
-        for fault in own.faults() {
+        let faults = recording::look(&frames).faults();
+        if faults.is_empty() {
+            text.push_str("Nothing is wrong with the recording by itself: it is loud enough, does not clip, begins at once and has both sides.\n");
+        }
+        for fault in faults {
+            text.push_str(&fault);
+            text.push('\n');
+        }
+        let faults = recording::join(&frames, &frames).faults();
+        if faults.is_empty() {
+            text.push_str("As a loop or as music, its end leads to its beginning.\n");
+        }
+        for fault in faults {
+            text.push_str("As a loop or as music, it ");
             text.push_str(&fault);
             text.push('\n');
         }
