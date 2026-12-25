@@ -633,18 +633,22 @@ impl TestGame {
             .bounds(),
         );
         screen.pending_camera_cuts.extend(&screen.pending_pose_cuts);
+        let alone = screen.snap_camera || entering;
+        let went = screen.world_went(frame, page.timeline());
         let view = &self.views[state.scene];
         let picture3d = view.camera3d.map(|_| super::camera3d::Picture {
             state,
             runtime: &self.runtime,
             page: &page,
+            rate,
             turn,
             alpha,
             dt,
             viewport: effective_viewport,
             ground: view.floor(),
             entering,
-            snap: screen.snap_camera || entering || (dt <= 0.0 && !screen.keep_camera),
+            snap: alone || (dt <= 0.0 && !screen.keep_camera),
+            went: went.filter(|_| !alone),
         });
         let settled = super::camera::settle_before_frame(
             screen,
