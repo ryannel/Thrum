@@ -15,9 +15,6 @@ from sdk_release_name import sdk_package_name
 
 ROOT = Path(__file__).resolve().parents[1]
 BOOK = ROOT / "docs" / "sdk"
-# Pages in the book's folder that teach engine crates. They are the engine's reference, not
-# chapters: the contents, llms.txt and llms-full.txt leave them out.
-ENGINE_PAGES = ("rain.md", "water.md")
 # Files in the book's folder that are not pages.
 BOOK_FILES = ("README.md", "llms.txt", "llms-full.txt", "reference-only.toml")
 # The features whose public names the book teaches. `pinned-metal` and `default` add none.
@@ -114,12 +111,17 @@ def public_names(document):
 def tool_surface(lines=()):
     """The tool's commands, flags, templates, chapters and MCP schemas, and why it refuses each
     of `lines` (argument lists without the leading `thrum`)."""
-    result = subprocess.run(
-        ["cargo", "run", "--quiet", "--locked", "--offline", "-p", "thrum-cli", "--example",
-         "book_surface"],
-        cwd=ROOT, input=json.dumps([list(line) for line in lines]), text=True, check=True,
-        stdout=subprocess.PIPE,
+    # With the features that `./dev quick` builds with, so that the engine is not compiled again for this.
+    built = subprocess.run(
+        ["cargo", "build", "--quiet", "--locked", "--offline", "-p", "thrum-cli", "-p", "dev-features",
+         "--features", "dev-features/lines", "--example", "book_surface",
+         "--message-format=json-render-diagnostics"],
+        cwd=ROOT, text=True, check=True, stdout=subprocess.PIPE,
     )
+    program = next(event["executable"] for event in map(json.loads, built.stdout.splitlines())
+                   if event.get("executable") and event["target"]["name"] == "book_surface")
+    result = subprocess.run([program], cwd=ROOT, input=json.dumps([list(line) for line in lines]), text=True,
+                            check=True, stdout=subprocess.PIPE)
     return json.loads(result.stdout)
 
 

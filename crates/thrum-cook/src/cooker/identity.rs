@@ -64,7 +64,7 @@ const COOKER_IDENTITY: CookerIdentity<'static> = CookerIdentity {
         volume: "573cd485bf5de0f145293b46defd7abf20a171304614eaf7e724737a737894ad",
         sprite_sheet: "78c45321fbcf37bad3661039ced5c9ce3c55a2ff7d4a8078f03c051624cd08de",
         font: "be6170c90b217af76685ee8c2576a5152acbf13494ca19d2a3301cffaf855a08",
-        sound: "ec9eeff1852be044f0b5aca5593e669079e178cbd8ceccb7b59d6948db18b2aa",
+        sound: "98b181acc44f3976b6bbf501206021f91dffd22a7fb5114d50d88a11f35c96d8",
         music: "7021c16cc0b460f9cc88c487f22a7d27caca8e2593687e9fc7ebe30f981a87e7",
         skeleton: "36e9edc42f0b2b8c9911136e77f59c4721e864aecf2e8d734441ebd958f9347b",
         skin: "5559ba16f4c9fa0c56aa1535c7610748f755ad27a9df57f2f92065908c092e00",

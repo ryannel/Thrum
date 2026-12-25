@@ -52,9 +52,11 @@ pub(super) struct Reaching {
 }
 
 impl Reaching {
-    /// Move each column on toward where it is going. Whether any stands elsewhere now.
-    pub(super) fn ease(&mut self) -> bool {
-        let passed = self.now.saturating_sub(self.painted).as_secs_f64().min(0.1);
+    /// Move each column on toward where it is going. Whether any stands elsewhere now, and the time
+    /// since the last picture.
+    pub(super) fn ease(&mut self) -> (bool, Duration) {
+        let since = self.now.saturating_sub(self.painted);
+        let passed = since.as_secs_f64().min(0.1);
         self.painted = self.now;
         let share = 1.0 - (-18.0 * passed).exp();
         let mut moved = false;
@@ -68,7 +70,7 @@ impl Reaching {
             };
             moved |= at.round().to_bits() != before.to_bits();
         }
-        moved
+        (moved, since.min(Duration::from_millis(100)))
     }
 
     fn scroll(&mut self, band: &Band, by: f64) {
@@ -92,10 +94,12 @@ impl Reaching {
                 let [_, _, _, high] = band.view;
                 let [top, bottom] = band.rows[row].1;
                 *going = in_sight(&band.rows, row, high, *going).clamp(0.0, band.most);
-                // What stands over the first control and under the last is read with them.
-                if row == 0 && bottom <= high {
+                // What stands over the first control and under the last is read with them. Those
+                // beside one another are one row.
+                let [first, last] = [0, band.rows.len() - 1].map(|row| band.rows[row].1);
+                if top < first[1] && bottom <= high {
                     *going = 0.0;
-                } else if row + 1 == band.rows.len() && band.most - top <= 0.0 {
+                } else if bottom > last[0] && band.most - top <= 0.0 {
                     *going = band.most;
                 }
             }
@@ -114,10 +118,17 @@ impl Reaching {
 /// Where a column scrolls to for one of its rows to be in sight. It stops where a row begins, so that
 /// none is left half faded, and a row brings the heading over it.
 pub(super) fn in_sight(rows: &[(u64, [f64; 2])], row: usize, high: f64, at: f64) -> f64 {
-    let apart = rows.windows(2).map(|pair| pair[1].1[0] - pair[0].1[1]);
+    // Those beside one another are one row, and the one before ends over all of them.
+    let before = |row: usize| {
+        rows[..row]
+            .iter()
+            .rev()
+            .find(|(_, one)| one[1] <= rows[row].1[0])
+    };
+    let apart = (0..rows.len()).filter_map(|row| Some(rows[row].1[0] - before(row)?.1[1]));
     let apart = apart.fold(f64::INFINITY, f64::min);
-    let begins = |row: usize| match row.checked_sub(1) {
-        Some(before) => rows[row].1[0].min(rows[before].1[1] + apart),
+    let begins = |row: usize| match before(row) {
+        Some((_, before)) => rows[row].1[0].min(before[1] + apart),
         None => 0.0,
     };
     let [top, bottom] = rows[row].1;
@@ -136,7 +147,7 @@ impl Display {
     /// The column that scrolls under a point, of those a pointer can reach now.
     fn band_at(&self, at: [f64; 2]) -> Option<&Band> {
         self.placed.bands.iter().rev().find(|band| {
-            band.key.0.exclusive() == self.open
+            band.over == self.open
                 && (0..2).all(|axis| {
                     (band.view[axis]..=band.view[axis] + band.view[axis + 2]).contains(&at[axis])
                 })
@@ -145,7 +156,12 @@ impl Display {
 
     fn menu_band(&self) -> Option<&Band> {
         let mut bands = self.placed.bands.iter();
-        bands.find(|band| self.open && band.key.0.exclusive())
+        // The menu's own, and else a list in it.
+        let whole = |band: &&Band| band.key.0.exclusive() && band.over;
+        let whole = bands.clone().rfind(whole);
+        whole
+            .or_else(|| bands.find(|band| band.over))
+            .filter(|_| self.open)
     }
 
     /// The slider whose track is under a point, with a fingertip's room round it.
@@ -468,11 +484,19 @@ impl super::super::World {
     /// Whether a turn of the wheel with the pointer here is the game's: over a list, or anywhere while
     /// a menu is open or the game reads the wheel. Otherwise it scrolls the page that the game stands in.
     pub(in crate::game::play) fn takes_wheel(&self, at: [f64; 2]) -> bool {
-        self.game.borrow_mut().screen.input.takes_wheel()
-            || self.interface.as_ref().is_some_and(|display| {
-                let display = display.borrow_mut();
-                display.open || display.band_at(at).is_some()
-            })
+        self.game.borrow_mut().screen.input.takes_wheel() || self.interface_takes(at)
+    }
+
+    /// As [`Self::takes_wheel`], for a pinch on a trackpad, which otherwise makes that page larger.
+    pub(in crate::game::play) fn takes_pinch(&self, at: [f64; 2]) -> bool {
+        self.game.borrow_mut().screen.input.takes_pinch() || self.interface_takes(at)
+    }
+
+    fn interface_takes(&self, at: [f64; 2]) -> bool {
+        self.interface.as_ref().is_some_and(|display| {
+            let display = display.borrow_mut();
+            display.open || display.band_at(at).is_some()
+        })
     }
 }
 

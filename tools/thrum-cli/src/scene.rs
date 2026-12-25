@@ -17,7 +17,7 @@ use std::{
 
 use serde_json::{Value, json};
 use thrum_asset::AssetStore;
-use thrum_cook::{CookConfig, CookError, CookReport, Cooker, Durability, Quality};
+use thrum_cook::{CookConfig, CookReport, Cooker, Durability, Quality};
 
 use crate::{
     ProcessEnvironment, Result, prepared_path,
@@ -32,10 +32,6 @@ const SHELL: &str = "thrum-app";
 const ATTACH: Duration = Duration::from_secs(60);
 /// Lines of a scene's own words kept for the message that says why it ended.
 const LAST_WORDS: usize = 12;
-/// How long another program that holds a scene's store may take to publish what was saved.
-const SHARED: Duration = Duration::from_secs(3);
-/// How long it may take to cook the store for the first time.
-const FIRST_COOK: Duration = Duration::from_secs(120);
 /// The requests whose answer shows what was saved.
 const SHOW_SAVES: [&str; 3] = ["picture", "pixel", "saves"];
 /// The cooked store a scene reads. A caller may name one that was cooked elsewhere.
@@ -463,8 +459,7 @@ impl Drop for Program {
 }
 
 /// The scene's cooked store. It is cooked when a request is about to show the scene, so nothing that
-/// was saved before a picture is still cooking when the picture is taken, and it is held only
-/// meanwhile, so other tools can open the same scene.
+/// was saved before a picture is still cooking when the picture is taken.
 struct Assets {
     /// What is cooked into the store. `None` when something else cooks it.
     source: Option<PathBuf>,
@@ -527,55 +522,17 @@ impl Assets {
         if self.taken.as_ref() == Some(&sources) {
             return Ok(self.refused.clone());
         }
-        let before = self.generation();
-        let asked = Instant::now();
-        loop {
-            let opened = Cooker::open(CookConfig {
-                source: source.clone(),
-                store: self.store.clone(),
-                profiles: thrum_asset::Profile::ALL.to_vec(),
-                quality: Quality::Fast,
-                durability: Durability::Process,
-            });
-            match opened {
-                Ok(mut cooker) => {
-                    self.refused = failures(&cooker.cook_all()?);
-                    self.taken = Some(sources);
-                    return Ok(self.refused.clone());
-                }
-                Err(CookError::Io(error)) if error.kind() == io::ErrorKind::WouldBlock => {}
-                Err(error) => return Err(error.into()),
-            }
-            // Another program cooks this folder, and publishes what was saved in it.
-            let published = before.is_some() && self.generation() > before;
-            let waited = asked.elapsed() > if before.is_some() { SHARED } else { FIRST_COOK };
-            if published || waited {
-                if before.is_none() {
-                    let store = self.store.display();
-                    return Err(
-                        format!("another program holds {store} and has not cooked it").into(),
-                    );
-                }
-                self.taken = Some(sources);
-                self.refused.clear();
-                return Ok(if published {
-                    Vec::new()
-                } else {
-                    vec![held(source)]
-                });
-            }
-            thread::sleep(Duration::from_millis(20));
-        }
+        let mut cooker = Cooker::open(CookConfig {
+            source: source.clone(),
+            store: self.store.clone(),
+            profiles: thrum_asset::Profile::ALL.to_vec(),
+            quality: Quality::Fast,
+            durability: Durability::Process,
+        })?;
+        self.refused = failures(&cooker.cook_all()?);
+        self.taken = Some(sources);
+        Ok(self.refused.clone())
     }
-}
-
-fn held(source: &Path) -> String {
-    format!(
-        "another program, such as an open `./dev scene`, cooks {} and has published nothing new in \
-         {} s. If you saved something there, that program may have refused it: read what it printed",
-        source.display(),
-        SHARED.as_secs()
-    )
 }
 
 /// Add every file under `folder` that the cooker reads.

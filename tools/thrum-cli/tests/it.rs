@@ -27,6 +27,7 @@ mod input_trace_cli;
 mod match_dev_network;
 mod named_commands;
 mod one_engine;
+mod playtest_explore;
 mod playtest_worker;
 mod rules_refusal;
 mod sdk_programs;

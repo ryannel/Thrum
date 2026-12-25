@@ -128,3 +128,8 @@ fn root() -> PathBuf {
 pub(super) fn playtest() -> PathBuf {
     sdk_program("THRUM_SDK_PLAYTEST")
 }
+
+/// The windowless program that searches the cellar for what is wrong with it.
+pub(super) fn explore() -> PathBuf {
+    sdk_program("THRUM_SDK_EXPLORE")
+}

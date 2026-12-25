@@ -1,6 +1,4 @@
-use crate::{
-    Frame, Key, PointerCapture, Result, Seconds, Tick, TickNumber, frame::events::EventRing,
-};
+use crate::{Frame, Key, PointerCapture, Result, Seconds, frame::events::EventRing};
 
 use crate::data::Stored;
 
@@ -61,7 +59,7 @@ const BUILT_UP: u32 = 8;
 
 impl SceneView {
     /// How high level ground lies, or none where there are hills or nothing.
-    fn floor(&self) -> Option<f32> {
+    pub(super) fn floor(&self) -> Option<f32> {
         self.ground.as_ref()?.level().map(|_| 0.0)
     }
 
@@ -234,8 +232,36 @@ impl TestGame {
         };
         self.observe_input_at(place, || Raw::Key(format!("{key:?}"), pressed));
         if down {
-            self.screen.interface.get_mut().key(key);
+            self.menu_key(key);
         }
+    }
+
+    /// Work a modal with a key. In boxes the focus goes where a window's would, by where things stand.
+    fn menu_key(&mut self, key: Key) {
+        #[cfg(all(
+            feature = "ui",
+            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+        ))]
+        if let Some(to) = self.way(key) {
+            self.screen.interface.get_mut().focus = Some(to);
+            return;
+        }
+        self.screen.interface.get_mut().key(key);
+    }
+
+    #[cfg(all(
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    fn way(&mut self, key: Key) -> Option<u64> {
+        use super::play::hosted::interface::Display;
+        let way = [Key::Left, Key::Right, Key::Up, Key::Down];
+        let way = way.iter().position(|way| *way == key)?;
+        let interface = self.screen.interface.get_mut();
+        let from = interface.focus.filter(|_| interface.goes_by_place(key))?;
+        let ways = Display::ways(&self.theme, ([1280, 720], 1.0), &interface.submitted).ok()?;
+        let own = ways.iter().find(|(id, _)| *id == from);
+        Some(own.and_then(|(_, ways)| ways[way]).unwrap_or(from))
     }
 
     /// Take a reading of this screen's pad, and work a modal with its new presses.
@@ -243,7 +269,7 @@ impl TestGame {
         self.observe_pad(0, reading);
         for (intent, down) in self.screen.input.pad(reading) {
             if down {
-                self.screen.interface.get_mut().key(intent.key());
+                self.menu_key(intent.key());
             }
         }
     }
@@ -259,6 +285,7 @@ impl TestGame {
         };
         link.viewport = Some(viewport);
         let ticked = std::mem::take(&mut link.pending_screen_dt);
+        self.screen.speaker.get_mut().stepped = ticked > 0.0;
         if ticked > 0.0 || link.has_no_display() || held {
             ticked
         } else {
@@ -281,6 +308,7 @@ impl TestGame {
             .or(link.viewport);
         #[cfg(not(target_os = "macos"))]
         let viewport = link.viewport;
+        self.screen.speaker.get_mut().stepped = dt > 0.0;
         if dt > 0.0 {
             if !self.publish_screen_page() {
                 return Err(crate::Error::invalid(
@@ -345,7 +373,7 @@ impl TestGame {
         Ok(())
     }
 
-    fn submit_screen_picture(&mut self) {
+    pub(super) fn submit_screen_picture(&mut self) {
         self.commit_camera();
         self.screen.looks.get_mut().submitted(self.screen.seconds);
         self.observe_input(|| Raw::Submit);
@@ -643,12 +671,7 @@ impl TestGame {
         }
         screen.clocks_go_on(dt);
         let rate = self.authority.program.rate();
-        let tick = Tick {
-            number: TickNumber(state.tick_number(committed)),
-            rate,
-            scene_entered: TickNumber(state.scene_entered),
-            phase_time: state.phase_clock.time(rate),
-        };
+        let tick = state.shown_tick(committed, rate);
         let adjacent = !state.rules_wait() && page.previous_id().is_some();
         let alpha =
             sample_alpha.unwrap_or_else(|| (screen.since_tick / tick.dt().float()).clamp(0.0, 1.0));
@@ -721,23 +744,25 @@ impl TestGame {
             .clone_from(&self.inputs.settings);
         screen.draw(
             &mut self.frames[frame_scene],
-            state,
-            self.authority.program.names(),
-            self.frames_events.as_ref().unwrap_or(&empty),
-            crate::frame::events::reached(committed, behind),
-            frame,
-            &self.runtime,
-            &page,
-            alpha,
-            (
-                &self.storage,
-                &self.authority.program.content,
-                &self.authority.program.prefabs,
-            ),
-            crate::frame::menu::Offered {
-                local: &self.local_settings,
-                shared: &self.shared_settings,
-                world_is_theirs,
+            crate::frame::Picture {
+                world: state,
+                names: self.authority.program.names(),
+                events: self.frames_events.as_ref().unwrap_or(&empty),
+                reached: crate::frame::events::reached(committed, behind),
+                frame,
+                runtime: &self.runtime,
+                page: &page,
+                alpha,
+                saves: (
+                    &self.storage,
+                    &self.authority.program.content,
+                    &self.authority.program.prefabs,
+                ),
+                offered: crate::frame::menu::Offered {
+                    local: &self.local_settings,
+                    shared: &self.shared_settings,
+                    world_is_theirs,
+                },
             },
         )?;
         // What the menu changed about the world goes to its next tick.
@@ -770,6 +795,7 @@ impl TestGame {
             (!space).then_some(max_particles),
             &self.effects,
         );
+        self.settle_labels(&page, [alpha, dt], effective_viewport);
         report_sprite_limit(&mut self.screen, self.hosted);
         self.screen.drawn_alpha = Some(alpha);
         #[cfg(feature = "play")]
@@ -1252,27 +1278,12 @@ impl TestScreen<'_> {
     #[doc(hidden)]
     #[cfg(feature = "sound")]
     pub fn __mix(&mut self, products: Vec<(String, Vec<u8>)>) {
-        use crate::sound::output::{Given, Mixer, Output, Product};
-        let products = products
-            .into_iter()
-            .map(|(name, bytes)| match name.strip_suffix(".music") {
-                Some(track) => Product {
-                    name: track.to_owned(),
-                    music: true,
-                    bytes: bytes.into(),
-                },
-                None => Product {
-                    name,
-                    music: false,
-                    bytes: bytes.into(),
-                },
-            })
-            .collect();
+        use crate::sound::output::{Given, Mixer, Output};
         let mixer = Mixer::buffer().expect("a mix with default limits");
         let deep = self.0.is_3d();
         self.0.screen.speaker.get_mut().output = Some(Output::new(
             Box::new(mixer),
-            Box::new(Given(products)),
+            Box::new(Given::named(products)),
             &[],
             &[],
             deep,
@@ -1290,25 +1301,8 @@ impl TestScreen<'_> {
     #[doc(hidden)]
     #[cfg(feature = "sound")]
     pub fn __save_products(&mut self, products: Vec<(String, Vec<u8>)>) {
-        use crate::sound::output::Product;
         if let Some(output) = &mut self.0.screen.speaker.get_mut().output {
-            output.give(
-                products
-                    .into_iter()
-                    .map(|(name, bytes)| match name.strip_suffix(".music") {
-                        Some(track) => Product {
-                            name: track.to_owned(),
-                            music: true,
-                            bytes: bytes.into(),
-                        },
-                        None => Product {
-                            name,
-                            music: false,
-                            bytes: bytes.into(),
-                        },
-                    })
-                    .collect(),
-            );
+            output.give(crate::sound::output::Given::named(products).0);
         }
     }
 
@@ -1889,7 +1883,6 @@ impl TestScreen<'_> {
     /// fn ready(screen: &mut thrum::TestScreen) -> bool { screen.has_text("Ready") }
     /// ```
     pub fn has_text(&mut self, text: &str) -> bool {
-        use crate::frame::ui::Element;
         if self.observe_interface().is_err() {
             return false;
         }
@@ -1900,25 +1893,7 @@ impl TestScreen<'_> {
             .submitted
             .iter()
             .flat_map(|group| &group.elements)
-            .any(|element| match element {
-                Element::Text(label, ..) => label.contains(text),
-                Element::Control(control) => {
-                    control.label.contains(text)
-                        || control.works.says(text)
-                        || control
-                            .detail
-                            .as_ref()
-                            .is_some_and(|detail| detail.contains(text))
-                }
-                Element::Bar(_) => false,
-                Element::Prompt(prompt) => {
-                    prompt.label.contains(text)
-                        || prompt
-                            .caption
-                            .as_ref()
-                            .is_some_and(|caption| caption.contains(text))
-                }
-            })
+            .any(|element| element.says(text))
     }
 
     /// The texts of the current interface that a player could not read in a picture of `size`
@@ -1961,7 +1936,7 @@ impl TestScreen<'_> {
         self.0.sync_touch_bindings();
         let interface = self.0.screen.interface.borrow();
         let groups = &interface.submitted;
-        let modal = groups.iter().any(|group| group.place.exclusive());
+        let modal = interface.modal();
         #[expect(
             clippy::cast_possible_truncation,
             reason = "a picture's points fit the touch controls' f32"
@@ -1984,7 +1959,7 @@ impl TestScreen<'_> {
     /// fn faded(screen: &mut thrum::TestScreen) -> bool { screen.texts().iter().any(|text| text.alpha < 1.0) }
     /// ```
     pub fn texts(&mut self) -> Vec<crate::ShownText> {
-        use crate::frame::ui::{Element, Look};
+        use crate::frame::ui::{Element, Look, Works};
         if self.observe_interface().is_err() {
             return Vec::new();
         }
@@ -1993,27 +1968,33 @@ impl TestScreen<'_> {
         let groups = interface.submitted.iter();
         let painted = groups
             .clone()
-            .filter(|group| !group.place.exclusive())
-            .chain(groups.filter(|group| group.place.exclusive()));
+            .filter(|group| !group.exclusive())
+            .chain(groups.filter(|group| group.exclusive()));
+        let faded = |mut look: Look, alpha: f32| {
+            look.alpha *= alpha;
+            look
+        };
         painted
-            .flat_map(|group| {
-                let setting = group.setting(theme);
-                group.elements.iter().map(move |element| (element, setting))
-            })
-            .filter_map(|(element, setting)| match element {
-                Element::Text(text, rank, style) => Some(crate::ShownText::new(
-                    text,
+            .flat_map(|group| group.within(theme))
+            .filter_map(|(element, setting, alpha)| match element {
+                Element::Text(words, rank, style) => Some(crate::ShownText::new(
+                    &words.text,
                     rank.heading(),
                     false,
-                    &Look::of(style.as_ref(), *rank, setting),
+                    &faded(Look::of(style.as_ref(), *rank, setting), alpha),
                 )),
-                Element::Control(control) => Some(crate::ShownText::new(
-                    &control.label,
-                    false,
-                    true,
-                    &Look::label(theme),
-                )),
-                Element::Bar(_) | Element::Prompt(_) => None,
+                // A cell and a tile are drawn without the words they are called by.
+                Element::Control(control)
+                    if !matches!(control.works, Works::Slot(_) | Works::Tile) =>
+                {
+                    Some(crate::ShownText::new(
+                        &control.label,
+                        false,
+                        true,
+                        &faded(Look::label(theme), alpha),
+                    ))
+                }
+                _ => None,
             })
             .collect()
     }
@@ -2036,8 +2017,8 @@ impl TestScreen<'_> {
             .iter()
             .flat_map(|group| {
                 group.elements.iter().map(move |element| match element {
-                    Element::Text(text, rank, _) => {
-                        format!("{:?} text {text:?} {rank:?}", group.place)
+                    Element::Text(words, rank, _) => {
+                        format!("{:?} text {:?} {rank:?}", group.place, words.text)
                     }
                     other => format!("{:?} {other:?}", group.place),
                 })
@@ -2324,8 +2305,19 @@ fn settle_drawing(
     }
 }
 
+/// The doorways that a leaf stands in, and how much each muffles.
+fn shut_doors(page: &thrum_core::sim::PublicationPage) -> Vec<(crate::doors3d::Doorway, f32)> {
+    let mut doors = Vec::new();
+    page.visit2::<Stored<crate::Door3d>, Stored<crate::Transform3d>>(|_, _, door, _| {
+        let door = door.map(|door| &door.0);
+        let shut = door.and_then(|door| Some((*door.doorway()?, door.muffles())));
+        doors.extend(shut.filter(|(_, takes)| *takes > 0.0));
+    });
+    doors
+}
+
 /// Give the speaker what this picture's world and frame functions sound like.
-fn finish_sound(
+pub(super) fn finish_sound(
     screen: &mut crate::frame::ScreenState,
     state: &crate::runtime::State,
     runtime: &thrum_core::sim::GameRuntime<crate::runtime::Authority>,
@@ -2358,12 +2350,15 @@ fn finish_sound(
             .position;
         Some([x, y, 0.0])
     };
+    let doors = if deep { shut_doors(page) } else { Vec::new() };
     let place = match screen.heard3d {
         Some(view) => Place {
+            doors: &doors,
             ear: Ear::deep(view),
             level: Some((state.level3d.view(None, crate::Num::ZERO), &acoustics)),
         },
         None => Place {
+            doors: &doors,
             ear: Ear::flat(screen.value::<crate::Camera2d>().unwrap_or_default()),
             level: None,
         },

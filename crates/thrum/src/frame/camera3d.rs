@@ -225,7 +225,6 @@ impl View {
     }
 
     /// Where a world point shows, in pixels from the top left. `None` behind the view.
-    #[cfg(any(all(feature = "dev", feature = "play"), test))]
     pub(crate) fn pixel(self, point: [f32; 3], extent: [f32; 2]) -> Option<[f32; 2]> {
         let away = Point::from_array(point) - Point::from_array(self.eye);
         let seen = self.rotation.conjugate() * away;
@@ -240,6 +239,20 @@ impl View {
             (across + wide) * extent[1] * 0.5,
             (down + 1.0) * extent[1] * 0.5,
         ])
+    }
+
+    /// The edge of the picture in the direction of a point that is off it, in shares of the picture
+    /// from the top left. A point behind is to a side.
+    pub(crate) fn way_off(self, point: [f32; 3]) -> [f32; 2] {
+        let away = Point::from_array(point) - Point::from_array(self.eye);
+        let seen = self.rotation.conjugate() * away;
+        let [across, down] = [seen.x, -seen.y];
+        // Straight behind there is no way to tell, and down is where a player looks for it.
+        let far = across.abs().max(down.abs());
+        if far <= 1e-6 {
+            return [0.5, 1.0];
+        }
+        [across, down].map(|side| f32::midpoint(side / far, 1.0))
     }
 
     fn between(self, to: Self, fraction: f32) -> Self {
@@ -289,7 +302,7 @@ pub(crate) struct Room<'t> {
 
 impl Room<'_> {
     /// How much of the way between two points a ball can go, from none to one.
-    fn clear_way(&self, from: Point, to: Point, radius: f32) -> f32 {
+    pub(crate) fn clear_way(&self, from: Point, to: Point, radius: f32) -> f32 {
         let floor = self
             .ground
             .map_or(f32::NEG_INFINITY, |ground| ground + radius);

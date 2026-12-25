@@ -77,6 +77,19 @@ impl Recipe {
         piece.map_or_else(Made::default, |piece| piece.made)
     }
 
+    /// Every piece, with the line that added it.
+    #[cfg(feature = "dev")]
+    pub(crate) fn made_by(&self) -> impl Iterator<Item = (u64, Made)> + '_ {
+        self.pieces.iter().map(|piece| (piece.id.0, piece.made))
+    }
+
+    #[cfg(feature = "dev")]
+    pub(crate) fn give_makers(&mut self, makers: &std::collections::HashMap<u64, Made>) {
+        for piece in &mut self.pieces {
+            piece.made = makers.get(&piece.id.0).copied().unwrap_or(piece.made);
+        }
+    }
+
     #[cfg(feature = "dev")]
     pub(crate) fn trace_pieces(&self) -> serde_json::Value {
         self.pieces
@@ -672,6 +685,32 @@ impl<'t> Level2d<'t> {
         self.built.marks.get(&mark).into_iter().flatten().copied()
     }
 
+    /// What is solid here, for a look at the whole level: the box round each shape, on its layer.
+    #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+    pub(crate) fn solids(&self) -> impl Iterator<Item = (Layer, Rect)> + 't {
+        let point = |at: thrum_core::profile::Vector| vec2(Num(at.x), Num(at.y));
+        self.built.solids.iter().map(move |fixed| {
+            let (low, high) = match fixed.shape {
+                Shape::Circle { centre, radius } => {
+                    let reach = vec2(Num(radius), Num(radius));
+                    (point(centre) - reach, point(centre) + reach)
+                }
+                Shape::Box { minimum, maximum } => (point(minimum), point(maximum)),
+                Shape::Capsule { start, end, .. } => {
+                    (min(point(start), point(end)), max(point(start), point(end)))
+                }
+            };
+            (fixed.layer, Rect::new(low, high))
+        })
+    }
+
+    /// Every mark, with the name it was made with.
+    #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+    pub(crate) fn every_mark(&self) -> impl Iterator<Item = (Mark, Vec2)> + 't {
+        let marks = self.built.marks.iter();
+        marks.flat_map(|(mark, places)| places.iter().map(|at| (*mark, *at)))
+    }
+
     /// Bounds of the maps and fixed shapes in world space.
     ///
     /// ```
@@ -1108,6 +1147,26 @@ impl LevelMut2d<'_> {
                 .filter(|entry| entry.id == piece)
                 .and_then(|entry| entry.sheet.as_mut()),
         }
+    }
+
+    /// Draw a map that stands with another sheet, whose tiles have the same names. Its walls and what
+    /// it spawned stay, so dusk falls without a second set of coins. Gives whether the piece is a map
+    /// that stands.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn nightfall(mut level: LevelMut2d, streets: LevelPiece) -> bool {
+    ///     level.redraw(streets, "night")
+    /// }
+    /// ```
+    pub fn redraw(&mut self, piece: LevelPiece, sheet: impl Into<Arc<str>>) -> bool {
+        let mut pieces = self.recipe().pieces.iter_mut();
+        let entry = pieces.find(|entry| entry.id == piece);
+        let Some(drawn) = entry.and_then(|entry| entry.sheet.as_mut()) else {
+            return false;
+        };
+        *drawn = sheet.into();
+        true
     }
 
     /// Add a solid rectangle. The layer says how slippery and how bouncy it is, as

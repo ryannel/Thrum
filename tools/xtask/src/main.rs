@@ -6,7 +6,7 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
     process::Command,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::OnceLock,
 };
 
 mod check;
@@ -36,9 +36,15 @@ pub(crate) type TaskResult = Result<(), Box<dyn Error>>;
 /// Where cargo-nextest writes its reports, as `.config/nextest.toml` names it.
 pub(crate) const NEXTEST_STORE: &str = "target/nextest";
 
-/// Set by `./dev quick`: Cargo then builds incrementally, as `./dev cargo` does. `CARGO_INCREMENTAL=1`
-/// would make sccache refuse to run.
-static BUILD_INCREMENTALLY: AtomicBool = AtomicBool::new(false);
+/// Whether the Cargo of this command builds incrementally, as `./dev cargo` does. Unset, Cargo's own
+/// settings say. The compiler can crash on incremental state after a checkout changes revision, so what
+/// judges a commit does without.
+static INCREMENTAL: OnceLock<bool> = OnceLock::new();
+
+/// Builds incrementally from here on, or not, and answers which. The first call of a run holds.
+pub(crate) fn build_incrementally(yes: bool) -> bool {
+    *INCREMENTAL.get_or_init(|| yes)
+}
 
 /// Keep xtask's own manifest and package identity out of nested Cargo.
 /// The ring build script tracks these inputs. A leaked path invalidates a
@@ -46,9 +52,14 @@ static BUILD_INCREMENTALLY: AtomicBool = AtomicBool::new(false);
 /// stack and its consumers when switching between Cargo and `./dev`.
 pub(crate) fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
     let mut command = Command::new(program);
-    if BUILD_INCREMENTALLY.load(Ordering::Relaxed) {
-        command.env("CARGO_BUILD_INCREMENTAL", "true");
-    }
+    match INCREMENTAL.get() {
+        // `CARGO_INCREMENTAL=1` would make sccache refuse to run.
+        Some(true) => command
+            .env_remove("CARGO_INCREMENTAL")
+            .env("CARGO_BUILD_INCREMENTAL", "true"),
+        Some(false) => command.env("CARGO_INCREMENTAL", "0"),
+        None => &mut command,
+    };
     command
         .env_remove("CARGO_MANIFEST_DIR")
         .env_remove("CARGO_MANIFEST_PATH")
@@ -420,6 +431,15 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
             root.display()
         )
         .into());
+    }
+    if let Some(command) = args.first() {
+        match command.as_str() {
+            "quick" => _ = build_incrementally(true),
+            "check" | "check-all" | "long-tests" | "pictures" | "slow" => {
+                _ = build_incrementally(false);
+            }
+            _ => {}
+        }
     }
     if let [command, rest @ ..] = args.as_slice() {
         match command.as_str() {

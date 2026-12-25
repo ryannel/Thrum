@@ -4,6 +4,7 @@
 //! The first experiment after a save has nothing to compare with, so it plays the plan twice: on the
 //! rules and assets that still run, and again once the saved ones do.
 mod different;
+pub(crate) mod moment;
 pub(crate) mod motion;
 mod plan;
 mod recorded;

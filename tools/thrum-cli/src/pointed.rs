@@ -36,10 +36,10 @@ impl Sources {
             "/result/under_pointer",
             "/answer",
         ] {
-            let Some(things) = message.pointer_mut(at) else {
-                continue;
-            };
-            let Some(things) = things["things"].as_array_mut() else {
+            // Nothing was chosen, or nothing is under the pointer, and it stays null.
+            let told = message.pointer_mut(at).and_then(Value::as_object_mut);
+            let things = told.and_then(|told| told.get_mut("things"));
+            let Some(things) = things.and_then(Value::as_array_mut) else {
                 continue;
             };
             for thing in things {
@@ -157,5 +157,16 @@ mod tests {
         assert!(things[3]["file"].is_null() && things[4]["file"].is_null());
         assert_eq!(things[5]["file"], "assets/hero/dust.effect.ron");
         assert_eq!(things[6]["file"], "assets/animals/animals.png");
+
+        // Before a person has chosen anything, and after Esc, the game says null.
+        let mut message = json!({"result": {"pointing": true, "chosen": null, "under_pointer":
+            {"things": [{"kind": "sprite", "asset": "hero/idle"}]}}});
+        sources.fill(&mut message);
+        let told = &message["result"];
+        assert_eq!(told["chosen"], Value::Null);
+        assert_eq!(
+            told["under_pointer"]["things"][0]["file"],
+            "assets/hero/idle.png"
+        );
     }
 }

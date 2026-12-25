@@ -131,10 +131,15 @@ fn ask(cargo: &Cargo<'_>, worker: &Path, part: &str, input: &str) -> Result<Stri
 
 /// The folder a scenario's recordings are kept in, inside the game's build folder.
 pub(super) fn kept(cargo: &Cargo<'_>, scenario: &str) -> Result<PathBuf> {
-    let target = cargo.metadata["target_directory"]
-        .as_str()
-        .ok_or("Cargo metadata omitted target_directory")?;
-    Ok(Path::new(target).join("playtest").join(scenario))
+    Ok(target(cargo)?.join("playtest").join(scenario))
+}
+
+/// The game's build folder.
+pub(super) fn target<'a>(cargo: &'a Cargo<'_>) -> Result<&'a Path> {
+    let target = cargo.metadata["target_directory"].as_str();
+    Ok(Path::new(
+        target.ok_or("Cargo metadata omitted target_directory")?,
+    ))
 }
 
 /// A setting's value as a person writes it.

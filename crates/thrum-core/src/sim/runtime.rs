@@ -659,9 +659,6 @@ impl<G: TickGame> GameRuntime<G> {
         capture: &RuntimeCapture,
         make_page: impl FnMut() -> PublicationPage,
     ) -> Result<(), RuntimeError> {
-        if capture.nonce != self.nonce {
-            return Err(RuntimeError::WrongCapture);
-        }
         let following_timeline = self
             .timeline
             .checked_add(1)
@@ -1762,6 +1759,23 @@ impl<G: TickGame> GameRuntime<G> {
     ///
     /// Only if the fixed ring requests more than its prepared page count.
     pub fn restore_published(&mut self, capture: &RuntimeCapture) -> Result<(), RuntimeError> {
+        if capture.nonce != self.nonce {
+            return Err(RuntimeError::WrongCapture);
+        }
+        self.restore_published_twin(capture)
+    }
+
+    /// Restore a capture that another runtime of the same game took, as where several threads
+    /// play on from one another's worlds.
+    ///
+    /// # Errors
+    ///
+    /// The capture is of another epoch, capacity or component schema.
+    ///
+    /// # Panics
+    ///
+    /// Only if the fixed ring requests more than its prepared page count.
+    pub fn restore_published_twin(&mut self, capture: &RuntimeCapture) -> Result<(), RuntimeError> {
         let epoch = self.world.epoch();
         let capacity = self.world.capacity();
         let mut prepared = (0..PAGE_COUNT)

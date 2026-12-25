@@ -6,7 +6,8 @@ use thrum_audio_format::{
 };
 
 use crate::{
-    MusicId, Record,
+    Ear, MusicId, Record, Source,
+    apart::Listening,
     tracks::{Data, TrackBank, TrackLease},
 };
 
@@ -113,7 +114,12 @@ impl Stream {
         self.cursors[0].position()
     }
 
-    fn mix_frame(&mut self, sum: &mut [f32; 2], stream_gain: f32) -> bool {
+    fn mix_frame<E: Ear>(
+        &mut self,
+        sum: &mut [f32; 2],
+        stream_gain: f32,
+        ear: &mut Listening<'_, E>,
+    ) -> bool {
         if !self.needs_seek
             && Some(self.position()) == self.layout.loop_point()
             && self.loop_cursors.is_none()
@@ -207,8 +213,13 @@ impl Stream {
             }
         }
         let mut layered = [0.0; 2];
-        for (layer, samples) in self.gains.iter_mut().zip(&decoded[..layers]) {
+        let scale = stream_gain * (1.0 / 32_768.0);
+        for (index, (layer, samples)) in self.gains.iter_mut().zip(&decoded[..layers]).enumerate() {
             let gain = layer.take();
+            if E::APART && arrived {
+                let alone = samples.map(|sample| f32::from(sample) * gain * scale);
+                ear.source(Source::Music(self.selection.id, index), alone);
+            }
             if arrived {
                 for (mixed, sample) in layered.iter_mut().zip(samples) {
                     *mixed += f32::from(*sample) * gain;
@@ -217,7 +228,7 @@ impl Stream {
         }
         if arrived {
             for (mixed, sample) in sum.iter_mut().zip(layered) {
-                *mixed += sample * (stream_gain * (1.0 / 32_768.0));
+                *mixed += sample * scale;
             }
         }
         arrived
@@ -339,7 +350,7 @@ impl Music {
         });
     }
 
-    pub(super) fn render(&mut self) -> Option<[f32; 2]> {
+    pub(super) fn render<E: Ear>(&mut self, ear: &mut Listening<'_, E>) -> Option<[f32; 2]> {
         // A frame with no streams uses the same arithmetic as the effects-only mix.
         if self.current.is_none() && self.fade.is_none() {
             return None;
@@ -354,7 +365,7 @@ impl Music {
             } else {
                 active.outgoing_gain * out
             };
-            if active.mix_frame(&mut sum, gain) {
+            if active.mix_frame(&mut sum, gain, ear) {
                 if active.position() == active.layout.frames() {
                     *stream = None;
                     if self.current == Some(slot) {

@@ -84,6 +84,20 @@ impl Part {
         Some(format!("{what} is {why}"))
     }
 
+    /// How far over its entity's place the solid reaches, under this pose.
+    fn highest(&self, pose: Transform3d) -> Num {
+        let turn = pose.rotation * self.turn;
+        let size = pose.scale.abs();
+        let up = match self.solid {
+            Solid::Sphere(radius) => radius,
+            Solid::Capsule(radius, half) => radius + turn.rotate(Vec3::UP * half).y.abs(),
+            Solid::Cuboid(half) => edges(half)
+                .into_iter()
+                .fold(Num::ZERO, |sum, edge| sum + turn.rotate(edge).y.abs()),
+        };
+        (self.centre(pose) - pose.position).y + up * size
+    }
+
     fn lowest(&self) -> Num {
         let down = match self.solid {
             Solid::Sphere(radius) => radius,
@@ -337,12 +351,38 @@ impl Collider3d {
         self
     }
 
+    /// Set whether moves stop at the shape, as they do unless [`sensor`](Self::sensor) said otherwise.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn fade(mut ghosts: Query<&mut Collider3d>, by_day: bool) {
+    ///     for body in &mut ghosts { body.set_solid(!by_day); }
+    /// }
+    /// ```
+    pub const fn set_solid(&mut self, solid: bool) {
+        self.sensor = !solid;
+    }
+
+    /// Whether moves stop at the shape.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert!(!Collider3d::sphere(1).sensor().is_solid());
+    /// ```
+    pub const fn is_solid(&self) -> bool {
+        !self.sensor
+    }
+
     pub(crate) fn parts(&self) -> &[Part] {
         &self.parts.held[..Parts::used(self.parts.count)]
     }
 
     pub(crate) const fn layer(&self) -> Layer {
         self.layer
+    }
+
+    /// How far over its entity's place the body reaches, under this pose.
+    pub(crate) fn top(&self, pose: Transform3d) -> Num {
+        let parts = self.parts().iter();
+        parts.fold(Num::ZERO, |top, part| top.max(part.highest(pose)))
     }
 
     pub(crate) const fn is_sensor(&self) -> bool {
