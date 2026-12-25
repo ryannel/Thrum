@@ -37,6 +37,19 @@ class DeviceLock(unittest.TestCase):
         holder = (Path(self.env["THRUM_LOCK_DIR"]) / "gpu.lock").read_text()
         self.assertIn("held by process", holder)
 
+    def test_a_tool_that_compiles_does_so_before_the_device_is_its_own(self):
+        thrum, said = (Path(self.env["THRUM_LOCK_DIR"]) / name for name in ("thrum", "said"))
+        thrum.write_text('#!/bin/sh\necho "$1 ${THRUM_ONLY_COMPILE-draws} ${THRUM_LOCKS_HELD-free}" >> "$THRUM_LOCK_DIR/said"\n'
+                         'test "$2" != broken\n')
+        thrum.chmod(0o755)
+        self.assertEqual(self.lock("gpu", [thrum, "shot"]).returncode, 0)
+        self.assertEqual(said.read_text(), "shot 1 free\nshot draws gpu\n")
+        said.unlink()
+        # What does not compile never waits, and what compiles nothing runs once.
+        self.assertEqual(self.lock("gpu", [thrum, "view", "broken"]).returncode, 1)
+        self.assertEqual(self.lock("gpu", [thrum, "docs"]).returncode, 0)
+        self.assertEqual(said.read_text(), "view 1 free\ndocs draws gpu\n")
+
     def give_back(self, files):
         for file in files:
             file.close()

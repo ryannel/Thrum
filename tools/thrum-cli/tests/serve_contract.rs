@@ -458,7 +458,14 @@ fn the_longest_time_stops_the_match_with_input_open_and_a_player_seated() {
 }
 
 #[test]
-fn ctrl_c_on_a_hand_run_host_tells_its_players_before_it_ends() {
+fn a_hand_run_host_that_is_asked_to_end_tells_its_players_first() {
+    // Ctrl-C, and what a host hears when its terminal is closed.
+    for signal in ["-INT", "-HUP"] {
+        tells_its_players_before_it_ends_on(signal);
+    }
+}
+
+fn tells_its_players_before_it_ends_on(signal: &str) {
     let folder = Folder::new();
     let mut probe = Host::contract(Contract::on_a_free_port(1, 60), &folder);
     let rule_set = probe.rule_set.clone();
@@ -467,7 +474,7 @@ fn ctrl_c_on_a_hand_run_host_tells_its_players_before_it_ends() {
     let mut peer = Peer::join(&host, None);
     peer.seated();
     let asked = Command::new("kill")
-        .args(["-INT", &host.child.id().to_string()])
+        .args([signal, &host.child.id().to_string()])
         .status()
         .expect("ask the host to end");
     assert!(asked.success());

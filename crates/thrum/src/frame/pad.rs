@@ -283,6 +283,8 @@ fn key_label(key: Key) -> String {
         Key::MouseLeft => "Left click".to_owned(),
         Key::MouseRight => "Right click".to_owned(),
         Key::MouseMiddle => "Middle click".to_owned(),
+        Key::WheelUp => "Wheel up".to_owned(),
+        Key::WheelDown => "Wheel down".to_owned(),
         Key::Left => "←".to_owned(),
         Key::Right => "→".to_owned(),
         Key::Up => "↑".to_owned(),
@@ -317,6 +319,9 @@ pub(crate) fn source_label(binding: &str) -> Option<String> {
         ("Mouse", "LEFT") => "Left click".to_owned(),
         ("Mouse", "RIGHT") => "Right click".to_owned(),
         ("Mouse", "MIDDLE") => "Middle click".to_owned(),
+        ("Mouse", "WHEEL_UP") => "Wheel up".to_owned(),
+        ("Mouse", "WHEEL_DOWN") => "Wheel down".to_owned(),
+        ("Mouse", "wheel()") => "Wheel".to_owned(),
         ("Mouse" | "Pointer", _) => "Mouse".to_owned(),
         ("Keys", "WASD") => "WASD".to_owned(),
         ("Keys", "ARROWS") => "Arrows".to_owned(),
@@ -325,6 +330,7 @@ pub(crate) fn source_label(binding: &str) -> Option<String> {
         ("Keys", "LEFT_RIGHT") => "←/→".to_owned(),
         ("Keys", "UP_DOWN") => "↑/↓".to_owned(),
         ("Touch", "look()") => "Drag".to_owned(),
+        ("Touch", "pinch()") => "Pinch".to_owned(),
         // The keys a player chose one by one, from the lesser way to the greater.
         ("Keys", keys) if keys.contains('+') => {
             let keys: Vec<String> = keys
@@ -754,6 +760,12 @@ pub struct FieldBinding {
     /// fn aims(field: &thrum::__derive::FieldBinding) -> bool { field.aim.is_some() }
     /// ```
     pub aim: Option<AimLimits>,
+    /// How far a `Zoom` field goes out and in.
+    ///
+    /// ```
+    /// fn zooms(field: &thrum::__derive::FieldBinding) -> bool { field.zoom.is_some() }
+    /// ```
+    pub zoom: Option<crate::input::zoom::ZoomLimits>,
     /// What kind of action it is, as `BoundField::KIND`.
     ///
     /// ```
@@ -842,6 +854,10 @@ impl Bindings<'_> {
             return;
         };
         // Only a stick can stand in for an aim's devices; a key would leave it with nothing to turn it.
+        // Nor does a key or a button make a zoom go both ways.
+        if field.zoom.is_some() {
+            return;
+        }
         if field.aim.is_some() && !matches!(input, Binding::Pad(Pad::LEFT_STICK | Pad::RIGHT_STICK))
         {
             return;
@@ -1130,9 +1146,18 @@ mod tests {
                     "Key" => Key::named(name).is_some(),
                     "Pad" => Pad::parse(&source).is_some(),
                     "Keys" => axis_keys(&source).is_some() || stick_keys(&source).is_some(),
-                    "Mouse" | "Pointer" => {
-                        ["LEFT", "RIGHT", "MIDDLE", "look_x()", "look()", "LOOK"].contains(&name)
-                    }
+                    "Mouse" | "Pointer" => [
+                        "LEFT",
+                        "RIGHT",
+                        "MIDDLE",
+                        "WHEEL_UP",
+                        "WHEEL_DOWN",
+                        "look_x()",
+                        "look()",
+                        "wheel()",
+                        "LOOK",
+                    ]
+                    .contains(&name),
                     "Touch" => {
                         parse_button_label(&source).is_some()
                             || name
