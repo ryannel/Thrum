@@ -1,4 +1,7 @@
-use crate::{Error, WeatherVolume, WeatherVolumeProfile, weather_volume::geometry};
+use crate::{
+    Error, WeatherVolume, WeatherVolumeProfile,
+    weather_volume::{CellShapes, geometry},
+};
 use thrum_cloud_model::{Field, HeapedForm, Parameters, Profile, State, Type};
 use thrum_render::{
     contribution::{EffectState, EffectStep, EffectTime},
@@ -78,6 +81,8 @@ pub struct WeatherMap {
     column_cache: Vec<wgpu::Buffer>,
     puff_sources: Vec<wgpu::Buffer>,
     geometry: Vec<geometry::Word>,
+    /// The cells that each level shows.
+    shapes: Vec<CellShapes>,
     source_bytes: u64,
     groups: Vec<wgpu::BindGroup>,
     pipeline: thrum_render::runtime::ComputePipeline,
@@ -470,6 +475,7 @@ impl WeatherMap {
             column_cache,
             puff_sources,
             geometry: Vec::new(),
+            shapes: (0..levels).map(|_| CellShapes::default()).collect(),
             source_bytes: 0,
             groups,
             pipeline,
@@ -611,6 +617,7 @@ impl WeatherMap {
                     &mut self.geometry,
                     capacity,
                     &self.field,
+                    &mut self.shapes[level],
                     &geometry::Region {
                         pitch: self.model.pitch,
                         spacing: *texel,

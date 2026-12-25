@@ -92,11 +92,7 @@ fn house() -> Game {
         .scene(|scene: &mut Scene| {
             scene.ground(Ground::flat().on(GROUND));
             scene.on_enter(rules::build);
-            scene
-                .players()
-                .spawn(rules::walker)
-                .control(rules::walk)
-                .unpredicted();
+            scene.players().spawn(rules::walker).control(rules::walk);
             scene.rules((rules::hand, rules::patrol));
             scene.rules((doors3d::step, walkers3d::step));
         })

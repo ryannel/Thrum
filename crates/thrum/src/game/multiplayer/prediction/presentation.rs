@@ -2,7 +2,7 @@ use thrum_network::session::ControllerView;
 
 use crate::{Entity, Pose2d, Pose3d, Transform2d, Transform3d};
 
-use super::Snapshot;
+use super::{Snapshot, whole::Whole};
 
 #[derive(Clone, Copy, Default)]
 struct Poses {
@@ -79,9 +79,11 @@ pub(crate) struct Presentation {
     was_predicted: bool,
     #[cfg(feature = "play")]
     run: Option<Run>,
+    /// How the screen shows a world that is all played ahead.
+    pub(crate) whole: Whole,
 }
 
-/// The last tick of the player's own character as its screen runs it, ahead of the match.
+/// The last tick of a character as its screen runs it, ahead of the match.
 #[cfg(feature = "play")]
 #[derive(Clone, Copy)]
 pub(crate) struct Run {
@@ -102,7 +104,10 @@ impl Presentation {
         corrected: bool,
     ) {
         let Some(view) = view.filter(|view| !view.current.failed) else {
-            *self = Self::default();
+            *self = Self {
+                whole: std::mem::take(&mut self.whole),
+                ..Self::default()
+            };
             return;
         };
         let endpoint = (view.current.entity, view.current.state.scene_entry);
@@ -129,6 +134,13 @@ impl Presentation {
         self.draw(0.0);
     }
 
+    /// All of the world is played ahead from this tick on.
+    pub(in crate::game::multiplayer) fn play_whole(&mut self, tick: u64, rate: u32) {
+        self.update(None, false);
+        self.whole.start(tick, rate);
+    }
+
+    /// A picture is drawn, `dt` seconds after the last.
     pub(crate) fn draw(&mut self, dt: f32) {
         self.shown = if let Some((from, elapsed)) = &mut self.easing {
             const SECONDS: f32 = 0.075;
@@ -150,9 +162,14 @@ impl Presentation {
         Some((self.endpoint?.0, self.run?))
     }
 
-    /// The entity drawn ahead of the match.
+    /// The entity drawn ahead of the match by itself.
     pub(crate) fn entity(&self) -> Option<Entity> {
         self.endpoint.map(|(entity, _)| entity)
+    }
+
+    /// What the screen shows elsewhere than between the world's two ticks.
+    pub(crate) fn places(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.entity().into_iter().chain(self.whole.places())
     }
 
     pub(crate) fn pose2d(&self, entity: Entity) -> Option<Pose2d> {

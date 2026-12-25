@@ -31,6 +31,8 @@ pub(super) fn run(
     // Frames drawn since a tool last asked for something.
     let mut refined = 0;
     while output.host().world().dev_attached() {
+        #[cfg(feature = "multiplayer")]
+        let begun = Instant::now();
         output.step_at(elapsed)?;
         if output.host().world().builds_up() {
             output.wait_for_slot()?;
@@ -69,12 +71,15 @@ pub(super) fn run(
             if world.waits() {
                 std::thread::sleep(Duration::from_millis(2));
             }
-            // Fixed virtual opportunities, independent of how fast the GPU retires.
-            elapsed += step;
+            // The others in a match go by the clock on the wall, and one that is slower falls behind them.
             #[cfg(feature = "multiplayer")]
             if output.host().world().in_match() {
-                std::thread::sleep(step);
+                std::thread::sleep(step.saturating_sub(begun.elapsed()));
+                elapsed += begun.elapsed();
+                continue;
             }
+            // Fixed virtual opportunities, independent of how fast the GPU retires.
+            elapsed += step;
         }
     }
     Ok(())

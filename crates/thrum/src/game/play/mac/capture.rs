@@ -16,6 +16,8 @@ use super::super::hosted::{DeviceEvent, ScreenEdits};
 use super::{Hosted, settle, wait_frames};
 use plan::{CapturePlan, Cue};
 
+#[cfg(all(test, feature = "dev", feature = "sound"))]
+mod hear_tests;
 mod plan;
 
 type Failure = Box<dyn std::error::Error>;
@@ -221,6 +223,10 @@ fn planned(file: Option<&Path>, replays: bool) -> Result<Option<CapturePlan>, Fa
     Ok(Some(plan))
 }
 
+/// A recording that commits no tick for so long will commit none.
+#[cfg(feature = "sound")]
+const STANDS: Duration = Duration::from_secs(5);
+
 /// Play the game without drawing it, and write what a player would have heard. It ends with the
 /// plan, or else with the recording, or after ten seconds.
 #[cfg(feature = "sound")]
@@ -243,9 +249,22 @@ pub(super) fn hear(
     unseen.picture(Duration::ZERO)?;
     let (mut now, mut held) = (Duration::ZERO, false);
     let mut said = Vec::new();
+    let mut stood = (unseen.tick(), now);
     for frame in 0..plan.frames {
-        if to_its_end && unseen.is_over() {
-            break;
+        if to_its_end {
+            if unseen.is_over() {
+                break;
+            }
+            let tick = unseen.tick();
+            if tick != stood.0 {
+                stood = (tick, now);
+            } else if now.saturating_sub(stood.1) > STANDS {
+                return Err(format!(
+                    "the recording stopped at tick {tick} before its end: no tick followed for {} s",
+                    STANDS.as_secs()
+                )
+                .into());
+            }
         }
         let before = now;
         now += plan.interval;

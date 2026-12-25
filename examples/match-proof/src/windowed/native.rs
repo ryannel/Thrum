@@ -24,7 +24,7 @@ use thrum_render::runtime::{CaptureLimits, SubmittedImage};
 use thrum_transport::{Profile, Ticket, native};
 
 use super::{BODIES, Driver, Host, NoActions, Peer, Replica, WindowMatch, rejected};
-use crate::world::CrowdWorld;
+use crate::world::{CrowdWorld, PLAYERS};
 
 pub(super) struct Authority {
     pub(super) session: thrum_network::session::Host<CrowdWorld, NoActions>,
@@ -213,7 +213,7 @@ pub fn host_at(output: &Path, control: PathBuf, ticks: u64, x: i32) -> Result<()
     )
     .map_err(rejected)?;
     let settings = Settings::default();
-    let session = thrum_network::session::Host::new(
+    let session = thrum_network::session::Host::with_player_limit(
         CrowdWorld::presented(BODIES, 1),
         NoActions,
         settings,
@@ -221,6 +221,7 @@ pub fn host_at(output: &Path, control: PathBuf, ticks: u64, x: i32) -> Result<()
         71,
         true,
         0,
+        PLAYERS,
     )
     .map_err(rejected)?;
     let peer = Peer::Authority(Box::new(Authority {

@@ -6,11 +6,11 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use thrum_audio::{Mix, SAMPLE_RATE, Source};
-use thrum_hearing::{Fact, Kind, Missed, Recorder, Report, Where, recording::Recording};
+use thrum_hearing::{Fact, Kind, Missed, Recorder, Report, Soundless, Where, recording::Recording};
 
 use super::{Ear, Unheard};
 
-/// Seconds of a mix that are kept.
+/// Seconds of a mix that are kept, unless somebody listens to the whole of it.
 const KEPT: u32 = 120;
 /// The most frames mixed at once: a game that stood still for longer goes on from where it is.
 const MOST: usize = SAMPLE_RATE as usize;
@@ -25,7 +25,7 @@ pub(crate) struct Kept {
     owed: f64,
     frames: Vec<[f32; 2]>,
     /// Plays that the mix has not answered, by their event.
-    asked: BTreeMap<u64, Fact>,
+    asked: BTreeMap<u64, (Source, Fact)>,
     /// Every sound that something asked for.
     known: BTreeSet<String>,
     /// The cooked sounds, for whoever asks what one is like by itself.
@@ -66,6 +66,11 @@ impl Kept {
         }
     }
 
+    /// Forget nothing of the mix from now on.
+    pub(super) const fn keep_all(&mut self) {
+        self.recorder.keep_all();
+    }
+
     /// The screen is at this second.
     pub(super) fn begins(&mut self, seconds: f64) {
         self.reached = Some(seconds);
@@ -98,12 +103,13 @@ impl Kept {
     /// A sound was handed to the mix, which will answer whether it is heard.
     pub(super) fn played(&mut self, source: Source, event: u64, fact: Fact) {
         self.tell(source, fact.clone());
-        self.asked.insert(event, fact);
+        self.asked.insert(event, (source, fact));
     }
 
     /// The mix answered.
     pub(super) fn answered(&mut self, event: u64, why: Option<Unheard>) {
-        if let (Some(fact), Some(why)) = (self.asked.remove(&event), why) {
+        if let (Some((source, fact)), Some(why)) = (self.asked.remove(&event), why) {
+            self.recorder.refuse(source.key());
             self.miss(fact, why);
         }
     }
@@ -111,20 +117,18 @@ impl Kept {
     /// Something was played that the mix never got, or did not take.
     pub(super) fn miss(&mut self, fact: Fact, why: Unheard) {
         self.know(&fact.name);
-        self.recorder.miss(Missed {
-            name: fact.name,
-            why: why.to_string(),
-            line: fact.line,
-            at: fact.at,
-            last: 0.0,
-            times: 1,
-        });
+        self.recorder.miss(missed(fact, 0.0, why.to_string()));
     }
 
     /// Say what a loop or a layer of the music is.
     pub(super) fn tell(&mut self, source: Source, fact: Fact) {
         self.know(&fact.name);
         self.recorder.tell(source.key(), fact);
+    }
+
+    /// A loop has ended.
+    pub(super) fn ended(&mut self, source: Source) {
+        self.recorder.end(source.key());
     }
 
     fn know(&mut self, name: &str) {
@@ -150,15 +154,51 @@ impl Kept {
         Some(looked)
     }
 
+    /// Why something that was asked for made no sound. `crowded` says that more loops are near than
+    /// sound together.
+    fn why(&mut self, own: &Soundless, volumes: [f32; 3], crowded: bool) -> String {
+        let Soundless { fact, since, .. } = own;
+        let looked = self.recording(&fact.name);
+        let bus = if fact.kind == Kind::Music { 1 } else { 2 };
+        let is_loop = fact.kind == Kind::Loop;
+        if looked.is_some_and(|own| own.peak < Recording::SILENT) {
+            "the recording is silent".to_owned()
+        } else if fact.volume <= 0.0 {
+            "its volume was 0".to_owned()
+        } else if fact.at.is_some_and(|at| at.is_out_of_range()) {
+            Unheard::OutOfRange.to_string()
+        } else if volumes[0].min(volumes[bus]) <= 0.0 {
+            "the player's volume for it was 0".to_owned()
+        } else if fact.held {
+            "the game was paused".to_owned()
+        } else if *since < 0.1 + looked.map_or(0.0, |own| own.late) {
+            "it had only just begun".to_owned()
+        } else if is_loop && crowded {
+            Unheard::TooMany.to_string()
+        } else {
+            "it made no sound in this time".to_owned()
+        }
+    }
+
     /// What was heard in the last seconds, as a sound and as a report on it. `names` are the game's
-    /// own sounds.
+    /// own sounds, and `others` what it asked for that the mix does not know of, with the reason.
     pub(super) fn heard<'a>(
         &mut self,
         seconds: f64,
         names: impl Iterator<Item = &'a str>,
         volumes: [f32; 3],
+        crowded: bool,
+        others: Vec<(Fact, String)>,
     ) -> (Vec<[f32; 2]>, Report) {
         let mut report = self.recorder.report(seconds);
+        for own in self.recorder.soundless(seconds) {
+            let why = self.why(&own, volumes, crowded);
+            report.miss(missed(own.fact, own.at, why));
+        }
+        for (fact, why) in others {
+            self.know(&fact.name);
+            report.miss(missed(fact, report.from + report.seconds, why));
+        }
         report.never = names
             // A track is known by its layers, `music/night: calm`.
             .filter(|name| {
@@ -172,6 +212,18 @@ impl Kept {
             sound.recording = self.recording(&sound.name);
         }
         (self.recorder.last(seconds), report)
+    }
+}
+
+/// Something that was asked for at this second and not heard.
+fn missed(fact: Fact, last: f32, why: String) -> Missed {
+    Missed {
+        name: fact.name,
+        why,
+        line: fact.line,
+        at: fact.at,
+        last,
+        times: 1,
     }
 }
 
@@ -201,5 +253,6 @@ pub(super) fn fact(kind: Kind, name: String) -> Fact {
         tick: None,
         volume: 1.0,
         muffle: 0.0,
+        held: false,
     }
 }

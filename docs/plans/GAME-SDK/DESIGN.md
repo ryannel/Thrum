@@ -258,25 +258,51 @@ layout without a new version is refused. Slots from before that rule carry `Save
 A match sends input. World state crosses only as an image, when a machine joins or returns, or when its digest shows
 that it has parted from the host and SESSION repairs it. The host admits everyone's input and every machine runs the
 same rules. `game/multiplayer/world.rs` adapts the running game to `thrum-network`'s session, which owns the protocol,
-the clocks and up to four seats ([SESSION](../SESSION/DESIGN.md)).
+the clocks and up to sixteen seats ([SESSION](../SESSION/DESIGN.md)).
 
 **The first image must be the same game.** `multiplayer/identity.rs` hashes the engine builds, the rule sources, the
 schedule and its access, action maps, content, prefabs, scenes and save layouts. A different identity is refused at the
 join.
 
-**Only the player's own character runs ahead.** `multiplayer/prediction.rs` copies that one character, the resources its
-control functions read, and its input, then runs those control functions alone for up to 64 unconfirmed ticks. When the
-confirmed world disagrees, the copy is replaced and the input since is run again. The picture eases over 75 ms and never
-across a teleport. A control function may use its character, its input, `Random`, the level, resources it only reads,
-and events it sends. Queries, `Space2d`, spawns, rigid bodies and writes to a resource are refused at startup (`T0241`)
-unless the line says `.unpredicted()`, because a copy of one character cannot answer a question about the others.
+**A small world is played ahead whole.** `multiplayer/ahead.rs` measures what a tick costs this machine and hands it to
+SESSION, which [decides](../SESSION/DESIGN.md#the-world-played-ahead). It times the rows of ticks that are stepped
+again, for that is what a wrong guess costs. Before there has been a row, half of a lone tick stands for it. That is
+hopeful: on a busy Mac a tick in a row took from half to three times as long as a lone one, and in the middle the same.
+But a world that proves too dear is given up in half a second, and one that is never tried is never found out. A guess
+is an ordinary tick of the running game, and the history that rewinds a solo game takes it back, so nothing has to be
+declared, copied or kept apart. What must not be guessed waits: another scene, a save, and an answer to the machine's
+own tools.
+
+**What a wrong guess looks like** is `multiplayer/prediction/`:
+
+- **Where things are** (`whole.rs`). The world is right at once. What the player sees keeps its place and its speed, and
+  its difference from the world dies away as a critically damped spring does, to a twentieth in a third of a second.
+  Easing the place alone was tried, and a car that braked jerked. A thing that a rule put elsewhere at once is not
+  eased. The difference is kept for the last two ticks and dies away from tick to tick, not from picture to picture, so
+  that a figure walks the way the screen shows and its feet stay where they stand.
+- **What happened** (`told.rs`). An event is told to the screen once, known by its kind and by the entities and players
+  in it, and not by its numbers, within an eighth of a second. So a bounce that comes a tick later than guessed is the
+  same bounce. One that never came has been heard, which is why `Events::confirmed` and `Res::confirmed` give a frame
+  function only what the host has confirmed.
+- **What was asked.** A command, a pause and an answer to an offer go with the tick the screen stood at, and an answer
+  names its card by what is on it as well as by its place (`input/offer.rs`), so that one given to a guess is refused or
+  right, and never means another card.
+
+**In a crowd the player's own character runs ahead alone.** `multiplayer/prediction.rs` copies that one character, the
+resources its control functions read, and its input, then runs those control functions alone for up to 64 unconfirmed
+ticks. When the confirmed world disagrees, the copy is replaced and the input since is run again. The picture eases over
+75 ms and never across a teleport. A control function may use its character, its input, `Random`, the level, resources
+it only reads, and events it sends. One that takes a query, `Space2d`, a spawn, a rigid body or writes to a resource is
+not run alone, because a copy of one character cannot answer a question about the others. Its character then waits for
+the host, and the tools say so. That was once refused at startup, and it made a maker mark a line for a match that never
+had a crowd.
 
 **An event is shown at its moment.** A tick has two (`frame/events.rs`): what a rule sent because of a button or a
 command it read is shown in the first picture after the tick, and everything else as the picture reaches the tick's end,
 where what moved is drawn. A blow is so seen and heard in one picture at any rate, and no button answers late.
 
-**A predicted event is shown once.** It is keyed by tick, player, rule and position (`prediction/emissions.rs`), so the
-confirmed one does not sound again.
+In a world played ahead a tick has the same two. The events of a character that runs ahead alone are keyed by tick,
+player, rule and position (`prediction/emissions.rs`), so the confirmed one does not sound again.
 
 ### Hosted play and invite codes
 
@@ -509,5 +535,6 @@ with gzip. A shader that 2D scenes come to need is named in `Shader::draws_2d`, 
   particle capacity (`TileRows` in `extraction.rs`). The game counts the ones it leaves out and says so once.
 - **A ray, sweep or `move_shape` tests every body on its layers.** Only area questions and
   `nearest` with a radius use the grid.
-- **Prediction covers one character.** Its shots, its contact with other players and its rigid body wait for the host.
+- **In a crowd, prediction covers one character.** Its shots, its contact with other players and its rigid body wait for
+  the host there.
 - **An iPhone** cannot host a match and writes no recording to a file.

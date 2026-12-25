@@ -16,29 +16,27 @@ pub const PLUME_EXPOSED_RANGE: [f64; 2] = [0.21, 0.44];
 /// Profile range over which the sheltered plume interior takes over.
 pub const PLUME_SHELTERED_RANGE: [f64; 2] = [0.30, 0.57];
 /// Base exposure, transition gain, and interior shelter in the plume response.
-pub const PLUME_EXPOSURE: [f64; 3] = [0.69, 0.29, 0.66];
+pub const PLUME_EXPOSURE: [f64; 3] = [0.72, 0.32, 0.54];
 /// Power of the ordinary, uneroded heaped profile.
 pub const HEAPED_FIRM_POWER: f64 = 0.6;
-/// Power of the surviving plume material under nonzero erosion.
-pub const PLUME_EDGE_POWER: f64 = 0.77;
-/// Coefficient of the thin plume fringe retained under nonzero erosion.
-pub const PLUME_EDGE_FLOOR: f64 = 0.027;
+/// Powers of the plume material left by erosion, in a thin wisp and in a thick core.
+pub const PLUME_EDGE_POWER: [f64; 2] = [1.65, 0.77];
+/// Profile range over which a plume's wisp becomes its core.
+pub const PLUME_WISP_RANGE: [f64; 2] = [0.20, 0.66];
+/// Weights of the broad and the fine erosion noise of a plume, and what is taken from their sum.
+pub const PLUME_EDGE_NOISE: [f64; 3] = [0.56, 0.56, 0.08];
 /// Mean of the two plume erosion bands before applying the weather strength.
 pub const PLUME_THRESHOLD_MEAN: f64 = 0.46;
 /// Profile-to-mean-threshold ratios that fade noise in across the coherent fringe.
-pub const PLUME_COHERENCE_RANGE: [f64; 2] = [0.49, 0.95];
+pub const PLUME_COHERENCE_RANGE: [f64; 2] = [0.14, 0.36];
 
 pub use column::ProceduralColumn;
 
-use crate::{Cell, Density, Field, HeapedForm, State, Type, smooth};
-use std::cell::RefCell;
-use std::f64::consts::TAU;
+mod shape;
+pub use shape::{HeapedCell, HeapedShape, HeapedSphere};
 
-#[derive(Clone, Copy)]
-struct Puff {
-    centre: [f64; 3],
-    radius: f64,
-}
+use crate::{Density, Field, HeapedForm, State, Type, smooth};
+use std::cell::RefCell;
 
 /// One sphere of an evolved heaped cell, for presentation products.
 #[derive(Clone, Copy, Debug)]
@@ -53,32 +51,35 @@ pub struct HeapedPuff {
     pub age: f64,
 }
 
-impl Puff {
+impl HeapedSphere {
     fn horizontal_distance_squared(self, air: [f64; 2]) -> f64 {
         (air[0] - self.centre[0]).powi(2) + (air[1] - self.centre[2]).powi(2)
     }
 }
 
 struct Cluster {
-    centre: [f64; 2],
-    reach: f64,
-    top: f64,
-    age: f64,
-    strength: f64,
-    offset: f64,
-    puffs: Vec<Puff>,
+    cell: HeapedCell,
+    shape: HeapedShape,
 }
 
 impl Cluster {
     fn contains_column(&self, air: [f64; 2]) -> bool {
-        (air[0] - self.centre[0]).powi(2) + (air[1] - self.centre[1]).powi(2) < self.reach.powi(2)
+        let centre = self.cell.cell.centre;
+        (air[0] - centre[0]).powi(2) + (air[1] - centre[1]).powi(2) < self.shape.reach.powi(2)
+    }
+
+    /// Height of the cell's top at its present strength.
+    fn top(&self) -> f64 {
+        self.shape.top + self.cell.lift(&self.shape)
     }
 
     fn profile(&self, air: [f64; 2], height: f64, fade: f64) -> f64 {
-        self.puffs
+        let lift = self.cell.lift(&self.shape);
+        self.shape
+            .spheres
             .iter()
             .map(|puff| {
-                let centre = puff.centre[1] + self.offset;
+                let centre = puff.centre[1] + lift;
                 let distance_squared =
                     puff.horizontal_distance_squared(air) + (height - centre).powi(2);
                 interior(puff.radius, distance_squared)
@@ -140,32 +141,9 @@ impl Field {
         share: f64,
         mut visit: impl FnMut(HeapedPuff),
     ) {
-        let kind = self.kind(parameters.kind);
-        let share = (1.0 - kind.deck) * share;
-        let depth = self.types[self.types.len() - 1].depth;
-        if parameters.coverage <= 0.0 || share <= 0.0 {
-            return;
-        }
-        self.visit_clusters_at(
-            site,
-            time,
-            parameters.coverage,
-            share,
-            depth,
-            self.profile.puff_fade,
-            |cluster| {
-                for sphere in cluster.puffs {
-                    let mut centre = sphere.centre;
-                    centre[1] += kind.base + cluster.offset;
-                    visit(HeapedPuff {
-                        centre,
-                        radius: sphere.radius,
-                        strength: cluster.strength,
-                        age: cluster.age,
-                    });
-                }
-            },
-        );
+        self.visit_heaped_cells(site, time, parameters, share, |cell| {
+            self.heaped_shape(&cell).puffs(&cell).for_each(&mut visit);
+        });
     }
 
     #[expect(
@@ -223,120 +201,26 @@ impl Field {
             for dz in -1..=1 {
                 let i = key.site[0].wrapping_add(dx);
                 let j = key.site[1].wrapping_add(dz);
-                self.visit_clusters_at(
+                self.visit_heaped_generations(
                     [i, j],
                     key.time,
                     key.coverage,
                     key.share,
-                    key.depth,
-                    key.fade,
-                    |cluster| clusters.push(cluster),
+                    |cell, age, strength| {
+                        clusters.push(Cluster {
+                            shape: self.shape(cell, key.depth, key.fade),
+                            cell: HeapedCell {
+                                cell,
+                                age,
+                                strength,
+                                base: 0.0,
+                            },
+                        });
+                    },
                 );
             }
         }
         clusters
-    }
-
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "resolved immutable weather inputs"
-    )]
-    fn visit_clusters_at(
-        &self,
-        [i, j]: [i64; 2],
-        time: f64,
-        coverage: f64,
-        share: f64,
-        depth: [f64; 2],
-        fade: f64,
-        mut visit: impl FnMut(Cluster),
-    ) {
-        self.visit_heaped_generations([i, j], time, coverage, share, |cell, age, strength| {
-            visit(self.cluster(cell, age, strength, depth, fade));
-        });
-    }
-
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "bounded nonnegative hash counts"
-    )]
-    fn cluster(&self, cell: Cell, age: f64, strength: f64, depth: [f64; 2], fade: f64) -> Cluster {
-        let [i, j, g] = cell.identity;
-        let hash = |thermal: u32, level: u32, stream: u32| {
-            self.random(i, j, g, 100 + thermal * 2048 + level * 16 + stream)
-        };
-        let count = 2 * (5 + (4.0 * hash(0, 0, 1)) as u32);
-        let width = cell.radius.min(self.profile.pitch * 0.60);
-        let depth = depth[0] + (depth[1] - depth[0]) * cell.depth;
-        let mut puffs = Vec::new();
-        for thermal in 0..count {
-            let h = |level, stream| hash(thermal + 1, level, stream);
-            let rho = 0.56 * width * h(0, 2).sqrt();
-            let (s, c) = (TAU * h(0, 3)).sin_cos();
-            let reach =
-                depth * (1.0 - (rho / width).powi(2)).powf(0.8) * (0.4 + 0.6 * h(0, 4).powf(1.5));
-            let size = width * (0.26 + 0.2 * h(0, 5));
-            // Small, shallow thermals still have room for several levels.
-            let mut radius = size.max(0.4 * fade).min(2.0 * fade).min(0.55 * reach);
-            // Keep rounded shoulders where neighbouring thermals meet the base.
-            let root_height = (0.35 + 0.30 * h(0, 14)) * radius;
-            let mut centre = [rho * c, root_height, rho * s];
-            for level in 0..=4 {
-                puffs.push(Puff { centre, radius });
-                for child in 0..4 + (3.0 * h(level, 6)) as u32 {
-                    let sample = level * 8 + child + 8;
-                    let (ps, pc) = (25.0 + 80.0 * h(sample, 7)).to_radians().sin_cos();
-                    let (ts, tc) = (TAU * h(sample, 8)).sin_cos();
-                    let distance = 0.85 * radius;
-                    puffs.push(Puff {
-                        centre: [
-                            centre[0] + distance * ps * tc,
-                            centre[1] + distance * pc,
-                            centre[2] + distance * ps * ts,
-                        ],
-                        radius: radius * (0.36 + 0.24 * h(sample, 9)),
-                    });
-                }
-                if centre[1] + radius >= reach {
-                    break;
-                }
-                let (s, c) = (TAU * h(level, 10)).sin_cos();
-                let lean = 0.7 * radius * h(level, 11);
-                centre[0] += lean * c;
-                centre[1] += radius * (0.7 + 0.3 * h(level, 12));
-                centre[2] += lean * s;
-                radius *= 0.76 + 0.16 * h(level, 13);
-            }
-        }
-        // Fit the whole cluster around its condensation base so the stacks
-        // and their shoulders keep the same proportions.
-        let reach = puffs
-            .iter()
-            .map(|p| p.centre[0].hypot(p.centre[2]) + p.radius)
-            .fold(0.0, f64::max);
-        let top = puffs
-            .iter()
-            .map(|p| p.centre[1] + p.radius)
-            .fold(0.0, f64::max);
-        let scale = 1.0_f64.min(cell.radius / reach).min(depth / top);
-        for puff in &mut puffs {
-            puff.radius *= scale;
-            puff.centre[0] = cell.centre[0] + puff.centre[0] * scale;
-            puff.centre[1] *= scale;
-            puff.centre[2] = cell.centre[1] + puff.centre[2] * scale;
-        }
-        let top = top * scale;
-        let offset = (strength - 1.0) * top;
-        Cluster {
-            centre: cell.centre,
-            reach: reach * scale,
-            top: top + offset,
-            age,
-            strength,
-            offset,
-            puffs,
-        }
     }
 
     pub(super) fn puff_density(
@@ -413,9 +297,9 @@ impl Field {
             |clusters| {
                 clusters
                     .iter()
-                    .filter(|cluster| height < cluster.top && cluster.contains_column(air))
+                    .filter(|cluster| height < cluster.top() && cluster.contains_column(air))
                     .map(|cluster| {
-                        cluster.strength * cluster.profile(air, height, self.profile.puff_fade)
+                        cluster.cell.strength * cluster.profile(air, height, self.profile.puff_fade)
                     })
                     .fold(0.0, f64::max)
             },
@@ -446,7 +330,8 @@ impl Field {
         } else {
             self.profile.detail_mean
         };
-        self.profile.puff_erosion * (0.49 * coarse + 0.75 * fine - 0.16).clamp(0.0, 1.0)
+        let [broad, fray, less] = PLUME_EDGE_NOISE;
+        self.profile.puff_erosion * (broad * coarse + fray * fine - less).clamp(0.0, 1.0)
     }
 
     fn puff_threshold(&self, point: [f64; 3], fidelity: Density, erosion: f64) -> f64 {
@@ -484,9 +369,9 @@ pub fn plume_edge_density(profile: f64, threshold: f64) -> f64 {
     let edge = threshold
         * (base + exposed * ramp(PLUME_EXPOSED_RANGE) - sheltered * ramp(PLUME_SHELTERED_RANGE));
     let surviving = ((profile - edge) / (1.0 - edge)).clamp(0.0, 1.0);
-    surviving
-        .powf(PLUME_EDGE_POWER)
-        .max(PLUME_EDGE_FLOOR * profile * profile)
+    // Thin wisps fade into open sky, and thick cores keep the full weight of a heap.
+    let [wisp, core] = PLUME_EDGE_POWER;
+    surviving.powf(wisp + (core - wisp) * ramp(PLUME_WISP_RANGE))
 }
 
 pub(super) fn firm(profile: f64) -> f64 {

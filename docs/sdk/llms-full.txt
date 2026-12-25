@@ -3684,16 +3684,17 @@ that only flies past the corner of a crate is not touched by it. Four limits rem
 
 ## A character among bodies, in a match
 
-In a match, bodies are confirmed state, as a crowd is: every machine steps them alike and no dynamic body is
-run ahead. A character can live among bodies in two ways.
+In a match every machine steps the bodies alike, and [what a player does to them shows at
+once](multiplayer.md#what-answers-at-once): the car they drive, the crate they push, the ball they throw. A character
+can live among bodies in two ways, and both answer at once.
 
 - **As a kinematic body.** Its control function moves it with the level's `move_shape` and `follow`, as in
-  [the levels chapter](levels.md), and takes no `Body2d`. It runs ahead on the player's own screen as any
-  character does, and on every machine the step carries its body to the confirmed place, where it pushes
+  [the levels chapter](levels.md), and takes no `Body2d`. The step carries its body to that place, where it pushes
   crates and is not pushed.
-- **As an upright dynamic body**, steered through its `Body2d` as above. Such a control function cannot run
-  ahead, so with multiplayer on its line says `.unpredicted()`, and the character answers at the confirmed
-  tick. Alone, the same game needs no such mark.
+- **As an upright dynamic body**, steered through its `Body2d` as above. It pushes and is pushed.
+
+The choice matters in a crowd that is [too much to play ahead](multiplayer.md#a-crowd-is-too-much-to-play-ahead). A
+kinematic character still runs ahead alone there, and a dynamic one answers when the host has confirmed it.
 
 ```rust
 use thrum::prelude::*;
@@ -3726,13 +3727,13 @@ fn drive(body: &mut Body2d, input: &Walk) {
     body.set_velocity(vec2(*input.x * 4, fall));
 }
 
-fn ahead(scene: &mut Scene) {
+fn on_foot(scene: &mut Scene) {
     scene.players().spawn(walker).control(walk);
     scene.rules(physics::step);
 }
 
-fn confirmed(scene: &mut Scene) {
-    scene.players().spawn(rider).control(drive).unpredicted();
+fn riding(scene: &mut Scene) {
+    scene.players().spawn(rider).control(drive);
     scene.rules(physics::step);
 }
 ```
@@ -6372,7 +6373,7 @@ tick `asked` of it.
 | It is refused with T0252 | It needs a dynamic `Body3d` and a `Collider3d` on its own entity, and sizes above zero. Before a rule makes the body kinematic, it takes the `Car` off |
 
 The step keeps a car upright and fast, and it is an arcade car: there is no clutch, no fuel and no damage. A car costs about
-12 µs a tick on the Mac. In a [match](multiplayer.md) a car is confirmed state, so its driver sees it a round trip late.
+12 µs a tick on the Mac. In a [match](multiplayer.md#what-answers-at-once) it answers its driver at once, on a guest's machine too.
 
 [Doors, chains and cranes](joints.md)
 
@@ -6923,9 +6924,8 @@ fn sounds(used: Events<DoorUsed3d>, mut audio: Audio) {
 - **Lamps shine through as it opens,** for the leaf is a model like any other, and its shadow turns with it.
 - **A player's own walk** has to meet it: `Space3d::move_shape` does, with the leaf's layer in `.on(..)`, and
   `Level3d::move_shape` knows only the level.
-- **In a match** everybody has the same doors, open at the same tick. A leaf moves as everybody's input comes in, so a
-  player's walk that meets one takes `Space3d` and is
-  [`.unpredicted()`](multiplayer.md#one-controller).
+- **In a match** everybody has the same doors, open at the same tick, and whoever opens one sees it
+  [move at once](multiplayer.md#what-answers-at-once).
 
 A door that hangs loose, creaks in the wind and is pushed by what bumps into it is [a hinge](joints.md#hang-a-door), and
 walkers do not open it. In 2D there are no walkers and no `Door3d`.
@@ -12024,7 +12024,7 @@ A client reads the list of tools into every conversation, so that list leaves so
 | `figure` | What the last picture had each `Figure` doing: its clip, and how far each planted foot slid or hung in the air. `worst` adds [the worst steps of the last eight seconds](figures.md#when-a-step-looks-wrong), each with its tick |
 | `frame_costs` | [A picture's cost again](why.md#read-what-a-frame-cost), or costs for every later picture |
 | `profile`, `watch_entity`, `events`, `unsubscribe` | Follow every rule's time, or one entity, tick by tick. `events` drains the rows. Stop with the `id` that began it |
-| `network` | In a match, read the link or make it worse: delay, jitter and loss |
+| `network` | In a match, read the link or make it worse: delay, jitter and loss. On a guest, `ahead` says whether [the whole world is played ahead](multiplayer.md#what-answers-at-once) and why |
 | `scenes` | The engine's own example scenes, in a checkout of the engine. `start` opens one by its `folder` |
 
 ## When a call is refused
@@ -12814,13 +12814,18 @@ first seated player presses **Start**. [Ship a game and host its matches](ship.m
 For friends who are not on your network, name a match service and share an invite code instead, as
 [Invite friends to a match](invites.md) shows.
 
-## One controller
+## What answers at once
 
-The host commits the admitted input. After the initial world arrives, each peer steps the same
-registered rules from that admitted input. Do not send a crowd of moving bodies each frame. Keep the
-controller separate from crowd queries. Only the local character needs an immediate response, while
-the crowd and other players are shown at a confirmed tick. A controller that reads the rest of the
-crowd must be explicitly `.unpredicted()` and will show confirmed movement instead.
+Every machine in a match holds the whole world and steps the same registered rules from the same input, which the host
+admits. So only what the players' hands do crosses the line, and there is nothing for you to send or to keep in step. A
+line takes time, though. What a guest does is with the host after one trip and back after another, a tenth of a second
+or more.
+
+Nobody has to wait for that. A guest's machine plays the world ahead of the host. It steps your rules on what its own
+player does now, and on the others going on as they were last seen to. When the host's word says otherwise, it goes back
+to the last tick the host confirmed and plays up to the present again before the next picture. A car, a kicked ball, a
+thrown box, a door or a shot answers its player's hand in the next picture or the one after, over a slow line as over a
+fast one. A rule does nothing for it and need not know.
 
 ```rust
 use thrum::prelude::*;
@@ -12836,7 +12841,7 @@ struct Walk {
 
 fn describe() -> Game {
     Game::new("Swarm")
-        .multiplayer(Multiplayer::players(1..=4))
+        .multiplayer(Multiplayer::players(1..=16))
         .lobby(Lobby::standard().starts(Arena))
         .scene(arena)
 }
@@ -12874,9 +12879,74 @@ fn join_late(game: fn() -> Game) -> Result {
 }
 ```
 
+### What a wrong guess looks like
+
+What somebody else does next can only be guessed, and a turn of theirs is news that comes late. When a guess was wrong
+the world is right again at once, and the picture makes little of it:
+
+- **Nothing jumps.** A thing that turns out to stand elsewhere keeps its place and its speed on the screen, and glides
+  to where it belongs in about a third of a second. A thing your rule puts somewhere else at once goes there at once.
+- **You hear of an event once.** A frame function reads an event as soon as it happens here. When the tick is played
+  again it is not told a second time, even if the bounce now comes a little sooner or further on, so a sound plays once
+  and a burst bursts once.
+- **Another scene and a save wait for the host.** Neither can be taken back.
+
+Now and then a screen has heard a bounce that never came. That is no loss for a bounce, and it is for a goal. What must
+not be taken back once it is shown, a frame function reads with `confirmed()`, on an event or on a resource. It comes
+the length of two trips later and is always true.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Resource, Default)]
+struct Score(u32);
+
+#[derive(Event)]
+struct Goal;
+
+const CHEER: SoundAsset = SoundAsset::new("sounds/cheer");
+
+fn pitch(scene: &mut Scene) {
+    scene.each_frame(board);
+}
+
+fn board(mut ui: Ui<'_>, score: Res<'_, Score>, goals: Events<'_, Goal>, mut audio: Audio<'_>) {
+    ui.top_center(|ui| ui.text(format!("{}", score.confirmed().0)));
+    for _ in goals.confirmed() {
+        audio.play(CHEER);
+    }
+}
+```
+
+On the host, alone and in a rule, `confirmed()` reads what `read()` and the value itself do.
+
+### A crowd is too much to play ahead
+
+To mend a wrong guess, a machine steps the last ticks again, some ten of them at 100 ms there and back. A small world
+has time for that many times over: a yard with two cars takes 0.02 ms a tick on a Mac in a release build, and one with
+sixteen cars 0.09 ms. Under `thrum run`, beside much other work, the first took some 0.1 ms. A crowd of thousands has
+not. So each guest's machine measures what a tick costs it, and plays the whole world ahead only while mending takes no
+more than half of a tick's time. When it takes more for half a second, only the player's own character runs ahead, by
+its control function alone. The crowd and the other players are then shown at a tick the host has confirmed. You choose
+nothing. Making a tick cheaper is what gets a large world back.
+
+A control function can be run alone when it reads its own character, its player's actions, events, resources and the
+level. One that queries the crowd or takes a `Body2d` or a `Body3d` needs the rest of the world, and in a crowd its
+character answers when the host has confirmed it. So in a game with a crowd, keep the control function apart from the
+rules that ask about the crowd. `.unpredicted()` on a control line says that its character should not be run alone even
+when it could be.
+
+`thrum run` says in the terminal when a guest's machine plays less than the whole world ahead, with the cost and the
+reason, and the [`network` tool](agent.md#the-tools-used-less-often) has the same under `ahead`:
+
+```text
+Only this player's character is played ahead of the host: a tick of the whole world costs 1.90 ms here, and a wrong
+guess would cost 19.00 ms for its 10 ticks, where 4.17 ms are allowed.
+```
+
 ## Seats and players
 
-A match has up to four seats, numbered from zero, and the seat limit comes from `Multiplayer::players`.
+A match has up to sixteen seats, numbered from zero, and the seat limit comes from `Multiplayer::players`.
 A `Player` is one stay in a seat: when someone leaves and another person sits down, the newcomer is a new
 `Player`, even in the same seat, so nothing meant for the first person reaches the second.
 `player.index()` is the seat's number. Solo play is a match of one, with `Player::FIRST` in seat zero.
@@ -13000,7 +13070,7 @@ Notice:
 - `when_away` says what happens to the character of a player whose connection dropped: `Away::Idle`
   (the default) keeps it standing with no input, `Away::Remove` takes it out until the player is back,
   and `Away::Bot` lets a rule drive it through `BotInputs`.
-- `unpredicted` (taught above) shows a control function's result only once it is confirmed.
+- `unpredicted` keeps a character from being run alone in [a crowd](#a-crowd-is-too-much-to-play-ahead).
 
 ## React when players come and go
 
@@ -13055,6 +13125,38 @@ ticks a second, and `thrum check` refuses a longer one.
 
 A player who chooses to leave gives the seat back at once. When the host leaves or quits, the match ends, and
 the lobby of every other player says so.
+
+## Room for sixteen
+
+A match costs the line by what its players do and not by what is in the world. These are the bytes each second at 60
+ticks, while everybody's stick moves all the time, and a player who holds still costs next to nothing:
+
+| Players | Each guest sends | Each guest gets | The host sends |
+|---|---|---|---|
+| 2 | 8 kB | 13 kB | 13 kB |
+| 4 | 8 kB | 19 kB | 57 kB |
+| 8 | 8 kB | 27 kB | 190 kB |
+| 16 | 8 kB | 26 kB | 390 kB |
+
+Sixteen take a little over 3 megabits a second from the machine that hosts them, which is more than some homes can send.
+[A host with no window](ship.md) can run elsewhere. Sixteen people sit at sixteen machines, because
+[one screen](together.md) has room for four.
+
+## What every guest can see
+
+Each machine holds the whole world, and a player can look into their own machine. With a changed game a guest can read
+everything in it: the cards in another player's hand, who stands behind the wall, what the next chest holds, and the
+seed of the draws to come. They can change none of it. The host admits only what a player's own controls and choices
+could have said, and a machine whose world differs is put right.
+
+Between friends, in a race or in a game played together that is no matter. Where hiding is the game, and a stranger wins
+something by looking, it is. The picture can only be honest: draw what this player may know, and leave the rest out. It
+stops nobody who changes the game.
+
+Keeping a secret takes a host that sends each guest only what that guest may know. A guest's machine could then no
+longer step the whole world, because its rules would lack what it is not told. It would have to be sent where each
+visible thing is, many times a second, at a cost that grows with what is in view, and could play ahead only what it can
+see. Thrum does not do this, so don't build a game for stakes on a hidden hand.
 
 ## Keep a value for each player
 
@@ -13296,6 +13398,12 @@ fn drop_and_return(game: fn() -> Game) -> Result {
 `digests_agree` compares every connected world. `table.set`, `table.spawn`, `table.set_resource` and
 `table.run` change every machine between the same two ticks.
 
+`Link::delayed` takes the time one way. `shaken` lets each message come up to that much sooner or later, and `losing`
+drops a share of them, so a rough line at home is
+`Link::delayed(seconds(0.05)).shaken(seconds(0.03)).losing(0.05)`. A peer in a test plays the whole world ahead. For a
+test of your crowd, say what a tick costs with `TestMatch::setup(game).tick_cost(seconds(0.005))`, and the peers choose
+as a machine would that takes so long.
+
 Rules that only need a roster are quicker to test in a solo game, whose `join`, `add_bot`, `away`,
 `back` and `leave` change the roster at the next tick:
 
@@ -13316,10 +13424,9 @@ fn roster_events(game: fn() -> Game) -> Result {
 
 ### Check what each screen shows
 
-A peer shows its own character where its player's input has already taken it, before the host confirms
-the move, and everyone else where the host last confirmed them. `TestGame::shown` reads the pose a screen
-would draw, as a `Pose2d`, the `MatchPose` for 2D games, with `position`, `turn` and `scale` in drawing
-units.
+A peer shows everything where the players' input has already taken it, before the host confirms it. `TestGame::shown`
+reads the pose a screen would draw, as a `Pose2d`, the `MatchPose` for 2D games, with `position`, `turn` and `scale` in
+drawing units.
 
 ```rust
 use thrum::prelude::*;
@@ -13789,7 +13896,8 @@ Music(loop_from: 8.0, layers: ["calm.wav", "hunt.wav", "boss.wav"])
 
 `loop_from` is the second the track loops back to when it ends, and `loop_from: 0.0` loops the whole
 track. Leave it out for a track that plays through once and is then silent, such as a sting at the end
-of a level. A track of one recording leaves out `layers` and names the recording after itself:
+of a level. A track goes round without a click if its last moment leads into the one it goes back to, so
+cut the recording there. A track of one recording leaves out `layers` and names the recording after itself:
 `assets/music/dusk.music.ron` plays `assets/music/dusk.wav`. The catalog gets `art::music::NIGHT`, and
 one constant for each layer, `art::music::night::CALM`, `art::music::night::HUNT` and
 `art::music::night::BOSS`, numbered in the file's order.
@@ -13842,8 +13950,8 @@ Before you save one into the game:
 - Keep three to six takes of whatever repeats, such as steps and hits, and play them with `play_any`.
 - Record the licence and the page it came from beside your sources.
 
-`thrum listen assets/sounds/knock.wav` then says what is wrong with the file by itself: that it clips, starts late, leans
-to one side, or is so quiet that no volume in the game will save it.
+`thrum listen assets/sounds/knock.wav` then says what is wrong with the file by itself: that it clips, starts late, is on
+one side alone, or is so quiet that no volume in the game will save it, with how much louder it can be made.
 
 ## Play a sound when something happens
 
@@ -14096,7 +14204,7 @@ thrum listen --plan walk.json
 
 `thrum listen` plays the game without a window, a picture or a loudspeaker, much faster than it lasts, and says what a
 player would have heard. `--plan` presses keys meanwhile, as it does for [a film](run.md#film-what-a-player-does), and `--take` or `--replay` plays
-a turn that was kept. It answers with a WAV file, a picture and this:
+a turn that was kept, from its first tick to its last. It answers with a WAV file, a picture and this:
 
 ```text
 20.0 s at -22.0 LUFS in all. The loudest moment is -17.6 LUFS at 16.2 s, and the true peak -5.2 dBTP.
@@ -14122,15 +14230,20 @@ Nothing has asked for these since the game started: sounds/growl, sounds/key
 - **Where** is what the ears got, and in brackets where the thing was for the camera. A sound that is played at a place
   with nothing near it says so: often that place was worked out wrong.
 - The line in brackets is the one that played it.
-- The last lists are the sounds that were asked for and not heard, with [the reason](#find-out-why-a-sound-was-not-heard),
-  and those that nothing asked for at all.
+- The last lists are the sounds that were asked for and not heard, with the reason, and those that nothing asked for at
+  all. Beside [the reasons a play has](#find-out-why-a-sound-was-not-heard) there are a silent recording, a volume of 0
+  and, for a loop, that it was out of range all the time. A layer of the music at 0 is listed too.
+
+The files are `heard.wav` and `heard.listen.png` in `target/listen`, or where `--out` says. A run beside another one has a
+name of its own, such as `heard-2.wav`, so read the name it prints.
 
 `--all` tells of each play, with its place and its level. The picture has the loudness, what was in the sound at each
 pitch with the names on it, and a line for each sound that is green where it comes through and red where it is hidden.
 
 `thrum mcp` has the same for the game that is running. `listen` with `{"ticks":300}` plays a paused game on and tells of
-those five seconds. `listen` with `{"seconds":20}` tells of the last twenty of a game that somebody is playing, of which
-two minutes are kept, and `"all":true` is `--all`.
+those five seconds. `listen` with `{"seconds":20}` tells of the last twenty of a game that somebody is playing, and
+`"all":true` is `--all`. Its first line says which seconds of the run these are, and every other time is counted from the
+run's beginning too. Of a running game the last two minutes are kept: ask for more, and that line says what is missing.
 
 ### Make a sound come through
 
@@ -14185,7 +14298,7 @@ fn a_ship_900_metres_off_is_out_of_earshot() -> Result {
 
 `game.listen()` hears a test's game from there on, and `game.heard()` returns what was heard as a `Heard`. A picture
 then follows every tick, since frame functions play the sounds. It needs the game's cooked recordings, which `thrum
-check --cook` makes.
+check --cook` makes. All that follows `listen` is kept, some 25 MB for a minute.
 
 ```rust,no_run
 use thrum::prelude::*;
@@ -14217,7 +14330,7 @@ fn the_voice_is_heard_through_the_music() -> thrum::Result {
 ```
 
 A `Heard` prints as the report above, so a failed test says what was wrong. `heard.loudness()` and `heard.peak()` are of the
-whole, `clipped()` is how long the limiter had to hold it down, and `save("target/night.wav")` keeps the sound. Of one
+whole, `clipped()` is how long the mix went over the top, and `save("target/night.wav")` keeps the sound. Of one
 sound, `times()`, `loudness()`, `side()` from -1 to 1, `came_through()` from 0 to 1, `over()` in dB over everything else,
 and `hidden_by()`.
 
@@ -14374,6 +14487,9 @@ first, and one that `thrum run`'s tools stepped or edited along the way is refus
 
 Chrome on a Mac is the browser that Thrum's pages are checked in. Edge and Chrome on other computers share its engine and
 should play them. Nobody has tried Safari or Firefox, and a phone's browser neither, so try yours before you promise it.
+
+The program is optimised as one, your code together with the engine, which makes this build slower than the
+others. To choose otherwise, set `lto` and `codegen-units` under `[profile.release]` in your game's `Cargo.toml`.
 
 Serve the folder compressed. The program, `game_bg.wasm`, is large: a 3D game's was 12.6 MB in
 December 2026, and 4.5 MB as gzip sends it. Many hosts do so by themselves, and the
@@ -14963,7 +15079,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 
 | I want to | Do this | Chapter |
 |---|---|---|
-| Let several players play one match | `Multiplayer::players(1..=4)` on the game | [Play the same game alone or together](multiplayer.md) |
+| Let several players play one match, up to sixteen | `Multiplayer::players(1..=4)` on the game | [Play the same game alone or together](multiplayer.md) |
+| Show a goal or a score in a match that is never taken back | `Events::confirmed` for the goal, `Res::confirmed` for the score | [What a wrong guess looks like](multiplayer.md#what-a-wrong-guess-looks-like) |
 | Let a second person join with another pad | `.local_players(LocalPlayers::up_to(2))` | [Play together at one screen](together.md) |
 | Host a match on my Mac | `thrum run --host`, then join with `thrum run --join <ticket>` | [Play the same game alone or together](multiplayer.md) |
 | Invite a friend with a code | `Multiplayer::service` names a match service, and `Session::invite` has the code | [Invite friends to a match](invites.md) |
@@ -15123,7 +15240,7 @@ shows its section first.
 | placeholder sound, generated sound, beep, sfxr | A stand-in, played with `Audio::play` | [Give a game sound](sound.md#start-before-you-have-recordings) |
 | reverb, reverb zone, echo | `Acoustics` | [Give a game sound](sound.md#give-a-place-its-echo) |
 | music, streamed music, adaptive music, soundtrack, crossfade music, background music, dynamic music, interactive music, loop music, fade music | `Music` with a `MusicAsset` | [Give a game sound](sound.md#add-sounds-and-music) |
-| netcode, rollback, client prediction, lag compensation, online multiplayer, networking, replication, RPC, NetworkVariable, multiplayer, multiplayer game, online, online play, online game, network, networked game, co-op, PvP, versus, latency, lag, state sync, LAN, LAN game, play over the internet, internet play, how many players, number of players, player count, maximum players | `Multiplayer::players(1..=4)`, and the rules as they are | [Play the same game alone or together](multiplayer.md) |
+| netcode, rollback, client prediction, lag compensation, online multiplayer, networking, replication, RPC, NetworkVariable, multiplayer, multiplayer game, online, online play, online game, network, networked game, co-op, PvP, versus, latency, lag, state sync, LAN, LAN game, play over the internet, internet play, how many players, number of players, player count, maximum players, more than four players, eight players, twelve players, sixteen players, 16 players | `Multiplayer::players(1..=16)`, and the rules as they are | [Play the same game alone or together](multiplayer.md) |
 | headless, headless mode, no window, run without a window, offscreen rendering | `thrum run --offscreen`, `thrum shot frame.png` | [Run on the Mac, in Chrome and on the simulator](run.md#run-with-no-window) |
 | dedicated server, headless server, match host, server, run a server | `thrum serve`, `thrum export --server` | [Ship a game and host its matches](ship.md#try-a-host-with-no-window) |
 | join code, party code, invite link, link to join, join by a link | `Session::invite` | [Invite friends to a match](invites.md) |
@@ -15268,7 +15385,7 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 |---|---|---|
 | matchmaking, ranked, skill rating, server browser, lobby list, public lobby, LAN discovery, find games nearby | Friends join by an invite code, a link or a ticket | [Invite friends to a match](invites.md) |
 | servers hosted for you, game server hosting, cloud hosting, relay as a service | `thrum export --server` makes a host for a machine of yours | [Ship a game and host its matches](ship.md#host-matches-for-your-players) |
-| host migration, spectator, massively multiplayer, MMO, persistent world, battle royale, eight players, sixteen players, more than four players, large match, hundred players, 100 players, 16 players, 32 players, 64 players, twelve players | A match holds four, lasts as long as its host, and everybody in it plays | [Play the same game alone or together](multiplayer.md) |
+| host migration, spectator, massively multiplayer, MMO, persistent world, battle royale, more than sixteen players, large match, hundred players, 100 players, 32 players, 64 players | A match holds sixteen, lasts as long as its host, and everybody in it plays | [Play the same game alone or together](multiplayer.md) |
 | voice chat, VoIP | Nothing | [Invite friends to a match](invites.md) |
 | Steam, Steamworks, achievements, trophies, Game Center, leaderboard, high score table online, cloud save, friends list, rich presence, login, user account, player account, Discord, Twitch, push notification | Progress in a `Slot` on the player's own machine | [Save progress and replays](saves.md) |
 | in-app purchase, microtransaction, advert, ads, analytics, telemetry | Nothing | [Ship a game and host its matches](ship.md) |
@@ -15278,6 +15395,7 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 | database, SQL, SQLite, write a file, read a file from disk, file system, file picker, clipboard, copy and paste | A `Slot` keeps what `#[derive(Save)]` names | [Save progress and replays](saves.md) |
 | date and time, wall clock, daily reward | Rules know the game's own ticks and nothing of the day | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
 | anti cheat, cheat detection, ban a player, kick a player, moderation, report a player | The host runs the rules, so a player sends only what they press | [Play the same game alone or together](multiplayer.md) |
+| hidden information kept from a client, server-side secrets, wallhack protection, interest management | Each machine holds the whole world, and your picture leaves out what a player may not see | [Play the same game alone or together](multiplayer.md#what-every-guest-can-see) |
 | mods, mod support, user scripts, Steam Workshop, DLC, patching, asset bundle | An export is one sealed game | [Ship a game and host its matches](ship.md) |
 
 ## Machines and stores
@@ -15406,7 +15524,6 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0238 | A scene registers two `players().spawn(..)` lines. | Keep one character spawn line. |
 | T0239 | Two control lines can run in the same phase, or `during` or `unpredicted` stands before the control line it is for. | Make one function of them, or move one to `scene.rules` and read its `Inputs` there ([input](input.md)). Control lines for different phases take `during`, after `control`. |
 | T0240 | A spawn function or condition takes a parameter that writes. | Only read the world there, and move the write to an ordinary rule. |
-| T0241 | A control function reads something a match cannot predict, its character's `Body2d` or `Body3d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
 | T0242 | An `Aim` field has a wrong `#[aim(..)]` range or a source that cannot turn it, or `#[aim]` is on another kind of field. | Write `#[aim(pitch = -80.0..=80.0)]` on an `Aim` bound to `Mouse::look()`, `Touch::look()` or a stick ([input](input.md#look-up-down-and-around)). |
 | T0243 | Two looks in one action map turn with the same device, and one is an `Aim`. | Keep one look on each device, or move one to a map with its own context. |
 | T0244 | A `#[bind(..)]` names an input source that doesn't exist, or one that fills another kind of action, such as `Keys::WASD` on a `Button`. | Use the name the error suggests, or one from [the table](input.md) that fills the field's type. |
@@ -22276,7 +22393,7 @@ assert_eq!(game.events::<Scored>(), [Scored(3)]);
 ## `thrum::Events`
 
 ```rust
-pub struct Events<'t, E: Event>(_, _);
+pub struct Events<'t, E: Event>(_, _, _);
 ```
 
 Events sent by rules that finished earlier in this tick.
@@ -22300,6 +22417,24 @@ Traverse events in send order.
 use thrum::{Event, Events};
 #[derive(Event)] struct Scored;
 fn count(events: Events<Scored>) -> usize { events.read().len() }
+```
+
+### `Events::confirmed`
+
+```rust
+pub fn confirmed(&self) -> Iter<'_, E>
+```
+
+The events that the host of a match has confirmed since the last picture, for what cannot be taken back
+once it is shown: a goal's fanfare, a kill on the board.
+
+A guest's world is played ahead of the host. [`read`](Self::read) gives an event as soon as it happens there,
+which is what a shot or a bounce should sound by. This gives each one later, by the time a message takes
+there and back, and gives none that did not happen. Everywhere else, in a rule too, the two are the same.
+```rust
+use thrum::{Event, Events};
+#[derive(Event)] struct Goal;
+fn cheers(goals: Events<Goal>) -> usize { goals.confirmed().len() }
 ```
 
 ### `Events::missed`
@@ -23982,7 +24117,7 @@ fn headroom(heard: &thrum::Heard) -> f32 { -heard.peak() }
 pub fn clipped(&self) -> Seconds
 ```
 
-For how long the mix was louder than can be played, so that its limiter squashed it.
+For how long the mix went over the loudest that can be played, so that its limiter squashed it.
 
 ```rust
 use thrum::seconds;
@@ -26771,6 +26906,33 @@ use thrum::prelude::*;
 let _link = Link::default().with_profile(Best(3));
 ```
 
+### `Link::shaken`
+
+```rust
+pub fn shaken(self, by: Seconds) -> Self
+```
+
+Let each message take up to this much more or less time, so that they come unevenly and out of order.
+It can be no more than the delay.
+
+```rust
+use thrum::prelude::*;
+let link = Link::delayed(seconds(0.05)).shaken(seconds(0.03));
+```
+
+### `Link::losing`
+
+```rust
+pub fn losing(self, share: impl Into<Num>) -> Self
+```
+
+Lose this share of all datagrams: 0.05 is one in twenty.
+
+```rust
+use thrum::prelude::*;
+let link = Link::delayed(seconds(0.05)).losing(0.05);
+```
+
 ## `thrum::List`
 
 ```rust
@@ -29032,7 +29194,7 @@ Implements `Clone`, `Debug`.
 pub fn players(players: RangeInclusive<usize>) -> Self
 ```
 
-Declare the range of players for a match, between one and four.
+Declare the range of players for a match, between one and sixteen.
 
 ```rust
 let _two_players = thrum::Multiplayer::players(2..=2);
@@ -32260,7 +32422,9 @@ scene.players().control(|| {}).during(Stage::Playing);
 pub fn unpredicted(self) -> Self
 ```
 
-Show the confirmed pose in a match without predicting this control line.
+Keep this line's character from being run ahead of the host alone, in a match whose world is too large to
+be played ahead whole. It is shown there where the host has confirmed it. In any other match everything is
+played ahead, and this changes nothing.
 
 The line still runs in its written order on every copy of the world.
 
@@ -34073,7 +34237,7 @@ fn show(mut request: Request) { request.scene(Results); }
 ## `thrum::Res`
 
 ```rust
-pub struct Res<'t, T: Data>(_);
+pub struct Res<'t, T: Data>(_, _);
 ```
 
 Read a game resource, a scene resource, or the current scene's value.
@@ -34084,6 +34248,24 @@ fn score(score: Res<Score>) -> u32 { score.0 }
 ```
 
 Implements `Deref`.
+
+### `Res::confirmed`
+
+```rust
+pub fn confirmed(&self) -> &T
+```
+
+The value as the host of a match last confirmed it, for a picture that must never take anything back,
+such as the score on the board. A guest's world is played ahead of the host, and a goal in it can still turn
+out to be a miss. Everywhere else, in a rule too, this is the value itself.
+
+```rust
+use thrum::{Res, Resource, Ui};
+#[derive(Resource)] struct Score(u32);
+fn board(mut ui: Ui<'_>, score: Res<'_, Score>) {
+    ui.top_center(|ui| ui.text(format!("{}", score.confirmed().0)));
+}
+```
 
 ## `thrum::ResMut`
 
@@ -39865,7 +40047,8 @@ The game has no sounds, or they are not cooked.
 pub fn heard(&self) -> Heard
 ```
 
-What a player would have heard since [`TestGame::listen`], of the last two minutes at most.
+What a player would have heard since [`TestGame::listen`]. All of it is kept, some 25 MB for
+each minute.
 
 ```rust
 use thrum::prelude::*;
@@ -41302,6 +41485,21 @@ use thrum::prelude::*;
 #[derive(Save)] struct Best(u32);
 fn game() -> Game { Game::new("Room").scene(|_: &mut Scene| {}) }
 let _setup = TestMatch::setup(game).with_profile(Best(2));
+```
+
+### `TestMatchSetup::tick_cost`
+
+```rust
+pub fn tick_cost(self, cost: Seconds) -> Self
+```
+
+Say what a tick of this world costs each guest's machine, by which its match chooses what is played ahead.
+Without this it costs nothing, and all of the world is.
+
+```rust
+use thrum::prelude::*;
+fn game() -> Game { Game::new("Crowd").scene(|_: &mut Scene| {}) }
+let _setup = TestMatch::setup(game).tick_cost(seconds(0.005));
 ```
 
 ### `TestMatchSetup::start_match`

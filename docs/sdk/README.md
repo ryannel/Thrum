@@ -18,7 +18,7 @@ chapter with the SDK reference.
 - [Rigid bodies](bodies.md): Bodies that fall, collide, rest and push, the step among a scene's rules, and contacts.
 - [Make a 3D scene](scenes3d.md): Shapes, materials, cameras and the Sun's light in a 3D game.
 - [Show models from files](models.md): glTF models with their materials and clips, by checked names.
-- [Look at a model before a game has it](view.md): `thrum view`: one file as a sheet of pictures and in words, with what is wrong with it, or in a window that follows its saves.
+- [Look at a model before a game has it](view.md): `thrum view`: one file in pictures and words, with what is wrong with it, or in a window that follows its saves.
 - [Get art and sound](art.md): Where models, textures, people, motion, fonts and sound are to be had for nothing, and how to make your own.
 - [Levels and character moves in 3D](levels3d.md): Solid ground, terrain, colliders and characters that walk, climb and jump.
 - [Hills with soils](worlds.md): Ground shaped by a function or a painted map, with grass, rock, mud and snow where you say.
@@ -29,7 +29,7 @@ chapter with the SDK reference.
 - [Doors, chains and cranes](joints.md): Hinges, slides, balls, welds and tethers between 3D bodies, and when they break.
 - [Drive a car](cars.md): Four wheels under a body, a road to drive them on, a camera that chases them and a test that drives.
 - [Characters with a mind of their own](minds.md): People who go where a rule sends them, round walls and one another, by the hundred, and guards who look, listen and remember.
-- [A door](doors.md): Doors that swing, slide or lift, locked or not, which walkers and players open and which hide and muffle.
+- [A door](doors.md): Doors that swing, slide or lift, which walkers and players open and which hide and muffle.
 - [Run on the Mac, in Chrome and on the simulator](run.md): Run a game, pick a scene, record a run and replay it.
 - [Test a game with no window](testing.md): Step a game in a Cargo test, press its controls and read its world, and play it over a thousand seeds to compare two settings.
 - [Show a game's interface](interface.md): Status, pictures, a hotbar, names over heads, a map in the corner, movement and the look of it all.
@@ -38,7 +38,7 @@ chapter with the SDK reference.
 - [Light a scene at night](lights.md): A dark scene, lamps a rule lights, a light the player carries, flickers, flashes and glows.
 - [Light a 3D scene](light3d.md): The sky, how a picture is exposed, lamps, and the parts of a 3D game's look.
 - [Weather, lakes and rivers](outdoors.md): Clouds, wind and storms that rules set, and water to wade into and drift on.
-- [Make a 3D game feel good](feel.md): Kicks of the camera, a recoil, a hit stop, a lens, things the player holds in first person, and smoke, flashes, tracers and bullet holes.
+- [Make a 3D game feel good](feel.md): Camera kicks, recoil, a hit stop, a lens, things held in first person, smoke, flashes, tracers and bullet holes.
 - [Save progress and replays](saves.md): Save slots, what a save keeps, player progress and recordings.
 - [Tune a running game](tools.md): The tools page: settings, timings and finding a wrong value.
 - [Look into a running game with an agent](agent.md): `thrum mcp`: start, step, play, read and change a running game.
@@ -47,7 +47,7 @@ chapter with the SDK reference.
 - [Play the same game alone or together](multiplayer.md): Make a game multiplayer: seats, players, a lobby and the portable rules.
 - [Play together at one screen](together.md): Several people at one Mac or page: who holds which pad, the picture they share and a lobby of your own.
 - [Invite friends to a match](invites.md): A match service, invite codes and links, and what the lobby says when it refuses.
-- [Give a game sound](sound.md): Sounds, the echo of a place, music that follows play, volume, stand-ins for recordings, and hearing what a player hears.
+- [Give a game sound](sound.md): Sounds, echoes, music that follows play, stand-ins for recordings, and hearing what a player hears.
 - [Ship a game and host its matches](ship.md): Export for the Mac, the web and the iPhone, and host matches for players.
 - [Numbers, time and space](numbers.md): The portable numbers rules use, vectors, angles, time and spatial queries.
 - [How do I](howto.md): Short answers by task, each pointing at the chapter that teaches it.

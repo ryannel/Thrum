@@ -1,8 +1,8 @@
-use thrum_asset::audio::{MusicProduct, qoa::Cursor};
+use thrum_asset::audio::{MusicProduct, SoundProduct, qoa::Cursor};
 use thrum_cook::AudioKind;
 
 use crate::sound_support::{
-    OGG_LENGTH_TOLERANCE, OGG_STEREO_TONES, amplitude_at, assert_tone, pcm_wav, product,
+    OGG_LENGTH_TOLERANCE, OGG_STEREO_TONES, amplitude_at, assert_tone, pcm_wav, product, wav,
 };
 
 const MUSIC: AudioKind = AudioKind::Music { loop_seconds: None };
@@ -65,4 +65,47 @@ fn decoded(bytes: &[u8], channels: u8) -> Vec<Vec<i16>> {
         }
     }
     output
+}
+
+#[test]
+fn a_track_that_plays_again_from_its_start_goes_round_without_a_click() {
+    // Whole turns of a tone that begins at its highest point: heard round and round, it is one tone.
+    let low = |rate: u32| -> Vec<f64> {
+        (0..rate)
+            .map(|frame| f64::from(frame) / f64::from(rate) * std::f64::consts::TAU * 440.0)
+            .map(|turned| 12_000.0 * turned.cos())
+            .collect()
+    };
+    let round = AudioKind::Music {
+        loop_seconds: Some(0.0),
+    };
+    for rate in [22_050, 24_000, 44_100, 48_000] {
+        let source = wav(&low(rate), 1, rate, 1, 16);
+        let decoded = &decoded(&product("round.wav", &source, round), 1)[0];
+        let bend = |at: usize| {
+            let frame = |step: usize| f64::from(decoded[(at + step) % decoded.len()]);
+            (frame(0) - 2.0 * frame(1) + frame(2)).abs()
+        };
+        let sharpest = |frames: std::ops::Range<usize>| frames.map(bend).fold(0.0, f64::max);
+        let inside = sharpest(10_000..10_400);
+        let seam = sharpest(decoded.len() - 40..decoded.len() + 40);
+        assert!(
+            seam < inside * 1.5,
+            "{rate} Hz: {seam} where it goes round, {inside} inside"
+        );
+    }
+}
+
+#[test]
+fn a_recording_keeps_its_first_and_its_last_frame_at_another_rate() {
+    for rate in [22_050, 24_000, 44_100, 96_000] {
+        let level = vec![9_000.0; 2_000];
+        let bytes = product("level.wav", &wav(&level, 1, rate, 1, 16), AudioKind::Sound);
+        let sound = SoundProduct::open(&bytes).expect("sound");
+        let furthest = sound.samples().map(|frame| frame.abs_diff(9_000)).max();
+        assert!(
+            furthest.is_some_and(|away| away < 40),
+            "{rate} Hz: {furthest:?}"
+        );
+    }
 }

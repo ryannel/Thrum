@@ -2,6 +2,7 @@
 
 pub mod support;
 
+mod ahead;
 mod authority_failure;
 mod commands;
 mod envelope;

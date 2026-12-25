@@ -57,9 +57,33 @@ impl LocalLight {
     }
 }
 
+/// Why a sky lights its billows with taps at every sample, which costs more than the cache.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoLightCache {
+    /// The cache for these coarse levels needs a larger storage binding than the device has.
+    TooLarge {
+        /// Bytes the cache needs. [`LightRecord::binding_limit`] is what there is.
+        bytes: u64,
+    },
+    /// The sky has ground condensate, whose march uses the cache's binding.
+    Ground,
+}
+
+impl NoLightCache {
+    /// Why a sky with coarse levels has no cache, whose size and largest size are in bytes.
+    fn why(ground: bool, bytes: u64, limit: u64) -> Option<Self> {
+        if ground {
+            return Some(Self::Ground);
+        }
+        (bytes > limit).then_some(Self::TooLarge { bytes })
+    }
+}
+
 /// What the cache cost and held across submitted frames.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct LightRecord {
+    /// Why there is no cache, when a sky with coarse levels has none.
+    pub without: Option<NoLightCache>,
     /// Whether the latest submitted frame read the cache.
     pub cached: bool,
     /// Submitted frames lit from the cache.
@@ -130,6 +154,7 @@ pub(crate) struct LightCache {
     staging: wgpu::Buffer,
     readback: Arc<Mutex<Readback>>,
     enabled: bool,
+    without: Option<NoLightCache>,
     pub(super) requests: u32,
     refresh_visible: bool,
     selection: LocalLight,
@@ -175,12 +200,14 @@ pub(crate) struct Frame<'a> {
 
 impl LightCache {
     /// Size the cache for the volume's levels. Without coarse levels the
-    /// valley path is not taken and the cache holds only its header.
+    /// valley path is not taken and the cache holds only its header, as it
+    /// does behind ground condensate, which leaves it no binding.
     pub(crate) fn new(
         device: &DeviceSite,
         queue: &wgpu::Queue,
         fine: &[FineLight],
         slots: Option<u32>,
+        ground: bool,
     ) -> Self {
         let limit = device.limits().max_storage_buffer_binding_size;
         let jobs_words = 4 * u64::from(MAX_JOBS);
@@ -212,7 +239,9 @@ impl LightCache {
             4
         };
         let bytes = bytes + 4 * u64::from(requests);
-        let enabled = slots.is_some() && bytes <= limit && bytes <= device.limits().max_buffer_size;
+        let limit = limit.min(device.limits().max_buffer_size);
+        let without = slots.and_then(|_| NoLightCache::why(ground, bytes, limit));
+        let enabled = slots.is_some() && without.is_none();
         let size = if enabled { bytes } else { HEAD_WORDS * 4 + 32 };
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("cloud local light cache"),
@@ -236,6 +265,7 @@ impl LightCache {
             staging,
             readback: Arc::default(),
             enabled,
+            without,
             requests,
             refresh_visible: false,
             selection: LocalLight::Cache,
@@ -255,6 +285,11 @@ impl LightCache {
             bricks_waiting: 0,
             binding_limit: limit,
         }
+    }
+
+    /// Whether the sky has coarse levels, whose light a cache can hold.
+    pub(crate) fn applies(&self) -> bool {
+        self.enabled || self.without.is_some()
     }
 
     pub(crate) fn enabled(&self) -> bool {
@@ -332,6 +367,7 @@ impl LightCache {
     }
 
     pub(crate) fn record_into(&self, record: &mut LightRecord) {
+        record.without = self.without;
         record.cached = self.cached;
         if self.cached {
             record.cache_frames += 1;
@@ -711,7 +747,15 @@ fn needs_visible_refresh(frames: u32, rate: f64, age: f64) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{LocalLight, needs_visible_refresh};
+    use super::{LocalLight, NoLightCache, needs_visible_refresh};
+
+    #[test]
+    fn a_cache_that_does_not_fit_says_what_it_needs() {
+        assert_eq!(NoLightCache::why(false, 100, 100), None);
+        let large = NoLightCache::why(false, 101, 100);
+        assert_eq!(large, Some(NoLightCache::TooLarge { bytes: 101 }));
+        assert_eq!(NoLightCache::why(true, 1, 100), Some(NoLightCache::Ground));
+    }
 
     #[test]
     fn light_tracks_weather_time_per_sweep() {

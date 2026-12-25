@@ -336,18 +336,22 @@ fn cooker_identity_golden_font() {
     );
 }
 
-fn write_wav(path: &Path) {
+const SHORT: [i16; 5] = [0, 3000, -1000, 900, 0];
+/// Neither end is silent, so what the cooker takes to stand beyond them is in the product.
+const UNEVEN: [i16; 6] = [9000, 3000, -1000, 900, 4000, 7000];
+
+fn write_wav(path: &Path, sample_rate: u32, frames: &[i16]) {
     let mut writer = hound::WavWriter::create(
         path,
         hound::WavSpec {
             channels: 1,
-            sample_rate: 48_000,
+            sample_rate,
             bits_per_sample: 16,
             sample_format: hound::SampleFormat::Int,
         },
     )
     .expect("WAV");
-    for sample in [0_i16, 3000, -1000, 900, 0] {
+    for &sample in frames {
         writer.write_sample(sample).expect("PCM sample");
     }
     writer.finalize().expect("finish WAV");
@@ -360,28 +364,36 @@ fn cooker_identity_golden_sound() {
         &[
             (ProductKind::Sound, "effect"),
             (ProductKind::Sound, "knock"),
+            (ProductKind::Sound, "slower"),
         ],
         |source| {
-            write_wav(&source.join("effect.wav"));
+            write_wav(&source.join("effect.wav"), 48_000, &SHORT);
+            write_wav(&source.join("slower.wav"), 24_000, &UNEVEN);
             fs::write(source.join("knock.standin.ron"), b"Knock()").expect("stand-in");
         },
         &[
             "23a186147c113c8fa19a3eed7d7f7fd08399c2c971b256308c72086dde1106f2",
             "35c584634e7b97f605adb5f763d9759b4e8666f0a9fee947e9b4295cbdb85b3d",
+            "2447bf8bac3bd2184a38a3cde3402c3c8b7b3ee799e82c76562b6f0c60bcf5ae",
         ],
     );
 }
 
 #[test]
 fn cooker_identity_golden_music() {
-    golden(
+    golden_products(
         ProductKind::Music,
-        "theme",
+        &[(ProductKind::Music, "theme"), (ProductKind::Music, "round")],
         |source| {
-            write_wav(&source.join("theme.wav"));
+            write_wav(&source.join("theme.wav"), 48_000, &SHORT);
             fs::write(source.join("theme.music.json"), b"{}").expect("music settings");
+            write_wav(&source.join("round.wav"), 24_000, &UNEVEN);
+            fs::write(source.join("round.music.ron"), b"Music(loop_from: 0.0)").expect("music");
         },
-        &["b11273b02423e82303f6a719dfe5180cbd44ec13dc8552decf0744f5475b10c0"],
+        &[
+            "b11273b02423e82303f6a719dfe5180cbd44ec13dc8552decf0744f5475b10c0",
+            "9f48028d04315a3c71de41f282d7debf562ec5452c1f3a624940025ff00438d2",
+        ],
     );
 }
 
