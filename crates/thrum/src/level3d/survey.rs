@@ -498,7 +498,7 @@ impl Survey {
             }
             let still = |at: [f64; 2]| {
                 self.nearest(at).is_some_and(|index| {
-                    self.level[index].is_some() && self.flow[index] == [0.0; 2]
+                    self.level[index].is_some() && self.flow[index].iter().all(|flow| *flow == 0.0)
                 })
             };
             // The far shore is well beyond where it ends.
