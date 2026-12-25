@@ -66,7 +66,11 @@ fn burn_fuel(mut tanks: Query<'_, &mut Fuel>, burn: Res<'_, Burn>, mut score: Re
 `Res` reads a resource and `ResMut` changes it. `scene.resource` provides a resource each time the scene
 is entered. `Game::resource` provides one that lasts across scenes. A rule returns nothing or a
 `Result`; an error refuses the tick and names the rule. A rule cannot keep its own state in a captured
-variable, because that state would not rewind. Rules take at most eight parameters.
+variable, because that state would not rewind. Rules take at most eight parameters, and
+[a struct of them](#bundle-parameters-a-rule-needs) counts as one.
+
+A rule that several scenes share asks for `Option<Res<T>>`, `Option<ResMut<T>>` or `Option<Phase<T>>`. It is `None`
+where the scene has no such resource or phases, and so is the same question in a frame function.
 
 ## Describe a game and its scenes
 
@@ -328,6 +332,30 @@ fn fall(mut bodies: Query<'_, (&mut Fall, &mut Transform2d)>, world: World<'_>) 
 
 The struct takes one lifetime and its fields are ordinary rule parameters. A borrow in a field takes the
 struct's lifetime too, as in `&'t Wind`.
+
+A frame function takes such a struct too, with `Ui`, `Me`, `Shown` or `Screen` among its fields:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Health(i32);
+
+#[derive(Params)]
+struct Mine<'t> {
+    me: Me,
+    healths: Query<'t, &'t Health>,
+}
+
+fn status(mine: Mine<'_>, mut ui: Ui<'_>) {
+    if let Some(health) = mine.healths.get(mine.me.character()) {
+        ui.top_left(|ui| ui.text(format!("Health {}", health.0)));
+    }
+}
+```
+
+`Me` is the player at this screen, so a rule cannot take it, nor can a struct that a rule takes. A rule that
+runs for one player's character writes `me: Entity`.
 
 ## Tell later rules what happened
 

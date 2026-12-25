@@ -212,7 +212,7 @@ pub(crate) fn frames(
     use crate::frame::NeedKind;
     let running = &program.names().0[scene];
     for frame in frames {
-        for need in &frame.needs {
+        for need in frame.needs.iter().filter(|need| !need.optional) {
             match need.kind {
                 NeedKind::Event
                 | NeedKind::Offer

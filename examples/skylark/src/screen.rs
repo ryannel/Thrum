@@ -87,7 +87,6 @@ fn clock(mut ui: Ui<'_>, frame: Frame) {
 }
 
 #[derive(Params)]
-#[params(frame)]
 struct Menu<'a> {
     keys: MyInput<'a, ScreenKeys>,
     look: MyInput<'a, Look>,

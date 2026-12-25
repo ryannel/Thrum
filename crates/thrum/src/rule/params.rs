@@ -45,6 +45,14 @@ impl ParameterList {
         ));
     }
 
+    /// Declare a resource that is read where the scene has it.
+    fn optional_resource<T: Data>(&mut self, name: &str) {
+        self.resource::<T>(name, false);
+        if let Some(Parameter::Exclusive(_, access)) = self.0.0.last_mut() {
+            (access.needed, access.provided) = (false, || None);
+        }
+    }
+
     pub(crate) fn resource<T: Data>(&mut self, name: &str, write: bool) {
         self.0.0.push(Parameter::Exclusive(
             name.to_owned(),
@@ -53,6 +61,7 @@ impl ParameterList {
                 id: TypeId::of::<T>(),
                 name: type_name::<T>(),
                 write,
+                needed: true,
                 column: None,
                 provided: || {
                     T::provided()
@@ -96,6 +105,7 @@ impl ParameterList {
                 id: TypeId::of::<T>(),
                 name: type_name::<T>(),
                 write: true,
+                needed: true,
                 column: None,
                 provided: || None,
             },
@@ -239,7 +249,8 @@ pub struct Context<'a, 'w> {
     message = "T0102: a rule cannot take `{Self}`",
     label = "this parameter is not one a rule can take",
     note = "It reads and changes the world: `Query`, `Res`, `ResMut`, `Entities`, `Emit`, `Events`, `Tick`, `Random` and the rest of `thrum docs rules`.",
-    note = "Take `Ui`, `Outbox`, `Screen`, `Shown` or `Draw2d` in a frame function registered with Scene::each_frame."
+    note = "Take `Ui`, `Outbox`, `Screen`, `Shown`, `Draw2d` or `Me` in a frame function registered with Scene::each_frame. A rule works for every player: in a `control` function, `me: Entity` is the character of the one it runs for.",
+    note = "A struct of parameters needs `#[derive(Params)]`."
 )]
 pub unsafe trait Param {
     /// Reusable scratch for one rule parameter.
@@ -458,6 +469,9 @@ unsafe impl Param for Entity {
 /// #[derive(Resource)] struct Score(u32);
 /// fn score(score: Res<Score>) -> u32 { score.0 }
 /// ```
+///
+/// Where nothing provides it, the scene is refused. A function that several scenes share takes
+/// `Option<Res<Score>>`, which is `None` in a scene without it.
 pub struct Res<'t, T: Data>(&'t T, Option<&'t T>);
 
 impl<'t, T: Data> Res<'t, T> {
@@ -545,14 +559,7 @@ unsafe impl<T: Data> Param for Res<'_, T> {
         list.resource::<T>(name, false);
     }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
-        let value = context.candidate.state.resource::<T>();
-        #[cfg(feature = "multiplayer")]
-        let value = value.or_else(|| {
-            context
-                .controller_resources
-                .and_then(crate::runtime::Resources::get::<T>)
-        });
-        *state = Some(get_resource(value, context.name)?);
+        *state = Some(get_resource(resource_now(context), context.name)?);
         Ok(())
     }
     fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Res<'t, T> {
@@ -561,6 +568,37 @@ unsafe impl<T: Data> Param for Res<'_, T> {
 }
 
 impl<T: Data> ReadOnly for Res<'_, T> {}
+
+// SAFETY: This parameter only lends its typed resource scratch.
+#[expect(unsafe_code, reason = "trusted SDK resource adapter")]
+unsafe impl<T: Data> Param for Option<Res<'_, T>> {
+    type State = Option<T>;
+    type Item<'t> = Option<Res<'t, T>>;
+    fn describe(name: &str, list: &mut ParameterList) {
+        list.optional_resource::<T>(name);
+    }
+    fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
+        *state = resource_now(context).cloned();
+        Ok(())
+    }
+    fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Option<Res<'t, T>> {
+        state.as_ref().map(Res::new)
+    }
+}
+
+impl<T: Data> ReadOnly for Option<Res<'_, T>> {}
+
+/// The value a rule reads, if its scene or the match it is played ahead for has one.
+fn resource_now<'a, T: Data>(context: &ReadContext<'a>) -> Option<&'a T> {
+    let value = context.candidate.state.resource::<T>();
+    #[cfg(feature = "multiplayer")]
+    let value = value.or_else(|| {
+        context
+            .controller_resources
+            .and_then(crate::runtime::Resources::get::<T>)
+    });
+    value
+}
 
 // SAFETY: This parameter only lends its typed resource scratch.
 #[expect(unsafe_code, reason = "trusted SDK resource adapter")]

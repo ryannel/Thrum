@@ -1128,10 +1128,15 @@ fn value_traits(
     )
 }
 
-/// Bundle named rule parameters into one user-defined parameter.
+/// Bundle named parameters into one, for a rule or for a frame function.
 ///
-/// The struct's one lifetime is the rule's run, and every loan in a field names it, a query's
+/// The struct's one lifetime is the function's run, and every loan in a field names it, a query's
 /// components too: `decks: Query<'t, &'t Deck>`.
+///
+/// Its fields say who can take it. With something of the screen in it, such as `Me`, `Screen`,
+/// `Shown`, `Ui` or a pose, a frame function can. With something that changes the world, or a
+/// transform, a rule can. One that only reads what both read serves both. `#[params(frame)]` says that it is for a frame
+/// function where the fields do not, because one is itself such a struct.
 #[proc_macro_derive(Params, attributes(params))]
 pub fn params(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -1161,6 +1166,80 @@ fn lasting(ty: Tokens) -> Option<proc_macro2::Span> {
         quoted = false;
     }
     None
+}
+
+/// The parameters that a frame function alone can take.
+const OF_THE_SCREEN: [&str; 21] = [
+    "Audio",
+    "Bindings",
+    "Draw2d",
+    "Draw3d",
+    "Footsteps",
+    "Frame",
+    "LocalSeats",
+    "Me",
+    "MyInput",
+    "MyOffer",
+    "Options",
+    "Outbox",
+    "Pause",
+    "Pointer",
+    "Request",
+    "Rumble",
+    "Screen",
+    "Session",
+    "Shown",
+    "Ui",
+    "ScreenInput",
+];
+/// Those that a rule and a frame function take alike, as long as they change nothing.
+const OF_BOTH: [&str; 8] = [
+    "Content", "Events", "Phase", "Players", "Query", "Res", "Single", "Tick",
+];
+
+/// Who can take a struct of parameters.
+#[derive(Clone, Copy, PartialEq)]
+enum Taker {
+    Rule,
+    Frame,
+    Both,
+}
+
+/// Who can take a field of this type, as its name says it.
+fn taker(ty: &syn::Type) -> Taker {
+    let syn::Type::Path(path) = ty else {
+        return Taker::Rule;
+    };
+    let Some(last) = path.path.segments.last() else {
+        return Taker::Rule;
+    };
+    if last.ident == "Option"
+        && let syn::PathArguments::AngleBracketed(inner) = &last.arguments
+        && let Some(syn::GenericArgument::Type(inner)) = inner.args.first()
+    {
+        return taker(inner);
+    }
+    if OF_THE_SCREEN.iter().any(|name| last.ident == name) {
+        Taker::Frame
+    } else if !OF_BOTH.iter().any(|name| last.ident == name) {
+        Taker::Rule
+    } else if names(quote!(#ty), &["Pose2d", "Pose3d"]) {
+        Taker::Frame
+    } else if names(quote!(#ty), &["mut", "Transform2d", "Transform3d"]) {
+        // A picture shows a pose, and changes nothing.
+        Taker::Rule
+    } else {
+        Taker::Both
+    }
+}
+
+/// Whether one of these words is in it.
+fn names(tokens: Tokens, words: &[&str]) -> bool {
+    tokens.into_iter().any(|token| match token {
+        proc_macro2::TokenTree::Ident(ident) => words.iter().any(|word| ident == word),
+        proc_macro2::TokenTree::Group(group) => names(group.stream(), words),
+        _ => false,
+    })
 }
 
 /// A parameter for a struct that was refused already, so that its rules are not refused as well.
@@ -1217,7 +1296,9 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
     let members = members(&data.fields);
     let indices: Vec<_> = (0..members.len()).map(syn::Index::from).collect();
     let field_types = types(&data.fields);
-    let mut frame = false;
+    let takers: Vec<_> = field_types.iter().map(|ty| taker(ty)).collect();
+    let mut frame = takers.contains(&Taker::Frame);
+    let both = !frame && takers.iter().all(|taker| *taker == Taker::Both);
     for attr in input
         .attrs
         .iter()
@@ -1240,11 +1321,12 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
         let stub = refused_params(name, frame);
         return Ok(quote!(#refusal #stub));
     }
-    if frame {
+    let mut implementations = Tokens::new();
+    if frame || both {
         let construct = construct(quote!(#name), &data.fields, &members, field_types.iter().zip(&indices).map(|(ty, index)| {
             quote!(<#ty as ::thrum::__derive::FrameArgument>::item(&mut scratch.#index, context, cursor)?)
         }));
-        return Ok(quote! {
+        implementations.extend(quote! {
             #[automatically_derived]
             impl<#lifetime> ::thrum::__derive::FrameArgument for #name<#lifetime> {
                 type Scratch = (#(<#field_types as ::thrum::__derive::FrameArgument>::Scratch,)*);
@@ -1280,11 +1362,14 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
             }
         });
     }
+    if frame {
+        return Ok(implementations);
+    }
     let labels = members.iter().map(|member| quote!(#member).to_string());
     let construct = construct(quote!(#name), &data.fields, &members, field_types.iter().zip(&indices).map(|(ty, index)| {
         quote!(<#ty as ::thrum::__derive::Param>::item(&mut state.#index, context))
     }));
-    Ok(quote! {
+    implementations.extend(quote! {
         #[automatically_derived]
         unsafe impl<#lifetime> ::thrum::__derive::Param for #name<#lifetime> {
             type State = (#(<#field_types as ::thrum::__derive::Param>::State,)*);
@@ -1313,8 +1398,8 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
         impl<#lifetime> ::thrum::__derive::ReadOnly for #name<#lifetime>
         where #(#field_types: ::thrum::__derive::ReadOnly,)*
         {}
-
-    })
+    });
+    Ok(implementations)
 }
 
 mod choice;
