@@ -1,31 +1,32 @@
 // Look at the built site as a visitor does: a plain server like GitHub Pages, and a headless Chrome of its own.
 //
 //   python3 scripts/device_lock.py gpu chrome -- node site/look.mjs pages OUT [--only play/] [--widths 390,1440]
-//   python3 scripts/device_lock.py gpu chrome -- node site/look.mjs play OUT SLUG... [--seconds 8] [--film]
+//   python3 scripts/device_lock.py gpu chrome -- node site/look.mjs play OUT SLUG... [--seconds 8] [--film] [--at 5] [--stills 9]
 //
 // `pages` takes every page of ours at each width, light and dark, and `play` presses Play on a game's page, waits for the
 // game, presses its keys and says how long a picture took. Both fail on an error in the page and on any request to
-// another host. `--film` keeps what the game draws as OUT/SLUG.webm, for site/pictures.py.
+// another host. `--film` keeps what the game draws as OUT/SLUG.film.mp4, for site/pictures.py, from `--at` seconds on, and
+// `--stills` takes so many pictures of the window, one a second.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { delay, openChrome, openTab, until } from '../scripts/release_page_browser.mjs';
+import { delay, exec, openChrome, openTab, until } from '../scripts/release_page_browser.mjs';
 
 const { values: flags, positionals: [mode, out, ...names] } = parseArgs({
   allowPositionals: true,
   options: {
     folder: { type: 'string', default: 'target/site' }, only: { type: 'string' }, widths: { type: 'string', default: '390,820,1440,2560' },
     seconds: { type: 'string', default: '8' }, film: { type: 'boolean' }, rate: { type: 'string' }, width: { type: 'string', default: '1440' },
-    height: { type: 'string' }, keys: { type: 'string' }, at: { type: 'string' }, whole: { type: 'boolean' },
+    height: { type: 'string' }, scale: { type: 'string', default: '1' }, keys: { type: 'string' }, patience: { type: 'string', default: '100' }, at: { type: 'string' }, stills: { type: 'string' }, whole: { type: 'boolean' },
   },
 });
 const HEIGHTS = { 390: 844, 820: 1180, 1440: 900, 2560: 1440 };
-// What a hand does in each game: keys held one after another, in seconds.
+// What a hand does in each game: keys held one after another, in seconds. `@0.5,0.9` clicks there in the stage.
 const HANDS = {
-  'long-corridor': [['Enter', 0.2], ['', 5], ['KeyW', 2]], rollaway: [['KeyW', 3], ['KeyD', 0.6]],
-  waterbearer: [['Enter', 0.2], ['', 5], ['KeyD', 0.5], ['Space', 0.3]], emberline: [['Enter', 0.2], ['', 4], ['KeyD', 2]],
+  evenfall: [['KeyW', 1.5], ['KeyA', 2], ['KeyW', 4]], 'long-corridor': [['Enter', 0.2], ['', 5], ['KeyW', 2]], rollaway: [['KeyW', 3], ['KeyD', 0.6]],
+  waterbearer: [['@0.5,0.93', 4], ['KeyD', 0.6], ['', 1], ['Space', 0.3], ['', 1.5], ['KeyA', 0.6]], emberline: [['Enter', 0.2], ['', 4], ['KeyD', 2]],
   'gull-point': [['Enter', 0.2], ['', 4], ['KeyD', 2], ['Space', 0.3]], island: [['KeyW', 1.5], ['Space', 0.3], ['KeyW', 1]],
 };
 const CODES = { Enter: ['Enter', 13], Space: [' ', 32] };
@@ -86,15 +87,49 @@ async function pages() {
   }
 }
 
+async function click(tab, [x, y, width, height], place) {
+  const [across, down] = place.slice(1).split(',').map(Number);
+  for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+    await tab.call('Input.dispatchMouseEvent', { type, x: x + width * across, y: y + height * down, button: 'left', clickCount: 1 });
+  }
+}
+
 async function press(tab, code, down) {
   const [key, windowsVirtualKeyCode] = CODES[code] ?? [code.slice(3).toLowerCase(), code.charCodeAt(3)];
   await tab.call('Input.dispatchKeyEvent', { type: down ? 'keyDown' : 'keyUp', code, key, windowsVirtualKeyCode, text: down && key.length === 1 ? key : undefined });
 }
 
+/** Keep every picture the tab shows from now on. The function it returns cuts them to a box and joins them. */
+async function filming(tab, folder) {
+  await fs.rm(folder, { recursive: true, force: true });
+  await fs.mkdir(folder, { recursive: true });
+  const shown = [], written = [];
+  let on = true;
+  tab.listen('Page.screencastFrame', ({ data, metadata, sessionId }) => {
+    tab.call('Page.screencastFrameAck', { sessionId }).catch(() => {});
+    if (!on) return;
+    const name = `${String(shown.length).padStart(5, '0')}.jpg`;
+    shown.push({ name, at: metadata.timestamp });
+    written.push(fs.writeFile(path.join(folder, name), Buffer.from(data, 'base64')));
+  });
+  await tab.call('Page.startScreencast', { format: 'jpeg', quality: 93, everyNthFrame: 2 });
+  return async ([x, y, width, height], to) => {
+    on = false;
+    await tab.call('Page.stopScreencast');
+    await Promise.all(written);
+    const list = shown.slice(0, -1).map(({ name, at }, count) => `file '${name}'\nduration ${(shown[count + 1].at - at).toFixed(4)}`);
+    await fs.writeFile(path.join(folder, 'list.txt'), `ffconcat version 1.0\n${list.join('\n')}\n`);
+    const even = side => 2 * Math.floor(side / 2);
+    await exec('ffmpeg', ['-v', 'error', '-y', '-i', path.join(folder, 'list.txt'), '-vf', `crop=${even(width)}:${even(height)}:${x}:${y},fps=30`,
+      '-c:v', 'libx264', '-crf', '14', '-preset', 'fast', '-pix_fmt', 'yuv420p', to]);
+    await fs.rm(folder, { recursive: true, force: true });
+  };
+}
+
 const FRAME = 'document.querySelector(".stage iframe")';
 async function play(slug) {
   const width = Number(flags.width), height = Number(flags.height ?? HEIGHTS[width] ?? 900);
-  const tab = await open(width, height, false);
+  const tab = await open(width, height, false, Number(flags.scale));
   try {
     await go(tab, slug === 'first' ? 'index.html' : `play/${slug}/`);
     const before = tab.bytes, began = Date.now();
@@ -109,27 +144,34 @@ async function play(slug) {
       return told;
     }, `${slug} to play`, 120000);
     const ready = Date.now() - began;
-    if (flags.film) {
-      await tab.evaluate(`(() => { const c = ${FRAME}.contentDocument.querySelector('canvas'); const r = new MediaRecorder(c.captureStream(30), { mimeType: 'video/webm;codecs=vp9', videoBitsPerSecond: 30e6 });
-        const parts = []; r.ondataavailable = e => parts.push(e.data); window.__film = () => new Promise(done => { r.onstop = async () => { const f = new FileReader(); f.onload = () => done(f.result.split(',')[1]); f.readAsDataURL(new Blob(parts)); }; r.stop(); }); window.__r = r; ${flags.at ? '' : 'r.start(500);'} })()`);
-    }
     await tab.evaluate(`(() => { const w = ${FRAME}.contentWindow, t = window.__t = []; let last = 0; const f = now => { if (last) t.push(now - last); last = now; w.requestAnimationFrame(f); }; w.requestAnimationFrame(f); })()`);
+    const box = await tab.evaluate('(() => { const r = document.querySelector(".stage").getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()');
     const hand = flags.keys ? flags.keys.split(',').map(part => part.split(':')).map(([code, long]) => [code, Number(long)]) : HANDS[slug] ?? [];
     if (hand.length) await tab.evaluate(`${FRAME}.focus()`);
+    let film = flags.film && !flags.at && await filming(tab, path.join(out, `${slug}-frames`));
     const start = Date.now();
     for (const [code, long] of hand) {
-      if (code) await press(tab, code, true);
+      if (code[0] === '@') await click(tab, box, code);
+      else if (code) await press(tab, code, true);
       await delay(long * 1000);
-      if (code) await press(tab, code, false);
+      if (code && code[0] !== '@') await press(tab, code, false);
     }
-    if (flags.at) { await delay(Number(flags.at) * 1000); if (flags.film) await tab.evaluate('__r.start(500)'); }
+    if (flags.at) {
+      await delay(Number(flags.at) * 1000);
+      film = flags.film && await filming(tab, path.join(out, `${slug}-frames`));
+    }
+    // A still each second, to choose the best of.
+    for (let still = 0; still < Number(flags.stills ?? 0); still++) {
+      await delay(1000);
+      const { data } = await tab.call('Page.captureScreenshot', { format: 'png' });
+      await fs.writeFile(path.join(out, `${slug}-${still}.png`), Buffer.from(data, 'base64'));
+    }
     await delay(Math.max(flags.at ? Number(flags.seconds) * 1000 : 0, Number(flags.seconds) * 1000 - (Date.now() - start)));
     const times = (await tab.evaluate('__t.slice(20)')).sort((a, b) => a - b);
     const part = share => times[Math.floor(times.length * share)]?.toFixed(1);
-    const box = await tab.evaluate('(() => { const r = document.querySelector(".stage").getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()');
     const { data } = await tab.call('Page.captureScreenshot', { format: 'png', ...(flags.whole ? {} : { clip: { x: box[0], y: box[1], width: box[2], height: box[3], scale: 1 } }) });
     await fs.writeFile(path.join(out, `${slug}.png`), Buffer.from(data, 'base64'));
-    if (flags.film) await fs.writeFile(path.join(out, `${slug}.webm`), Buffer.from(await tab.evaluate('__film()'), 'base64'));
+    if (film) await film(box, path.join(out, `${slug}.film.mp4`));
     console.log(`${slug}: ${((tab.bytes - before) / 1e6).toFixed(1)} MB over the line, playing after ${(ready / 1000).toFixed(1)} s, a picture every ${part(0.5)} ms in the middle, ${part(0.95)} at the 95th of a hundred, ${times.length} pictures, load ${os.loadavg()[0].toFixed(0)}`);
     wrong.push(...tab.problems.map(each => `${slug}: ${each}`));
   } finally { await tab.close(); }
@@ -138,11 +180,16 @@ async function play(slug) {
 try {
   chrome = await openChrome(profile, { width: 1440, height: 900 });
   if (mode === 'pages') await pages();
-  else for (const slug of names) await play(slug).catch(error => wrong.push(String(error)));
+  else for (const slug of names) {
+    // A page that has stopped answering would hold the graphics chip for ever.
+    const late = delay(Number(flags.patience) * 1000).then(() => { throw Error(`${slug} did not end within ${flags.patience} s`); });
+    await Promise.race([play(slug), late]).catch(error => wrong.push(String(error)));
+    late.catch(() => {});
+  }
 } finally {
   await chrome?.close();
   server.kill();
   await fs.rm(profile, { recursive: true, force: true, maxRetries: 5 });
 }
 for (const each of new Set(wrong)) console.log('WRONG', each);
-process.exitCode = wrong.length ? 1 : 0;
+process.exit(wrong.length ? 1 : 0);

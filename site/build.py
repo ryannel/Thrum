@@ -80,7 +80,7 @@ def games(folder, some=False):
         if game["kind"] == "scene":
             game["bytes"] = scene_start(here)
         else:
-            game["bytes"] = sum(sent(path) for path in game["files"])
+            game["bytes"] = sum(sent(path) for path in game["files"] if path.name != "source.zip")
         game["film"] = (SITE / "films" / f"{game['slug']}.mp4").is_file()
     return found
 
@@ -229,7 +229,8 @@ def game_page(game, following):
     keys = "\n".join(f"<dt>{esc(key)}</dt><dd>{esc(does)}</dd>" for key, does in game["keys"])
     source = (f'<p><a href="{esc(source_link(game["source"]))}">Read its source</a>, in <code>{esc(game["source"])}</code>.</p>'
               if game["source"] else "")
-    archive = (f'<p><a href="{up}sources/{game["slug"]}.zip">Take its source</a>, as a zip.</p>' if game.get("zip") else "")
+    archive = (f'<p><a href="{up}games/{game["slug"]}/source.zip">Take its source</a>: the Rust, and the scripts that drew its '
+               'art and made its sound.</p>' if "demo" in game else "")
     note = f"<p>{esc(game['note'])}</p>" if game.get("note") else ""
     body = f"""<main id="main">
 <div>
