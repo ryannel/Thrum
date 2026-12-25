@@ -76,15 +76,12 @@ impl EventHistory {
     pub(crate) fn record(
         &mut self,
         tick: u64,
+        span: u64,
         events: crate::runtime::EventBuffers,
         ranges: Vec<EmissionRange>,
     ) {
-        self.0.retain(|batch| {
-            batch
-                .tick
-                .saturating_add(thrum_network::session::PREDICTION_TICKS as u64)
-                > tick
-        });
+        self.0
+            .retain(|batch| batch.tick.saturating_add(span) > tick);
         if !ranges.is_empty() {
             self.0.push_back(Arc::new(emissions::Batch {
                 tick,

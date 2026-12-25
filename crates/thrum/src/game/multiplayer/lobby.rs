@@ -278,7 +278,7 @@ fn picture(
         ui.title("Lobby");
         ui.text(reason);
         if let Some(label) = session.retry_label()
-            && super::service::retry_helps(reason)
+            && super::closing::retry_helps(reason)
             && ui
                 .button(label)
                 .pressed_by(if label == "Host again" {
@@ -305,7 +305,7 @@ fn picture(
     }
     if let Some(refused) = panel.refused {
         ui.title("Lobby");
-        ui.text(refusal_message(refused));
+        ui.text(super::closing::refused(refused));
         return;
     }
     if panel.solo_start.is_some() {
@@ -455,14 +455,6 @@ fn match_actions(ui: &mut Ui<'_>, panel: &mut Panel, session: &super::Session<'_
         && ui.button("Start").pressed_by(LobbyKeys::START).clicked()
     {
         panel.enter.get_or_insert(Entry::Fresh);
-    }
-}
-
-pub(super) const fn refusal_message(reason: Refusal) -> &'static str {
-    match reason {
-        Refusal::Full => "The match is full. Try again when a seat is free.",
-        Refusal::RuleSet => super::service::BUILD_MISMATCH,
-        Refusal::Protocol => super::service::PROTOCOL_MISMATCH,
     }
 }
 
@@ -632,8 +624,17 @@ impl TestGame {
         });
         self.match_screen = Some(MatchScreen::Loading);
         self.screen.session.state = super::SessionState::Closed {
-            reason: refusal_message(reason).into(),
+            reason: super::closing::refused(reason).into(),
         };
+    }
+
+    /// A new link asks the host again, so an earlier refusal no longer stands.
+    pub(super) fn lobby_asks_again(&mut self) {
+        if let Some(mut panel) = self.screen.setting_clone::<Panel>()
+            && panel.refused.take().is_some()
+        {
+            self.screen.set_value(panel);
+        }
     }
 
     pub(super) fn controls_lobby(&self, player: crate::Player) -> bool {

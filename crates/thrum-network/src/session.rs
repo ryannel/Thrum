@@ -10,7 +10,7 @@ pub use client::{Client, ClientState, Controls};
 pub use clock::{Playout, Skip, Stall};
 pub use host::{Host, HostState, PeerDisconnect, PeerStream};
 pub use prediction::{
-    ControllerInput, ControllerView, Correction, CorrectionCause, NoPrediction, PREDICTION_TICKS,
+    ControllerInput, ControllerView, Correction, CorrectionCause, NoPrediction,
     PredictedController, PredictionEvent,
 };
 
@@ -23,7 +23,7 @@ use thrum_core::{
 /// Number of player slots in the first match profile.
 pub const SLOTS: usize = 4;
 /// Application protocol negotiated inside the stable transport envelope.
-pub const PROTOCOL: u16 = 3;
+pub const PROTOCOL: u16 = 4;
 
 /// Bounds and pacing sent by the authority in its welcome.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,8 +60,10 @@ pub struct Settings {
     pub absence: u16,
     /// Ticks an away slot remains reserved for its token.
     pub grace: u16,
-    /// Maximum repairs on one connection.
+    /// Maximum repairs on one connection before `steady` ticks pass without one.
     pub repairs: u8,
+    /// Ticks without a repair after which the earlier ones no longer count.
+    pub steady: u16,
     /// Maximum admitted, uncommitted commands per peer.
     pub command_cap: u16,
     /// Maximum simultaneous transport connections, including pending handshakes.
@@ -72,32 +74,51 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
+        Self::at(16_667)
+    }
+}
+
+impl Settings {
+    /// The usual settings for this tick period. Every bound counted in ticks lasts as long at one rate as at
+    /// another, so the same link and the same pause are judged alike in every game.
+    pub fn at(tick_us: u32) -> Self {
+        let ticks = |ms: u32| {
+            let period = u64::from(tick_us.max(1));
+            u16::try_from((u64::from(ms) * 1_000 + period / 2) / period).unwrap_or(u16::MAX)
+        };
         Self {
-            tick_us: 16_667,
-            digest_interval: 30,
-            staging: 120,
-            backlog: 3_600,
-            behind: 30,
-            catch_up: 8,
+            tick_us,
+            digest_interval: ticks(500).max(1),
+            staging: ticks(2_000),
+            backlog: ticks(60_000),
+            behind: ticks(500),
+            // A slow machine still catches up by several ticks for each picture it draws.
+            catch_up: u8::try_from(ticks(133)).unwrap_or(u8::MAX).clamp(8, 32),
             playout_catch_up: 1_100,
             playout_slow_down: 850,
             repeats: 2,
             image_limit: 4 * 1024 * 1024,
             response_ms: 4_000,
             join_ms: 60_000,
-            catch_up_deadline: 600,
-            held_expiry: 30,
-            absence: 600,
-            grace: 1_800,
+            catch_up_deadline: ticks(10_000),
+            held_expiry: ticks(500),
+            absence: ticks(10_000),
+            grace: ticks(30_000),
             repairs: 3,
+            steady: ticks(60_000),
             command_cap: 256,
             link_cap: 16,
             digest_history: 128,
         }
     }
-}
 
-impl Settings {
+    /// The longest unconfirmed span of a predicted controller, in ticks: 64 at 60 ticks a second.
+    pub fn prediction_ticks(self) -> usize {
+        usize::try_from(1_066_688 / self.tick_us.max(1))
+            .unwrap_or(usize::MAX)
+            .max(1)
+    }
+
     fn input_burst(self) -> u64 {
         u64::from(self.repeats) * 2 + u64::from(self.behind)
     }
@@ -106,9 +127,9 @@ impl Settings {
     pub fn valid(self) -> bool {
         (1_000..=100_000).contains(&self.tick_us)
             && (1..=600).contains(&self.digest_interval)
-            && (5..=600).contains(&self.staging)
+            && (5..=2_000).contains(&self.staging)
             && self.backlog > self.behind
-            && self.backlog <= 7_200
+            && self.backlog <= 60_000
             && self.behind >= 4
             && (2..=32).contains(&self.catch_up)
             && self.playout_catch_up >= 1_000
@@ -122,6 +143,7 @@ impl Settings {
             && self.absence > self.held_expiry
             && self.grace > 0
             && self.repairs > 0
+            && self.steady > 0
             && (1..=1024).contains(&self.command_cap)
             && (SLOTS..=32).contains(&usize::from(self.link_cap))
             && (1..=512).contains(&self.digest_history)
@@ -198,18 +220,52 @@ pub struct Divergence {
     pub parts: Vec<u128>,
 }
 
-/// A lifecycle close initiated by the session.
+/// Why a session closed its link: the code the other end reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]
 pub enum Close {
+    /// A message broke the session's rules.
+    Protocol = 1,
+    /// The exchange is complete: the client has read its refusal or reached the final tick.
+    Complete = 2,
+    /// The other end did not answer within its deadline.
+    Silent = 3,
     /// No baseline or reliable delivery progress by its deadline.
     Synchronization = 4,
     /// Playing backlog exceeded the catch-up deadline.
     UnableToKeepUp = 5,
     /// No new authored timed input by the absence limit.
     Absent = 6,
-    /// The connection exhausted its repair allowance.
+    /// The connection needed more repairs in a row than it may.
     RepairLimit = 7,
+    /// The host ended the match.
+    Ended = 8,
+    /// The player left, so nobody comes back for the seat.
+    Left = 9,
+    /// The host serves as many links as it may.
+    Full = 10,
+    /// The same player came back on a newer link.
+    Replaced = 11,
+}
+
+impl Close {
+    /// The reason a link's close code stands for.
+    pub const fn from_code(code: u32) -> Option<Self> {
+        Some(match code {
+            1 => Self::Protocol,
+            2 => Self::Complete,
+            3 => Self::Silent,
+            4 => Self::Synchronization,
+            5 => Self::UnableToKeepUp,
+            6 => Self::Absent,
+            7 => Self::RepairLimit,
+            8 => Self::Ended,
+            9 => Self::Left,
+            10 => Self::Full,
+            11 => Self::Replaced,
+            _ => return None,
+        })
+    }
 }
 
 /// Rule-owned world. All ticks come through the same host and replica boundary.
@@ -273,8 +329,22 @@ pub enum Refusal {
     Protocol = 1,
     /// Rule-set identity differs.
     RuleSet = 2,
-    /// All available slots are reserved.
+    /// Every seat is taken or kept, or the host serves as many links as it may.
     Full = 3,
+    /// The match has ended.
+    Ended = 4,
+}
+
+impl Refusal {
+    const fn from_byte(byte: u8) -> Option<Self> {
+        Some(match byte {
+            1 => Self::Protocol,
+            2 => Self::RuleSet,
+            3 => Self::Full,
+            4 => Self::Ended,
+            _ => return None,
+        })
+    }
 }
 
 /// Identity of an authored input, scoped to a connection and lane.
@@ -323,7 +393,12 @@ pub enum SessionError {
 
 impl std::fmt::Display for SessionError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "{self:?}")
+        formatter.write_str(match self {
+            Self::Settings => "the match's settings cannot work together",
+            Self::Full => "the match has no room for more",
+            Self::Input => "the input does not fit its message",
+            Self::Closed => "the match has ended",
+        })
     }
 }
 
