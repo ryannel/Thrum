@@ -88,7 +88,7 @@ pub struct Hands {
     pub map: String,
     /// Its field.
     pub field: String,
-    /// What it is: `button`, `axis`, `pull`, `stick`, `heading` or `aim`.
+    /// What it is: `button`, `axis`, `pull`, `stick`, `heading`, `aim` or `zoom`.
     pub kind: String,
 }
 

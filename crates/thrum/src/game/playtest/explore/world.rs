@@ -59,7 +59,7 @@ impl TestGame {
         self.screen.drop_kicks();
         self.authority.events.clear();
         if let Some(events) = &mut self.frames_events {
-            *events = crate::frame::EventRing::default();
+            *events = crate::frame::events::EventRing::default();
             let none = events.counts_through(None);
             for callback in self.frames.iter_mut().flatten() {
                 callback.rewind(world.tick(), &none, true);

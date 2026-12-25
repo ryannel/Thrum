@@ -208,23 +208,27 @@ fn a_world_that_does_not_repeat_and_a_body_thrown_out_of_it_are_told() {
 }
 
 #[test]
-fn a_tick_that_ends_the_program_or_never_ends_is_got_past() {
-    let folder = Folder::new("ends");
+fn a_tick_that_ends_the_program_is_got_past() {
+    let folder = Folder::new("crash");
     let mut asked = ask(Some("crash"), &folder);
-    asked.ticks = 10_000;
-    let crashed = search(asked.clone());
+    asked.ticks = 5_000;
+    let crashed = search(asked);
     // The rule does it to whoever gets into the pantry, so the search stops there and says so.
     assert!(crashed.gave_up);
     assert_eq!(only(&crashed).fault, Fault::Broke(FailureKind::Stopped));
-    asked.settings = [("cellar.hang".to_owned(), true.into())].into();
+}
+
+#[test]
+fn a_tick_that_never_ends_is_got_past() {
+    let folder = Folder::new("hang");
+    let mut asked = ask(Some("hang"), &folder);
+    asked.ticks = 5_000;
     asked.stuck_after = 1.0;
     let hung = search(asked);
     let hung = only(&hung);
     assert_eq!(hung.fault, Fault::Broke(FailureKind::Stuck));
-    assert_eq!(
-        last_tick(hung.recording.as_ref().expect("a play")),
-        hung.tick
-    );
+    let file = hung.recording.as_ref().expect("a play");
+    assert_eq!(last_tick(file), hung.tick);
 }
 
 #[test]

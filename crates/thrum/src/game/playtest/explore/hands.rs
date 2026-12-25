@@ -42,6 +42,8 @@ impl TestGame {
                     kind: text(&field["kind"]),
                 })
             })
+            // What a game made itself says of no way to work it.
+            .filter(|control| control.kind != "value")
             .collect()
     }
 
@@ -276,7 +278,7 @@ fn is_button(control: &Hands) -> bool {
 }
 
 fn places_look(control: &Hands) -> bool {
-    matches!(control.kind.as_str(), "aim" | "heading")
+    matches!(control.kind.as_str(), "aim" | "heading" | "zoom")
 }
 
 fn is_steered(control: &Hands) -> bool {
@@ -309,6 +311,8 @@ fn steer(control: &Hands, dice: &mut Dice) -> Set {
             };
             Set::To([eighth(dice), pitch])
         }
+        // So many times larger, which is never none.
+        "zoom" => Set::To([[0.5, 1.0, 2.0, 4.0][dice.below(4)], 0.0]),
         _ => Set::To([eighth(dice), 0.0]),
     }
 }
@@ -329,4 +333,25 @@ pub(super) fn cut(hands: &[Stretch], ticks: u64) -> Vec<Stretch> {
         });
     }
     kept
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_zoom_is_never_steered_to_nothing() {
+        let control = Hands {
+            map: "Eye".into(),
+            field: "zoom".into(),
+            kind: "zoom".into(),
+        };
+        let mut dice = Dice::of(&[1]);
+        for _ in 0..50 {
+            let Set::To([times, _]) = steer(&control, &mut dice) else {
+                panic!("a zoom is steered")
+            };
+            assert!(times > 0.0);
+        }
+    }
 }
