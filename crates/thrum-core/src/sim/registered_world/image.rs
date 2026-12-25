@@ -31,7 +31,7 @@ impl RegisteredWorld {
 
     pub(in crate::sim) fn encode_image(&self, sink: &mut Digest<'_>) {
         self.encode_metadata(sink);
-        for index in self.schema_order() {
+        for &index in &self.schema_order {
             self.encode_column(index, sink)
                 .expect("checked image schema");
         }
@@ -101,7 +101,7 @@ impl RegisteredWorld {
             .map(|entry| entry.column(capacity))
             .collect();
         decoded.change_ticks = vec![0; self.change_ticks.len()];
-        for index in self.schema_order() {
+        for &index in &self.schema_order {
             let entry = &self.registry.entries[index];
             let profile = entry.profile.as_ref().expect("checked image schema");
             if u128::decode(reader)? != entry.schema.0 {
@@ -138,6 +138,14 @@ impl RegisteredWorld {
         self.directory = decoded.directory;
         self.columns = decoded.columns;
         self.change_ticks = decoded.change_ticks;
+        self.installs += 1;
+        self.measure_used();
+        self.forget_changes();
+        self.digest_parts
+            .columns
+            .get_mut()
+            .expect("column digests")
+            .fill(None);
         self.begin_tick();
     }
 }

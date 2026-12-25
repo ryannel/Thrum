@@ -3,7 +3,10 @@ use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     fmt,
     hash::BuildHasherDefault,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 use thrum_core::{
@@ -121,11 +124,35 @@ pub(crate) struct Tree {
     // Derived from explicit disables and the ancestry. Used for query visibility,
     // while only the authoritative edges and explicit flags enter the digest.
     hidden: BTreeSet<Entity>,
+    stamp: Stamp,
+}
+
+/// Another number after each change of a tree, and never one that a different tree has. It says
+/// that something worked out from the tree still holds; it is no part of the tree's value.
+#[derive(Clone, Copy, Default)]
+struct Stamp(u64);
+
+impl PartialEq for Stamp {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Stamp {
+    fn renew(&mut self) {
+        static LAST: AtomicU64 = AtomicU64::new(0);
+        self.0 = LAST.fetch_add(1, Ordering::Relaxed) + 1;
+    }
 }
 
 mod image;
 
 impl Tree {
+    /// See [`Stamp`]. An empty tree that was never changed has zero.
+    pub(crate) fn stamp(&self) -> u64 {
+        self.stamp.0
+    }
+
     pub(crate) fn parent(&self, child: Entity) -> Option<Entity> {
         self.parents.get(&child).copied()
     }
@@ -206,10 +233,13 @@ impl Tree {
                 || self
                     .parent(entity)
                     .is_some_and(|parent| self.is_disabled(parent));
-            if hidden {
-                self.hidden.insert(entity);
+            let changed = if hidden {
+                self.hidden.insert(entity)
             } else {
-                self.hidden.remove(&entity);
+                self.hidden.remove(&entity)
+            };
+            if changed {
+                self.stamp.renew();
             }
         }
     }
@@ -227,6 +257,7 @@ impl Tree {
         }
         if self.parent(child) != Some(parent) {
             self.detach(child);
+            self.stamp.renew();
             self.parents.insert(child, parent);
             Arc::make_mut(self.children.entry(parent).or_default()).push(child);
         }
@@ -238,6 +269,7 @@ impl Tree {
 
     pub(crate) fn detach(&mut self, child: Entity) {
         if let Some(parent) = self.parents.remove(&child) {
+            self.stamp.renew();
             let siblings = self
                 .children
                 .get_mut(&parent)
@@ -257,15 +289,20 @@ impl Tree {
 
     pub(crate) fn retire(&mut self, entity: Entity) {
         self.detach(entity);
-        self.disabled.remove(&entity);
-        self.hidden.remove(&entity);
+        let disabled = self.disabled.remove(&entity);
+        if self.hidden.remove(&entity) || disabled {
+            self.stamp.renew();
+        }
     }
 
     pub(crate) fn disable(&mut self, entity: Entity, disabled: bool) {
-        if disabled {
-            self.disabled.insert(entity);
+        let changed = if disabled {
+            self.disabled.insert(entity)
         } else {
-            self.disabled.remove(&entity);
+            self.disabled.remove(&entity)
+        };
+        if changed {
+            self.stamp.renew();
         }
     }
 
