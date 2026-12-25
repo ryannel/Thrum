@@ -283,7 +283,7 @@ fn sixteen_players_who_all_steer_fit_the_datagrams_of_a_rough_line() {
             [0, 1].map(|way| (after[way] - before[way]) as f64 / 10_000.0 / guests as f64);
         let ticks = table.host.world().tick() - start;
         println!(
-            "TAB {guests} players: each guest gets {down:.1} kB/s and sends {up:.1} kB/s, {} replays each in {ticks} ticks",
+            "{guests} players: each guest gets {down:.1} kB/s and sends {up:.1} kB/s, {} replays each in {ticks} ticks",
             table.replays / guests as u64
         );
         assert_eq!(sets(&table), reliable, "a set went the slow way");

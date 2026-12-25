@@ -158,6 +158,11 @@ impl ActionWire<Sample> for Wire {
 }
 
 impl Sample {
+    /// Whether this is how a player's controls stand, and not something they ordered.
+    pub(crate) fn is_a_hand(&self) -> bool {
+        self.schema == SAMPLE
+    }
+
     pub(crate) fn offer_reply(offer: crate::OfferId, card: CardAt) -> Self {
         Self {
             schema: OFFER_REPLY,

@@ -97,7 +97,7 @@ fn rough() -> Link {
 fn drive(table: &mut TestMatch, peers: &[Peer], tick: usize) {
     const WAYS: [(i32, i32); 5] = [(1, 0), (0, 1), (-1, 0), (0, -1), (1, 1)];
     let way = |seat: usize| {
-        let (x, y) = WAYS[(tick / 30 + seat * 3) % WAYS.len()];
+        let (x, y) = WAYS[((tick + seat * 13) / 30 + seat * 3) % WAYS.len()];
         vec2(x, y)
     };
     table.host().steer(Hand::DRIVE, way(0));
@@ -271,7 +271,7 @@ fn a_hand_shows_as_soon_among_sixteen_as_among_two() -> Result {
             strays: [host, guest],
         } = see(players, &rough())?;
         println!(
-            "TAB {players} players: the guest's car after {:?} pictures, their ball after {:?}; the guest's world is mended {mended:.0} times a second; a car strays {host:.1} cm in a picture at most on the host's screen and {guest:.1} on the guest's",
+            "{players} players: the guest's car after {:?} pictures, their ball after {:?}; the guest's world is mended {mended:.0} times a second; a car strays {host:.1} cm in a picture at most on the host's screen and {guest:.1} on the guest's",
             answers[0], answers[1]
         );
         for answer in answers {

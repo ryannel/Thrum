@@ -374,6 +374,10 @@ impl World for MatchWorld {
         self.can_go_back().then(|| self.guesses.cost.micros())
     }
 
+    fn goes_on(action: &Sample) -> bool {
+        action.is_a_hand()
+    }
+
     fn guess(&mut self, frames: &[InputFrame<Sample>; SLOTS]) -> Result {
         self.timed(|world| world.guess_once(frames))
     }

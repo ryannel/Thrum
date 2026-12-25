@@ -276,7 +276,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
             && self.stepped() < self.held
             && self
                 .replica
-                .guessed_right(&self.ahead.guesses[0], self.stepped() + 1)
+                .guessed_right(&self.ahead.guesses[0], self.stepped() + 1, slot)
             && self.replica.world.keep(self.stepped() + 1)
         {
             let tick = self.stepped() + 1;
@@ -340,19 +340,22 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
     /// Step once on this player's input and on what the others were last known to do.
     fn guess(&mut self) -> bool {
         let tick = self.world().tick() + 1;
-        let held = self.ahead.guesses.back().map_or_else(
-            || self.replica.axes,
-            |last| std::array::from_fn(|slot| last[slot].axes),
-        );
-        let guess = |slot| frame(slot, MATCH_EPOCH, tick, tick, held[slot]);
-        let mut frames = if let Some(mut spare) = self.ahead.spare.pop() {
-            for (slot, frame) in spare.iter_mut().enumerate() {
-                *frame = guess(slot);
+        let mut frames = self.ahead.spare.pop().unwrap_or_else(|| {
+            Box::new(std::array::from_fn(|slot| {
+                frame(slot, MATCH_EPOCH, tick, tick, [0.0; 3])
+            }))
+        });
+        for (slot, frame) in frames.iter_mut().enumerate() {
+            frame.tick = tick;
+            frame.origin.sequence = tick;
+            frame.axes = self.replica.axes[slot];
+            frame.actions.clear();
+            if slot != self.slot {
+                frame.actions.extend(self.replica.hands[slot].clone());
+            } else if let Some(last) = self.ahead.guesses.back() {
+                frame.axes = last[slot].axes;
             }
-            spare
-        } else {
-            Box::new(std::array::from_fn(guess))
-        };
+        }
         if let Ok(index) = self.ahead.own.binary_search_by_key(&tick, |own| own.tick) {
             let own = &self.ahead.own[index];
             frames[self.slot].axes = own.axes;
@@ -383,14 +386,11 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
 
 impl<W: World, Codec: ActionWire<W::Action>> Replica<W, Codec> {
     /// Whether the set for this tick says what it was guessed from and asks for nothing more.
-    fn guessed_right(&self, guess: &[InputFrame<W::Action>; SLOTS], tick: u64) -> bool {
+    fn guessed_right(&self, guess: &[InputFrame<W::Action>; SLOTS], tick: u64, own: usize) -> bool {
         self.set(tick).is_some_and(|set| {
             set.digest.is_none()
                 && set.events == crate::session::RosterEvents::default()
-                && guess
-                    .iter()
-                    .zip(&set.frames)
-                    .all(|(guess, frame)| same(guess, frame))
+                && (0..SLOTS).all(|slot| same(&guess[slot], &set.frames[slot], slot == own))
         })
     }
 
@@ -403,17 +403,14 @@ impl<W: World, Codec: ActionWire<W::Action>> Replica<W, Codec> {
     ) -> Option<CorrectionCause> {
         let set = self.set(tick)?;
         let changed = set.events != crate::session::RosterEvents::default();
-        if !same(&guess[slot], &set.frames[slot]) {
+        if !same(&guess[slot], &set.frames[slot], true) {
             Some(if set.results[slot].commands != 0 {
                 CorrectionCause::Command
             } else {
                 CorrectionCause::HeldFrame
             })
         } else if changed
-            || guess
-                .iter()
-                .zip(&set.frames)
-                .any(|(guess, frame)| !same(guess, frame))
+            || (0..SLOTS).any(|other| !same(&guess[other], &set.frames[other], other == slot))
         {
             Some(CorrectionCause::Others)
         } else {
@@ -437,7 +434,9 @@ impl<W: World, Codec: ActionWire<W::Action>> Replica<W, Codec> {
     }
 }
 
-fn same<A: PartialEq>(guess: &InputFrame<A>, admitted: &InputFrame<A>) -> bool {
+/// Whether a guess steps the world as what was admitted does. Another player is guessed to go on as they were, which
+/// is also what the host makes of a frame that did not come.
+fn same<A: PartialEq>(guess: &InputFrame<A>, admitted: &InputFrame<A>, own: bool) -> bool {
     guess.axes.map(f32::to_bits) == admitted.axes.map(f32::to_bits)
-        && guess.actions == admitted.actions
+        && (guess.actions == admitted.actions || !own && admitted.actions.is_empty())
 }

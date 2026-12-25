@@ -317,6 +317,11 @@ pub trait World {
     fn guess(&mut self, frames: &[InputFrame<Self::Action>; SLOTS]) -> Result<(), Self::Error> {
         self.step(frames, RosterEvents::default())
     }
+    /// Whether a player who goes on as they were does this again at every tick: the state of a hand, and not
+    /// something done once. A frame that repeats the last such action must step the world as one with no action does.
+    fn goes_on(_action: &Self::Action) -> bool {
+        false
+    }
     /// Take back the latest ticks, every one a guess.
     ///
     /// # Errors

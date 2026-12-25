@@ -268,8 +268,10 @@ fn two_cars_that_touch_are_smooth_on_both_screens_and_each_crash_is_heard_once()
         heard.push(self::heard(game));
     }
     println!(
-        "TAB two cars: {replays} replays; the most a speed changed from one picture to the next: {changes:?} m/s; the host's car {gap:.2} m from where the guest has it at most; heard {heard:?}"
+        "Two cars: {replays} replays; the most a speed changed from one picture to the next: {changes:?} m/s; the host's car {gap:.2} m from where the guest has it at most; heard {heard:?}"
     );
+    // A stick that is held is no news. Only a turn of the other's, and a crash that comes of one, is guessed wrong.
+    assert!((1..=12).contains(&replays), "{replays}");
     // The crash itself is the greatest change, and what puts a wrong guess right adds little to it.
     assert!(changes[1] < changes[0] * 1.3, "{changes:?}");
     assert_eq!(heard[0], "threw [0, 0] crashes [3, 3]");

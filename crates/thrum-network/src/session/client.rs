@@ -126,6 +126,8 @@ struct Replica<W: World, Codec> {
     world: W,
     codec: Codec,
     axes: [[f32; 3]; SLOTS],
+    /// What each player goes on doing, as far as the sets have said.
+    hands: [Option<W::Action>; SLOTS],
     sets: Vec<Option<Stored<W::Action>>>,
     // Retain at most the set buffer's high-water mark of boxes across packets.
     spare: Vec<Box<wire::Set<W::Action>>>,
@@ -189,6 +191,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
                 world,
                 codec,
                 axes: [[0.0; 3]; SLOTS],
+                hands: [const { None }; SLOTS],
                 sets: Vec::new(),
                 spare: Vec::new(),
                 packet_sets: Vec::new(),
@@ -913,6 +916,7 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
             });
         }
         self.replica.axes = axes;
+        self.replica.hands = [const { None }; SLOTS];
         self.held = header.server_tick;
         self.newest = self.held;
         self.baseline_tick = self.held;
@@ -1325,7 +1329,15 @@ impl<W: World, Codec: ActionWire<W::Action>> Replica<W, Codec> {
             result.frame = own.map_or(wire::ADMITTED, |index| self.waiting_frames[index].1);
         }
         let result = *result;
-        self.axes = std::array::from_fn(|slot| stored.set.frames[slot].axes);
+        let hands = self.axes.iter_mut().zip(&mut self.hands);
+        for ((axes, hand), frame) in hands.zip(&stored.set.frames) {
+            // A player whose frame did not come goes on. One who does nothing, or who is away, does not.
+            let goes_on = frame.actions.iter().find(|action| W::goes_on(action));
+            if goes_on.is_some() || *axes != frame.axes {
+                hand.clone_from(&goes_on.cloned());
+            }
+            *axes = frame.axes;
+        }
         stored.ready = true;
         self.resolve(tick, result);
     }
