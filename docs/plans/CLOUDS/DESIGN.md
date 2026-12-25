@@ -100,7 +100,8 @@ menu or an effect would drift from it. Its fast days speed up the Sun and the cl
 
 A heaped cell is born, grows and thins on its own clock. Births are jittered over the whole period, because aligned
 births make the sky pulse (`model/tests/births.rs`). `HeapedForm` chooses what fills a cell. One field uses one form.
-Set the same one on the game's `Field` and on `Shade` (`with_heaped_form`), because nothing checks that they match:
+Set the same one on the game's `Field` and on `Shade` (`with_heaped_form`). `Shade::agreeing_with(&field)` refuses a
+shade whose seed, model, types or form is another, so call it wherever the rules ask a field about the same clouds:
 
 - **`Puffs`**, the default: 10 to 16 thermals, each a leaning stack of spheres, sharing a condensation base
   (`model/src/field/puff.rs`). A thermal's first sphere is at most twice the fade length. Larger ones read as a dome,
@@ -129,11 +130,11 @@ published only when complete, so no reader meets two weathers at a face (`weathe
 therefore show the shape as it was one presentation delay ago, 30 ticks by default. With puffs, each part of the volume
 has its own keys and an apron read with the same keys (`weather_volume/part_keys.rs`).
 
-Beyond the fine levels, puffs fall back to the map's column form. Plumes read **sparse coarse levels** out to the
 A puff cell's spheres follow from the cell and the field alone; the weather's clock moves only its age, strength and
 lift. So the map and the volume keep the spheres of the cells they show (`weather_volume/cell_shapes.rs`), and work out
 those of a cell that enters.
 
+Beyond the fine levels, puffs fall back to the map's column form. Plumes read **sparse coarse levels** out to the
 horizon if the profile lists any, as the valley's does; otherwise, as in the forest mist, each sample walks the
 formations near it. A brick has 8 intervals and repeats its shared face, so a filtered read never leaves it. A page
 entry is empty (exactly clear air), a slot, or missing. Missing falls through to the next coarser level, so slots go to

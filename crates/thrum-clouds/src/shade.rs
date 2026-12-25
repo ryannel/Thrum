@@ -29,7 +29,9 @@ mod tests;
 pub(crate) fn frame_prepare_error(error: &Error) -> FrameError {
     match error {
         Error::DeviceLimit(_) => FrameError::ContributionDeviceLimit(error.to_string()),
-        Error::Model(_) | Error::Unsupported(_) => FrameError::Scene(error.to_string()),
+        Error::Model(_) | Error::Unsupported(_) | Error::Disagrees(_) => {
+            FrameError::Scene(error.to_string())
+        }
         Error::InputUnavailable => FrameError::InvalidState("cloud mailbox unavailable"),
     }
 }
@@ -381,6 +383,22 @@ impl Shade {
     pub fn with_heaped_form(mut self, form: HeapedForm) -> Self {
         self.heaped_form = form;
         self
+    }
+
+    /// Refuse a shade whose clouds are not those of `field`, which a game asks about its weather.
+    /// Give it the shade once its form is chosen. Clouds that the rules and the picture disagree
+    /// about look like nothing worse than a shadow in the wrong place.
+    /// # Errors
+    /// Names what differs: the seed, the model, the cloud types or the heaped form.
+    pub fn agreeing_with(self, field: &Field) -> Result<Self, Error> {
+        let config = &self.config;
+        let own = Field::new(config.seed, config.model, config.types.clone())
+            .map_err(Error::Model)?
+            .with_heaped_form(self.heaped_form);
+        match own.difference(field) {
+            Some(what) => Err(Error::Disagrees(what)),
+            None => Ok(self),
+        }
     }
 
     /// Clone the mailbox the game's extractor publishes into.
