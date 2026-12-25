@@ -24,6 +24,8 @@ const POSES: usize = 8;
 const PLAYER: f32 = 50.0;
 /// A long lens, under which things that stand in a row have one size.
 const LONG: f32 = 12.0;
+/// The engine's lamps reach 128 metres, which does not light what is larger than this.
+const LIT: f32 = 60.0;
 /// The height of somebody, in metres.
 const PERSON: f32 = 1.8;
 
@@ -271,11 +273,16 @@ pub(super) fn sheet(name: &str, model: &Appraisal, top: u32) -> Result<Sheet, fm
         top,
     };
     let four = (WIDE - 3 * GAP) / 4;
+    let lamp = if stand.most() < LIT {
+        "night, by a lamp"
+    } else {
+        "night, too large for a lamp"
+    };
     let lights = [
         ("noon", NOON),
         ("a low Sun", LOW),
         ("dusk, the Sun just set", DUSK),
-        ("night, by a lamp", LAMP),
+        (lamp, LAMP),
     ];
     layout.row(four, &[four; 4], |index, place| {
         let (title, light) = lights[index];
@@ -370,13 +377,18 @@ fn sides(stand: &Stand<'_>, place: [u32; 2]) -> Panel {
     let most = stand.most();
     let mut row = Row::default();
     let mut copies = Vec::new();
+    // Where nothing says which side is its front, they are named as the file has them.
+    let names = if stand.model.faces.from == "nothing" {
+        ["-z side", "+x side", "+z side", "-x side"]
+    } else {
+        ["front", "its right side", "back", "its left side"]
+    };
     // Turned a quarter to its left it looks to the right of the picture, and shows its right side.
-    for (title, more, wide) in [
-        ("front", 0.0, x),
-        ("its right side", 90.0, z),
-        ("back", 180.0, x),
-        ("its left side", -90.0, z),
-    ] {
+    for (title, (more, wide)) in
+        names
+            .into_iter()
+            .zip([(0.0, x), (90.0, z), (180.0, x), (-90.0, z)])
+    {
         let at = row.room(wide.max(most * 0.2), most * 0.2, title);
         copies.push(stand.copy([-at, 0.0, 0.0], more));
     }
@@ -618,7 +630,7 @@ fn said(clip: &Plays) -> String {
     };
     format!(
         "{}: {:.2} s, {ends}{used}{}",
-        clip.name,
+        one_line(&clip.name),
         clip.seconds,
         speed.unwrap_or_default()
     )
@@ -683,9 +695,15 @@ fn window(name: &str, stand: &Stand<'_>) -> Result<String, fmt::Error> {
         spaced(stand.model.low),
         spaced(stand.model.high)
     )?;
-    writeln!(text, "stand {} {}", stand.turn, stand.lift)?;
+    // A window looks at the middle of the model, wherever its file puts that.
+    writeln!(
+        text,
+        "stand {} {}",
+        stand.turn,
+        spaced(stand.copy([0.0; 3], 0.0).at)
+    )?;
     for clip in &stand.model.clips {
-        writeln!(text, "clip {} {}", clip.seconds, clip.name)?;
+        writeln!(text, "clip {} {}", clip.seconds, written(&clip.name))?;
     }
     Ok(text)
 }
@@ -694,9 +712,20 @@ fn window(name: &str, stand: &Stand<'_>) -> Result<String, fmt::Error> {
 pub(super) fn stage(name: &str, model: &Appraisal) -> Result<String, fmt::Error> {
     let mut text = window(name, &Stand::new(model))?;
     for finding in &model.findings {
-        writeln!(text, "note {}", finding.what)?;
+        writeln!(text, "note {}", one_line(&finding.what))?;
     }
     Ok(text)
+}
+
+/// The name of a clip as the viewer reads it back whole, on one line.
+fn written(name: &str) -> String {
+    let name = name.replace('\\', "\\\\");
+    name.replace('\n', "\\n").replace('\r', "\\r")
+}
+
+/// A name from a file without the characters that would end its line.
+pub(super) fn one_line(name: &str) -> String {
+    name.replace(char::is_control, " ")
 }
 
 fn spaced([x, y, z]: Point) -> String {

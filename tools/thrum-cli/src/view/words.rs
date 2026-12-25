@@ -179,6 +179,7 @@ fn table(text: &mut String, rows: Vec<Vec<String>>) -> fmt::Result {
     for row in rows {
         let mut line = String::from("  ");
         for (word, wide) in row.iter().zip(&wide).filter(|(_, wide)| **wide > 0) {
+            let word = super::panels::one_line(word);
             write!(line, "{word:wide$}  ")?;
         }
         writeln!(text, "{}", line.trim_end())?;
