@@ -1495,7 +1495,7 @@ mod tests {
                             lighting,
                             atmosphere,
                             cloud: CloudVariant::Absent,
-                            charts: crate::atmosphere::overlay::ChartBindings::Uniform,
+                            charts: ChartBindings::Uniform,
                             wetness: None,
                             sun_path: None,
                             shadows: SunShadows::Enabled,
