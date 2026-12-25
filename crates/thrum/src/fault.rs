@@ -146,7 +146,7 @@ fn panicked(payload: &(dyn Any + Send)) -> Error {
     }
     let mut error = Error::refused("T0307", "", cause, remedy(words));
     if let Error::Refused(diagnostic) = &mut error {
-        diagnostic.made = Made::default();
+        *diagnostic.made = Made::default();
         diagnostic.line = line.map(|line| Box::new(Written(line)));
     }
     error

@@ -28,7 +28,7 @@ pub enum Error {
         cause: String,
         /// Where the game refused it.
         #[doc(hidden)]
-        made: Made,
+        made: Box<Made>,
     },
     /// A game description or operation must be corrected before retrying.
     /// ```
@@ -67,7 +67,7 @@ pub struct Diagnostic {
     pub(crate) object: String,
     pub(crate) cause: String,
     pub(crate) remedy: Cow<'static, str>,
-    pub(crate) made: Made,
+    pub(crate) made: Box<Made>,
     /// The line a panic names, which has no caller to track.
     pub(crate) line: Option<Box<crate::fault::Written>>,
     /// The rule or the frame function that this ended.
@@ -93,7 +93,7 @@ impl Error {
         Self::Invalid {
             object: as_reached(object.into()),
             cause: as_reached(cause.into()),
-            made: Made::here(),
+            made: Box::new(Made::here()),
         }
     }
 
@@ -129,7 +129,7 @@ impl Error {
         {
             let (Self::Invalid { made, .. } | Self::Refused(Diagnostic { made, .. })) = &mut self;
             if made.line().is_none() {
-                *made = line;
+                **made = line;
             }
         }
         self
@@ -159,7 +159,7 @@ impl Error {
             object: as_reached(object.into()),
             cause: as_reached(cause.into()),
             remedy: remedy.into(),
-            made: Made::here(),
+            made: Box::new(Made::here()),
             line: None,
             fault: None,
         })

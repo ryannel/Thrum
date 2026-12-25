@@ -572,7 +572,7 @@ mod tests {
         broker.poll(&ask, true).unwrap();
         assert_eq!(broker.outgoing().len(), 1);
         broker.lose();
-        broker.lost = Some(Instant::now() - BECOMES * 2);
+        broker.lost = Instant::now().checked_sub(BECOMES * 2);
         assert!(broker.give_up());
         let told = broker.take_events("mcp").unwrap();
         assert_eq!(told.back().unwrap()["error_code"], "no-answer");

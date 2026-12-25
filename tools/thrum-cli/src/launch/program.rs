@@ -251,11 +251,12 @@ impl Held {
         let busy = self.busy();
         let now = busy.as_ref().map(|now| now.turn);
         if self.at.as_ref().is_none_or(|(at, _)| Some(at.turn) != now) {
-            if self
-                .at
-                .take()
-                .is_some_and(|(_, since)| since.elapsed() > TOLD)
+            if let Some((busy, since)) = self.at.take()
+                && since.elapsed() > TOLD
+                && bridge.hanging().is_some()
             {
+                let taken = since.elapsed().as_secs_f64();
+                say(&format!("{busy}: came back after {taken:.1} s."));
                 bridge.hangs(None);
             }
             self.at = busy.map(|busy| (busy, Instant::now()));
@@ -269,6 +270,7 @@ impl Held {
             return;
         }
         if bridge.hanging().is_none() {
+            say(&busy.hangs(taking));
             bridge.hangs(Some((busy.clone(), since)));
         }
         let ends = if busy.tick < 3 { MAKES } else { ENDS };
@@ -346,8 +348,12 @@ impl Held {
         } else {
             "Its program was started again. The game waits at the last tick that worked."
         };
+        // A rule that hangs was named when it had hung for a moment.
+        if fault["error_code"] != HANGS {
+            say(&why);
+        }
         say(&format!(
-            "{why}\n{waits} Save a correction, and it goes on from there."
+            "{waits} Save a correction, and it goes on from there."
         ));
         bridge.failed(fault);
         bridge.reset();

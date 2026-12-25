@@ -38,6 +38,8 @@ const SCRIPT: &str = include_str!("../support/tools.js");
 const TIME: &str = include_str!("../support/time.js");
 const STYLE: &str = include_str!("../support/tools.css");
 const TICK: Duration = Duration::from_millis(12);
+/// The longest wait for a page whose rule hangs. It stops the rule after five seconds.
+const STOPPED: Duration = Duration::from_secs(10);
 const MARKER: &str = "target/.thrum-tools";
 const HEALTH: &str = "Thrum tools ready";
 
@@ -154,6 +156,16 @@ impl Bridge {
         self.0.lock().expect("tools broker").ready()
     }
 
+    /// Whether a page is there to take a new build. One whose rule hangs comes back when that rule is
+    /// stopped, so this waits for it: a page that is replaced meanwhile would lose its world.
+    pub(super) fn page_ready(&self) -> bool {
+        let start = Instant::now();
+        while self.hanging().is_some() && start.elapsed() < STOPPED {
+            thread::sleep(Duration::from_millis(12));
+        }
+        self.ready()
+    }
+
     /// Show in the terminal what the game says, besides keeping it for the tools.
     pub(super) fn show_said(&self) {
         self.0.lock().expect("tools broker").voice.shows = true;
@@ -213,9 +225,13 @@ impl Bridge {
                 tick,
                 draws,
             };
+            let taking = Duration::from_secs(1);
+            if self.hanging().is_none() {
+                let _shown = writeln!(io::stderr().lock(), "{}", busy.hangs(taking));
+            }
             self.hangs(
                 Instant::now()
-                    .checked_sub(Duration::from_secs(1))
+                    .checked_sub(taking)
                     .map(|since| (busy, since)),
             );
         }
@@ -718,6 +734,24 @@ mod tests {
         pub(crate) fn asked_since(&self, then: Instant) -> bool {
             self.0.lock().expect("tools broker").asked_since(then)
         }
+    }
+
+    #[test]
+    fn a_new_build_waits_for_a_page_whose_rule_hangs() {
+        let bridge = Bridge::default();
+        assert!(!bridge.page_ready());
+        let fault = json!({"rule": "marsh::rules::sink", "tick": 7});
+        let line = json!({"event": "hangs", "result": {"fault": fault}});
+        bridge.told(line.to_string().as_bytes());
+        assert_eq!(bridge.hanging().unwrap()["fault"]["tick"], 7);
+        thread::scope(|scope| {
+            let build = scope.spawn(|| bridge.page_ready());
+            thread::sleep(Duration::from_millis(50));
+            assert!(!build.is_finished());
+            // The page stopped the rule, and asks again.
+            assert_eq!(bridge.exchange(&[]), "");
+            assert!(build.join().unwrap());
+        });
     }
 
     #[test]

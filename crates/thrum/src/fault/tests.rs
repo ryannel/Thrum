@@ -4,6 +4,7 @@ use crate::prelude::*;
 
 #[test]
 fn a_rule_says_things_and_nobody_is_flooded() {
+    #[expect(clippy::needless_pass_by_value, reason = "a rule owns its parameters")]
     fn speak(everybody: Query<'_, Entity>) {
         for one in &everybody {
             log!(one, "is number {one}");

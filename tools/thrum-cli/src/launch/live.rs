@@ -350,7 +350,7 @@ fn promote_data(
     let check_ms = elapsed(check);
     let handoff = Instant::now();
     let bridge = &host.tools.bridge;
-    let waiting = host.web.is_some() && !bridge.ready();
+    let waiting = host.web.is_some() && !bridge.page_ready();
     let mut reply = Value::Null;
     if plan.content {
         if let Some(server) = &host.web {

@@ -157,7 +157,7 @@ impl Server {
         let sound = crate::launch::sound_module(cargo, crate::engine::Stage::Making)?
             .map(std::sync::Arc::new);
         write_inputs(cargo.directory, &root, pass)?;
-        let active = bridge.ready();
+        let active = bridge.page_ready();
         let handoff = if active {
             self.edition.lock().expect("game server edition").pending = Some(Pending {
                 number,
