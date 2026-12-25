@@ -9,10 +9,9 @@ fn cloud_ground_share() -> f32 {
     if !SHARED_LIGHT { return 1.0; }
     let clear = environment_light.sky_diffuse[3].w;
     if environment_light.sky_diffuse[2].w == 0.0 || clear <= 1e-8 { return cloud.look.z; }
-    let luma = vec3(0.2126, 0.7152, 0.0722);
-    let direct = dot(environment_directional.irradiance.rgb, luma)
+    let direct = dot(environment_directional.irradiance.rgb, REC709)
         * max(environment_directional.direction_to_light.y, 0.0);
-    let diffuse = dot(environment_light.horizontal_irradiance.rgb, luma);
+    let diffuse = dot(environment_light.horizontal_irradiance.rgb, REC709);
     return clamp((diffuse + direct * (1.0 - environment_light.sky_diffuse[4].w)) / clear, 0.0, 1.0);
 }
 
@@ -36,9 +35,16 @@ fn cloud_below(up: f32) -> CloudBelow {
     if environment_light.sky_diffuse[2].w != 0.0 {
         closed = smoothstep(0.2, 0.6, environment_light.sky_diffuse[4].w);
     }
-    let grey = UNDER_DECK * environment_light.horizontal_irradiance.rgb * mix(1.0, 0.8, smoothstep(0.0, 0.7, -up));
+    // The reading is of the last picture. Its share of the light it was read in holds when the Sun has
+    // jumped since, and its light does not.
+    let was = environment_light.sky_diffuse[3].w;
+    let now = 2.0 * PI * dot(cloud_ambient[0].rgb, REC709)
+        + dot(environment_directional.irradiance.rgb, REC709) * max(environment_directional.direction_to_light.y, 0.0);
+    let changed = select(1.0, now / was, was > 1e-8);
+    let grey = UNDER_DECK * changed * environment_light.horizontal_irradiance.rgb * mix(1.0, 0.8, smoothstep(0.0, 0.7, -up));
     return CloudBelow(vec4(grey * closed, 1.0 - closed), smoothstep(0.0, OPEN_HAZE, -up));
 }
+const REC709: vec3<f32> = vec3(0.2126, 0.7152, 0.0722);
 const FLOOR_HAZE: f32 = 0.09;
 const OPEN_HAZE: f32 = 0.2;
 // What the air under a closed deck shows of the light that the deck lets through.
@@ -91,7 +97,7 @@ fn cloud_deck_source(solar: vec3<f32>, phases: vec3<f32>, depths: vec2<f32>, gro
     }
     // Each hemisphere's value is half its radiance. The land out to the horizon is not all of the
     // game's one colour.
-    let land = mix(vec3(dot(cloud_ambient[1].rgb, vec3(0.2126, 0.7152, 0.0722))), cloud_ambient[1].rgb, 0.4);
+    let land = mix(vec3(dot(cloud_ambient[1].rgb, REC709)), cloud_ambient[1].rgb, 0.4);
     let sky = 2.0 * cloud_ambient[0].rgb * max(turned.y + 2.0 / 3.0 + up, 0.0) / span;
     let below = 2.0 * ground * land * max(turned.x + 2.0 / 3.0 - up, 0.0) / span;
     // Water takes a little of the red out of light that is scattered often.
