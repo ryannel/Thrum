@@ -88,6 +88,7 @@ members = [
     "examples/gunsmoke",
     "examples/dale",
     "examples/meadow",
+    "examples/woods",
     "examples/valley",
     "examples/town",
     "examples/helm-course",

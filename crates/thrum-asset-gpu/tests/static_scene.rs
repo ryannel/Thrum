@@ -67,6 +67,43 @@ impl FrameWorld for World {
     }
 }
 
+/// The same world with a tick done before every picture, so that each is drawn and shown.
+pub(super) struct Ticking;
+impl FrameWorld for Ticking {
+    type Page = SourceTick;
+    fn source(&self) -> SourceTick {
+        World.source()
+    }
+    fn has_current_page(&self) -> bool {
+        World.has_current_page()
+    }
+    fn is_threaded(&self) -> bool {
+        World.is_threaded()
+    }
+    fn advance(&mut self, now: Duration) -> Result<WorldAdvance, FrameError> {
+        let advance = World.advance(now)?;
+        Ok(WorldAdvance {
+            completed_ticks: 1,
+            ..advance
+        })
+    }
+    fn publication(&mut self) -> Result<WorldPublication<Self::Page>, FrameError> {
+        World.publication()
+    }
+    fn presentation_alpha_at(&self, now: Duration) -> f32 {
+        World.presentation_alpha_at(now)
+    }
+    fn display_phase_at(&self, now: Duration) -> f32 {
+        World.display_phase_at(now)
+    }
+    fn is_interpolating(&self) -> bool {
+        World.is_interpolating()
+    }
+    fn tick_due_time(&self) -> Option<Duration> {
+        World.tick_due_time()
+    }
+}
+
 pub(super) struct Source(pub(super) SyntheticView);
 impl SceneSource<SourceTick> for Source {
     fn extract(&self, into: &mut RenderExtractor, page: &SourceTick) -> ExtractReport {

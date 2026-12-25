@@ -391,7 +391,11 @@ struct IndirectMesh {
 }
 
 /// One 1×1 texel used for the normal, ORM and emissive classes the cooked material leaves unset.
-fn default_texel(device: &wgpu::Device, queue: &wgpu::Queue, texel: [u8; 4]) -> wgpu::TextureView {
+pub(crate) fn default_texel(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    texel: [u8; 4],
+) -> wgpu::TextureView {
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("cooked default texel"),
         size: wgpu::Extent3d {

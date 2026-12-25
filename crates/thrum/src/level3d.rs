@@ -25,6 +25,7 @@ use crate::{
 mod flooded;
 mod grass;
 mod image;
+mod plants;
 mod shapes;
 mod shown;
 mod soil;
@@ -35,6 +36,8 @@ mod water;
 pub(crate) use flooded::Flooded;
 #[cfg(feature = "play")]
 pub(crate) use grass::Grown;
+pub use plants::Plants;
+pub(crate) use plants::Wood;
 pub(crate) use shapes::Placed;
 pub use soil::{MapAsset, Noise, Soil, SoilAsset};
 pub use terrain::Terrain;
@@ -51,11 +54,8 @@ const SOIL_TERRAIN: u8 = 4;
 const WATER: u8 = 5;
 /// What a piece is to a body, written before the piece where it is not what every piece is.
 const FEEL: u8 = 6;
+const PLANTS: u8 = 7;
 
-#[expect(
-    clippy::large_enum_variant,
-    reason = "nearly every piece of a level is a model"
-)]
 #[derive(Clone, Debug, PartialEq)]
 enum Solid {
     Terrain(Terrain, Layer),
@@ -65,6 +65,8 @@ enum Solid {
     Box(Vec3, Vec3, Layer),
     /// A lake or a river, which cuts the terrain.
     Water(Water),
+    /// Plants that stand on the terrain.
+    Plants(Plants),
 }
 
 impl Solid {
@@ -72,6 +74,7 @@ impl Solid {
         match self {
             Self::Terrain(_, layer) | Self::Box(_, _, layer) => Some(*layer),
             Self::Model(_, _, layer) => *layer,
+            Self::Plants(plants) => plants.layer(),
             Self::Water(_) => None,
         }
     }
@@ -127,6 +130,10 @@ impl Solid {
                 WATER.write(writer);
                 water.write(writer);
             }
+            Self::Plants(plants) => {
+                PLANTS.write(writer);
+                plants.write(writer);
+            }
         }
     }
 }
@@ -167,6 +174,14 @@ pub(crate) enum Drawn<'t> {
 }
 
 impl Recipe {
+    /// The terrain a rule loaded.
+    fn loaded(&self) -> Option<&Terrain> {
+        self.pieces.iter().find_map(|piece| match &piece.solid {
+            Solid::Terrain(terrain, _) => Some(terrain),
+            _ => None,
+        })
+    }
+
     fn waters(&self) -> impl Iterator<Item = &Water> + Clone {
         self.pieces.iter().filter_map(|piece| match &piece.solid {
             Solid::Water(water) => Some(water),
@@ -276,9 +291,19 @@ impl Recipe {
         let drawn = match &piece.solid {
             Solid::Terrain(terrain, _) => Some(Drawn::Terrain(terrain)),
             Solid::Model(model, pose, _) => Some(Drawn::Model(model, *pose)),
-            Solid::Box(..) | Solid::Water(_) => None,
+            Solid::Box(..) | Solid::Water(_) | Solid::Plants(_) => None,
         };
         Some((piece.made, drawn))
+    }
+
+    /// What each plant of a planting looks like.
+    #[cfg(all(feature = "dev", feature = "play"))]
+    pub(crate) fn planted(&self, id: u64) -> Option<&Model> {
+        let piece = self.pieces.iter().find(|piece| piece.id.0 == id)?;
+        match &piece.solid {
+            Solid::Plants(plants) => Some(&plants.model),
+            _ => None,
+        }
     }
 
     /// The lake or the river at a place of its surface, and the line that poured it.
@@ -397,6 +422,8 @@ struct Source {
     entry: Option<usize>,
     /// The inside of a model, whose triangles say only where its surface is.
     inside: Option<Placed>,
+    /// Where a planting's trunks stand.
+    wood: Option<Arc<Wood>>,
 }
 
 /// The collision of a level, built from its recipe.
@@ -409,9 +436,17 @@ pub(crate) struct Built {
     bounds: Bounds3d,
     /// The terrain as its water cut it, for a level that has any.
     flooded: Option<Arc<Flooded>>,
+    /// Where the plants of each planting stand, by its place in the recipe.
+    woods: Vec<(usize, Arc<Wood>)>,
 }
 
 impl Built {
+    /// The terrain a level stands on, as its water cut it, if it has one.
+    fn ground<'t>(&'t self, recipe: &'t Recipe) -> Option<&'t Terrain> {
+        let cut = self.flooded.as_deref().map(Flooded::ground);
+        cut.or_else(|| recipe.loaded()).or(self.floor.land.as_ref())
+    }
+
     /// Build a recipe's collision, taking what stands unchanged from an earlier build.
     pub(crate) fn compile(recipe: &Recipe, floor: Floor, earlier: &Self) -> Result<Self> {
         let flooded = flooded(recipe, &floor, earlier.flooded.as_ref())?;
@@ -427,11 +462,17 @@ impl Built {
             flooded,
             ..Self::default()
         };
+        out.woods = plants::woods(
+            recipe,
+            out.ground(recipe),
+            out.flooded.as_deref(),
+            &earlier.woods,
+        )?;
         let mut bounds: Option<Bounds3d> = None;
         let mut next = 0;
         if let (Some(layer), Some(solid)) = (layer, solid) {
             let bit = out.bit(layer.layer)?;
-            let fixed = match (earlier.kept(&solid, bit, &mut next), &solid) {
+            let fixed = match (earlier.kept(&solid, bit, None, &mut next), &solid) {
                 (Some(fixed), _) => Ok(fixed),
                 (None, Solid::Terrain(land, _)) => {
                     let field = land.field(true);
@@ -452,6 +493,7 @@ impl Built {
                 fixed: fixed.map_err(|error| refused("the scene's ground", error.to_string()))?,
                 entry: None,
                 inside: None,
+                wood: None,
             });
         }
         for (entry, piece) in recipe.pieces.iter().enumerate() {
@@ -473,9 +515,20 @@ impl Built {
                 (Solid::Terrain(..), Some(cut)) => Solid::Terrain(cut.clone(), layer),
                 (solid, _) => solid.clone(),
             };
-            let fixed = match earlier.kept(&solid, bit, &mut next) {
+            let wood = out.woods.iter().find(|(planting, _)| *planting == entry);
+            let wood = wood.map(|(_, wood)| Arc::clone(wood));
+            // A planting where nothing stands has no trunk.
+            if wood.as_ref().is_some_and(|wood| wood.places().is_empty()) {
+                continue;
+            }
+            let fixed = match earlier.kept(&solid, bit, wood.as_ref(), &mut next) {
                 Some(fixed) => fixed,
-                None => build(&solid, bit, inside.as_ref())?,
+                None => match &wood {
+                    Some(wood) => wood
+                        .trunks(bit)
+                        .map_err(|error| refused("plants", error.to_string()))?,
+                    None => build(&solid, bit, inside.as_ref())?,
+                },
             };
             let (min, max) = fixed.world_bounds();
             let reach = Bounds3d::new(
@@ -490,6 +543,7 @@ impl Built {
                 fixed,
                 entry: Some(entry),
                 inside,
+                wood,
             });
         }
         out.bounds = bounds.unwrap_or_default();
@@ -527,8 +581,20 @@ impl Built {
 
     /// The piece built before for a solid. Levels keep their order from one edit to the next, so
     /// the search begins after the piece it found last.
-    fn kept(&self, solid: &Solid, bit: u8, next: &mut usize) -> Option<Fixed> {
-        let same = |source: &Source| source.bit == bit && source.solid.same_shape(solid);
+    fn kept(
+        &self,
+        solid: &Solid,
+        bit: u8,
+        wood: Option<&Arc<Wood>>,
+        next: &mut usize,
+    ) -> Option<Fixed> {
+        let same = |source: &Source| {
+            source.bit == bit
+                && match (&source.wood, wood) {
+                    (Some(known), Some(wood)) => Arc::ptr_eq(known, wood),
+                    _ => source.solid.same_shape(solid),
+                }
+        };
         let (before, after) = self.sources.split_at((*next).min(self.sources.len()));
         let found = match after.iter().position(same) {
             Some(ahead) => before.len() + ahead,
@@ -590,10 +656,7 @@ fn flooded(
     let missing = |reason: String, fix: &'static str| {
         Err(Error::refused("T0622", "level water", reason, fix))
     };
-    let loaded = recipe.pieces.iter().find_map(|piece| match &piece.solid {
-        Solid::Terrain(terrain, _) => Some(terrain),
-        _ => None,
-    });
+    let loaded = recipe.loaded();
     if loaded.is_some() && floor.layer.is_some() && floor.land.is_none() {
         return missing(
             "the scene's own ground is level, and lies across every hollow that holds water"
@@ -655,7 +718,7 @@ fn build(solid: &Solid, bit: u8, inside: Option<&Placed>) -> Result<Fixed> {
                 .solid_box(bit, point(*centre), edges.map(point))
                 .map_err(invalid("box"))
         }
-        Solid::Water(_) => Err(refused("water", "it is not solid".to_owned())),
+        Solid::Water(_) | Solid::Plants(_) => Err(refused("water", "it is not solid".to_owned())),
         Solid::Model(..) => {
             let placed = inside.expect("a model has an inside");
             if let Some(fault) = placed.fault() {
@@ -1124,8 +1187,11 @@ impl<'t> Level3d<'t> {
             let pieces = level.built.sources.iter().filter_map(|source| {
                 let (min, max) = source.fixed.world_bounds();
                 // The scene's own ground is as large as the world, and does not change but by water.
-                let ground = match &source.solid {
-                    Solid::Terrain(terrain, _) if level.built.flooded.is_some() => terrain.id(),
+                let ground = match (&source.solid, &source.wood) {
+                    (_, Some(wood)) => wood.key(),
+                    (Solid::Terrain(terrain, _), _) if level.built.flooded.is_some() => {
+                        terrain.id()
+                    }
                     _ => 0,
                 };
                 let id = match source.entry {
@@ -1151,6 +1217,10 @@ impl<'t> Level3d<'t> {
         let name = move |source: &Source| match (&source.solid, source.entry) {
             // No handle is so high, because they are given from the first.
             (Solid::Terrain(terrain, _), _) if cut => terrain.low_id() | 1 << 63,
+            // Water may take some of its plants away.
+            (Solid::Plants(_), _) if cut => {
+                source.wood.as_ref().map_or(0, |wood| wood.low_key()) | 1 << 63
+            }
             (_, None) => 0,
             (_, Some(entry)) => names[entry].id.0,
         };
@@ -1186,7 +1256,7 @@ impl<'t> Level3d<'t> {
                 Bounds3d::centered(*centre, *size).contains(thing)
             }
             (_, Some(placed)) => placed.holds(thing),
-            _ => false,
+            _ => source.wood.as_ref().is_some_and(|wood| wood.holds(thing)),
         }
     }
 
@@ -1274,7 +1344,7 @@ impl<'t> Level3d<'t> {
                     over.is_some_and(|height| centre.y <= height)
                 }
                 (_, Some(placed)) => placed.holds(centre),
-                _ => false,
+                _ => source.wood.as_ref().is_some_and(|wood| wood.holds(centre)),
             };
             if holds {
                 found(piece);
@@ -1667,7 +1737,7 @@ impl LevelMut3d<'_> {
         self.push(Solid::Box(center, size, layer), feel)
     }
 
-    /// Replace the level with a terrain, drawn and solid. Pour water after it.
+    /// Replace the level with a terrain, drawn and solid. Pour water and plant after it.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -1679,14 +1749,24 @@ impl LevelMut3d<'_> {
     #[cfg_attr(feature = "dev", track_caller)]
     pub fn load(&mut self, terrain: &Terrain, layer: impl Into<SolidLayer>) -> LevelPiece {
         let prior = self.prior.next;
-        let poured = |piece: &Piece| piece.id.0 > prior && matches!(piece.solid, Solid::Water(_));
-        if self.recipe().pieces.iter().any(poured) {
-            self.refuse(Error::refused(
-                "T0622",
-                "level water",
-                "load clears the level, and this rule has already poured water into it",
-                "Load the terrain first, and pour after it.",
-            ));
+        let laid = self.recipe().pieces.iter().find_map(|piece| {
+            Some(match &piece.solid {
+                _ if piece.id.0 <= prior => return None,
+                Solid::Water(_) => (
+                    "level water",
+                    "load clears the level, and this rule has already poured water into it",
+                    "Load the terrain first, and pour after it.",
+                ),
+                Solid::Plants(_) => (
+                    "level plants",
+                    "load clears the level, and this rule has already planted on it",
+                    "Load the terrain first, and plant after it.",
+                ),
+                _ => return None,
+            })
+        });
+        if let Some((object, reason, fix)) = laid {
+            self.refuse(Error::refused("T0622", object, reason, fix));
             return LevelPiece(0);
         }
         let (width, depth) = terrain.size();

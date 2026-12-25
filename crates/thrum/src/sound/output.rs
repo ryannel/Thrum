@@ -478,6 +478,8 @@ impl Output {
                             product.name
                         ));
                         self.refused.insert(id, product);
+                    } else if let Some(kept) = self.backend.kept() {
+                        kept.cooked_music(&product.name, &track.layers, &product.bytes);
                     }
                     continue;
                 }
@@ -496,6 +498,9 @@ impl Output {
                     });
                 match added {
                     Ok(Ok(track)) => {
+                        if let Some(kept) = self.backend.kept() {
+                            kept.cooked_music(&product.name, &track.layers, &product.bytes);
+                        }
                         self.tracks.insert(id, track);
                     }
                     Ok(Err(refusal)) => {
@@ -694,14 +699,9 @@ impl Output {
         };
         let name = self.names.get(id).cloned().unwrap_or_default();
         for (layer, own) in track.layers.iter().enumerate() {
-            let name = if own.is_empty() {
-                name.clone()
-            } else {
-                format!("{name}: {own}")
-            };
             let fact = Fact {
                 volume: gains.get(layer).copied().unwrap_or(0.0),
-                ..kept::fact(Kind::Music, name)
+                ..kept::fact(Kind::Music, kept::layer_name(&name, own))
             };
             self.backend.tell_layer(track.id, layer, fact);
         }
