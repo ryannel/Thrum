@@ -143,3 +143,71 @@ fn a_rule_reads_the_zoom_that_its_player_reached() -> Result {
     assert_eq!(game.resource::<Seen>()?.0, num(2.0));
     Ok(())
 }
+
+/// The pause menu gives it other keys or another stick, and the wheel and the pinch stay beside them.
+#[test]
+fn a_player_gives_a_zoom_other_keys_in_the_pause_menu() -> Result {
+    #[derive(LocalActions)]
+    struct Map {
+        #[bind(Mouse::wheel(), Touch::pinch(), Keys::UP_DOWN, Pad::DPAD_Y)]
+        zoom: Zoom,
+    }
+    fn look(mut camera: Screen<'_, Camera2d>, view: MyInput<'_, Map>) {
+        camera.rig().zoom = view.zoom.times().f32();
+    }
+    fn picture(game: &mut TestGame) -> Result {
+        game.screen().picture(true)
+    }
+    fn click(game: &mut TestGame, label: &str) -> Result {
+        game.screen().click(label)?;
+        picture(game)
+    }
+    fn tap(game: &mut TestGame, key: Key) -> Result {
+        game.screen().key(key, true);
+        picture(game)?;
+        game.screen().key(key, false);
+        picture(game)
+    }
+    let mut game = Game::new("Map")
+        .scene(|scene: &mut Scene| {
+            scene.each_frame(look);
+            scene.pause_menu(PauseMenu::new());
+        })
+        .test()?;
+    game.step()?;
+    tap(&mut game, Key::Escape)?;
+    click(&mut game, "Options")?;
+    click(&mut game, "Controls")?;
+    let shown = |game: &mut TestGame| game.screen().shown("Zoom").unwrap_or_default();
+    assert_eq!(shown(&mut game), "Wheel, ↑/↓, D-pad");
+    click(&mut game, "Zoom")?;
+    assert!(
+        game.screen()
+            .has_text("Press a key for out, or push a stick")
+    );
+    tap(&mut game, Key::Q)?;
+    assert!(game.screen().has_text("Press a key for in"));
+    tap(&mut game, Key::E)?;
+    assert_eq!(shown(&mut game), "Wheel, Q/E, D-pad");
+    click(&mut game, "Zoom")?;
+    game.screen().pad_stick(Pad::RIGHT_STICK, 0.0, 1.0);
+    picture(&mut game)?;
+    game.screen().pad_stick(Pad::RIGHT_STICK, 0.0, 0.0);
+    picture(&mut game)?;
+    assert_eq!(shown(&mut game), "Wheel, Q/E, Right stick");
+    click(&mut game, "Back")?;
+    click(&mut game, "Resume")?;
+
+    let times = |game: &mut TestGame| game.screen().zoom(Map::ZOOM).times();
+    game.screen().key(Key::Up, true);
+    game.screen().advance(seconds(1))?;
+    assert_eq!(times(&mut game), 1, "it has given up this key");
+    game.screen().key(Key::E, true);
+    game.screen().advance(seconds(0.5))?;
+    let near = times(&mut game);
+    assert!(near > num(1.3), "{near:?}");
+    game.screen().key(Key::E, false);
+    game.screen().wheel(-3.0);
+    assert!(times(&mut game) < near, "the wheel goes on working");
+    Ok(())
+}
