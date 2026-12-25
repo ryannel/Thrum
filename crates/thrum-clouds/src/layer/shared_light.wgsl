@@ -125,11 +125,13 @@ fn cloud_air(world: vec3<f32>, uv: vec2<f32>) -> EnvironmentAerial {
 
 // Far off, one bank of a broken deck stands behind the gap in another. The coarse levels that a far
 // view reads leave the gaps open, and a low Sun shows them as rows of bright dashes. This is what
-// closes them: a bank with this share of the view at this distance, and none near by.
+// closes them: a bank with this share of the view at this distance, and none near by. When the Sun
+// is gone the gaps are the brightest part of the sky, so they close nearer.
 fn cloud_far_banks(camera: vec3<f32>, ray: vec3<f32>) -> vec2<f32> {
     if !SHARED_LIGHT || cloud.look.w == 0.0 || ray.y <= 0.0 || camera.y >= cloud.heights.x { return vec2(0.0); }
     let distance = (mix(cloud.heights.x, cloud.heights.y, 0.3) - camera.y) / ray.y;
-    return vec2(distance, 0.98 * cloud.look.w * smoothstep(10000.0, 26000.0, distance));
+    let reach = mix(0.5, 1.0, smoothstep(0.0, 0.17, atmosphere.sun_lux.y));
+    return vec2(distance, 0.98 * cloud.look.w * smoothstep(10000.0 * reach, 26000.0 * reach, distance));
 }
 
 // The world of a march is flat, and a round one brings its deck down to the horizon. A view just

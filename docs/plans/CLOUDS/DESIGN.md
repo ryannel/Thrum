@@ -75,6 +75,14 @@ absolute time, which would throw the sky across the map when the wind changes. T
 change with coverage or type, or every cloud would jump. Fog banks may drift, but the shore mask, the ground's height
 and the datum are world factors and stay put (`model/tests/ground_place.rs`).
 
+### Coverage is not the share of the sky that is cloud
+
+What a coverage covers depends on the type. A deck is empty below 0.55 and closed at 0.9, banks at the SDK's `cloudy` show
+from 0.65 and cover six tenths at most, and heaps cover a fifth at 1. A game asks for a share, so the SDK keeps the share
+and works out the coverage when it draws (`thrum/src/weather/cover.rs`). Banks that are to cover more than they can take a
+type nearer to a deck. The tables were measured on the CPU field over the sky above 3°, and a test measures them again
+(`hosted/outdoors/clouds/tests.rs`), so change them with the field.
+
 ### Time: drift at the display's time, evolution on the tick
 
 Drift is evaluated at the display's phase and evolution at the committed tick. At 60× time-lapse in a 40 m/s wind, drift
@@ -195,8 +203,8 @@ deck. Before, each reader had its own light, and a card got a fifth of what the 
   (`cloud_deck_share`).
 - The deck comes down to the horizon, and under a closed one the haze has the deck's colour. The clear sky once showed
   below the last clouds as a bright band.
-- Past 10 km a broken deck closes, because one bank stands behind the gap in another (`cloud_far_banks`). The coarse
-  levels leave those gaps open, and a low Sun showed them as rows of bright dashes. The rays there are the longest of a
+- Past 10 km a broken deck closes, because one bank stands behind the gap in another (`cloud_far_banks`), and past 5 km
+  at sunset. The coarse levels leave those gaps open, and a low Sun showed them as rows of bright dashes. The rays there are the longest of a
   picture, and they now end at the banks that close them.
 - Land below the horizon is drawn in clear daylight, and the view gives it the share that this sky lets through.
 
@@ -222,7 +230,7 @@ view over as many more frames.
 - **Steps.** In sparse skies a step inside cloud is about `max(42 m, 0.0018 × distance)`, split in three on entry or
   where optical depth changes quickly, with at most 72 extra samples. `Shade::with_lengthening_steps(n)` lengthens a
   ray's step with the samples it has spent, doubled after `n`. A dispatch waits for its longest rays, those that pass
-  many distant clouds, and they cost the same at 320×180 as at 1280×720. The SDK's sky uses 8.
+  many distant clouds, and they cost the same at 320×180 as at 1280×720. The SDK's sky uses 12.
 - **Programs.** Each pass has a program of its own with one call of the march, because a compiler copies the whole march
   out at each call. One program with every mode took a minute to compile. Constants that a sky never changes are fixed
   when the program is made (`layer/programs.rs`), and the diagnostic knobs that need the rest ask for the larger program.
@@ -320,7 +328,7 @@ together.
 | Presentation delay is even and at least 2 ticks with plumes, and at least one tick a part with puffs; coarse levels need plumes | `clouds/src/weather_volume.rs` |
 | Local light refreshes when the volume's key turns, the path turns past cos 0.99985, or 4 weather seconds pass (16 in the SDK's sky) | `layer/light_cache.rs` |
 | History is bounded past a coverage or type change of 0.015, or a Sun turn of 0.008 rad (below 12.7°, 0.0015 in the sine of its elevation); full trace at 0.25, or 0.08 rad; dropped past 0.75 weather seconds a cycle | `layer/refresh.rs`, `layer/tests.rs` |
-| The overlay redraws whole when the Sun moves over 0.1° in an update, otherwise in 8 slices | `layer/overlay.rs` |
+| The overlay redraws whole when the Sun moves over 0.1° in an update, otherwise in 8 slices: every 120 ticks, and at once when coverage or type has changed by 0.003 | `layer/overlay.rs` |
 | Map and Sun path work with WebGPU's default limits | `clouds/tests/portable_limits_gpu.rs` |
 
 The `*_gpu.rs` files in `clouds/tests/` compare the GPU with the CPU model. Change a density function in Rust and WGSL
