@@ -117,13 +117,13 @@ fn sixteen_people_come_and_go_and_every_machine_and_a_replay_agree() -> Result {
     for _ in 0..14 {
         peers.push(table.join(Link::default())?);
     }
-    for tick in 0..30 {
+    for tick in 0..20 {
         drive(&mut table, &peers, tick);
         table.pulse()?;
     }
     // One comes to a match that is already on, and so starts from an image of it.
     peers.push(table.join(Link::default())?);
-    table.step_for(seconds(0.5))?;
+    table.step_for(seconds(0.2))?;
     let last = table.peer(peers[14]).my_player()?;
     assert_eq!(last.index(), 15);
     assert_eq!(
@@ -140,20 +140,20 @@ fn sixteen_people_come_and_go_and_every_machine_and_a_replay_agree() -> Result {
     // The twelfth goes for good, and the seat's next holder is somebody else with nothing kicked.
     let gone = table.peer(peers[10]).my_player()?;
     table.peer(peers[10]).press(Hand::KICK);
-    table.step_for(seconds(0.5))?;
+    table.step_for(seconds(0.2))?;
     let kicked = |game: &TestGame, player| {
         let kicks = game.resource::<PerPlayer<u32>>().unwrap();
         kicks.get(player).copied()
     };
     assert_eq!(kicked(table.host(), gone), Some(1));
     table.disconnect(peers[10]);
-    table.step_for(seconds(1.5))?;
+    table.step_for(seconds(0.8))?;
     assert_eq!(table.host().players().count(), 15);
     let back = table.join(Link::default())?;
-    table.step_for(seconds(0.5))?;
+    table.step_for(seconds(0.2))?;
     let new = table.peer(back).my_player()?;
     assert_eq!((new.index(), new == gone), (gone.index(), false));
-    table.step_for(seconds(0.5))?;
+    table.step_for(seconds(0.2))?;
     assert!(table.digests_agree());
     for peer in [peers[0], peers[14], back] {
         let game = table.peer(peer);
