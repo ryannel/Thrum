@@ -12,7 +12,7 @@ mod weather_volume;
 
 pub use ground::{GroundConfig, GroundField, GroundProducts};
 pub use layer::front::{FrontReport, front_extinction};
-pub use layer::light_cache::{LightRecord, LocalLight};
+pub use layer::light_cache::{LightRecord, LocalLight, NoLightCache};
 pub use layer::{SkyProducts, SkyProfile};
 #[cfg(target_arch = "wasm32")]
 pub use shade::{CloudSubmission, HeapedRecord, VolumeSubmission};
@@ -92,6 +92,8 @@ pub enum Error {
     Unsupported(&'static str),
     /// The prepared device has insufficient capacity for a cloud product.
     DeviceLimit(&'static str),
+    /// A shade was made from other weather than the game's field. It names what differs.
+    Disagrees(&'static str),
 }
 
 impl std::fmt::Display for Error {
@@ -102,6 +104,10 @@ impl std::fmt::Display for Error {
             Self::Unsupported(reason) | Self::DeviceLimit(reason) => {
                 write!(f, "cloud GPU product: {reason}")
             }
+            Self::Disagrees(what) => write!(
+                f,
+                "the shade and the game's cloud field have a different {what}: make both from one"
+            ),
         }
     }
 }
@@ -110,7 +116,10 @@ impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Model(error) => Some(error),
-            Self::Unsupported(_) | Self::DeviceLimit(_) | Self::InputUnavailable => None,
+            Self::Unsupported(_)
+            | Self::DeviceLimit(_)
+            | Self::Disagrees(_)
+            | Self::InputUnavailable => None,
         }
     }
 }

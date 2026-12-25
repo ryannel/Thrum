@@ -104,7 +104,6 @@ fn cloud_history_keeps_uniform_radiance_across_storage_changes() {
         uniform.render_extent = [2 * SIDE; 2];
         uniform.active_extent = [SIDE; 2];
         uniform.per_pixel_stops = sparse_sky;
-        uniform.sparse_stops = sparse_sky;
         uniform.inverse_raster = raster.inverse().to_cols_array_2d();
         uniform.previous_raster = raster.to_cols_array_2d();
         let metadata = [0x3c00, 0x3800, 0, 0];

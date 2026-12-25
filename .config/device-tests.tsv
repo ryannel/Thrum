@@ -746,6 +746,7 @@ v1-game::it	mesh_stage_gpu::valley::fixed_stops	ignored:feature:v1-game:draw-pro
 v1-game::it	mesh_stage_gpu::valley::shadow_equal	ignored:feature:v1-game:draw-probe,creation-counters
 v1-game::it	mesh_stage_gpu::valley::shadow_parity	ignored:feature:v1-game:draw-probe,creation-counters
 v1-game::it	mesh_stage_gpu::valley::valley_cull_equal	ignored:feature:v1-game:draw-probe,creation-counters
+v1-game::it	placed::clouds_depth_contract_gpu::clouds_sky_contract::a_held_sky_beside_land_leaves_the_reactive_mask_near_zero	workspace
 v1-game::it	placed::clouds_depth_contract_gpu::clouds_sky_contract::inside_upper_cloud_compose_interpolates_only_sky_stops	workspace
 v1-game::it	placed::clouds_depth_contract_gpu::clouds_sky_contract::reactive_mask_distinguishes_held_reset_and_changing_clouds	workspace
 v1-game::it	placed::clouds_depth_contract_gpu::clouds_sky_contract::reactive_mask_tracks_the_drifting_cloud_history	workspace

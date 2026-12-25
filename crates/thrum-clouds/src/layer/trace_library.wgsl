@@ -1,3 +1,7 @@
+// Multi-scale relief in the light of billows, from the `cloud billow detail` quality knob.
+// It changes how a cloud is lit and never what is cloud.
+var<private> cloud_billow_detail: bool = false;
+
 @group(2) @binding(11) var shape_noise: texture_3d<f32>;
 @group(2) @binding(12) var detail_noise: texture_3d<f32>;
 

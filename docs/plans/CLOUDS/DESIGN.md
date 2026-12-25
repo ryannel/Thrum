@@ -100,7 +100,8 @@ menu or an effect would drift from it. Its fast days speed up the Sun and the cl
 
 A heaped cell is born, grows and thins on its own clock. Births are jittered over the whole period, because aligned
 births make the sky pulse (`model/tests/births.rs`). `HeapedForm` chooses what fills a cell. One field uses one form.
-Set the same one on the game's `Field` and on `Shade` (`with_heaped_form`), because nothing checks that they match:
+Set the same one on the game's `Field` and on `Shade` (`with_heaped_form`). `Shade::agreeing_with(&field)` refuses a
+shade whose seed, model, types or form is another, so call it wherever the rules ask a field about the same clouds:
 
 - **`Puffs`**, the default: 10 to 16 thermals, each a leaning stack of spheres, sharing a condensation base
   (`model/src/field/puff.rs`). A thermal's first sphere is at most twice the fade length. Larger ones read as a dome,
@@ -128,6 +129,10 @@ With plumes the whole volume shares one published pair of keys and fills a third
 published only when complete, so no reader meets two weathers at a face (`weather_volume/keys.rs`). Picture and shade
 therefore show the shape as it was one presentation delay ago, 30 ticks by default. With puffs, each part of the volume
 has its own keys and an apron read with the same keys (`weather_volume/part_keys.rs`).
+
+A puff cell's spheres follow from the cell and the field alone; the weather's clock moves only its age, strength and
+lift. So the map and the volume keep the spheres of the cells they show (`weather_volume/cell_shapes.rs`), and work out
+those of a cell that enters.
 
 Beyond the fine levels, puffs fall back to the map's column form. Plumes read **sparse coarse levels** out to the
 horizon if the profile lists any, as the valley's does; otherwise, as in the forest mist, each sample walks the
@@ -219,10 +224,11 @@ A valley sample needs depth toward the Sun and the sky through the cloud close b
 nodes that share the volume's levels and pages. It stores depths and probe results, never the Sun's colour, the phase or
 anything that depends on the view, so turning the camera costs nothing. A brick's light is read only once it is filled
 for that brick. Until then a sample uses the next coarser level or the Sun path, **never** taps, because a frame that
-falls back to taps is slow exactly when the camera moves fast. Taps remain as a diagnostic knob, and run without a
-warning when the cache is larger than the device's storage binding limit, so check `LightRecord` after enlarging the
-volume. A deck's density is in no level, so clear air in the coarse levels covers nothing of it: its light fades out with
-the fine levels, and past them its sky access comes from the condensate above the sample.
+falls back to taps is slow exactly when the camera moves fast. Taps remain as a diagnostic knob, and as the slow way of
+a sky with no cache: `LightRecord::without` says why, either that the cache is larger than the device's storage binding
+or that ground condensate has its binding, and the SDK tells a game's maker of the first. A deck's density is in no
+level, so clear air in the coarse levels covers nothing of it: its light fades out with the fine levels, and past them
+its sky access comes from the condensate above the sample.
 
 The steady refresh takes 512 columns and bricks a frame, whatever the picture's size.
 `Shade::with_local_light_refresh` takes fewer over a longer age, and then spreads what a turning sky refreshes for the
@@ -236,6 +242,12 @@ view over as many more frames.
   where optical depth changes quickly, with at most 72 extra samples. `Shade::with_lengthening_steps(n)` lengthens a
   ray's step with the samples it has spent, doubled after `n`. A dispatch waits for its longest rays, those that pass
   many distant clouds, and they cost the same at 320×180 as at 1280×720. The SDK's sky uses 12.
+  So tracing a quarter of the rays behind ground condensate took two thirds of the time. No sparse level says there where
+  the air is clear, so one sample of a triple step asks (`cloud_leaves_clear`), and only cloud is stepped through. A step
+  is 4 times as long where less than a tenth of the light is left, and up to 2.5 times in thin puffs
+  (`cloud_step_share`). Plumes drew contour lines with that, and lost their edges where the search read them eroded.
+  A puff's own way to the Sun answers for two samples, and all rays ask at the same steps, because rays run in groups
+  that wait for each other: when each ray took its own turn, it saved nothing.
 - **Programs.** Each pass has a program of its own with one call of the march, because a compiler copies the whole march
   out at each call. One program with every mode took a minute to compile. Constants that a sky never changes are fixed
   when the program is made (`layer/programs.rs`), and the diagnostic knobs that need the rest ask for the larger program.
@@ -244,11 +256,12 @@ view over as many more frames.
 - **Sparse refresh.** Stride 2 or 4 traces one texel a block and reprojects the rest along the cloud's motion.
 - **Land.** `Stops` (`layer/prepare.rs`) is fixed by what the scene declares, never by the amount of fog, or clouds
   would change as mist forms. *With ground*, each render pixel keeps a stop at its own depth, because blending a near
-  and a far stop cannot give the mist in front of a middle hill. The layer scale is then fixed at 100% and every texel
-  is traced every frame, so the stride saves nothing. *Plumes without ground or placed shapes* keep the same stops but
-  refresh sparsely. A carried stop must match its surface within 4%, or the block is traced again
-  (`layer/land_history.wgsl`). *Any other sky* keeps one stop a texel. So **adding ground to a plume sky changes the sky
-  too**: it loses the sparse refresh, the light cache and the valley light.
+  and a far stop cannot give the mist in front of a middle hill. The layer scale is then fixed at 100%. *Plumes without
+  placed shapes* have the same stops. Both refresh sparsely: a pass before the trace gives each block that is not due its
+  own stops again, and a stop that matches no surface within 4% has the block traced after all
+  (`layer/land_history.wgsl`). That pass has bindings of its own, because the trace behind ground condensate uses every
+  texture that WebGPU promises. *Any other sky* keeps one stop a texel. **Adding ground to a plume sky still changes the
+  sky**: it loses the light cache and the valley light.
 
 **Weather change under history** is judged over the whole refresh cycle, not against the last frame
 (`layer/refresh.rs`). Small changes keep history, moderate ones bound it to fresh neighbours, and a jump traces
@@ -338,8 +351,9 @@ together.
 
 The `*_gpu.rs` files in `clouds/tests/` compare the GPU with the CPU model. Change a density function in Rust and WGSL
 together: erosion is in `model/src/field/puff.rs`, `weather_volume/threshold.wgsl` and `weather_volume/material.wgsl`.
-Rust's erosion constants reach WGSL through `clouds/src/noise.rs`, but the default view overrides several with its own
-numbers ([below](#known-limits)), and the parity tests run without them. `form_digest` (`clouds/src/lib.rs`) hashes the
+Rust's erosion constants reach WGSL through `clouds/src/noise.rs`, and every reader uses those: the view, the light cache,
+the Sun path, the overlay and the view volume. The view had numbers of its own until 25 December 2026. The shade was then
+up to six times as dense at a cloud's edge as the cloud that cast it. `form_digest` (`clouds/src/lib.rs`) hashes the
 form's sources, so a picture can be tied to the form that drew it.
 
 ## What was tried and failed
@@ -378,11 +392,6 @@ form's sources, so a picture can be tied to the form that drew it.
 - **The valley sky is too expensive.** On 16 December 2026, on the owner's Mac under load at 1920×1080, the trace took
   11 ms of a 22 ms frame: 57% stepping through space, 19% light, 12% density reads and 8% erosion. The next gain is in
   visiting less empty and faint cloud.
-- **View and shade use different edges.** Billow detail is on by default, and only skies with coarse levels have the
-  knob to turn it off. In every plume trace and the light cache it replaces `PLUME_EXPOSURE`, `PLUME_COHERENCE_RANGE`
-  and the noise weights with literals in `weather_volume/material.wgsl` and `weather_volume/threshold.wgsl`, and drops
-  `PLUME_EDGE_FLOOR`. The Sun path, the overlay, the view volume and the CPU query keep the Rust constants. Changing
-  those moves the shade and the query and hardly the picture, and a plume near the camera differs across the handover.
 - **A high Sun flattens broad lobes of placed clouds** into one even tone. The voxels hold the relief, since the same
   lobe reads well at a 10° Sun. The cause is the diffuse term. A finer Sun march, a one-sided density probe and a
   stronger response to local depth did not help. Try the lit plane's turn, then the boundary depth, then the type's
