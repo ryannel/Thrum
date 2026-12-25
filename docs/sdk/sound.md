@@ -393,9 +393,9 @@ pitch with the names on it, and a line for each sound that is green where it com
 
 `thrum mcp` has the same for the game that is running. `listen` with `{"ticks":300}` plays a paused game on and tells of
 those five seconds. `listen` with `{"seconds":20}` tells of the last twenty of a game that somebody is playing, and
-`"all":true` is `--all`. `{"ticks":300,"only":"sounds/step"}` plays on and hears that sound by itself. Its first line
-says which seconds of the run these are, and every other time is counted from the run's beginning too. Of a running game
-the last two minutes are kept: ask for more, and that line says what is missing.
+`"all":true` is `--all`. `listen` with `{"ticks":300,"only":"sounds/step"}` plays on and hears that sound by itself. The
+first line of an answer says which seconds of the run these are, and every other time is counted from the run's beginning
+too. Of a running game the last two minutes are kept: ask for more, and that line says what is missing.
 
 ### Make a sound come through
 
