@@ -271,6 +271,10 @@ across a teleport. A control function may use its character, its input, `Random`
 and events it sends. Queries, `Space2d`, spawns, rigid bodies and writes to a resource are refused at startup (`T0241`)
 unless the line says `.unpredicted()`, because a copy of one character cannot answer a question about the others.
 
+**An event is shown at its moment.** A tick has two (`frame/events.rs`): what a rule sent because of a button or a
+command it read is shown in the first picture after the tick, and everything else as the picture reaches the tick's end,
+where what moved is drawn. A blow is so seen and heard in one picture at any rate, and no button answers late.
+
 **A predicted event is shown once.** It is keyed by tick, player, rule and position (`prediction/emissions.rs`), so the
 confirmed one does not sound again.
 

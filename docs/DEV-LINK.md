@@ -59,13 +59,14 @@ list of nested field names.
 `unassigned` without `name`. Input `edit` uses `kind` of `hold`,
 `release`, `press` or `steer`. Steering takes a numeric `x` and optional
 `y`. A steering value for a heading is in turns, and
-an aim takes its yaw as `x` and its pitch as `y`, both in turns. A timed hold or steer
+an aim takes its yaw as `x` and its pitch as `y`, both in turns. A zoom takes how many
+times larger things are drawn as `x`. A timed hold or steer
 lasts 1 to 120 eligible game ticks. A press takes one tick, and a release
 has no duration. A paused edit does not consume any of those ticks.
 
 While the game is paused, a hold, press or steer without `ticks` is refused with
-an error that names `ticks`, and nothing of it is kept. A heading's steer is the
-exception: it turns the player at the next tick either way. An action whose map
+an error that names `ticks`, and nothing of it is kept. A steer of a heading, an aim or
+a zoom is the exception: it is taken at the next tick either way. An action whose map
 belongs to a context that is not open, such as play under a menu, is ignored as
 a key would be. Release a hold or steer that was ignored before you send it
 again.

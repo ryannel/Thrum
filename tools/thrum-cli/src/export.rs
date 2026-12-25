@@ -212,7 +212,8 @@ impl Plan<'_> {
         build
             .args(["--locked", "--release", "--message-format=json"])
             .env("THRUM_CHECKED_RULES_DIGEST", self.digest)
-            .env("CARGO_PROFILE_RELEASE_STRIP", "debuginfo")
+            .env("CARGO_PROFILE_RELEASE_STRIP", strip(target))
+            .env("CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_STRIP", "none")
             .env_remove("THRUM_DEV_WEB_LIBRARY");
         // This repository's examples compile the engine with themselves.
         // A container's own Cargo asks for the engine there.
@@ -438,6 +439,16 @@ pub(super) fn content(directory: &Path) -> Result<String> {
     Ok(serde_json::to_string(&content)?)
 }
 
+/// What a release build takes out of its programs. Rust 1.99 and 1.100 for the Mac ship a strip tool that
+/// cannot start and says so at length, so there `xcrun strip` does all of it, in `mac`.
+fn strip(target: ExportTarget) -> &'static str {
+    if target == ExportTarget::Mac {
+        "none"
+    } else {
+        "debuginfo"
+    }
+}
+
 /// `--mac`: an app bundle with the game and its cooked store inside. Not signed: signing and
 /// notarising need the maker's own Apple developer identity.
 fn mac(plan: &Plan<'_>, folder: &Path) -> Result<Value> {
@@ -473,8 +484,8 @@ fn mac(plan: &Plan<'_>, folder: &Path) -> Result<Value> {
             ("NSPrincipalClass", "NSApplication"),
         ]),
     )?;
-    // Rust's release strip leaves the linker's debug map, which names the object files the
-    // standard library and C dependencies were linked from by their paths on this Mac.
+    // This also takes out the linker's debug map, which names the object files the standard library
+    // and C dependencies were linked from by their paths on this Mac.
     let stripped = std::process::Command::new("xcrun")
         .args(["strip", "-S"])
         .arg(&program)

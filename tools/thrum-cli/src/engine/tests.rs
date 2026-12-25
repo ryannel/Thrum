@@ -6,8 +6,10 @@ use std::{
 };
 
 use super::{
-    Checkout, Fit, Set, Settings, Stage, brings, parts, release::Release, remove_old_objects,
-    set::setting,
+    Checkout, Fit, Set, Settings, Stage, brings, parts,
+    release::Release,
+    remove_old_objects,
+    set::{setting, tidy},
 };
 
 struct Folder(PathBuf);
@@ -180,6 +182,46 @@ fn the_engine_of_a_compiler_that_nobody_uses_is_deleted() {
     used.set_modified(SystemTime::now() - month).unwrap();
     let third = mac("1.2.0");
     assert!(!first.exists() && second.is_dir() && third.is_dir());
+}
+
+/// Three checkouts in turn each kept their engine only until the next one compiled its own.
+#[test]
+#[cfg(unix)]
+fn an_engine_used_lately_stays_and_a_short_disk_takes_the_oldest_of_the_others() {
+    let engine = Engine::new("lately");
+    let versions = ["1.0.0", "1.1.0", "1.2.0", "1.3.0"];
+    let all =
+        versions.map(|compiler| engine.set_by(compiler, "aarch64-apple-darwin", Stage::Making));
+    let folder = |set: &Set| set.folder.ancestors().nth(2).unwrap().to_owned();
+    for (set, hours) in all.iter().zip([72, 48, 2]) {
+        let used = fs::open_as(folder(set).join("source"), File::options().append(true)).unwrap();
+        used.set_modified(SystemTime::now() - Duration::from_hours(hours))
+            .unwrap();
+    }
+    let last = &all[3];
+    let own = folder(last);
+    let checkouts = own.parent().unwrap();
+    let here = || all.each_ref().map(|set| set.folder.is_dir());
+    let tidy = |free: &dyn Fn(usize) -> u64| {
+        let sets = last.folder.parent().unwrap();
+        // What the disk has free grows as engines go.
+        let left = |_: &Path| Some(free(here().iter().filter(|here| **here).count()) << 30);
+        tidy(checkouts, &own, sets, last, left);
+    };
+    tidy(&|_| 200);
+    assert_eq!(here(), [true; 4], "however much they add up to");
+    tidy(&|kept| if kept == 4 { 18 } else { 22 });
+    assert_eq!(here(), [false, true, true, true]);
+    tidy(&|_| 1);
+    assert_eq!(here(), [false, false, true, true], "one is in use");
+
+    // Whoever comes back to it is told, once, why it compiles again.
+    let mut said = folder(&all[0]).into_os_string();
+    said.push(".removed");
+    let why = fs::read_to_string(&said).unwrap();
+    assert!(why.contains("only 18 GiB free"), "{why}");
+    engine.set_by("1.0.0", "aarch64-apple-darwin", Stage::Making);
+    assert!(!Path::new(&said).exists());
 }
 
 #[test]

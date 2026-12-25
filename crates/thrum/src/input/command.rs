@@ -229,6 +229,9 @@ unsafe impl<T: Command> Param for Commands<'_, T> {
                 .filter(|message| message.value.id() == TypeId::of::<T>())
                 .cloned(),
         );
+        if !state.messages.is_empty() {
+            context.candidate.hear_a_hand();
+        }
         Ok(())
     }
 

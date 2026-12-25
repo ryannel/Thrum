@@ -43,8 +43,7 @@ fn main(
     let light = vec2<u32>(tid % PROBE_LIGHT_TILE, tid / PROBE_LIGHT_TILE);
     let light_from = oct_border_source(light, PROBE_LIGHT_SIDE);
     let light_at = slot * (PROBE_LIGHT_SIDE * PROBE_LIGHT_SIDE) + light_from.y * PROBE_LIGHT_SIDE + light_from.x;
-    textureStore(probe_atlas_out, probe_light_tile(probe) + light, cascade_idx,
-        vec4<f32>(staged_irr[light_at].rgb, 1.0));
+    textureStore(probe_atlas_out, probe_light_tile(probe) + light, cascade_idx, staged_irr[light_at]);
 
     // 12x12 = 144 texels of distance, by the first of the four probes that share them.
     if probe_distance_channel(probe) != 0u {

@@ -72,7 +72,8 @@ thrum run --scene Results
 thrum run --web --scene 'Results(points: 12)'
 ```
 
-A field the value leaves out takes its default, if it has one. The tool refuses a name no scene has. A
+A field the value leaves out is what the scene's own `Default` says. A scene without one takes the default of
+the field's type, if it has one. The tool refuses a name no scene has. A
 scene named without the values it needs is refused with its fields, their types and an example you can
 copy:
 

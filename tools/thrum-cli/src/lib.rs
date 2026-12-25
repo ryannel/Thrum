@@ -76,6 +76,8 @@ pub struct ProcessEnvironment {
     sound_tap: Vec<String>,
     /// A match service's launch contract, passed to `thrum serve`'s host as launch options.
     launch_contract: Vec<std::ffi::OsString>,
+    /// Compile what the command needs and end there, for a caller who must not hold a device meanwhile.
+    only_compile: bool,
     /// How long a trace's replay may go without committing a tick before the tool gives up,
     /// when a test sets it shorter than the tool's own.
     trace_silence: Option<std::time::Duration>,
@@ -105,6 +107,7 @@ impl ProcessEnvironment {
                 Some("CARGO_BUILD_JOBS" | "CARGO_MAKEFLAGS") => {
                     selected.schedule = BuildSchedule::Sequential;
                 }
+                Some("THRUM_ONLY_COMPILE") => selected.only_compile = value == "1",
                 Some("THRUM_LEASE_BUILD_MODE") => lease = Some(value),
                 Some("THRUM_LEASE_BUILD_JOIN") => join_offered = value == "offer",
                 Some("THRUM_BROWSER") => selected.browser.program = Some(value),
@@ -501,6 +504,8 @@ fn dispatch(
             && cargo.launch_jobs.is_some()
         {
             launch::prebuild(cargo, command, output)
+        } else if environment.only_compile {
+            launch::compile(cargo, command, output)
         } else {
             launch::run(
                 cargo,
