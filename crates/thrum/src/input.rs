@@ -793,7 +793,7 @@ pub struct Inputs<'a, A: Actions> {
     values: &'a [A; SEAT_COUNT],
     idle: &'a A,
     #[cfg(feature = "dev")]
-    read: Option<&'a std::sync::atomic::AtomicU8>,
+    read: Option<&'a std::sync::atomic::AtomicU16>,
 }
 
 impl<A: Actions> Inputs<'_, A> {
@@ -852,7 +852,7 @@ impl<A: Actions> Inputs<'_, A> {
 /// ```
 pub struct InputRead<A> {
     #[cfg(feature = "dev")]
-    read: Option<std::sync::atomic::AtomicU8>,
+    read: Option<std::sync::atomic::AtomicU16>,
     values: [A; SEAT_COUNT],
     idle: A,
     roster: Roster,
@@ -892,10 +892,12 @@ unsafe impl<A: Actions> Param for Inputs<'_, A> {
                 .trace
                 .as_ref()
                 .filter(|_| !context.candidate.state.paused())
-                .map(|_| std::sync::atomic::AtomicU8::new(0));
+                .map(|_| std::sync::atomic::AtomicU16::new(0));
         }
         state.roster.clone_from(&context.candidate.state.roster);
-        for (seat, value) in state.values.iter_mut().enumerate() {
+        // Nobody reads a seat past the last that is taken.
+        let seated = state.roster.seated();
+        for (seat, value) in state.values[..seated].iter_mut().enumerate() {
             if context.candidate.state.paused() {
                 value.clone_from(&state.idle);
             } else if let Some(input) = context.candidate.state.input.read::<A>(seat) {

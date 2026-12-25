@@ -4,9 +4,10 @@ use std::{
     sync::Arc,
 };
 
+use super::told::Told;
 use crate::{
     Player,
-    frame::events::{Answer, at_once, at_the_end},
+    frame::events::{Answer, moment_of, moments},
     runtime::EventBuffers,
 };
 
@@ -71,36 +72,31 @@ pub(super) struct Batch {
     pub(super) answers: Vec<Answer>,
 }
 
-impl Batch {
-    /// When the screen reads this event.
-    fn moment(&self, kind: TypeId, index: usize) -> u64 {
-        let answers = |(answer, within): &Answer| *answer == kind && within.contains(&index);
-        if self.answers.iter().any(answers) {
-            at_once(self.tick)
-        } else {
-            at_the_end(self.tick)
-        }
-    }
-}
-
 /// The most batches kept for a screen that draws nothing.
 const UNDRAWN: usize = 64;
 
 #[derive(Default)]
 pub(crate) struct ScreenEmissions {
     shown: HashSet<Emission>,
-    /// What this machine ran ahead, until its picture of the player's character reaches it.
+    /// What this machine ran ahead, until its picture reaches it.
     ahead: VecDeque<(u64, EventBuffers)>,
     queue: VecDeque<(u64, EventBuffers)>,
     serial: u64,
+    /// The screen of a guest, which hears of some events before the match has borne them out.
+    pub(crate) early: bool,
+    /// What this screen heard of ticks that a world played ahead may still take back.
+    pub(crate) told: Told,
+    /// What the match has borne out, for the functions that wait for its word.
+    certain: VecDeque<(u64, EventBuffers)>,
+    certain_serial: u64,
 }
 
 impl ScreenEmissions {
     pub(super) fn predict(&mut self, batches: &VecDeque<Arc<Batch>>, confirmed: u64) {
         for batch in batches.iter().filter(|batch| batch.tick > confirmed) {
-            for moment in [at_once(batch.tick), at_the_end(batch.tick)] {
+            for moment in moments(batch.tick) {
                 let next = batch.events.select(|kind, index| {
-                    batch.moment(kind, index) == moment
+                    moment_of(batch.tick, &batch.answers, kind, index) == moment
                         && batch
                             .ranges
                             .iter()
@@ -109,14 +105,36 @@ impl ScreenEmissions {
                             })
                             .is_some_and(|entry| self.shown.insert(entry.key(batch.tick, index)))
                 });
-                if next.lengths().any(|(_, count)| count != 0) {
-                    self.ahead.push_back((moment, next));
-                }
+                self.deliver(moment, next);
             }
         }
     }
 
-    /// The picture shows the player's own character this far. What it did by then is there to read, and
+    /// Let the frame functions hear of these in the first picture that reaches this moment.
+    pub(crate) fn deliver(&mut self, moment: u64, news: EventBuffers) {
+        if news.lengths().any(|(_, count)| count != 0) {
+            self.ahead.push_back((moment, news));
+        }
+    }
+
+    /// The match has borne out all of these.
+    pub(crate) fn certain(&mut self, events: &EventBuffers, skip: impl Fn(TypeId) -> usize) {
+        if events.lengths().any(|(kind, count)| count > skip(kind)) {
+            self.certain_serial += 1;
+            let events = events.select(|kind, index| index >= skip(kind));
+            self.certain.push_back((self.certain_serial, events));
+            if self.certain.len() > UNDRAWN {
+                self.certain.pop_front();
+            }
+        }
+    }
+
+    /// Whether the match bore something out that a function may not have read yet.
+    pub(crate) fn has_certain(&self) -> bool {
+        self.early && !self.certain.is_empty()
+    }
+
+    /// The picture shows what this machine ran ahead this far. What happened by then is there to read, and
     /// this answers whether that is anything new.
     pub(crate) fn reach(&mut self, moment: u64) -> bool {
         let before = self.serial;
@@ -134,6 +152,13 @@ impl ScreenEmissions {
             }
         }
         self.serial != before
+    }
+
+    pub(crate) fn append_certain<E: crate::Event>(&self, after: &mut u64, output: &mut Vec<E>) {
+        for (_, events) in self.certain.iter().filter(|(serial, _)| *serial > *after) {
+            output.extend_from_slice(events.read::<E>());
+        }
+        *after = self.certain_serial;
     }
 
     /// Whether this machine has not run an event of a tick ahead, so that the match is first to tell
@@ -162,6 +187,8 @@ impl ScreenEmissions {
         self.shown.clear();
         self.ahead.clear();
         self.queue.clear();
+        self.told.forget();
+        self.certain.clear();
         // Keep the presentation cursor monotone across baseline repair.
     }
 }

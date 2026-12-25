@@ -96,7 +96,6 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0238 | A scene registers two `players().spawn(..)` lines. | Keep one character spawn line. |
 | T0239 | Two control lines can run in the same phase, or `during` or `unpredicted` stands before the control line it is for. | Make one function of them, or move one to `scene.rules` and read its `Inputs` there ([input](input.md)). Control lines for different phases take `during`, after `control`. |
 | T0240 | A spawn function or condition takes a parameter that writes. | Only read the world there, and move the write to an ordinary rule. |
-| T0241 | A control function reads something a match cannot predict, its character's `Body2d` or `Body3d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
 | T0242 | An `Aim` field has a wrong `#[aim(..)]` range or a source that cannot turn it, or `#[aim]` is on another kind of field. | Write `#[aim(pitch = -80.0..=80.0)]` on an `Aim` bound to `Mouse::look()`, `Touch::look()` or a stick ([input](input.md#look-up-down-and-around)). |
 | T0243 | Two looks in one action map turn with the same device, and one is an `Aim`. | Keep one look on each device, or move one to a map with its own context. |
 | T0244 | A `#[bind(..)]` names an input source that doesn't exist, or one that fills another kind of action, such as `Keys::WASD` on a `Button`. | Use the name the error suggests, or one from [the table](input.md) that fills the field's type. |

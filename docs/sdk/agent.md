@@ -102,7 +102,7 @@ A client reads the list of tools into every conversation, so that list leaves so
 | `figure` | What the last picture had each `Figure` doing: its clip, and how far each planted foot slid or hung in the air. `worst` adds [the worst steps of the last eight seconds](figures.md#when-a-step-looks-wrong), each with its tick |
 | `frame_costs` | [A picture's cost again](why.md#read-what-a-frame-cost), or costs for every later picture |
 | `profile`, `watch_entity`, `events`, `unsubscribe` | Follow every rule's time, or one entity, tick by tick. `events` drains the rows. Stop with the `id` that began it |
-| `network` | In a match, read the link or make it worse: delay, jitter and loss |
+| `network` | In a match, read the link or make it worse: delay, jitter and loss. On a guest, `ahead` says whether [the whole world is played ahead](multiplayer.md#what-answers-at-once) and why |
 | `scenes` | The engine's own example scenes, in a checkout of the engine. `start` opens one by its `folder` |
 
 ## When a call is refused

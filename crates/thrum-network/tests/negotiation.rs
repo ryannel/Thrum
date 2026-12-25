@@ -105,10 +105,10 @@ fn pending_joins_count_toward_the_host_limit() {
 }
 
 #[test]
-fn host_construction_requires_a_limit_from_one_through_four() {
-    for limit in [0, 1, 2, 3, 4, 5, usize::MAX] {
+fn host_construction_requires_a_limit_from_one_through_its_slots() {
+    for limit in [0, 1, 2, 4, SLOTS, SLOTS + 1, usize::MAX] {
         let host = host_with_limit(false, limit);
-        if (1..=4).contains(&limit) {
+        if (1..=SLOTS).contains(&limit) {
             assert!(host.is_ok(), "valid limit {limit} was rejected");
         } else {
             assert_eq!(host.err(), Some(SessionError::Settings), "limit {limit}");
@@ -196,7 +196,7 @@ fn refusals_cross_a0_before_link_close_and_bad_startups_expire() {
 
     fixture.add(Rule::Add, PROTOCOL + 1);
     fixture.add(Rule::Subtract, PROTOCOL);
-    for _ in 0..4 {
+    for _ in 0..SLOTS {
         fixture.add(Rule::Add, PROTOCOL);
     }
     let [bad, bad_host] = fixture.memory.connect().unwrap();
@@ -206,7 +206,7 @@ fn refusals_cross_a0_before_link_close_and_bad_startups_expire() {
     let mut sent_wrong_kind = false;
     let mut observed = [false; 3];
     for _ in 0..2_100 {
-        if fixture.clients.len() == 6 && (0..4).all(|slot| fixture.host.ready(slot)) {
+        if fixture.clients.len() == 2 + SLOTS && (0..SLOTS).all(|slot| fixture.host.ready(slot)) {
             fixture.add(Rule::Add, PROTOCOL);
         }
         if bad.is_open() && !sent_wrong_kind {
@@ -233,7 +233,7 @@ fn refusals_cross_a0_before_link_close_and_bad_startups_expire() {
         for (slot, (index, reason)) in [
             (0, Refusal::Protocol),
             (1, Refusal::RuleSet),
-            (6, Refusal::Full),
+            (2 + SLOTS, Refusal::Full),
         ]
         .into_iter()
         .enumerate()
@@ -262,13 +262,13 @@ fn refusals_cross_a0_before_link_close_and_bad_startups_expire() {
         silent.send(Lane::Reliable, &[1], fixture.now / 1_000),
         Err(LinkError::NotOpen)
     );
-    let mut slots = fixture.clients[2..6]
+    let mut slots = fixture.clients[2..2 + SLOTS]
         .iter()
         .map(|client| client.slot().unwrap())
         .collect::<Vec<_>>();
     slots.sort_unstable();
-    assert_eq!(slots, [0, 1, 2, 3]);
-    for client in &fixture.clients[2..6] {
+    assert_eq!(slots, (0..SLOTS).collect::<Vec<_>>());
+    for client in &fixture.clients[2..2 + SLOTS] {
         let slot = client.slot().unwrap();
         assert_eq!(client.settings(), Some(fixture.settings));
         assert_eq!(client.seed(), Some(341));

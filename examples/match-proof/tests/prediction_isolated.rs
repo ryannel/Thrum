@@ -232,6 +232,9 @@ fn owned_resource_corrects_a_stationary_controller() {
                         compared.push((tick, admitted, equal));
                     }
                     PredictionEvent::Corrected(correction) => corrections.push(correction),
+                    PredictionEvent::Replayed { .. } => {
+                        unreachable!("this world does not say what it costs")
+                    }
                 },
             )
             .expect("advance the guest");

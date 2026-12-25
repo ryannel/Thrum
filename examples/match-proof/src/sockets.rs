@@ -17,7 +17,7 @@ use thrum_transport::{Link, Profile, Ticket};
 use web_time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crate::world::{
-    CrowdWorld,
+    CrowdWorld, PLAYERS,
     fault_world::{CrowdController, Fault, FaultWire, PlayerRule, Shared, controller_bits},
 };
 

@@ -149,7 +149,11 @@ impl super::State {
         self.phase_clock.write(&mut DataWriter::new(sink));
         self.next_entity.encode(sink);
         self.seed.encode(sink);
-        self.entry_counts.is_some().encode(sink);
+        // 0: no counts; 1: counts of the first four seats; 2: counts of every seat.
+        let counted = self
+            .entry_counts
+            .map_or(0_u8, |counts| 1 + u8::from(counts.is_wide()));
+        counted.encode(sink);
         if let Some(counts) = self.entry_counts {
             counts.write_image(&mut DataWriter::new(sink), self.space3d);
         }
@@ -164,7 +168,7 @@ impl super::State {
             self.level3d.recipe.write_image(&mut DataWriter::new(sink));
         }
         self.roster.write(&mut DataWriter::new(sink));
-        self.input.write_image(sink);
+        self.input.write_image(sink, self.roster.is_wide());
         write_list(sink, &self.entry_characters);
         self.write_pending(sink);
     }
@@ -258,12 +262,14 @@ impl super::State {
         let phase_clock = read_data(reader)?;
         let next_entity = u128::decode(reader)?;
         let seed = u64::decode(reader)?;
-        let entry_counts = if bool::decode(reader)? {
-            Some(crate::game::restart::EntryCounts::read_image(
-                reader, space3d,
-            )?)
-        } else {
-            None
+        let entry_counts = match u8::decode(reader)? {
+            0 => None,
+            counted @ (1 | 2) => Some(crate::game::restart::EntryCounts::read_image(
+                reader,
+                space3d,
+                counted == 2,
+            )?),
+            _ => return Err(invalid),
         };
         let mut random_runs = program.rule_names.run_counters();
         if read_index(reader)? != random_runs.len() {
@@ -288,10 +294,8 @@ impl super::State {
             crate::level3d::Recipe::default()
         };
         let level3d = level3d.hold(floor)?;
-        let roster: crate::player::Roster = read_data(reader)?;
-        if !roster.validate_image() {
-            return Err(invalid);
-        }
+        let roster = crate::player::Roster::read(&mut crate::data::DataReader::new(reader))
+            .map_err(|_| invalid)?;
         let input = match other_actions {
             Some(part) => part.pass_over(&program.input, &roster, reader)?,
             None => crate::input::frame::Maps::read_image(&program.input, &roster, reader)?,
