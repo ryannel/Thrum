@@ -104,7 +104,7 @@ fn look_round(
         .max(0.01);
     let middle = [
         0.0,
-        (subject.low[1] + subject.high[1]) / 2.0 + subject.lift,
+        (subject.low[1] + subject.high[1]) / 2.0 + subject.at[1],
         0.0,
     ];
     let (round, up) = (view.round.to_radians(), view.up.to_radians());
@@ -161,7 +161,7 @@ fn dress(
     sky.sun_bearing = 40.0 + (view.hour - 12.0) * 15.0;
     let mut look = shown.of(*model);
     look.turn_y(subject.turn.to_radians());
-    look.offset([0.0, subject.lift, 0.0]);
+    look.offset(subject.at);
     if view.clay {
         look.material(CLAY);
     }

@@ -508,13 +508,35 @@ fn inspect_instance_list(path: &Path) -> Result<InstanceListInspection, InspectE
     })
 }
 
-pub(crate) fn check_relative_input(base_dir: &Path, uri: &str) -> bool {
-    let rel = Path::new(uri);
-    if rel
-        .components()
-        .any(|component| !matches!(component, Component::Normal(_)))
-    {
-        return false;
+/// `path` from the root of the disk, without a step up in it: what a model names beside itself is
+/// found by its words.
+pub(crate) fn from_the_top(path: &Path) -> std::io::Result<PathBuf> {
+    let whole = std::path::absolute(path)?;
+    let steps_up = whole.components().any(|part| part == Component::ParentDir);
+    if steps_up {
+        whole.canonicalize()
+    } else {
+        Ok(whole)
     }
-    base_dir.join(rel).is_file()
+}
+
+/// The `assets` folder of the game that `path` lies in.
+pub(crate) fn game_assets(path: &Path) -> Option<&Path> {
+    let mut above = path.ancestors().skip(1);
+    above.find(|folder| {
+        let game = folder.parent().filter(|_| folder.ends_with("assets"));
+        game.is_some_and(|game| game.join("Cargo.toml").is_file())
+    })
+}
+
+/// The folder that `path` and `files` are read from outside a game: the nearest `assets` over them,
+/// or else the lowest folder that holds them all.
+pub(crate) fn shared_folder(path: &Path, files: &[&PathBuf]) -> PathBuf {
+    let mut folders = path
+        .ancestors()
+        .skip(1)
+        .filter(|folder| files.iter().all(|file| file.starts_with(folder)));
+    let lowest = folders.next().unwrap_or(Path::new(""));
+    let assets = lowest.ancestors().find(|folder| folder.ends_with("assets"));
+    assets.unwrap_or(lowest).to_owned()
 }

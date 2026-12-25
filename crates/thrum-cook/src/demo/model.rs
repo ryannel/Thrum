@@ -77,12 +77,12 @@ struct Clip {
 /// One part of a model: unshared vertices, normals facing out and counter-clockwise triangles.
 #[derive(Clone, Debug, Default)]
 pub struct Part {
-    positions: Vec<[f32; 3]>,
-    normals: Vec<[f32; 3]>,
-    uvs: Vec<[f32; 2]>,
+    pub(crate) positions: Vec<[f32; 3]>,
+    pub(crate) normals: Vec<[f32; 3]>,
+    pub(crate) uvs: Vec<[f32; 2]>,
     /// `TEXCOORD_1`, or empty.
     second_uvs: Vec<[f32; 2]>,
-    indices: Vec<u32>,
+    pub(crate) indices: Vec<u32>,
 }
 
 impl Part {

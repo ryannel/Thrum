@@ -10,8 +10,8 @@ pub struct Subject {
     pub high: [f32; 3],
     /// Degrees that turn its front to -z.
     pub turn: f32,
-    /// How far up it goes to stand on the ground.
-    pub lift: f32,
+    /// Where its origin goes, for its middle to be over the world's and its feet on the ground.
+    pub at: [f32; 3],
     pub clips: Vec<(&'static str, ModelClip)>,
     pub pages: Vec<Page>,
     pub notes: Vec<String>,
@@ -58,7 +58,7 @@ impl Numbers<'_> {
 impl Subject {
     pub fn read(text: &str) -> Self {
         let (mut name, mut clips) = ("", Vec::new());
-        let (mut low, mut high, mut turn, mut lift) = ([0.0; 3], [0.0; 3], 0.0, 0.0);
+        let (mut low, mut high, mut turn, mut at) = ([0.0; 3], [0.0; 3], 0.0, [0.0; 3]);
         let mut pages = Vec::<Page>::new();
         let mut rows = List::new();
         let (mut notes, mut ticks) = (Vec::new(), 1);
@@ -71,7 +71,7 @@ impl Subject {
                 "note" => notes.push(rest.to_owned()),
                 "ticks" => ticks = read.next() as u32,
                 "box" => (low, high) = (read.ends(), read.ends()),
-                "stand" => (turn, lift) = (read.next(), read.next()),
+                "stand" => (turn, at) = (read.next(), read.ends()),
                 "clip" => {
                     let (seconds, clip) = rest.split_once(' ').unwrap_or_default();
                     let clip = &*clip.to_owned().leak();
@@ -125,7 +125,7 @@ impl Subject {
             low,
             high,
             turn,
-            lift,
+            at,
             clips,
             pages,
             notes,
