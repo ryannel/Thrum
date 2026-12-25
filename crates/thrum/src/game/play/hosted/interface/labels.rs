@@ -7,7 +7,7 @@ use crate::frame::ui::{Group, Seen, Thing, key_id};
 use super::{
     art::Art,
     layout::{self, Canvas, Held, Item, Scene, Type},
-    paint::Rows,
+    paint::List,
 };
 
 struct Label {
@@ -139,7 +139,7 @@ impl Labels {
     }
 
     /// Draw them, the farthest first, and only the nearest where there are more rows than these.
-    pub(super) fn draw(&self, rows: &mut Rows, art: &Art, most: usize) {
+    pub(super) fn draw(&self, rows: &mut List, art: &Art, most: usize) {
         let mut left = most;
         let near = self.stands.iter().take_while(|stand| {
             let rows = self.kept.get(&stand.key).map_or(0, |label| label.rows);

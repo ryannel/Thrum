@@ -13,7 +13,7 @@ use super::{
 
 /// The rows of one picture and the clips they name.
 #[derive(Default)]
-pub(super) struct Rows {
+pub(super) struct List {
     pub(super) rows: Vec<SpriteRow>,
     pub(super) clips: Vec<PaintClip>,
     /// The label that is being drawn, by its number among them.
@@ -28,7 +28,7 @@ pub(super) struct Rows {
 #[cfg(feature = "dev")]
 pub(super) type Run = (usize, Option<usize>, Identity);
 
-impl Rows {
+impl List {
     pub(super) fn draw(&mut self, item: &Item, art: &Art) {
         self.moved(item, art, [0.0; 2], 1.0);
     }

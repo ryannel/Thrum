@@ -537,7 +537,7 @@ impl Display {
     /// Everything that was placed, as rows: what is over the world, the interface over play, and
     /// what stands over that.
     fn drawn(&mut self, extent: [u32; 2]) -> PaintList {
-        let mut rows = paint::Rows::default();
+        let mut rows = paint::List::default();
         let items = || self.placed.items.iter().chain(&self.placed.over);
         let own: usize = items().map(|item| item.draw.rows()).sum();
         let most = (ROWS as usize).saturating_sub(own);
