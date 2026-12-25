@@ -3276,7 +3276,7 @@ fn the_ball_stays_on_the_ferry() -> Result {
     let ferry = game.single::<With<Ferry>>()?;
     let ball = game.single::<(With<Body3d>, Without<Ferry>)>()?;
     let along = game.get::<Transform3d>(ball)?.position.x - game.get::<Transform3d>(ferry)?.position.x;
-    assert!((along - 1).abs() < 0.1, "it is still a metre from the middle, not {along}");
+    assert!((along - 1).abs() < 0.1, "it is still a metre from the middle, not {along:?}");
     Ok(())
 }
 ```
