@@ -65,12 +65,31 @@ pub(super) fn quoted(rendered: &str, own: impl Fn(&str) -> Option<String>) -> St
         });
         match lines {
             Some((read, written)) if read != written => {
-                text.push_str(&line.replace(read.trim(), written.trim()));
+                text.push_str(&as_written(line, &read, &written));
             }
             _ => text.push_str(line),
         }
     }
     text
+}
+
+/// One quoted line, whose source stands after the gutter and the marks of an error over several lines.
+fn as_written(line: &str, read: &str, written: &str) -> String {
+    // The compiler prints a tab as four spaces.
+    let [read, written] = [read, written].map(|source| source.replace('\t', "    "));
+    let (line, end) = line
+        .strip_suffix('\n')
+        .map_or((line, ""), |line| (line, "\n"));
+    let before = line
+        .strip_suffix(&*read)
+        .or_else(|| line.trim_end().strip_suffix(read.trim_end()));
+    match before {
+        // Nothing is left of a source line whose sum the number above took in.
+        Some(before) if before == line.trim_end() => format!("{before} {written}{end}"),
+        Some(before) => format!("{before}{written}{end}"),
+        // A line too long to quote whole.
+        None => format!("{line}{end}"),
+    }
 }
 
 /// Where a value is worked out while the game compiles. Clippy leaves it alone, and it may be the
@@ -210,6 +229,36 @@ mod tests {
         let told = quoted(&excerpt(line), own);
         assert_eq!(told, excerpt(source.lines().nth(1).unwrap()));
         assert_eq!(quoted(&excerpt(line), |_| None), excerpt(line));
+    }
+
+    #[test]
+    fn an_error_over_several_lines_quotes_each_of_them() {
+        let source = "fn hall(z: f32) {\n    let sum = 1.0\n        + 2.0 * 0.5\n        + z;\n\tlit(2.0 / 4.0 * z);\n}\n";
+        let read = worked_out(source);
+        assert_eq!(read.lines().nth(2).map(str::trim), Some(""));
+        let own = |_: &str| Some(source.to_owned());
+        // Trailing spaces are printed by some versions of the compiler and left out by others.
+        for cut in [false, true] {
+            let excerpt = |of: &str| {
+                let line = |number: usize, marks: &str| {
+                    let source = of.lines().nth(number - 1).unwrap().replace('\t', "    ");
+                    let line = format!("{number} | {marks}{source}");
+                    if cut {
+                        line.trim_end().to_owned()
+                    } else {
+                        line
+                    }
+                };
+                format!(
+                    " --> src/lib.rs:2:15\n  |\n{}\n  |  _______________^\n{}\n{}\n  | |___________^\n...\n{}\n",
+                    line(2, "  "),
+                    line(3, "| "),
+                    line(4, "| "),
+                    line(5, "  ")
+                )
+            };
+            assert_eq!(quoted(&excerpt(&read), own), excerpt(source));
+        }
     }
 
     #[test]
