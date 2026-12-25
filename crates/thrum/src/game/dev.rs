@@ -3,6 +3,7 @@ pub(crate) mod hands;
 #[cfg(test)]
 #[cfg(feature = "play")]
 mod held_tests;
+pub(super) mod holds;
 mod minds;
 mod world;
 
@@ -552,6 +553,7 @@ impl TestGame {
     }
 
     pub(super) fn sample_dev_actions(&mut self, poll: bool) -> Result {
+        self.hold_again();
         let Some(link) = &mut self.dev_link else {
             if poll {
                 self.poll_devices();

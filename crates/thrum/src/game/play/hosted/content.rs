@@ -93,6 +93,8 @@ pub(super) fn replace(
     let _ = assets;
     next.__walk_on_from(current);
     next.dev_link = current.dev_link.take();
+    // It still knows what it holds.
+    next.held_before.clear();
     // What it draws next owes nothing to the last game's pictures.
     #[cfg(target_os = "macos")]
     if let Some(link) = &mut next.dev_link {

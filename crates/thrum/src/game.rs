@@ -932,6 +932,8 @@ impl Game {
             initial_digest: None,
             #[cfg(feature = "dev")]
             level_behind: None,
+            #[cfg(feature = "dev")]
+            held_before: Vec::new(),
             rules_digest: rules_module.and_then(RulesModule::digest),
             initial_entry: if installed_image {
                 None
@@ -1419,6 +1421,9 @@ pub struct TestGame {
     /// level the standing one was last brought up to.
     #[cfg(feature = "dev")]
     level_behind: Option<(u64, Vec<u8>)>,
+    /// What a tool held in the game before this one, until its link attaches here.
+    #[cfg(feature = "dev")]
+    held_before: Vec<dev::holds::Held>,
     rules_digest: Option<&'static str>,
     initial_entry: Option<recording::Start>,
     #[cfg(all(
