@@ -28,6 +28,7 @@ impl Scenes<'_> {
     /// #[derive(Scene)] struct Cleared;
     /// fn finish(mut scenes: Scenes) -> bool { scenes.go_to(Cleared) }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn go_to<S: SceneType>(&mut self, scene: S) -> bool {
         let mut requests = lock_requests(&self.0.requests);
         if requests.next.is_some() || requests.error.is_some() {
@@ -61,6 +62,7 @@ impl Scenes<'_> {
     /// ```
     /// fn repeat(mut scenes: thrum::Scenes) -> bool { scenes.restart() }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn restart(&mut self) -> bool {
         let mut requests = lock_requests(&self.0.requests);
         if requests.next.is_some() || requests.error.is_some() {
@@ -241,6 +243,7 @@ impl<P: PhaseType> PhaseMut<'_, P> {
         clippy::needless_pass_by_value,
         reason = "the scene API takes phase enum values"
     )]
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn go_to(&mut self, phase: P) -> bool {
         let state = self.0.0;
         if matches!(state.stage, Landing::LeavingScene) {
@@ -270,6 +273,7 @@ impl<P: PhaseType> PhaseMut<'_, P> {
         clippy::needless_pass_by_value,
         reason = "the scene API takes phase enum values"
     )]
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn resume(&mut self, phase: P, clock: PhaseClock) -> bool {
         let state = self.0.0;
         let mut requests = lock_requests(&state.requests);

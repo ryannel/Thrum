@@ -28,6 +28,7 @@ mod brief;
 mod experiment;
 use experiment::small;
 pub(crate) use experiment::{moment, motion, retain};
+mod log;
 pub(crate) mod schemas;
 pub(super) mod trace;
 pub(crate) use beside::Stage;
@@ -542,15 +543,7 @@ impl<'a> Session<'a> {
                 })?;
                 return crate::view::document(here, file);
             }
-            "log" => {
-                if let Some(Connection::Scene(_)) = &self.running {
-                    let reply = self.wire("saves", json!({}))?;
-                    let refused = reply["result"]["refused_saves"].as_array();
-                    let rows = refused.into_iter().flatten();
-                    self.errors.extend(rows.map(|why| json!({"error": why})));
-                }
-                return Ok(json!({"errors": std::mem::take(&mut self.errors)}));
-            }
+            "log" => return self.log(&input),
             "events" => {
                 let until = Instant::now()
                     + Duration::from_millis(
@@ -824,6 +817,8 @@ impl<'a> Session<'a> {
             if answer.is_ok() || !running || start.elapsed() >= timeout {
                 return answer;
             }
+            // A scene that takes long to make is told at once, and may still come.
+            thread::sleep(Duration::from_millis(100));
         }
     }
 
@@ -901,7 +896,10 @@ impl<'a> Session<'a> {
                     return Err(Refusal::new("no-answer", "timed out waiting for the thrum run watcher to finish its source scan and cooked publication").into());
                 }
                 if requests == "status" {
-                    return Err(Refusal::new("no-answer", "the game did not answer status. A Mac window needs an active display to draw. For a watched window, restore the display and attach to the same thrum run again.").into());
+                    return Err(Refusal::new("no-answer", format!(
+                        "the game did not answer status in {:.0} s, and neither `game()` nor a rule of it hangs. A Mac window draws, and so answers, only while its display is awake. One that draws off-screen may be compiling its shaders. Ask again.",
+                        deadline.as_secs_f64()
+                    )).into());
                 }
                 if let Some(asked) = asked {
                     let reached = reached.map_or_else(
@@ -1362,10 +1360,10 @@ impl<'a> Session<'a> {
         })?;
         match running {
             Connection::Owned(game) => {
-                if let Some(status) = game.exited()? {
+                if let Some(ended) = game.exited()? {
                     self.running.take();
                     return Err(
-                        Refusal::new("no-answer", format!("the game exited: {status}")).into(),
+                        Refusal::new("no-answer", format!("the game exited: {ended}")).into(),
                     );
                 }
                 poll_owned(&game.tools.bridge, pending)

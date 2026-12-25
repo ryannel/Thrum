@@ -129,7 +129,7 @@ settings, and every variant plays the same seeds.
 - **A miss and a failure are kept apart.** A hero who never reaches the end is an outcome. A rule that panicked, refused or
   hung is a failure, with its words, its line and its tick, and it counts in no average. Counting a crash as a loss would
   make a broken build look like a hard game.
-- **A hang is a tick that takes too long,** not a play that does. The worker tells the runner the tick it is on, and one
+- **A hang is a tick that takes too long,** not a play that does, and the rule that does not come back is named. The worker tells the runner the tick it is on, and one
   that stays there is stopped. After five of them the runner starts no more plays. The worker speaks four times a second,
   so the shortest wait is one second.
 - **A bot only works the controls.** One that sets, spawns or steps is refused, because a recording holds inputs alone. Its

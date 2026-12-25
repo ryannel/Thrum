@@ -97,6 +97,7 @@ impl Found3d<'_> {
     /// use thrum::prelude::*;
     /// fn near_enough(space: Space3d) -> bool { space.nearest(Vec3::ZERO).within(5).any() }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn within(mut self, radius: impl Into<Num>) -> Self {
         let radius = radius.into();
         // Nothing is nearer than nothing, so a negative limit only finds nothing.
@@ -327,11 +328,13 @@ fn order<K: Ord>(a: &(Num, K), b: &(Num, K)) -> Ordering {
 }
 
 impl<'t> Space3d<'t> {
+    #[cfg_attr(feature = "dev", track_caller)]
     pub(super) fn refuse(&self, error: Error) {
         self.level().refuse(error);
     }
 
     /// Refuse a call for the argument at fault, if there is one.
+    #[cfg_attr(feature = "dev", track_caller)]
     fn refuses(&self, call: &str, fault: Option<(&'static str, QueryError)>) -> bool {
         if let Some((argument, error)) = fault {
             self.refuse(query_error(call, argument, error));
@@ -383,6 +386,7 @@ impl<'t> Space3d<'t> {
     /// use thrum::prelude::*;
     /// fn near_spawn(space: Space3d) -> bool { space.within(Vec3::ZERO, 2).any() }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn within(&self, point: Vec3, radius: impl Into<Num>) -> Found3d<'t> {
         const CALL: &str = "Space3d::within";
         let radius = radius.into();
@@ -399,6 +403,7 @@ impl<'t> Space3d<'t> {
     /// use thrum::prelude::*;
     /// fn closest(space: Space3d) -> Option<thrum::Near3d> { space.nearest(Vec3::ZERO).first() }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn nearest(&self, point: Vec3) -> Found3d<'t> {
         const CALL: &str = "Space3d::nearest";
         let fault = point_fault(point).map(|error| ("point", error));

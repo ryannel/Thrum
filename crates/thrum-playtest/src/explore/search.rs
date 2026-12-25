@@ -31,7 +31,7 @@ impl Runner {
         loop {
             let mut searching = Searching::start(self, &ask)?;
             let (mut round, mut at) = ([0; 2], None::<Moment>);
-            let mut hung = None::<Moment>;
+            let (mut hung, mut hangs) = (None::<Moment>, None);
             for said in &searching.said {
                 let said = said.map_err(RunnerError::Garbled)?;
                 heard(&said);
@@ -45,6 +45,7 @@ impl Runner {
                     Said::Hung(moment) => hung = Some(moment),
                     // What the program itself gives up on, it would give up on again.
                     Said::Failed(why) => return Err(RunnerError::Failed(why)),
+                    Said::Hangs(error) => hangs = Some(error),
                     Said::Far { .. } => {}
                 }
             }
@@ -53,7 +54,11 @@ impl Runner {
                 (Some(hung), _) => {
                     let wait = ask.stuck_after;
                     let doing = if hung.drawing { "drawing" } else { "the tick" };
-                    let what = format!("{doing} had not finished after {wait} seconds");
+                    let late = format!("{doing} had not finished after {wait} seconds");
+                    let what = match hangs {
+                        Some(error) => format!("{error}\n{late}"),
+                        None => late,
+                    };
                     (FailureKind::Stuck, hung, what)
                 }
                 (None, Some(at)) => (FailureKind::Stopped, at, words),

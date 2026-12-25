@@ -177,13 +177,17 @@ fn fingerprint(files: &BTreeMap<String, Vec<u8>>, tracked: &[PathBuf]) -> TokenS
     let entry = if env::var_os("THRUM_DEV_GAME_ENTRY")
         .is_some_and(|path| Some(path) == env::var_os("CARGO_MANIFEST_DIR"))
     {
-        let start = (env::var_os("THRUM_DEV_WEB_LIBRARY").is_some()).then(||quote! {
-            #[cfg(target_arch="wasm32")]
-            use ::thrum::__derive::WebBinding as __thrum_web;
-            #[cfg(target_arch="wasm32")]
-            #[__thrum_web::prelude::wasm_bindgen(start, wasm_bindgen = __thrum_web)]
-            pub fn __thrum_start() -> ::core::result::Result<(), __thrum_web::JsValue> {
-                crate::game().run().map_err(|why| __thrum_web::JsValue::from_str(&why.to_string()))
+        let start = (env::var_os("THRUM_DEV_WEB_LIBRARY").is_some()).then(|| {
+            quote! {
+                #[cfg(target_arch="wasm32")]
+                use ::thrum::__derive::WebBinding as __thrum_web;
+                #[cfg(target_arch="wasm32")]
+                #[__thrum_web::prelude::wasm_bindgen(start, wasm_bindgen = __thrum_web)]
+                pub fn __thrum_start() -> ::core::result::Result<(), __thrum_web::JsValue> {
+                    ::thrum::__derive::made(crate::game)
+                        .and_then(|game| game.run())
+                        .map_err(|why| __thrum_web::JsValue::from_str(&why.to_string()))
+                }
             }
         });
         quote!({

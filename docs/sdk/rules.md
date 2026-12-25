@@ -647,6 +647,67 @@ such as `"start"`. Write `Text<N>` as a quoted string; it keeps up to `N` bytes.
 as a whole tick count, such as `120`. Write a `PhaseClock` as `(elapsed: 2.5, remaining: Some(4.25))`
 in seconds, with `None` for no end. Write an idle `Timer` as `Idle` and a ready `Cooldown` as `Ready`.
 
+## Say something from a rule
+
+`log!` says a line of your own, from a rule or a frame function. It takes what `println!` takes, and may
+begin with the entity it is about:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Barrel {
+    held: u32,
+}
+
+fn leak(mut barrels: Query<'_, (Entity, &mut Barrel)>) {
+    for (entity, barrel) in &mut barrels {
+        barrel.held = barrel.held.saturating_sub(1);
+        log!(entity, "holds {}", barrel.held);
+    }
+    log!("{} barrels", barrels.count());
+}
+```
+
+The terminal of `thrum run` shows the line of your source, the tick, the rule and the entity:
+
+```text
+src/rules.rs:11:9: tick 412, leak, entity c: holds 7 (the newest of 60)
+```
+
+A rule runs sixty times a second, so the terminal shows each line of your source at most once a second,
+with its newest words and how many there were. Everything it said is in the
+[tools' **Log** tab](tools.md#read-what-the-game-says) and in an agent's [`log`](agent.md#read-what-the-game-says), by
+rule, entity and tick, and `thrum trace --live --tick 412` lists what that one tick said. In a test it goes where
+a test's output goes, which `cargo test -- --nocapture` shows.
+
+It is no part of the world. A replay says nothing twice, and a finished game has none of it: `log!` does
+nothing there, and what it would say is never worked out.
+
+`println!` and `dbg!` work too, in a program on your Mac. `thrum run` shows them as they come and the tools
+keep them, without a tick or a rule. A page in Chrome shows nowhere what they print, so `thrum run --web`
+names the lines that do it, and only `log!` is heard there.
+
+## When a rule fails
+
+A rule that panics or returns an error ends its tick, and the world stays as the tick before left it. The
+message names the rule and its tick, your file and line, the entity that a loop over a query was at, what
+happened, and what to do:
+
+```text
+T0307: rule marsh::rules::fall_in at tick 31, src/rules.rs:277:33, with entity 6 in hand: panicked: index
+out of bounds: the len is 3 but the index is 3. Take it with `.get(..)`, which gives an Option, or correct
+what the index is made from.
+```
+
+`Error::invalid("hero", "sank")` is a refusal of your own, with the same places in it. `assert!` says that
+something in the rule has to hold.
+
+Under `thrum run`, `thrum mcp` and `thrum tools` the game then waits at the last tick that worked. It keeps
+drawing, and saving a correction takes the game on from there. A frame function that fails is left out of
+the picture until then. [When a game stops](errors.md#when-a-rule-fails-hangs-or-crashes) tells the same of a
+rule that never comes back.
+
 ## When something goes wrong
 
 | Code | Example | Fix |
@@ -654,7 +715,7 @@ in seconds, with `None` for no end. Write an idle `Timer` as `Idle` and a ready 
 | `T0204` | A closure takes `Random`. | Make the rule a named function. |
 | `T0205` | `scene.phases(..)` is called twice. | Name the first phase once. |
 | `T0208` | A registered rule is defined outside the declared rules module. | Move it into `src/rules.rs`. |
-| `T0304` | A `Single` matched no entity or two. | Make exactly one match, or use `Query` or `Option<Single<...>>`. |
+| `T0304` | A `Single` matched no entity or two. The message names those it matched. | Make exactly one match, or use `Query` or `Option<Single<...>>`. |
 | `T0305` | A rule asks for a scene the game never registered. | Add it with `Game::scene`. |
 | `T0600` | A content folder is missing or two files have the same record name. | Correct the path or rename the duplicate. |
 | `T0601` | A numeric field has text in RON or is declared as `f32` in Rust. | Use a RON decimal and a `Num` field. |

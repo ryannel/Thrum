@@ -89,11 +89,17 @@ fn the_dev_feature_adds_only_what_the_tools_speak_and_a_shared_browser_clock() {
         "thrum-link",
     ];
     // The link is shared with engine scenes. A page plays no trials, so only a native build talks
-    // to `thrum playtest`.
+    // to `thrum playtest`. The link maps the file that says what a native program was at when it died,
+    // as a game that draws maps its assets.
     let native = &["thrum-link", "thrum-playtest"][..];
-    for (mode, page) in [
-        (&[][..], &drawing_page[..]),
-        (&["--no-default-features"][..], &["thrum-link"][..]),
+    let headless = &["memmap2", "thrum-link", "thrum-playtest"][..];
+    for (mode, native, page) in [
+        (&[][..], native, &drawing_page[..]),
+        (
+            &["--no-default-features"][..],
+            headless,
+            &["thrum-link"][..],
+        ),
     ] {
         for (target, added) in [
             ("aarch64-apple-darwin", native),
