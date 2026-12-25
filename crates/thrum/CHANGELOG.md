@@ -7,6 +7,13 @@
 
 ## Unreleased
 
+- `Door3d` on a leaf and `doors3d::step` make a door that swings, slides or lifts. Every `Walker3d` stops, opens it and goes
+  through, or is told to force, unlock, shut or pass doors. `Doors3d::ahead` finds the one a player means, and
+  `DoorUsed3d` says what happened. A shut leaf hides, and takes some of what sounds behind it. See
+  [a door](../../docs/sdk/doors.md).
+- `walker.within(0.6).run_to(thief)` ends an order that near to somebody, and no longer always a metre short.
+  `Collider3d::set_solid` changes whether a shape stops moves. Whoever is held up for five seconds is told of once in
+  the terminal. `Going` has an `AtDoor`. A game with walkers has other digests than before.
 - A layer says how slippery and how bouncy what is put on it is: `TRACK.friction(0.02)` is ice and `TRACK.bounce(0.8)` rubber,
   wherever a level, a tileset or the ground takes a layer. A car has less grip on slippery ground. See
   [ice, rubber and a moving deck](../../docs/sdk/bodies.md#ice-rubber-and-a-moving-deck).

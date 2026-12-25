@@ -13,6 +13,8 @@ pub struct Sneak {
     pub run: Button,
     #[bind(Key::Space, Mouse::LEFT, Pad::RIGHT_TRIGGER, Touch::button("Throw"))]
     pub throw: Button,
+    #[bind(Key::E, Pad::WEST, Touch::button("Door"))]
+    pub hand: Button,
     #[bind(Mouse::look(), Pad::RIGHT_STICK, Touch::look())]
     #[aim(pitch = -50.0..=30.0)]
     pub look: Aim,
@@ -81,7 +83,7 @@ const BLOCKS: [([f32; 3], [f32; 3], Color); 34] = [
     ([-12.3, 0.0, 14.0], [0.9, 3.9, 0.9], HOUSE_WALL),
     ([-8.7, 0.0, 14.0], [0.9, 3.9, 0.9], HOUSE_WALL),
     ([-10.5, 3.3, 14.0], [2.8, 0.5, 0.7], WOOD),
-    // The house: its walls, with a door to the west and one to the south, and a beam over each.
+    // The house: its walls, with a doorway to the west and one to the south, and a beam over each.
     ([9.0, 0.0, -12.0], [12.4, 3.2, 0.4], HOUSE_WALL),
     ([15.0, 0.0, -7.5], [0.4, 3.2, 8.6], HOUSE_WALL),
     ([3.0, 0.0, -10.5], [0.4, 3.2, 2.6], HOUSE_WALL),
@@ -116,6 +118,13 @@ const BLOCKS: [([f32; 3], [f32; 3], Color); 34] = [
     ([13.4, 0.0, -10.6], [0.8, 0.95, 0.8], WALL),
 ];
 
+/// The house's two double doors: the middle of each doorway, and how far it is turned.
+const DOORS: [([f32; 3], i32); 2] = [([3.0, 0.0, -8.4], 90), ([5.8, 0.0, -3.0], 0)];
+/// How wide and high one leaf is.
+const DOOR: [f32; 2] = [0.8, 2.3];
+/// How far a hand reaches.
+const ARM: Num = num(1.7);
+
 /// Cypress trees in the court and beyond its walls: where each stands, and how tall it is.
 const TREES: [([f32; 2], f32); 11] = [
     ([-16.4, -12.4], 6.5),
@@ -148,6 +157,8 @@ pub struct Thief {
     velocity: Vec3,
     stepped: Cooldown,
     threw: Cooldown,
+    /// The door he could open or shut from here.
+    pub reaches: Option<Entity>,
 }
 
 /// A guard: the marks of his round, and what he thinks.
@@ -204,6 +215,7 @@ pub enum Heard {
     Step { loud: bool },
     Throw,
     Clatter,
+    Door(Vec3, DoorUse),
     Bell,
     Caught,
     Away,
@@ -211,6 +223,7 @@ pub enum Heard {
 
 prefabs! {
     const GUARD: Prefab<Guard> = "guard";
+    const LEAF_OF_A_DOOR: Prefab<Door3d> = "leaf";
     const BELL_ON_ITS_PLINTH: Prefab<Bell> = "bell";
 }
 
@@ -226,6 +239,11 @@ pub fn prefabs(game: Game) -> Game {
             .sight(far, Angle::degrees(wide))
             .remembers(seconds(10)),
     );
+    let [wide, high] = DOOR;
+    let leaf = (
+        Model::cuboid(wide, high, 0.06).standing().material(WOOD),
+        Collider3d::cuboid(wide, high, 0.06).standing().on(STONE),
+    );
     let lantern = (
         Transform3d::at(0.24, 1.15, -0.42).facing(vec3(0, -0.12, -1)),
         shine(Mood::Calm),
@@ -240,6 +258,7 @@ pub fn prefabs(game: Game) -> Game {
     let rim = Model::cylinder(0.21, 0.05).standing().material(gold);
     let ring = Model::sphere(0.05).material(gold);
     game.prefab(GUARD, PrefabDef::new(guard).child(lantern).child(flame))
+        .prefab(LEAF_OF_A_DOOR, PrefabDef::new(leaf))
         .prefab(
             BELL_ON_ITS_PLINTH,
             PrefabDef::new((bell,))
@@ -253,8 +272,9 @@ pub fn court(scene: &mut Scene) {
     scene.resource(Night::default());
     scene.on_enter((build, furnish));
     scene.players().spawn(thief).control(sneak);
-    scene.rules((footsteps, throw, fly, carry));
-    scene.rules((guard, glare, walkers3d::step, catch, away, again));
+    scene.rules((footsteps, throw, fly, carry, hand, guard, glare));
+    scene.rules((doors3d::step, walkers3d::step, hear_doors));
+    scene.rules((catch, away, again));
 }
 
 /// The level. What is added here is solid and drawn.
@@ -284,10 +304,27 @@ fn furnish(mut entities: Entities) {
         let lamp = Model::sphere(0.13).material(Material::glowing(WARM));
         entities.spawn((Transform3d::at(x, y, z), lamp, Light3d::glow(reach)));
     }
+    hang(&mut entities);
     let [court, house] = [vec3(-8, 0, -11), vec3(12.2, 0, -8.4)];
     for (round, at) in [(COURT, court), (HOUSE, house)] {
         let mood = Mood::Calm;
         entities.spawn(GUARD.with(Guard { round, mood }).at_point(at));
+    }
+}
+
+/// Two leaves in each doorway, which are one door.
+fn hang(entities: &mut Entities) {
+    for ([x, y, z], turned) in DOORS {
+        let doorway = Transform3d::at(x, y, z).turned_y(Angle::degrees(turned));
+        let leaves = [
+            (-1, Door3d::swings()),
+            (1, Door3d::swings().on_the_right()),
+        ];
+        for (side, door) in leaves {
+            let mut place = doorway;
+            place.position += doorway.rotation.rotate(vec3(num(DOOR[0]) / 2 * side, 0, 0));
+            entities.spawn(LEAF_OF_A_DOOR.with(door).with(place));
+        }
     }
 }
 
@@ -304,11 +341,12 @@ fn thief() -> impl Spawn {
 /// Walk where the player looks, or run there.
 fn sneak(
     thief: &mut Thief,
+    me: Entity,
     at: &mut Transform3d,
     body: &Collider3d,
     sneak: &Sneak,
     night: Res<Night>,
-    level: Level3d,
+    space: Space3d,
     tick: Tick,
 ) {
     let way = match night.caught {
@@ -323,8 +361,9 @@ fn sneak(
     let run = vec3(thief.velocity.x, 0, thief.velocity.z);
     let run = run + (way * speed - run).clamp_length(tick.dt() * 20);
     thief.velocity = vec3(run.x, thief.velocity.y - GRAVITY * tick.dt(), run.z);
-    let moved = level
+    let moved = space
         .move_shape(at.position, body, thief.velocity * tick.dt())
+        .except(me)
         .on(STONE);
     at.follow(&moved);
     thief.velocity = moved.slide(thief.velocity);
@@ -415,6 +454,36 @@ fn fly(
     }
 }
 
+/// The hand opens the door that the thief walks up to, and shuts an open one.
+fn hand(
+    mut thieves: Query<(&Player, &Transform3d, &mut Thief)>,
+    input: Inputs<Sneak>,
+    mut doors: Doors3d,
+) {
+    for (player, at, thief) in &mut thieves {
+        let eyes = at.position + Vec3::UP * num(1.5);
+        let door = doors.ahead(eyes, at.rotation.forward(), ARM);
+        thief.reaches = door.as_ref().map(|(entity, _)| *entity);
+        if input.of(*player).hand.pressed && let Some((_, door)) = door {
+            door.toggle(at.position);
+        }
+    }
+}
+
+/// A door that is beaten on or flies open is heard by everybody.
+fn hear_doors(
+    used: Events<DoorUsed3d>,
+    mut noises: ResMut<Noises3d>,
+    mut heard: Emit<Heard>,
+) {
+    for used in used.read() {
+        if matches!(used.how, DoorUse::Struck | DoorUse::Burst) {
+            noises.make(used.place, CLATTER);
+        }
+        heard.send(Heard::Door(used.place, used.how));
+    }
+}
+
 /// Whoever reaches the bell takes it, and it hangs at his side from then on.
 fn carry(
     thieves: Query<(Entity, &Transform3d), With<Thief>>,
@@ -441,7 +510,8 @@ fn carry(
     }
 }
 
-/// What a guard asks himself at every tick. The first question with an answer wins.
+/// What a guard asks himself at every tick. The first question with an answer wins. On his round he shuts
+/// doors behind him, and one who is after somebody kicks them in.
 fn guard(mut guards: Query<(&mut Guard, &mut Walker3d, &Senses3d)>, night: Res<Night>) {
     for (guard, walker, senses) in &mut guards {
         guard.mood = if night.caught.is_some() {
@@ -465,6 +535,10 @@ fn guard(mut guards: Query<(&mut Guard, &mut Walker3d, &Senses3d)>, night: Res<N
         } else {
             walker.walk_round(guard.round, seconds(2));
             Mood::Calm
+        };
+        *walker = match guard.mood {
+            Mood::After => walker.forces_doors(seconds(1)),
+            _ => walker.opens_doors(seconds(0.5)).shuts_doors(),
         };
     }
 }

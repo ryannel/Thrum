@@ -78,8 +78,8 @@ fn the_guards_of_the_manor_walk_for_ten_minutes() -> Result {
     Ok(())
 }
 
-/// The ticks in which somebody stops at a door, opens it and is through.
-const DOOR_TAKES: u32 = 240;
+/// The ticks in which somebody stops at a door, opens it, lets by who comes the other way and is through.
+const DOOR_TAKES: u32 = 300;
 
 fn guards_walk(ticks: u32) -> Result<Judgement> {
     let mut run = Run::new(rehearsal::GUARDS)?;
