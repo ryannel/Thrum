@@ -63,6 +63,9 @@ mod next_picture;
 #[cfg(target_os = "macos")]
 pub mod offscreen;
 pub mod profile;
+// platform-only tests: they make the system's own tree, which only the Mac and the iPhone have.
+#[cfg(all(feature = "interface", any(target_os = "macos", target_os = "ios")))]
+mod reader;
 pub mod sky;
 pub mod surface;
 #[cfg(target_arch = "wasm32")]

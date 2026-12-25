@@ -14,7 +14,8 @@ for `thrum-audio/`, and paths such as `mix/` are inside `audio/src/`.
 
 **`thrum-audio-format` is the cooked form**: a sound as 16-bit samples, a music track as QOA frames, both at 48 kHz in
 one or two channels. It validates a product before it exposes any frame and holds the QOA decoder.
-`thrum-cook/src/audio.rs` makes the products from `.wav` and Ogg Vorbis.
+`thrum-cook/src/audio.rs` makes the products from `.wav`, Ogg Vorbis and the numbers of a
+[stand-in](../../sdk/sound.md#start-before-you-have-recordings).
 
 **`thrum-audio` is the mix.** `Handle::new(Config)` gives two halves:
 
@@ -25,7 +26,15 @@ one or two channels. It validates a product before it exposes any frame and hold
 
 **An output** pulls the mix for a device: `AppleOutput` (`output/apple.rs`) on the Mac and iOS, and an audio worklet in
 Chrome (`audio/web/`). Linux and Windows have no output and can only pull into a buffer. A Mac run without a window opens
-none either: its mixer is pulled up to the screen's clock and the frames are dropped (`Hearer::Nobody`).
+none either: its mix is pulled up to the screen's clock into `Kept` (`sound/output/kept.rs`), which holds the last two
+minutes for whoever asks what was heard. A window with a dev link keeps the same mix beside the one the device plays.
+
+**`thrum-hearing` listens.** `Mix::pull_apart` gives an `Ear` each voice's, emitter's, music layer's and the echo's own
+share of the frames, whose sum is the mix. The recorder reads their loudness by ITU-R BS.1770, their true peak, and in 24
+bands for each ear how far each stands over all the others, which is what an ear can tell apart. Its report has names,
+places and lines of code, travels inside the WAV file, and is what `thrum listen`, `thrum mcp`'s `listen`, `TestGame::heard`
+and a playtest's numbers all read. It is an estimate of an average listener, not a standard: loudness and peaks are
+measured, and what hides what is a model.
 
 **`thrum` gives it to a game** (`thrum/src/sound.rs`). `Audio`, `Sound`, `Screen<Music>` and `Mix`, the volume setting,
 fill a `Speaker` during a picture. `sound/output.rs` then makes the handle's calls through its `Backend` trait: `Mixer`
@@ -69,7 +78,7 @@ The browser runs the same Rust as the Mac. The alternative was a graph of Web Au
 elsewhere, which is two mixers to keep equal by ear.
 
 **The frames depend only on the commands and the frame each was applied at**, never on how a pull was split. The frames
-are the same bits on every target. No agent can hear, so a digest is the one check of "Chrome plays what the Mac plays"
+are the same bits on every target. An agent has no ears, so a digest is the one check of "Chrome plays what the Mac plays"
 that needs no ear and no tolerance. Code in the pull uses add, subtract, multiply, divide, square root and compare, and
 may round. It uses no `sin`, `exp` or `pow`, no fused multiply-add and no table made with one. Voices are summed in slot
 order, so freeing one cannot reorder the sum (`VoiceSlots`).

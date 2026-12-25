@@ -370,6 +370,10 @@ fn offscreen(
             .map_err(|error| error.to_string()),
         );
     }
+    #[cfg(feature = "sound")]
+    let listen = options.listen.take();
+    #[cfg(not(feature = "sound"))]
+    let listen = None::<std::path::PathBuf>;
     if let Some(output) = options.capture.take() {
         return ControlFlow::Break(
             capture::record(
@@ -381,6 +385,7 @@ fn offscreen(
                     replays: options.replay.is_some(),
                     extent: options.shot_size.unwrap_or([640, 360]),
                     density: options.shot_density,
+                    listen: listen.as_deref(),
                 },
             )
             .map_err(|error| error.to_string()),
@@ -397,9 +402,18 @@ fn offscreen(
                     replays: options.replay.is_some(),
                     extent: options.shot_size.unwrap_or([960, 540]),
                     density: options.shot_density,
+                    listen: listen.as_deref(),
                 },
             )
             .map_err(|error| error.to_string()),
+        );
+    }
+    #[cfg(feature = "sound")]
+    if let (Some(file), None) = (&listen, &options.shot) {
+        let (plan, replays) = (options.capture_plan.as_deref(), options.replay.is_some());
+        let extent = options.shot_size.unwrap_or([960, 540]);
+        return ControlFlow::Break(
+            capture::hear(hosted, file, plan, replays, extent).map_err(|error| error.to_string()),
         );
     }
     if let Some(output) = options.shot.take() {
@@ -445,6 +459,9 @@ enum Costs {
 struct LaunchOptions {
     #[cfg(feature = "multiplayer")]
     table: Option<TableMode>,
+    /// Where to write what a player would hear.
+    #[cfg(feature = "sound")]
+    listen: Option<std::path::PathBuf>,
     slots: Option<std::path::PathBuf>,
     #[cfg(feature = "dev")]
     dev_link: Option<std::net::SocketAddr>,
@@ -525,6 +542,10 @@ impl LaunchOptions {
     fn is_offscreen(&self) -> bool {
         #[cfg(feature = "dev")]
         if self.dev_offscreen {
+            return true;
+        }
+        #[cfg(feature = "sound")]
+        if self.listen.is_some() {
             return true;
         }
         self.costs.is_some() || self.capture.is_some() || self.shot.is_some()
@@ -622,6 +643,8 @@ impl LaunchOptions {
             "--thrum-shader-edits" => options.shader_edits = Some(value.into()),
             "--thrum-pad-script" => options.pad.script = Some(value.into()),
             "--thrum-pad-trace" => options.pad.trace = Some(value.into()),
+            #[cfg(feature = "sound")]
+            "--thrum-listen" => options.listen = Some(value.into()),
             #[cfg(feature = "sound")]
             "--thrum-sound" => {
                 options.sound = Some(match value.to_str() {

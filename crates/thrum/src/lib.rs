@@ -21,6 +21,7 @@ mod content;
 mod data;
 #[cfg(feature = "dev")]
 mod dev;
+pub mod doors3d;
 mod entity;
 mod error;
 mod frame;
@@ -57,10 +58,12 @@ pub use game::__verify_cooked_music;
 #[doc(hidden)]
 pub use game::{__dev_deliver_game, __dev_run_mac_host};
 #[doc(hidden)]
-pub use library::__library_load_scope;
+pub use library::{__declarations_of, __library_load_scope};
 #[cfg(feature = "sound")]
 #[doc(hidden)]
 pub use sound::output::Heard as __Heard;
+#[cfg(feature = "sound")]
+pub use sound::{Heard, HeardSound};
 mod space;
 mod space3d;
 mod time;
@@ -71,6 +74,7 @@ mod weather;
 pub use choice::Choice;
 pub use content::{Content, ContentType, Id, test_id};
 pub use data::{Component, Data, Event, PhaseType, Resource, SceneType};
+pub use doors3d::{Door3d, DoorUse, DoorUsed3d, Doors3d};
 pub use entity::family::{Family, Part};
 pub use entity::{Attach, Detach, Entities, Entity, Reparenting, Spawn};
 pub use error::{Diagnostic, Error, Result};
@@ -109,7 +113,10 @@ pub use frame::{
     PauseMenu, Pointer, PointerCapture, Pose2d, Pose3d, PromptView, Request, Rumble, RumblePulse,
     Screen, SliderView, TextSize, TextView, ToggleView, Ui,
 };
-pub use frame::{Align, Panel, ShownText, Size, Style, Theme};
+pub use frame::{
+    Align, Anchor, BarView, BoxView, FieldView, ImageView, Map, MapPlace, MapView, MarkView,
+    OverView, Panel, ShownText, Size, Skin, SlotView, Style, Theme, Words,
+};
 pub use game::{
     Game, LocalPlayers, NewGame, Playtest, PlaytestNumber, Recording, RulesModule, Split, TestGame,
     TestPad, TestPlayer, TestScreen, TestSetup,
@@ -328,7 +335,7 @@ pub mod prelude {
         EffectAsset, Emit, Entities, Entity, Error, Event, Events, Family, Figure, Footsteps,
         Frame, Game, Ground, Heading, Id, InputContext, Inputs, Joined, Key, Layer, Layers,
         Level2d, LevelMut2d, LevelPiece, Light2d, Light3d, Lighting2d, List, LocalActions,
-        LocalPlayer, LocalPlayers, LocalSeats, Look, LookTarget, Mark, Material, Mix, Model,
+        LocalPlayer, LocalPlayers, LocalSeats, Look, LookTarget, Map, Mark, Material, Mix, Model,
         ModelAsset, ModelClip, Music, MusicAsset, MusicLayer, MyInput, MyOffer, Num, Offer,
         OfferId, OfferStatus, Offers, Options, OptionsPart, Outbox, Pad, PadId, Panel, Params,
         Part, Pause, PauseMenu, Pending, PerPlayer, Phase, PhaseClock, PhaseMut, Physics2d, Placed,
@@ -336,11 +343,11 @@ pub mod prelude {
         PlayersMut, Pointer, Pose2d, Pose3d, Prefab, PrefabDef, Pull, Query, Random, Ray3d, Rect,
         Request, Res, ResMut, Resource, Result, Rot3, Rules, Rumble, Scene, Scenes, Screen,
         Seconds, Settings, ShaderAsset, ShaderInput, ShaderInputs, Shape2d, Shown, Side, Single,
-        Size, Sky, Socket, SolidLayer, Sound, SoundAsset, Space2d, Spawn, Split, Sprite,
+        Size, Skin, Sky, Socket, SolidLayer, Sound, SoundAsset, Space2d, Spawn, Split, Sprite,
         SpriteAsset, Stance, Stick, Style, Tally, Text, Theme, Tick, TickNumber, TileAsset,
         Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d, Ui, Unheard, Vec2, Vec3,
-        Water, WaterAt, Weather, With, WithDisabled, Without, Zoom, ids, num, physics, prefabs,
-        rules_module, seconds, test_id, vec2, vec3,
+        Water, WaterAt, Weather, With, WithDisabled, Without, Words, Zoom, ids, num, physics,
+        prefabs, rules_module, seconds, test_id, vec2, vec3,
     };
     pub use crate::{
         Axle, Ball3d, Body3d, Bounds3d, Broke3d, Car, Collider3d, Contact3d, Hinge3d, Hit3d,
@@ -348,7 +355,8 @@ pub mod prelude {
         Slide3d, Soil, SoilAsset, Space3d, Spot3d, Spring, Terrain, Tether3d, Weld3d, physics3d,
     };
     pub use crate::{
-        Goal3d, Going, Noises3d, Noticed3d, Senses3d, Walkable3d, Walker3d, Walkers3d, walkers3d,
+        Door3d, DoorUse, DoorUsed3d, Doors3d, Goal3d, Going, Noises3d, Noticed3d, Senses3d,
+        Walkable3d, Walker3d, Walkers3d, doors3d, walkers3d,
     };
     #[cfg(feature = "multiplayer")]
     pub use crate::{

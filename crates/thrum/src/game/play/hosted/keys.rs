@@ -4,7 +4,7 @@ use thrum_app::KeyCode as K;
 
 use crate::Key;
 
-const KEYS: [(K, Key); 48] = [
+const KEYS: [(K, Key); 58] = [
     (K::KeyA, Key::A),
     (K::KeyB, Key::B),
     (K::KeyC, Key::C),
@@ -54,6 +54,16 @@ const KEYS: [(K, Key); 48] = [
     // Either one, as a hand reaches for the nearer.
     (K::ShiftLeft, Key::Shift),
     (K::ShiftRight, Key::Shift),
+    (K::Digit1, Key::Digit1),
+    (K::Digit2, Key::Digit2),
+    (K::Digit3, Key::Digit3),
+    (K::Digit4, Key::Digit4),
+    (K::Digit5, Key::Digit5),
+    (K::Digit6, Key::Digit6),
+    (K::Digit7, Key::Digit7),
+    (K::Digit8, Key::Digit8),
+    (K::Digit9, Key::Digit9),
+    (K::Digit0, Key::Digit0),
 ];
 
 pub(super) fn key(code: K) -> Option<Key> {

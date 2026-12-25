@@ -39,6 +39,9 @@ fn house(scene: &mut Scene) {
 }
 ```
 
+People do not open this door: it gives way to what bumps into it. One that walkers and players open is
+[a `Door3d`](doors.md).
+
 The point and the axis are the body's own, and zero is where things stand when the joint is made. Without `.to(..)` a
 joint holds on to the world, and with it to another body.
 

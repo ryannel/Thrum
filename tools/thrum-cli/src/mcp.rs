@@ -8,6 +8,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 
 use crate::{
@@ -164,7 +165,7 @@ fn tool_result(name: &str, mut result: Value) -> Value {
     .and_then(|picture| picture.remove("png"));
     let mut pictures = Vec::new();
     pictures.extend(png);
-    if matches!(name, "experiment" | "inspect")
+    if matches!(name, "experiment" | "inspect" | "listen")
         && !failed
         && let Some(Value::Array(images)) =
             result.as_object_mut().and_then(|row| row.remove("images"))
@@ -521,6 +522,7 @@ impl<'a> Session<'a> {
                 })?;
                 return crate::view::document(here, file);
             }
+            "listen" => return self.listen(&input),
             "inspect" => return Ok(crate::inspect::run_mcp(self.game, &input)),
             "log" => {
                 if let Some(Connection::Scene(_)) = &self.running {
@@ -641,6 +643,38 @@ impl<'a> Session<'a> {
             reply["picture"] = shown["result"].clone();
         }
         Ok(reply)
+    }
+
+    /// What a player would have heard of the running game.
+    fn listen(&mut self, input: &Value) -> Result<Value> {
+        let all = input["all"] == true;
+        let ticks = input["ticks"].as_u64().unwrap_or(0);
+        let mut left = ticks;
+        while left > 0 {
+            let some = left.min(120);
+            let reply = self.wire("step", json!({ "ticks": some }))?;
+            if reply.get("error").is_some() {
+                return Ok(reply);
+            }
+            left -= some;
+        }
+        let mut request = json!({"ticks": ticks});
+        if let Some(seconds) = input["seconds"].as_f64() {
+            request["seconds"] = seconds.into();
+        }
+        let reply = self.wire("listen", request)?;
+        let Some(sound) = reply["result"]["wav"].as_str() else {
+            return Ok(reply);
+        };
+        let sound = STANDARD
+            .decode(sound)
+            .map_err(|error| format!("the game's sound arrived broken: {error}"))?;
+        let file = self.game.join("target/listen/heard.wav");
+        crate::fs::create_dir_all(self.game.join("target/listen"))?;
+        crate::fs::write(&file, &sound)?;
+        let mut told = crate::listen::tell(&file, &sound, all, None)?;
+        told.document["file"] = json!(file);
+        told.answer()
     }
 
     /// A picture that may step the ticks it serves and carry its frame cost report.

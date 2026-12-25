@@ -59,10 +59,12 @@ def every_program():
         return found | {variable: str(workspace / name) for name, variable in PLAIN.items()}
     build = ["build", "--profile", "test", "-p", SDK]
     bins = lambda names: [part for name in names for part in ("--bin", name)]
-    # The features with which `./dev check` builds the SDK in this folder.
-    return (programs([*build, *bins(PLAIN), "--features", "multiplayer,outdoors"], env)
-            | programs([*build, *bins(DEV), "--features", "multiplayer,dev"], env)
-            | programs(["test", "--no-run", "-p", SDK, "--lib", "--features", "multiplayer,dev"], env))
+    # The features with which `./dev check` builds the SDK in this folder, and with which `./dev quick` does.
+    workspace = ["-p", "dev-features"]
+    lines = [*workspace, "--features", "dev-features/lines"]
+    return (programs([*build, *bins(PLAIN), *workspace], env)
+            | programs([*build, *bins(DEV), *lines], env)
+            | programs(["test", "--no-run", "-p", SDK, "--lib", *lines], env))
 
 
 def main():

@@ -15,8 +15,8 @@ mod world;
 pub use cooked::{CookedSpriteSheet, SpriteSheetPage, SpriteSheetPublication, SpriteSheetSource};
 pub(crate) use graph::{PreparedSprites, SpriteTarget};
 pub use interface::{
-    GlyphSheet, GlyphTile, InterfaceConfig, InterfaceFrameStats, InterfaceSheets, PaintList,
-    PaintStamp, Plate,
+    GlyphSheet, GlyphTile, InterfaceConfig, InterfaceFrameStats, InterfaceSheets, PaintClip,
+    PaintList, PaintStamp, Plate,
 };
 pub use light::{
     CONE_FULL_FRACTION, DEFAULT_LIGHT_CAPACITY, SpriteCone, SpriteLight, SpriteLighting,
@@ -172,12 +172,17 @@ impl SpriteScene {
         self.register_sheet(name.into(), true)
     }
 
+    /// The slot of the first cooked sheet, after the embedded ones and an interface's glyph page.
+    pub(in crate::sprite) const fn first_cooked(&self) -> usize {
+        self.sheets.len() + self.glyphs as usize
+    }
+
     fn register_sheet(
         &mut self,
         name: String,
         indexed: bool,
     ) -> Result<CookedSpriteSheet, crate::error::RenderError> {
-        let slot = self.sheets.len() + self.cooked.len();
+        let slot = self.first_cooked() + self.cooked.len();
         if slot >= pass::SHEET_SLOTS {
             return Err(crate::error::RenderError::SpriteSheetLimit {
                 name,

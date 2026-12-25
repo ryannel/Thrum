@@ -3,10 +3,6 @@
 use super::Source;
 
 impl Source {
-    #[expect(
-        clippy::print_stderr,
-        reason = "report a refused game interface to the platform log"
-    )]
     pub(super) fn paint(&mut self, extent: [u32; 2]) -> Option<thrum_ui::PaintList> {
         let interface = self.interface.as_ref()?;
         let mut game = self.game.borrow_mut();
@@ -39,19 +35,12 @@ impl Source {
             .then(|| game.screen.input.touch.overlay())
             .flatten();
         interface.enlarge(&game);
-        match interface.paint(extent, groups, touch, |_| {}) {
-            Ok(paint) => {
-                interface.error = None;
-                Some(paint)
-            }
-            Err(error) => {
-                let error = error.to_string();
-                if interface.error.as_ref() != Some(&error) {
-                    eprintln!("interface layout refused: {error}");
-                    interface.error = Some(error);
-                }
-                None
-            }
-        }
+        interface.renew(&self.assets);
+        let groups = if interface.awaits_art(&self.assets, groups, game.screen.observed) {
+            &[]
+        } else {
+            groups
+        };
+        Some(interface.paint(extent, groups, touch.as_ref(), |_| {}))
     }
 }

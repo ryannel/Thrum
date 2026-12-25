@@ -120,6 +120,42 @@ pub(crate) fn ids(set: usize) -> Vec<&'static IdDeclaration> {
         .map_or_default(|entry| entry.ids.clone())
 }
 
+/// Run a closure with the declarations of one module, as if the program had no other.
+///
+/// ```
+/// let value = thrum::__declarations_of("game::birds", || 42);
+/// assert_eq!(value, 42);
+/// ```
+#[doc(hidden)]
+pub fn __declarations_of<R>(module: &str, run: impl FnOnce() -> R) -> R {
+    // Where a declaration stands is written as `<module> at <file>:<line>`.
+    let inside = |place: &str| {
+        place
+            .strip_prefix(module)
+            .is_some_and(|rest| rest.starts_with(" at ") || rest.starts_with("::"))
+    };
+    let mut registry = lock_registry();
+    let linked = &registry.sets[current()];
+    let own = Declarations {
+        prefabs: linked
+            .prefabs
+            .iter()
+            .copied()
+            .filter(|item| inside(item.place()))
+            .collect(),
+        ids: linked
+            .ids
+            .iter()
+            .copied()
+            .filter(|item| inside(item.place()))
+            .collect(),
+    };
+    let set = registry.sets.len();
+    registry.sets.push(own);
+    drop(registry);
+    with_set(set, run)
+}
+
 /// Run a closure inside a fresh isolated per-library declaration scope.
 ///
 /// ```

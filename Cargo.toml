@@ -1,38 +1,137 @@
 [workspace]
-members = ["crates/thrum", "crates/thrum/named", "crates/thrum-bench", "crates/thrum-build-id", "crates/thrum-derive", "crates/thrum-test-support", "crates/thrum-fixtures", "crates/thrum-core", "crates/thrum-asset", "crates/thrum-animation", "crates/thrum-audio", "crates/thrum-audio-format", "crates/thrum-app", "crates/thrum-app/web", "crates/thrum-asset-gpu", "crates/thrum-controls", "crates/thrum-link", "crates/thrum-cook", "crates/thrum-lightbake", "crates/thrum-network", "crates/thrum-transport", "crates/thrum-matches", "crates/thrum-playtest", "crates/thrum-review", "crates/thrum-render", "crates/thrum-ui", "crates/thrum-sea-model", "crates/thrum-sea", "crates/thrum-water-model", "crates/thrum-river-model", "crates/thrum-rain-model", "crates/thrum-cloud-model", "crates/thrum-clouds", "examples/link-proof", "examples/starter", "examples/release-page", "examples/lighthouse", "examples/mirror", "examples/lighting", "examples/cooked-cliff", "examples/cooked-basin", "examples/contact-grove", "examples/cooked-scroll", "examples/clearing", "examples/stones", "examples/v1-game", "examples/v1-game-ios", "tools/xtask", "tools/thrum-cli", "tools/thrum-cli/templates", "crates/thrum-sim2d", "crates/thrum-sim3d", "crates/thrum-land", "crates/thrum-land-gpu", "crates/thrum-deformables", "crates/thrum-dynamics3d", "crates/thrum-nav", "crates/thrum-nav-fixtures", "crates/thrum-npc", "examples/herd-3d", "examples/npc-run", "examples/sim3d-run", "examples/deformables-run", "examples/dynamics3d-run", "examples/nav-run", "examples/walk-3d", "examples/crowd-2d", "examples/bodies-2d", "examples/bodies-2d-run", "examples/crowd-sdk", "examples/bodies-sdk", "examples/bodies-sdk-run", "examples/bodies3d-sdk", "examples/bodies3d-sdk-run", "examples/walkers3d-sdk", "examples/walkers3d-sdk-run", "examples/course-3d", "examples/course-3d-run", "examples/skylark", "examples/rockfall", "examples/horde-sweep", "examples/night-street", "examples/lamplight", "examples/gunsmoke", "examples/dale", "examples/meadow", "examples/valley", "examples/town", "examples/helm-course", "examples/crowd-sdk-run", "examples/crowd-2d-run", "examples/crowd-2d-view", "examples/crowd-2d-status", "examples/crowd-2d-status-ios", "crates/thrum-water", "examples/water", "examples/match-proof", "examples/trek-3d", "examples/trek-routes", "examples/valley-walk-3d", "crates/thrum-nav-overlay"]
+members = [
+    "crates/thrum",
+    "crates/thrum/named",
+    "crates/thrum-bench",
+    "crates/thrum-build-id",
+    "crates/thrum-derive",
+    "crates/thrum-test-support",
+    "crates/thrum-fixtures",
+    "crates/thrum-core",
+    "crates/thrum-asset",
+    "crates/thrum-animation",
+    "crates/thrum-audio",
+    "crates/thrum-audio-format",
+    "crates/thrum-app",
+    "crates/thrum-app/web",
+    "crates/thrum-asset-gpu",
+    "crates/thrum-controls",
+    "crates/thrum-link",
+    "crates/thrum-cook",
+    "crates/thrum-lightbake",
+    "crates/thrum-network",
+    "crates/thrum-transport",
+    "crates/thrum-matches",
+    "crates/thrum-hearing",
+    "crates/thrum-playtest",
+    "crates/thrum-review",
+    "crates/thrum-render",
+    "crates/thrum-ui",
+    "crates/thrum-sea-model",
+    "crates/thrum-sea",
+    "crates/thrum-water-model",
+    "crates/thrum-river-model",
+    "crates/thrum-rain-model",
+    "crates/thrum-cloud-model",
+    "crates/thrum-clouds",
+    "examples/link-proof",
+    "examples/starter",
+    "examples/release-page",
+    "examples/lighthouse",
+    "examples/mirror",
+    "examples/lighting",
+    "examples/cooked-cliff",
+    "examples/cooked-basin",
+    "examples/contact-grove",
+    "examples/cooked-scroll",
+    "examples/clearing",
+    "examples/stones",
+    "examples/v1-game",
+    "examples/v1-game-ios",
+    "tools/xtask",
+    "tools/dev-features",
+    "tools/thrum-cli",
+    "tools/thrum-cli/templates",
+    "crates/thrum-sim2d",
+    "crates/thrum-sim3d",
+    "crates/thrum-land",
+    "crates/thrum-land-gpu",
+    "crates/thrum-deformables",
+    "crates/thrum-dynamics3d",
+    "crates/thrum-nav",
+    "crates/thrum-nav-fixtures",
+    "crates/thrum-npc",
+    "examples/herd-3d",
+    "examples/npc-run",
+    "examples/sim3d-run",
+    "examples/deformables-run",
+    "examples/dynamics3d-run",
+    "examples/nav-run",
+    "examples/walk-3d",
+    "examples/crowd-2d",
+    "examples/bodies-2d",
+    "examples/bodies-2d-run",
+    "examples/crowd-sdk",
+    "examples/bodies-sdk",
+    "examples/bodies-sdk-run",
+    "examples/bodies3d-sdk",
+    "examples/bodies3d-sdk-run",
+    "examples/walkers3d-sdk",
+    "examples/walkers3d-sdk-run",
+    "examples/course-3d",
+    "examples/course-3d-run",
+    "examples/skylark",
+    "examples/rockfall",
+    "examples/horde-sweep",
+    "examples/night-street",
+    "examples/lamplight",
+    "examples/gunsmoke",
+    "examples/dale",
+    "examples/meadow",
+    "examples/valley",
+    "examples/town",
+    "examples/helm-course",
+    "examples/crowd-sdk-run",
+    "examples/crowd-2d-run",
+    "examples/crowd-2d-view",
+    "examples/crowd-2d-status",
+    "examples/crowd-2d-status-ios",
+    "crates/thrum-water",
+    "examples/water",
+    "examples/match-proof",
+    "examples/trek-3d",
+    "examples/trek-routes",
+    "examples/valley-walk-3d",
+    "crates/thrum-nav-overlay",
+]
 default-members = ["crates/thrum-core"]
 resolver = "3"
 
-# Backtraces and profilers need file and line only. Full debug information costs a tenth more
-# processor time and half as much disk again (23 December 2026). For a debugger that shows
-# variables, build with CARGO_PROFILE_DEV_DEBUG=full.
+# Everything that is built here while the engine is being made: programs, tests and lints. They share one profile,
+# because Cargo compiles a crate again for each. Those programs are compiled far more often than most tests need speed.
+# Debug assertions and overflow checks stay on at every level, so no test changes meaning with it.
 [profile.dev]
-debug = "line-tables-only"
-
-# Rust 1.99 and 1.100 for the Mac ship a strip tool that cannot start. Cargo runs it on every build script it compiles
-# without debug info, and each run printed a warning and left a crash report.
-[profile.dev.package."*"]
-strip = "none"
-
-[profile.release.package."*"]
-strip = "none"
-
-# This repository's own macros and build scripts, which the setting for other people's crates leaves out.
-[profile.release.build-override]
-strip = "none"
-
-# Test programs are compiled far more often than most of their tests need speed. Debug assertions and overflow
-# checks stay on at every level, so no test changes meaning with it.
-[profile.test]
 opt-level = 1
-debug-assertions = true
-overflow-checks = true
+# Backtraces and profilers need file and line only. Full debug information costs a tenth more processor time and
+# half as much disk again (23 December 2026). For a debugger that shows variables, build with
+# CARGO_PROFILE_DEV_DEBUG=full.
+debug = "line-tables-only"
 # Optimising across each crate's parts costs a quarter more to compile, and no test ran faster for it.
 lto = "off"
 
-[profile.test.package]
-# Other people's crates are compiled once.
-"*".opt-level = 3
+# What macros and build scripts are compiled with anyway. Said here, it keeps them apart from what goes into a program.
+# Otherwise a library that both use, such as `unicode-ident`, takes the program's `lto`, and then every macro is compiled
+# for the lint and again for the tests: 97 processor-seconds in a new build folder (25 December 2026).
+[profile.dev.build-override]
+codegen-units = 16
+
+# `cargo test` uses this one. Nothing may be set here, or its crates are compiled apart from those of `cargo build`.
+[profile.test]
+
+[profile.dev.package]
+# Other people's crates are compiled once. Rust 1.99 and 1.100 for the Mac ship a strip tool that cannot start. Cargo
+# runs it on every build script it compiles without debug info, and each run printed a warning and left a crash report.
+"*" = { opt-level = 3, strip = "none" }
 # The large crates that an edit to the renderer or the SDK compiles again, each several times. Unoptimised, the SDK's
 # unit tests take 13 processor-seconds to compile instead of 71, and every test program after a renderer edit takes
 # 44 s instead of 117 (M3 Max, 23 December 2026).
@@ -45,10 +144,19 @@ v1-game.opt-level = 0
 xtask.opt-level = 0
 # Tests that sum or march millions of cells.
 thrum-rain-model.opt-level = 2
+thrum-river-model.opt-level = 3
 thrum-sea-model.opt-level = 2
 thrum-water-model.opt-level = 2
 # A tile of ground takes a function of a dozen octaves at 4,225 points.
 thrum-land.opt-level = 3
+thrum-land-gpu.opt-level = 3
+
+[profile.release.package."*"]
+strip = "none"
+
+# This repository's own macros and build scripts, which the setting for other people's crates leaves out.
+[profile.release.build-override]
+strip = "none"
 
 # `./dev slow long-tests` simulates minutes at a time, so its programs are as fast as a shipped game's. Overflow checks stay
 # on. Debug assertions stay off, because the flights over the field choose their length by them.
@@ -60,9 +168,14 @@ overflow-checks = true
 # game is being made it is optimised, so that only the game's own code runs slowly, and it still checks itself.
 # At level 2 a crate does not hand on the generic code it compiled. Then a new game compiles 8,000 functions at each
 # save where it compiles 3,400 with "s", which costs a saved rule 0.2 s (M3 Max, 24 December 2026).
+# It takes nothing from `dev`, whose levels are chosen for the engine's own tests.
 [profile.game-dev]
-inherits = "dev"
+inherits = "release"
 opt-level = "s"
+debug = "line-tables-only"
+debug-assertions = true
+overflow-checks = true
+incremental = true
 
 [profile.game-dev.package."*"]
 opt-level = 3
@@ -112,16 +225,6 @@ inherits = "release"
 # The engine's own macros, which the setting for other people's crates leaves out.
 [profile.game-ship.build-override]
 strip = "none"
-
-# The river solve marches millions of cell updates; its tests run it optimised.
-[profile.dev.package.thrum-river-model]
-opt-level = 3
-
-# The same for this repository's own games, which compile the engine with themselves.
-[profile.dev.package.thrum-land]
-opt-level = 3
-[profile.dev.package.thrum-land-gpu]
-opt-level = 3
 
 [workspace.package]
 version = "0.1.0"

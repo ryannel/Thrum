@@ -278,7 +278,6 @@ pub(crate) fn unbent(bend: f32, at: [f32; 2], corner: f32) -> [f32; 2] {
 }
 
 /// The other way: where a bent picture shows what an unbent one has at a point.
-#[cfg(any(all(feature = "dev", feature = "play"), test))]
 pub(crate) fn bent(bend: f32, at: [f32; 2], corner: f32) -> [f32; 2] {
     let bend = bend * BEND;
     let far = at[0].hypot(at[1]) / corner;

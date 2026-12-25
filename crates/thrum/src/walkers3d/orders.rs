@@ -45,12 +45,21 @@ impl Order {
         }
     }
 
-    /// Whether it leads to somebody who is there, and so ends a metre short of him.
+    /// Whether it leads to somebody who is there, and so ends short of him.
     pub(super) const fn meets(&self) -> bool {
         match self {
             Self::Go(Goal3d::Noticed(noticed)) => noticed.seen,
             Self::Go(Goal3d::Entity(_)) => true,
             _ => false,
+        }
+    }
+
+    /// Whom it leads to, if to anybody.
+    pub(super) const fn whom(&self) -> Option<Entity> {
+        match self {
+            Self::Go(Goal3d::Noticed(noticed)) => noticed.who,
+            Self::Go(Goal3d::Entity(who)) => Some(*who),
+            _ => None,
         }
     }
 
@@ -171,6 +180,12 @@ impl Walker3d {
 
     /// Take an order in.
     pub(super) fn obey(&mut self, order: Order, runs: bool, line: Line) {
+        let short = self.nears.take().unwrap_or(super::SHORT);
+        // One who stands short of somebody sets off again when he is to come nearer.
+        if short < self.short && order.meets() && self.going == Going::Arrived {
+            self.set_off();
+        }
+        self.short = short;
         let same = self.order.is_some_and(|old| old.same(&order));
         if same {
             // A person moves all the time, and the step says when he is far enough off to go after.

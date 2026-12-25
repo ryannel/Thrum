@@ -408,7 +408,7 @@ fn a_question_is_answered_yes_or_no() {
         ("haptics", true, "Rumble"),
         ("sliders", true, "ui.slider"),
         ("camera zoom", true, "Camera2d::zoom"),
-        ("opening doors", true, "Hinge3d"),
+        ("opening doors", true, "Door3d"),
         ("splitscreen", false, "Split::shared"),
         ("two cameras", false, "One camera"),
         ("rain", false, "Draw3d::emit"),

@@ -35,10 +35,10 @@ const FEATURE_BUILD_ENV: &str = "THRUM_FEATURE_BUILD";
 const SDK_PROGRAMS: &str = "sdk-programs";
 const SDK: &str = "thrum-engine";
 
-/// Which of the feature lines a run builds beside the workspace.
+/// Which of the feature lines a run builds apart from the workspace.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Depth {
-    /// `./dev quick`: none.
+    /// `./dev quick`: none, because its one build has their features on.
     Quick,
     /// `./dev check`: those of the chosen packages that don't wait for `./dev check-all`.
     Check,
@@ -110,7 +110,32 @@ fn tree_features(tree: &str) -> Result<BTreeMap<String, BTreeSet<String>>, Strin
     Ok(found)
 }
 
-/// The `-p` and `--features` arguments that build `names` with the features the workspace gives them.
+/// Which features the crates of a build have. Cargo compiles a crate once for each set, so every command
+/// that names packages asks for one of these two, whatever the packages are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Features {
+    /// Those that building the whole workspace turns on.
+    OfTheWorkspace,
+    /// Those of the lines of `.config/long-tests.txt` as well, such as the SDK's `dev`.
+    WithTheLines,
+}
+
+/// The package that turns them on. Cargo joins the features of every package a command selects, and this
+/// one names them all and has nothing to build.
+const DEV_FEATURES: &str = "dev-features";
+
+impl Features {
+    /// Cargo's arguments that give a build these features, beside the packages it is about.
+    pub(crate) fn args(self) -> Vec<String> {
+        let mut args = vec!["-p".to_owned(), DEV_FEATURES.to_owned()];
+        if self == Self::WithTheLines {
+            args.extend(["--features".to_owned(), format!("{DEV_FEATURES}/lines")]);
+        }
+        args
+    }
+}
+
+/// The arguments that select `names`, each with the features the workspace gives it.
 fn package_args(
     names: &BTreeSet<String>,
     features: &BTreeMap<String, BTreeSet<String>>,
@@ -134,9 +159,14 @@ fn package_args(
     Ok(args)
 }
 
-/// Builds `names` with the features the workspace gives them, for a command other than a test run.
-pub(crate) fn package_selection(names: &BTreeSet<String>) -> Result<Vec<String>, Box<dyn Error>> {
-    Ok(package_args(names, &workspace_features()?)?)
+/// The arguments that build `names`, and every crate beneath them with `build`'s features.
+pub(crate) fn package_selection(
+    names: &BTreeSet<String>,
+    build: Features,
+) -> Result<Vec<String>, Box<dyn Error>> {
+    let mut args = package_args(names, &workspace_features()?)?;
+    args.extend(build.args());
+    Ok(args)
 }
 
 /// The tests a target's source declares that run without `--ignored`, following its modules.
@@ -255,7 +285,8 @@ fn starting_programs(config: &str) -> Vec<String> {
     filters
 }
 
-/// Runs the CPU cases of `names`, or of the whole workspace, in the workspace's build.
+/// Runs the CPU cases of `names`, or of the whole workspace. `./dev quick` has the feature lines' features
+/// on, so its one build holds their cases too. The others run in the workspace's build.
 pub(crate) fn run(
     record: &mut CheckRecord,
     root: &Path,
@@ -264,9 +295,15 @@ pub(crate) fn run(
     depth: Depth,
 ) -> TaskResult {
     let inventory = Inventory::read(root)?;
-    let features = workspace_features()?;
     let mut args = match names {
-        Some(names) => package_args(names, &features)?,
+        Some(names) => package_selection(
+            names,
+            if depth == Depth::Quick {
+                Features::WithTheLines
+            } else {
+                Features::OfTheWorkspace
+            },
+        )?,
         None => vec!["--workspace".to_owned()],
     };
     let chosen = |package: &&Package| names.is_none_or(|names| names.contains(&package.name));
@@ -288,8 +325,27 @@ pub(crate) fn run(
     // A package may have test targets and no case in them.
     args.push("--no-tests=pass".into());
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let env = programs.as_deref().map(|build| (FEATURE_BUILD_ENV, build));
-    record.nextest(root, &args, env.as_slice())
+    let mut env = Vec::new();
+    if let Some(build) = programs.as_deref() {
+        env.push((FEATURE_BUILD_ENV, build));
+    }
+    let both = (depth == Depth::Quick)
+        .then(|| in_both_builds(root, names))
+        .transpose()?;
+    if let Some(builds) = both.as_deref() {
+        env.push((CONFIGURATION_ENV, builds));
+    }
+    record.nextest(root, &args, &env)
+}
+
+/// The value of [`CONFIGURATION_ENV`] for one build that stands for the workspace's and every line's.
+fn in_both_builds(root: &Path, names: Option<&BTreeSet<String>>) -> Result<String, Box<dyn Error>> {
+    let lines = MainTierList::read(root)?.features.into_iter();
+    let lines = lines.filter(|line| names.is_none_or(|names| names.contains(&line.package)));
+    Ok(std::iter::once("workspace".to_owned())
+        .chain(lines.map(|line| line.variant()))
+        .collect::<Vec<_>>()
+        .join(" "))
 }
 
 /// The feature lines a run covers, as one build with all their features on.
@@ -314,7 +370,7 @@ impl FeatureBuild {
         depth: Depth,
     ) -> Result<Option<Self>, Box<dyn Error>> {
         let mut packages = BTreeSet::new();
-        let (mut variants, mut features) = (Vec::new(), Vec::new());
+        let mut variants = Vec::new();
         let mut targets = BTreeSet::new();
         for line in &MainTierList::read(root)?.features {
             let now = match depth {
@@ -341,7 +397,6 @@ impl FeatureBuild {
             targets.extend(cpu);
             packages.insert(line.package.clone());
             variants.push(line.variant());
-            features.extend(line.named_features());
         }
         if packages.is_empty() {
             return Ok(None);
@@ -350,7 +405,7 @@ impl FeatureBuild {
             .iter()
             .flat_map(|name| ["-p".to_owned(), name.clone()])
             .collect();
-        args.extend(["--features".to_owned(), features.join(",")]);
+        args.extend(Features::WithTheLines.args());
         args.extend(targets.into_iter().flatten());
         Ok(Some(Self {
             args,
@@ -575,7 +630,7 @@ mod tests {
         let both = build(None).unwrap();
         assert_eq!(
             both.args.join(" "),
-            "-p mix -p sdk --features sdk/probe,mix/trace,mix/loop --test it"
+            "-p mix -p sdk -p dev-features --features dev-features/lines --test it"
         );
         assert_eq!(
             both.variants,
@@ -586,7 +641,7 @@ mod tests {
         let sdk = build(None).unwrap();
         assert_eq!(
             sdk.args.join(" "),
-            "-p sdk --features sdk/probe,mix/trace --test it"
+            "-p sdk -p dev-features --features dev-features/lines --test it"
         );
         assert!(build(Some(&BTreeSet::from(["mix".to_owned()]))).is_none());
         std::fs::remove_dir_all(root).unwrap();

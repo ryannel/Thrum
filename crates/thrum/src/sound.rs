@@ -19,12 +19,16 @@ use crate::{
 
 mod acoustics;
 #[cfg(feature = "sound")]
+mod heard;
+#[cfg(feature = "sound")]
 pub(crate) mod output;
 mod place;
 mod unheard;
 
 pub use acoustics::Acoustics;
 pub(crate) use acoustics::Place;
+#[cfg(feature = "sound")]
+pub use heard::{Heard, HeardSound};
 pub(crate) use place::Ear;
 pub use place::SoundSpot;
 use place::Spot;
@@ -422,9 +426,15 @@ impl Audio<'_> {
     ///     audio.play(thrum::SoundAsset::new("sounds/hit")).at(at).pitch_between(0.9, 1.1).limit(4);
     /// }
     /// ```
+    #[track_caller]
     pub fn play(&mut self, sound: SoundAsset) -> PlaySound<'_> {
         let mut speaker = self.speaker.borrow_mut();
         let index = speaker.queued.len();
+        let line = Line {
+            function: speaker.speaking,
+            at: Location::caller(),
+            by: None,
+        };
         speaker.queued.push(Queued {
             sound: PlayedSound {
                 sound,
@@ -439,6 +449,7 @@ impl Audio<'_> {
             spot: None,
             muffled: false,
             travels: false,
+            line,
         });
         PlaySound {
             speaker: self.speaker,
@@ -800,6 +811,27 @@ struct Queued {
     /// It says its own muffle.
     muffled: bool,
     travels: bool,
+    line: Line,
+}
+
+/// What said a play.
+#[derive(Clone, Copy)]
+pub(crate) struct Line {
+    /// The frame function.
+    function: &'static str,
+    at: &'static Location<'static>,
+    /// The thing nearest to where it was played, for the tools.
+    by: Option<Entity>,
+}
+
+impl std::fmt::Display for Line {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let name = self.function.rsplit("::").next().unwrap_or_default();
+        if !name.is_empty() && !name.contains('{') {
+            write!(out, "{name}, ")?;
+        }
+        write!(out, "{}:{}", self.at.file(), self.at.line())
+    }
 }
 
 fn share(value: f32) -> f32 {
@@ -927,13 +959,14 @@ pub(crate) struct Surroundings<'a> {
 /// What one picture says should be heard.
 #[cfg(feature = "sound")]
 pub(crate) struct Said<'a> {
-    pub(crate) plays: &'a [(u64, PlayedSound)],
+    pub(crate) plays: &'a [(u64, PlayedSound, Line)],
     pub(crate) entities: &'a BTreeMap<Entity, EntityVoice>,
     pub(crate) music: (MusicAsset, [f32; 4], f32),
     pub(crate) ear: Ear,
     pub(crate) echo: Option<acoustics::Echo>,
     pub(crate) volumes: [f32; 3],
     pub(crate) seconds: f64,
+    pub(crate) tick: u64,
 }
 
 /// One screen's sound: what frame functions said this picture and what was heard before.
@@ -941,7 +974,9 @@ pub(crate) struct Said<'a> {
 pub(crate) struct Speaker {
     queued: Vec<Queued>,
     shown: HashMap<Entity, ShownSettings>,
-    said: Vec<(u64, PlayedSound)>,
+    said: Vec<(u64, PlayedSound, Line)>,
+    /// The frame function that is running.
+    pub(crate) speaking: &'static str,
     /// The plays not yet read, without those that turned out not to be heard.
     played: Vec<(u64, PlayedSound)>,
     unheard: Vec<UnheardSound>,
@@ -958,6 +993,8 @@ pub(crate) struct Speaker {
     entities: BTreeMap<Entity, EntityVoice>,
     /// The entities' places are in a 3D scene.
     deep: bool,
+    /// The picture is of a tick that a tool stepped in a game it holds, whose sounds go on for it.
+    pub(crate) stepped: bool,
     music: Option<PlayingMusic>,
     seed: u64,
     next_event: u64,
@@ -1066,6 +1103,15 @@ impl Speaker {
         std::mem::take(&mut self.notices)
     }
 
+    /// A play that never reached the mix.
+    fn missed(&mut self, play: &Queued, why: Unheard) {
+        #[cfg(feature = "sound")]
+        if let Some(output) = &mut self.output {
+            output.miss(&play.sound, &play.line, why);
+        }
+        self.not_heard(play.sound.sound, why);
+    }
+
     fn not_heard(&mut self, sound: SoundAsset, why: Unheard) {
         self.say(sound, |tally, name| tally.unheard(sound, why, name));
         self.unheard.push(UnheardSound { sound, why });
@@ -1169,7 +1215,7 @@ impl Speaker {
                 return true;
             };
             let Some(([x, y, z], held)) = find(spot) else {
-                self.not_heard(play.sound.sound, Unheard::Nowhere);
+                self.missed(play, Unheard::Nowhere);
                 return false;
             };
             play.sound.at3d = Some(crate::vec3(x, y, z));
@@ -1200,6 +1246,8 @@ impl Speaker {
             });
         let mut said = std::mem::take(&mut self.said);
         said.clear();
+        #[cfg(feature = "sound")]
+        self.find_nearest(page, place);
         self.gather_plays(around, &mut said);
         let gains = music.gains(music.track.id);
         let count = music.track.layers.len().max(1);
@@ -1214,7 +1262,7 @@ impl Speaker {
         #[cfg(feature = "sound")]
         if let Some(output) = &mut self.output {
             self.unanswered
-                .extend(said.iter().map(|&(event, play)| (event, play.sound)));
+                .extend(said.iter().map(|&(event, play, _)| (event, play.sound)));
             output.picture(&Said {
                 plays: &said,
                 entities: &self.entities,
@@ -1226,6 +1274,7 @@ impl Speaker {
                     .and_then(|(_, acoustics)| acoustics.gives_back()),
                 volumes: around.volumes,
                 seconds: around.seconds,
+                tick: page.id().tick,
             });
         }
         self.said = said;
@@ -1250,7 +1299,7 @@ impl Speaker {
         place: &dyn Fn(thrum_core::Handle, Entity) -> Option<[f32; 3]>,
     ) {
         use crate::data::Stored;
-        let held = crate::runtime::State::paused(world);
+        let held = crate::runtime::State::paused(world) && !self.stepped;
         let shown = &self.shown;
         let mut entities = BTreeMap::new();
         let mut hear = |handle, id: thrum_core::StableId, sound: Option<&Stored<Sound>>, stands| {
@@ -1292,8 +1341,50 @@ impl Speaker {
         self.entities = entities;
     }
 
+    /// Say what stands nearest to each play at a place, for a mix that is kept.
+    #[cfg(feature = "sound")]
+    fn find_nearest(
+        &mut self,
+        page: &thrum_core::sim::PublicationPage,
+        place: &dyn Fn(thrum_core::Handle, Entity) -> Option<[f32; 3]>,
+    ) {
+        use crate::data::Stored;
+        let keeps = self.output.as_mut().is_some_and(output::Output::keeps);
+        if !keeps || self.queued.iter().all(|play| play.sound.place().is_none()) {
+            return;
+        }
+        let mut nearest = vec![f32::INFINITY; self.queued.len()];
+        let queued = &mut self.queued;
+        let mut look = |handle, id: thrum_core::StableId, stands: bool| {
+            let entity = Entity(id.0);
+            let Some(at) = stands.then(|| place(handle, entity)).flatten() else {
+                return;
+            };
+            for (play, nearest) in queued.iter_mut().zip(&mut nearest) {
+                let Some(played) = play.sound.place() else {
+                    continue;
+                };
+                let away: f32 = (0..3).map(|axis| (played[axis] - at[axis]).powi(2)).sum();
+                if away < *nearest {
+                    *nearest = away;
+                    // Farther than a stride it is not by the thing.
+                    play.line.by = (away < 2.25).then_some(entity);
+                }
+            }
+        };
+        if self.deep {
+            page.visit2::<Stored<crate::Transform3d>, Stored<crate::Transform3d>>(
+                |handle, id, at, _| look(handle, id, at.is_some()),
+            );
+        } else {
+            page.visit2::<Stored<crate::Transform2d>, Stored<crate::Transform2d>>(
+                |handle, id, at, _| look(handle, id, at.is_some()),
+            );
+        }
+    }
+
     /// The plays that start in this picture, numbered: those said in it and those that arrive.
-    fn gather_plays(&mut self, around: Surroundings<'_>, said: &mut Vec<(u64, PlayedSound)>) {
+    fn gather_plays(&mut self, around: Surroundings<'_>, said: &mut Vec<(u64, PlayedSound, Line)>) {
         let now = around.seconds;
         let mut starting = Vec::new();
         self.travelling.retain(|&(due, play)| {
@@ -1317,32 +1408,33 @@ impl Speaker {
             if !waits {
                 starting.push(play);
             } else if self.travelling.len() == TRAVELLING {
-                self.not_heard(play.sound.sound, Unheard::TooMany);
+                self.missed(&play, Unheard::TooMany);
             } else {
                 self.travelling.push((now + away / SPEED, play));
             }
         }
-        for Queued {
-            sound: mut play,
-            muffled,
-            ..
-        } in starting
-        {
+        for queued in starting {
+            let Queued {
+                sound: mut play,
+                muffled,
+                line,
+                ..
+            } = queued;
             let place = play.place();
             // The mix judges a play against this same listener, but only when it next pulls. A
             // place that is no number is within reach of nothing.
             let radius = f64::from(play.radius);
             if !place.is_none_or(|place| around.place.ear.distance(place) < radius) {
-                self.not_heard(play.sound, Unheard::OutOfRange);
+                self.missed(&queued, Unheard::OutOfRange);
                 continue;
             }
             if play.limit == Some(0) {
-                self.not_heard(play.sound, Unheard::TooMany);
+                self.missed(&queued, Unheard::TooMany);
                 continue;
             }
             #[cfg(feature = "sound")]
             if around.hosted && self.output.is_none() {
-                self.not_heard(play.sound, Unheard::NoDevice);
+                self.missed(&queued, Unheard::NoDevice);
                 continue;
             }
             if let Some(place) = place
@@ -1351,7 +1443,7 @@ impl Speaker {
                 play.muffle = self.walls.play(around.place, place);
             }
             self.next_event += 1;
-            said.push((self.next_event, play));
+            said.push((self.next_event, play, line));
             self.played.push((self.next_event, play));
         }
     }
