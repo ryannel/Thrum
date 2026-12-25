@@ -1,0 +1,36 @@
+# Working on this game
+
+Read Thrum's book with `thrum docs`, which prints the chapters for the SDK version this tool was
+built for. `thrum docs <name>` answers about a chapter, an SDK item, an error code or a command,
+such as `thrum docs rules`, `thrum docs Query` or `thrum docs T0305`, and `thrum docs --search <words>`
+finds the right name. `thrum describe` lists what Thrum can do and what it cannot. Check the game with
+`thrum check`, and look into a running game with `thrum mcp`, whose `catalog` tool returns the
+game's own scenes, components, actions and settings.
+
+Add `--message-format json` to a command for one JSON document. A refusal always has `error` and
+`error_code`.
+
+The game description is in `src/lib.rs`. Keep world-changing functions in the declared
+rules module at `src/rules.rs`. Put your authored sheets and images under `assets/`.
+
+Use `thrum check` to validate startup and the rules. Use `thrum run` on macOS and
+`thrum run --web` for Chrome. The tool cooks the assets and writes `src/art.rs`.
+
+Use `thrum mcp` to start a solo game with `{"target":"offscreen"}`. Step to a useful tick.
+To compare a turn, call `experiment` with `{"frames":[0,3,6],"actions":[{"map":"Pilot","field":"steer","edit":{"kind":"steer","x":1},"ticks":6}]}`,
+using your game's action names. It returns submitted pictures and rewinds the paused world.
+Save a change, then call `experiment` with `{"pairs":true}` for both versions or `{}` for the new pictures.
+Use `{"frames":[0]}` for a still. Keep the winning change in source.
+To use the automatic watcher in `thrum run`, start with `{"target":"attach"}` in this folder and pause first.
+
+For a manual check in an owned session, call `reload` and inspect `world`, `tick` and `reason` before using old IDs.
+Step once for a new rule to act, or call `picture` immediately for a visual edit.
+Set `"auto_reload":true` at start to check for saves before each step and picture.
+
+Follow a committed input through UI, rules and the screen with MCP `trace_input`.
+For one live turn, pass just `{"tick":42,"ticks":44}` for the starting controls, changes and digests.
+Read this before rewinding. The changes use the same zero-based offsets as `experiment`.
+Pass `tick` and `pictures: true`, or run `thrum trace play.thrum-rec --tick 42 --pictures target/trace` on a saved run.
+For an action you sent with MCP `input`, omit the trace's `input` argument.
+A fresh `key:S` probe checks what the keyboard would do, including while paused.
+Use `thrum trace --live --tick 42` in the game folder for the running session.
