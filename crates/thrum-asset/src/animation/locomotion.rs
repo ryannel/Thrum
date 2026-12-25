@@ -298,6 +298,106 @@ pub struct LookJoint {
     pub limit: f32,
 }
 
+/// A place on the body that carries a thing: a hand, the head or a joint its maker named.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
+pub struct SocketRecord {
+    /// Name as a game's catalog has it, zero padded.
+    pub name: [u8; NAME_BYTES],
+    /// Palette index of the joint that carries it.
+    pub joint: u32,
+    /// Where it is in that joint's space.
+    pub at: [f32; 3],
+    /// How it is turned there.
+    pub turn: [f32; 4],
+    /// Where it is while the body stands, from the ground under it: `-z` the way the body faces.
+    pub stands: [f32; 3],
+    /// How it is turned while the body stands.
+    pub stands_turn: [f32; 4],
+}
+
+impl SocketRecord {
+    /// The authored name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        name(&self.name)
+    }
+}
+
+/// An arm: the upper arm, the forearm and the hand, and the joint that all of it hangs from.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Pod, Zeroable)]
+pub struct Arm {
+    /// Palette indices of the upper arm, the forearm and the hand.
+    pub joints: [u32; 3],
+    /// The highest joint that carries this arm and nothing else, such as a collar bone.
+    pub from: u32,
+    /// 0 for the left arm and 1 for the right.
+    pub side: u32,
+}
+
+/// What a limb of a body that falls is.
+#[repr(u32)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LimbKind {
+    /// What the hind legs hang from.
+    Hips,
+    /// Between the hips and the chest.
+    Belly,
+    /// What the arms or the front legs hang from.
+    Chest,
+    /// The neck and the head.
+    Head,
+    /// The upper bone of an arm.
+    UpperArm,
+    /// The forearm with its hand.
+    Forearm,
+    /// The upper bone of a leg.
+    Thigh,
+    /// The lower bone of a leg with its foot.
+    Shin,
+}
+
+impl LimbKind {
+    /// The kind stored as `value`.
+    #[must_use]
+    pub const fn stored(value: u32) -> Option<Self> {
+        Some(match value {
+            0 => Self::Hips,
+            1 => Self::Belly,
+            2 => Self::Chest,
+            3 => Self::Head,
+            4 => Self::UpperArm,
+            5 => Self::Forearm,
+            6 => Self::Thigh,
+            7 => Self::Shin,
+            _ => return None,
+        })
+    }
+}
+
+/// A limb that is a rigid body while the whole falls: a round bar between two points, as the body
+/// stands, `-z` the way it faces.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
+pub struct LimbRecord {
+    /// Palette index of the joint that it carries.
+    pub joint: u32,
+    /// Its [`LimbKind`].
+    pub kind: u32,
+    /// The limb it hangs from, which comes before it. The first hangs from none and says 0.
+    pub above: u32,
+    /// The end by which it hangs.
+    pub from: [f32; 3],
+    /// Its other end.
+    pub to: [f32; 3],
+    /// How thick it is.
+    pub radius: f32,
+}
+
+/// The most limbs a body falls with.
+pub const MAX_LIMBS: usize = 16;
+
 /// Where one loop belongs in a rig: the locomotion set it is a gait of, and for a clip played
 /// once, the clip that follows it.
 #[repr(C)]
@@ -424,6 +524,12 @@ pub struct LocomotionParts {
     pub soles: Vec<Sole>,
     /// The joints that keep the chest facing ahead while the hips turn under it, from the lowest.
     pub torso: Vec<u32>,
+    /// The places that carry things.
+    pub sockets: Vec<SocketRecord>,
+    /// The arms, the left one first.
+    pub arms: Vec<Arm>,
+    /// The limbs it falls with.
+    pub limbs: Vec<LimbRecord>,
 }
 
 /// An admitted locomotion set.
@@ -447,6 +553,9 @@ pub struct LocomotionSet {
     forward: Option<[f32; 3]>,
     soles: Vec<Sole>,
     torso: Vec<u32>,
+    sockets: Vec<SocketRecord>,
+    arms: Vec<Arm>,
+    limbs: Vec<LimbRecord>,
     /// Each set's idle and travelling gaits, slowest first; the default set first.
     sets: Vec<SetLoops>,
     /// Every gait of every set, forwards and backwards, in loop order: the matching table's order.
@@ -578,6 +687,10 @@ impl LocomotionSet {
         if torso.len() > joints || torso.iter().any(|&joint| joint as usize >= joints) {
             return Err(bad("locomotion torso"));
         }
+        let sockets = c.slice_or_empty::<SocketRecord>(*b"SOCK")?.to_vec();
+        let arms = c.slice_or_empty::<Arm>(*b"ARMS")?.to_vec();
+        let limbs = c.slice_or_empty::<LimbRecord>(*b"LIMB")?.to_vec();
+        check_body(joints, &sockets, &arms, &limbs)?;
         let texture = c
             .range_or_empty::<[[f32; 4]; 4]>(*b"PTEX")?
             .filter(|r| !r.is_empty());
@@ -622,6 +735,9 @@ impl LocomotionSet {
             forward,
             soles,
             torso,
+            sockets,
+            arms,
+            limbs,
             sets,
             travel,
         })
@@ -725,6 +841,15 @@ impl LocomotionSet {
             sections.push(section(*b"SOLE", &parts.soles));
             sections.push(section(*b"TRSO", &parts.torso));
         }
+        if !parts.sockets.is_empty() {
+            sections.push(section(*b"SOCK", &parts.sockets));
+        }
+        if !parts.arms.is_empty() {
+            sections.push(section(*b"ARMS", &parts.arms));
+        }
+        if !parts.limbs.is_empty() {
+            sections.push(section(*b"LIMB", &parts.limbs));
+        }
         if let Some(forward) = &parts.forward {
             sections.push(section(*b"FRWD", std::slice::from_ref(forward)));
         }
@@ -748,6 +873,24 @@ impl LocomotionSet {
     #[must_use]
     pub fn torso(&self) -> &[u32] {
         &self.torso
+    }
+
+    /// The places that carry things.
+    #[must_use]
+    pub fn sockets(&self) -> &[SocketRecord] {
+        &self.sockets
+    }
+
+    /// The arms, the left one first. Empty for a body without two.
+    #[must_use]
+    pub fn arms(&self) -> &[Arm] {
+        &self.arms
+    }
+
+    /// The limbs it falls with, each after the one it hangs from.
+    #[must_use]
+    pub fn limbs(&self) -> &[LimbRecord] {
+        &self.limbs
     }
 
     /// Skin matrices in row order. Each loop starts at its first frame and wraps
@@ -947,4 +1090,46 @@ impl LocomotionSet {
         let slot = (phase.rem_euclid(1.0) * MATCH_SAMPLES as f32).round() as usize % MATCH_SAMPLES;
         Some(row[slot])
     }
+}
+
+/// Check the places, arms and limbs of a body of `joints` joints.
+fn check_body(
+    joints: usize,
+    sockets: &[SocketRecord],
+    arms: &[Arm],
+    limbs: &[LimbRecord],
+) -> Result<(), AssetError> {
+    let bad = AssetError::Malformed;
+    let known = |joint: u32| (joint as usize) < joints;
+    let point = |point: &[f32; 3]| point.iter().all(|axis| axis.is_finite());
+    let unit = |turn: &[f32; 4]| glam::Quat::from_array(*turn).is_normalized();
+    if !sockets.iter().all(|socket| {
+        known(socket.joint)
+            && point(&socket.at)
+            && point(&socket.stands)
+            && unit(&socket.turn)
+            && unit(&socket.stands_turn)
+    }) {
+        return Err(bad("locomotion sockets"));
+    }
+    if arms.len() > 2
+        || !arms.iter().all(|arm| {
+            arm.side < 2 && known(arm.from) && arm.joints.iter().all(|&joint| known(joint))
+        })
+    {
+        return Err(bad("locomotion arms"));
+    }
+    let hangs = |(index, limb): (usize, &LimbRecord)| {
+        known(limb.joint)
+            && LimbKind::stored(limb.kind).is_some()
+            && (limb.above as usize) < index.max(1)
+            && point(&limb.from)
+            && point(&limb.to)
+            && limb.radius.is_finite()
+            && limb.radius > 0.0
+    };
+    if limbs.len() > MAX_LIMBS || !limbs.iter().enumerate().all(hangs) {
+        return Err(bad("locomotion limbs"));
+    }
+    Ok(())
 }

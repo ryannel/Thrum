@@ -143,7 +143,8 @@ One tick, in the order it happens:
 - **A cooked store is immutable files behind one pointer** (`thrum-asset/src/store.rs`, `head.rs`). Files are named by
   their hash. `HEAD` is 64 bytes, names a manifest and is replaced atomically. A reader sees the old set or the new one,
   never a mix, and needs no lock.
-- **One cooker writes; games only read.** `thrum-cook/src/cas.rs` takes a lock file. A shipped game does not link
+- **Cookers take turns; games only read.** `thrum-cook/src/cas.rs` locks a file for each cycle, so any number of tools
+  can have one store open, and what one cooks the others find. A shipped game does not link
   `thrum-cook`: `scripts/repo_check.py` reads what each one is built from.
 - **A cook key names everything that shaped the output** (`thrum-cook/src/cooker/identity.rs`): library versions, the
   container format, the recipe version, the settings and every input's path and hash. Change what a cook writes and its
@@ -335,9 +336,7 @@ One tick, in the order it happens:
 - **A match shares inputs, not state.** The host collects each tick's inputs, commits the tick and only then sends the
   set it admitted. Every machine steps the same sets with the same rules (`thrum-network/src/session.rs`). This works
   because rules are exact (C01), and its cost does not grow with the number of entities. Sending changed state to each
-  player lost: it needs a second description of the world and grows with it. Rolling the whole world back lost too: in a
-  crowd of 10,000 one correction costs about ten ticks of work, several frames' worth
-  ([sessions](../plans/SESSION/DESIGN.md)).
+  player lost: it needs a second description of the world and grows with it ([sessions](../plans/SESSION/DESIGN.md)).
 - **Joining needs the same rules.** A peer whose protocol or rule set differs is refused before it plays. A joiner gets
   a world image, then the sets since.
 - **A mismatch is repaired whole.** Every 30 ticks, by default, a peer reports its world digest. If it differs, the host
@@ -353,15 +352,19 @@ One tick, in the order it happens:
   and never the raw stick, or every tick disagrees.
 - **A slow player is dropped, not waited for.** Each peer has bounded queues and history. One that stays too far behind
   is closed as `UnableToKeepUp`. If the host's own step fails, the match ends.
-- **Prediction covers one controller** (`session/prediction.rs`). The game supplies a snapshot of everything that
-  controller's step reads. When a confirmed set disagrees in any bit, the session restores the snapshot and replays up
-  to 64 ticks of input. Confirmed state is never touched, and predicted effects may not write a save or change the
-  world.
+- **A client plays ahead what it can afford** (`session/client/ahead.rs`). A world that can take its last ticks back is
+  stepped whole on the player's own input and on what the others were last known to do, while mending a wrong guess
+  takes no more than half of a tick's time. In a dearer one only the player's controller is run ahead
+  (`session/prediction.rs`), from a snapshot of everything its step reads. When a confirmed set disagrees in any bit,
+  the session goes back to the confirmed state and replays up to 64 ticks. What was guessed may not write a save or
+  enter another scene.
+- **An order takes effect after the tick its player's screen stood at,** which its header carries, so an answer never
+  comes before its question.
 - **The link** (`thrum-transport`) is QUIC: Quinn on native and WebTransport in browsers. It has one ordered reliable
   stream and one lossy datagram lane. Every client checks the host's certificate by its hash. A game message has a
   64-byte header with magic `ENG1` and is little-endian (`thrum-network/src/envelope.rs`); an unknown kind is refused. A
   length is checked before anything is allocated for it.
-- **Limits today:** four seats, and the host is one of the machines or a headless one. [Sessions](../SESSION.md),
+- **Limits today:** sixteen seats, and the host is one of the machines or a headless one. [Sessions](../SESSION.md),
   [transport](../TRANSPORT.md) and [hosting](../MATCH-HOSTING.md) say how to use them.
 
 ## Known limits

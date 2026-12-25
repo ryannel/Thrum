@@ -47,8 +47,10 @@ fn cloud_sky_tap(field: texture_2d_array<f32>, metadata: texture_2d_array<f32>,
         if front.w <= 0.0 && front.x >= 0.0 {
             let transport = textureLoad(field, at, slot, 0);
             let coverage = weight * (1.0 - transport.a);
+            // A mixed block keeps its age in the whole part of this word, and an all-sky block in w.
+            let reactive = select(front.z, fract(front.z), front.w == 0.0);
             *total_weight += weight;
-            *moments += vec3(front.x * coverage, coverage, front.z * weight);
+            *moments += vec3(front.x * coverage, coverage, reactive * weight);
             return transport * weight;
         }
     }

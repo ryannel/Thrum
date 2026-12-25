@@ -1681,7 +1681,7 @@ pub(crate) fn steps(scene: &crate::scene::Definition, settings: TypeId) -> bool 
 
 /// Whether a rule is one of the SDK's own that a scene names.
 pub(crate) fn is_own(rule: &str) -> bool {
-    is_step(rule) || rule == WALKERS3D_NAME
+    is_step(rule) || rule == WALKERS3D_NAME || rule == crate::doors3d::STEP_NAME
 }
 
 /// Where a rigid-body step goes among a scene's rules.
@@ -1691,13 +1691,18 @@ const PLACE: &str =
 /// Give a scene that names a step what the step steps with: the scene's settings, or the
 /// defaults, and the resource that holds every pair's contact. A scene names a step once.
 pub(crate) fn complete_scene(definition: &mut crate::scene::Definition) -> crate::Result {
-    let steps: [(&str, crate::runtime::ValueRef, &str); 3] = [
+    let steps: [(&str, crate::runtime::ValueRef, &str); 4] = [
         (STEP_NAME, Arc::new(Physics2d::default()), PLACE),
         (STEP3D_NAME, Arc::new(crate::Physics3d::default()), PLACE),
         (
             WALKERS3D_NAME,
             Arc::new(crate::walkers3d::Walkers3d::default()),
             "Name the step once, after the rules that give orders and before physics3d::step.",
+        ),
+        (
+            crate::doors3d::STEP_NAME,
+            Arc::new(crate::doors3d::Hung),
+            "Name the step once, after the rules that open doors and before walkers3d::step.",
         ),
     ];
     for (name, settings, place) in steps {

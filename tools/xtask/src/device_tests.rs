@@ -14,7 +14,9 @@ use std::{
 };
 
 use crate::{
-    NEXTEST_STORE, gpu_slot,
+    NEXTEST_STORE,
+    cpu_tests::{FEATURES_FOLDER, Features, package_selection},
+    gpu_slot,
     load_verdict::{self, MacProbe, NextestRerun, Probe, Rerun, Stopped, Verdict},
     nextest::{self, PoolWidth, TestTime},
     selection::{Change, Graph, MAIN_BRANCH, change},
@@ -390,25 +392,27 @@ impl OtherBuild {
         root: &Path,
         graph: &Graph,
         cases: &[TestCase],
+        build: Option<Features>,
     ) -> Result<VariantRun, Box<dyn Error>> {
         let mut folder = None;
-        let mut args = if self.variant().starts_with("feature:") {
-            // The build ./dev check and ./dev long-tests keep for these.
-            folder = Some(crate::cpu_tests::FEATURES_FOLDER);
+        let args = if self.variant().starts_with("feature:") {
+            if build != Some(Features::WithTheLines) {
+                // The build ./dev check and ./dev long-tests keep for these.
+                folder = Some(FEATURES_FOLDER);
+            }
             let list = crate::long_tests::MainTierList::read(root)?;
-            let line = list
+            if !list
                 .features
                 .iter()
-                .find(|line| line.variant() == self.variant())
-                .ok_or_else(|| format!("no line of the long tests builds {}", self.variant()))?;
-            let features: Vec<String> = line.named_features().collect();
-            let mut args = vec!["-p".to_owned(), line.package.clone()];
-            args.extend(["--features".to_owned(), features.join(",")]);
-            args.extend(binary_args(graph, cases));
-            args
+                .any(|line| line.variant() == self.variant())
+            {
+                return Err(format!("no line of the long tests builds {}", self.variant()).into());
+            }
+            build_args(graph, cases, Some(Features::WithTheLines))
         } else {
-            build_args(graph, cases, false)?
+            build_args(graph, cases, Some(Features::OfTheWorkspace))
         };
+        let mut args = args?;
         if matches!(self, Self::Long(name) if name.ends_with(":release")) {
             args.extend(["--cargo-profile", UNLIMITED_PROFILE].map(Into::into));
         }
@@ -858,18 +862,18 @@ pub(crate) fn reconcile_junit(
     result
 }
 
-/// Cargo's arguments that build the binaries holding `cases`: in the whole workspace when `whole`,
-/// else only their packages, with the features the workspace gives them.
+/// Cargo's arguments that build the binaries holding `cases`: in the whole workspace without `build`,
+/// else only their packages.
 fn build_args(
     graph: &Graph,
     cases: &[TestCase],
-    whole: bool,
+    build: Option<Features>,
 ) -> Result<Vec<String>, Box<dyn Error>> {
-    let mut args = if whole {
-        vec!["--workspace".to_owned()]
-    } else {
+    let mut args = if let Some(build) = build {
         let names = cases.iter().map(|case| case.package().to_owned()).collect();
-        crate::cpu_tests::package_selection(&names)?
+        package_selection(&names, build)?
+    } else {
+        vec!["--workspace".to_owned()]
     };
     args.extend(binary_args(graph, cases));
     Ok(args)
@@ -891,12 +895,13 @@ fn binary_args(graph: &Graph, cases: &[TestCase]) -> Vec<String> {
     args
 }
 
-/// The runs of cargo-nextest `manifest` needs, each built before the GPU is taken.
+/// The runs of cargo-nextest `manifest` needs, each built before the GPU is taken. Without `build`
+/// the whole workspace is built.
 fn prepare(
     root: &Path,
     graph: &Graph,
     manifest: &DispatchManifest,
-    whole: bool,
+    build: Option<Features>,
 ) -> Result<Vec<VariantRun>, Box<dyn Error>> {
     let mut runs = Vec::new();
     if !manifest.workspace.is_empty() {
@@ -905,14 +910,21 @@ fn prepare(
             profile: GPU_TEST_PROFILE,
             folder: None,
             expected: manifest.workspace.clone(),
-            args: build_args(graph, &manifest.workspace, whole)?,
+            args: build_args(graph, &manifest.workspace, build)?,
             env: Vec::new(),
         });
     }
     if !manifest.draw_probe.is_empty() {
-        let mut args: Vec<String> = ["-p", "v1-game", "--features", "draw-probe"]
-            .map(Into::into)
-            .into();
+        let mut args: Vec<String> = if build == Some(Features::WithTheLines) {
+            package_selection(
+                &BTreeSet::from(["v1-game".to_owned()]),
+                Features::WithTheLines,
+            )?
+        } else {
+            ["-p", "v1-game", "--features", "draw-probe"]
+                .map(Into::into)
+                .into()
+        };
         args.extend(["--test", "it"].map(Into::into));
         args.extend(nextest_filter_args(&manifest.draw_probe));
         args.push("--no-tests=fail".to_owned());
@@ -927,7 +939,11 @@ fn prepare(
     }
     if !manifest.ignored_sdk_sprite.is_empty() {
         short::build_sdk_cooker("dev")?;
-        let mut args = build_args(graph, &manifest.ignored_sdk_sprite, false)?;
+        let mut args = build_args(
+            graph,
+            &manifest.ignored_sdk_sprite,
+            Some(build.unwrap_or(Features::OfTheWorkspace)),
+        )?;
         args.extend(["--run-ignored", "ignored-only"].map(Into::into));
         let output = short::prepare_sdk_sprite_fixture(root)?;
         runs.push(VariantRun {
@@ -942,8 +958,8 @@ fn prepare(
             )],
         });
     }
-    for (build, cases) in &manifest.other {
-        runs.push(build.run(root, graph, cases)?);
+    for (other, cases) in &manifest.other {
+        runs.push(other.run(root, graph, cases, build)?);
     }
     for run in &runs {
         if run
@@ -1110,7 +1126,17 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Result<Judged, Box<dyn Error>
     }
     crate::check::require_nextest()?;
     let started = Instant::now();
-    let runs = prepare(root, &graph, &manifest, options.workspace)?;
+    // Whoever names packages or cases is working on them, so theirs is the build of `./dev quick`.
+    // `./dev slow` has the last word, in the workspace's own.
+    let build = if options.workspace {
+        crate::build_incrementally(false);
+        None
+    } else if crate::build_incrementally(true) {
+        Some(Features::WithTheLines)
+    } else {
+        Some(Features::OfTheWorkspace)
+    };
+    let runs = prepare(root, &graph, &manifest, build)?;
     let built = started.elapsed();
     let _slot = match gpu_slot::take("gpu-tests")? {
         Ok(slot) => slot,

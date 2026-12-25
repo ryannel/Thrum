@@ -163,10 +163,11 @@ pub(crate) fn builtin_tools() -> Vec<(&'static str, McpEntry)> {
 }
 
 /// The tools that `more` calls. `takes` is a module's own, which says there that it is one.
-const SELDOM: [&str; 10] = [
+const SELDOM: [&str; 11] = [
     "inspect",
     "takes",
     "minds",
+    "figure",
     "frame_costs",
     "profile",
     "watch_entity",
@@ -179,7 +180,7 @@ const SELDOM: [&str; 10] = [
 fn more() -> (&'static str, McpEntry) {
     tool(
         "more",
-        "Call a tool that this list leaves out. takes keeps, replays and compares recorded turns. minds says what 3D characters think. frame_costs reads a picture's costs again. profile times every rule, watch_entity follows an entity, events drains their rows and unsubscribe ends them. network reads or worsens a match's link. inspect reports on a model's file. scenes lists engine scenes.",
+        "Call a tool left out of this list. takes keeps, replays and compares recorded turns. minds says what 3D people think, figure how they walk. frame_costs reads a picture's costs again. profile times every rule, watch_entity follows an entity, events drains their rows and unsubscribe ends them. network reads or worsens a match's link. inspect reports on a model's file. scenes lists engine scenes.",
         vec![
             ("tool", choice("Which tool.", &SELDOM), true),
             (
@@ -203,7 +204,7 @@ fn beside() -> Value {
         &json!({
             "set": {"type": "object", "additionalProperties": true, "description": "Other settings, by key."},
             "source": text("The game at a commit, such as HEAD."),
-            "take": text("A take's ID or label, played by its own rules with its start and inputs."),
+            "take": text("A take's ID or label, played by its own rules."),
         }),
         &[],
     )
@@ -222,7 +223,7 @@ fn inspect() -> (&'static str, McpEntry) {
 }
 
 fn watch() -> Value {
-    json!({"type": "array", "maxItems": 4, "description": "With `beside`, what to compare after each tick, such as {\"resource\":\"Climb\"} or {\"component\":\"Hero\"}.",
+    json!({"type": "array", "maxItems": 4, "description": "With `beside`, what to compare each tick: {\"resource\":\"Climb\"} or {\"component\":\"Hero\"}.",
         "items": {"type": "object", "additionalProperties": true}})
 }
 
@@ -254,7 +255,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "options",
-                    json!({"type": "object", "additionalProperties": true, "description": "An engine scene's launch options, by the THRUM_ names in its README."}),
+                    json!({"type": "object", "additionalProperties": true, "description": "An engine scene's THRUM_ launch options."}),
                     false,
                 ),
                 (
@@ -265,7 +266,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 (
                     "slots",
                     text(
-                        "The folder for saves and settings. Default: the player's own in a window, else one under target.",
+                        "The folder for saves. Default: the player's own in a window, else one under target.",
                     ),
                     false,
                 ),
@@ -288,7 +289,12 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 ("beside", beside(), false),
                 (
                     "take",
-                    text("A take's ID or label, to play by its own rules."),
+                    text("A take's ID or label, for its own rules."),
+                    false,
+                ),
+                (
+                    "marker",
+                    text("Stand at the tick this marker names."),
                     false,
                 ),
                 ("watch", watch(), false),
@@ -344,11 +350,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                     read("One resource or entity to read beside each picture."),
                     false,
                 ),
-                (
-                    "label",
-                    text("A name for this result, up to 128 bytes."),
-                    false,
-                ),
+                ("label", text("A name for this result."), false),
                 (
                     "pairs",
                     flag("Earlier pictures whole, or none. Default: the part that changed."),
@@ -451,7 +453,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "entities",
-            "List entities of a prefab or with a component. Each row names every component the entity has.",
+            "List entities of a prefab or with a component. Each row names all its components.",
             vec![
                 (
                     "group",
@@ -475,7 +477,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
                     texts("Components to read. Default: none."),
                     false,
                 ),
-                ("limit", whole("The most rows to return.", 0, None), true),
+                ("limit", whole("The most rows.", 0, None), true),
             ],
             &[
                 Need {
@@ -519,6 +521,19 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
             &[],
         ),
         tool(
+            "figure",
+            "What the last picture had each Figure doing: its clip, and how far each planted foot slid or hung in the air. worst adds the worst steps of the last eight seconds, each with its tick.",
+            vec![
+                ("entity", text("An entity's ID. Default: all."), false),
+                (
+                    "worst",
+                    whole("How many of the worst steps.", 0, Some(50)),
+                    false,
+                ),
+            ],
+            &[],
+        ),
+        tool(
             "resource",
             "Read one resource.",
             vec![
@@ -556,6 +571,54 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
     ]
 }
 
+fn time_tool() -> (&'static str, McpEntry) {
+    tool(
+        "time",
+        "Pause, resume, step, or go to any tick of the last minutes. In a paused solo game, mark a tick and rewind to it. A reload drops it.",
+        vec![
+            (
+                "operation",
+                choice(
+                    "After go, step plays what happened then. take_over forgets it.",
+                    &[
+                        "pause",
+                        "resume",
+                        "step",
+                        "go",
+                        "take_over",
+                        "mark",
+                        "rewind",
+                    ],
+                ),
+                true,
+            ),
+            (
+                "ticks",
+                whole("With step, how many ticks.", 1, Some(120)),
+                false,
+            ),
+            ("tick", whole("With go, where to stand.", 0, None), false),
+            (
+                "mark",
+                text("With rewind, the mark to return to. Default: the last one."),
+                false,
+            ),
+        ],
+        &[
+            Need {
+                field: "operation",
+                value: "step",
+                needs: &["ticks"],
+            },
+            Need {
+                field: "operation",
+                value: "go",
+                needs: &["tick"],
+            },
+        ],
+    )
+}
+
 fn change_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
@@ -565,7 +628,9 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                 ("click", text("A button's label."), false),
                 (
                     "choose",
-                    text("A control's `key`, as the screen lists it."),
+                    text(
+                        "A control's `key`, or its label and a value: Music volume=40%, Your name=Ada.",
+                    ),
                     false,
                 ),
                 (
@@ -636,35 +701,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                 needs: &["x"],
             }],
         ),
-        tool(
-            "time",
-            "Pause, resume or step the game. In a paused solo game, mark a tick and rewind to it. A reload drops it.",
-            vec![
-                (
-                    "operation",
-                    choice(
-                        "step needs ticks.",
-                        &["pause", "resume", "step", "mark", "rewind"],
-                    ),
-                    true,
-                ),
-                (
-                    "ticks",
-                    whole("With step, how many ticks.", 1, Some(120)),
-                    false,
-                ),
-                (
-                    "mark",
-                    text("With rewind, the mark to return to. Default: the last one."),
-                    false,
-                ),
-            ],
-            &[Need {
-                field: "operation",
-                value: "step",
-                needs: &["ticks"],
-            }],
-        ),
+        time_tool(),
         tool(
             "edit",
             "Change the world: a component's or resource's field, or spawn or despawn an entity.",
@@ -687,7 +724,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "value",
-                    anything("The new value, in the shape that `catalog` shows for the field."),
+                    anything("The new value, shaped as in `catalog`."),
                     false,
                 ),
             ],
@@ -779,6 +816,16 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
                 ("small", flag(SMALL), false),
                 ("costs", flag("Add this frame's costs."), false),
                 ("gpu", flag(GPU), false),
+            ],
+            &[],
+        ),
+        tool(
+            "listen",
+            "What a player hears, in words, a picture and a WAV file: what clips, what hid what and what was not heard.",
+            vec![
+                ("ticks", whole("First step a paused solo game this many.", 0, Some(7200)), false),
+                ("seconds", json!({"type": "number", "description": "Tell of the last ones."}), false),
+                ("all", flag("Tell of every play."), false),
             ],
             &[],
         ),

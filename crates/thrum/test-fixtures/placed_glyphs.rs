@@ -1,7 +1,5 @@
 //! Checks typed glyph placement, rules-module identity, and replay.
 
-extern crate thrum_engine as thrum;
-
 use thrum::prelude::*;
 
 mod save_level;
@@ -93,7 +91,7 @@ fn outside(placed: Placed) -> impl Spawn {
 fn description() -> Game {
     save_level::register(
         Game::new("Glyph placement")
-            .add(rules_module!(crate::rules))
+            .add(rules_module!(crate::placed_glyphs::rules))
             .prefab(
                 rules::CRATE,
                 (Transform2d::ORIGIN.turned(Angle::degrees(90)).scaled(2),),
@@ -107,8 +105,8 @@ fn description() -> Game {
     )
 }
 
-fn main() -> Result {
-    if std::env::args().nth(1).as_deref() == Some("save-level") {
+pub(crate) fn play() -> Result {
+    if crate::case().as_deref() == Some("save-level") {
         return save_level::prove();
     }
     let error = description()
@@ -120,8 +118,8 @@ fn main() -> Result {
     let message = error.to_string();
     for word in [
         "Tileset::spawns",
-        concat!(env!("CARGO_CRATE_NAME"), "::outside"),
-        "crate::rules",
+        concat!(module_path!(), "::outside"),
+        "crate::placed_glyphs::rules",
         "Define the function",
     ] {
         assert!(message.contains(word), "{message}");

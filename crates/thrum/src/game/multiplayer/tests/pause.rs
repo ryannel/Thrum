@@ -151,6 +151,7 @@ fn a_guest_pause_preserves_the_clock_and_reads_the_queued_command_once_after_res
     }
     assert!(guest_paused);
     let resumed = resumed_tick.expect("receive the unpause");
+    client.settle();
     let guest = client.world();
     assert_eq!(endpoints.get(&guest.tick()), Some(&guest.digest()));
     assert_eq!(guest.game.resource::<Run>().unwrap().commands, 1);

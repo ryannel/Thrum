@@ -1,7 +1,7 @@
 use crate::{Field, Profile, Type};
 
 #[test]
-fn cluster_extent_fits_each_mature_cell() {
+fn shape_extent_fits_each_mature_cell() {
     const DEPTH: [f64; 2] = [1450.0, 3800.0];
     // Subtracting a world-space centre from a puff's position can lose a
     // few ulps at the outer lattice sites.
@@ -27,9 +27,9 @@ fn cluster_extent_fits_each_mature_cell() {
         for j in -5..=5 {
             let cell = field.cell(i, j, 0);
             let depth = DEPTH[0] + cell.depth * (DEPTH[1] - DEPTH[0]);
-            let cluster = field.cluster(cell, 0.5, 1.0, DEPTH, 300.0);
-            assert!(!cluster.puffs.is_empty());
-            for puff in cluster.puffs {
+            let shape = field.shape(cell, DEPTH, 300.0);
+            assert!(shape.spheres.len() > 1);
+            for puff in shape.spheres {
                 let [x, y, z] = puff.centre;
                 let reach = (x - cell.centre[0]).hypot(z - cell.centre[1]) + puff.radius;
                 let top = y + puff.radius;
@@ -49,13 +49,17 @@ fn weak_plume_fringe_does_not_follow_isolated_noise_crossings() {
 
     let mean = 0.85 * PLUME_THRESHOLD_MEAN;
     let thresholds = [0.10, 0.58];
-    let weak = thresholds
-        .map(|threshold| plume_edge_density(0.18, coherent_plume_threshold(0.18, threshold, mean)));
-    assert_eq!(weak[0].to_bits(), weak[1].to_bits());
-    assert!(weak[0] > 0.0, "the connected thin fringe remains");
+    let density = |profile| {
+        thresholds.map(|threshold| {
+            plume_edge_density(profile, coherent_plume_threshold(profile, threshold, mean))
+        })
+    };
+    let faint = density(0.05);
+    assert_eq!(faint[0].to_bits(), faint[1].to_bits());
+    let [thin, _] = density(0.18);
+    assert!(thin > 0.0 && thin < 0.03, "a wisp, not a dot: {thin}");
 
-    let crown = thresholds
-        .map(|threshold| plume_edge_density(0.44, coherent_plume_threshold(0.44, threshold, mean)));
+    let crown = density(0.44);
     assert!(
         crown[0] > crown[1] + 0.1,
         "the visible billow still has relief"

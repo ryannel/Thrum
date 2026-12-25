@@ -1,3 +1,5 @@
+import { timeStrip } from "/time.js";
+
 const $ = id => document.getElementById(id);
 const el = (tag, text) => {
     const node = document.createElement(tag);
@@ -55,7 +57,9 @@ function receive(message) {
     }
     callback?.(message);
 }
+const time = timeStrip({ send, error });
 function reset() {
+    time.gone();
     connected = false;
     catalog = undefined;
     gameStatus = null;
@@ -127,6 +131,7 @@ function readStatus() {
     send("status", {}, message => {
         statusPending = false;
         if (!message.result) return;
+        time.read(message);
         const prev = gameStatus;
         gameStatus = message.result;
         const wasInMatch = Boolean(prev?.in_match);
@@ -751,6 +756,7 @@ function renderNetwork(message) {
     $("net-rtt").textContent = `${metrics.rtt_ms.toFixed(1)} ms`;
     $("net-loss-rate").textContent = `${(metrics.loss_rate * 100).toFixed(1)}%`;
     $("net-ticks-ahead").textContent = String(metrics.ticks_ahead);
+    $("net-ahead").textContent = message.result.ahead?.why ?? "";
     $("net-corrections").textContent = String(metrics.corrections);
 
     const last = networkHistory.at(-1);

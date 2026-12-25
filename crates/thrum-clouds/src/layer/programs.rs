@@ -9,6 +9,7 @@ use super::{DeckLight, Stops, TRACE, prepare::layer_shader};
 use std::sync::Arc;
 use thrum_render::runtime::{ComputePipeline, DeviceSite, PipelineInput};
 
+const SURFACE_ENTRY: &str = "trace_surface";
 const FILL: &str = "cloud local light cache";
 
 const FILL_LIGHT_SHADER: &str = concat!(
@@ -40,23 +41,15 @@ fn cloud_valley_low_cached(world: vec3<f32>, point: vec3<f32>, cache: CloudLight
 fn cloud_valley_low_cached_light(cache: CloudLightCacheSample, distance: f32, transmission: f32) -> CloudLowLight { return CloudLowLight(0.0, vec3(0.0), 0.0); }
 ";
 
-const WHOLE_TRACE: &str = concat!(
-    include_str!("trace_whole.wgsl"),
-    "const SURFACE_PASS: bool = false;
-     fn cloud_land_carry(texel: vec2<u32>, depths: vec4<f32>, distances: vec4<f32>,
-                         camera: vec3<f32>) -> bool { return false; }
-     fn cloud_land_defer(texel: vec2<u32>) {}
-     fn cloud_land_listed(index: u32) -> vec2<u32> { return vec2(0xffffffffu); }\n",
-);
+const WHOLE_TRACE: &str = include_str!("trace_whole.wgsl");
 const SKY_PASS: &str = concat!(
     include_str!("trace_sky.wgsl"),
-    include_str!("land_history.wgsl"),
-    "const SURFACE_PASS: bool = false;\n",
+    include_str!("land_list.wgsl"),
 );
 const SURFACE_PASS: &str = concat!(
     include_str!("trace_surface.wgsl"),
+    include_str!("land_list.wgsl"),
     include_str!("land_history.wgsl"),
-    "const SURFACE_PASS: bool = true;\n",
 );
 
 /// What a trace is composed from.
@@ -93,7 +86,7 @@ impl Shader {
             &self.environment,
             TRACE_SHADER,
             self.shapes,
-            self.stops == Stops::PerPixel,
+            self.stops.ground(),
             false,
             self.use_textures,
         );
@@ -106,11 +99,11 @@ impl Shader {
                 )
             },
         );
-        let surface = self.stops != Stops::Centre;
-        let sparse = self.stops == Stops::SparseSky;
+        let surface = self.stops.per_pixel();
+        let ground = self.stops.ground();
         self.keyed(
             format!(
-                "{light_cache}\n{source}\n{entries}\nconst SURFACE_STOPS: bool = {surface};\nconst SPARSE_STOPS: bool = {sparse};\n{}",
+                "{light_cache}\n{source}\n{entries}\nconst SURFACE_STOPS: bool = {surface};\nconst GROUND_STOPS: bool = {ground};\n{}",
                 self.deck_light.constant()
             ),
             choices,
@@ -139,7 +132,7 @@ impl Shader {
     /// Every program of these clouds, by its entry point.
     pub(super) fn sources(&self, choices: bool) -> Vec<(&'static str, &'static str, String)> {
         let choices = choices || !self.has_one_way();
-        let mut sources = if self.stops == Stops::SparseSky {
+        let mut sources = if self.stops.per_pixel() {
             vec![
                 (
                     "cloud trace sky",
@@ -148,7 +141,7 @@ impl Shader {
                 ),
                 (
                     "cloud trace surface",
-                    "trace_surface",
+                    SURFACE_ENTRY,
                     self.trace(SURFACE_PASS, choices),
                 ),
             ]
@@ -166,6 +159,8 @@ impl Shader {
 pub(super) struct Recipe {
     pub(super) device: DeviceSite,
     pub(super) layout: PipelineInput<wgpu::PipelineLayout>,
+    /// The bindings of the pass that keeps or lists land, where the clouds have one.
+    pub(super) surface: Option<PipelineInput<wgpu::PipelineLayout>>,
     pub(super) shader: Shader,
 }
 
@@ -196,7 +191,10 @@ impl Recipe {
                     });
                 self.device.compute(&wgpu::ComputePipelineDescriptor {
                     label: Some(label),
-                    layout: Some(&self.layout),
+                    layout: match &self.surface {
+                        Some(surface) if entry == SURFACE_ENTRY => Some(surface),
+                        _ => Some(&self.layout),
+                    },
                     module: &module,
                     entry_point: Some(entry),
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
@@ -204,9 +202,7 @@ impl Recipe {
                 })
             });
         let trace = made.next().expect("every cloud layer has a trace");
-        let surface = (self.shader.stops == Stops::SparseSky)
-            .then(|| made.next())
-            .flatten();
+        let surface = self.shader.stops.per_pixel().then(|| made.next()).flatten();
         let fill_light = made.next();
         drop(made);
         Programs {

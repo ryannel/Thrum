@@ -117,7 +117,7 @@ impl Picture<'_> {
         });
         let replaced = mine && screen.submitted_camera_character != Some(entity);
         // What a match lets this screen run ahead moves by the screen's own clock.
-        let ahead = standing.predicted() == Some(entity);
+        let ahead = standing.leads(entity);
         let moved = |went: f32| if ahead && went > 0.0 { self.dt } else { went };
         Some(Followed {
             pose,

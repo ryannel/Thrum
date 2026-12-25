@@ -2,8 +2,6 @@
 
 #![forbid(unsafe_code)]
 
-extern crate thrum_engine as thrum;
-
 use thrum::prelude::*;
 
 prefabs! {
@@ -163,7 +161,7 @@ fn use_wands(
     }
 }
 
-fn main() -> Result {
+pub(crate) fn play() -> Result {
     let mut game = Game::new("owning and finding")
         .max_entities(16)
         .tick_rate(1)

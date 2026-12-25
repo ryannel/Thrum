@@ -15,6 +15,9 @@ use thrum_network::{
     session::{RosterEvents, SLOTS, World},
 };
 
+/// The crowd has a character for each of four players.
+pub(super) const PLAYERS: usize = 4;
+
 #[cfg(any(not(target_arch = "wasm32"), feature = "windowed"))]
 pub(super) struct NoActions;
 
@@ -211,7 +214,13 @@ impl World for CrowdWorld {
     fn step(&mut self, frames: &[InputFrame<()>; SLOTS], _: RosterEvents) -> Result<(), String> {
         let start = self.costs.then(Instant::now);
         self.game
-            .prepare_history_tick(&self.runtime, self.tick() + 1, frames)
+            .prepare_history_tick(
+                &self.runtime,
+                self.tick() + 1,
+                frames
+                    .first_chunk::<PLAYERS>()
+                    .expect("more seats than players"),
+            )
             .map_err(|error| error.to_string())?;
         self.step_runtime()?;
         #[cfg(feature = "windowed")]

@@ -50,12 +50,6 @@ pub(crate) struct Assets {
     tracks: Vec<(String, Vec<String>)>,
     /// Whether the catalog has a sound or a track.
     sound: bool,
-    /// Whether a store another live process holds is waited for, as a second trace does,
-    /// rather than refused.
-    wait_for_store: bool,
-    /// The store this process cooked at start and keeps for its watcher, so that a trace holds
-    /// its store from the cook to its end and another trace waits once.
-    held: Option<Arc<std::sync::Mutex<Option<Cooker>>>>,
 }
 
 pub(crate) fn files(root: &Path) -> io::Result<Vec<PathBuf>> {
@@ -74,6 +68,16 @@ pub(crate) fn files(root: &Path) -> io::Result<Vec<PathBuf>> {
     Ok(files)
 }
 
+/// Write a file that several commands of one game make alike, so that none of them reads half of it.
+fn put(file: &Path, contents: &[u8]) -> io::Result<()> {
+    if fs::read(file).is_ok_and(|held| held == contents) {
+        return Ok(());
+    }
+    let staged = file.with_extension(format!("{}-new", std::process::id()));
+    fs::write(&staged, contents)?;
+    fs::rename(staged, file)
+}
+
 impl Assets {
     pub(crate) fn prepare(
         directory: &Path,
@@ -81,7 +85,6 @@ impl Assets {
         check: bool,
         json_mode: bool,
         fixture: Option<OsString>,
-        wait_for_store: bool,
     ) -> crate::Result<Self> {
         let root = if let Some(fixture) = fixture {
             let assets = PathBuf::from(fixture);
@@ -93,8 +96,7 @@ impl Assets {
         } else {
             directory.join("assets")
         };
-        let mut assets = Self::describe(directory, root, output, check, json_mode)?;
-        assets.wait_for_store = wait_for_store;
+        let assets = Self::describe(directory, root, output, check, json_mode)?;
         if assets.cook_at_start {
             let mut cooker = assets.open_cooker()?;
             let report = cooker.cook_all()?;
@@ -102,9 +104,6 @@ impl Assets {
                 return Err(format!("asset cook refused: {:?}", report.failed).into());
             }
             tell_notes(&report)?;
-            if wait_for_store {
-                assets.held = Some(Arc::new(std::sync::Mutex::new(Some(cooker))));
-            }
         }
         Ok(assets)
     }
@@ -121,12 +120,10 @@ impl Assets {
             sheet_groups: Vec::new(),
             tracks: Vec::new(),
             sound: false,
-            wait_for_store: false,
-            held: None,
         }
     }
 
-    /// Bring `src/art.rs` up to date, and leave the store to the running game that holds it.
+    /// Bring `src/art.rs` up to date, and leave the cooking to the running game's own watcher.
     pub(crate) fn name_again(
         directory: &Path,
         output: PathBuf,
@@ -142,7 +139,7 @@ impl Assets {
     }
 
     pub(crate) fn refresh(&self, directory: &Path, json_mode: bool) -> crate::Result<Self> {
-        // The live watcher still owns cooking and publishing this store.
+        // The live watcher cooks and publishes.
         Self::describe(
             directory,
             self.root.clone(),
@@ -176,6 +173,7 @@ impl Assets {
                     .is_some_and(|name| {
                         name.ends_with(".sheet.ron")
                             || name.ends_with(".music.ron")
+                            || name.ends_with(".standin.ron")
                             || Path::new(name).extension().is_some_and(|extension| {
                                 extension.eq_ignore_ascii_case("wav")
                                     || extension.eq_ignore_ascii_case("ogg")
@@ -200,8 +198,6 @@ impl Assets {
                 sheet_groups: Vec::new(),
                 tracks: Vec::new(),
                 sound: false,
-                wait_for_store: false,
-                held: None,
             });
         }
         let inventory = if has_sheets || has_shader || has_effects || has_maps {
@@ -242,7 +238,7 @@ impl Assets {
                 )
                 .into());
             }
-            fs::write(art, expected)?;
+            put(&art, expected.as_bytes())?;
         }
         fs::create_dir_all(&output)?;
         let mut sheets = Vec::new();
@@ -285,7 +281,7 @@ impl Assets {
             .flatten()
             .any(|record| record.get("sound").is_some() || record.get("music").is_some());
         let inventory = serde_json::to_string(&inventory)?;
-        fs::write(output.join("catalog.json"), &inventory)?;
+        put(&output.join("catalog.json"), inventory.as_bytes())?;
         let cook_at_start = has_sheets || (store.is_dir() && !check);
         Ok(Self {
             root,
@@ -297,8 +293,6 @@ impl Assets {
             sheet_groups,
             tracks,
             sound,
-            wait_for_store: false,
-            held: None,
         })
     }
 
@@ -308,6 +302,26 @@ impl Assets {
             self.sheet_groups.len(),
             SCENE_SHEET_SLOTS
         )
+    }
+
+    /// The sounds that are still computed and have no recording, in a sentence for the maker.
+    pub(crate) fn stand_ins(&self) -> Option<String> {
+        let inventory: Value = serde_json::from_str(&self.inventory).ok()?;
+        let records = inventory.as_array()?.iter();
+        let names: Vec<&str> = records
+            .filter(|record| record["stand_in"] == true)
+            .filter_map(|record| record["sound"].as_str())
+            .collect();
+        let sounds = match names.len() {
+            0 => return None,
+            1 => "1 sound is a stand-in".to_owned(),
+            several => format!("{several} sounds are stand-ins"),
+        };
+        Some(format!(
+            "{sounds}: {}. A recording named like one, such as {}.wav, takes its place",
+            names.join(", "),
+            names[0]
+        ))
     }
 
     pub(crate) fn sheet_slots_json(&self) -> Value {
@@ -404,51 +418,13 @@ impl Assets {
         if matches!(cooked.read_head(), Err(AssetError::UnsupportedVersion(_))) {
             fs::remove_dir_all(&store)?;
         }
-        let owner = store.join("OWNER");
-        let mut waited = false;
-        // The holder names itself just after it takes the lock, so a waiter gives it up to a
-        // second to do so before saying whom it waits for.
-        let mut attempts = 0_u32;
-        loop {
-            match Cooker::open(CookConfig {
-                source: self.root.clone(),
-                store: store.clone(),
-                profiles: Profile::ALL.to_vec(),
-                quality: Quality::Fast,
-                durability: Durability::Process,
-            }) {
-                Ok(cooker) => {
-                    // Name this process as the store's holder, for a tool that waits for it. A
-                    // lock is the operating system's and ends with its process, so a store
-                    // whose holder is gone is taken at once whatever this file still says.
-                    let _named = fs::write(&owner, std::process::id().to_string());
-                    return Ok(cooker);
-                }
-                Err(thrum_cook::CookError::Io(error))
-                    if self.wait_for_store && error.kind() == io::ErrorKind::WouldBlock =>
-                {
-                    attempts += 1;
-                    let named = fs::read_to_string(&owner)
-                        .ok()
-                        .map(|pid| pid.trim().to_owned())
-                        .filter(|pid| !pid.is_empty());
-                    if !waited && (named.is_some() || attempts > 20) {
-                        waited = true;
-                        let holder = named.map_or_else(
-                            || "another process".to_owned(),
-                            |pid| format!("process {pid}"),
-                        );
-                        writeln!(
-                            io::stderr().lock(),
-                            "waiting for the cook store {}, which {holder} holds",
-                            store.display()
-                        )?;
-                    }
-                    thread::sleep(std::time::Duration::from_millis(50));
-                }
-                Err(error) => return Err(error.into()),
-            }
-        }
+        Ok(Cooker::open(CookConfig {
+            source: self.root.clone(),
+            store,
+            profiles: Profile::ALL.to_vec(),
+            quality: Quality::Fast,
+            durability: Durability::Process,
+        })?)
     }
 
     pub(crate) fn watch(
@@ -459,14 +435,7 @@ impl Assets {
     ) -> crate::Result<AssetWatch> {
         metadata::admit_cook(directory, legacy)?;
         let publications = Arc::new(Publications::default());
-        let held = self
-            .held
-            .as_ref()
-            .and_then(|held| held.lock().ok().and_then(|mut cooker| cooker.take()));
-        let mut cooker = match held {
-            Some(cooker) => cooker,
-            None => self.open_cooker()?,
-        };
+        let mut cooker = self.open_cooker()?;
         publications.announce(cooker.generation());
         let server = serve
             .then(|| {
@@ -506,7 +475,7 @@ impl Assets {
                     admission.completed(event);
                     match &event.report {
                         Ok(report) => {
-                            if let Some(head) = report.published {
+                            if let Some(head) = report.published.or(report.followed) {
                                 publications.announce(head.generation);
                             }
                             let _reported = report.failed.iter().try_for_each(|(asset, error)| {
@@ -694,26 +663,62 @@ fn walks(record: &Value) -> bool {
     clips.is_some_and(|clips| clips.iter().any(|clip| clip.get("pace").is_some()))
 }
 
-/// The meshes of a model that swing: the constant that names each in its module, and its name in the
-/// file. Files have clips and meshes of one name, and names that differ only by a dot, so a taken
-/// constant gets a word or a number after it.
-pub(crate) fn cloths(record: &Value) -> impl Iterator<Item = (String, &str)> {
+/// What a model has besides its clips.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PartKind {
+    Stance,
+    Socket,
+    /// What it falls with, all in one constant.
+    Limbs,
+    Cloth,
+}
+
+/// A thing of a model that its module names.
+pub(crate) struct Part<'a> {
+    pub(crate) key: String,
+    pub(crate) kind: PartKind,
+    pub(crate) name: &'a str,
+    record: &'a Value,
+}
+
+/// The stances of a model, the places on its body, the limbs that it falls with and its meshes that
+/// swing: the constant that names each in its module, and its name. Files have clips and meshes of
+/// one name, and names that differ only by a dot, so a taken constant gets a word or a number after
+/// it.
+pub(crate) fn parts(record: &Value) -> impl Iterator<Item = Part<'_>> {
     let clips = record["clips"].as_array().into_iter().flatten();
     let clips = clips.filter_map(|clip| Some(constant(clip["name"].as_str()?)));
     let mut taken: std::collections::BTreeSet<_> = clips.collect();
-    let cloths = record["cloths"].as_array().into_iter().flatten();
-    let swing = cloths.filter(|cloth| cloth.get("left").is_none());
-    swing
-        .filter_map(|cloth| cloth["name"].as_str())
-        .map(move |name| {
-            let own = constant(name);
-            let others = [own.clone(), format!("{own}_CLOTH")];
-            let more = (2..).map(|copy| format!("{own}_CLOTH_{copy}"));
-            let mut free = others.into_iter().chain(more);
-            let key = free.find(|key| !taken.contains(key)).unwrap_or(own);
-            taken.insert(key.clone());
-            (key, name)
+    let of = |key: &str| record[key].as_array().into_iter().flatten();
+    let swing = of("cloths").filter(|cloth| cloth.get("left").is_none());
+    let stances = of("stances").map(|own| (PartKind::Stance, "STANCE", own, own.as_str()));
+    let sockets = of("sockets").map(|own| (PartKind::Socket, "SOCKET", own, own["name"].as_str()));
+    let cloths = swing.map(|own| (PartKind::Cloth, "CLOTH", own, own["name"].as_str()));
+    let limbs = record.get("limbs").into_iter();
+    let limbs = limbs.map(|own| (PartKind::Limbs, "FALLS", own, Some("LIMBS")));
+    let all = stances.chain(sockets).chain(limbs).chain(cloths);
+    all.filter_map(move |(kind, word, record, name)| {
+        let name = name?;
+        let own = constant(name);
+        let others = [own.clone(), format!("{own}_{word}")];
+        let more = (2..).map(|copy| format!("{own}_{word}_{copy}"));
+        let mut free = others.into_iter().chain(more);
+        let key = free.find(|key| !taken.contains(key)).unwrap_or(own);
+        taken.insert(key.clone());
+        Some(Part {
+            key,
+            kind,
+            name,
+            record,
         })
+    })
+}
+
+/// The meshes of a model that swing: the constant that names each, and its name in the file.
+pub(crate) fn cloths(record: &Value) -> impl Iterator<Item = (String, &str)> {
+    parts(record)
+        .filter(|part| part.kind == PartKind::Cloth)
+        .map(|part| (part.key, part.name))
 }
 
 /// Whether a file is a model the catalog lists.
@@ -1131,9 +1136,43 @@ fn insert_model<'a>(root: &mut Module<'a>, record: &'a Value, model: &'a str) ->
             format!("{model:?}, {name:?}, {seconds}{pace}"),
         )?;
     }
-    for (key, name) in cloths(record) {
-        let part = format!("{model:?}, {name:?}");
-        insert(&mut module.constants, &key, "ClothPart", part)?;
+    for Part {
+        key,
+        kind,
+        name,
+        record,
+    } in parts(record)
+    {
+        let own = format!("{model:?}, {name:?}");
+        let numbers = |list: &Value| {
+            let numbers = list.as_array().ok_or("a place on a model is no list")?;
+            let numbers: Vec<String> = numbers.iter().filter_map(float).collect();
+            crate::Result::Ok(format!("[{}]", numbers.join(", ")))
+        };
+        let (kind, arguments) = match kind {
+            PartKind::Stance => ("Stance", own),
+            PartKind::Cloth => ("ClothPart", own),
+            PartKind::Socket => {
+                let (at, turn) = (numbers(&record["at"])?, numbers(&record["turn"])?);
+                ("Socket", format!("{model:?},\n{name:?},\n{at},\n{turn}"))
+            }
+            PartKind::Limbs => {
+                let limbs = record.as_array().ok_or("a model's limbs are no list")?;
+                let limbs: Result<Vec<_>, _> = limbs.iter().map(numbers).collect();
+                // As rustfmt leaves a list of numbers, so that it finds nothing to do here.
+                let rows = limbs?.into_iter().map(|row| {
+                    let own = &row[1..row.len() - 1];
+                    if own.len() > 60 {
+                        format!("[\n        {own},\n    ]")
+                    } else {
+                        row
+                    }
+                });
+                let limbs = rows.collect::<Vec<_>>().join(",\n    ");
+                ("Limbs", format!("{model:?},\n&[\n    {limbs},\n]"))
+            }
+        };
+        insert(&mut module.constants, &key, kind, arguments)?;
     }
     Ok(())
 }
@@ -1213,6 +1252,14 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
         } else if *kind == "ClothPart" {
             let cloth = arguments.split(", ").nth(1).unwrap_or_default();
             writeln!(output, "{indent}/// The cloth {cloth} of {asset}.")?;
+        } else if *kind == "Stance" {
+            let stance = arguments.split(", ").nth(1).unwrap_or_default();
+            writeln!(output, "{indent}/// The stance {stance} of {asset}.")?;
+        } else if *kind == "Socket" {
+            let socket = lines.get(1).copied().unwrap_or_default();
+            writeln!(output, "{indent}/// The place {socket} on {asset}.")?;
+        } else if *kind == "Limbs" {
+            writeln!(output, "{indent}/// What {asset} falls with.")?;
         } else {
             writeln!(output, "{indent}/// {asset}.")?;
         }
@@ -1227,8 +1274,9 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
         let name = format!("{indent}pub const {key}: ::thrum::{kind} =");
         if lines.len() > 1 {
             writeln!(output, "{name} ::thrum::{constructor}(")?;
-            for line in lines {
-                writeln!(output, "{indent}    {line},")?;
+            for line in lines.iter().flat_map(|line| line.split('\n')) {
+                let comma = if line.ends_with('[') { "" } else { "," };
+                writeln!(output, "{indent}    {line}{comma}")?;
             }
             writeln!(output, "{indent});")?;
             continue;
@@ -1246,10 +1294,9 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
         // A figure plays its clips and swings its cloths by itself, so a game that names none leaves
         // none unused.
         for (key, (kind, _)) in &module.constants {
-            if kind.starts_with("ModelClip") {
-                writeln!(output, "{indent}const _: ::thrum::ModelClip = {key};")?;
-            } else if *kind == "ClothPart" {
-                writeln!(output, "{indent}const _: ::thrum::ClothPart = {key};")?;
+            let kind = kind.split("::").next().unwrap_or(kind);
+            if ["ModelClip", "ClothPart", "Stance", "Socket", "Limbs"].contains(&kind) {
+                writeln!(output, "{indent}const _: ::thrum::{kind} = {key};")?;
             }
         }
     }

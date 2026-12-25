@@ -6,13 +6,13 @@ use std::{
 };
 
 use thrum_core::profile::Number;
-use thrum_nav::{NavSolid, PolyRef, Spot};
+use thrum_nav::{NavSolid, Spot};
 use thrum_npc::{Crowd, EASE, Held, Moved, Obstacle, Share, Stance, Walker};
 use thrum_sim3d::Vector3;
 
 use crate::{
-    Body3d, Collider3d, Entity, Error, Family, Level3d, Num, Players, Query, Random, Result, Rot3,
-    Seconds, Tick, Transform3d, Vec3, Without, num,
+    Body3d, Collider3d, DoorUsed3d, Emit, Entity, Error, Family, Level3d, Num, Players, Query,
+    Random, Result, Rot3, Seconds, Tick, Transform3d, Vec3, Without, num,
     space::Filter,
     space3d::{Move3d, Solid, from_point, point},
     vec3,
@@ -20,16 +20,16 @@ use crate::{
 
 use super::{
     Goal3d, Going, Others, Walker3d, Walkers, WalkersGround3d, Workers,
-    ground::{self, Ask, STEP, Wanted},
+    doors::{Comer, Crossed, Doors, Gates, Halt},
+    ground::{self, Ask, Barred, Leads, STEP, Wanted},
+    held,
     notice::{EYES, place},
     orders::{CHOOSE, Heads, Searcher},
 };
 
 /// Half the width of the body that touches others, as a share of the collider's.
 const SHOULDERS: Num = num(0.7);
-/// A walker stops this far short of somebody it was sent to, and sets off again when he is this
-/// much further away.
-const SHORT: Num = num(1.0);
+/// A walker sets off again when somebody it was sent to is this much further away than where it stopped.
 const FOLLOWS: Num = num(0.6);
 /// Walkers keep this much clear of what is no walker. A player who comes up against one, and goes no
 /// further than its collider lets him, so pushes it on before him.
@@ -99,6 +99,16 @@ struct Row {
     goal: Option<(Spot, bool)>,
     /// The next place to walk to and the one after.
     lead: Option<thrum_nav::Lead>,
+    /// How near he can come to somebody he is sent to before they touch.
+    meets: Num,
+    /// The doors that are walls to him, the first one on his way, the corners of that as far as it and
+    /// where he is held by it.
+    barred: Barred,
+    corners: Vec<Vector3>,
+    crossed: Option<Crossed>,
+    halt: Option<Halt>,
+    /// How near he comes to a shut leaf, or nothing if he goes through it.
+    keeps: Option<Num>,
     wants: Vec3,
     /// How many ticks it answers for in this one. Far from every player it does so for a few at once,
     /// and glides on through the others.
@@ -157,6 +167,9 @@ pub(super) struct World<'a, 't> {
     pub(super) random: &'a Random,
     pub(super) workers: Workers,
     pub(super) tick: Tick,
+    /// Those who have fallen, in order.
+    pub(super) down: &'a [Entity],
+    pub(super) gates: &'a Gates,
 }
 
 pub(super) fn step(
@@ -166,6 +179,7 @@ pub(super) fn step(
     ground: &mut WalkersGround3d,
     world: &World<'_, '_>,
     players: Players<'_>,
+    hands: &mut Hands<'_, '_, '_>,
 ) -> Result {
     let &World {
         level,
@@ -174,6 +188,8 @@ pub(super) fn step(
         random,
         workers,
         tick,
+        down,
+        gates,
     } = world;
     SCRATCH.with_borrow_mut(|scratch| {
         scratch.gather(ground, walkers, places, level)?;
@@ -182,7 +198,8 @@ pub(super) fn step(
             .iter()
             .filter_map(|player| players.character(player));
         let characters: Vec<Entity> = characters.collect();
-        let others = || apart(others, places, family);
+        let others = || apart(others, places, family).filter(|(who, ..)| !gates.has(*who));
+        scratch.near_whom(walkers, others(), family);
         ground.settle_boxes(level, tick, boxes(others(), &characters));
         scratch.lay_ground(ground, walkers, level, workers, tick);
         let dt = tick.dt();
@@ -191,16 +208,22 @@ pub(super) fn step(
             .filter_map(|&character| Some((character, places.get(character).copied()?.position)));
         let seen = ground.follow_players(seen, dt);
         scratch.share(walkers, &seen, settings.full as usize, tick);
-        scratch.place(ground, walkers, level);
+        scratch.place(ground, walkers, level, down);
         scratch.look_round(ground, walkers, level, random);
-        scratch.find_ways(ground, walkers, level, tick);
-        let obstacles = obstacles(ground, others(), &seen);
-        scratch.steer(ground, walkers, &obstacles, tick);
-        scratch.land(ground, dt);
+        scratch.bar(walkers, gates, tick);
+        scratch.find_ways(ground, walkers, level, tick, gates);
+        scratch.meet_doors(walkers, gates, hands, tick);
+        let (who, obstacles) = obstacles(ground, others(), &seen);
+        scratch.steer(ground, walkers, &obstacles, gates, tick);
+        scratch.land(ground, gates, dt);
         scratch.write(ground, walkers, level, dt);
+        scratch.say_held(walkers, &who, &obstacles, tick);
         Ok(())
     })
 }
+
+/// The doors, and what is said of them.
+type Hands<'a, 't, 'u> = (&'a mut Doors<'t>, &'a mut Emit<'u, DoorUsed3d>);
 
 /// Everything else with a collider where it is in the world, without what a walker carries.
 fn apart<'a>(
@@ -246,13 +269,14 @@ fn boxes<'a>(
     boxes
 }
 
-/// Everything that is neither a walker nor ground, as walkers go round it.
+/// Everything that is neither a walker nor ground, as walkers go round it, and what each is.
 fn obstacles<'a>(
     ground: &WalkersGround3d,
     others: impl Iterator<Item = Other<'a>>,
     players: &[(Entity, Vec3, Vec3)],
-) -> Vec<Obstacle> {
+) -> (Vec<Entity>, Vec<Obstacle>) {
     let mut obstacles = Vec::new();
+    let mut who = Vec::new();
     for (entity, at, collider, body) in others {
         if collider.is_sensor() || ground.rests(entity) {
             continue;
@@ -269,9 +293,10 @@ fn obstacles<'a>(
         }
         for part in collider.parts() {
             obstacles.extend(obstacle(part.placed(at), velocity));
+            who.resize(obstacles.len(), entity);
         }
     }
-    obstacles
+    (who, obstacles)
 }
 
 /// What a solid takes up on the ground.
@@ -384,6 +409,12 @@ impl Scratch {
                 strayed: heads.is_some() && walker.stands() && left > walker.left + STRAYS,
                 goal: None,
                 lead: None,
+                meets: Num::ZERO,
+                barred: Barred::new(),
+                corners: Vec::new(),
+                crossed: None,
+                halt: None,
+                keeps: (!walker.doors.passes()).then_some(radius),
                 wants: Vec3::ZERO,
                 ticks: 1,
             });
@@ -505,9 +536,11 @@ impl Scratch {
         ground: &mut WalkersGround3d,
         walkers: &Walkers<'_, '_, '_, '_, '_, '_>,
         level: &Level3d<'_>,
+        down: &[Entity],
     ) {
-        for ((_, walker, at, ..), row) in walkers.iter().zip(&mut self.rows) {
-            if walker.thrown != Vec3::ZERO {
+        for ((entity, walker, at, ..), row) in walkers.iter().zip(&mut self.rows) {
+            row.awaits = down.binary_search(&entity).is_ok();
+            if walker.thrown != Vec3::ZERO || row.awaits {
                 continue;
             }
             let rises = walker.going == Going::Falling && walker.velocity.y > 0;
@@ -528,10 +561,11 @@ impl Scratch {
         walkers: &mut Walkers<'_, '_, '_, '_, '_, '_>,
         level: &Level3d<'_>,
         tick: Tick,
+        gates: &Gates,
     ) {
-        // Where each goal leads those of one sort and island.
-        let mut goals: BTreeMap<(usize, u32, [u32; 3]), Place> = BTreeMap::new();
-        let mut trees: Vec<(usize, PolyRef)> = Vec::new();
+        // Where each goal leads those of one sort and island, to whom the same doors are walls.
+        let mut goals: BTreeMap<(usize, Barred, u32, [u32; 3]), Place> = BTreeMap::new();
+        let mut trees: Vec<Leads> = Vec::new();
         let mut asks: Vec<(u64, usize, Ask)> = Vec::new();
         for (index, ((entity, walker, ..), row)) in
             walkers.iter_mut().zip(&mut self.rows).enumerate()
@@ -553,22 +587,33 @@ impl Scratch {
             }
             if walker.stands() && walker.going == Going::Arrived {
                 let left = person && moved || row.strayed;
-                let near = person && from_point(spot.at).distance(target) < SHORT + FOLLOWS;
+                let near = person
+                    && from_point(spot.at).distance(target) < walker.short.max(row.meets) + FOLLOWS
+                    && !(gates.near(spot.at) && gates.part(from_point(spot.at), target));
                 if !left || near {
                     continue;
                 }
                 walker.set_off();
             }
             let sort = row.sort;
-            let island = ground.ground(sort).island(spot.poly).unwrap_or(u32::MAX);
+            // Whoever stands in the doorway of a door that is a wall to him gets out of it first.
+            if ground
+                .ground(sort)
+                .gate(spot.poly)
+                .is_some_and(|gate| row.barred.contains(&gate))
+            {
+                row.barred.clear();
+            }
+            let land = ground.walled(sort, &row.barred);
+            let island = land.island(spot.poly).unwrap_or(u32::MAX);
             let goal = walker.goal;
             let key = (
                 sort,
+                row.barred.clone(),
                 island,
                 [goal.x, goal.y, goal.z].map(|axis| axis.0.to_bits()),
             );
             let found = goals.get(&key).copied().or_else(|| {
-                let land = ground.ground(sort);
                 let mine = land.toward(point(goal), |run| run == island)?;
                 let any = land.toward(point(goal), |_| true)?;
                 let [mine_off, any_off] =
@@ -580,7 +625,7 @@ impl Scratch {
                     reaches,
                     tree: None,
                 };
-                goals.insert(key, place);
+                goals.insert(key.clone(), place);
                 Some(place)
             });
             let reaches = found.is_some_and(|place| place.reaches);
@@ -603,7 +648,11 @@ impl Scratch {
                 walker.set_off();
                 walker.going = Going::NoWay;
                 let near = from_point(place.spot.at);
-                say_no_way(entity, goal, || no_way(ground, sort, goal, near));
+                let shut = walker.doors.tried().next();
+                say_no_way(entity, goal, || match shut {
+                    Some(door) => format!("{door:?} on the way there stays shut"),
+                    None => no_way(ground, sort, goal, near),
+                });
             }
             row.goal = Some((place.spot, reaches));
             if walker.stands() {
@@ -614,8 +663,12 @@ impl Scratch {
                 walker.stood = Seconds::ZERO;
             }
             let tree = place.tree.unwrap_or_else(|| {
-                let leads = (sort, place.spot.poly);
-                let known = trees.iter().position(|&known| known == leads);
+                let leads = Leads {
+                    sort,
+                    barred: row.barred.clone(),
+                    poly: place.spot.poly,
+                };
+                let known = trees.iter().position(|known| *known == leads);
                 let tree = known.unwrap_or(trees.len());
                 if known.is_none() {
                     trees.push(leads);
@@ -646,7 +699,15 @@ impl Scratch {
                 && row.ticks > 0
                 && let (Some(spot), Some((goal, _))) = (row.spot, row.goal)
             {
-                row.lead = found[ask.goal].lead(ground.ground(row.sort), spot, goal.at);
+                let (tree, land) = (&found[ask.goal], ground.under(&trees[ask.goal]));
+                row.lead = tree.lead(land, spot, goal.at);
+                if gates.near(spot.at) {
+                    row.corners = match row.lead {
+                        Some(lead) if lead.after.is_none() => vec![spot.at, lead.corner],
+                        _ => tree.corners(land, spot, goal.at).unwrap_or_default(),
+                    };
+                    row.crossed = gates.first(&row.corners);
+                }
             }
         }
     }
@@ -656,6 +717,7 @@ impl Scratch {
         ground: &WalkersGround3d,
         walkers: &mut Walkers<'_, '_, '_, '_, '_, '_>,
         obstacles: &[Obstacle],
+        gates: &Gates,
         tick: Tick,
     ) {
         self.walkers.clear();
@@ -666,7 +728,7 @@ impl Scratch {
             self.walkers.push(as_seen(walker, at, row));
         }
         let dt = tick.dt().0;
-        self.go_round(ground, obstacles, dt);
+        self.go_round(ground, obstacles, gates, dt);
         for (walker, row) in self.walkers.iter_mut().zip(&self.rows) {
             if let (Some(spot), Some(lead)) = (row.spot, row.lead)
                 && walker.haste > Number::literal(0.5)
@@ -698,11 +760,30 @@ impl Scratch {
 
     /// Have whoever something stands in the way of go past it on the nearer side that has room. When
     /// neither has, he walks up to it and waits.
-    fn go_round(&mut self, ground: &WalkersGround3d, obstacles: &[Obstacle], dt: Number) {
+    fn go_round(
+        &mut self,
+        ground: &WalkersGround3d,
+        obstacles: &[Obstacle],
+        gates: &Gates,
+        dt: Number,
+    ) {
         let mut nearest: Vec<Option<(Num, Vec3)>> = Vec::new();
-        for &(who, what) in self.crowd.look(&self.walkers, obstacles, dt) {
+        // A leaf that stands open holds nobody up, and is gone round only where there is room.
+        let leaves: Vec<(Entity, Obstacle)> = gates.leaves().collect();
+        let rows = &self.rows;
+        let beside = leaves.iter().flat_map(|(door, leaf)| {
+            let all = self.walkers.iter().zip(rows).zip(0_u32..);
+            let near = all.filter(move |((walker, row), _)| {
+                let off = from_point(walker.at - leaf.at);
+                off.dot(off) < 9 && row.crossed.is_none_or(|crossed| crossed.entity != *door)
+            });
+            near.map(move |(_, who)| (who, leaf))
+        });
+        let beside: Vec<(u32, &Obstacle)> = beside.collect();
+        let met = self.crowd.look(&self.walkers, obstacles, dt).iter();
+        let met = met.map(|&(who, what)| (who, &obstacles[what as usize]));
+        for (who, obstacle) in met.chain(beside) {
             let (walker, row) = (&self.walkers[who as usize], &self.rows[who as usize]);
-            let obstacle = &obstacles[what as usize];
             let (Some(spot), Some(lead)) = (row.spot, row.lead) else {
                 continue;
             };
@@ -757,14 +838,153 @@ impl Scratch {
         }
     }
 
+    /// Note how near each one who is sent to somebody comes before they touch.
+    fn near_whom<'a>(
+        &mut self,
+        walkers: &Walkers<'_, '_, '_, '_, '_, '_>,
+        others: impl Iterator<Item = Other<'a>>,
+        family: &Family<'_>,
+    ) {
+        let sent = |walker: &Walker3d| {
+            // At a metre they are as near as they come.
+            let whom = walker.order.filter(|_| walker.short < 1)?;
+            whom.meets().then(|| whom.whom()).flatten()
+        };
+        if !walkers.iter().any(|(_, walker, ..)| sent(walker).is_some()) {
+            return;
+        }
+        let tree = family.tree();
+        let wide = |shape: thrum_sim3d::Shape| {
+            let (low, high) = shape.bounds();
+            Num((high.x - low.x).max(high.z - low.z)) / 2
+        };
+        let mut widths: BTreeMap<Entity, Num> = BTreeMap::new();
+        for (who, at, collider, _) in others {
+            let parts = collider.parts().iter().map(|part| wide(part.placed(at)));
+            let whole = tree.ancestors(who).last().unwrap_or(who);
+            let width = parts.reduce(Num::max).unwrap_or(Num::ZERO);
+            if whole == who {
+                widths.insert(who, width);
+            }
+        }
+        let radii: Vec<(Entity, Num)> = walkers
+            .iter()
+            .zip(&self.rows)
+            .map(|((who, ..), row)| (who, row.radius))
+            .collect();
+        for ((_, walker, ..), row) in walkers.iter().zip(&mut self.rows) {
+            let Some(whom) = sent(walker) else { continue };
+            let other = radii.iter().find(|(who, _)| *who == whom);
+            row.meets = match (other, widths.get(&whom)) {
+                (Some((_, theirs)), _) => (row.radius + *theirs) * SHOULDERS + num(0.05),
+                (_, Some(theirs)) => row.radius + *theirs + PRESS + num(0.02),
+                _ => Num::ZERO,
+            };
+        }
+    }
+
+    /// Note which doors are walls to whom.
+    fn bar(&mut self, walkers: &mut Walkers<'_, '_, '_, '_, '_, '_>, gates: &Gates, tick: Tick) {
+        if gates.is_empty() {
+            return;
+        }
+        for ((_, walker, ..), row) in walkers.iter_mut().zip(&mut self.rows) {
+            row.barred = gates.barred(&mut walker.doors, tick.number().0);
+        }
+    }
+
+    /// Have everybody who comes to a door do what he does there.
+    fn meet_doors(
+        &mut self,
+        walkers: &mut Walkers<'_, '_, '_, '_, '_, '_>,
+        gates: &Gates,
+        (doors, used): &mut Hands<'_, '_, '_>,
+        tick: Tick,
+    ) {
+        if gates.is_empty() {
+            return;
+        }
+        let wanted = self.rows.iter().filter_map(|row| row.crossed);
+        let wanted: Vec<Entity> = wanted.map(|crossed| crossed.entity).collect();
+        for ((who, walker, at, ..), row) in walkers.iter_mut().zip(&mut self.rows) {
+            // One who glides goes on as he did.
+            if row.spot.is_none() || row.ticks == 0 {
+                continue;
+            }
+            let comer = Comer {
+                who,
+                at: at.position,
+                girth: row.radius,
+                corners: &row.corners,
+                crossed: row.crossed,
+                passed: Seconds::lit(1.0) * (tick.dt() * i32::try_from(row.ticks).unwrap_or(1)),
+            };
+            row.halt = gates.meet(&mut walker.doors, &comer, &wanted, doors, used, tick);
+            if let Some(halt) = row.halt {
+                row.lead = Some(thrum_nav::Lead {
+                    corner: halt.to,
+                    after: None,
+                });
+            }
+        }
+    }
+
+    /// Say of whoever has been held up for some seconds by whom he is.
+    fn say_held(
+        &self,
+        walkers: &Walkers<'_, '_, '_, '_, '_, '_>,
+        who: &[Entity],
+        obstacles: &[Obstacle],
+        tick: Tick,
+    ) {
+        for (index, (entity, walker, at, ..)) in walkers.iter().enumerate() {
+            let stuck = walker.slow >= HELD && !walker.stands();
+            held::note(entity, stuck, tick, || {
+                let place = at.position;
+                let way = self.rows[index].wants.normalized_or_zero();
+                let ahead = |other: Vec3| {
+                    let to = vec3(other.x - place.x, 0, other.z - place.z);
+                    (to.dot(way) > 0).then(|| to.length())
+                };
+                let things = who.iter().zip(obstacles).filter_map(|(&who, thing)| {
+                    let across = from_point(thing.along);
+                    let side = vec3(-across.z, 0, across.x);
+                    let to = place - from_point(thing.at);
+                    let on =
+                        |axis: Vec3, half: Number| axis * to.dot(axis).clamp(-Num(half), Num(half));
+                    let near =
+                        from_point(thing.at) + on(across, thing.half[0]) + on(side, thing.half[1]);
+                    Some((ahead(near)? - Num(thing.radius), who))
+                });
+                let people = walkers.iter().filter(|(other, ..)| *other != entity);
+                let people = people.filter_map(|(other, _, theirs, ..)| {
+                    Some((ahead(theirs.position)? - self.rows[index].radius, other))
+                });
+                let near = things.chain(people);
+                let near = near.reduce(|best, next| if next.0 < best.0 { next } else { best });
+                let near = near.filter(|(off, _)| *off < self.rows[index].radius + num(0.4));
+                (walker.goal, near.map(|(_, who)| who))
+            });
+        }
+    }
+
     /// Find where the ground lets everybody go. Whoever a wall keeps from giving way to somebody
     /// pressed hard against him gives along the wall, as two do whom a crowd presses into one door.
-    fn land(&mut self, ground: &WalkersGround3d, dt: Num) {
+    fn land(&mut self, ground: &WalkersGround3d, gates: &Gates, dt: Num) {
         self.places.clear();
         self.places
             .extend(self.rows.iter().zip(&self.moved).map(|(row, moved)| {
-                row.spot
-                    .map(|spot| ground.ground(row.sort).slide(spot, moved.to))
+                let spot = row.spot?;
+                let land = ground.ground(row.sort);
+                let to = land.slide(spot, moved.to);
+                // A shut leaf is a wall in ground that goes on beneath it.
+                let keeps = row.keeps.filter(|_| gates.near(spot.at));
+                Some(
+                    match keeps.and_then(|keeps| gates.stops(keeps, spot.at, to.at)) {
+                        Some(short) => land.slide(spot, short),
+                        None => to,
+                    },
+                )
             }));
         let level = |at: Vector3| from_point(Vector3::new(at.x, Number::ZERO, at.z));
         let mut gives: Vec<(usize, Vec3)> = Vec::new();
@@ -799,7 +1019,12 @@ impl Scratch {
         for (index, give) in gives {
             if let Some(place) = &mut self.places[index] {
                 let to = place.at + point(give);
-                *place = ground.ground(self.rows[index].sort).slide(*place, to);
+                let row = &self.rows[index];
+                let given = ground.ground(row.sort).slide(*place, to);
+                if !(row.keeps.is_some() && gates.part(from_point(place.at), from_point(given.at)))
+                {
+                    *place = given;
+                }
             }
         }
     }
@@ -884,6 +1109,13 @@ fn follow(walker: &mut Walker3d, row: &Row, moved: &Moved, gone: Vec3, place: Sp
         walker.shut = None;
         return;
     }
+    if let Some(halt) = row.halt.filter(|halt| halt.there) {
+        walker.going = Going::AtDoor(halt.door);
+        // Whoever stands behind him waits as he does.
+        walker.shut = Some(0);
+        walker.slow = walker.slow.saturating_sub(2);
+        return;
+    }
     let Some((goal, reaches)) = row.goal else {
         walker.shut = None;
         return;
@@ -910,16 +1142,20 @@ fn follow(walker: &mut Walker3d, row: &Row, moved: &Moved, gone: Vec3, place: Sp
     let left = from_point(goal.at - place.at);
     let left = vec3(left.x, 0, left.z).length();
     let person = walker.meets();
-    let there = if person && reaches {
+    let there = if row.halt.is_some() {
+        false
+    } else if person && reaches {
         let to = row.target.unwrap_or(walker.goal) - from_point(place.at);
-        let straight = row.lead.is_some_and(|lead| lead.after.is_none());
+        let straight = row.lead.is_some_and(|lead| lead.after.is_none()) && row.halt.is_none();
         // Near him he is held back as from anybody, and need not creep up the last bit.
-        let near = if gone.length() < 0.6 {
+        let near = if walker.short < super::SHORT {
+            num(0.1)
+        } else if gone.length() < 0.6 {
             num(0.35)
         } else {
             num(0.05)
         };
-        straight && vec3(to.x, 0, to.z).length() <= SHORT + near
+        straight && vec3(to.x, 0, to.z).length() <= walker.short.max(row.meets) + near
     } else {
         left <= THERE
     };
@@ -971,10 +1207,13 @@ fn wants(walker: &Walker3d, row: &Row) -> Vec3 {
         way = (way + next * (near / 2)).normalized_or_zero();
         return way * pace;
     }
-    let person = walker.meets() && walker.going != Going::NoWay;
+    let person = walker.meets() && walker.going != Going::NoWay && row.halt.is_none();
     // Within reach of somebody is near enough, so he aims a little nearer than that.
     let left = if person {
-        length - SHORT + num(0.1)
+        length - walker.short.max(row.meets) + num(0.1)
+    } else if row.halt.is_some_and(|halt| !halt.there) {
+        // Nor does he creep up to a door.
+        length + num(0.12)
     } else {
         length
     };
@@ -1009,8 +1248,10 @@ fn as_seen(walker: &Walker3d, at: &Transform3d, row: &Row) -> Walker {
         Stance::Walking
     };
     let person = walker.meets();
+    let halt = row.halt.filter(|halt| halt.there);
     let looks = walker
         .face
+        .or(halt.map(|halt| halt.faces))
         .or(row.target.filter(|_| person && walker.arrived()))
         .map(|place| place - at.position);
     let looks = looks.or_else(|| walker.looks_about()).unwrap_or(Vec3::ZERO);

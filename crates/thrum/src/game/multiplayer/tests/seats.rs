@@ -281,7 +281,7 @@ fn with_bots<const LIMIT: usize>() -> Game {
             None,
             (None, None, "bot-stays", None),
         ))
-        .max_entities(8)
+        .max_entities(32)
         .multiplayer(Multiplayer::players(1..=LIMIT))
         .component::<ShotBy>()
         .resource(Filled::default())
@@ -295,6 +295,7 @@ fn with_bots<const LIMIT: usize>() -> Game {
 fn a_person_replaces_the_lowest_bot_on_the_host_replica_and_replay() {
     check_bot_replacement::<2>();
     check_bot_replacement::<4>();
+    check_bot_replacement::<16>();
 }
 
 fn check_bot_replacement<const LIMIT: usize>() {

@@ -40,7 +40,8 @@ fn every_truncation_of_a_settings_or_set_payload_is_refused() {
         frames,
         results,
         events: RosterEvents {
-            joined: 15,
+            joined: u16::MAX,
+            left: 1 << 15,
             ..RosterEvents::default()
         },
         changed_axes: 0,
@@ -56,7 +57,9 @@ fn every_truncation_of_a_settings_or_set_payload_is_refused() {
     }
     let restored = read_set(&wire, 31, prior, &ByteWire).expect("intact control");
     assert_eq!(restored.frames, set.frames);
-    assert_eq!(restored.results[0].frame, u64::MAX);
+    assert_eq!(restored.events, set.events);
+    assert_eq!(restored.results[0].frame, ADMITTED);
+    assert_eq!(restored.results[1].frame, 0);
     assert_eq!(restored.results[0].last_command, u64::MAX);
     wire.push(0);
     assert!(read_set(&wire, 31, prior, &ByteWire).is_none());
@@ -84,4 +87,29 @@ fn random_set_payloads_and_overlong_integers_never_partially_decode() {
     }
     assert!(Read::new(&[255; 10]).uint().is_none());
     assert!(Read::new(&[128; 9]).uint().is_none());
+}
+
+/// A match costs by what its players do, not by how many seats it has.
+#[test]
+fn a_set_in_which_nobody_does_anything_new_is_a_few_bytes() {
+    let axes = [[0.5, -0.5, 0.0]; SLOTS];
+    let mut set = Set {
+        frames: std::array::from_fn(|slot| frame(slot, MATCH_EPOCH, 8, 8, axes[slot])),
+        results: [SlotResult::default(); SLOTS],
+        events: RosterEvents::default(),
+        changed_axes: 0,
+        digest: None,
+    };
+    let mut wire = Vec::new();
+    write_set(&mut wire, &set, axes, &ByteWire).expect("a still set");
+    assert_eq!(wire.len(), MIN_SET);
+    // A held stick costs no more than word that its frame came, and a moved one has its axes.
+    set.results = [SlotResult {
+        frame: 90_000,
+        ..SlotResult::default()
+    }; SLOTS];
+    write_set(&mut wire, &set, axes, &ByteWire).expect("a held set");
+    assert_eq!(wire.len(), 1 + 3 + 1);
+    write_set(&mut wire, &set, [[0.0; 3]; SLOTS], &ByteWire).expect("a moved set");
+    assert_eq!(wire.len(), 1 + 3 + 3 + SLOTS * 7);
 }

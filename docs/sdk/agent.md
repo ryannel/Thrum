@@ -60,9 +60,11 @@ Each tool describes its own arguments, and `docs` with `{"name":"tool:picture"}`
 | Check the source on disk | `check`, which answers with the file, the line and a fix. `cook` first brings in changed art and sound |
 | Bring a saved edit in | `reload`, or [`experiment`](compare.md#see-what-a-save-changed), which also shows what it changed |
 | See the picture | `picture`. `small` costs a quarter to read. `step` steps a paused game first, `show` draws [minds](minds.md) or [joints](joints.md#see-what-holds-what) over a 3D game, and `costs` adds [what the frame cost](why.md#read-what-a-frame-cost) |
+| Hear it | [`listen`](sound.md#listen-to-the-game): how loud, what clips, what was heard and what hid it, in words, a picture and a WAV file. `ticks` steps a paused game and tells of those |
 | Read and press what is on the screen | [`screen`](#play-as-a-player-does) |
 | Drive an action by its name, on any seat | `input` |
-| Pause, step, or go back to a marked tick | `time` |
+| Pause, step, or [stand at any tick](compare.md#go-to-any-tick-of-the-play) that was played | `time` |
+| Stand at the moment that [a marker](compare.md#point-at-a-moment) names | `start` with `marker` |
 | Read the world | `status`, `entities`, `entity`, `resource` |
 | Change the running world, not the source | `edit`, `settings` |
 | Read the game's errors | `log` |
@@ -96,11 +98,12 @@ A client reads the list of tools into every conversation, so that list leaves so
 | Tool | What it is for |
 |---|---|
 | `inspect` | Look a model file over, with `picture` for [a sheet of it](view.md) |
-| `takes` | [Keep, compare, mark and restore turns](compare.md#record-a-turn-as-motion) |
+| `takes` | [Keep, compare, mark and restore turns](compare.md#record-a-turn-as-motion), and [keep what was just played](compare.md#keep-what-was-just-played) |
 | `minds` | [What characters have in mind](minds.md#see-what-they-think-and-test-it), in words |
+| `figure` | What the last picture had each `Figure` doing: its clip, and how far each planted foot slid or hung in the air. `worst` adds [the worst steps of the last eight seconds](figures.md#when-a-step-looks-wrong), each with its tick |
 | `frame_costs` | [A picture's cost again](why.md#read-what-a-frame-cost), or costs for every later picture |
 | `profile`, `watch_entity`, `events`, `unsubscribe` | Follow every rule's time, or one entity, tick by tick. `events` drains the rows. Stop with the `id` that began it |
-| `network` | In a match, read the link or make it worse: delay, jitter and loss |
+| `network` | In a match, read the link or make it worse: delay, jitter and loss. On a guest, `ahead` says whether [the whole world is played ahead](multiplayer.md#what-answers-at-once) and why |
 | `scenes` | The engine's own example scenes, in a checkout of the engine. `start` opens one by its `folder` |
 
 ## When a call is refused
@@ -115,10 +118,10 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 
 ## Play as a player does
 
-`screen` with `{}` reads what the screen says. Each row is a text, a `button`, a `card`, a `prompt`, a `bar`, or a
-`slider`, a `toggle` or a `choice` with the `value` it shows, with
-the group it is `in`, its box `at` left, top, width and height in the picture's pixels, and for a control whether it is
-`enabled` and `focused`. `modal` is the title of the menu that is open, and `paused` says whether the game itself is
+`screen` with `{}` reads what the screen says. Each row is a text, a `picture` by its words, a `button`, a `card`, a
+`slot`, a `tile`, a `prompt`, a `bar`, a `map` and what is `on the map`, or a `slider`, a `toggle`, a `choice` or a
+`field` with the `value` it shows, with the group it is `in`, its box `at` left, top, width and height in the picture's
+pixels, and for a control whether it is `enabled` and `focused`. A name over a head says what it is `over`. `modal` is the title of the menu that is open, and `paused` says whether the game itself is
 paused. So a menu can be checked without a picture.
 
 Give it something to do and it answers with the screen that came of it:
@@ -128,6 +131,7 @@ Give it something to do and it answers with the screen that came of it:
 | Click a button by its label | `{"click":"Roll again"}` |
 | Pick a card by the `key` it lists | `{"choose":"high"}` |
 | Set a slider, a toggle or a choice by its words | `{"choose":"Music volume=40%"}`, `{"choose":"Subtitles=Off"}` |
+| Write in a field | `{"choose":"Your name=Ada"}` |
 | Turn to a page of the options menu | `{"click":"Controls"}` |
 | Press a key, or hold it for a second at 60 ticks | `{"key":["Escape"]}`, `{"key":["W"],"ticks":60}` |
 | Press a pad's button, push its stick or pull a trigger | `{"pad":["START"]}`, `{"left_stick":[0,1],"triggers":[0,0.5],"ticks":30}` |
@@ -155,7 +159,8 @@ an action by its name past the screen, on any seat, and `time` to step even a ga
 An `offscreen` run opens no window, no sound output and no game pad. Its saves, settings and changed controls go
 in `target/sdk/<game>/slots` inside the project, where the next run finds them, and never among the player's own. Give
 `start` `"slots":"fresh"` for another folder of the game, such as an empty one to play as a new player, and
-`"sound":true` to hear it. The mix runs all the same, so `status` counts what a player would have heard. A shot
+`"sound":true` to hear it. The mix runs all the same, so [`listen`](sound.md#listen-to-the-game) tells what a
+player would have heard. A shot
 and a trace keep their saves in memory.
 
 ## See a save in the running game

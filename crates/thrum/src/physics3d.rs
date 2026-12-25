@@ -16,6 +16,7 @@
 //! ```
 mod cars;
 mod joints;
+mod ragdoll;
 
 use std::cell::RefCell;
 
@@ -26,7 +27,7 @@ use thrum_core::{
 use thrum_dynamics3d::{
     Body, BodyEntry, BodyKind, BodyShape, BodyState, BodyStep, CompoundShape, ContactEvent,
     ContactEventKind, ContactPartner, Contacts, Joined, LevelInput, Mass, Material, PartShape,
-    Riding, Settings, ShapePart, StepError, StepStats, Turn, Vector3,
+    Riding, Settings, ShapePart, StepError, StepStats, Turn, Vector3, limbs::limb_owner,
 };
 
 #[cfg(feature = "play")]
@@ -35,6 +36,9 @@ pub use self::cars::{Axle, Car, Wheel};
 #[cfg(all(feature = "dev", feature = "play"))]
 pub(crate) use self::joints::name as joint_name;
 pub use self::joints::{Ball3d, Broke3d, Hinge3d, Joints, Slide3d, Tether3d, Weld3d};
+#[cfg(feature = "play")]
+pub(crate) use self::ragdoll::{Lies, Shown};
+pub use self::ragdoll::{Limbs, Ragdoll};
 use crate::{
     Angle, Collider3d, ContactKind, Data, Emit, Entity, Family, Level3d, Num, Query, Res, ResMut,
     Rot3, Tick, Transform3d, Vec3,
@@ -830,17 +834,15 @@ impl Data for PhysicsContacts3d {
         {
             let (a, partner) = entry.key.partner();
             let b = match partner {
-                ContactPartner::Body(b) => Some(Entity(b.0)),
+                ContactPartner::Body(b) => Some(whose(b)),
                 ContactPartner::LevelPiece(_) => None,
             };
             let impulse = f32::from_bits(entry.solved_impulse.to_bits());
-            crate::physics::Resting::add(&mut pairs, (Entity(a.0), b), entry.kept().len(), impulse);
+            crate::physics::Resting::add(&mut pairs, (whose(a), b), entry.kept().len(), impulse);
         }
         let sensors = self.contacts.sensors().iter();
         let sensors: Vec<_> = sensors
-            .map(|overlap| {
-                [overlap.a, overlap.b].map(|id| crate::physics::Resting::id(Entity(id.0)))
-            })
+            .map(|overlap| [overlap.a, overlap.b].map(|id| crate::physics::Resting::id(whose(id))))
             .collect();
         serde_json::json!({
             "last_step": {
@@ -971,6 +973,7 @@ struct Scratch {
     places: Climb<Transform3d>,
     joints: joints::Scratch,
     cars: cars::Scratch,
+    ragdolls: ragdoll::Scratch,
 }
 
 /// A body whose entity is attached to another. The step moves it in the world, as it does every
@@ -1078,7 +1081,8 @@ struct Carried {
 /// a rule after it reads that tick's [`Contact3d`]s. It moves every body a tick, meets
 /// the level's solid pieces, and writes each body's place and turn to its entity's
 /// `Transform3d`. The joints between the bodies, as a [`Hinge3d`], are solved in it too, and it
-/// says with a [`Broke3d`] which of them broke. So are the wheels of a [`Car`].
+/// says with a [`Broke3d`] which of them broke. So are the wheels of a [`Car`], and the limbs of
+/// a [`Ragdoll`] that is down.
 ///
 /// A body that no step can move, as one that fell out of the world, stops the game with the
 /// entity and the reason.
@@ -1113,6 +1117,9 @@ pub fn step(
     SCRATCH.with(|scratch| {
         let scratch = &mut *scratch.borrow_mut();
         scratch.hang(&bodies, &family);
+        scratch
+            .ragdolls
+            .begin(&joints, &bodies, (&level, &family))?;
         scratch.gather(&bodies, &settings)?;
         let shapes = &scratch.shapes;
         let scale = |rank: usize| shapes[rank].1.0;
@@ -1121,10 +1128,15 @@ pub fn step(
         scratch
             .cars
             .gather(&joints.cars, &scratch.entries, placed, scale)?;
+        let (entries, held) = (&mut scratch.entries, &mut scratch.joints.entries);
+        scratch.ragdolls.give(entries, held, settings.tick)?;
         scratch.run(&settings, &mut contacts, &level, tick)?;
         scratch.write(&mut bodies, &family);
         scratch.joints.write(&mut joints, scratch.step.breaks());
         scratch.cars.write(&mut joints.cars);
+        let stepped = (&scratch.entries[..], &scratch.joints.entries[..]);
+        let ragdolls = &mut scratch.ragdolls;
+        ragdolls.write(&mut joints, &mut bodies, stepped, settings.tick);
         for event in &scratch.events {
             events.send(report(event));
         }
@@ -1164,10 +1176,15 @@ impl Scratch {
     fn gather(&mut self, bodies: &Rows<'_, '_, '_, '_>, settings: &Settings) -> crate::Result {
         self.carried.clear();
         self.placed.clear();
+        // The limbs that the last step had after them.
+        self.entries.truncate(self.shapes.len());
         let mut rank = 0;
         let mut attached = self.attached.iter_mut().peekable();
         for (entity, body, own, collider) in bodies.iter() {
             let hung = attached.next_if(|hung| hung.entity == entity);
+            if self.ragdolls.has(entity) {
+                continue;
+            }
             let seat = hung.as_ref().map(|hung| Seat {
                 parent: hung.parent,
                 onto: hung.onto,
@@ -1310,7 +1327,10 @@ impl Scratch {
         contacts.last = self.step.stats();
         #[cfg(feature = "dev")]
         {
-            contacts.joints.clone_from(&self.joints.entries);
+            contacts.joints.clear();
+            let own = self.joints.entries.iter();
+            let own = own.filter(|entry| limb_owner(entry.joint.b) == entry.joint.b);
+            contacts.joints.extend(own);
             contacts.cars.clone_from(&self.cars.entries);
             contacts.presses.clear();
             contacts.presses.extend(self.step.presses(settings.tick));
@@ -1340,6 +1360,9 @@ impl Scratch {
         for (entity, body, _, _) in bodies.iter() {
             if let Some(hung) = attached.next_if(|hung| hung.entity == entity) {
                 rank += usize::from(hung.rank.is_some());
+                continue;
+            }
+            if self.ragdolls.has(entity) {
                 continue;
             }
             let changed = body.state != self.entries[rank].body.state()
@@ -1436,20 +1459,33 @@ fn turned_in(from: Turn, to: Turn, dt: N) -> Vector3 {
     axis * (half * N::from_i32(2) * TAU / (sine * dt))
 }
 
+/// The entity whose body this is, or whose limb.
+fn whose(id: StableId) -> Entity {
+    Entity(limb_owner(id).0)
+}
+
 fn report(event: &ContactEvent) -> Contact3d {
+    let a = whose(event.a);
+    let b = match event.partner {
+        ContactPartner::Body(b) => Some(whose(b)),
+        ContactPartner::LevelPiece(_) => None,
+    };
+    let normal = from_point(event.normal);
+    // The step has a limb after every body, and here whoever it is of keeps the place of its own.
+    let (a, b, normal) = match b {
+        Some(b) if b < a => (b, Some(a), -normal),
+        _ => (a, b, normal),
+    };
     Contact3d {
         kind: match event.kind {
             ContactEventKind::Begin => ContactKind::Began,
             ContactEventKind::Pressed => ContactKind::Pressed,
             ContactEventKind::End => ContactKind::Ended,
         },
-        a: Entity(event.a.0),
-        b: match event.partner {
-            ContactPartner::Body(b) => Some(Entity(b.0)),
-            ContactPartner::LevelPiece(_) => None,
-        },
+        a,
+        b,
         point: from_point(event.point),
-        normal: from_point(event.normal),
+        normal,
         speed: Num(event.speed),
         impulse: Num(event.impulse),
         sensor: event.sensor,
@@ -1473,7 +1509,7 @@ fn refusal(error: StepError, entries: &[BodyEntry]) -> crate::Error {
                     from_point(state.position)
                 ),
             };
-            (Some(Entity(id.0)), why, MOVED)
+            (Some(whose(id)), why, MOVED)
         }
         StepError::Settings => (
             None,

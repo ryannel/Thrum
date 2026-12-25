@@ -11,7 +11,7 @@ use super::Actions;
 use crate::{
     Data, Error, Player, Players, Result,
     names::type_name,
-    player::{Roster, SEAT_COUNT},
+    player::{FIRST_SEATS, Roster, SEAT_COUNT},
 };
 
 pub(crate) mod carry;
@@ -304,6 +304,19 @@ impl PartialEq for Maps {
 }
 
 impl Maps {
+    /// Whether the game itself puts an action on this source, such as `Key::F2`.
+    #[cfg(all(feature = "dev", feature = "play"))]
+    pub(crate) fn binds(&self, source: &str) -> bool {
+        self.maps.iter().any(|(_, values)| {
+            let actions = values.actions();
+            let mut actions = actions.as_array().into_iter().flatten();
+            actions.any(|action| {
+                let bindings = action["bindings"].as_array();
+                bindings.is_some_and(|bindings| bindings.iter().any(|known| known == source))
+            })
+        })
+    }
+
     #[cfg(all(
         feature = "dev",
         feature = "ui",
@@ -497,6 +510,7 @@ impl Maps {
             .maps
             .iter_mut()
             .find_map(|(_, values)| values.any_mut().downcast_mut::<Values<A>>())?;
+        values.uses(seat);
         Some(&mut values.admitted[seat])
     }
 
@@ -585,17 +599,21 @@ impl Maps {
             .find_map(|(_, values)| values.any_mut().downcast_mut::<Values<A>>())
         {
             let seat = player.seat();
+            values.uses(seat);
             let mut last = values.bot_entry[seat].clone();
             values.admitted[seat].admit(input, &mut last, Admission::Bot);
             values.last[seat] = last;
         }
     }
 
-    pub(crate) fn write_image(&self, digest: &mut Digest<'_>) {
-        self.players
-            .write(&mut crate::data::DataWriter::new(digest));
+    /// Write every map as it is held for the first four seats, or for all of a `wide` world.
+    pub(crate) fn write_image(&self, digest: &mut Digest<'_>, wide: bool) {
+        let mut writer = crate::data::DataWriter::new(digest);
+        for player in &self.players[..seats(wide)] {
+            player.write(&mut writer);
+        }
         for (_, values) in &self.maps {
-            values.encode(digest);
+            values.encode(digest, wide);
         }
     }
 
@@ -605,9 +623,12 @@ impl Maps {
         reader: &mut StateReader<'_>,
     ) -> std::result::Result<Self, thrum_core::profile::StateDecodeError> {
         use thrum_core::profile::StateDecodeError;
+        let wide = roster.is_wide();
         let mut reader = crate::data::DataReader::new(reader);
-        let players = <[Option<Player>; SEAT_COUNT]>::read(&mut reader)
-            .map_err(|_| StateDecodeError::Invalid)?;
+        let mut players = [None::<Player>; SEAT_COUNT];
+        for player in &mut players[..seats(wide)] {
+            *player = Data::read(&mut reader).map_err(|_| StateDecodeError::Invalid)?;
+        }
         for (seat, player) in players.iter().enumerate() {
             if let Some(player) = player
                 && (player.seat() != seat || roster.get(*player).is_none())
@@ -626,17 +647,17 @@ impl Maps {
             reader.0.charge_allocation(size_of_val(template.as_ref()))?;
             let mut values = (map.allocate)();
             values
-                .read_image(&mut reader)
+                .read_image(&mut reader, wide)
                 .map_err(|_| StateDecodeError::Invalid)?;
             maps.push((*map, values));
         }
         Ok(Self { maps, players })
     }
 
-    pub(crate) fn encode(&self, digest: &mut Digest<'_>) {
+    pub(crate) fn encode(&self, digest: &mut Digest<'_>, wide: bool) {
         for (map, values) in &self.maps {
             digest.bytes(map.name.as_bytes());
-            values.encode(digest);
+            values.encode(digest, wide);
         }
     }
 }
@@ -680,15 +701,23 @@ trait MapValues: Send + Sync {
     fn read_image(
         &mut self,
         reader: &mut crate::data::DataReader<'_, '_>,
+        wide: bool,
     ) -> std::result::Result<(), crate::data::InvalidData>;
-    fn encode(&self, digest: &mut Digest<'_>);
+    fn encode(&self, digest: &mut Digest<'_>, wide: bool);
 }
 
-#[derive(Clone, Debug, PartialEq)]
+/// How many seats' values are written: the first four, and all of them in a wide world.
+const fn seats(wide: bool) -> usize {
+    if wide { SEAT_COUNT } else { FIRST_SEATS }
+}
+
+#[derive(Debug)]
 struct Values<A> {
     admitted: [A; SEAT_COUNT],
     last: [A; SEAT_COUNT],
     bot_entry: [A; SEAT_COUNT],
+    /// Every seat from this one on is as it was made, so that a tick copies no seats that nobody has.
+    used: usize,
 }
 
 impl<A: Actions> Default for Values<A> {
@@ -697,7 +726,15 @@ impl<A: Actions> Default for Values<A> {
             admitted: std::array::from_fn(|_| A::default()),
             last: std::array::from_fn(|_| A::default()),
             bot_entry: std::array::from_fn(|_| A::default()),
+            used: FIRST_SEATS,
         }
+    }
+}
+
+impl<A> Values<A> {
+    /// Somebody has this seat.
+    fn uses(&mut self, seat: usize) {
+        self.used = self.used.max(seat + 1);
     }
 }
 
@@ -770,6 +807,7 @@ impl<A: Actions> MapValues for Values<A> {
             ));
         }
         let device = sampled.map(DeviceInput::tick::<A>);
+        self.uses(seat);
         self.admitted[seat].dev_control(field, edit, device.as_ref())
     }
 
@@ -778,6 +816,7 @@ impl<A: Actions> MapValues for Values<A> {
     }
 
     fn poll_devices(&mut self, seat: usize, input: &ScreenInput, controls: Option<&dyn MapValues>) {
+        self.uses(seat);
         self.admitted[seat].sample(&DeviceInput::tick::<A>(input));
         if let Some(controls) = controls.and_then(|controls| controls.any().downcast_ref::<Self>())
         {
@@ -792,18 +831,20 @@ impl<A: Actions> MapValues for Values<A> {
         self
     }
     fn copy_from(&mut self, source: &dyn MapValues) {
-        self.clone_from(
-            source
-                .any()
-                .downcast_ref::<Self>()
-                .expect("same action map"),
-        );
+        let source = source.any().downcast_ref::<Self>();
+        let source = source.expect("same action map");
+        let used = self.used.max(source.used);
+        self.admitted[..used].clone_from_slice(&source.admitted[..used]);
+        self.last[..used].clone_from_slice(&source.last[..used]);
+        self.bot_entry[..used].clone_from_slice(&source.bot_entry[..used]);
+        self.used = source.used;
     }
     fn equals(&self, other: &dyn MapValues) -> bool {
-        other
-            .any()
-            .downcast_ref::<Self>()
-            .is_some_and(|other| self == other)
+        other.any().downcast_ref::<Self>().is_some_and(|other| {
+            self.admitted == other.admitted
+                && self.last == other.last
+                && self.bot_entry == other.bot_entry
+        })
     }
     #[cfg(feature = "multiplayer")]
     fn seat_matches(&self, other: &dyn MapValues, seat: usize) -> bool {
@@ -825,6 +866,7 @@ impl<A: Actions> MapValues for Values<A> {
     }
     #[cfg(feature = "dev")]
     fn unpack(&mut self, seat: usize, cursor: &mut Cursor<'_>) {
+        self.uses(seat);
         self.admitted[seat] = A::default();
         self.admitted[seat].unpack(cursor);
     }
@@ -833,13 +875,14 @@ impl<A: Actions> MapValues for Values<A> {
         if matches!(admission, Admission::Sample) {
             sample.unpack(cursor);
         }
+        self.uses(seat);
         if bot {
             self.bot_entry[seat].clone_from(&self.last[seat]);
         }
         self.admitted[seat].admit(&sample, &mut self.last[seat], admission);
     }
     fn finish_sample(&mut self) {
-        for map in &mut self.admitted {
+        for map in &mut self.admitted[..self.used] {
             map.finish_sample();
         }
     }
@@ -848,8 +891,8 @@ impl<A: Actions> MapValues for Values<A> {
             .any()
             .downcast_ref::<Self>()
             .expect("same action map");
-        for (value, (admitted, last)) in self
-            .admitted
+        self.used = self.used.max(authority.used);
+        for (value, (admitted, last)) in self.admitted[..self.used]
             .iter_mut()
             .zip(authority.admitted.iter().zip(&authority.last))
         {
@@ -857,6 +900,9 @@ impl<A: Actions> MapValues for Values<A> {
         }
     }
     fn clear(&mut self, seat: usize) {
+        if seat >= self.used {
+            return;
+        }
         self.admitted[seat] = A::default();
         self.last[seat] = A::default();
         self.bot_entry[seat] = A::default();
@@ -864,18 +910,24 @@ impl<A: Actions> MapValues for Values<A> {
     fn read_image(
         &mut self,
         reader: &mut crate::data::DataReader<'_, '_>,
+        wide: bool,
     ) -> std::result::Result<(), crate::data::InvalidData> {
-        self.admitted = Data::read(reader)?;
-        self.last = Data::read(reader)?;
-        self.bot_entry = Data::read(reader)?;
+        for held in [&mut self.admitted, &mut self.last, &mut self.bot_entry] {
+            for value in &mut held[..seats(wide)] {
+                *value = Data::read(reader)?;
+            }
+        }
+        self.used = seats(wide);
         Ok(())
     }
 
-    fn encode(&self, digest: &mut Digest<'_>) {
+    fn encode(&self, digest: &mut Digest<'_>, wide: bool) {
         let mut writer = crate::__derive::DataWriter::new(digest);
-        self.admitted.write(&mut writer);
-        self.last.write(&mut writer);
-        self.bot_entry.write(&mut writer);
+        for held in [&self.admitted, &self.last, &self.bot_entry] {
+            for value in &held[..seats(wide)] {
+                value.write(&mut writer);
+            }
+        }
     }
 }
 

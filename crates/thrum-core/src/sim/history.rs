@@ -140,9 +140,27 @@ impl<S: Clone, R> RuntimeHistory<S, R> {
             .map_or(self.oldest_tick, RuntimeUndo::tick)
     }
 
+    /// The game's resources as they stood so many retained ticks before the latest.
+    pub fn state_behind(&self, ticks: usize) -> Option<&S> {
+        match ticks {
+            0 => Some(&self.committed_state),
+            ticks => self.states.get(self.states.len().checked_sub(ticks)?),
+        }
+    }
+
     /// Oldest endpoint that can still be restored.
     pub fn oldest_tick(&self) -> u64 {
         self.oldest_tick
+    }
+
+    /// Resources of the latest endpoint.
+    pub fn committed_state(&self) -> &S {
+        &self.committed_state
+    }
+
+    /// Resources of the endpoint before the latest tick, if that tick is retained.
+    pub fn previous_state(&self) -> Option<&S> {
+        self.states.back()
     }
 
     /// Approximate reserved storage, including recycled records. Callbacks
@@ -211,20 +229,46 @@ impl<S: Clone, R> RuntimeHistory<S, R> {
     where
         G: HistoryGame<HistoryState = S, HistoryRecord = R> + Sync,
     {
+        self.step_with(runtime, game, candidate, request, PublicationMode::Capture)
+    }
+
+    /// Step as [`step`](Self::step) does and leave the page to
+    /// [`GameRuntime::publish_current_if_available`]. Several ticks can then go by for one picture.
+    ///
+    /// # Errors
+    ///
+    /// The branch diverged, or game preparation or the tick refused.
+    pub fn step_unpublished<G>(
+        &mut self,
+        runtime: &mut GameRuntime<G>,
+        game: &mut G,
+        candidate: &mut G::Candidate,
+        request: &G::TickRequest,
+    ) -> Result<u64, HistoryError<G::Error>>
+    where
+        G: HistoryGame<HistoryState = S, HistoryRecord = R> + Sync,
+    {
+        self.step_with(runtime, game, candidate, request, PublicationMode::Defer)
+    }
+
+    fn step_with<G>(
+        &mut self,
+        runtime: &mut GameRuntime<G>,
+        game: &mut G,
+        candidate: &mut G::Candidate,
+        request: &G::TickRequest,
+        publication: PublicationMode,
+    ) -> Result<u64, HistoryError<G::Error>>
+    where
+        G: HistoryGame<HistoryState = S, HistoryRecord = R> + Sync,
+    {
         self.check(runtime, game)?;
         let mut record = self
             .spare_records
             .pop()
             .unwrap_or_else(|| game.new_history_record());
         game.record_history_tick(request, &mut record);
-        match self.commit(
-            runtime,
-            game,
-            candidate,
-            record,
-            PublicationMode::Capture,
-            false,
-        ) {
+        match self.commit(runtime, game, candidate, record, publication, false) {
             Ok(tick) => {
                 self.discard_future();
                 Ok(tick)

@@ -107,7 +107,15 @@ fn game() -> Game {
 
 #[test]
 fn a_predicted_walk_over_a_hill_agrees_and_a_late_joiner_meets_the_raised_wall() -> Result {
-    let mut table = TestMatch::new(game)?;
+    // With the hero alone in a crowd, and with all of a small world.
+    for cost in [seconds(0.005), Seconds::ZERO] {
+        walk_over_the_hill(cost)?;
+    }
+    Ok(())
+}
+
+fn walk_over_the_hill(cost: Seconds) -> Result {
+    let mut table = TestMatch::setup(game).tick_cost(cost).start_match()?;
     table.step_for(seconds(0.1))?;
     let guest = table.join(Link::delayed(seconds(0.06)))?;
     table.step_for(seconds(0.5))?;
@@ -120,10 +128,10 @@ fn a_predicted_walk_over_a_hill_agrees_and_a_late_joiner_meets_the_raised_wall()
     for _ in 0..150 {
         table.step_for(seconds(TICK))?;
         assert!(table.digests_agree());
-        top = top.max(table.host().get::<Transform3d>(hero)?.position.y);
+        let confirmed = table.host().get::<Transform3d>(hero)?.position;
+        top = top.max(confirmed.y);
         // The guest sees its own hero ahead of the match, and the hat, its lamp and its hum on it.
         let peer = table.peer(guest);
-        let confirmed = peer.get::<Transform3d>(hero)?.position.x.f32();
         peer.screen().picture(true)?;
         let [x, y, z] = peer.screen().model_pose(hero).expect("a hero").position;
         let seen = peer.screen().model_pose(hat).expect("a hat").position;
@@ -138,7 +146,7 @@ fn a_predicted_walk_over_a_hill_agrees_and_a_late_joiner_meets_the_raised_wall()
             let at = at.expect("a lamp and a hum");
             assert!(at.iter().zip(seen).all(|(a, b)| (a - b).abs() < 1e-3));
         }
-        ahead = ahead.max(x - confirmed);
+        ahead = ahead.max(x - confirmed.x.f32());
     }
     assert!(ahead > 0.3, "the hero never ran ahead: {ahead}");
     // Over the hill, and stopped by the wall that went up on the way.

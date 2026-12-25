@@ -508,7 +508,11 @@ impl TouchState {
             return;
         }
         if self.look.is_some_and(|(look_id, _)| look_id == id) {
-            self.look = None;
+            // The finger that is left of a pinch turns the view from where it is.
+            self.look = match self.fingers[..] {
+                [last] if self.has_look || self.has_look_x => Some(last),
+                _ => None,
+            };
             return;
         }
         if self.drag.is_some_and(|(drag_id, _)| drag_id == id) {
@@ -543,6 +547,16 @@ impl TouchState {
         self.tap.shared_frames = 0;
         self.tap.ticks = 0;
         self.tap.held = false;
+    }
+
+    /// The buttons and the tap, with what went down or up since the last picture.
+    pub(super) fn pressed(&self) -> (Vec<TouchButtonState>, TouchButtonState) {
+        (self.buttons.clone(), self.tap)
+    }
+
+    pub(super) fn take_back(&mut self, (buttons, tap): (Vec<TouchButtonState>, TouchButtonState)) {
+        self.buttons = buttons;
+        self.tap = tap;
     }
 
     pub(crate) fn finish_frame(&mut self) {

@@ -12,6 +12,18 @@
   <div class="brand"><span class="mark" aria-hidden="true">∿</span><strong>Thrum</strong><span>Game tools</span></div>
   <output id="connection"><i></i><span>Waiting for game</span></output>
 </header>
+<div id="time" role="group" aria-label="The play so far" hidden>
+  <button id="time-pause" type="button">Pause</button>
+  <button id="time-back" type="button" aria-label="One tick back" title="One tick back">←</button>
+  <input id="time-at" type="range" step="1" aria-label="Where in the play the game stands">
+  <button id="time-next" type="button" aria-label="One tick on" title="One tick on">→</button>
+  <output id="time-tick"></output>
+  <button id="time-over" type="button" title="Forget what came after this tick and play it anew" hidden>Play on from here</button>
+  <button id="time-keep" type="button" title="Keep it as a take, with a marker for your agent. The game goes on meanwhile">Keep the last 30 s</button>
+  <span id="time-kept" role="status"></span>
+  <input id="time-marker" readonly aria-label="Marker of what was kept" hidden>
+  <button id="time-copy" type="button" hidden>Copy marker</button>
+</div>
 <nav aria-label="Game tools">
   <button data-view="entities" aria-current="page">Entities</button>
   <button data-view="minds" id="nav-minds" hidden>Minds</button>
@@ -203,6 +215,7 @@
         <small>Reconciled ticks</small>
       </div>
     </div>
+    <p id="net-ahead" aria-label="What is played ahead of the host"></p>
     <div class="caption"><strong>Link history</strong><span id="network-tick"></span></div>
     <div class="net-chart-wrap">
       <svg id="net-chart" viewBox="0 0 600 110" preserveAspectRatio="none" aria-label="Round-trip time over time"></svg>

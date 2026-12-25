@@ -54,6 +54,16 @@ impl Carried {
         (at < self.entries.len()).then_some(at)
     }
 
+    /// The tick that the turn's last input makes.
+    const fn end(&self) -> u64 {
+        self.started + self.entries.len() as u64
+    }
+
+    /// Whether what was done since makes another world than the recorded one.
+    pub(super) const fn strayed(&self) -> bool {
+        self.parted.is_some()
+    }
+
     fn leave(&mut self, tick: u64, why: impl IntoIterator<Item = String>) {
         for why in why {
             // A cause that comes back each tick is said once, with the first tick it came at.
@@ -170,9 +180,63 @@ impl TestGame {
             .is_some_and(|carried| carried.at(self.runtime.tick()).is_some())
     }
 
-    /// Whether the world stands between two ticks of a recorded turn until a tool steps it.
+    /// Whether the world stands before a tick of a recorded turn, or at its end, until a tool steps
+    /// it. It takes no tick to stand there, not even one to pause in.
     pub(in crate::game) fn carry_waits(&self) -> bool {
-        self.is_carrying() && self.carried.as_ref().is_some_and(|carried| carried.held)
+        let tick = self.runtime.tick();
+        self.carried.as_ref().is_some_and(|carried| {
+            carried.held && (carried.at(tick).is_some() || carried.end() == tick)
+        })
+    }
+
+    /// Whether the world stands at the end of a recorded turn, with nothing more to play.
+    pub(in crate::game) fn stands_at_the_end(&self) -> bool {
+        self.carry_waits() && !self.is_carrying()
+    }
+
+    /// Stand here until a tool says otherwise, before inputs that were played already.
+    pub(super) fn stand_before(&mut self, entries: Vec<Committed>) -> Result {
+        let layout = self.authority.program.input.frame_layout();
+        let carry = Carry::between(&layout, &layout)
+            .ok_or_else(|| Error::invalid("recording", "its actions do not fit an input frame"))?;
+        let root = Some(Part::of(
+            &self.authority.state.input,
+            &self.authority.state.roster,
+        ));
+        let tick = self.runtime.tick();
+        self.carried = Some(Carried {
+            entries,
+            started: tick,
+            recorded: tick,
+            same_rules: true,
+            world: None,
+            carry,
+            before: (0, Before::root(root.as_ref())),
+            root,
+            names_actions: true,
+            left: Vec::new(),
+            settings: Vec::new(),
+            parted: None,
+            held: true,
+        });
+        Ok(())
+    }
+
+    /// What this game is still to play of a turn that these same rules made.
+    pub(super) fn carried_entries(&self) -> Option<Vec<Committed>> {
+        let carried = self.carried.as_ref().filter(|carried| carried.same_rules)?;
+        let at = carried.at(self.runtime.tick())?;
+        Some(carried.entries[at..].to_vec())
+    }
+
+    /// Leave out what is still to come of a recorded turn, and stand here if the turn did.
+    pub(super) fn leave_turn(&mut self) {
+        let tick = self.runtime.tick();
+        if let Some(carried) = &mut self.carried
+            && let Some(at) = carried.at(tick)
+        {
+            carried.entries.truncate(at);
+        }
     }
 
     /// Hold or let go of a recorded turn. False when there is none to play.

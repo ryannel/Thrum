@@ -4,11 +4,13 @@ use thrum_network::session::{ClientState, Host, PlayerToken, Refusal, Settings, 
 use thrum_transport::memory::{Conditioner, Memory};
 
 use super::{
-    Game, Result, drive,
+    Game, Result,
+    ahead::Cost,
+    drive,
     world::{MatchWorld, Role},
 };
 use crate::{
-    ContentType, Error, Resource, SaveType, SceneType, Seconds, Slot, TestGame, TestSetup,
+    ContentType, Error, Num, Resource, SaveType, SceneType, Seconds, Slot, TestGame, TestSetup,
     input::frame::session::{Sample, Wire},
     runtime::ValueRef,
 };
@@ -30,6 +32,8 @@ pub struct Peer(usize);
 #[must_use]
 pub struct Link {
     delay_ms: u64,
+    jitter_ms: u64,
+    loss_ppm: u32,
     profiles: Vec<std::result::Result<crate::save::SlotBytes, String>>,
 }
 
@@ -42,6 +46,8 @@ impl Link {
     pub fn delayed(delay: Seconds) -> Self {
         Self {
             delay_ms: delay.ticks(1_000),
+            jitter_ms: 0,
+            loss_ppm: 0,
             profiles: Vec::new(),
         }
     }
@@ -63,13 +69,43 @@ impl Link {
         self
     }
 
+    /// Let each message take up to this much more or less time, so that they come unevenly and out of order.
+    /// It can be no more than the delay.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let link = Link::delayed(seconds(0.05)).shaken(seconds(0.03));
+    /// ```
+    pub fn shaken(mut self, by: Seconds) -> Self {
+        self.jitter_ms = by.ticks(1_000);
+        self
+    }
+
+    /// Lose this share of all datagrams: 0.05 is one in twenty.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let link = Link::delayed(seconds(0.05)).losing(0.05);
+    /// ```
+    pub fn losing(mut self, share: impl Into<Num>) -> Self {
+        let share = share.into().clamp(Num::ZERO, Num::ONE).float();
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a share of a million"
+        )]
+        let ppm = (share * 1e6).round() as u32;
+        self.loss_ppm = ppm;
+        self
+    }
+
     fn carrier(&self) -> Result<Memory> {
         Memory::new(
             thrum_transport::Profile::default(),
             Conditioner {
                 delay_ms: self.delay_ms,
-                jitter_ms: 0,
-                loss_ppm: 0,
+                jitter_ms: self.jitter_ms,
+                loss_ppm: self.loss_ppm,
                 ..Conditioner::default()
             },
         )
@@ -91,6 +127,7 @@ pub struct TestMatchSetup {
     shared_fixtures: Vec<crate::content::Fixture>,
     scene: Option<ValueRef>,
     service: Option<TestService>,
+    tick_cost: Seconds,
 }
 
 impl TestMatchSetup {
@@ -186,6 +223,19 @@ impl TestMatchSetup {
         self
     }
 
+    /// Say what a tick of this world costs each guest's machine, by which its match chooses what is played ahead.
+    /// Without this it costs nothing, and all of the world is.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn game() -> Game { Game::new("Crowd").scene(|_: &mut Scene| {}) }
+    /// let _setup = TestMatch::setup(game).tick_cost(seconds(0.005));
+    /// ```
+    pub fn tick_cost(mut self, cost: Seconds) -> Self {
+        self.tick_cost = cost;
+        self
+    }
+
     /// Start a simulated listen host with seat zero.
     ///
     /// # Errors
@@ -272,6 +322,7 @@ impl TestMatchSetup {
             refused: None,
             service: self.service,
             attempt: None,
+            tick_cost: self.tick_cost,
         })
     }
 }
@@ -301,6 +352,7 @@ pub struct TestMatch {
     refused: Option<Guest>,
     service: Option<TestService>,
     attempt: Option<served::Attempt>,
+    tick_cost: Seconds,
 }
 
 type Replica = super::prediction::Replica;
@@ -312,7 +364,6 @@ struct Guest {
     carrier: Memory,
     connected: bool,
     conditions: Link,
-    endpoints: VecDeque<(u64, u64)>,
     ordered: VecDeque<Sample>,
     observations: Vec<thrum_network::session::PredictionEvent<super::prediction::Snapshot>>,
     authored: Option<u64>,
@@ -350,6 +401,7 @@ impl TestMatch {
             shared_fixtures: Vec::new(),
             scene: None,
             service: None,
+            tick_cost: Seconds::ZERO,
         }
     }
 
@@ -447,7 +499,7 @@ impl TestMatch {
     /// ```
     pub fn digests_agree(&self) -> bool {
         let active = || self.peers.iter().filter(|guest| guest.connected);
-        let Some(tick) = active().map(|guest| guest.replica.world().tick()).min() else {
+        let Some(tick) = active().map(|guest| guest.replica.stepped()).min() else {
             return true;
         };
         let at = |endpoints: &VecDeque<(u64, u64)>| {
@@ -458,7 +510,11 @@ impl TestMatch {
                 .copied()
         };
         let host = at(&self.endpoints);
-        host.is_some() && active().all(|guest| at(&guest.endpoints) == host)
+        host.is_some()
+            && active().all(|guest| {
+                let endpoints = &guest.replica.world().guesses.endpoints;
+                endpoints.as_ref().is_some_and(|known| at(known) == host)
+            })
     }
 
     /// Change a resource between ticks on every connected machine.
@@ -533,6 +589,9 @@ impl TestMatch {
 
     fn edit_table<T>(&mut self, mut edit: impl FnMut(&mut TestGame) -> Result<T>) -> Result<T> {
         self.align_for_edit()?;
+        for guest in self.peers.iter_mut().filter(|guest| guest.connected) {
+            guest.replica.settle();
+        }
         let expected = self.host.world().digest();
         if self
             .peers
@@ -554,7 +613,7 @@ impl TestMatch {
         while self
             .peers
             .iter()
-            .any(|guest| guest.connected && guest.replica.world().tick() != tick)
+            .any(|guest| guest.connected && guest.replica.stepped() != tick)
         {
             if self.now >= deadline {
                 return Err(session_error("a peer did not reach the shared edit tick"));
@@ -609,7 +668,7 @@ impl TestMatch {
             },
         )?;
         let identity = game.match_identity()?;
-        let world = MatchWorld::new(
+        let mut world = MatchWorld::new(
             game,
             identity,
             self.host.world().limit,
@@ -617,6 +676,8 @@ impl TestMatch {
                 windowed_host: !self.headless,
             },
         );
+        world.guesses.cost = Cost::said(self.tick_cost);
+        world.guesses.endpoints = Some(VecDeque::new());
         let mut carrier = conditions.carrier()?;
         carrier.advance(self.now / 1_000);
         let [link, host_link] = carrier.connect().map_err(session_error)?;
@@ -634,7 +695,6 @@ impl TestMatch {
             carrier,
             connected: true,
             conditions,
-            endpoints: VecDeque::new(),
             ordered: VecDeque::new(),
             observations: Vec::new(),
             authored: None,
@@ -700,10 +760,6 @@ impl Guest {
             drive::advance_replica(&mut self.replica, &mut self.ordered, now, 1, |event| {
                 self.observations.push(event);
             })?;
-        let world = self.replica.world();
-        if world.game.my_player().is_ok() {
-            retain(&mut self.endpoints, world);
-        }
         Ok(())
     }
 }

@@ -18,11 +18,13 @@
 use std::panic::Location;
 
 use crate::{
-    Body3d, Collider3d, Entity, Layer, Layers, Num, Params, Players, Query, Result, Seconds, Tick,
-    Transform3d, Vec3, Without, num,
+    Body3d, Collider3d, DoorUsed3d, Emit, Entity, Layer, Layers, Num, Params, Players, Query,
+    Ragdoll, Result, Seconds, Tick, Transform3d, Vec3, Without, num,
 };
 
+mod doors;
 mod ground;
+mod held;
 mod notice;
 mod orders;
 mod senses;
@@ -37,9 +39,13 @@ pub(crate) use ground::take_over;
 pub use senses::{Noises3d, Noticed3d, Senses3d};
 pub use walkable::{Walkable3d, WalkableLoan, Workers};
 
+use doors::{Doors, Gates, Hand};
 use ground::On;
 use orders::{Leg, Mind, Order};
 use told::{Aside, Told};
+
+/// How far short of somebody an order ends that says nothing of it, in metres.
+const SHORT: Num = num(1.0);
 
 /// Where an order sends a walker: a place, an entity, whose place it follows, or what somebody noticed.
 /// ```
@@ -142,6 +148,13 @@ pub enum Going {
     /// }
     /// ```
     NoWay,
+    /// It stands at a shut door, which it opens, tries or forces, as it does with doors.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn reaches_out(walker: &Walker3d) -> bool { matches!(walker.going(), Going::AtDoor(_)) }
+    /// assert!(!reaches_out(&Walker3d::new()));
+    /// ```
+    AtDoor(Entity),
     /// It is in the air, or slid off the ground it can walk on.
     /// ```
     /// use thrum::prelude::*;
@@ -198,8 +211,12 @@ pub struct Walker3d {
     room: Num,
     order: Option<Order>,
     runs_there: bool,
-    /// Whether the next order is to be run, as a rule said before giving it.
+    /// Whether the next order is to be run, and how near it goes to somebody, as a rule said before
+    /// giving it.
     hurries: bool,
+    nears: Option<Num>,
+    /// How near his order goes to somebody.
+    short: Num,
     /// Whether the order was given since the last step.
     fresh: bool,
     /// The tick the order was given in.
@@ -221,6 +238,8 @@ pub struct Walker3d {
     /// Where a round or a search has come to, and the memory that waits for him to get there.
     leg: Leg,
     mind: Mind,
+    /// What he does with doors.
+    doors: Hand,
     notes: Aside<Told>,
 }
 
@@ -246,6 +265,8 @@ impl Walker3d {
             order: None,
             runs_there: false,
             hurries: false,
+            nears: None,
+            short: SHORT,
             fresh: false,
             since: 0,
             face: None,
@@ -260,6 +281,7 @@ impl Walker3d {
             shut: None,
             leg: Leg::NONE,
             mind: Mind::NONE,
+            doors: Hand::NEW,
             notes: Told::NONE,
         }
     }
@@ -316,7 +338,8 @@ impl Walker3d {
         self
     }
 
-    /// Walk to a place, or to within a metre of an entity or of whom he sees, and stand there.
+    /// Walk to a place and stand there, or a metre short of an entity or of whom he sees.
+    /// [`within`](Self::within) brings him nearer.
     /// ```
     /// use thrum::prelude::*;
     /// fn come(mut walkers: Query<&mut Walker3d>) {
@@ -329,7 +352,8 @@ impl Walker3d {
         self.obey(Order::Go(goal.into()), runs, Location::caller());
     }
 
-    /// Run to a place, or to within a metre of an entity or of whom he sees, and stand there.
+    /// Run to a place and stand there, or a metre short of an entity or of whom he sees. One who is to
+    /// catch somebody comes [`within`](Self::within) reach of him.
     /// ```
     /// use thrum::prelude::*;
     /// fn chase(mut dogs: Query<&mut Walker3d>, thief: Entity) {
@@ -352,6 +376,22 @@ impl Walker3d {
         self
     }
 
+    /// Have the order that follows end so near to somebody, in metres between their middles, and not a
+    /// metre short of him. With zero he goes on until they touch. `run_to(thief.place)` runs to the spot
+    /// and not to the man.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn hunt(mut wolves: Query<(&mut Walker3d, &Senses3d)>) {
+    ///     for (walker, senses) in &mut wolves {
+    ///         if let Some(deer) = senses.sees() { walker.within(0.6).run_to(deer); }
+    ///     }
+    /// }
+    /// ```
+    pub fn within(&mut self, metres: impl Into<Num>) -> &mut Self {
+        self.nears = Some(metres.into().clamp(0, 100));
+        self
+    }
+
     /// Stand still, wherever it is.
     /// ```
     /// use thrum::prelude::*;
@@ -362,6 +402,7 @@ impl Walker3d {
     #[track_caller]
     pub fn stop(&mut self) {
         self.hurries = false;
+        self.nears = None;
         if self.order.is_some() {
             self.given_up(Location::caller());
             self.order = None;
@@ -459,10 +500,12 @@ impl Walker3d {
     ) -> Option<Vec<thrum_sim3d::Vector3>> {
         self.order.filter(|_| !self.stands())?;
         let size = walk::size(self, collider, at).ok()?;
-        ground.way_from(size, &self.on, at.position, self.goal)
+        let tried: Vec<Entity> = self.doors.tried().collect();
+        let barred = ground.numbers(&tried);
+        ground.way_from(size, &self.on, at.position, self.goal, &barred)
     }
 
-    /// Whether its order ends a metre short of somebody.
+    /// Whether its order ends short of somebody.
     fn meets(&self) -> bool {
         self.order.is_some_and(|order| order.meets())
     }
@@ -557,12 +600,20 @@ pub fn step(
     let Footing {
         mut ground,
         mut noises,
+        mut doors,
+        mut used,
         settings,
         level,
         family,
         random,
         workers,
+        ragdolls,
     } = footing;
+    // Whoever has fallen goes nowhere, sees nothing and hears nothing until he is up again.
+    let down = ragdolls.iter().filter(|(_, doll)| !doll.is_up());
+    let mut down: Vec<Entity> = down.map(|(who, _)| who).collect();
+    down.sort_unstable();
+    let gates = Gates::gather(&doors, &mut ground, &level);
     let world = walk::World {
         level: &level,
         family: &family,
@@ -570,14 +621,26 @@ pub fn step(
         random: &random,
         workers,
         tick,
+        down: &down,
+        gates: &gates,
     };
-    walk::step(&mut walkers, &others, &places, &mut ground, &world, players)?;
+    let mut hands = (&mut doors, &mut used);
+    walk::step(
+        &mut walkers,
+        &others,
+        &places,
+        &mut ground,
+        &world,
+        players,
+        &mut hands,
+    )?;
+    let rooms = ground.rooms(&gates.shut());
     notice::step(
         &mut walkers,
         &others,
         &mut watchers,
         &mut noises,
-        (&level, &family),
+        (&level, &family, &down, rooms.as_ref()),
         tick,
     )
 }
@@ -611,8 +674,8 @@ type Watchers<'t, 'a, 'b, 'c> = Query<
     Without<Walker3d>,
 >;
 
-/// What the step walks on and hears: the ground, the level it is made of, the noises, the scene's
-/// settings, its chances and the workers that make the ground.
+/// What the step walks on and hears: the ground, the level it is made of, the noises, the doors, the
+/// scene's settings, its chances and the workers that make the ground.
 #[doc(hidden)]
 ///
 /// ```
@@ -623,11 +686,14 @@ type Watchers<'t, 'a, 'b, 'c> = Query<
 pub struct Footing<'t> {
     ground: crate::ResMut<'t, WalkersGround3d>,
     noises: crate::ResMut<'t, Noises3d>,
+    doors: Doors<'t>,
+    used: Emit<'t, DoorUsed3d>,
     settings: crate::Res<'t, Walkers3d>,
     level: crate::Level3d<'t>,
     family: crate::Family<'t>,
     random: crate::Random,
     workers: Workers,
+    ragdolls: Query<'t, (Entity, &'t Ragdoll)>,
 }
 
 /// Refuse walkers, or a question about their ground, in a scene that never moves them.

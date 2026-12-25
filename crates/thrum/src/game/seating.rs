@@ -11,7 +11,7 @@ use crate::{
         input::{axis_keys, button_key, stick_keys},
         pad::{PadId, PadReading, button_bit},
     },
-    player::SEAT_COUNT,
+    player::PLACES,
 };
 
 pub(super) mod hands;
@@ -236,8 +236,8 @@ type Tolds = SmallVec<[Told; 2]>;
 pub(crate) struct Seating {
     most: usize,
     halves: bool,
-    people: SmallVec<[Person; SEAT_COUNT]>,
-    pads: SmallVec<[Held; SEAT_COUNT]>,
+    people: SmallVec<[Person; PLACES]>,
+    pads: SmallVec<[Held; PLACES]>,
     ask: Option<Ask>,
     /// How long the card still says that no seat is free.
     full: f32,
@@ -256,7 +256,7 @@ impl Default for Seating {
 impl Seating {
     pub(crate) fn new(players: LocalPlayers) -> Self {
         Self {
-            most: players.most.clamp(1, SEAT_COUNT),
+            most: players.most.clamp(1, PLACES),
             halves: players.halves,
             people: SmallVec::from_slice(&[Person {
                 player: Player::FIRST,

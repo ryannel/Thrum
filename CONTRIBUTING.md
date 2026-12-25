@@ -6,8 +6,9 @@ compiler for `./dev` (or `./dev.ps1` on PowerShell), every script and every new 
 compiler if this computer has it under another name, and else downloads it.
 
 **Run Cargo as `./dev cargo <command>`**, for example `./dev cargo test -p thrum-render`. It has the compiler the checks
-use, so nothing is built twice, and it builds incrementally. Each `./dev` start keeps that state under 8 GiB a checkout
-and removes what older builds left.
+use, and for the packages you name with `-p` the features that `./dev quick` builds with, so nothing is built twice. It
+builds incrementally. Each `./dev` start keeps that state under 8 GiB a checkout and removes what older builds left. To
+build a package with its own features alone, add `--release`, `--no-default-features` or `--profile dev`.
 
 **Once, on a clean clone:**
 ```sh
@@ -36,7 +37,7 @@ cargo install --locked cargo-nextest   # requires 0.9.150+
 
 | When | Command | What it does |
 | --- | --- | --- |
-| While working | `./dev quick` | Formats what changed, lints and tests the changed packages with incremental compilation, lints them again with the features that hide some of their code, runs their doc tests when the change rewrites documentation or a public item, runs the guards that read the changed files, and says in one line what it left out |
+| While working | `./dev quick` | Formats what changed, lints and tests the changed packages with incremental compilation and with the features on that hide some of their code, runs their doc tests when the change rewrites documentation or a public item, runs the guards that read the changed files, and says in one line what it left out |
 | Before a push | `./dev check` | Every guard, `rustfmt`, Clippy on the workspace, wasm and feature builds, the Windows type-check, the CPU tests and doc tests of the packages the branch changed, and the script suites that read a changed file. A change to the SDK or a crate beneath it also steps the example worlds whose timelines are kept. The tests of other packages that depend on what changed wait for `./dev slow check-all` |
 | When a change needs it | `./dev slow` | The GPU tests, the long tests, every CPU test, the reference pictures, the cross-target builds, the browser's sound mix against the Mac's, exported games opened in Chrome, the book's programs, edits saved into the running starter and the time a saved asset takes to the picture, in one table. Name tiers to run only those; `--continue` runs whatever the table shows as not passed |
 
@@ -133,6 +134,8 @@ says how to write a good one.
 - **A changed frame graph** fails the test that holds its record, `tests/records/*.txt`, with the difference and the
   command that rewrites the record: `THRUM_UPDATE_RECORDS=1 ./dev gpu-tests --case '<binary> <case>'`. The record's own
   diff is what gets reviewed. State a rule, such as an option that is off adding nothing, as an assertion beside it.
+- **A dependency's new feature** may need a line in `tools/dev-features/Cargo.toml`, which keeps the engine at one build
+  whichever packages a command names. `./dev quick` gives the line.
 - **A shape count that fell** is recorded with `python3 scripts/shape_rules.py tighten`.
 
 ```sh

@@ -58,7 +58,7 @@ pub(crate) fn run(
         crate::launch::ios::prerequisites(&compiler)?;
     }
     let name = text(game, "name")?;
-    // A store of the export's own: a running development game holds the one `thrum run` cooks.
+    // A store of the export's own, so that nothing saved while it copies changes what ships.
     let output = Path::new(text(&metadata, "target_directory")?)
         .join("sdk")
         .join(name)
@@ -69,7 +69,6 @@ pub(crate) fn run(
         true,
         false,
         legacy.and(environment.fixture.clone()),
-        false,
     )
     .map_err(|error| -> Result<catalog::Assets> {
         let text = error.to_string();
@@ -105,6 +104,7 @@ pub(crate) fn run(
             "thrum export refused: the game's rules check failed.\n{error}\nFix what it names and run `thrum check`, then export again."
         )
     })?;
+    rules::tell(cargo.assets.stand_ins().as_slice());
     let out = command
         .out
         .clone()
@@ -205,6 +205,9 @@ impl Plan<'_> {
         let mut flags = self.remaps.clone();
         if target == ExportTarget::Web {
             flags.extend(["-C".into(), crate::launch::WEB_STACK.into()]);
+            flags.push(crate::engine::PAGE_FLAG.into());
+            let workspace = text(cargo.metadata, "workspace_root")?;
+            cargo.engine.as_one(&mut build, Path::new(workspace));
         }
         build
             .args(["--locked", "--release", "--message-format=json"])

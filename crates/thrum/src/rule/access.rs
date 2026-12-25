@@ -663,14 +663,15 @@ impl Signature {
     }
 
     #[cfg(feature = "multiplayer")]
-    pub(crate) fn validate_prediction(&self, rule: &str) -> Result {
-        for parameter in &self.0 {
-            let body;
-            let name = match parameter {
+    /// What in this keeps a control function from being run on a copy of its own character alone, which is all a
+    /// guest plays ahead of the host in a world too large to play ahead whole. `None` when nothing does.
+    pub(crate) fn needs_the_world(&self) -> Option<&str> {
+        self.0.iter().find_map(|parameter| {
+            Some(match parameter {
                 Parameter::Query(..) => "Query or Single",
                 Parameter::Input(_, _, false) => "Inputs",
                 Parameter::Exclusive(_, access) => match (access.kind, access.write) {
-                    (Kind::Resource, false) | (Kind::EventWriter, _) => continue,
+                    (Kind::Resource, false) | (Kind::EventWriter, _) => return None,
                     (Kind::Resource, true) => "ResMut",
                     (Kind::Writer, _) => access.name,
                 },
@@ -681,12 +682,9 @@ impl Signature {
                 | Parameter::ConfirmedOnly(_)
                 | Parameter::SpawnIdentity(_)
                 | Parameter::GlyphIdentity(_) => parameter.name(),
+                // What a body does depends on every other that it touches.
                 Parameter::Character(_, column, _) if column.rigid.is_some() => {
-                    body = format!(
-                        "{} (a rigid body is confirmed state and is not run ahead)",
-                        column.name.rsplit("::").next().unwrap_or_default()
-                    );
-                    &body
+                    column.name.rsplit("::").next().unwrap_or_default()
                 }
                 Parameter::Input(_, _, true)
                 | Parameter::Character(..)
@@ -694,16 +692,9 @@ impl Signature {
                 | Parameter::Phase(..)
                 | Parameter::Events(..)
                 | Parameter::Content(_)
-                | Parameter::Random(_) => continue,
-            };
-            return Err(Error::refused(
-                "T0241",
-                rule,
-                format!("{name} cannot be predicted in a match"),
-                "Add .unpredicted() to this control line or move the parameter into an ordinary rule.",
-            ));
-        }
-        Ok(())
+                | Parameter::Random(_) => return None,
+            })
+        })
     }
 
     pub(crate) fn validate_route(&self, rule: &str, route: &str) -> Result {

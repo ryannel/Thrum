@@ -3,7 +3,7 @@ use thrum_core::profile::Number as N;
 use thrum_sim3d::Vector3;
 
 use super::{BodyEntry, BodyStep, SPECULATIVE, Settings, fast::travel};
-use crate::BodyKind;
+use crate::{BodyKind, limbs::kin};
 
 /// How much further than was thought a body may go before its pairs are looked for again. Two
 /// bodies that both go this much further are still within the gap that every search allows.
@@ -57,6 +57,9 @@ impl BodyStep {
                         _ => false,
                     };
                     if other == rank || !finds {
+                        return;
+                    }
+                    if kin(self.ids[rank], self.ids[other]) {
                         return;
                     }
                     let other_body = &bodies[self.order[other]].body;
@@ -116,6 +119,7 @@ impl BodyStep {
                         && finds
                         && (self.further[rank] || self.further[other])
                         && !(body.sensor || other_body.sensor)
+                        && !kin(self.ids[rank], self.ids[other])
                     {
                         let kinds = [body.kind(), other_body.kind()];
                         let slots = [slot, found as usize];

@@ -39,6 +39,9 @@ fn house(scene: &mut Scene) {
 }
 ```
 
+People do not open this door: it gives way to what bumps into it. One that walkers and players open is
+[a `Door3d`](doors.md).
+
 The point and the axis are the body's own, and zero is where things stand when the joint is made. Without `.to(..)` a
 joint holds on to the world, and with it to another body.
 
@@ -244,6 +247,6 @@ the wrong way round, and a strength or a friction below zero in the same way.
 
 ## What is not built
 
-Ropes, ragdolls and craft that fly are not built. [Cars](cars.md) are. In 2D there are no joints.
+Ropes and craft that fly are not built. [Cars](cars.md) are, and [people who fall](acting.md#fall-and-get-up-again). In 2D there are no joints.
 
 [Run on the Mac, in Chrome and on the simulator](run.md)

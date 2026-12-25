@@ -16,6 +16,8 @@ use super::super::hosted::{DeviceEvent, ScreenEdits};
 use super::{Hosted, settle, wait_frames};
 use plan::{CapturePlan, Cue};
 
+#[cfg(all(test, feature = "dev", feature = "sound"))]
+mod hear_tests;
 mod plan;
 
 type Failure = Box<dyn std::error::Error>;
@@ -91,6 +93,8 @@ pub(super) struct Film<'a> {
     pub(super) extent: [u32; 2],
     /// Pixels to a point of the interface.
     pub(super) density: Option<f64>,
+    /// Where to write what a player would have heard.
+    pub(super) listen: Option<&'a Path>,
 }
 
 /// Writes each kept picture as a PNG on its own threads while the capture runs, so a long
@@ -205,22 +209,85 @@ fn start_film(folder: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
+/// Read what a player does, if a file says so.
+fn planned(file: Option<&Path>, replays: bool) -> Result<Option<CapturePlan>, Failure> {
+    let Some(file) = file else {
+        return Ok(None);
+    };
+    let refused = |why: String| format!("capture plan {}: {why}", file.display());
+    let text = fs::read(file).map_err(|error| refused(error.to_string()))?;
+    let plan = CapturePlan::read(&text).map_err(refused)?;
+    if plan.plays() && replays {
+        return Err("a recording brings its own input, so its film's plan has no script. Leave out the script or --replay".into());
+    }
+    Ok(Some(plan))
+}
+
+/// A recording that commits no tick for so long will commit none.
+#[cfg(feature = "sound")]
+const STANDS: Duration = Duration::from_secs(5);
+
+/// Play the game without drawing it, and write what a player would have heard. It ends with the
+/// plan, or else with the recording, or after ten seconds.
+#[cfg(feature = "sound")]
+pub(super) fn hear(
+    hosted: Hosted,
+    file: &Path,
+    plan: Option<&Path>,
+    replays: bool,
+    extent: [u32; 2],
+) -> Result<(), Failure> {
+    let planned = planned(plan, replays)?;
+    let to_its_end = planned.is_none() && replays;
+    let mut plan = planned.unwrap_or_else(|| {
+        let mut plan = CapturePlan::default();
+        plan.frames = if replays { u32::MAX } else { plan.rate * 10 };
+        plan
+    });
+    let arm = hosted.input();
+    let mut unseen = hosted.unseen(extent)?;
+    unseen.picture(Duration::ZERO)?;
+    let (mut now, mut held) = (Duration::ZERO, false);
+    let mut said = Vec::new();
+    let mut stood = (unseen.tick(), now);
+    for frame in 0..plan.frames {
+        if to_its_end {
+            if unseen.is_over() {
+                break;
+            }
+            let tick = unseen.tick();
+            if tick != stood.0 {
+                stood = (tick, now);
+            } else if now.saturating_sub(stood.1) > STANDS {
+                return Err(format!(
+                    "the recording stopped at tick {tick} before its end: no tick followed for {} s",
+                    STANDS.as_secs()
+                )
+                .into());
+            }
+        }
+        let before = now;
+        now += plan.interval;
+        let wants = plan.uses_mouse() && unseen.world().wants_pointer();
+        if wants != held {
+            held = wants;
+            arm.lock()
+                .expect("capture input")
+                .push(DeviceEvent::Pointer(PointerEvent::Captured(held)));
+        }
+        plan.apply(frame, [before, now], &arm, &mut said)?;
+        said.clear();
+        unseen.picture(now)?;
+    }
+    Ok(unseen.world().write_heard(file)?)
+}
+
 pub(super) fn record(hosted: Hosted, film: Film<'_>) -> Result<(), Failure> {
     let Film {
         realtime, extent, ..
     } = film;
     // What is wrong with the plan is said before anything is made.
-    let mut plan = film.plan.map_or_else(
-        || Ok(CapturePlan::default()),
-        |file| {
-            let refused = |why: String| format!("capture plan {}: {why}", file.display());
-            let text = fs::read(file).map_err(|error| refused(error.to_string()))?;
-            CapturePlan::read(&text).map_err(refused)
-        },
-    )?;
-    if plan.plays() && film.replays {
-        return Err("a recording brings its own input, so its film's plan has no script. Leave out the script or --replay".into());
-    }
+    let mut plan = planned(film.plan, film.replays)?.unwrap_or_default();
     if let Keep::Film(output) = film.keep {
         start_film(output)?;
     }
@@ -332,6 +399,12 @@ pub(super) fn record(hosted: Hosted, film: Film<'_>) -> Result<(), Failure> {
         )
         .into());
     }
+    #[cfg(feature = "sound")]
+    if let Some(file) = film.listen {
+        offscreen.host().world().write_heard(file)?;
+    }
+    #[cfg(not(feature = "sound"))]
+    let _ = film.listen;
     let Keep::Film(output) = film.keep else {
         return kept.finish().map(drop);
     };

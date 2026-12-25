@@ -2,7 +2,7 @@
 
 use std::{path::Path, sync::LazyLock};
 
-use thrum_ui::{Alignment, Atlas, Face, FaceText, TextRun};
+use thrum_ui::{Alignment, Atlas, Face, FaceText, Span, TextRun};
 
 static ROBOTO: LazyLock<Vec<u8>> = LazyLock::new(|| {
     let fonts = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -71,7 +71,7 @@ fn a_heavier_face_has_more_ink_and_nearly_the_same_width() {
     let ink = |face: Face| {
         let run = TextRun::of_face(&face, "Beacon", text(100, 9000));
         let mut atlas = Atlas::new(vec![face]);
-        atlas.marks(0, 100, &run, None);
+        atlas.marks(0, 100, (&run, 0), None);
         let coverage = |byte: &u8| u64::from(*byte);
         let sheet = atlas.sheet();
         let tiles = sheet.tiles.iter();
@@ -91,7 +91,7 @@ fn arrows_are_drawn_and_an_unknown_letter_is_an_empty_box() {
     assert!(!face.has('漢'));
     let run = TextRun::of_face(&face, "←漢", text(30, 900));
     let mut atlas = Atlas::new(vec![face]);
-    assert_eq!(atlas.marks(0, 30, &run, None).len(), 2);
+    assert_eq!(atlas.marks(0, 30, (&run, 0), None).len(), 2);
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn a_letter_is_drawn_once_and_a_full_page_starts_again() {
     let mut atlas = Atlas::new(vec![face()]);
     let set = |atlas: &mut Atlas, value: &str, pixels| {
         let run = TextRun::of_face(atlas.face(0), value, text(pixels, 1 << 20));
-        atlas.marks(0, pixels, &run, None);
+        atlas.marks(0, pixels, (&run, 0), None);
         atlas.sheet().tiles.len()
     };
     assert_eq!(set(&mut atlas, "banana", 20), 3);
@@ -138,4 +138,30 @@ fn a_letter_is_drawn_once_and_a_full_page_starts_again() {
 fn bytes_that_are_not_a_font_are_refused() {
     assert!(Face::new(&b"OTTO, but not really"[..]).is_err());
     assert!(Face::new(ROBOTO[..2000].to_vec()).is_err());
+}
+
+#[test]
+fn one_text_holds_two_faces_and_a_picture_and_wraps_as_one() {
+    let [plain, heavy] = [face(), face().heavier(0.03)];
+    let spans = [
+        Span::Words(&plain, "Take the "),
+        Span::Words(&heavy, "moon key "),
+        Span::Picture([24, 20]),
+        Span::Words(&plain, " home"),
+    ];
+    let run = TextRun::of_spans(&spans, text(20, 9000));
+    let apart = |span| run.glyphs().iter().filter(move |glyph| glyph.span == span);
+    let last = |span| apart(span).map(|glyph| glyph.pen[0]).max();
+    assert!(last(0) < last(1) && last(1) < last(2) && last(2) < last(3));
+    let picture = apart(2).next().expect("the picture's place");
+    let after = apart(3).next().expect("what follows it").pen;
+    assert_eq!(after[0] - picture.pen[0], 24);
+    // It stands on the line, and its middle is the letters'.
+    assert!(picture.pen[1] < after[1] && picture.pen[1] + 20 > after[1]);
+    assert_eq!(run.size()[1], size(&plain, "Take", text(20, 9000))[1]);
+    // Only the letters are drawn from the page, each span's in its own face.
+    let mut atlas = Atlas::new(vec![face(), face().heavier(0.03)]);
+    assert_eq!(atlas.marks(1, 20, (&run, 1), None).len(), 7);
+    let narrow = TextRun::of_spans(&spans, text(20, 90));
+    assert!(narrow.size()[1] > run.size()[1] && narrow.size()[0] <= 91);
 }

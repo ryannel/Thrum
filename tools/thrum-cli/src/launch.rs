@@ -43,10 +43,11 @@ pub(crate) fn compile(cargo: &Cargo<'_>, command: &GameCommand, output: &Path) -
         return prebuild(cargo, command, output);
     }
     let digest = &crate::rules::check(cargo, output)?;
-    if command.mode != Mode::Ios {
-        build(cargo, digest, command.mode, dev)?;
+    if command.mode == Mode::Ios {
+        let session = Session::new(output)?;
+        return ios::build_app(cargo, digest, &session.0.join("ios-0"), dev).map(drop);
     }
-    Ok(())
+    build(cargo, digest, command.mode, dev).map(drop)
 }
 
 pub(crate) fn run(
@@ -94,6 +95,8 @@ pub(crate) fn run(
     if command.mode == Mode::Ios {
         return ios::run(cargo, command, output, digest, dev, browser, ios_env);
     }
+    // A game that is only heard ends by itself, and nobody works it.
+    let listens = command.game_args.iter().any(|arg| arg == "--thrum-listen");
     let single_run = command.bind.is_some()
         || command.join.is_some()
         || command.mode == Mode::Shot
@@ -102,16 +105,20 @@ pub(crate) fn run(
         || command
             .game_args
             .iter()
-            .any(|arg| matches!(arg.as_str(), "--thrum-fixed" | "--thrum-realtime"));
+            .any(|arg| matches!(arg.as_str(), "--thrum-fixed" | "--thrum-realtime"))
+        || listens;
     let executable = build(cargo, digest, command.mode, dev)?;
     if single_run {
-        let _watch =
-            if command.mode == Mode::Shot || command.bind.is_some() || command.join.is_some() {
-                None
-            } else {
-                Some(cargo.assets.watch(cargo.directory, cargo.legacy, false)?)
-            };
-        let tools = (dev && command.replay.is_none())
+        let _watch = if command.mode == Mode::Shot
+            || listens
+            || command.bind.is_some()
+            || command.join.is_some()
+        {
+            None
+        } else {
+            Some(cargo.assets.watch(cargo.directory, cargo.legacy, false)?)
+        };
+        let tools = (dev && command.replay.is_none() && !listens)
             .then(|| tools_page::Server::start(cargo.directory, false, browser))
             .transpose()?;
         let link = tools.as_ref().and_then(|server| server.link.as_ref());
@@ -518,11 +525,17 @@ pub(super) struct Session(PathBuf);
 
 impl Session {
     pub(super) fn new(output: &Path) -> Result<Self> {
-        let folder = output.join(format!("play-{}", std::process::id()));
         // A game with no art has cooked nothing here yet.
         fs::create_dir_all(output)?;
-        fs::create_dir(&folder)?;
-        Ok(Self(folder))
+        // An agent's session can have several games open, and one that was killed left its folder.
+        for game in 0_u32.. {
+            let folder = output.join(format!("play-{}-{game}", std::process::id()));
+            match fs::create_dir(&folder) {
+                Err(taken) if taken.kind() == io::ErrorKind::AlreadyExists => {}
+                made => return Ok(made.map(|()| Self(folder))?),
+            }
+        }
+        Err("every folder for this process's games is taken".into())
     }
 }
 
@@ -831,7 +844,7 @@ fn game_binary(
     }
     if mode == Mode::Web {
         build.args(["--target", PAGE]);
-        build.args(["--", "-C", WEB_STACK]);
+        build.args(["--", "-C", WEB_STACK, crate::engine::PAGE_FLAG]);
         if library.is_some() && compact_web {
             // This development bundle drops DWARF during binding. Skip
             // generating it in the edited game and discard dependency

@@ -21,6 +21,8 @@ use crate::{
 pub(super) mod carried;
 #[cfg(feature = "dev")]
 pub(super) mod live;
+pub(super) mod sent;
+pub(super) use sent::Audience;
 #[cfg(all(
     feature = "dev",
     feature = "ui",
@@ -136,6 +138,9 @@ struct RecordedRun {
     /// Whether the file ended part way through a tick, which is left out.
     #[serde(skip)]
     cut_off: bool,
+    /// Set in a play that somebody sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sent: Option<sent::Sent>,
 }
 
 impl RecordedRun {
@@ -252,6 +257,7 @@ impl From<RecordedPause> for crate::runtime::PauseAsk {
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(super) struct Input {
+    #[serde(with = "seat_frames")]
     frames: [crate::input::frame::RecordedFrame; SEAT_COUNT],
     // A recording from before modal holds keeps one switch request here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -276,6 +282,38 @@ pub(super) struct Input {
     edit: Option<DevEdit>,
     // Always decode this flag, including in builds that do not link the dev link.
     time_step: bool,
+}
+
+/// Every seat's frame in a recording: the first four, and the rest in a tick where one of them had any.
+mod seat_frames {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
+
+    use crate::{
+        input::frame::RecordedFrame,
+        player::{FIRST_SEATS, SEAT_COUNT},
+    };
+
+    pub(super) fn serialize<S: Serializer>(
+        frames: &[RecordedFrame; SEAT_COUNT],
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        let neutral = |frame: &RecordedFrame| matches!(frame, RecordedFrame::Neutral);
+        let further = !frames[FIRST_SEATS..].iter().all(neutral);
+        frames[..if further { SEAT_COUNT } else { FIRST_SEATS }].serialize(serializer)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<[RecordedFrame; SEAT_COUNT], D::Error> {
+        let kept = Vec::<RecordedFrame>::deserialize(deserializer)?;
+        if kept.len() != FIRST_SEATS && kept.len() != SEAT_COUNT {
+            return Err(D::Error::custom("a tick has frames of four seats or all"));
+        }
+        let mut kept = kept.into_iter();
+        Ok(std::array::from_fn(|_| {
+            kept.next().unwrap_or(RecordedFrame::Neutral)
+        }))
+    }
 }
 
 /// What becomes of a recorded input that the running rules cannot take: it is left out and said
@@ -555,6 +593,7 @@ impl Recording {
                 "file exceeds the recording limit",
             ));
         }
+        let bytes = &*sent::unpacked(bytes)?;
         let decode_error = |why: serde_json::Error| Error::invalid("recording", why.to_string());
         let run = if let Some(stream) = bytes.strip_prefix(STREAM) {
             let mut lines = stream
@@ -767,6 +806,7 @@ impl TestGame {
             tool_hold: self.screen.tool_hold,
             ticks: Vec::new(),
             cut_off: false,
+            sent: None,
         }));
         Ok(())
     }
@@ -804,6 +844,7 @@ impl TestGame {
             tool_hold: self.screen.tool_hold,
             ticks: Vec::new(),
             cut_off: false,
+            sent: None,
         };
         self.screen_events.clear();
         self.recording = Some(Recording(restarted));
@@ -943,6 +984,9 @@ impl Game {
         let part = run.image.as_ref().and_then(|image| image.input.clone());
         let mut game = self.recording_root(run.start, run.image, compare, run.initial_digest)?;
         game.screen.tool_hold = run.tool_hold;
+        if run.sent.is_some() {
+            game.audience = Audience::Receiver;
+        }
         let maps = &game.authority.program.input;
         let carry = reading(&run.actions, part.as_ref(), maps);
         // A recording with no commit is a playback too, so a trace of its root still knows which

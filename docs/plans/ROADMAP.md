@@ -12,10 +12,15 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 - **2D games are in good shape.** The public crate `thrum` covers rules, levels, bodies, lights, sound, saves, online play,
   replay and live reload, and four outside games use it. A save the game cannot read is kept beside the new one, and a match
   that fails gives the host's own world back.
+- **An online game answers the player's hand at once.** Drive, throw, push or shoot: over a line of 100 ms there and back
+  that shakes and loses one packet in twenty, a guest sees it within two pictures, in a match of up to sixteen. A crowd too
+  dear to play ahead shows the player's own character ahead and the rest as confirmed
+  ([matches](../sdk/multiplayer.md#what-answers-at-once)).
 - **A 3D game can be written with the public crate.** `thrum new --template 3d`, `first-person` or `stealth` starts a
   small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, built-in
   shapes and materials, [glTF models](../sdk/models.md) with their materials and clips, [people who
-  walk](../sdk/figures.md) with planted feet as a rule moves them, [cloaks that swing](../sdk/cloth.md), a look that
+  walk](../sdk/figures.md) with planted feet as a rule moves them, [wave, carry, aim and
+  fall](../sdk/acting.md), [cloaks that swing](../sdk/cloth.md), a look that
   turns with the mouse, a stick or a finger, levels, [hills with soils](../sdk/worlds.md) where grass stands by itself,
   characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are knocked over as in 2D. A
   first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick. A course can hang in the
@@ -49,8 +54,18 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   Rust that made it, in 2D and 3D, on the Mac and in Chrome, in about a tenth of a second. A person points in the running
   game and an agent reads what they chose ([ask what a pixel is](../sdk/why.md#ask-what-a-pixel-is)). An engine scene names
   the part that drew it, and which system holds its graphics memory.
+- **A designer plays and an agent works beside them in the same folder.** Neither locks the other out, and a save is cooked
+  once for both. One key keeps the last half minute as a marker, and the agent stands on that tick with the same digest. The
+  open game goes back to any tick of its last five minutes, and a play goes to another copy, or an exported page, as one
+  small file ([go back](../sdk/tools.md#go-back-and-keep-what-just-happened)).
 - **An agent plays as a player does.** The `screen` tool reads the texts and buttons on the screen and presses them, and keys and
   a pad, with no window, no sound and none of the player's own saves.
+- **An agent hears a game as a player does.** `thrum listen` plays a stretch and answers with a sound file, its loudness, what
+  clips, what played when and what drowned what. An agent that knew nothing of it found four planted faults in a mix within
+  five minutes, and two more that nobody had planted ([listen to the game](../sdk/sound.md#listen-to-the-game)).
+- **A game has the interface that games have.** Pictures, bars, grids, a hotbar, lists that scroll, names and health over heads,
+  a name typed in, and menus that a pad alone can walk through. A screen reader reads them on the Mac and in Chrome
+  ([the interface](../sdk/interface.md)).
 - **A game can be played a thousand times in seconds.** `thrum playtest` compares two values of a setting over seeds with no
   window, and any play of it opens in the trace, in an agent's session and on the review page.
 - **A game is searched for what is wrong with it.** `thrum playtest --explore` needs no scenario. It finishes the 2D and the 3D
@@ -73,11 +88,9 @@ designer, and as a player's machine. Their findings set this order.
 
 | Slice | What they get | Known by |
 |---|---|---|
-| Beside | While a game is open, an agent takes pictures, records and compares in the same folder. Today one of the two is locked out. The last half minute of any play can be kept and handed over as a marker, and a play can be sent to somebody as one small file | A film of both at work at once, and a fault that "just happened" found on its tick |
 | Keep | What is tuned by hand is listed, undone, or written into the source. A changed number shows in a tenth of a second with no compile | Five things tuned on the page, two undone and three kept, with the diff |
 | Say | A rule can write a line to the log. A panic, a refusal and a loop that never ends name the rule, the file and the line, and the session goes on | An agent finds three planted faults from the answers alone |
 | See | What is solid is drawn over the picture, in 2D and 3D. A late picture is remembered with its cause | A collider half a metre too wide found from one picture, and planted hitches named afterwards |
-| Listen | An agent hears: any stretch of play as a sound file, with its loudness, what clips, what played when and what drowned what. Today it sees everything and hears nothing | Four planted faults in a mix found from the answers alone |
 | First hour | The small stones two newcomers wrote down are gone: templates that name themselves, one kind of parameter in rules and frame functions, a place that is never answered wrongly | The second newcomer's game, shorter, with its tests passing |
 
 ### 2. What an ambitious 3D game misses
@@ -86,14 +99,11 @@ designer, and as a player's machine. Their findings set this order.
 
 | Slice | What a game maker gets | Known by |
 |---|---|---|
-| Interface | Icons, grids, scrolling lists, a place of one's choosing, names and health over heads, a name typed in | A game with a hotbar, an inventory and names over heads, played by pad alone |
 | Village | A model as solid as it looks, and a whole place from one Blender file | A guard walks through a modelled gate; a house moved in the file moves in the running game |
-| Online | Play that answers at once for a car, a ball or a shot, and room for more than four | A car shown within two pictures of the key at 100 ms there and back |
-| People | Waving, holding, looking, aiming, flinching and falling ([design](next/people.md)) | A person takes a torch, looks at who passes, is hit and falls down a stair, in one take |
-| Doors | A door in one line. People and guards open it, it hides and muffles, and nobody is stuck in one | Six guards walk a house of fourteen doors for ten minutes, and none waits longer than a door takes |
 | Made in code | Rings, tapers, shapes turned and swept, and brick, boards, tiles and paper on any shape, with no file | The second newcomer's house again, in fewer lines, looking papered and boarded |
 | Outdoors | Woods, rain that falls and wets, boats and crates that float ([design](next/world.md)) | A shed in a storm: dry floor, wet yard; a boat on a lake that climbs two metres |
 | Surfaces | A maker's own surface and picture shaders in 3D, textures on built-in shapes, and glass | A dissolve, an outline and a window at dusk, each in under thirty lines |
+| Faces | A mouth and eyes that move: the shapes of a face from its file, set by a frame function | A person says a line and blinks, near the camera, on the Mac and in Chrome |
 
 River Gun, which patches the engine today, then builds without its patches.
 
@@ -110,7 +120,7 @@ Chrome beside it (8.9, 12.1 and 13.5 ms against 7.1, 9.1 and 11.0), which nobody
 |---|---|
 | Bounced light is read for fewer pixels, half precision where it does, one pass where there are several | The yard, the street, the room and the town at 120 over the whole screen |
 | A lake's surface is found without a search in each pixel, which takes a third of its time | 2 ms of the 9.5 that a lake and a river add at 1920 by 1080 ([costs](next/world.md)) |
-| The cloud trace keeps its refresh stride when there is ground mist, and cloud shapes are kept between frames | About 70 ms when the river looks up, and half its processor time |
+| The clouds keep their light in a cache behind ground mist too, as they do without it | The 1.5 ms by which the river looking up still costs more than walking, with the same picture |
 | Plant shadows use cheaper distant shapes and solid trunks | 5 ms or more in the forest |
 | [Rules beside the picture](next/lane.md) | A heavy tick, a save or a level load never drops a picture |
 | Shaders cooked for games as they are for the engine's own scene | A first picture in about a second, where a first start takes 4.7 |
@@ -212,8 +222,9 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **Craft, ropes and falls** ([design](next/joints.md)): ropes and a hover craft that is good to fly, as steady in a replay as
   the bodies are. [Doors, chains and cranes](../sdk/joints.md) and [cars](../sdk/cars.md) are built. Nobody who did not
   build the car has driven it yet.
-- **Characters with a mind** ([design](next/minds.md)): a herd that weighs what it wants, cover, doors and ladders, in 2D
-  too. In 3D hundreds already [find their own way](../sdk/minds.md), and guards look, listen, remember and search.
+- **Characters with a mind** ([design](next/minds.md)): a herd that weighs what it wants, cover and ladders, in 2D
+  too. In 3D hundreds already [find their own way](../sdk/minds.md), open [doors](../sdk/doors.md), and guards look,
+  listen, remember and search.
 - **Water, clouds and wet ground worth travelling for:** breaking waves, falls, storms that arrive. What a look review of River
   Bend and the starter asks for comes first.
 - **More cloth, and soft bodies** ([design](next/cloth.md)): anybody's skirt, hair and straps, many wearers at once, then flags,

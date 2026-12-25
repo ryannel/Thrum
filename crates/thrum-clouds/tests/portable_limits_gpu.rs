@@ -86,6 +86,10 @@ fn sky_trace_with_placed_volumes_and_ground_fog() {
     let (_host, input) = pollster::block_on(fixture.submit(&gpu, [25.0, 40.0], true, true, sun));
     let error = pollster::block_on(scope.pop());
     assert!(error.is_none(), "cloud trace at portable limits: {error:?}");
-    assert!(input.sky_products().is_some(), "the sky trace ran");
+    let sky = input.sky_products().expect("the sky trace ran");
+    assert!(
+        sky.rejected_blocks.is_some(),
+        "and land keeps its stops between refreshes, though the ground takes bindings"
+    );
     assert!(input.ground_product().is_some(), "the ground fog ran");
 }

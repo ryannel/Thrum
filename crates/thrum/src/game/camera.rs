@@ -14,7 +14,7 @@ use crate::{
         camera::{Followed, RigSnapshot, Target},
         standing::Source,
     },
-    player::SEAT_COUNT,
+    player::PLACES,
     runtime::{Authority, State},
 };
 use smallvec::SmallVec;
@@ -29,7 +29,7 @@ pub(super) struct PictureSettle {
 }
 
 /// The characters of everybody who plays at this machine, the first player's first.
-pub(super) fn ours(screen: &ScreenState, state: &State) -> SmallVec<[Entity; SEAT_COUNT]> {
+pub(super) fn ours(screen: &ScreenState, state: &State) -> SmallVec<[Entity; PLACES]> {
     let first = screen.player.unwrap_or(Player::FIRST);
     let friends = screen.input.friends.iter().map(|friend| friend.player);
     std::iter::once(first)
@@ -44,7 +44,7 @@ fn target_of(
     camera: &Camera2d,
     screen: &ScreenState,
     state: &State,
-) -> (SmallVec<[Entity; SEAT_COUNT]>, bool) {
+) -> (SmallVec<[Entity; PLACES]>, bool) {
     match camera.target {
         Target::Point => (SmallVec::new(), false),
         Target::Character => {
@@ -78,7 +78,7 @@ fn sample_followed(
     let standing = screen.standing(state, runtime, Source::Page(page));
     // The rig settles before frame functions dress anything, so it follows the world.
     let stood = standing.showing(alpha, None);
-    let mut places = SmallVec::<[_; SEAT_COUNT]>::new();
+    let mut places = SmallVec::<[_; PLACES]>::new();
     for &target in &targets {
         let Some(handle) = runtime.handle(target.stable()) else {
             continue;

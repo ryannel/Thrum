@@ -164,7 +164,7 @@ fn geometry_input(scene: &SpriteScene, row: SpriteRow) -> Option<(f32, [u32; 2])
     // from the offered publication immediately before recording.
     scene
         .cooked
-        .get(slot - scene.sheets.len())
+        .get(slot.checked_sub(scene.first_cooked())?)
         .map(|_| (1.0, [1, 1]))
 }
 

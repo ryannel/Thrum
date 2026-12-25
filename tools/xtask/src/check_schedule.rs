@@ -82,9 +82,9 @@ const LANES: &[Lane] = &[
     building_in("sdk", &[Step::Profile2d, Step::SdkSurface, Step::SdkGuides]),
     // The tests lane runs these after the workspace's own.
     building_in(cpu_tests::FEATURES_FOLDER, &[Step::BuildFeatureTests]),
-    // The two share one build. The one that finds the folder locked waits, then runs beside the other.
+    // An example may be behind a feature. The one that finds the folder locked waits, then runs beside the other.
+    building_in(cpu_tests::FEATURES_FOLDER, &[Step::DocTests]),
     lane(&[Step::WorkspaceTests]),
-    lane(&[Step::DocTests]),
     // The suites use isolated fixtures.
     lane(&[Step::ScriptSuites]),
 ];
@@ -92,7 +92,7 @@ const LANES: &[Lane] = &[
 /// These build nothing. When one fails, no lane starts another step.
 const GUARDS: &[Step] = &[Step::RepoGuards, Step::UndeclaredReads];
 
-/// The lanes that compile at the same time: those with a folder, and the two that share `target`.
+/// The lanes that compile: those with a folder, and the tests in `target`.
 const COMPILING: usize = 7;
 
 /// The line of a step the change leaves out.

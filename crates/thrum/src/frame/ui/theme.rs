@@ -1,5 +1,6 @@
 //! The one description of how a game's interface looks: its colours, corners, border, padding and type.
 
+use super::Skin;
 use crate::Color;
 
 /// How every panel, button, prompt, bar and line of text in a game's interface looks.
@@ -27,6 +28,15 @@ pub struct Theme {
     pub(crate) scale: f32,
     pub(crate) font: Option<Face>,
     pub(crate) heading: Option<Face>,
+    pub(crate) skins: Skins,
+}
+
+/// The pictures a theme draws its frames with, where it has any.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Skins {
+    pub(crate) panel: Option<Skin>,
+    pub(crate) button: Option<Skin>,
+    pub(crate) slot: Option<Skin>,
 }
 
 /// The bytes of a font file. They print as their length.
@@ -64,6 +74,19 @@ impl Theme {
             scale: 1.0,
             font: None,
             heading: None,
+            skins: Skins {
+                panel: None,
+                button: None,
+                slot: None,
+            },
+        }
+    }
+
+    /// What a panel is made of: the colour it is drawn in, and the picture. A picture has its own.
+    pub(crate) fn ground(&self) -> ([f32; 4], Option<Skin>) {
+        match self.skins.panel {
+            Some(skin) => ([1.0; 4], Some(skin)),
+            None => (linear(self.panel), None),
         }
     }
 
@@ -96,6 +119,45 @@ impl Theme {
     /// ```
     pub const fn panel(mut self, color: Color) -> Self {
         self.panel = color;
+        self
+    }
+
+    /// Draw panels with this picture, whose edges keep their width, in place of a plain colour, a
+    /// line and round corners. It is drawn as it was painted. Leave room for its edge with
+    /// [`Theme::padding`]. Until the game's art has arrived the plain panel stands in for it.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const WOOD: Skin = Skin::new(SpriteAsset::new("frames/wood"), 12.0);
+    /// let theme = Theme::new().panel_skin(WOOD).padding(18.0);
+    /// ```
+    pub const fn panel_skin(mut self, skin: Skin) -> Self {
+        self.skins.panel = Some(skin);
+        self
+    }
+
+    /// Draw buttons, cards and tiles with this picture. One that is chosen has a line of the accent
+    /// round it.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const PLANK: Skin = Skin::new(SpriteAsset::new("frames/plank"), 8.0);
+    /// let theme = Theme::new().button_skin(PLANK);
+    /// ```
+    pub const fn button_skin(mut self, skin: Skin) -> Self {
+        self.skins.button = Some(skin);
+        self
+    }
+
+    /// Draw the slots of a hotbar or an inventory with this picture.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const WELL: Skin = Skin::new(SpriteAsset::new("frames/well"), 6.0);
+    /// let theme = Theme::new().slot_skin(WELL);
+    /// ```
+    pub const fn slot_skin(mut self, skin: Skin) -> Self {
+        self.skins.slot = Some(skin);
         self
     }
 

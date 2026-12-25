@@ -66,6 +66,13 @@ pub(crate) struct Stood<T: Placed> {
     pub(crate) held: Option<f32>,
 }
 
+/// A place and a turn that a screen works out for itself, beside the world.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Carried {
+    pub(crate) at: glam::Vec3,
+    pub(crate) turn: glam::Quat,
+}
+
 /// What one picture has of an entity.
 #[derive(Clone, Copy)]
 struct Pictured<T: Placed> {
@@ -154,6 +161,13 @@ pub(crate) trait Placed: Transform {
         prediction: &crate::game::multiplayer::prediction::Presentation,
         entity: Entity,
     ) -> Option<Self::Pose>;
+    /// Where the screen has an entity that was put right, for its place in the world.
+    #[cfg(feature = "multiplayer")]
+    fn eased(
+        whole: &crate::game::multiplayer::prediction::whole::Whole,
+        entity: Entity,
+        pose: Self::Pose,
+    ) -> Option<Self::Pose>;
     fn sample(at: Self, from: Self, alpha: f32) -> Self::Pose;
     /// What stands at `own` on a parent as it is shown, in the world.
     fn stand(parent: Option<&Stood<Self>>, own: Self::Pose) -> Stood<Self>;
@@ -166,6 +180,10 @@ pub(crate) trait Placed: Transform {
         parent: Option<&Stood<Self>>,
         own: Self::Pose,
     ) -> Option<Stood<Self>>;
+    /// Whether this screen eases the entity to what it is attached to now by itself.
+    fn eases(_: Showing<'_>, _: Entity) -> bool {
+        false
+    }
 }
 
 /// The world a picture is drawn from, for asking where things in it stand.
@@ -235,7 +253,24 @@ impl<'a> Standing<'a> {
 
     /// The entity's place in the world's rows, or `None` once it is gone.
     pub(crate) fn handle(self, entity: Entity) -> Option<Handle> {
-        self.runtime.handle(entity.stable())
+        let handle = self.runtime.handle(entity.stable());
+        match self.source {
+            // The page of a scene that the world has left still has who stood in it.
+            Source::Page(page)
+                if handle.is_none()
+                    && (page.id().tick != self.runtime.tick()
+                        || !self.runtime.has_current_publication()) =>
+            {
+                let mut stood = None;
+                page.visit(|handle, id| {
+                    if id == entity.stable() {
+                        stood = Some(handle);
+                    }
+                });
+                stood
+            }
+            _ => handle,
+        }
     }
 
     /// One component of an entity at this tick.
@@ -257,19 +292,19 @@ impl<'a> Standing<'a> {
             .borrow_mut()
             .by(self.asking)
             .answer(&self.state.tree, entity, |entity, parent| {
-                self.hang(entity, self.runtime.handle(entity.stable()), parent)
+                self.hang(entity, self.handle(entity), parent)
             })
     }
 
     /// Where the world has the entity, or `None` when it is gone or has no such transform.
     pub(crate) fn stands<T: Placed>(self, entity: Entity) -> Option<T> {
-        let handle = self.runtime.handle(entity.stable())?;
+        let handle = self.handle(entity)?;
         self.read::<T>(handle)?;
         Some(self.ends(handle, entity).now)
     }
 
     fn ends_of<T: Placed>(self, entity: Entity) -> Ends<T> {
-        match self.runtime.handle(entity.stable()) {
+        match self.handle(entity) {
             Some(handle) => self.ends(handle, entity),
             None => self.hang(entity, None, None),
         }
@@ -333,14 +368,13 @@ impl<'a> Standing<'a> {
 
     /// Where the world had the entity one tick ago, through the last tick's tree alone. Two
     /// entities can change places in one tick, so a walk up both trees would go round for ever.
-    fn last<T: Placed>(self, entity: Entity) -> Option<T> {
+    pub(crate) fn last<T: Placed>(self, entity: Entity) -> Option<T> {
         let Source::Page(page) = self.source else {
             return None;
         };
         let work = |entity: Entity, parent: Option<Option<T>>| {
             let handle = self
-                .runtime
-                .handle(entity.stable())
+                .handle(entity)
                 .filter(|handle| page.pair_valid(handle.slot))?;
             if self.state.cuts.contains(&entity) {
                 return None;
@@ -358,6 +392,23 @@ impl<'a> Standing<'a> {
             .borrow_mut()
             .by(self.asking)
             .answer(self.state.tree_before(), entity, work)
+    }
+
+    /// What is attached to what at this tick, and one tick ago.
+    #[cfg(feature = "play")]
+    pub(crate) fn trees(self) -> [&'a Tree; 2] {
+        [self.state.tree.as_ref(), self.state.tree_before()]
+    }
+
+    /// An entity's own transform one tick ago, on what it was attached to then.
+    #[cfg(feature = "play")]
+    pub(crate) fn own_before<T: Placed>(self, entity: Entity) -> T {
+        let Source::Page(page) = self.source else {
+            return T::ORIGIN;
+        };
+        let handle = self.runtime.handle(entity.stable());
+        let own = handle.and_then(|handle| page.previous_component::<Stored<T>>(handle));
+        own.map_or(T::ORIGIN, |own| own.0)
     }
 
     /// Whether the entity, or anything it is or was attached to, jumped at this tick.
@@ -399,32 +450,80 @@ impl<'a> Standing<'a> {
         Jumped { cuts, carried }
     }
 
-    /// The player's own character in a match, which its screen draws ahead of the world.
+    /// What this screen shows elsewhere than between the world's two ticks: in a match, the player's own
+    /// character when it alone is played ahead, or what was put right in a world that all is.
     #[cfg_attr(
         not(feature = "multiplayer"),
         expect(clippy::unused_self, reason = "only a match predicts")
     )]
-    pub(crate) fn predicted(self) -> Option<Entity> {
+    pub(crate) fn predicted(self) -> impl Iterator<Item = Entity> + use<'a> {
         #[cfg(feature = "multiplayer")]
-        return self.prediction.entity();
+        return self.prediction.places();
         #[cfg(not(feature = "multiplayer"))]
-        None
+        std::iter::empty()
     }
 
-    /// How this screen runs the player's own character in a match.
+    /// Whether this screen, and not the match, says when the entity moves.
+    #[cfg_attr(
+        not(feature = "multiplayer"),
+        expect(
+            unused_variables,
+            clippy::unused_self,
+            reason = "only a match predicts"
+        )
+    )]
+    pub(crate) fn leads(self, entity: Entity) -> bool {
+        #[cfg(feature = "multiplayer")]
+        return self.prediction.whole.on() || self.prediction.entity() == Some(entity);
+        #[cfg(not(feature = "multiplayer"))]
+        false
+    }
+
+    /// How this screen runs a character ahead of its match.
     #[cfg(all(feature = "multiplayer", feature = "play"))]
     pub(crate) fn runs(
         self,
-    ) -> Option<(
-        Entity,
-        crate::game::multiplayer::prediction::presentation::Run,
-    )> {
-        self.prediction.run()
+        handle: Handle,
+        entity: Entity,
+        alpha: f32,
+    ) -> Option<crate::game::multiplayer::prediction::presentation::Run> {
+        let whole = &self.prediction.whole;
+        if whole.on() {
+            // It is walked as the screen has it, and what was put right is a longer or a shorter way to go.
+            let ends = self.ends::<Transform3d>(handle, entity);
+            let [from, to] = whole.ends(entity, [ends.from, ends.now]);
+            return Some(crate::game::multiplayer::prediction::presentation::Run {
+                tick: self.tick(),
+                from,
+                to,
+                alpha,
+                cut: self.cut(entity),
+                corrections: 0,
+            });
+        }
+        let (own, run) = self.prediction.run()?;
+        (own == entity).then_some(run)
     }
 
     #[cfg(feature = "play")]
     pub(crate) const fn state(self) -> &'a State {
         self.state
+    }
+
+    /// Where this screen has an entity that a world played ahead was put right about, for its place in the world.
+    #[cfg_attr(
+        not(feature = "multiplayer"),
+        expect(
+            unused_variables,
+            clippy::unused_self,
+            reason = "only a match predicts"
+        )
+    )]
+    fn eases<T: Placed>(self, entity: Entity, pose: T::Pose) -> Option<T::Pose> {
+        #[cfg(feature = "multiplayer")]
+        return T::eased(&self.prediction.whole, entity, pose);
+        #[cfg(not(feature = "multiplayer"))]
+        None
     }
 
     /// The pose this screen runs the entity to, ahead of the world.
@@ -517,7 +616,7 @@ impl Showing<'_> {
         let climb = answers.by(self.asking);
         Some(
             climb.answer(&standing.state.tree, entity, |entity, parent| {
-                let handle = standing.runtime.handle(entity.stable());
+                let handle = standing.handle(entity);
                 self.picture(entity, handle, parent)
             }),
         )
@@ -538,8 +637,11 @@ impl Showing<'_> {
             pose
         } else {
             let (own, origin) = standing.origin::<T>(entity, handle);
-            match origin {
+            let own = match origin {
                 Origin::OnParent(from) => T::sample(own, from, self.alpha),
+                Origin::Elsewhere(_) if on.is_some() && T::eases(self, entity) => {
+                    T::sample(own, own, self.alpha)
+                }
                 Origin::Elsewhere(from) if carries => {
                     // It comes on to its parent as the screen shows that, from the same place there.
                     let from = standing
@@ -555,6 +657,13 @@ impl Showing<'_> {
                     on = None;
                     T::sample(now, from, self.alpha)
                 }
+            };
+            match standing.eases::<T>(entity, own) {
+                Some(eased) => {
+                    carries = true;
+                    eased
+                }
+                None => own,
             }
         };
         let place = T::stand(on, own);
@@ -590,6 +699,15 @@ impl Placed for Transform2d {
         entity: Entity,
     ) -> Option<Pose2d> {
         prediction.pose2d(entity)
+    }
+
+    #[cfg(feature = "multiplayer")]
+    fn eased(
+        whole: &crate::game::multiplayer::prediction::whole::Whole,
+        entity: Entity,
+        pose: Pose2d,
+    ) -> Option<Pose2d> {
+        whole.pose2d(entity, pose)
     }
 
     fn sample(at: Self, from: Self, alpha: f32) -> Pose2d {
@@ -693,6 +811,15 @@ impl Placed for Transform3d {
         prediction.pose3d(entity)
     }
 
+    #[cfg(feature = "multiplayer")]
+    fn eased(
+        whole: &crate::game::multiplayer::prediction::whole::Whole,
+        entity: Entity,
+        pose: Pose3d,
+    ) -> Option<Pose3d> {
+        whole.pose3d(entity, pose)
+    }
+
     fn sample(at: Self, from: Self, alpha: f32) -> Pose3d {
         Pose3d::sample(at, Some(from), alpha, false, false)
     }
@@ -731,14 +858,30 @@ impl Placed for Transform3d {
     ) -> Option<Stood<Self>> {
         let looks = showing.looks?;
         let turning = looks.turning.get(&entity).copied();
+        let socket = looks.sockets.get(&entity).filter(|_| parent.is_some());
+        let eased = looks.eased.get(&entity);
         let dressing = looks.models.get(entity);
         let dressing = dressing.filter(|dressing| dressing.moves() || dressing.hides());
-        let own = turning.map_or(own, |turn| Pose3d {
+        let mut own = turning.map_or(own, |turn| Pose3d {
             rotation: Rot3::turned([0.0, turn, 0.0]) * own.rotation,
             ..own
         });
+        if let Some(socket) = socket {
+            own.position = socket.at.to_array();
+            own.rotation = turned(socket.turn);
+        }
+        let ease = |mut stood: Stood<Self>| {
+            if let Some(eased) = eased {
+                for (own, more) in stood.pose.position.iter_mut().zip(eased.at.to_array()) {
+                    *own += more;
+                }
+                stood.pose.rotation = turned(eased.turn) * stood.pose.rotation;
+            }
+            stood
+        };
         let Some(dressing) = dressing else {
-            return turning.map(|_| Self::stand(parent, own));
+            let moved = turning.is_some() || socket.is_some() || eased.is_some();
+            return moved.then(|| ease(Self::stand(parent, own)));
         };
         let hand = looks.models.hand();
         let held = hand.and_then(|hand| dressing.held(hand, own.scale));
@@ -748,12 +891,23 @@ impl Placed for Transform3d {
                 ..Self::stand(None, pose)
             }
         } else {
-            Self::stand(parent, dressing.posed(own))
+            ease(Self::stand(parent, dressing.posed(own)))
         };
         dressing.lay_on(&mut stood.pose.position, &mut stood.scale);
         stood.hidden |= dressing.hides();
         Some(stood)
     }
+
+    fn eases(showing: Showing<'_>, entity: Entity) -> bool {
+        showing
+            .looks
+            .is_some_and(|looks| looks.eased.contains_key(&entity))
+    }
+}
+
+fn turned(turn: glam::Quat) -> Rot3 {
+    let [x, y, z, real] = turn.to_array();
+    Rot3::from_quaternion(vec3(x, y, z), crate::num(real))
 }
 
 /// How much larger a part that is turned so within its parent is on each of its own axes. A part

@@ -334,14 +334,14 @@ impl Loading {
     /// enough to be read.
     #[cfg(feature = "ui")]
     pub(super) fn cover(&self, name: &str) -> Option<crate::frame::ui::Group> {
-        use crate::frame::ui::{Element, Group, Place, Rank};
+        use crate::frame::ui::{Bar, Element, Group, Place, Rank};
         let since = self.since.filter(|_| self.opening)?;
         let elements = if since.elapsed() < SAYS_SO {
             Vec::new()
         } else {
             vec![
-                Element::Text(name.to_owned(), Rank::Poster, None),
-                Element::Bar(self.stats().arriving.unwrap_or(0.0)),
+                Element::Text(name.into(), Rank::Poster, None),
+                Element::Bar(Bar::new(self.stats().arriving.unwrap_or(0.0))),
             ]
         };
         let mut cover = Group::new(Place::Cover);

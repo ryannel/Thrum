@@ -362,7 +362,7 @@ fn the_menu_resumes() -> Result {
 Notice that `click` names the button by its label and refuses one that is missing, disabled or behind
 a modal, just as a player couldn't press it. `set("Music volume", "40%")` gives a slider, a toggle or a choice a value by
 the words a player reads, and `shown("Music volume")` reads them back, so a test can open
-[the options menu](interface.md#give-the-game-its-options-menu) with `key(Key::Escape, true)` and change what a
+[the options menu](menus.md#give-the-game-its-options-menu) with `key(Key::Escape, true)` and change what a
 player would. `choose` picks a card by its key. `key` offers a raw key
 press, `pad` a pad button and `touch_down` a touch. `sounds`, `sounding` and `music` report what the
 picture played ([Give a game sound](sound.md)), `bursts` the effects it drew

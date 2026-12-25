@@ -18,9 +18,34 @@ pub(crate) enum Use {
     Fall,
     Land,
     Climb,
+    /// Standing or going in the stance of this place in [`stances`].
+    In(u8, Posed),
+}
+
+/// What a clip of a stance is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Posed {
+    Idle,
+    Gait(usize),
+    Back(usize),
 }
 
 impl Use {
+    /// The set that it belongs to, 0 for the ones with no stance, and what it is there.
+    pub(crate) const fn parted(self) -> (usize, Self) {
+        match self {
+            Self::In(stance, posed) => {
+                let own = match posed {
+                    Posed::Idle => Self::Idle,
+                    Posed::Gait(gait) => Self::Gait(gait),
+                    Posed::Back(gait) => Self::Back(gait),
+                };
+                (stance as usize + 1, own)
+            }
+            own => (0, own),
+        }
+    }
+
     /// The word for it that a table shows.
     pub(crate) const fn word(self) -> &'static str {
         match self {
@@ -33,6 +58,9 @@ impl Use {
             Self::Fall => "fall",
             Self::Land => "land",
             Self::Climb => "climb",
+            Self::In(_, Posed::Idle) => "stance idle",
+            Self::In(_, Posed::Gait(_)) => "stance gait",
+            Self::In(_, Posed::Back(_)) => "stance back",
         }
     }
 }
@@ -145,6 +173,126 @@ pub(super) fn used_for(name: &str) -> Option<(Use, String)> {
     }
 }
 
+/// Words that a clip's name has beside its stance, and that make no stance of their own.
+const PLAIN: [&str; 14] = [
+    "left", "right", "l", "r", "start", "stop", "end", "to", "in", "out", "turn", "jump", "fall",
+    "land",
+];
+
+/// The stance that a clip called `name` stands or goes in, as a game's catalog names it, and what
+/// it is there: `Crouch_Idle`, `Crouch_Walk`, `Crouch_Fwd`, or `Idle_Torch` and `Walk_Torch`.
+fn posed(name: &str) -> Option<(String, Posed, String)> {
+    if used_for(name).is_some() {
+        return None;
+    }
+    let mut words = words(name);
+    let which = match words.last() {
+        Some(last) if last.len() == 1 => words.pop()?,
+        _ => String::new(),
+    };
+    let gait = |word: &str| GAITS.iter().position(|names| names.contains(&word));
+    let ahead = |word: &str| matches!(word, "fwd" | "forward" | "forwards");
+    let behind = |word: &str| matches!(word, "back" | "backward" | "backwards" | "bwd");
+    let mut kind = None;
+    let mut backs = false;
+    let mut fore = false;
+    words.retain(|word| {
+        let word = &**word;
+        if word == "idle" && kind.is_none() {
+            kind = Some(Posed::Idle);
+        } else if let Some(gait) = gait(word).filter(|_| kind.is_none()) {
+            kind = Some(Posed::Gait(gait));
+        } else if ahead(word) {
+            fore = true;
+        } else if behind(word) {
+            backs = true;
+        } else {
+            return true;
+        }
+        false
+    });
+    let kind = match (kind, fore, backs) {
+        // `Crouch_Fwd` has only the way it goes.
+        (None, true, false) => Posed::Gait(0),
+        (None, false, true) => Posed::Back(0),
+        (Some(Posed::Gait(gait)), _, true) => Posed::Back(gait),
+        (Some(kind), _, false) => kind,
+        _ => return None,
+    };
+    let own = words.first()?;
+    if words.iter().any(|word| PLAIN.contains(&&**word)) {
+        return None;
+    }
+    let stance = match &**own {
+        "crouch" | "crouched" | "crouching" if words.len() == 1 => "CROUCHED".to_owned(),
+        _ => words.join("_").to_uppercase(),
+    };
+    Some((stance, kind, which))
+}
+
+/// The stances that clips of these names make: what `file` says, and by name each that has a way of
+/// standing and one of going.
+pub(crate) fn stances(names: &[&str], file: Option<&FigureFile>) -> Vec<String> {
+    let mut found: Vec<String> = file
+        .iter()
+        .flat_map(|file| file.stances.keys().cloned())
+        .collect();
+    let said = found.len();
+    let posed: Vec<_> = names.iter().filter_map(|name| posed(name)).collect();
+    let has = |stance: &str, wanted: fn(&Posed) -> bool| {
+        let same = |(own, kind, _): &&(String, Posed, String)| own == stance && wanted(kind);
+        posed.iter().any(|known| same(&known))
+    };
+    let mut named: Vec<String> = posed.iter().map(|(stance, ..)| stance.clone()).collect();
+    named.sort();
+    named.dedup();
+    named.retain(|stance| {
+        has(stance, |kind| *kind == Posed::Idle)
+            && has(stance, |kind| matches!(kind, Posed::Gait(_)))
+            && !found[..said].contains(stance)
+    });
+    found.extend(named);
+    found.truncate(usize::from(u8::MAX));
+    found
+}
+
+/// The clips of each stance.
+fn uses_of_stances(
+    names: &[&str],
+    file: Option<&FigureFile>,
+    place: impl Fn(&str) -> Result<usize, NotThere>,
+) -> Result<Vec<(usize, Use)>, NotThere> {
+    let mut found = Vec::new();
+    for (stance, own) in (0_u8..).zip(stances(names, file)) {
+        if let Some(told) = file.and_then(|file| file.stances.get(&own)) {
+            found.push((place(&told.idle)?, Use::In(stance, Posed::Idle)));
+            for (index, gait) in told.gaits.iter().enumerate() {
+                found.push((place(gait)?, Use::In(stance, Posed::Gait(index))));
+            }
+            if let Some(back) = &told.back {
+                found.push((place(back)?, Use::In(stance, Posed::Back(0))));
+            }
+            continue;
+        }
+        let mut named: Vec<(Posed, String, usize)> = names
+            .iter()
+            .enumerate()
+            .filter_map(|(index, name)| {
+                let (of, kind, which) = posed(name)?;
+                (of == own).then_some((kind, which, index))
+            })
+            .collect();
+        named.sort();
+        named.dedup_by_key(|(kind, ..)| *kind);
+        found.extend(
+            named
+                .into_iter()
+                .map(|(kind, _, index)| (index, Use::In(stance, kind))),
+        );
+    }
+    Ok(found)
+}
+
 /// A clip that a figure's file names and nobody has.
 pub(crate) struct NotThere(pub(crate) String);
 
@@ -207,6 +355,11 @@ pub(crate) fn uses(
     named.dedup_by_key(|(kind, ..)| *kind);
     let mut found: Vec<(usize, Use)> = said.clone();
     found.extend(named.into_iter().map(|(kind, _, index)| (index, kind)));
+    // One clip has one use, and the plain ones come first.
+    let posed = uses_of_stances(names, file, place)?;
+    let free = |(index, _): &(usize, Use)| found.iter().all(|(known, _)| known != index);
+    let posed: Vec<_> = posed.into_iter().filter(free).collect();
+    found.extend(posed);
     found.sort_by_key(|(_, kind)| *kind);
     Ok(found)
 }
