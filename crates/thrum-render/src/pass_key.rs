@@ -421,6 +421,8 @@ pub(crate) enum PassKey {
     },
     /// Ray structure build.
     RayStructureBuild,
+    /// The scene's trees sent to the device, where a shader traces the rays.
+    RayTree,
     /// Primary-ray diagnostic view shaded by radiance at a hit.
     RayReflectionView,
     /// Prepared provider work before its whole native encoder.
@@ -560,6 +562,7 @@ impl PassKey {
             Self::ContributionCompute => "contribution compute",
             Self::AfterOpaqueCopy => "effect refraction copy",
             Self::RayStructureBuild => "ray structure build",
+            Self::RayTree => "ray tree upload",
             Self::RayReflectionView => "ray traced reflection view",
             Self::NativeProviderBefore(name) | Self::NativeProvider(name) => name,
             Self::SpriteLights => "sprite lights",
@@ -669,6 +672,7 @@ impl PassKey {
             | Self::AfterOpaqueCopy
             | Self::ForwardObservationCopy
             | Self::RayStructureBuild
+            | Self::RayTree
             | Self::NativeProviderBefore(_)
             | Self::NativeProvider(_)
             | Self::Readback => TimingCategory::Transfer,
@@ -725,6 +729,7 @@ impl PassKey {
             | Self::AfterOpaqueCopy
             | Self::ForwardObservationCopy
             | Self::RayStructureBuild
+            | Self::RayTree
             | Self::NativeProviderBefore(_)
             | Self::NativeProvider(_)
             | Self::Readback => return None,

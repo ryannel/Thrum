@@ -40,6 +40,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Make a small whole 3D game | A level, a walk, a camera, a Sun and a test | [Put a 3D game together](first3d.md) |
 | Draw ground, walls and steps that are solid too | `LevelMut3d::add` with a `Model` | [Levels and character moves in 3D](levels3d.md) |
 | Make hills with grass, rock and snow | `Terrain::shaped` and `Soil` in `scene.ground` | [Hills with soils](worlds.md) |
+| Make a meadow: taller or shorter grass, dry grass, flowers, or none | `.grass(0.9)`, `.dry`, `.thick` and `.flowers` on a `Soil` | [Let grass stand on it](worlds.md#let-grass-stand-on-it) |
 | Put a lake or a river in the ground | `level.pour(Water::lake((0, 60)))`, `Water::river([..])` | [Weather, lakes and rivers](outdoors.md#pour-a-lake) |
 | Wade, swim or drift | `level.water(point)`: its height, depth and current | [Weather, lakes and rivers](outdoors.md#wade-swim-and-float) |
 | Know what a foot or a wheel stands on | `level.soil_at(point)` | [Hills with soils](worlds.md) |
@@ -78,6 +79,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Pause with a menu | A local action and a modal | [Show a game's interface](interface.md) |
 | Offer the player a choice of cards | An offer | [Show a game's interface](interface.md) |
 | Show a burst or a flash where something happened | `Draw2d` and `EffectAsset` | [Add effects](effects.md) |
+| See a model as the game will show it, and what is wrong with it | `thrum view fox.glb` | [Look at a model](view.md) |
 | Show a person who walks, runs and jumps | A `Figure` beside a rigged `Model` | [Make a person walk](figures.md) |
 | Give the interface a font and colours | `Game::theme` with a `Theme` | [Show a game's interface](interface.md) |
 | Put lamps in a 3D scene | `Light3d` on an entity, and `Shown<Light3d>` for a flicker | [Light a 3D scene](light3d.md) |

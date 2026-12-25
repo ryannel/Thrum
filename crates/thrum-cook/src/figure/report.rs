@@ -112,7 +112,7 @@ pub fn sdk_figure(root: &Path, path: &Path) -> Result<FigureReport, CookError> {
     })
 }
 
-fn row(name: &str, index: usize, seconds: f32, gaits: Option<&Gaits>) -> FigureClip {
+pub(crate) fn row(name: &str, index: usize, seconds: f32, gaits: Option<&Gaits>) -> FigureClip {
     let used = gaits
         .filter(|gaits| gaits.missing.is_none())
         .and_then(|gaits| gaits.uses.iter().find(|(clip, _)| *clip == index));

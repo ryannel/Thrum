@@ -108,6 +108,13 @@ pub fn open_device() {}
         rows = [line for line in shapes.device_tests.tidied(older).splitlines() if not line.startswith("#")]
         self.assertEqual(rows, ["engine\topen\tworkspace", "engine::it\tpublication\tworkspace, feature:engine:trace"])
 
+    def test_a_device_row_follows_its_tests_mark(self):
+        builds = {"workspace", "feature:engine:trace", "long:engine:it:release"}
+        both = ["workspace", "ignored:workspace", "ignored:feature:engine:trace", "long:engine:it:release", "gone"]
+        now = lambda marks: shapes.device_tests.agreeing(both, marks, builds)
+        self.assertEqual(now({False}), ["workspace", "feature:engine:trace"])
+        self.assertEqual(now({True}), ["ignored:workspace", "ignored:feature:engine:trace", "long:engine:it:release"])
+
     def test_string_errors(self):
         self.pair("string-errors", "pub async fn load() -> Result<\n Vec<(u8, u8)>, String\n> { todo!() }",
                   "pub async fn load() -> Result<Vec<(u8, u8)>, LoadError> { todo!() }")

@@ -9,7 +9,7 @@ owns the rules shared between crates, and `.config/architecture.toml` says which
 | Job | Crates | Design |
 |---|---|---|
 | The public Game SDK: scenes, rules, input, levels, looks, sound, saves, online play | `thrum`, `thrum-derive`; a game names `crates/sdk` | [GAME-SDK](GAME-SDK/DESIGN.md), [the book](../sdk/README.md) |
-| The `thrum` tool: new, run, check, shot, takes, export, `thrum mcp`, the review page | `tools/thrum-cli` | [GAME-SDK](GAME-SDK/DESIGN.md), [PLAY-REVIEW](PLAY-REVIEW/DESIGN.md) |
+| The `thrum` tool: new, run, check, shot, view, takes, export, `thrum mcp`, the review page | `tools/thrum-cli` | [GAME-SDK](GAME-SDK/DESIGN.md), [PLAY-REVIEW](PLAY-REVIEW/DESIGN.md) |
 | Opening a device, hosting a game, and the sky kit, controls and profiler the engine's own scenes use | `thrum-app`, `thrum-controls` | [HOST](HOST/DESIGN.md) |
 | The Mac window, the browser page and the iPhone shell | `thrum-app`, `crates/thrum-app/web` | [PLATFORM-RUNTIME-MAC](PLATFORM-RUNTIME-MAC/DESIGN.md), [-WEB](PLATFORM-RUNTIME-WEB/DESIGN.md), [-IOS](PLATFORM-RUNTIME-IOS/DESIGN.md) |
 | What `thrum mcp` asks a running game or engine scene, and how it answers | `thrum-link`, `thrum-app` (`dev-link`), `tools/thrum-cli` | [HOST](HOST/DESIGN.md#the-tools-reach-a-scene-through-one-link), [GAME-SDK](GAME-SDK/DESIGN.md#the-dev-link) |
@@ -42,7 +42,7 @@ owns the rules shared between crates, and `.config/architecture.toml` says which
 | Drawing only what can be seen | `thrum-render`, `thrum-asset-gpu` | [CULLING](CULLING/DESIGN.md), [MESH-SHADING](MESH-SHADING/DESIGN.md) |
 | Cooking assets and reloading them live | `thrum-cook`, `thrum-asset` | [CONTENT-LOOP](CONTENT-LOOP/DESIGN.md) |
 | Drawing cooked meshes, plants and terrain | `thrum-asset-gpu` | [COOKED-DRAW](COOKED-DRAW/DESIGN.md), [VEGETATION](VEGETATION/DESIGN.md), [TERRAIN](TERRAIN/DESIGN.md) |
-| Hills with soils: heights, where soils lie, and their picture | `thrum-land`, `thrum-land-gpu` | [TERRAIN](TERRAIN/DESIGN.md#layered-ground) |
+| Hills with soils: heights, where soils lie, the grass on them, and their picture | `thrum-land`, `thrum-land-gpu` | [TERRAIN](TERRAIN/DESIGN.md#layered-ground) |
 | Baked light, made outside the game | `thrum-lightbake` | [LIGHT-BAKING](LIGHT-BAKING/DESIGN.md) |
 
 ## Sky, weather and water
@@ -90,7 +90,7 @@ places where the renderer's own modules share one file or one frame, and which o
 |---|---|
 | Sun shadow maps | [ATMOSPHERE](ATMOSPHERE/DESIGN.md) owns the maps and how they are read. Models, plants and scene objects supply what casts into them |
 | Contact shade and bounced light | One pass gathers both from the screen. ATMOSPHERE owns the shade and [LIGHTING](LIGHTING/DESIGN.md) the bounce. A traced version of the shade is [RAY-TRACING](RAY-TRACING/DESIGN.md)'s |
-| Rays for the light probes | RAY-TRACING traces them in one batch with hardware ray queries, and LIGHTING uses the answers. **There is no other tracer.** Chrome and the portable recipe get the screen's bounced light and no probes |
+| Rays for the light probes | RAY-TRACING traces them in one batch, with hardware ray queries or [in a shader](RAY-TRACING/DESIGN.md#without-the-hardware-two-trees-in-a-shader) where there are none, and LIGHTING uses the answers |
 | The last pass to the screen | [POST-PROCESS](POST-PROCESS/DESIGN.md) owns the curve, [APPLE-TILE](APPLE-TILE/DESIGN.md) the pass and [APPLE-PRESENTATION](APPLE-PRESENTATION/DESIGN.md) the brightness the display has to spare |
 | Waves | [SEA](SEA/DESIGN.md) makes one field and does not know where water is. [WATERS](WATERS/DESIGN.md) scales, draws and floats things on it |
 | A recorded turn of play | The SDK owns saves and recordings. [PLAY-REVIEW](PLAY-REVIEW/DESIGN.md) stores and points at them and has no format of its own |

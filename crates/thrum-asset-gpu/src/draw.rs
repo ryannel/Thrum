@@ -111,15 +111,10 @@ impl Bound {
         instances: &mut thrum_render::contribution::RayInstances<'_>,
     ) {
         for mesh in self.meshes.iter().filter(|mesh| mesh.view.auxiliary) {
-            if let Some(blas) = &mesh.ray_mesh {
+            if let Some(ray) = &mesh.ray_mesh {
                 let transform = std::array::from_fn(|index| mesh.model.row(index / 4)[index % 4]);
-                instances.offer_reflected(
-                    blas,
-                    transform,
-                    mesh.ray_mask | thrum_render::contribution::RAY_MASK_REFLECTED,
-                    Some(mesh.reflection_colour),
-                    mesh.ray_normals.as_ref(),
-                );
+                let mask = mesh.ray_mask | thrum_render::contribution::RAY_MASK_REFLECTED;
+                ray.offer(instances, transform, mask, mesh.reflection_colour);
             }
         }
         if let Some(copies) = &self.instances {
@@ -362,8 +357,7 @@ impl Bound {
 }
 
 struct BoundMesh {
-    ray_mesh: Option<wgpu::Blas>,
-    ray_normals: Option<thrum_render::contribution::RayNormals>,
+    ray_mesh: Option<crate::ray_mesh::RayMesh>,
     reflection_colour: [f32; 3],
     ray_mask: u8,
     #[cfg(feature = "draw-probe")]
@@ -1105,8 +1099,7 @@ impl Pipelines {
                 bound_meshes += 1;
                 let attributes = mesh.attributes_for(look.model().is_some());
                 Some(BoundMesh {
-                    ray_mesh: mesh.ray_mesh.as_ref().map(|mesh| mesh.blas.clone()),
-                    ray_normals: mesh.ray_mesh.as_ref().and_then(|mesh| mesh.normals.clone()),
+                    ray_mesh: mesh.ray_mesh.clone(),
                     reflection_colour,
                     ray_mask: if placement.casts_shadows { 0b11 } else { 0b10 },
                     #[cfg(feature = "draw-probe")]

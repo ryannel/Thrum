@@ -91,6 +91,46 @@ fn grip(at: &Transform3d, tyre: &mut Tyre, level: Level3d) {
 }
 ```
 
+## Let grass stand on it
+
+Where `SoilAsset::GRASS` lies, grass stands, with nothing to set: blades at your feet that thin out into a green hillside
+of the same colour. It leans in the wind that [your rules read](outdoors.md), parts round whatever walks through it and
+rises again behind, and none stands on rock, on mud or on a steep face. A few words in a soil's line change it:
+
+| Call | What stands there |
+|---|---|
+| `.grass(0.9)` | Grass 0.9 m tall, up to 2.5 m. It is 0.4 m until you say, and `.grass(0)` leaves none |
+| `.thick(0.4)` | Four tenths of the blades there might be, with more of the soil showing |
+| `.dry(0.8)` | Mostly dead straw. It is 0.2 until you say, and `.dry(0)` is spring |
+| `.flowers(Color::hex(0xf0_c4_20), 8)` | Eight yellow flowers on a square metre, up to 60 |
+
+A soil of your own grows grass too once you say how tall. Its blades take the soil's colour if that is green.
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+const LAND: Noise = Noise::new(44);
+
+fn height(x: Num, z: Num) -> Num {
+    LAND.hills(x, z, 300) * 30
+}
+
+fn land() -> Terrain {
+    Terrain::shaped(1_024, 1, height)
+        .material(SoilAsset::GRASS)
+        .soil(Soil::new(SoilAsset::GRASS).patchy(70, 0.3).grass(0.8).flowers(Color::hex(0xf0_c4_20), 6))
+        .soil(Soil::new(SoilAsset::GRASS).above(25, 30).grass(0.25).dry(0.7))
+        .soil(Soil::new(art::soils::PEAT).below(4, 6).grass(0.6).thick(0.4))
+}
+```
+
+It is what the ground looks like and no more: a rule cannot feel it, hide in it or cut it, and `soil_at` gives the soil
+under it. It stands on the bed of a [lake](outdoors.md#pour-a-lake) too unless the ground has a `.shore`. The blades are
+chosen for each picture, so they cost nothing to load. A device that cannot keep up
+[draws fewer and wider ones](light3d.md#when-a-device-cannot-keep-up).
+
 ## Bring your own soils
 
 Put a folder with a soil's pictures in a folder named `soils`, with the names the free libraries give them: a colour, and
@@ -138,13 +178,14 @@ A map is part of the rules, because `soil_at` reads it. It is compiled into the 
 
 ## See it change
 
-Save a soil's picture, the function, a soil's line or a map, and the running game shows it where you stand. A picture is
-only cooked, so it is there in well under a second. The others are part of the program and take as long as any
-[saved rule](run.md).
+Save a soil's picture, the function, a soil's line with what is said of its grass, or a map, and the running game shows it
+where you stand. A picture is only cooked, so it is there in well under a second. The others are part of the program and take
+as long as any [saved rule](run.md).
 
-Near by, each pixel mixes the soils that lie at its corners. Far off, whole pages of ground are painted once and drawn like a
-photograph. Ground that has just come into view may be coarse for a moment and then sharpens; nothing jumps, and there is
-never a hole. A [still picture](run.md#take-a-picture-of-the-game) waits for all of it.
+Near by, each pixel mixes the soils that lie at its corners, and blades stand on them for some hundred metres around you. Far
+off, whole pages of ground are painted once and drawn like a photograph. Ground that has just come into view may be coarse for
+a moment and then sharpens; nothing jumps, and there is never a hole. A
+[still picture](run.md#take-a-picture-of-the-game) waits for all of it.
 
 A long lens keeps the ground fine farther out: up to four times as far on 1,024 cells, and a third farther on 2,048, where
 there is room for no more. Beyond that a scope shows soft ground.
@@ -157,5 +198,5 @@ or lay a second soil over it with `.patchy(30, 0.4)`.
 
 - It has one height at each point. A cave or an overhang is [a model](models.md) that you add to the level.
 - Light that comes back from the ground, and a reflection of ground outside the picture, have the first soil's colour all
-  over. Only a lake on a Mac mirrors that ground as it is.
+  over. Only a lake on a Mac mirrors that ground as it is, green where grass grows but with no blades.
 - A `Terrain` in one plain material that a rule loads is drawn whole, as one mesh in that material.

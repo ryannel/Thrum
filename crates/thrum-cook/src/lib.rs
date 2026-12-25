@@ -21,6 +21,7 @@ mod error;
 pub use error::{OriginError, TextureEncodeError, TripwireError};
 #[expect(clippy::disallowed_methods, reason = "`InspectError` has the path")]
 mod animation;
+mod appraisal;
 mod audio;
 pub mod breakable;
 mod cas;
@@ -58,6 +59,7 @@ mod write;
 use std::fmt;
 
 pub use animation::AnimationCookReport;
+pub use appraisal::{Appraisal, BodyPart, Facing, Finding, Picture, Plays, Wears, appraise};
 pub use audio::{AudioKind, cook_audio};
 pub use cas::{Cas, Durability};
 pub use cloth::ClothFound;

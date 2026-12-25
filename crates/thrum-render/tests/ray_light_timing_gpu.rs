@@ -65,7 +65,8 @@ fn frames_that_fill_the_light_and_frames_that_do_not_are_both_timed() {
         .expect("a lit scene");
         host.finish_preparation();
         host.set_timing_requested(true);
-        let timed: Vec<bool> = (1..=6)
+        // The probes take seven pictures to fill.
+        let timed: Vec<bool> = (1..=8)
             .map(|frame| {
                 let surface = SurfaceOutput { view: &view, extent };
                 host.drive(Duration::from_millis(16 * frame), Some(&surface))
@@ -81,7 +82,7 @@ fn frames_that_fill_the_light_and_frames_that_do_not_are_both_timed() {
             })
             .collect();
         assert!(timed[0], "the first frame records {extra}");
-        assert!(!timed[5], "a settled frame records no {extra}: {timed:?}");
+        assert!(!timed[7], "a settled frame records no {extra}: {timed:?}");
     }
 }
 }

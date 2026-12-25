@@ -39,6 +39,7 @@ pub(crate) fn fixed() -> impl Iterator<Item = PassKey> {
         PassKey::ContributionCompute,
         PassKey::AfterOpaqueCopy,
         PassKey::RayStructureBuild,
+        PassKey::RayTree,
         PassKey::NativeProviderBefore(crate::synthetic::native_witness::RESET_PASS),
         PassKey::NativeProvider(crate::synthetic::native_witness::PASS),
         PassKey::SpriteLights,

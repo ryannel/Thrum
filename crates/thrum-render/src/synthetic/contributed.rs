@@ -64,6 +64,14 @@ impl PreparedSynthetic {
     }
 }
 
+/// What a picture's rays are traced through. A scene has one of the two at most.
+pub(super) struct RayInputs {
+    /// The hardware's own structure.
+    pub(super) structure: Option<ResourceId>,
+    /// The engine's trees, for a shader.
+    pub(super) tree: Option<ResourceId>,
+}
+
 impl super::SyntheticTargetInputs {
     pub(super) fn contribution_key(&self) -> PipelineKey {
         PipelineRole::ContributionCompute.key(self.key)
@@ -78,7 +86,7 @@ impl super::SyntheticTargetInputs {
         prepared_keys: &mut BTreeSet<PipelineKey>,
         mesh: &[Access; 2],
         overlay_inputs: &[Access],
-    ) -> Result<(crate::contribution::EffectResources, Option<ResourceId>), RenderError> {
+    ) -> Result<(crate::contribution::EffectResources, RayInputs), RenderError> {
         let passes = self.contribution_passes;
         let token = |graph: &mut FrameGraph, usage| {
             graph.resource(
@@ -122,7 +130,12 @@ impl super::SyntheticTargetInputs {
         } else {
             (None, None)
         };
-        let ray_structure = self.append_ray_structure(graph, mesh, products.as_ref())?;
+        let rays = RayInputs {
+            structure: self.append_ray_structure(graph, mesh, products.as_ref())?,
+            tree: (self.ray_tree)
+                .then(|| super::raytrace::compute::append_graph(graph, upload))
+                .transpose()?,
+        };
         if passes.compute {
             let draws = token(
                 graph,
@@ -171,7 +184,7 @@ impl super::SyntheticTargetInputs {
             self.capabilities.features(),
         )?;
         accesses.extend_from_slice(&resources.opaque_reads);
-        Ok((resources, ray_structure))
+        Ok((resources, rays))
     }
 }
 
@@ -181,10 +194,10 @@ impl PreparedSynthetic {
         SceneSurface {
             render_capacity: None,
             ray_demand: self.mesh_arena.ray_demand(),
-            ray_hit_radiance_demand: self.hit_radiance.is_some(),
-            hit_radiance: self
-                .hit_radiance
-                .as_ref()
+            ray_shape_demand: self.mesh_arena.ray_shapes().is_some(),
+            ray_hit_radiance_demand: self.ray_structure.is_some() && self.hit_radiance.is_some(),
+            hit_radiance: (self.hit_radiance.as_ref())
+                .filter(|_| self.ray_structure.is_some())
                 .map(super::raytrace::HitRadianceState::products),
             #[cfg(all(feature = "creation-counters", target_os = "macos"))]
             ray_build_probe: self.ray_build_probe(),
