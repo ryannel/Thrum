@@ -77,6 +77,21 @@ pub enum Pictures {
     Made(MadeSoil),
     /// The game brings them.
     Held(Arc<SoilPictures>),
+    /// A flat one that lies in a sheet of the game's.
+    Sheet(SheetPicture),
+}
+
+/// A picture in a sheet that is on the device.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SheetPicture {
+    /// The sheet's pages.
+    pub sheet: wgpu::TextureView,
+    /// The page that it is on.
+    pub page: u32,
+    /// Texels of what the page holds of it: where that begins, and its size.
+    pub held: [[u32; 2]; 2],
+    /// How much was cut off before that, and the size of the whole picture.
+    pub whole: [[u32; 2]; 2],
 }
 
 impl PartialEq for Pictures {
@@ -85,6 +100,7 @@ impl PartialEq for Pictures {
             (Self::None, Self::None) => true,
             (Self::Made(a), Self::Made(b)) => a == b,
             (Self::Held(a), Self::Held(b)) => Arc::ptr_eq(a, b),
+            (Self::Sheet(a), Self::Sheet(b)) => a == b,
             _ => false,
         }
     }

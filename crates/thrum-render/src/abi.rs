@@ -178,7 +178,8 @@ pub struct MaterialRecord {
     pub emissive_cutoff: [f32; 4],
     /// Occlusion strength, roughness, metallic and normal scale.
     pub surface: [f32; 4],
-    /// Versioned semantic flags/IDs; the synthetic profile takes only [`Self::LAMP`], in the first.
+    /// Versioned semantic flags/IDs; the synthetic profile takes only [`Self::LAMP`] and
+    /// [`Self::LAID`], in the first.
     pub flags: [u32; 4],
     /// Base, normal, ORM and emissive layer, all validated against their class.
     pub texture_layers: [u32; 4],
@@ -202,6 +203,9 @@ impl MaterialRecord {
     /// light of that lamp. Light that bounces then comes from what the lamp lights and not a second
     /// time from here.
     pub const LAMP: u32 = 2;
+    /// In the first of the flags: [`laid`](crate::synthetic::laid) says what lies on the surface, and
+    /// the other flags, the texture layers and the transmission hold its numbers.
+    pub const LAID: u32 = 8;
 
     /// Validate semantics and encode the exact shared 96-byte record.
     ///

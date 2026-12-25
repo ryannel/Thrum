@@ -88,7 +88,7 @@ pub(super) fn piece(placed: Placed) -> Piece {
         half: placed.half.f32(),
         axes: [Vec3::X, Vec3::Y, Vec3::Z].map(|axis| turn.rotate(axis).f32()),
         shape: match placed.solid {
-            Solid::Cuboid | Solid::Asset(_) => PieceShape::Box,
+            Solid::Cuboid | Solid::Asset(_) | Solid::Made(_) => PieceShape::Box,
             Solid::Sphere => PieceShape::Ball,
             // What of a cone or a capsule stands in the grass is as wide as it is.
             Solid::Capsule | Solid::Cylinder | Solid::Cone => PieceShape::Cylinder,
@@ -100,7 +100,7 @@ pub(super) fn piece(placed: Placed) -> Piece {
 fn under(model: &Model) -> f32 {
     match model.solid {
         Solid::Asset(_) => 0.0,
-        _ if model.standing => 0.0,
+        _ if model.stance.standing => 0.0,
         _ => 0.5 * model.size.y.float(),
     }
 }

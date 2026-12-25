@@ -18,8 +18,10 @@ use crate::{
 };
 
 use super::{
+    made::{Near, Shelf},
     meshes::{self, Mesh},
     solids::{PARTS, parts},
+    surfaces::{Covered, Stands},
 };
 
 /// The most cars whose wheels are drawn as rows.
@@ -98,12 +100,12 @@ impl Wheels {
     }
 
     /// The materials to prepare: the engine's own, then one for each car.
-    pub(super) fn materials(&self) -> Vec<Material> {
+    pub(super) fn materials(&self) -> Vec<Covered> {
         if self.room == 0 {
             return Vec::new();
         }
         let given = std::iter::repeat_n(Material::matte(Color::WHITE), self.room as usize);
-        own().into_iter().chain(given).collect()
+        own().into_iter().chain(given).map(Covered::from).collect()
     }
 
     /// The car that one of these rows is a wheel of.
@@ -130,7 +132,7 @@ impl Wheels {
         &mut self,
         page: &PublicationPage,
         life: impl Fn(thrum_core::Handle) -> u64,
-        materials: &mut [Material],
+        materials: &mut [Covered],
         mut changed: impl FnMut(u32),
     ) {
         if self.room == 0 {
@@ -152,9 +154,10 @@ impl Wheels {
             if let Some(model) = car.0.wheel_model() {
                 let place = self.first[1] + OWN + at;
                 if let Some(own) = materials.get_mut(place as usize)
-                    && *own != model.material
+                    && let covered = Covered::new(&model, [1.0; 3], Stands::Free { seed: 0 })
+                    && *own != covered
                 {
-                    *own = model.material;
+                    *own = covered;
                     changed(place);
                 }
             }
@@ -170,6 +173,7 @@ impl Wheels {
         game: &TestGame,
         page: &PublicationPage,
         showing: Showing<'_>,
+        shelf: &Shelf,
         mut place: impl FnMut(RenderRow),
     ) {
         let [first, material] = self.first;
@@ -206,7 +210,7 @@ impl Wheels {
                     row(
                         part,
                         material + OWN + at,
-                        drawn.mesh(),
+                        drawn.mesh(&model, shelf, Near::LEVEL),
                         drawn.basis,
                         drawn.position,
                     );
@@ -241,7 +245,7 @@ fn rows_of(pose: &Pose3d, size: Vec3) -> [(u32, [[f32; 3]; 3]); OWN as usize] {
 fn laid(model: Model, pose: Pose3d) -> Pose3d {
     let quarter = std::f32::consts::FRAC_PI_2;
     match model.solid {
-        Solid::Cylinder | Solid::Cone | Solid::Capsule => Pose3d {
+        Solid::Cylinder | Solid::Cone | Solid::Capsule | Solid::Made(_) => Pose3d {
             rotation: pose.rotation * Rot3::turned([0.0, 0.0, -quarter]),
             ..pose
         },
@@ -513,6 +517,8 @@ fn add(mesh: &mut SyntheticMesh, other: &SyntheticMesh) {
 
 #[cfg(test)]
 mod tests {
+    use thrum_render::synthetic::mesh_rows::MeshRows;
+
     use super::*;
     use crate::{Body3d, Camera3d, Game, Ground, ModelAsset, Query, Scene, physics3d, vec3};
 
@@ -545,12 +551,13 @@ mod tests {
     fn rows(game: &TestGame, share: f32) -> Vec<RenderRow> {
         let page = game.runtime.latest().unwrap();
         let mut wheels = Wheels::new(Wheels::cars_in(game, 256), 1000, 50);
-        let mut materials = vec![Material::matte(Color::WHITE); 50];
+        let mut materials = vec![Covered::from(Material::matte(Color::WHITE)); 50];
         materials.extend(wheels.materials());
         wheels.follow(&page, |_| 7, &mut materials, |_| ());
         let mut rows = Vec::new();
         let showing = game.standing(&page).showing(share, None);
-        wheels.place(game, &page, showing, |row| rows.push(row));
+        let shelf = Shelf::new(MeshRows::new(vec![Mesh::Cuboid.build()]), 1 << 27);
+        wheels.place(game, &page, showing, &shelf, |row| rows.push(row));
         rows
     }
 

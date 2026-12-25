@@ -66,9 +66,10 @@ pub(super) fn prepare(
     shadowed: SunShadows,
     selection: ShadowSelection,
     mapped_sun: MappedSunFilter,
-    (soft_sun, occlusion, bounce, probes, translucent, reflections): (
+    (soft_sun, occlusion, bounce, probes, translucent, reflections, laid): (
         bool,
         Option<AmbientOcclusionMethod>,
+        bool,
         bool,
         bool,
         bool,
@@ -81,7 +82,7 @@ pub(super) fn prepare(
     crate::runtime::PipelineInput<wgpu::ShaderModule>,
     &'static str,
 ) {
-    let shader = crate::shaders::Shader::Scene(crate::shaders::SceneVariant {
+    let variant = crate::shaders::SceneVariant {
         lighting: lighting.map_or(
             Lighting::Clear,
             crate::atmosphere::AtmospherePrepared::overlay_lighting,
@@ -101,9 +102,14 @@ pub(super) fn prepare(
         probes,
         translucent,
         reflections,
-    });
-    let (source, module) =
-        shader.compile_with_source(device, "prepared synthetic shader ABI2", fail_pipeline);
+        laid,
+    };
+    let (source, module) = crate::shaders::Shader::Scene(variant).compile_with_source(
+        device,
+        "prepared synthetic shader ABI2",
+        fail_pipeline,
+    );
+    let source = variant.contributed(crate::shaders::Shader::Scene, source);
     let entry = match shadowed {
         SunShadows::Enabled => "shadowed_fragment",
         SunShadows::Disabled => "fragment",
@@ -671,11 +677,12 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
         },
         variant.soft_sun,
     );
-    if variant.translucent {
+    let source = if variant.translucent {
         super::translucent::compose_translucent(source)
     } else {
         source
-    }
+    };
+    variant.laid(source, false)
 }
 
 /// A forward source with the scene's light as operations for a draw over the finished picture, by what
@@ -975,6 +982,7 @@ mod ambient_occlusion_selection {
                 probes: false,
                 translucent: false,
                 reflections: false,
+                laid: false,
             };
             let source = |request| {
                 let selection =
@@ -1052,6 +1060,7 @@ mod ambient_occlusion_selection {
                     probes: true,
                     translucent: false,
                     reflections: false,
+                    laid: false,
                 });
                 // With occlusion, the light contact leaves is dimmed as the whole of it is.
                 let expected_sites = if occlusion.is_some() { 3 } else { 1 };

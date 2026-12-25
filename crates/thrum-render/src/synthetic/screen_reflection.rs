@@ -1508,6 +1508,7 @@ mod tests {
                             probes,
                             translucent: false,
                             reflections: false,
+                            laid: false,
                         };
                         let off_src = main_source(off_variant);
                         assert!(

@@ -175,6 +175,9 @@ impl Hosted {
                     capacity,
                     gpu.capabilities,
                     cooked,
+                    contribution
+                        .as_ref()
+                        .map(thrum_asset_gpu::CookedAssets::lease),
                 ))
             })
         };

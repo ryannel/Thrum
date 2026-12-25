@@ -236,15 +236,13 @@ pub fn prefabs(game: Game) -> Game {
         Model::sphere(0.07).material(Material::glowing(WARM).glow(0.5)),
     );
     let gold = Material::metal(Color::GOLD);
-    let bell = Model::cone(0.2, 0.34).standing().material(gold);
-    let rim = Model::cylinder(0.21, 0.05).standing().material(gold);
-    let ring = Model::sphere(0.05).material(gold);
+    let bell = Model::lathe([[0.21, 0.0], [0.15, 0.08], [0.12, 0.25], [0.03, 0.34]]).smooth();
+    let bell = bell.standing().material(gold);
+    let ring = Model::ring(0.05, 0.02).lying().material(gold);
     game.prefab(GUARD, PrefabDef::new(guard).child(lantern).child(flame))
         .prefab(
             BELL_ON_ITS_PLINTH,
-            PrefabDef::new((bell,))
-                .child((Transform3d::ORIGIN, rim))
-                .child((Transform3d::at(0, 0.36, 0), ring)),
+            PrefabDef::new((bell,)).child((Transform3d::at(0, 0.37, 0), ring)),
         )
 }
 
@@ -257,12 +255,23 @@ pub fn court(scene: &mut Scene) {
     scene.rules((guard, glare, walkers3d::step, catch, away, again));
 }
 
+/// What a thing of the court is made of, by its colour.
+fn surface(color: Color) -> Material {
+    match color {
+        WOOD => Material::planks(color).aged(0.5),
+        TILE => Material::tiles(color).aged(0.6),
+        WALL => Material::stone(color).aged(0.5),
+        HOUSE_WALL => Material::plaster(color).aged(0.5),
+        _ => color.into(),
+    }
+}
+
 /// The level. What is added here is solid and drawn.
 fn build(mut level: LevelMut3d) {
     for ([x, y, z], [width, height, depth], color) in BLOCKS {
         let block = Model::cuboid(width, height, depth)
             .standing()
-            .material(color);
+            .material(surface(color));
         level.add(block, vec3(x, y, z), STONE);
     }
     for ([x, z], height) in TREES {
@@ -271,7 +280,8 @@ fn build(mut level: LevelMut3d) {
             .material(LEAF);
         level.add(tree, vec3(x, 0, z), STONE);
     }
-    let well = Model::cylinder(1.1, 0.9).standing().material(WALL);
+    let well = Model::cylinder(1.1, 0.9).hollow(0.25).standing();
+    let well = well.material(surface(WALL));
     level.add(well, vec3(-9.5, 0, 5), STONE);
     for (mark, [x, y, z]) in ROUNDS {
         level.set_mark(mark, vec3(x, y, z));

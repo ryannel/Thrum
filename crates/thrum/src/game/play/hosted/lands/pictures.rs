@@ -5,14 +5,14 @@ use thrum_asset::{ContentHash, Head, Ktx2, ProductBytes, Profile};
 use thrum_asset_gpu::CookedSource;
 use thrum_land_gpu::SoilPictures;
 
-use crate::level3d::{Soil, SoilAsset};
+use crate::level3d::SoilAsset;
 
 /// What a soil's two products are called after its name.
 const PARTS: [&str; 2] = ["#colour", "#shape"];
 
 /// The soils of the ground that is shown, as they were last cooked.
 #[derive(Clone)]
-pub(super) struct Cooked {
+pub(in super::super) struct Cooked {
     source: Option<CookedSource>,
     /// The publication that was read.
     head: Option<Head>,
@@ -58,7 +58,7 @@ impl Publication for (thrum_asset::AssetStore, thrum_asset::Manifest) {
 }
 
 impl Cooked {
-    pub(super) const fn new(source: Option<CookedSource>) -> Self {
+    pub(in super::super) const fn new(source: Option<CookedSource>) -> Self {
         Self {
             source,
             head: None,
@@ -68,14 +68,13 @@ impl Cooked {
         }
     }
 
-    pub(super) fn pictures(&self, soil: SoilAsset) -> Option<&Arc<SoilPictures>> {
+    pub(in super::super) fn pictures(&self, soil: SoilAsset) -> Option<&Arc<SoilPictures>> {
         self.held.get(soil.label()?).map(|held| &held.pictures)
     }
 
     /// Read whatever these soils need that is new. It is true when a picture is another one.
-    pub(super) fn follow(&mut self, soils: &[Soil]) -> bool {
+    pub(in super::super) fn follow(&mut self, named: impl Iterator<Item = SoilAsset>) -> bool {
         let made = |soil: &SoilAsset| SoilAsset::MADE.iter().any(|(made, _)| made == soil);
-        let named = soils.iter().map(|soil| soil.made_of);
         let names: Vec<_> = named
             .filter(|soil| !made(soil))
             .filter_map(SoilAsset::label)

@@ -18,7 +18,7 @@ use crate::{
     data::Stored,
     frame::{
         held::Shrink,
-        model::{Material, PlayedPose, Solid},
+        model::{Cover, Material, PlayedPose, Solid},
     },
     game::{assets::CatalogModel, figures},
     level3d::{Drawn, Held},
@@ -145,7 +145,7 @@ fn transform(shown: &Shown<'_>, file: &CatalogModel, own: crate::ModelAsset) -> 
     let axes = [axes.x_axis, axes.y_axis, axes.z_axis];
     let by = Vec3::from_array(shown.model.stretch(own).f32()) * Vec3::from_array(shown.scale);
     let mut origin = Vec3::from_array(shown.pose.position);
-    if shown.model.standing {
+    if shown.model.stance.standing {
         // The box is the file's as it was last cooked, so an edited model still stands.
         let [low, high] = [file.low, file.high].map(Vec3::from_array);
         let foot = ((low + high) * 0.5).with_y(low.y) * by;
@@ -161,7 +161,7 @@ fn transform(shown: &Shown<'_>, file: &CatalogModel, own: crate::ModelAsset) -> 
 
 fn look(material: Material) -> InstanceLook {
     let [r, g, b, _] = material.color.0.map(Num::float);
-    if material.own {
+    if material.cover == Cover::Own {
         return InstanceLook::Own([r, g, b].map(|channel| channel.max(0.0)));
     }
     let shine = material.glow.float() * GLOW;

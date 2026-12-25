@@ -1122,6 +1122,7 @@ mod tests {
                         probes: false,
                         translucent: false,
                         reflections: false,
+                        laid: false,
                     };
                     let source = Shader::Scene(variant).source();
                     let module = wgpu::naga::front::wgsl::parse_str(&source)

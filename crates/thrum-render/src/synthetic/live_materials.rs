@@ -17,6 +17,8 @@ pub(super) struct LiveMaterials {
     classes: TextureClasses,
     /// The shaders were composed with light passing through surfaces.
     translucent: bool,
+    /// The shaders were composed with surfaces made by rule.
+    laid: bool,
 }
 
 impl LiveMaterials {
@@ -25,10 +27,11 @@ impl LiveMaterials {
         queue: &wgpu::Queue,
         materials: &[MaterialRecord],
         classes: TextureClasses,
+        laid: bool,
     ) -> Result<Box<Self>, RenderError> {
         let mut bytes = Vec::with_capacity(size_of_val(materials));
         for material in materials {
-            bytes.extend_from_slice(&pack(material, &classes)?);
+            bytes.extend_from_slice(&pack(material, &classes, laid)?);
         }
         Ok(Box::new(Self {
             buffer: storage_buffer(
@@ -42,11 +45,17 @@ impl LiveMaterials {
             changed: Vec::with_capacity(materials.len()),
             translucent: materials.iter().any(transmits),
             classes,
+            laid,
         }))
     }
 
     pub(super) fn buffer(&self) -> &wgpu::Buffer {
         &self.buffer
+    }
+
+    /// The rows as the GPU holds them.
+    pub(super) fn rows(&self) -> &[MaterialRecord] {
+        &self.uploaded
     }
 
     pub(super) fn translucent(&self) -> bool {
@@ -91,7 +100,8 @@ impl LiveMaterials {
             if material == held {
                 continue;
             }
-            if pack(material, &self.classes).is_err() || (transmits(material) && !self.translucent)
+            if pack(material, &self.classes, self.laid).is_err()
+                || (transmits(material) && !self.translucent)
             {
                 *material = *held;
                 refused += 1;
@@ -112,11 +122,22 @@ impl LiveMaterials {
     }
 }
 
-/// Encode a row this single opaque closure can shade: no flags but a lamp's, no images.
-fn pack(
+/// Encode a row this single opaque closure can shade: no flags but a lamp's, no images. Where the scene
+/// has surfaces made by rule, the fields that then hold their numbers are theirs to check.
+pub(super) fn pack(
     material: &MaterialRecord,
     classes: &TextureClasses,
+    laid: bool,
 ) -> Result<[u8; MATERIAL_BYTES], RenderError> {
+    if laid && super::laid::sound(material) {
+        let plain = MaterialRecord {
+            texture_layers: [0; 4],
+            transmission: MaterialRecord::default().transmission,
+            ..*material
+        };
+        plain.pack(classes)?;
+        return Ok(bytemuck::cast(*material));
+    }
     let [flags, rest @ ..] = material.flags;
     if flags & !MaterialRecord::LAMP != 0 || rest != [0; 3] || material.texture_layers != [0; 4] {
         return Err(RenderError::UnsupportedSyntheticMaterial);

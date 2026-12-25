@@ -415,9 +415,11 @@ impl SecondaryPrepared {
             probes: false,
             translucent: prepared.translucent,
             reflections: false,
+            laid: prepared.laid.is_some(),
         };
         let (source, shader) = crate::shaders::Shader::SecondaryScene(variant)
             .compile_with_source(device, PASS, false);
+        let source = variant.contributed(crate::shaders::Shader::SecondaryScene, source);
         let pipelines = [
             super::buckets::PipelineClass::Ordinary,
             super::buckets::PipelineClass::Mirrored,
@@ -1094,11 +1096,12 @@ pub(crate) fn composed_source(variant: crate::shaders::SceneVariant) -> String {
     } else {
         variant.charts.source(&source, 1)
     };
-    if variant.translucent {
+    let source = if variant.translucent {
         super::translucent::compose_translucent(source)
     } else {
         source
-    }
+    };
+    variant.laid(source, true)
 }
 
 #[cfg(test)]

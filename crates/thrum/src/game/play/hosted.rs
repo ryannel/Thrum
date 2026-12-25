@@ -41,6 +41,7 @@ mod lands;
 mod level_models;
 pub(super) mod loading;
 mod look;
+mod made;
 mod meshes;
 #[cfg(feature = "dev")]
 mod overlay;
@@ -60,6 +61,7 @@ pub(in crate::game) mod props;
 pub(super) mod scene_state;
 mod shapes;
 mod solids;
+mod surfaces;
 #[cfg(feature = "dev")]
 mod tools;
 #[cfg(target_os = "macos")]
@@ -2044,7 +2046,7 @@ impl SceneSource<Arc<PublicationPage>> for Source {
 
     fn sample_materials(&self, _: SourceTick, _: f32, table: &mut [MaterialRecord]) {
         if let Some(solids) = &self.solids {
-            solids.materials(&self.game.borrow_mut(), table);
+            solids.materials(&self.game.borrow_mut(), &self.assets.catalog, table);
         }
     }
 

@@ -451,7 +451,7 @@ fn surface(solid: Solid, [x, y, z]: [f32; 3]) -> f32 {
     use std::f32::consts::PI;
     let across = x.midpoint(z);
     match solid {
-        Solid::Cuboid | Solid::Asset(_) => 2.0 * (x * y + y * z + z * x),
+        Solid::Cuboid | Solid::Asset(_) | Solid::Made(_) => 2.0 * (x * y + y * z + z * x),
         Solid::Sphere => PI * (x * y + y * z + z * x) / 3.0,
         Solid::Capsule => PI * across * y.max(across),
         Solid::Cylinder => PI * across * (y + across / 2.0),
