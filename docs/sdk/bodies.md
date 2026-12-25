@@ -488,8 +488,9 @@ fn the_stack_comes_to_rest() -> Result {
 
 What differs in 3D:
 
-- **Shapes.** A body takes its collider as it is: a sphere, a capsule, a box or a compound of up to eight of them,
-  each with its offset and its turn, at the scale of the entity's `Transform3d`. A crate can stand on its entity's
+- **Shapes.** A body takes its collider as it is: a sphere, a capsule, a box, the hulls of a
+  [model](models.md#say-how-solid-it-is) or a compound of up to eight of them, each with its offset and its turn, at the
+  scale of the entity's `Transform3d`. A crate can stand on its entity's
   origin with `.standing()`, and a hammer is a compound with a heavy head: its centre of mass and how it turns
   come from where its parts are. `Collider3d` has no polygon.
 - **Parts.** A child's body is stepped in the world and its `Transform3d` stays relative to its parent, as

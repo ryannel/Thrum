@@ -7,6 +7,15 @@
 
 ## Unreleased
 
+- A place made in Blender is a place in the game. `scene.level(art::VILLAGE, WALLS)` brings in `village.level.glb` with
+  its houses, lamps, marks and cameras, `spawns` and `property` say which objects are prefabs and what their custom
+  properties set, and a save of the file changes in the running game what changed in it. See
+  [make a level in Blender](../../docs/sdk/levelfiles.md).
+- A model is as solid as it looks. In a level it is solid by its own triangles, so a gateway is walked through, and
+  `.collider()` of an entity's model is up to eight hulls in place of the box around it. Where a game relied on the box,
+  `Model::new(art::OAK).as_box()` gives it back. The names `UCX_`, `UBX_`, `-col` and the like say it in the file, and `thrum view`
+  shows it. `thrum check --cook` writes a second file, `src/art.world`, beside `src/art.rs`: keep both in Git. See
+  [say how solid it is](../../docs/sdk/models.md#say-how-solid-it-is).
 - `thrum listen` says where the level of a sound went that comes through badly: what its recording has, and what its
   volume, the player's and the way here take. It names a loop or a track that clicks or falls still each time it goes round,
   and of a recording by itself it says too when nothing is wrong.

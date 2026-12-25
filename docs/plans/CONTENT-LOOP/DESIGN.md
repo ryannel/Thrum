@@ -75,6 +75,29 @@ stored by hash and never enter the manifest, so the caller must keep the hash.
 of kinds cooked only as Portable, without which yours is cooked for every profile; or a golden input in
 `cook/cooker/identity/tests.rs`.
 
+### What the rules know of the files
+
+Rules never read the store. What they need of a game's models and [level files](../../sdk/levelfiles.md) is one small file
+beside its code, `src/art.world` (`thrum-scenery`), which `thrum` writes with `src/art.rs` and the program carries. It
+holds each model's solid shapes and each level's objects, both in numbers that every device reads alike, and it is part
+of what two players compare before they play together.
+
+- **A model that stands is solid by a surface** (`thrum-cook/src/solid.rs`): the shapes that its file marks, or its own
+  triangles, or fewer (`solid/fewer.rs`). A surface with fewer is measured against the first and is kept only if no
+  corner of either lies further from the other than a centimetre, or up to 25 for one of over 8,000 triangles.
+  This is apart from the coarser versions of a model that a picture draws from far off: those may lose what a foot
+  would stand on, and a step must not depend on where a camera is.
+- **One that moves is solid by up to eight hulls** of up to 32 corners (`solid/hull.rs`). The model is cut where a hull
+  fills the deepest hollow, until eight are used or no hollow is worth another, and hulls that lose little together are
+  joined again.
+- **A level is a list of objects** (`thrum-cook/src/level.rs`), and each mesh in it is a product of its own, named after
+  the file and the mesh, such as `village#House`. So copies share one mesh and an edit cooks one house anew. Such a
+  mesh goes the way of every other, so whatever is made of a mesh for a picture is made of these too.
+- **What did not change is not worked out again.** Each model's shapes carry the hash of what they were made from.
+- **The world holds what it took from a level** (`crates/thrum/src/level3d/file/bring.rs`): a number for each object's
+  place and one for the rest. In the first tick after a file changed, one rule compares, and changes what differs. A
+  rewind and a guest meet the same rule.
+
 Each crate's README and rustdoc hold the commands and the API. For a scene built on the engine crates, start with
 [engine scenes](../../ENGINE-SCENES.md#draw-cooked-assets).
 

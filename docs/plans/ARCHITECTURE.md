@@ -41,6 +41,7 @@ owns the rules shared between crates, and `.config/architecture.toml` says which
 | Effects that add their own passes to a frame | `thrum-render` | [EFFECT-GRAPH](EFFECT-GRAPH/DESIGN.md), [SCENE-VIEWS](SCENE-VIEWS/DESIGN.md) |
 | Drawing only what can be seen | `thrum-render`, `thrum-asset-gpu` | [CULLING](CULLING/DESIGN.md), [MESH-SHADING](MESH-SHADING/DESIGN.md) |
 | Cooking assets and reloading them live | `thrum-cook`, `thrum-asset` | [CONTENT-LOOP](CONTENT-LOOP/DESIGN.md) |
+| How solid a model is, and what a level file holds | `thrum-cook` works it out, `thrum-scenery` keeps it | [CONTENT-LOOP](CONTENT-LOOP/DESIGN.md#what-the-rules-know-of-the-files) |
 | Drawing cooked meshes, plants and terrain | `thrum-asset-gpu` | [COOKED-DRAW](COOKED-DRAW/DESIGN.md), [VEGETATION](VEGETATION/DESIGN.md), [TERRAIN](TERRAIN/DESIGN.md) |
 | Hills with soils: heights, where soils lie, the grass on them, and their picture | `thrum-land`, `thrum-land-gpu` | [TERRAIN](TERRAIN/DESIGN.md#layered-ground) |
 | Baked light, made outside the game | `thrum-lightbake` | [LIGHT-BAKING](LIGHT-BAKING/DESIGN.md) |

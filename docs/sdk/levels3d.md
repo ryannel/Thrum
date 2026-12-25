@@ -46,8 +46,8 @@ gives the rules.
 
 A box is solid exactly. A sphere, a capsule and a cylinder are solid by a mesh of flat sides whose
 corners lie on the round, from 12 sides for a small one to 64 for a large one. A ramp is a box that
-faces up its slope: `Transform3d::at(0, 1, -6).facing(vec3(0, 1, -2))`. A [model from a file](models.md) is
-drawn as it is, and is solid as the box around it.
+faces up its slope: `Transform3d::at(0, 1, -6).facing(vec3(0, 1, -2))`. A [model from a file](models.md#say-how-solid-it-is) is
+as solid as it looks, so what is open in it is open. A whole place can be [made in Blender](levelfiles.md) and brought in as one file.
 
 Turn a piece about any axis with `Rot3::about(Vec3::X, Angle::degrees(90))`, which turns as a right hand
 curls when its thumb points along the axis, and give it to a place with `rotated`:
@@ -64,7 +64,7 @@ scene's `on_enter` rules make, so a level that a later rule has loaded in its pl
 
 Each call returns a `LevelPiece` for `remove`. A level is part of the world, so an edit is saved,
 rewound and sent to a late joiner like any other change. The scene's `level_shapes` limit counts 3D
-pieces too.
+pieces too, and a [level file](levelfiles.md) has room of its own beside it.
 
 Rolling ground is a `Terrain`: rows of heights in metres, a fixed distance apart, centred on the
 origin. It is drawn in its `material` as well as solid. `load` replaces the level with it, so load it first and
@@ -253,7 +253,7 @@ deck, a tick behind it, and is left behind by one that slides. Riders in each ot
 each other's shoulders, rise together, and only the level holds one down.
 
 `Collider3d` has `sphere`, `capsule`, `cuboid` and `compound`, which joins up to eight of them into one
-answer. `offset` and `turned` place a shape about its entity and act in the order they are written.
+answer. `Model::collider()` gives the hulls of a [model from a file](models.md#say-how-solid-it-is). `offset` and `turned` place a shape about its entity and act in the order they are written.
 `sensor` makes a collider that is found and never stops a move. Only a single sphere, capsule or cuboid
 can be moved.
 

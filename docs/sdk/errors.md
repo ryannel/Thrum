@@ -175,6 +175,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0632 | The height function of a `Terrain` gave two heights at one point. | Use its arguments and constants alone: no counter, clock or other value that changes ([worlds](worlds.md)). |
 | T0633 | A scene has a `Door3d` and its rules do not name the doors' step. | Add `doors3d::step` after the rules that open doors and before `walkers3d::step` ([a door](doors.md)). |
 | T0634 | A `Door3d` has no collider, which says how large the leaf is. | Give it a box as large as its model: `Collider3d::cuboid(0.9, 2.1, 0.05).standing()`. |
+| T0636 | A scene's level file is not in `src/art.world`, or an object in it cannot be spawned: it names a prefab there is none of, or has a property that the component cannot take or the prefab has no component for. | The message names the object as Blender does. Correct its custom property and export again, or change what the scene says of it ([level files](levelfiles.md#people-and-chests)). |
 
 ### Matches: T08
 

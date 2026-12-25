@@ -390,7 +390,8 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
   functions left. No rule reads either.
 - **Collision is the engine's.** `space3d.rs` and `level3d.rs` put [SIM-3D](../SIM-3D/DESIGN.md)'s portable queries and
   its walking move behind `Space3d`, `Level3d` and `Move3d`. A level is a recipe in `State`, and its collision is built
-  from the recipe.
+  from the recipe. What a model's file says of its shape, and what a level file holds, comes from
+  [the table beside the game's code](../CONTENT-LOOP/DESIGN.md#what-the-rules-know-of-the-files).
 
 - **A level is drawn from its recipe.** `hosted/level_models.rs` gives each piece rows that stand still beside the
   entities', and a terrain a mesh of its own, so an edit writes the pieces that changed and nothing else.

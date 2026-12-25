@@ -13,8 +13,8 @@ arithmetic from [the rules profile](../SIM-2D/DESIGN.md#the-rules-profile). Path
 ## The shape
 
 - **`Body`** (`body.rs`) is one thing: a static, kinematic or dynamic kind, a shape, a pose, velocities, mass, friction,
-  bounce and damping, and how long it has been still. Its shape is a sphere, a capsule along Y, a cuboid or a compound
-  of parts. `Mass::from_shape` works out the mass, centre and inertia from a density. A body may be a sensor, which
+  bounce and damping, and how long it has been still. Its shape is a sphere, a capsule along Y, a cuboid, a convex hull or a
+  compound of parts. `Mass::from_shape` works out the mass, centre and inertia from a density. A body may be a sensor, which
   notices and never pushes, or upright, which nothing turns. `BodyState` is all of it but the shape, as plain data. The
   SDK keeps that in `Body3d` and the shape in `Collider3d`, and joins the two for a step.
 - **`Contacts`** (`contacts.rs`) is what the last tick left behind: touching pairs with their points and impulses,

@@ -60,6 +60,12 @@ of shapes would be faster and would be ten routines to get right on every edge c
 separating axes, not an expanding polytope, because a fixed list of axes gives the same answer in the same number of
 steps and breaks ties by order in the list. Rays are closed forms.
 
+**A `ConvexHull` has a routine of its own** (`convex/`), because a list of axes grows with the square of its edges. A
+first guess by the closest points of the two solids (GJK) finds how far apart they are. Where they overlap, the axes
+are the faces of both and only those pairs of edges whose cones of normals meet. The older shapes keep the first
+routine and with it every kept answer. A hull has at most 32 corners, and equal hulls are one in the program, named by
+a number of their corners and faces, so a world keeps the number.
+
 **Parry lost** because it computes in raw `f32`, outside the profile's guard and its rules for ties.
 
 **Subtract before you multiply.** Every test first takes one nearby point, the mover's own, from every coordinate
@@ -171,8 +177,8 @@ trees from them.
 - **No carrying.** Riding a lift or a train is the rule's job, and its deck moves first. A deck that slides leaves a
   rider that moved before it behind.
 - **No holes in a heightfield and no one-way surfaces.** Use a mesh for a cave mouth.
-- **Long diagonal rays over large ground are slow.** `FixedLevel::ray` and `ColliderIndex::ray` ask for everything in
-  the box around the ray, not along it, and a first-hit ray does not stop early.
+- **Long diagonal rays among many colliders are slow.** `ColliderIndex::ray` asks for everything in the box around the ray,
+  where `FixedLevel::ray` asks for what lies along it. Neither stops at the first hit.
 - **`QueryCounts` undercounts terrain.** A heightfield adds nothing to `boxes_examined`, and `pair_tests` counts only
   the triangles that also passed the check on height, so cells visited for nothing show nowhere.
 
