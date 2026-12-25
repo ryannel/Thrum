@@ -23,10 +23,10 @@ const COMMANDS: &[Entry] = &[
 quick                 What is not committed yet, or in a clean checkout what the branch changed
 quick --since <rev>   What differs from another revision
 
-Formats what changed, lints and tests the changed packages with incremental compilation, lints
-them again with the features .config/long-tests.txt names, such as the SDK's dev and
-multiplayer, runs their doc tests when the change rewrites documentation or a public item, runs
-the guards that read a changed file, and says in one line what it left for ./dev check.",
+Formats what changed, lints and tests the changed packages with incremental compilation and the
+features .config/long-tests.txt names on, such as the SDK's dev and multiplayer, runs their doc
+tests when the change rewrites documentation or a public item, runs the guards that read a changed
+file, and says in one line what it left for ./dev check, such as a build without those features.",
     },
     Entry {
         usage: "check",
@@ -190,7 +190,11 @@ cargo <command> [...]   For example: ./dev cargo test -p thrum-render
 
 Builds incrementally: an edit to the renderer takes a seventh of the work. Each ./dev start keeps
 that state within 8 GiB a checkout (THRUM_INCREMENTAL_CAP). A plain cargo can be another compiler,
-and then everything is built twice.",
+and then everything is built twice.
+
+build, check, clippy, test and nextest of the packages you name with -p use what ./dev quick has
+built, so the engine has the features of .config/long-tests.txt on. With --release, --profile,
+--target or --no-default-features, and for run and bench, Cargo gets what you type.",
     },
 ];
 

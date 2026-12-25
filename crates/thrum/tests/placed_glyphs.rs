@@ -1,6 +1,6 @@
 #[test]
 fn typed_glyph_spawns_keep_placement_order_through_replay_and_check_the_rules_module() {
-    crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-placed-glyphs"), &[]);
+    crate::fixture("placed_glyphs", &[]);
 }
 use thrum::prelude::*;
 

@@ -1,0 +1,49 @@
+[package]
+name = "dev-features"
+description = "Every feature that a build of this repository's own tests turns on, so that each crate is compiled once"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Cargo takes a crate's features from the packages a command selects. `-p thrum-cli` and `-p thrum-cli -p thrum-render`
+# would so compile the whole engine twice. Every command of `./dev` therefore selects this package beside those it is
+# about. It has nothing to build itself, and only its features count. When a dependency turns on a feature that is
+# missing here, `python3 scripts/repo_check.py` names the line to change.
+[dependencies]
+bodies-sdk = { path = "../../examples/bodies-sdk" }
+bodies3d-sdk = { path = "../../examples/bodies3d-sdk" }
+thrum-app = { path = "../../crates/thrum-app", features = ["browser-capture", "gamepad", "interface", "pinned-metal"] }
+thrum-asset = { path = "../../crates/thrum-asset", features = ["audio-products"] }
+thrum-asset-gpu = { path = "../../crates/thrum-asset-gpu", features = ["fault-probe", "staging-probe"] }
+thrum-build-id = { path = "../../crates/thrum-build-id", features = ["rules"] }
+thrum-cli = { path = "../thrum-cli" }
+thrum-cook = { path = "../../crates/thrum-cook", features = ["fault-probe"] }
+thrum-core = { path = "../../crates/thrum-core", features = ["conformance-control"] }
+thrum-engine = { path = "../../crates/thrum", features = ["multiplayer", "outdoors"] }
+thrum-link = { path = "../../crates/thrum-link" }
+thrum-render = { path = "../../crates/thrum-render", features = ["creation-counters", "pinned-metal", "test-support"] }
+thrum-test-support = { path = "../../crates/thrum-test-support", features = ["creation-trace", "no-gpu", "render-registry"] }
+thrum-transport = { path = "../../crates/thrum-transport", features = ["native"] }
+v1-game = { path = "../../examples/v1-game" }
+walkers3d-sdk = { path = "../../examples/walkers3d-sdk" }
+
+blake3 = "=1.8.7"
+divan = "=0.1.21"
+quote = "=1.0.47"
+
+[features]
+# The features of the lines of `.config/long-tests.txt`, which the workspace's own build leaves out.
+lines = ["thrum-asset-gpu/draw-probe", "thrum-engine/dev", "thrum-transport/conditioner", "v1-game/creation-counters", "v1-game/draw-probe"]
+
+# A package needs a target. This one is never built, because nothing turns `never` on.
+never = []
+
+[[bin]]
+name = "dev-features"
+path = "nothing.rs"
+required-features = ["never"]
+test = false
+
+[lints]
+workspace = true

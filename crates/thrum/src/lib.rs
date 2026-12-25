@@ -58,7 +58,7 @@ pub use game::__verify_cooked_music;
 #[doc(hidden)]
 pub use game::{__dev_deliver_game, __dev_run_mac_host};
 #[doc(hidden)]
-pub use library::__library_load_scope;
+pub use library::{__declarations_of, __library_load_scope};
 #[cfg(feature = "sound")]
 #[doc(hidden)]
 pub use sound::output::Heard as __Heard;
