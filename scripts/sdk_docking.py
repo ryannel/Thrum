@@ -27,6 +27,8 @@ def short_turn():
 class Pilot:
     def __init__(self, process, out):
         self.process, self.out, self.serial = process, out, 0
+        # The pictures of each turn by its name, and by their tick in it.
+        self.shown = {}
         self.rpc("initialize", dict(protocolVersion="2025-11-25", capabilities={},
                                    clientInfo=dict(name="narrows", version="1")))
         self.rpc("notifications/initialized", {}, notify=True)
@@ -83,10 +85,14 @@ class Pilot:
         meta, images = self.call("experiment", label=name, **args)
         elapsed = perf_counter() - started
         (self.out / f"{name}.json").write_text(json.dumps(meta, indent=2) + "\n")
+        shown = self.shown[name] = {}
         for sample in meta["samples"]:
-            png = images[sample["image"]]
-            if hashlib.sha256(png).hexdigest() != sample["sha256"]:
-                raise RuntimeError(f"The picture at tick {sample['offset']} differs from its receipt.")
+            # A picture that is the same as in the turn this is compared with is not sent again.
+            if "image" in sample:
+                png = images[sample["image"]]
+            else:
+                png = self.shown[meta["comparison"]["label"]][sample["offset"]]
+            shown[sample["offset"]] = png
             (self.out / f"{name}-{sample['offset']:02}.png").write_bytes(png)
         if name.startswith("cap"):
             if meta["comparison"] != dict(label="brake", same_actions=True):
@@ -98,7 +104,8 @@ class Pilot:
         units = meta["reload"]["compiled_units"]
         print(f"{name}  {result} at {last['offset']:+} cm   {elapsed:.2f} s for the turn   "
               f"compiled units {units}", flush=True)
-        return [(s["offset"], s["state"], s["sha256"]) for s in meta["samples"]]
+        return [(s["offset"], s["state"], hashlib.sha256(shown[s["offset"]]).hexdigest())
+                for s in meta["samples"]]
 
 
 def main():

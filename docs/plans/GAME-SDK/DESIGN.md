@@ -417,10 +417,15 @@ means the same as for a player. A recording keeps `tool_hold` beside each commit
 - **A run without a window leaves nothing on the player's machine.** It opens no sound output and no pad, and keeps its
   slots in the project. The mix is pulled by the screen's clock and dropped, so its counts are still true.
 - **A picture after a jump is built up again.** A 3D picture leans on the ones before it. After four or more ticks that
-  no picture showed, the history is cut and a waiting picture is taken once it has settled, unless its costs were asked
-  for.
+  no picture showed, the history is cut and a waiting picture is taken eight frames later, unless its costs were asked
+  for. A picture up to eight ticks on is drawn tick by tick instead. A held game goes on building its picture for 96
+  frames while nobody asks, and then rests.
 - **An experiment replays one approach.** It marks, steps up to 120 ticks with up to 32 actions, takes up to 12 stills
-  and rewinds. After a save, the same moment is compared with the new code.
+  and rewinds. When a save waits and nothing is kept to compare with, it plays the old build first. The same moment is then
+  compared with the new code: the picture's part that changed, and every field that differs (`mcp/experiment/different.rs`).
+- **The same turn is the same picture.** The two pictures can be compared because neither owes anything to what was drawn
+  before it: each begins a new history, whose jitter sequence starts again at a cut, a mark and a rewind put the
+  screen's clock back, figures and cloth begin anew there, and a reload hands the clock on.
 - An attached agent can read, step and edit, but cannot reload: the session that started the game owns its build.
 
 ### Export

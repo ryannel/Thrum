@@ -4,6 +4,7 @@ pub(crate) mod hands;
 #[cfg(feature = "play")]
 mod held_tests;
 mod minds;
+mod world;
 
 use super::recording::DevEdit;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -134,14 +135,14 @@ impl TestGame {
             return false;
         };
         for Envelope { id, request } in link.receive() {
-            if let Request::Picture { step, show } = &request
+            if let Request::Picture { step, show, fresh } = &request
                 && self.hosted
                 && self
                     .dev_link
                     .as_ref()
                     .is_some_and(|link| link.picture.is_none())
             {
-                let (step, show) = (*step, dev::Layers::of(show));
+                let (step, show, fresh) = (*step, dev::Layers::of(show), *fresh);
                 let ready = self.check_picture_steps(step);
                 if let Err(error) = ready.and_then(|()| self.check_layers(show)) {
                     let response = json!({"id": id, "tick": self.runtime.tick(), "error": error.to_string(), "error_code": error.code()});
@@ -155,6 +156,16 @@ impl TestGame {
                 link.picture = Some(id);
                 link.picture_steps = step;
                 link.picture_shows = show;
+                #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+                {
+                    link.walking = false;
+                    link.fresh = fresh;
+                }
+                #[cfg(not(all(
+                    feature = "play",
+                    any(target_os = "macos", target_arch = "wasm32")
+                )))]
+                let _ = fresh;
                 continue;
             }
             if let Request::CodeReload { library, pass } = request {
@@ -301,6 +312,11 @@ impl TestGame {
         let Some(link) = &mut self.dev_link else {
             return Ok(());
         };
+        if link.walking && link.picture.is_some() {
+            link.picture_steps -= 1;
+            link.walking = link.picture_steps > 0;
+            return self.dev_step(1);
+        }
         if link.picture_steps == 0 || link.picture.is_none() || link.picture != armed {
             return Ok(());
         }
@@ -996,6 +1012,7 @@ impl TestGame {
                     json!({"prefabs": prefabs, "unassigned": unassigned}),
                 ))
             }
+            Request::World => self.dev_world().map(Reply::Now),
             Request::Catalog => self.dev_catalog().map(Reply::Now),
             Request::Settings => self.dev_settings_value().map(Reply::Now),
             Request::WatchEntity {

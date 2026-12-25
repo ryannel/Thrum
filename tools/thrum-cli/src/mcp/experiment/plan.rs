@@ -125,16 +125,18 @@ impl Plan {
     pub(super) fn parse(input: &Value, previous: Option<&Self>) -> Result<Self> {
         fields(
             input,
-            &["frames", "actions", "read", "label", "pairs", "pin"],
+            &[
+                "frames", "actions", "read", "label", "pairs", "pin", "small",
+            ],
         )?;
         if input
             .get("label")
             .is_some_and(|v| v.as_str().is_none_or(|s| s.len() > 128))
-            || ["pairs", "pin"]
+            || ["pairs", "pin", "small"]
                 .iter()
                 .any(|key| input.get(key).is_some_and(|v| !v.is_boolean()))
         {
-            return Err("use a short label and boolean pairs or pin".into());
+            return Err("use a short label and boolean pairs, pin or small".into());
         }
         let repeat = previous.filter(|_| input.get("frames").is_none());
         let frames = if let Some(list) = input.get("frames") {
