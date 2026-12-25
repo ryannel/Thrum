@@ -7,6 +7,8 @@
 
 ## Unreleased
 
+- Music that goes round no longer clicks where it does, and a sound recorded at another rate than 48 kHz keeps its last
+  moment. Both were pulled towards silence there. Every recording is cooked once more.
 - `thrum listen` plays a game without a loudspeaker, faster than it lasts, and says what a player would have heard: how
   loud, what clips, what hid what, and what was asked for and not heard with the reason. It writes the sound and a picture.
   `listen` in `thrum mcp` does it for the running game, `TestGame::listen` and `TestGame::heard` in a test, and

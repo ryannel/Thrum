@@ -238,7 +238,7 @@ fn a_legacy_sidecar_keeps_the_standalone_qoa_and_decoded_samples() {
     )
     .unwrap();
     assert_eq!(bytes, legacy);
-    // Digest pinned against this waveform cooked on the incoming pre-layer code (see LOG).
+    // Pinned, so that a change to how a track is resampled or packed is seen here.
     let mut cursor = Cursor::default();
     let mut digest = 0xcbf2_9ce4_8422_2325_u64;
     while let Some(frame) = cursor.next(layout, &bytes) {
@@ -246,5 +246,5 @@ fn a_legacy_sidecar_keeps_the_standalone_qoa_and_decoded_samples() {
             digest = (digest ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3);
         }
     }
-    assert_eq!(digest, 0x7837_daa7_7243_627f);
+    assert_eq!(digest, 0x8a7a_5ceb_de09_52f3);
 }
