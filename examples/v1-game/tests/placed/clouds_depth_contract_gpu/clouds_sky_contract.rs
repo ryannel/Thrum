@@ -443,19 +443,15 @@ fn reactive_frame(
 #[cfg(target_os = "macos")]
 fn reactive_fixture(
     gpu: &Opened,
-    wind: [f64; 2],
-) -> (Host, wgpu::Texture, wgpu::TextureView, Parameters) {
+    ground: GroundWeather,
+    weather: Parameters,
+) -> (Host, wgpu::Texture, wgpu::TextureView) {
     let drawable = output_texture(&gpu.device, REACTIVE_EXTENT);
     let view = drawable.create_view(&wgpu::TextureViewDescriptor::default());
-    let weather = Parameters {
-        wind,
-        time_scale: 60.0,
-        ..WeatherPreset::Fair.parameters()
-    };
     let mut host = prepare(
         gpu,
         GameSetup {
-            clouds: CloudSelection::Ground(GroundWeather::Clear),
+            clouds: CloudSelection::Ground(ground),
             cloud_weather: weather,
             reconstruction: v1_game::GameReconstruction::Taau,
             display_overlay: thrum_render::synthetic::DisplayOverlay::TemporalInputs,
@@ -469,7 +465,7 @@ fn reactive_fixture(
             .expect("cloud edges in sky"),
     )
     .expect("camera");
-    (host, drawable, view, weather)
+    (host, drawable, view)
 }
 
 #[cfg(target_os = "macos")]
@@ -483,7 +479,12 @@ fn reactive_mask_distinguishes_held_reset_and_changing_clouds() {
     let Some(gpu) = open("Ground sky reactive coverage at the reconstructor") else {
         return;
     };
-    let (mut held, _drawable, view, held_parameters) = reactive_fixture(&gpu, [0.0; 2]);
+    let held_parameters = Parameters {
+        wind: [0.0; 2],
+        time_scale: 60.0,
+        ..WeatherPreset::Fair.parameters()
+    };
+    let (mut held, _drawable, view) = reactive_fixture(&gpu, GroundWeather::Clear, held_parameters);
     let output = SurfaceOutput {
         view: &view,
         extent: REACTIVE_EXTENT,
@@ -561,7 +562,12 @@ fn reactive_mask_tracks_the_drifting_cloud_history() {
     let Some(gpu) = open("Ground sky reactive coverage with moving weather") else {
         return;
     };
-    let (mut wind, _drawable, view, _) = reactive_fixture(&gpu, [40.0, 0.0]);
+    let weather = Parameters {
+        wind: [40.0, 0.0],
+        time_scale: 60.0,
+        ..WeatherPreset::Fair.parameters()
+    };
+    let (mut wind, _drawable, view) = reactive_fixture(&gpu, GroundWeather::Clear, weather);
     let output = SurfaceOutput {
         view: &view,
         extent: REACTIVE_EXTENT,
@@ -595,4 +601,79 @@ fn reactive_mask_tracks_the_drifting_cloud_history() {
         followed_wind,
         "drifting edge must retain less than half the same-screen difference"
     );
+}
+
+/// The reconstructor drops its history where the mask is high, so an age that reached the mask
+/// would make every tree top flicker against a still sky.
+#[test]
+#[cfg(target_os = "macos")]
+fn a_held_sky_beside_land_leaves_the_reactive_mask_near_zero() {
+    const EDGE: u32 = 47;
+    const CLOSED: u64 = 5000;
+    let Some(gpu) = open("Ground sky reactive coverage beside land") else {
+        return;
+    };
+    // The forest's clouds are plumes, whose mask is filtered over the blocks round a pixel. At a
+    // clock's own rate, because a time-lapse keeps no stop from picture to picture.
+    let weather = Parameters {
+        wind: [0.0; 2],
+        time_scale: 1.0,
+        ..WeatherPreset::Overcast.parameters()
+    };
+    let (mut host, _drawable, view) = reactive_fixture(&gpu, GroundWeather::ForestMist, weather);
+    // The forest starts from its own clear air.
+    host.edit_cloud_weather_for_test(weather);
+    host.set_game_quality_knob("cloud refresh exponent", 1)
+        .expect("a stride of two");
+    host.set_game_contribution(Box::new(Occluder {
+        position: Arc::new(AtomicU32::new(EDGE)),
+        pipeline: None,
+    }))
+    .expect("land right of the edge");
+    let output = SurfaceOutput {
+        view: &view,
+        extent: REACTIVE_EXTENT,
+    };
+    // The edited weather comes over the valley in a few seconds.
+    for time in (0..CLOSED).step_by(17) {
+        host.advance_without_rendering(Duration::from_millis(time))
+            .expect("weather tick");
+    }
+    let mut prior = None;
+    let mut oldest = 0.0_f32;
+    for time in (CLOSED..=CLOSED + 136).step_by(17) {
+        let frame = reactive_frame(&gpu, &mut host, &output, time);
+        let Some(before) = prior.replace(frame) else {
+            continue;
+        };
+        let frame = prior.as_ref().expect("this frame");
+        assert!(frame.history);
+        for y in 4..REACTIVE_EXTENT[1] - 4 {
+            // Clouds as thick here as they were, over every block that the filter reads.
+            let seen = [&before, frame].into_iter().flat_map(|frame| {
+                [y - 2, y, y + 2].into_iter().flat_map(move |y| {
+                    [EDGE - 5, EDGE - 3, EDGE - 1].map(|x| frame.transmittance((x, y)))
+                })
+            });
+            let [least, most] = seen.fold([1.0_f32, 0.0], |[least, most], through| {
+                [least.min(through), most.max(through)]
+            });
+            if most - least > 0.05 || most > 0.9 {
+                continue;
+            }
+            let mixed = (EDGE - 1, y);
+            assert_eq!(
+                frame.stop(&frame.fronts, mixed, 3),
+                0.0,
+                "sky in a mixed block"
+            );
+            oldest = oldest.max(frame.stop(&frame.fronts, mixed, 2).floor());
+            for x in EDGE - 3..EDGE {
+                assert!(frame.sky((x, y)));
+                let mask = frame.mask((x, y));
+                assert!(mask < 0.02, "held sky at {x},{y}, {time} ms: {mask}");
+            }
+        }
+    }
+    assert!(oldest >= 1.0, "a cloudy block out of turn: {oldest}");
 }
