@@ -89,12 +89,12 @@ impl AssetReader {
         );
         Ok((
             Self {
-                #[cfg(feature = "ui")]
-                lease,
                 catalog,
                 loading,
                 props,
                 sheets,
+                #[cfg(feature = "ui")]
+                lease,
                 shader_names,
                 #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
                 pending_shader: None,

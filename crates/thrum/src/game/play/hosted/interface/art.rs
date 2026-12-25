@@ -159,7 +159,7 @@ const fn narrow(pixels: f64) -> f32 {
     pixels as f32
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "dev"))]
 mod tests {
     use super::{Art, Frame, PAGE, SpriteAsset};
 

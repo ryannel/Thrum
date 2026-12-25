@@ -214,7 +214,7 @@ fn stand(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "dev"))]
 mod tests {
     use super::Labels;
 
