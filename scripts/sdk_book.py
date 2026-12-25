@@ -15,9 +15,6 @@ from sdk_release_name import sdk_package_name
 
 ROOT = Path(__file__).resolve().parents[1]
 BOOK = ROOT / "docs" / "sdk"
-# Pages in the book's folder that teach engine crates. They are the engine's reference, not
-# chapters: the contents, llms.txt and llms-full.txt leave them out.
-ENGINE_PAGES = ("rain.md", "water.md")
 # Files in the book's folder that are not pages.
 BOOK_FILES = ("README.md", "llms.txt", "llms-full.txt", "reference-only.toml")
 # The features whose public names the book teaches. `pinned-metal` and `default` add none.

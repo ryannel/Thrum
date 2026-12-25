@@ -1,12 +1,14 @@
 # Rain, puddles and sheltered ground
 
+Making your own game? Start with [Make a game with Thrum](sdk/README.md).
+
 Puddles stand only inside a hollows body. Ground elsewhere can take the forward wet material and
 become darker or shinier. The game owns the rain record and its fixed-step state. The water map and
 forward wetness provider read projections of the same committed tick.
 
-The [Water example](../../examples/water/README.md#rain-yard) and the V1 valley
-both opt in when the scene starts. Their shipped [yard](../../examples/water/rain.params.json)
-and [valley](../../examples/v1-game/params/rain.params.json) parameter files use
+The [Water example](../examples/water/README.md#rain-yard) and the V1 valley
+both opt in when the scene starts. Their shipped [yard](../examples/water/rain.params.json)
+and [valley](../examples/v1-game/params/rain.params.json) parameter files use
 `rain.enabled`, `rain.rate`, `rain.drying` and `sky.solar_time`.
 Within a prepared scene the Rain toggle stops new drops without discarding the
 live history. Drying still advances at the selected rate. At zero drying the
@@ -35,7 +37,7 @@ surface can still lose water through percolation and its drains.
    `thrum_water::wet_ground::WetGround::new` constructor the canopy's `canopy_grid()`,
    the `HollowsGround` lattice, the classes and the hollow count. Lend its `provider()`
    to the scene.
-   Opaque ground and film share the same world-aligned relief. See the [yard recipe](../../examples/water/src/island/rain_yard.rs).
+   Opaque ground and film share the same world-aligned relief. See the [yard recipe](../examples/water/src/island/rain_yard.rs).
 
 ## Drive the committed tick
 
@@ -68,8 +70,8 @@ ground provider only when forward wetness is desired. With a hollows body, that 
 also admits the standing film unless the water profile sets `omit_standing_film`. A forward-only
 field can be prepared with `new_forward_at_datum`. Set `scene_mirror` on a water profile that
 also enables the optics scene-reflection path. Enable Sun shadows on the scene so the
-water reads its lent Sun visibility. The [full island yard](../../examples/water/src/island.rs)
-and [V1 valley](../../examples/v1-game/src/rain.rs) show the two host connections.
+water reads its lent Sun visibility. The [full island yard](../examples/water/src/island.rs)
+and [V1 valley](../examples/v1-game/src/rain.rs) show the two host connections.
 
 ## Refused authoring and input
 
