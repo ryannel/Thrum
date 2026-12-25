@@ -1047,7 +1047,8 @@ fn reached<'a>(
             }
             // The fill's filtered mip at this voxel, and the base texels
             // its trilinear read can spread a value across.
-            let texels = intervals * (0.5 * voxel[0] / hx.min(hz)).max(voxel[1] / plume.height);
+            let texels = intervals
+                * (0.5 * voxel[0] / hx.min(hz)).max(voxel[1] / (plume.height * plume.risen()[0]));
             let mip = texels.max(1.0).log2().clamp(0.0, 3.0).ceil();
             let spread = 1.5 * 2.0_f64.powf(mip) + 1.0;
             // Cells no smaller than about a brick.
@@ -1086,7 +1087,9 @@ fn reached<'a>(
                         }
                     }
                 }
-                let height = bounds[1].map(|v| plume.origin[1] + v * plume.height - bottom);
+                let [least, most] = plume.risen();
+                let height = [bounds[1][0] * least, bounds[1][1] * most]
+                    .map(|v| plume.origin[1] + v * plume.height - bottom);
                 let brick = |value: f64, size: f64| (value / size).floor();
                 let range = |lo: f64, hi: f64, first: i32, count: i32, size: f64| {
                     let a = (brick(lo, size) as i64).max(i64::from(first));

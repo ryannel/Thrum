@@ -101,6 +101,7 @@ fn broken_cloud(game: SkyGame) -> Result<SkyGame, Box<dyn Error>> {
             kind: 1.0,
             wind: [10.0, 1.0],
             time_scale: 1.0,
+            tower: None,
         },
         5.0,
         0,

@@ -7,6 +7,9 @@ use super::{Noise, SHAPE_SIZE, heaped_noise};
 
 const SEED: u32 = 39;
 const STRENGTH: f64 = 0.85;
+const BASE: f64 = 1600.0;
+/// Metres above the base at which the controlled responses are taken.
+const HEIGHT: f64 = 140.0;
 
 const FRAMES: [[f64; 2]; 4] = [
     [0.0, 0.0],
@@ -52,7 +55,7 @@ fn heaped_material_is_invariant_to_sampling_origin_on_metal() {
         puff_erosion: STRENGTH,
     };
     let kind = Type {
-        base: 1600.0,
+        base: BASE,
         depth: [1450.0, 3800.0],
         liquid_water: 0.00032,
         droplet_radius: 12e-6,
@@ -74,7 +77,11 @@ fn heaped_material_is_invariant_to_sampling_origin_on_metal() {
         for (point, head) in POINTS.into_iter().zip(thresholds) {
             // At footprint zero both paths use the full base noise. The GPU
             // stores UNorm8 texels and filters them at the device's precision.
-            let expected = field.heaped_threshold(point, Density::Full);
+            let expected = if plumes {
+                field.plume_threshold(point, 0.0, BASE, Density::Full)
+            } else {
+                field.heaped_threshold(point, Density::Full)
+            };
             base_mip_error = base_mip_error.max((f64::from(head[0]) - expected).abs());
             for same_width in head.as_chunks::<{ FRAMES.len() }>().0 {
                 for value in same_width {
@@ -92,7 +99,7 @@ fn heaped_material_is_invariant_to_sampling_origin_on_metal() {
         if plumes {
             assert!(widest_change > 0.001, "probe must exercise different mips");
             for ((profile, threshold), actual) in INPUTS.into_iter().zip(responses) {
-                let reference = plume_edge_density(profile, threshold);
+                let reference = plume_edge_density(profile, threshold, HEIGHT);
                 eprintln!(
                     "profile={profile}, threshold={threshold}: headless={reference}, Metal={actual}"
                 );
@@ -132,17 +139,15 @@ fn sample(device: &DeviceSite, queue: &wgpu::Queue, noise: &Noise, plumes: bool)
                     z - oz
                 )
                 .expect("format sample");
-                let material = if plumes {
-                    "plume_threshold"
+                let read = format!("shape, noise_sampler, phase{count}, {STRENGTH}");
+                let threshold = if plumes {
+                    format!(
+                        "plume_thresholds(p{count}, p{count}.y - {BASE:.1}, {read}, {width:.1}, true).x"
+                    )
                 } else {
-                    "weather_threshold"
+                    format!("weather_threshold(p{count}, {read}, 0.5, true)")
                 };
-                let params = if plumes {
-                    format!("{width:.1}")
-                } else {
-                    "0.5, true".to_owned()
-                };
-                writeln!(source, "out_data[{count}] = {material}(p{count}, shape, noise_sampler, phase{count}, {STRENGTH}, {params});").expect("format threshold");
+                writeln!(source, "out_data[{count}] = {threshold};").expect("format threshold");
                 count += 1;
             }
         }
@@ -150,7 +155,7 @@ fn sample(device: &DeviceSite, queue: &wgpu::Queue, noise: &Noise, plumes: bool)
     for (profile, threshold) in INPUTS {
         writeln!(
             source,
-            "out_data[{count}] = weather_firm({profile:.12}, {threshold:.12});"
+            "out_data[{count}] = weather_firm({profile:.12}, vec2({threshold:.12}, plume_base_share({HEIGHT:.1})));"
         )
         .expect("format controlled response");
         count += 1;

@@ -63,7 +63,7 @@ fn a_sky_closes_and_opens_at_an_even_pace() {
             // Banks close as far as each kind can, and heaps do not go before the banks are there.
             for step in &closing {
                 let most = cover::most(step.kind);
-                assert!(step.cover >= most * 0.93 || step.kind > 0.5, "{step:?}");
+                assert!(step.cover >= most * 0.79 || step.kind > 0.6, "{step:?}");
                 assert!(step.cover <= most, "{step:?}");
             }
             let opening = path(*shut, *open);
@@ -82,7 +82,7 @@ fn a_sky_closes_and_opens_at_an_even_pace() {
     }
     // From the first bank to the last gap the sky needs a good part of the turn.
     let storm = path(Weather::fair(), Weather::storm());
-    let broken = |step: &&Conditions| step.kind < 0.47 && step.kind > 0.38;
+    let broken = |step: &&Conditions| step.kind < 0.6 && step.kind > 0.42;
     assert!(storm.iter().filter(broken).count() > 20);
 }
 
@@ -102,7 +102,7 @@ fn a_cover_that_was_set_stays_through_a_turn() {
 
 #[test]
 fn banks_asked_for_more_than_they_can_cover_become_a_deck() {
-    let kinds = [0.3, 0.6, 0.7, 0.8, 0.9, 1.0].map(|share| {
+    let kinds = [0.3, 0.7, 0.8, 0.9, 1.0].map(|share| {
         let mut weather = Weather::cloudy().cover(num(share));
         assert_eq!(weather.cover_now(), num(share));
         let kind = weather.now().kind;
@@ -448,5 +448,66 @@ fn an_older_weather_of_the_same_run_moves_no_cloud() -> Result {
     assert!(after.air.age >= stormy.air.age);
     assert!(after.air.travel[0] >= stormy.air.travel[0]);
     assert!(after.wetness_now() > 0.9);
+    Ok(())
+}
+
+/// A thunderhead that is called up at the first tick, west of the player.
+fn omen(mut weather: ResMut<'_, Weather>) {
+    weather.call_thunderhead(vec3(-3000, 0, 0), seconds(20));
+}
+
+#[test]
+fn a_thunderhead_comes_on_the_wind_rains_and_goes() {
+    let mut weather = Weather::fair();
+    weather.call_thunderhead(vec3(-2400, 0, 500), seconds(20));
+    let called = weather.thunderhead().unwrap();
+    assert_eq!(called.position, vec3(-2400, 0, 500));
+    assert_eq!(called.grown, 0);
+    run(&mut weather, 60 * 20);
+    let grown = weather.thunderhead().unwrap();
+    assert_eq!(grown.grown, 1);
+    // The clouds' wind is twice the 4 metres a second at the ground.
+    assert!((grown.position - vec3(-2240, 0, 500)).length() < num(0.5));
+    assert_eq!(weather.rain_at(grown.position), 40);
+    assert_eq!(weather.rain_at(vec3(1000, 0, 500)), 0);
+    // While it is there another is not called, and another weather leaves it alone.
+    weather.call_thunderhead(vec3(0, 0, 0), seconds(1));
+    weather.turn_to(Weather::overcast(), seconds(5));
+    run(&mut weather, 60 * 280);
+    let overhead = weather.thunderhead().unwrap();
+    assert!(overhead.position.x > grown.position.x + 2000);
+    run(&mut weather, 60 * 600);
+    let thin = weather.thunderhead().unwrap();
+    assert!(thin.grown < 1 && weather.rain_at(thin.position) < 40);
+    run(&mut weather, 60 * 60);
+    assert_eq!(weather.thunderhead(), None);
+}
+
+/// Another weather at once, as a rule sets it.
+fn renew(mut weather: ResMut<'_, Weather>, tick: Tick) {
+    if tick.seconds() == seconds(1) {
+        *weather = Weather::storm();
+    }
+}
+
+#[test]
+fn a_thunderhead_is_the_worlds_and_a_rewind_brings_it_back() -> Result {
+    let mut game = Game::new("Omen")
+        .scene(|scene: &mut Scene| {
+            scene.weather(Weather::fair());
+            scene.rules((omen, renew));
+        })
+        .test()?;
+    game.step_ticks(180)?;
+    let seen = |game: &TestGame| game.resource::<Weather>().map(|now| now.thunderhead());
+    let before = seen(&game)?;
+    assert!(before.is_some());
+    game.step_ticks(180)?;
+    let later = seen(&game)?;
+    assert!(later.unwrap().grown > before.unwrap().grown);
+    game.rewind(180)?;
+    assert_eq!(seen(&game)?, before);
+    game.step_ticks(180)?;
+    assert_eq!(seen(&game)?, later);
     Ok(())
 }

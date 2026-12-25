@@ -46,6 +46,7 @@ fn plumes(field: &Field, coverage: f64, kind: f64, time: f64, reach: f64) -> Vec
         kind,
         wind: [10.0, 0.0],
         time_scale: 1.0,
+        tower: None,
     };
     let sites = (reach / 4600.0).ceil() as i64 + 2;
     let mut plumes = Vec::new();
@@ -115,7 +116,8 @@ fn every_nonzero_profile_texel_lies_in_a_resident_brick() {
                     plume.origin[0] + cos * a - sin * b,
                     plume.origin[2] + sin * a + cos * b,
                 ];
-                let height = plume.origin[1] + y * plume.height - BOTTOM;
+                let risen = plume.risen()[index % 2];
+                let height = plume.origin[1] + y * plume.height * risen - BOTTOM;
                 if world.iter().any(|axis| axis.abs() >= extent) || !(0.0..DEPTH).contains(&height)
                 {
                     continue;
@@ -271,6 +273,7 @@ fn compare_with_walk() {
             kind: 0.42,
             wind: [0.0; 2],
             time_scale: 1.0,
+            tower: None,
         },
         5.0,
         0,
@@ -354,7 +357,7 @@ fn probe(@builtin(global_invocation_id) id: vec3<u32>) {
     let coarse = weather_coarse(level, point);
     let slots = u32(weather_volume.keys.w);
     let local = point - vec3(weather_volume.far_grid.x, 0.0, weather_volume.far_grid.y);
-    let walk = far_cloud_profile(far_cloud_range(far_cloud_bin(local.xz), 0u), local, 0u, level.metres.z);
+    let walk = far_cloud_profile(far_cloud_range(far_cloud_bin(local.xz), 0u), local, level.metres.z);
     let p = (point.xz - level.metres.xy) / level.metres.z;
     let y = (point.y - level.metres.w) / level.shape.x;
     let brick = vec3<u32>(vec3(p.x, y, p.y) / 8.0);

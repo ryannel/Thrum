@@ -41,6 +41,7 @@ fn sky(coverage: f64) -> Parameters {
         kind: 0.66,
         wind: WIND,
         time_scale: 1.0,
+        tower: None,
     }
 }
 

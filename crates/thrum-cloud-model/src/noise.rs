@@ -17,8 +17,8 @@ const SHAPE_CACHE_SIZE: usize = 1024;
 thread_local! {
     // Rays repeatedly interpolate the same neighbouring texels. Cache only
     // immutable hash results, keyed by both seed and wrapped texel index.
-    static SHAPE_TEXELS: [Cell<(u64, f64)>; SHAPE_CACHE_SIZE] =
-        const { [const { Cell::new((u64::MAX, 0.0)) }; SHAPE_CACHE_SIZE] };
+    static SHAPE_TEXELS: [Cell<(u64, [f64; 4])>; SHAPE_CACHE_SIZE] =
+        const { [const { Cell::new((u64::MAX, [0.0; 4])) }; SHAPE_CACHE_SIZE] };
 }
 
 impl Field {
@@ -45,6 +45,17 @@ impl Field {
     }
 
     pub(crate) fn shape_noise(&self, point: [f64; 3]) -> f64 {
+        self.shape_volume(point)[0]
+    }
+
+    /// The broad, the middle and the fine octave of the shape volume, each on its own.
+    pub(crate) fn shape_octaves(&self, point: [f64; 3]) -> [f64; 3] {
+        let [_, broad, middle, fine] = self.shape_volume(point);
+        [broad, middle, fine]
+    }
+
+    /// The four channels of the shape volume: the sum of its octaves, then each octave.
+    fn shape_volume(&self, point: [f64; 3]) -> [f64; 4] {
         SHAPE_TEXELS.with(|cache| {
             volume(point, SHAPE_PERIOD, SHAPE_SIZE, |texel, uv| {
                 let width = u64::from(SHAPE_SIZE);
@@ -58,10 +69,15 @@ impl Field {
                 if previous == key {
                     return value;
                 }
-                let sum = 0.55 * self.billow(uv, 8, 50)
-                    + 0.30 * self.billow(uv, 20, 53)
-                    + 0.15 * self.billow(uv, 50, 56);
-                let value = ((sum - 0.22) / 0.56).clamp(0.0, 1.0);
+                let octaves = [
+                    self.billow(uv, 8, 50),
+                    self.billow(uv, 20, 53),
+                    self.billow(uv, 50, 56),
+                ];
+                let sum = 0.55 * octaves[0] + 0.30 * octaves[1] + 0.15 * octaves[2];
+                let [broad, middle, fine] =
+                    octaves.map(|octave| ((octave - 0.15) / 0.68).clamp(0.0, 1.0));
+                let value = [((sum - 0.22) / 0.56).clamp(0.0, 1.0), broad, middle, fine];
                 cache[at].set((key, value));
                 value
             })
@@ -71,11 +87,12 @@ impl Field {
     pub(crate) fn detail_noise(&self, point: [f64; 3]) -> f64 {
         volume(point, DETAIL_PERIOD, DETAIL_SIZE, |_, uv| {
             let (site, f) = lattice(uv.map(|x| x * 32.0));
-            interpolate(f.map(crate::smooth), |offset| {
+            let [value] = interpolate(f.map(crate::smooth), |offset| {
                 let [x, y, z] = std::array::from_fn(|i| (site[i] + offset[i]).rem_euclid(32));
-                self.random(x, y, z, 41)
-            })
-        })
+                [self.random(x, y, z, 41)]
+            });
+            [value]
+        })[0]
     }
 
     fn billow(&self, uv: [f64; 3], period: i64, stream: u32) -> f64 {
@@ -105,19 +122,19 @@ impl Field {
     clippy::cast_possible_truncation,
     reason = "wrapped texel coordinates are below the u32 texture size"
 )]
-fn volume(
+fn volume<const N: usize>(
     point: [f64; 3],
     period: f64,
     size: u32,
-    texel: impl Fn([u32; 3], [f64; 3]) -> f64,
-) -> f64 {
+    texel: impl Fn([u32; 3], [f64; 3]) -> [f64; N],
+) -> [f64; N] {
     let size_f = f64::from(size);
     let (site, local) = lattice(point.map(|x| (x.rem_euclid(period) / period) * size_f - 0.5));
     interpolate(local, |offset| {
         let wrapped =
             std::array::from_fn(|i| (site[i] + offset[i]).rem_euclid(i64::from(size)) as u32);
         let uv = wrapped.map(|x| (f64::from(x) + 0.5) / size_f);
-        (texel(wrapped, uv) * 255.0).round() / 255.0
+        texel(wrapped, uv).map(|value| (value * 255.0).round() / 255.0)
     })
 }
 
@@ -132,8 +149,8 @@ fn lattice(position: [f64; 3]) -> ([i64; 3], [f64; 3]) {
     )
 }
 
-fn interpolate(f: [f64; 3], texel: impl Fn([i64; 3]) -> f64) -> f64 {
-    let mut value = 0.0;
+fn interpolate<const N: usize>(f: [f64; 3], texel: impl Fn([i64; 3]) -> [f64; N]) -> [f64; N] {
+    let mut value = [0.0; N];
     for z in 0..=1 {
         for y in 0..=1 {
             for x in 0..=1 {
@@ -141,7 +158,9 @@ fn interpolate(f: [f64; 3], texel: impl Fn([i64; 3]) -> f64) -> f64 {
                 let weight = (0..3)
                     .map(|i| if offset[i] == 0 { 1.0 - f[i] } else { f[i] })
                     .product::<f64>();
-                value += weight * texel(offset);
+                for (sum, sample) in value.iter_mut().zip(texel(offset)) {
+                    *sum += weight * sample;
+                }
             }
         }
     }

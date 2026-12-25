@@ -288,6 +288,7 @@ fn clear_sky(device: &wgpu::Device, queue: &wgpu::Queue, site: &DeviceSite, prof
             kind: 0.4,
             wind: [40.0, -13.0],
             time_scale: 1.0,
+            tower: None,
         },
         5.0,
         0,

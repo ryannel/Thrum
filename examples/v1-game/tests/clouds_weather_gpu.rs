@@ -128,6 +128,7 @@ fn weather_volume_travels_at_the_shipped_resolution_and_key_cadence() {
                 coverage,
                 wind: [40.0, 0.0],
                 time_scale: 60.0,
+                tower: None,
             },
             5.0,
             0,

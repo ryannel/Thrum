@@ -48,7 +48,7 @@ fn kinds() -> Vec<Type> {
     };
     vec![
         kind(
-            900.0,
+            750.0,
             [2500.0, 3000.0],
             0.001_2,
             0.000_012,
@@ -56,7 +56,7 @@ fn kinds() -> Vec<Type> {
             [0.65, 0.19],
         ),
         kind(
-            1600.0,
+            950.0,
             [465.0, 680.0],
             0.000_35,
             0.000_010,
@@ -64,16 +64,16 @@ fn kinds() -> Vec<Type> {
             [0.65, 0.19],
         ),
         kind(
-            1600.0,
-            [1550.0, 2900.0],
+            1150.0,
+            [600.0, 5300.0],
             0.000_335,
             0.000_011,
-            0.5,
+            0.0,
             [0.45, 0.33],
         ),
         kind(
-            1600.0,
-            [700.0, 1900.0],
+            1200.0,
+            [600.0, 5300.0],
             0.000_32,
             0.000_012,
             0.0,
@@ -89,7 +89,7 @@ fn config() -> ShadeConfig {
         model: Profile {
             pitch: 3200.0,
             puff_fade: 300.0,
-            puff_erosion: 0.85,
+            puff_erosion: 0.78,
             period: 1800.0,
             detail_mean: 0.5,
             erosion: 0.61,
@@ -137,6 +137,9 @@ pub(super) struct Clouds {
     unread: Cell<Option<WeatherInput>>,
 }
 
+/// The optical depth of the thickest cirrus: enough for its fibres to show white, and the blue through them.
+const HIGH_ICE: f64 = 0.45;
+
 /// Make the clouds of a game whose scenes have weather, and let its 3D scene be shaded by them.
 /// A scene of the same game that has none posts nothing, and its sky stays clear.
 pub(super) fn prepare(
@@ -163,7 +166,7 @@ pub(super) fn prepare(
         .and_then(|shade| shade.with_lengthening_steps(STEPS_TO_DOUBLE))
         .and_then(|shade| shade.with_sunlight(SUNLIGHT))
         .and_then(Shade::with_governed_refresh)
-        .map(Shade::with_shared_light)
+        .map(|shade| shade.with_shared_light().with_high_ice(HIGH_ICE))
         .map_err(refuse)?;
     scene.sky_overlay = true;
     scene.sun_optical_depth = Some(shade.provider().map_err(FrameError::Render)?);
@@ -189,6 +192,7 @@ impl Clouds {
                 kind: step(shown.kind),
                 wind: shown.wind,
                 time_scale: 1.0,
+                tower: shown.tower,
             },
             shown.travel,
             shown.before,

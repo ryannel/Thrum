@@ -491,11 +491,8 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
                         } else {
                             low_light = cloud_valley_low_taps(point, material_footprint, at, transmission, twilight);
                         }
-                        source = cloud_valley_low_source(
-                            point, low_light, solar * sunlight, phase,
-                            upper_sigma, sun_depths.x, column.yz, sun_alignment, twilight, at,
-                            horizon_light, ray_sky,
-                        );
+                        source = cloud_heap_light(point, low_light, solar * sunlight, phase, upper_sigma,
+                            sun_depths.x, sun_alignment, twilight, at, horizon_light, ray_sky);
                     } else if heaped && (daylight < 1.0 || !sunlit) {
                         source = cloud_source_with_diffuse(low_solar,phase,sun_depths.x,diffuse.xy,
                             diffuse.z,vertical,light_angles,at,transmission);
@@ -525,7 +522,10 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
                         } else {
                             day_light = cloud_daylight_taps(point, world, material_footprint, at, transmission);
                         }
-                        let heaped_source = cloud_daylight_source(day_light, solar * sunlight, phase, upper_sigma, fog_depth);
+                        let heaped_source = cloud_heap_light(point,
+                            CloudLowLight(day_light.local, day_light.probes, 0.0), solar * sunlight, phase,
+                            upper_sigma, day_light.sun_depth + fog_depth, sun_alignment, twilight, at,
+                            vec4(0.0), vec4(0.0));
                         source = mix(source, heaped_source, daylight);
                     }
                     if SHARED_LIGHT && deck_fraction > 0.0 {
@@ -592,6 +592,12 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
         beyond.front = (weighted + amount * banks.x) / max(opacity + amount, 1e-10);
         beyond.opacity += amount;
         beyond.transport = cloud_then(total, cloud_air_part(bank, banks.x, 1.0, camera, ray, uv));
+    }
+    let ice = cloud_high_ice(camera, ray, pixel_angle);
+    if ice.distance > 0.0 {
+        let sheet = CloudTransport(ice.light, ice.transmittance, -log(ice.transmittance));
+        beyond.transport = cloud_then(beyond.transport, cloud_air_part(sheet, ice.distance * (1.0 - ice.transmittance),
+            1.0 - ice.transmittance, camera, ray, uv));
     }
     let below = span.below;
     if span.lifted {

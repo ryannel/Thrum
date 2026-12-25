@@ -18,63 +18,29 @@ fn weather_threshold(
 // from the view sample's existing `shape_noise` fetch without an extra read.
 var<private> cloud_sample_billow: vec3<f32> = vec3(0.5);
 
-// The heaped near and far readers use the same material for viewing and
-// shading. Each uses its own ray footprint, including the integration step.
-fn plume_threshold(
-    point: vec3<f32>, shape: texture_3d<f32>, noise: sampler,
-    phase: vec4<f32>, strength: f32, footprint: f32,
-) -> f32 {
-    if strength == 0.0 { return 0.0; }
-    let sample = textureSampleLevel(shape, noise,
-        point * (HEAPED_COARSE_SCALE / HEAPED_PERIOD) + vec3(phase.x, 0.0, phase.y),
-        erosion_mip(footprint, HEAPED_TEXEL / HEAPED_COARSE_SCALE));
-    let coarse = 1.0 - sample.r;
-    cloud_sample_billow = vec3(sample.a, sample.g, sample.b);
-    // Break the weak outer shell into small, vertically stretched frays
-    // without stamping the same detail onto the dense body. Use the
-    // shortest scale for filtering both the view ray and Sun ray samples.
-    let stretched = (point * (HEAPED_COARSE_SCALE * PLUME_FINE_STRETCH) + HEAPED_FINE_OFFSET)
-        / HEAPED_PERIOD;
-    let fine_texel = HEAPED_TEXEL / (HEAPED_COARSE_SCALE * max(PLUME_FINE_STRETCH.x, PLUME_FINE_STRETCH.z));
-    // Fade vertically-stretched fine noise out before it aliases past the
-    // per-pixel angular footprint (Nyquist ~2 fine texels), keeping thin
-    // mid-distance wings joined without vertical stipple on un-reconstructed layers.
-    let fine_weight = 1.0 - smoothstep(1.5, 3.2, footprint / fine_texel);
-    // Reuse the mip-filtered medium and fine Worley octaves already in
-    // `sample` so mid- and far-range banks retain full-contrast isotropic
-    // breakup without an extra read or anisotropic striping.
-    var fine = 1.0 - (0.58 * sample.g + 0.42 * sample.b);
-    if fine_weight > 0.0 {
-        let detail = 1.0 - textureSampleLevel(shape, noise,
-            stretched + vec3(phase.z, 0.0, phase.w), erosion_mip(footprint, fine_texel)).r;
-        fine = mix(fine, detail, fine_weight);
-    }
-    return strength * plume_edge_noise(coarse, fine);
-}
-
-fn plume_edge_noise(coarse: f32, fine: f32) -> f32 {
-    return clamp(PLUME_EDGE_NOISE.x * coarse + PLUME_EDGE_NOISE.y * fine - PLUME_EDGE_NOISE.z, 0.0, 1.0);
-}
-
-// Both values are in normalized profile space. Readers need the mean
-// as well as the sampled threshold to keep weak fringes coherent.
+// The threshold that a plume's profile must beat at a point `height` metres above its base, and the
+// share of its water condensed there. Each reader filters by its own ray's footprint, including its
+// integration step. A light probe reads the noise once and leaves the finest billows out.
 fn plume_thresholds(
-    point: vec3<f32>, shape: texture_3d<f32>, noise: sampler,
-    phase: vec4<f32>, strength: f32, footprint: f32,
+    point: vec3<f32>, height: f32, shape: texture_3d<f32>, noise: sampler,
+    phase: vec4<f32>, strength: f32, footprint: f32, fine: bool,
 ) -> vec2<f32> {
-    return vec2(plume_threshold(point, shape, noise, phase, strength, footprint),
-        PLUME_THRESHOLD_MEAN * strength);
-}
-
-// Lightweight coarse-only threshold for secondary light probes: one shape fetch,
-// keeping the fine octave at its 0.5 mean.
-fn plume_coarse_thresholds(
-    point: vec3<f32>, shape: texture_3d<f32>, noise: sampler,
-    phase: vec4<f32>, strength: f32, footprint: f32,
-) -> vec2<f32> {
-    if strength == 0.0 { return vec2(0.0); }
-    let coarse = 1.0 - textureSampleLevel(shape, noise,
+    let condensed = plume_base_share(height);
+    if strength == 0.0 { return vec2(0.0, condensed); }
+    let texel = HEAPED_TEXEL / HEAPED_COARSE_SCALE;
+    let octaves = textureSampleLevel(shape, noise,
         point * (HEAPED_COARSE_SCALE / HEAPED_PERIOD) + vec3(phase.x, 0.0, phase.y),
-        erosion_mip(footprint, HEAPED_TEXEL / HEAPED_COARSE_SCALE)).r;
-    return vec2(strength * plume_edge_noise(coarse, 0.5), PLUME_THRESHOLD_MEAN * strength);
+        erosion_mip(footprint, texel)).agb;
+    cloud_sample_billow = octaves;
+    var domes = plume_domes(octaves);
+    // The finer read's broad billows are 16 of its texels across. Let it go before they alias.
+    let finer = footprint * PLUME_FINE_STRETCH / texel;
+    let share = 1.0 - smoothstep(4.0, 9.0, finer);
+    if fine && share > 0.0 {
+        let frayed = plume_domes(textureSampleLevel(shape, noise,
+            (point * (HEAPED_COARSE_SCALE * PLUME_FINE_STRETCH) + HEAPED_FINE_OFFSET) / HEAPED_PERIOD
+                + vec3(phase.z, 0.0, phase.w), log2(max(1.0, finer))).agb);
+        domes.z = mix(domes.z, dot(PLUME_FRAY, frayed.xy), share);
+    }
+    return vec2(strength * plume_foot(height) * plume_crease(domes), condensed);
 }

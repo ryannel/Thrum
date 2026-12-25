@@ -112,12 +112,14 @@ impl Far {
         &self,
         anchor: [f64; 2],
         types: &[Type],
-        model: Profile,
+        newer: f64,
     ) -> [geometry::Word; HEADER_WORDS] {
         let Some(stamps) = self.stamps else {
             return [[0; 4]; HEADER_WORDS];
         };
         let [a, b] = stamps.map(|stamp| resolve_type(types, stamp.parameters.kind));
+        let [older, last] = stamps.map(|stamp| stamp.time);
+        let lift = crate::noise::plume_lift(older + (last - older) * newer);
         // Column windows can have older stamps than the heaped keys.
         // A mixed type's base and depth interpolate within these bounds.
         // The small pad includes f32 packing of each column's height sum.
@@ -136,7 +138,7 @@ impl Far {
                 self.apron as f32,
             ]
             .map(f32::to_bits),
-            [a.base as f32, b.base as f32, model.puff_fade as f32, 0.0].map(f32::to_bits),
+            [a.base as f32, b.base as f32, 0.0, lift].map(f32::to_bits),
             [
                 a.deck as f32,
                 b.deck as f32,
@@ -154,8 +156,8 @@ fn same_weather(a: RowStamp, b: RowStamp) -> bool {
         && a.procedural_share.to_bits() == b.procedural_share.to_bits()
 }
 
-// Each mip is averaged from base texels with a zero border. The box's extent
-// stays fixed at each level, and the outer voxel at each side stays empty.
+// Each mip is averaged from base texels with a zero border, but for the base plane, which a heap
+// stands on. The box's extent stays fixed at each level.
 const SIDES: [usize; 4] = [
     HEAPED_PLUME_SIDE,
     1 + ((HEAPED_PLUME_SIDE - 1) >> 1),
@@ -184,19 +186,22 @@ fn profile_mips() -> &'static ProfileMips {
                 for y in 0..mip_side {
                     for z in 0..mip_side {
                         for x in 0..mip_side {
-                            if [x, y, z].iter().any(|&v| v == 0 || v + 1 == mip_side) {
+                            let edge = |v| v == 0 || v + 1 == mip_side;
+                            if edge(x) || edge(z) || y + 1 == mip_side {
                                 bytes.push(0);
                                 continue;
                             }
                             let mut sum = 0;
-                            for sy in y * scale - radius..y * scale + radius {
+                            for sy in (y * scale).saturating_sub(radius)..y * scale + radius {
                                 for sz in z * scale - radius..z * scale + radius {
                                     for sx in x * scale - radius..x * scale + radius {
                                         sum += usize::from(profile[(sy * side + sz) * side + sx]);
                                     }
                                 }
                             }
-                            bytes.push(u8::try_from(sum / scale.pow(3)).expect("byte average"));
+                            let rows = if y == 0 { radius } else { scale };
+                            let average = sum / (rows * scale * scale);
+                            bytes.push(u8::try_from(average).expect("byte average"));
                         }
                     }
                 }

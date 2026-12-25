@@ -52,6 +52,7 @@ impl WeatherPreset {
             kind,
             wind: [10.0, 0.0],
             time_scale: 1.0,
+            tower: None,
         }
     }
 }
@@ -294,6 +295,7 @@ impl CloudSelection {
                 kind: 1.0,
                 wind: [0.0; 2],
                 time_scale: 1.0,
+                tower: None,
             },
             Self::Ground(GroundWeather::DawnMist | GroundWeather::ForestMist) => Parameters {
                 wind: [0.0; 2],

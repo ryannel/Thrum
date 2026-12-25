@@ -27,11 +27,7 @@ fn plume_measure(source: PlumeColumn) -> vec2<f32> {
             let lo = segment.range.x;
             let hi = segment.range.y;
             if hi > lo {
-                let slope = (segment.profile.y - segment.profile.x) / (hi - lo);
-                let crossing = select(hi, clamp(lo + (segment.profile.x - lo / p.grid.z)
-                    / (1.0 / p.grid.z - slope), lo, hi), slope < 0.0);
-                let peak = min(segment.profile.x + slope * (crossing - lo), crossing / p.grid.z);
-                coverage = max(coverage, peak * source.strength);
+                coverage = max(coverage, max(segment.profile.x, segment.profile.y));
                 top = hi;
             }
         }
@@ -46,11 +42,10 @@ struct PlumeEvent {
     lane: u32,
     next_band: u32,
     segment: PlumeSegment,
-    strength: f32,
 }
 
 fn empty_plume_event(lane: u32) -> PlumeEvent {
-    return PlumeEvent(0.0, 0.0, lane, 0u, PlumeSegment(vec2(0.0), vec2(0.0)), 0.0);
+    return PlumeEvent(0.0, 0.0, lane, 0u, PlumeSegment(vec2(0.0), vec2(0.0)));
 }
 
 fn plume_event(column: vec2<f32>, indices: u32, height: f32, cached: PlumeEvent) -> PlumeEvent {
@@ -61,7 +56,6 @@ fn plume_event(column: vec2<f32>, indices: u32, height: f32, cached: PlumeEvent)
         let lane = event.lane;
         let index = geometry[indices + lane / 4u][lane % 4u];
         let source = plume_column(column, index);
-        event.strength = source.strength;
         event.end = NO_EVENT;
         event.profile = 0.0;
         if source.strength == 0.0 { return event; }
@@ -97,7 +91,7 @@ fn plume_event(column: vec2<f32>, indices: u32, height: f32, cached: PlumeEvent)
             let peak = max(mix(segment.profile.x, segment.profile.y, a),
                 mix(segment.profile.x, segment.profile.y, b));
             event.end = end;
-            event.profile = event.strength * min(peak, end / p.grid.z);
+            event.profile = peak;
             event.next_band = band + 1u;
             return event;
         }
@@ -159,7 +153,7 @@ fn plume_heap_at(column: vec2<f32>, range: vec2<u32>, deck: vec2<f32>) -> vec4<f
             profile = max(profile, event.profile);
         }
         if profile > 0.0 {
-            subtotal += excess(height, end, firm(profile), deck);
+            subtotal += excess(height, end, plume_solid(profile, 0.0) * plume_base_share(end), deck);
             terms += 1u;
             if terms == 16u {
                 area += subtotal;

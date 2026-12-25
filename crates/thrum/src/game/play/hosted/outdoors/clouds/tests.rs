@@ -7,13 +7,18 @@ use crate::num;
 ///
 /// Every ray starts somewhere else, so a few hundred of them stand for the whole sky.
 fn hidden(field: &Field, weather: &Weather) -> f64 {
-    const RAYS: u32 = 240;
     let shown = weather.shown(false);
+    hidden_by(field, step(shown.coverage), step(shown.kind))
+}
+
+fn hidden_by(field: &Field, coverage: f64, kind: f64) -> f64 {
+    const RAYS: u32 = 240;
     let parameters = Parameters {
-        coverage: step(shown.coverage),
-        kind: step(shown.kind),
+        coverage,
+        kind,
         wind: [0.0; 2],
         time_scale: 1.0,
+        tower: None,
     };
     let lowest = 3.0_f64.to_radians().sin();
     let hides = |ray: u32| {
@@ -24,8 +29,8 @@ fn hidden(field: &Field, weather: &Weather) -> f64 {
         let along = (1.0 - up * up).sqrt();
         let (turn, rise) = (ray * 2.399_963, (up * 110.0).clamp(20.0, 90.0));
         let mut depth = 0.0;
-        let mut height = 900.0;
-        while height < 4600.0 && depth < 0.7 {
+        let mut height = 750.0;
+        while height < 4400.0 && depth < 0.7 {
             let far = height / up * along;
             let point = [
                 from[0] + far * turn.cos(),
@@ -106,4 +111,19 @@ fn a_device_that_cannot_keep_the_clouds_light_says_so() {
     light.without = Some(NoLightCache::TooLarge { bytes: 40 << 20 });
     let line = slow_light(&light).unwrap();
     assert!(line.contains("40 MiB where it offers 32"), "{line}");
+}
+
+#[test]
+#[ignore = "prints what the cover tables hold"]
+fn measure() {
+    let field = field();
+    for kind in [0.0, 0.17, 0.333, 0.4, 0.45, 0.5, 0.55, 0.6, 0.667, 0.8, 1.0] {
+        let row: Vec<_> = [
+            0.2, 0.3, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 1.0,
+        ]
+        .iter()
+        .map(|&coverage| format!("{coverage}:{:.2}", hidden_by(&field, coverage, kind)))
+        .collect();
+        println!("{kind} {}", row.join(" "));
+    }
 }

@@ -98,6 +98,7 @@ fn solar_transmission(gpu: &Opened) {
                     coverage: 0.9,
                     kind: 1.0,
                     time_scale: 1.0,
+                    tower: None,
                 },
                 ..GameSetup::default()
             },

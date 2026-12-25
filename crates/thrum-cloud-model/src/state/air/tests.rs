@@ -8,6 +8,7 @@ fn weather(wind: [f64; 2]) -> State {
             kind: 0.,
             wind,
             time_scale: 1.,
+            tower: None,
         },
         1.,
         0,

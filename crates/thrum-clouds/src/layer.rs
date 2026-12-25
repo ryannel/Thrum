@@ -151,6 +151,28 @@ pub(crate) struct Uniform {
     /// share of a clear day's light that the ground is expected to get, and the share of a far sky's
     /// gaps that banks close.
     look: [f32; 4],
+    /// The high ice's optical depth, and how far the wind has carried it in x and z.
+    high: [f32; 4],
+}
+
+/// The period of the high ice's noise in metres, as `layer/ice.wgsl` has it. Every read of it is a
+/// whole number of times finer.
+const ICE_PERIOD: f64 = 52_000.0;
+
+/// The ice stands thinnest in a dry sky, and a closed deck hides it.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "wrapped at the noise's period"
+)]
+fn high_ice(depth: f64, kind: Type, coverage: f64, travel: [f64; 2]) -> [f32; 4] {
+    let smooth = |share: f64| {
+        let share = share.clamp(0.0, 1.0);
+        share * share * (3.0 - 2.0 * share)
+    };
+    let shown = smooth(coverage / 0.3) * (1.0 - smooth((kind.deck - 0.55) / 0.4));
+    // The wind up there is stronger than the one that moves the heaps.
+    let [x, z] = travel.map(|axis| (1.7 * axis).rem_euclid(ICE_PERIOD) as f32);
+    [(depth * shown) as f32, x, z, 0.0]
 }
 
 #[derive(Clone, Copy)]
@@ -248,6 +270,8 @@ pub(crate) struct Layer {
     profile_extent: [u32; 2],
     follows_extent: bool,
     deck_light: DeckLight,
+    /// The most optical depth that the high ice has.
+    pub(crate) high_ice: f64,
     local_volumes: bool,
     render_extent: [u32; 2],
     overlay: Option<overlay::Overlay>,
@@ -701,6 +725,7 @@ impl Layer {
                 f64::from(phase[2]),
                 f64::from(sun_direction[1]),
             ),
+            high: high_ice(self.high_ice, kind, parameters.coverage, travel),
         };
         self.queue
             .write_buffer(&self.params, 0, bytemuck::bytes_of(&uniform));

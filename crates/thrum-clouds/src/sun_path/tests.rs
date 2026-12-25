@@ -15,6 +15,7 @@ fn batched_rows_respect_age_across_uneven_submissions_and_a_shorter_bound() {
             kind: 1.0,
             wind: [0.0; 2],
             time_scale: 1.0,
+            tower: None,
         },
         procedural_share: 1.0,
     };
@@ -76,6 +77,7 @@ fn schedule_state() -> State {
             kind: 1.0,
             wind: [0.0; 2],
             time_scale: 1.0,
+            tower: None,
         },
         0.5,
         16,
@@ -427,6 +429,7 @@ fn ground_goes_evenly(sun_moves: bool) {
                 kind: 1.0,
                 wind: [0.0; 2],
                 time_scale: 1.0,
+                tower: None,
             },
             [0.0; 2],
             [0.0; 2],

@@ -41,6 +41,7 @@ fn heaped_column_erodes_the_weather_volume_profile_at_the_core_overlap_and_fade(
             kind: 1.0,
             wind: [0.0; 2],
             time_scale: 1.0,
+            tower: None,
         },
         1.0,
         0,

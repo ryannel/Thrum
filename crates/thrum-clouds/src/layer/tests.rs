@@ -110,12 +110,14 @@ fn refresh_cycle_keeps_stride_two_and_history_through_5s_ramp_at_60_and_120_hz()
         kind: 1.0,
         wind: [10.0, 0.0],
         time_scale: 1.0,
+        tower: None,
     };
     let overcast = Parameters {
         coverage: 1.0,
         kind: 0.0,
         wind: [10.0, 0.0],
         time_scale: 1.0,
+        tower: None,
     };
     let dt = 1.0 / 60.0;
 
@@ -654,7 +656,8 @@ fn shader_record_matches_rust_offsets() {
             volume,
             puff_noise,
             previous_camera,
-            look
+            look,
+            high
         )],
     );
 }

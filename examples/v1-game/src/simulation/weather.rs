@@ -102,6 +102,7 @@ impl Weather {
             kind: 0.66,
             wind: [2.0, 0.0],
             time_scale: 1.0,
+            tower: None,
         };
         let mut state = thrum_cloud_model::State::new(initial, 0.7, 0)?;
         state.set_ground(thrum_cloud_model::GroundState::new(

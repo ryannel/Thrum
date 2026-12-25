@@ -120,6 +120,7 @@ fn build_forest_sim(tree: Arc<Tree>, class: GroundClass) -> (Simulation, thrum_c
         kind: 0.66,
         wind: [2.0, 0.0],
         time_scale: 1.0,
+        tower: None,
     };
     let mut state = State::new(sky, 12.0, 0).expect("cloud state");
     state.set_ground(

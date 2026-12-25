@@ -55,6 +55,7 @@ fn ramp_mapping_uses_predicted_ticks_and_repeated_ticks_write_no_products() {
             kind: 1.0,
             wind: [10.0, 0.0],
             time_scale: 60.0,
+            tower: None,
         };
         let mut state = State::new(p, 10.0, 0).unwrap();
         state

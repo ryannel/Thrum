@@ -46,6 +46,7 @@ impl Selection {
                 kind: 0.42,
                 wind: [-2.94, -0.59],
                 time_scale: if self.fast { 8. } else { 1. },
+                tower: None,
             },
             5.,
             0,

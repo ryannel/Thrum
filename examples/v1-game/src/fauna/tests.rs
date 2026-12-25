@@ -31,6 +31,7 @@ fn build_sim(seed: u64, initial_hour: f64) -> Simulation {
             kind: 0.66,
             wind: [2.0, 0.0],
             time_scale: 1.0,
+            tower: None,
         },
         0.7,
         0,

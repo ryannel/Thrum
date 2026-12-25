@@ -190,6 +190,7 @@ pub(crate) fn game(amount: f64) -> Result<SkyGame, String> {
             kind: 1.,
             wind: [0.3, 0.1],
             time_scale: 1.,
+            tower: None,
         },
         5.,
         0,

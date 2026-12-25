@@ -259,109 +259,57 @@ fn cloud_valley_low_taps(point: vec3<f32>, footprint: f32, distance: f32, transm
     return light;
 }
 
-// Unified multi-scale low-Sun, sunset, and twilight lighting for the sparse
-// valley sky. Preserves the shared optical path: direct and multi-scale
-// scatter decay smoothly over the committed Sun optical depth, the brightest
-// thin rim stays within a few degrees of the Sun disc, and ambient sky/ground
-// fill always attenuates with optical depth through the committed density.
-fn cloud_valley_low_source(point: vec3<f32>, light: CloudLowLight,
-                           solar: vec3<f32>, phases: vec3<f32>,
-                           extinction: f32, sun_depth: f32, column_depths: vec2<f32>,
-                           sun_alignment: f32, twilight: f32, distance: f32,
-                           horizon_light: vec4<f32>, ray_sky: vec4<f32>) -> vec3<f32> {
-    let relief_weight = light.weight;
-    // Past the local light the sky is a guess: a heap's open flank, and under a
-    // closed deck what the condensate above the sample lets through.
-    let open = cloud_sky_open(vec3(0.0, column_depths.x, 0.0));
-    var sky_access = min(0.34, open);
-    var billow_relief = mix(0.25, 0.55, open);
-    if relief_weight > 0.0 {
-        let slope = (extinction - mix(light.probes.y, light.probes.z, 0.35)) / max(extinction, 0.10 * cloud.physical.x);
-        let shoulder = smoothstep(-0.35, 0.72, slope);
-        sky_access = mix(sky_access, light.probes.x, relief_weight);
-        billow_relief = mix(billow_relief, shoulder, relief_weight);
-    }
-    let profile = clamp(extinction / cloud.physical.x, 0.0, 1.0);
-    let fringe = 1.0 - smoothstep(0.035, 0.55, profile);
-    var eff_sun_depth = sun_depth;
-    var micro_relief = 0.5;
+// The light that a sample of a heap sends to the eye, at every height of the Sun.
+//
+// `sun_depth` is what the Sun's light has come through. Light that has scattered many times has come
+// by other ways too, so it dims more slowly with that depth: each of three orders keeps less of the
+// beam's direction and reaches deeper, and the deeper ones need open sky beside the sample to come
+// in by. That is what makes a lit side white, a far side grey and a base dark. The colours are the
+// Sun's and the sky's own at the time of day, so dawn and dusk need nothing of their own.
+fn cloud_heap_light(point: vec3<f32>, light: CloudLowLight, solar: vec3<f32>, phases: vec3<f32>,
+                     extinction: f32, sun_depth: f32, sun_alignment: f32, twilight: f32, distance: f32,
+                     horizon_light: vec4<f32>, ray_sky: vec4<f32>) -> vec3<f32> {
+    // Past the local light the sky is a guess: a heap's open flank.
+    var open = mix(0.34, light.probes.x, light.weight);
+    var depth = sun_depth;
     if cloud_billow_detail {
-        // Multi-scale air-frame Worley billow heights (broad, medium, fine) from
-        // the sample's existing shape_noise fetch: separate nested lobes and folds
-        // inside thick shaded bodies without extra reads or screen-space grain.
-        let lobe = 0.44 * cloud_sample_billow.x + 0.38 * cloud_sample_billow.y + 0.18 * cloud_sample_billow.z;
-        micro_relief = smoothstep(0.14, 0.86, lobe);
-        let body_w = smoothstep(0.06, 0.35, profile);
-        billow_relief = mix(billow_relief, billow_relief * 0.42 + micro_relief * 0.58, body_w);
-        sky_access *= mix(1.0, mix(0.45, 1.35, micro_relief), body_w);
-        // Local crevice self-shadowing inside thick bodies while preserving
-        // translucent undersides where profile is lower.
-        eff_sun_depth += smoothstep(0.28, 0.78, profile) * (1.0 - micro_relief) * 1.1;
+        // The light cache is coarser than the billows. A crease between two sees less of the Sun and
+        // of the sky than the crown of one, and the sample's own noise says which it is in.
+        let fold = plume_crease(plume_domes(cloud_sample_billow));
+        depth += 1.6 * fold;
+        open *= mix(1.15, 0.45, fold);
     }
-    let sky_depths = cloud_plume_sky_near(point, extinction, twilight, light.sky_far);
-    let g = cloud.erosion.z;
-    let depth_above = max(column_depths.x, sky_depths.x);
-    let depth_below = max(column_depths.y, sky_depths.y);
-    // Two-stream diffuse transmittance through the committed density field.
-    let col_upper_t = 1.0 / (1.0 + 0.75 * (1.0 - g) * depth_above);
-    let col_lower_t = 1.0 / (1.0 + 0.75 * (1.0 - g) * depth_below);
-    let relief = mix(0.36, 1.34, billow_relief);
+    // Seen against the Sun a thin edge is brighter than a display shows, and only its glow is wanted.
+    let rim = smoothstep(0.985, 0.9992, sun_alignment);
+    let cap = vec2(mix(0.10, 0.22, rim), mix(0.055, 0.075, rim));
+    let forward = phases.xy * inverseSqrt(vec2(1.0) + (phases.xy / cap) * (phases.xy / cap));
+    let beam = cloud_solar_beam(vec3(forward, phases.z), depth, cloud.scattering.xyz);
+    let scattered = 0.026 * exp(-0.52 * depth)
+        + 0.030 * exp(-0.14 * depth) * (0.25 + 0.75 * open)
+        + 0.013 * exp(-0.025 * depth) * (0.15 + 0.85 * open);
 
-    // Keep the brightest thin rim within a few degrees of the Sun disc
-    // (~2.3..7.2 deg) rather than a uniform 360-degree silhouette halo.
-    let sun_rim = smoothstep(0.992, 0.9992, sun_alignment);
-    let phase_cap = vec2(mix(0.040, 0.11, twilight * sun_rim),
-                         mix(0.034, 0.044, twilight * sun_rim));
-    let capped_xy = phases.xy
-        * inverseSqrt(vec2(1.0) + (phases.xy / phase_cap) * (phases.xy / phase_cap));
-    let beam = cloud_solar_beam(vec3(capped_xy, phases.z), eff_sun_depth, cloud.scattering.xyz);
-
-    let thin_damp = 1.0 - mix(0.84, 0.18, sun_rim) * exp(-0.95 * eff_sun_depth) * fringe;
-    // Concentrate sunset edge brightness on Sun-exposed protruding billows and
-    // let sheltered perimeter fringes fall off so no uniform pale contour wraps
-    // the shaded mass, while preserving the warm translucent underside.
-    let sun_exposure = exp(-0.18 * eff_sun_depth);
-    let rim_exposed = clamp(sun_exposure * (0.35 + 0.65 * micro_relief) + 0.55 * sun_rim, 0.0, 1.0);
-    let edge_keep = select(1.0, mix(1.0, mix(0.28, 1.05, rim_exposed), fringe), cloud_billow_detail);
-
-    // Multi-scale exponential scattering grades smoothly across grazing chords
-    // (tau_sun = 0..60) without a cel-shaded contour step.
-    let scatter = 0.0010
-        + (0.015 * exp(-0.028 * eff_sun_depth) + 0.022 * exp(-0.13 * eff_sun_depth))
-            * (0.18 + 0.82 * sky_access) * relief * edge_keep
-        + 0.024 * exp(-0.48 * eff_sun_depth) * thin_damp * mix(0.55, 1.15, billow_relief);
-
+    // The sky above lights a crown, the ground below a base, and the bright horizon under a low Sun
+    // the flank that faces it.
     let hemispheric = cloud_ambient[0].rgb;
     let luminance = vec3(0.2126, 0.7152, 0.0722);
-    let low_sky = 0.10 * horizon_light.rgb;
-    let side_cap = 0.85 * dot(luminance, hemispheric);
-    let side = low_sky * min(1.0, side_cap / max(dot(luminance, low_sky), 1e-8));
-    let sun_open = exp(-0.26 * sky_depths.x) * col_upper_t;
-
-    let local_sky = (0.14 + 0.78 * sky_access) * relief;
-    let upper_factor = col_upper_t * mix(0.55, local_sky, relief_weight) * edge_keep;
-    let lower_factor = col_lower_t
-        * mix(0.35, (0.12 + 0.34 * sky_access) * mix(0.62, 1.18, billow_relief), relief_weight);
-    let side_gate = select(
-        mix(0.45, 1.15, billow_relief),
-        mix(0.20, 1.15, billow_relief) * (0.25 + 0.75 * sun_exposure) * edge_keep,
-        cloud_billow_detail,
-    );
-    var ambient = upper_factor * hemispheric
-        + lower_factor * cloud_ground * cloud_ambient[1].rgb
-        + sun_open * side * horizon_light.w * side_gate;
-
-    // At twilight, cap distant/unlit ambient luminance against the local sky
-    // along the view ray so horizon banks never glow cyan-cream above the sky.
+    let high = clamp((point.y - cloud.heights.x) / 900.0, 0.0, 1.0);
+    var ambient = (0.08 + 0.62 * open) * hemispheric
+        + (0.05 + 0.20 * open) * (1.0 - 0.6 * high) * cloud_ground * cloud_ambient[1].rgb;
+    if horizon_light.w > 0.0 {
+        let low_sky = 0.10 * horizon_light.rgb;
+        let most = 0.85 * dot(luminance, hemispheric);
+        let side = low_sky * min(1.0, most / max(dot(luminance, low_sky), 1e-8));
+        let seen = exp(-0.26 * cloud_plume_sky_near(point, extinction, twilight, light.sky_far).x);
+        ambient += seen * horizon_light.w * side;
+    }
+    // After sunset no bank glows above the sky it stands in front of.
     if ray_sky.w > 0.0 {
         let distant = smoothstep(18000.0, 42000.0, distance);
-        let sky_cap = mix(0.72, 0.42, distant) * dot(luminance, ray_sky.rgb);
-        let amb_lum = dot(luminance, ambient);
-        let scale = min(1.0, sky_cap / max(amb_lum, 1e-8));
+        let most = mix(0.72, 0.42, distant) * dot(luminance, ray_sky.rgb);
+        let scale = min(1.0, most / max(dot(luminance, ambient), 1e-8));
         ambient = mix(ambient, ambient * scale, ray_sky.w);
     }
-
-    return solar * (beam * thin_damp + scatter) + ambient;
+    return solar * (beam + scattered) + ambient;
 }
 
 // Six balanced offsets in the plane across the Sun ray.
@@ -494,52 +442,6 @@ fn cloud_daylight_taps(point: vec3<f32>, world: vec3<f32>, footprint: f32, dista
         light.probes = cloud_sky_probes(point, footprint, 0.35);
     }
     return light;
-}
-
-fn cloud_daylight_source(light: CloudDaylightLight, solar: vec3<f32>, phases: vec3<f32>,
-                         extinction: f32, fog_depth: f32) -> vec3<f32> {
-    var sun_depth = light.sun_depth + fog_depth;
-    // Attenuate strong Mie forward-scatter phase peaks before exponential
-    // solar attenuation so sunlit billow gradients (sun_depth = 0..4) remain
-    // sculpted on close backlit banks without clipping SDR white.
-    let phase_cap = vec2(0.042, 0.040);
-    let capped_xy = phases.xy
-        * inverseSqrt(vec2(1.0) + (phases.xy / phase_cap) * (phases.xy / phase_cap));
-
-    var sky_access = 0.34;
-    var billow_relief = 0.65;
-    if light.local > 0.0 {
-        let slope = (extinction - mix(light.probes.y, light.probes.z, 0.35)) / max(extinction, 0.10 * cloud.physical.x);
-        let shoulder = smoothstep(-0.35, 0.72, slope);
-        sky_access = mix(sky_access, light.probes.x, light.local);
-        billow_relief = mix(billow_relief, shoulder, light.local);
-    }
-    let profile = clamp(extinction / cloud.physical.x, 0.0, 1.0);
-    let fringe = 1.0 - smoothstep(0.035, 0.55, profile);
-    if cloud_billow_detail {
-        let lobe = 0.44 * cloud_sample_billow.x + 0.38 * cloud_sample_billow.y + 0.18 * cloud_sample_billow.z;
-        let micro_relief = smoothstep(0.18, 0.82, lobe);
-        let body_w = smoothstep(0.06, 0.35, profile);
-        billow_relief = mix(billow_relief, billow_relief * 0.40 + micro_relief * 0.60, body_w);
-        sky_access *= mix(1.0, mix(0.48, 1.32, micro_relief), body_w);
-        sun_depth += body_w * (1.0 - micro_relief) * 1.4;
-    }
-    let beam = cloud_solar_beam(vec3(capped_xy, phases.z), sun_depth, cloud.scattering.xyz);
-    // Damp unattenuated forward blowout on optically thin fringes so
-    // background sky shows through the outer overhang.
-    let thin_damp = 1.0 - 0.82 * exp(-0.9 * sun_depth) * fringe;
-    // Keep exposed shoulders crisp and bright while modulating deeper scatter
-    // and sky fill by local sky access and billow relief so sheltered recesses
-    // and leeward undersides carve real cumulus depth.
-    let relief = mix(0.38, 1.32, billow_relief);
-    let scatter = 0.0014
-        + (0.014 * exp(-0.032 * sun_depth) + 0.022 * exp(-0.15 * sun_depth)) * (0.20 + 0.80 * sky_access) * relief
-        + 0.028 * exp(-0.52 * sun_depth) * thin_damp;
-    let fringe_fill = select(0.62 + 0.38 * fringe, mix(0.76, 0.52, fringe), cloud_billow_detail);
-    let sky_fill = (0.05 + 0.50 * sky_access * fringe_fill) * relief;
-    let lower_fill = (0.04 + 0.16 * sky_access) * mix(0.65, 1.15, billow_relief);
-    let ambient = sky_fill * cloud_ambient[0].rgb + lower_fill * cloud_ground * cloud_ambient[1].rgb;
-    return solar * (beam * thin_damp + scatter) + ambient;
 }
 
 fn cloud_bank_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32, distance: f32) -> CloudBankSun {

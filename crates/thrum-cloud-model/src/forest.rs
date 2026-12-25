@@ -264,6 +264,7 @@ impl ForestDay {
                     kind,
                     wind: clouds.parameters().wind,
                     time_scale: 1.0,
+                    tower: None,
                 }
             })
         });

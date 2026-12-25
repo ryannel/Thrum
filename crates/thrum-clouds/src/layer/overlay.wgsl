@@ -77,7 +77,7 @@ fn trace_overlay(@builtin(global_invocation_id) id: vec3<u32>) {
                     if SHARED_LIGHT {
                         let deck = column.w / upper_sigma;
                         if deck < 1.0 {
-                            source = cloud_heap_source(point, world, solar, phases, upper_sigma, column.yz, ray, at);
+                            source = cloud_heap_source(point, world, solar, phases, upper_sigma, ray, at);
                         }
                         if deck > 0.0 {
                             source = mix(source, cloud_deck_source(top_sun, phases,
@@ -107,6 +107,9 @@ fn trace_overlay(@builtin(global_invocation_id) id: vec3<u32>) {
             distance += step;
         }
     }
+    let ice = cloud_high_ice(camera, ray, 1.0 / f32(size.y));
+    scattering += transmission * ice.light;
+    transmission *= ice.transmittance;
     // Below the horizon the chart is ground in clear daylight, which this sky does not give it.
     let below = cloud_below_seen(cloud_below(ray.y));
     scattering += transmission * below.rgb;

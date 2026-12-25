@@ -259,6 +259,7 @@ mod tests {
             kind: 1.0,
             wind: [0.0; 2],
             time_scale: 1.0,
+            tower: None,
         };
         (front, controls)
     }

@@ -9,6 +9,7 @@ pub fn parameters(coverage: f64, kind: f64) -> Parameters {
         kind,
         wind: [0.0; 2],
         time_scale: 1.0,
+        tower: None,
     }
 }
 

@@ -40,6 +40,7 @@ fn parameters([coverage, kind]: [f64; 2], wind: [f64; 2]) -> Parameters {
         kind,
         wind,
         time_scale: 1.0,
+        tower: None,
     }
 }
 

@@ -1,31 +1,27 @@
-//! Baked connected cloud profiles in the same air-frame lattice as the puff source.
+//! Heaps of cloud in the air-frame lattice: where they stand, how large they are and how they live.
 use super::{
-    Cell, Column, Field, ProceduralColumn,
-    puff::{column::Deck, firm},
+    Cell, Column, Field, ProceduralColumn, billow::plume_edge_density, puff::column::Deck,
 };
 use crate::{Parameters, smooth};
-use std::f64::consts::{PI, TAU};
+use std::f64::consts::TAU;
 
-/// Voxel count along each axis of an authored plume.
+/// Voxel count along each axis of a baked plume.
 pub const HEAPED_PLUME_SIDE: usize = 33;
 const PLUME_INTERVALS: usize = HEAPED_PLUME_SIDE - 1;
 const INTERVALS: f64 = PLUME_INTERVALS as f64;
-const TONGUE_PROFILE: usize = 4;
-const SHEARED_PROFILE: usize = TONGUE_PROFILE + 1;
-const RISING_PROFILE: usize = SHEARED_PROFILE + 1;
-const PROFILE_COUNT: usize = RISING_PROFILE + 1;
+const PROFILE_COUNT: usize = 8;
 const COLUMN_SUBINTERVALS: u32 = 16;
 // Each half-width is bounded by this fraction of the air-frame pitch.
-const BANK_HALF_WIDTH: f64 = 1.12;
-
+pub(super) const HALF_WIDTH: f64 = 1.12;
 // A rotated support is no wider than the local rectangle's diagonal.
-const BANK_REACH: f64 = std::f64::consts::SQRT_2 * BANK_HALF_WIDTH;
+const REACH: f64 = std::f64::consts::SQRT_2 * HALF_WIDTH;
 const PROFILE_VOXELS: usize = HEAPED_PLUME_SIDE.pow(3);
-/// Unsigned normalized voxel values, ordered by profile, height, Z and X.
+/// Unsigned normalized voxel values, ordered by profile, height, Z and X. Zero height is the base,
+/// which is as wide as the heap stands on.
 pub const HEAPED_PLUME_PROFILES: &[u8; PROFILE_COUNT * PROFILE_VOXELS] =
     include_bytes!("plume-profiles.bin");
 
-/// Transform and committed envelope of one connected heaped cell.
+/// Where one heap stands, and its age.
 #[derive(Clone, Copy, Debug)]
 pub struct HeapedPlume {
     /// Bottom centre in the air frame, anchored at the condensation height.
@@ -38,7 +34,7 @@ pub struct HeapedPlume {
     pub heading: [f64; 2],
     /// Index within the shared baked profiles.
     pub profile: usize,
-    /// Weight of this generation in the committed weather state.
+    /// How much of its profile the heap has: less when it is young or the air is dry.
     pub strength: f64,
     /// Normalized age of this generation.
     pub age: f64,
@@ -56,29 +52,39 @@ impl HeapedPlume {
         local.iter().all(|x| x.abs() < 1.0).then(|| PlumeColumn {
             plume: self,
             grid: local.map(|x| (x + 1.0) * (0.5 * INTERVALS)),
-            delay: crown_delay(local),
+            height: self.height * plume_rise(self.age, crown_delay(local)),
         })
+    }
+
+    /// The least and the most that any column of this heap stands of its full height.
+    pub fn risen(self) -> [f64; 2] {
+        [LATEST, -LATEST].map(|delay| plume_rise(self.age, delay))
     }
 }
 
 struct PlumeColumn {
     plume: HeapedPlume,
     grid: [f64; 2],
-    delay: f64,
+    height: f64,
 }
 
-// Match weather_volume/plume_life.wgsl. The column's signed delay makes
-// adjacent crowns fill at different rates without moving their coordinates.
+// Match weather_volume/plume_life.wgsl. A column's own delay lets the towers of a heap rise one
+// after another out of the base they share.
 fn crown_delay([x, z]: [f64; 2]) -> f64 {
     0.13 * x - 0.08 * z - 0.14 * x * z
 }
+const LATEST: f64 = 0.35;
 
-fn plume_life(profile: f64, height: f64, age: f64, delay: f64) -> f64 {
-    let updraft = height * (0.33 + delay);
-    let growth = smooth((age - updraft) / 0.16);
-    let exposed = 1.0 - profile;
-    let retreat = smooth((age - 0.63) / 0.37);
-    profile * growth * (1.0 - retreat * exposed * exposed)
+/// How much of its full height a column has reached.
+fn plume_rise(age: f64, delay: f64) -> f64 {
+    0.30 + 0.70 * smooth((age - 0.02 - delay) / 0.45)
+}
+
+/// What is left of a profile at a height, 0..=1, of a heap. An old heap thins from its edge inwards,
+/// and its top goes first.
+fn plume_life(profile: f64, height: f64, age: f64, strength: f64) -> f64 {
+    let old = smooth((age - 0.62) / 0.38);
+    (profile * strength - old * 0.85 * (1.0 - 0.25 * (1.0 - height))).max(0.0)
 }
 
 impl PlumeColumn {
@@ -104,7 +110,7 @@ impl PlumeColumn {
             profile,
             layer as f64 / INTERVALS,
             self.plume.age,
-            self.delay,
+            self.plume.strength,
         )
     }
 
@@ -114,7 +120,7 @@ impl PlumeColumn {
         reason = "checked normalized coordinates address only the baked profile"
     )]
     fn at(&self, y: f64) -> f64 {
-        let grid = (y - self.plume.origin[1]) / self.plume.height * INTERVALS;
+        let grid = (y - self.plume.origin[1]) / self.height * INTERVALS;
         if !(0.0..INTERVALS).contains(&grid) {
             return 0.0;
         }
@@ -140,61 +146,27 @@ impl Field {
             let cell = self.cell(i, j, g);
             let age = (time - cell.birth) / cell.life;
             let selected = smooth((selection - cell.threshold) / 0.15);
-            let strength = (PI * age).sin().powi(2) * selected * share;
+            let strength = (std::f64::consts::PI * age).sin().powi(2) * selected * share;
             if strength > 0.0 && (0.0..1.0).contains(&age) {
                 visit(cell, age, strength);
             }
         }
     }
 
-    /// Conservative horizontal support radius of a rotated bank, in metres.
+    /// Conservative horizontal support radius of a rotated heap, in metres.
     pub fn heaped_bank_reach(&self) -> f64 {
-        self.profile.pitch * BANK_REACH
+        self.profile.pitch * REACH
     }
 
-    fn regional_weather(&self, centre: [f64; 2], coverage: f64) -> [f64; 7] {
+    /// How moist the air is, 0..=1. Broad regions differ, so that heaps stand in groups with open
+    /// sky between.
+    fn moisture(&self, centre: [f64; 2]) -> f64 {
         let [x, z] = centre.map(|axis| axis / self.profile.pitch);
-        let broad = self.noise([x / 4.7 + 2.535, z / 3.4 + 0.77, 0.0], 311);
-        let margin = self.noise([x / 2.4 - 0.27, z / 2.0 + 0.39, 0.0], 312);
-        // Keep the humid bank regime connected. A high margin field instead
-        // selects broken, less crowded banks. It changes the coverage
-        // threshold and the shapes of the cells that survive, in world space.
-        let broken = smooth((margin - 0.46) / 0.25);
-        let wetness = (0.78 * broad + 0.22 * margin) - broken * (0.10 + 0.23 * (1.0 - broad));
-        let threshold = 1.16 - 1.32 * coverage;
-        // A broad dry corridor is not uniformly empty. Intermediate-moisture
-        // tongues of the finer regional field support isolated lower ranks.
-        // The driest interiors and the main (higher) updraft regime keep
-        // their original envelope, including the staggered bank at the front.
-        let tongue = smooth((margin - 0.40) / 0.08)
-            * (1.0 - smooth((margin - 0.53) / 0.11))
-            * smooth((broad - 0.07) / 0.10)
-            * (1.0 - smooth((broad - 0.24) / 0.23));
-        let local_wetness = wetness + tongue * (0.565 - wetness).max(0.0);
-        let growth = smooth((local_wetness - threshold + 0.16) / 0.38);
-        // Open saddles between the compact updrafts of the drier bank
-        // margins without thinning their individual condensed interiors.
-        let spread_base = 0.82 + 0.18 * smooth((broad - 0.48) / 0.32);
-        let spread = (1.0 - 0.43 * broken) * spread_base;
-        // Localized updrafts can be narrow without having to be short.
-        // Leave the cloud bases level but avoid scaling both axes together.
-        let rise = 1.0 - 0.36 * broken * (1.0 - smooth((broad - 0.55) / 0.33));
-        // A staggered front belongs to the air frame, not the current
-        // coverage control. Keep it on the humid side of broken weather
-        // and out of the densest part of a regional bank.
-        let front = smooth((wetness - 0.43) / 0.078)
-            * (1.0 - smooth((wetness - 0.561) / 0.025))
-            * (1.0 - broken);
-        // The coverage envelope alone makes sites disappear but leaves the
-        // survivors looking like one row of similar puffs. Broad moist lobes
-        // favour wide overlapping crowns. Across their tongues and saddles,
-        // select shallow stretched banks between the upright ones.
-        let overlap = smooth((broad - 0.44) / 0.34);
-        let shelf = smooth((margin - 0.33) / 0.37).max(tongue);
-        [growth, spread, rise, front, overlap, shelf, tongue]
+        0.62 * self.noise([x / 4.3 + 2.535, z / 3.6 + 0.77, 0.0], 311)
+            + 0.38 * self.noise([x / 1.9 - 0.27, z / 1.7 + 0.39, 0.0], 312)
     }
 
-    /// Visit every evolved bank of one air-frame lattice site.
+    /// Visit every heap of one air-frame lattice site.
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -209,20 +181,18 @@ impl Field {
         mut visit: impl FnMut(HeapedPlume),
     ) {
         let kind = self.kind(parameters.kind);
-        // Keep the banks in intermediate weather optically thick where a
-        // mature updraft has formed. Uniformly diluting them by the deck
-        // share leaves the core in the erosion band, so the whole bank
-        // reads as stipple. Retire the heaped form into the closed ceiling.
-        let share = share * (1.0 - smooth((kind.deck - 0.38) / 0.62));
+        if let Some(tower) = parameters.tower {
+            self.visit_tower(tower, [i, j], kind, share, &mut visit);
+        }
+        // Heaps go into the closed ceiling as the kind of cloud becomes a deck.
+        let share = share * (1.0 - smooth((kind.deck - 0.6) / 0.4));
         if parameters.coverage <= 0.0 || share <= 0.0 {
             return;
         }
-        // Intermediate weather puts more condensate into each surviving
-        // updraft instead of stamping a faint one at nearly every site.
-        // Keep clearings regional, including in the horizon ranks.
-        let broken = 4.0 * kind.deck * (1.0 - kind.deck);
-        let coverage = parameters.coverage * (1.0 - 0.26 * broken);
+        // The type before the last is one of banks: wider heaps, lower for their width, that meet.
+        let bank = ((self.types.len() - 1) as f64 * (1.0 - parameters.kind)).min(1.0);
         let depth = self.types[self.types.len() - 1].depth;
+        let pitch = self.profile.pitch;
         let generation = (time / self.profile.period - self.random(i, j, 0, 1)).floor() as i64;
         for g in [generation.wrapping_sub(1), generation] {
             let cell = self.cell(i, j, g);
@@ -230,82 +200,29 @@ impl Field {
             if !(0.0..1.0).contains(&age) {
                 continue;
             }
-            let [growth, spread, rise, front, overlap, shelf, tongue] =
-                self.regional_weather(cell.centre, coverage);
-            if growth == 0.0 {
+            let random = |stream| self.random(i, j, g, stream);
+            let wanted = 1.06 - 1.22 * parameters.coverage;
+            let moist = 0.62 * self.moisture(cell.centre) + 0.38 * cell.threshold;
+            let vigour = smooth((moist - wanted + 0.14) / 0.44);
+            if vigour == 0.0 {
                 continue;
             }
-            let random = |stream| self.random(i, j, g, stream);
-            // Region selects the profile independently of age and the coverage
-            // control, so two published keys never switch this generation's form.
-            let ordinary = (random(304) * TONGUE_PROFILE as f64) as usize;
-            let profile = if tongue > 0.62 && front < 0.18 {
-                TONGUE_PROFILE
-            } else if front < 0.18 && overlap > 0.85 && ordinary == 1 {
-                // In the wettest interior, a thin lower shoulder feeds
-                // concentrated crowns instead of a broad, deep common foot.
-                RISING_PROFILE
-            } else if front < 0.18 && overlap > 0.24 && (ordinary == 2 || random(310) > 0.62) {
-                // In the humid interior, relief comes from an inclined trail
-                // of uneven updrafts, not from making every base wider. The
-                // staggered front and the low tongues keep their own forms.
-                SHEARED_PROFILE
-            } else {
-                ordinary
-            };
-            let mature_depth = 0.18 + 0.82 * cell.depth;
-            // Stagger the mature banks along a regional front. The small
-            // sites in the transition between dry and humid air occupy
-            // different stations, rather than forming one row of crowns.
-            let pitch = self.profile.pitch;
-            let across = cell.centre[0] / pitch - i as f64;
-            let along = cell.centre[1] / pitch - j as f64;
-            let rear = smooth((across - 0.27) / 0.32);
-            let sheltered = front * rear;
-            let leading = front * (1.0 - rear);
-            // Smaller sheltered crowns retain condensate at their centre
-            // later into the retreat. Their per-voxel erosion still opens
-            // the exposed fringe, and their lifetime and support do not move.
-            let life = smooth(age / 0.23) * smooth((1.0 - age) / (0.33 - 0.095 * sheltered));
-            let strength = life * growth * share;
-            // Both mappings stay inside the generating site. The same
-            // existing horizontal reach is conservative for point and bin queries.
-            let origin_x = cell.centre[0]
-                + pitch * (0.77 * sheltered - 0.28 * leading) * across * (1.0 - across);
-            let free = 1.0 - smooth(front / 0.45);
-            let stagger = 0.58 * free * (2.0 * shelf - 1.0);
-            let origin_z = (j as f64
-                + along
-                + 0.90 * front * (0.05 + 0.52 * rear - along)
-                + stagger * along * (1.0 - along))
-                * pitch;
-            let height = (depth[0] + (depth[1] - depth[0]) * mature_depth)
-                * (0.64 + 0.36 * growth)
-                * (0.86 + 0.14 * random(306))
-                * rise
-                * (1.0 + 0.12 * sheltered - 0.03 * leading)
-                * (1.0 - 0.55 * free * shelf * (1.0 - 0.48 * cell.depth));
-            let width = self.profile.pitch
-                * (0.31 + (BANK_HALF_WIDTH - 0.31) * growth)
-                * (0.69 + 0.31 * random(307))
-                * (0.72 + 0.28 * mature_depth)
-                * spread
-                * (1.0 - 0.12 * leading - 0.14 * sheltered);
-            let stretch = 1.0 + free * (0.50 * overlap + 0.40 * shelf - 0.22);
-            let transverse = 0.61 + 0.32 * random(303) - 0.06 * free * shelf;
-            let half_width = [
-                (width * stretch).min(pitch * BANK_HALF_WIDTH),
-                (width * (transverse + 0.16 * free * overlap * (1.0 - shelf)))
-                    .min(pitch * BANK_HALF_WIDTH),
-            ];
-            let (sin, cos) = (TAU * random(301) - 0.38 * leading).sin_cos();
+            let mix = |a: f64, b: f64, t: f64| a + (b - a) * t;
+            // Many small heaps, and few large ones that tower over them. Banks are all large.
+            let size = mix(random(307).powi(2), 0.5 + 0.5 * random(307), bank);
+            let width =
+                pitch * mix(0.21, 0.74, size) * mix(0.62, 1.2, vigour) * mix(1.0, 1.35, bank);
+            let rise = mix(0.92, 1.45, cell.depth) * mix(0.75, 1.15, vigour) * mix(1.0, 0.55, bank);
+            let half_width = [1.0 + 0.5 * random(303), 0.85 + 0.2 * random(306)]
+                .map(|across| (width * across).min(pitch * HALF_WIDTH));
+            let (sin, cos) = (TAU * random(301)).sin_cos();
             visit(HeapedPlume {
-                origin: [origin_x, kind.base, origin_z],
+                origin: [cell.centre[0], kind.base, cell.centre[1]],
                 half_width,
-                height,
+                height: (width * rise).min(0.6 * depth[1]),
                 heading: [cos, sin],
-                profile,
-                strength,
+                profile: (random(304) * PROFILE_COUNT as f64) as usize,
+                strength: smooth(age / 0.10) * mix(0.7, 1.0, vigour) * share,
                 age,
             });
         }
@@ -323,7 +240,7 @@ impl Field {
         share: f64,
         mut visit: impl FnMut(PlumeColumn),
     ) {
-        if parameters.coverage <= 0.0 || share <= 0.0 {
+        if share <= 0.0 || (parameters.coverage <= 0.0 && parameters.tower.is_none()) {
             return;
         }
         let reach = self.heaped_bank_reach();
@@ -347,15 +264,10 @@ impl Field {
         parameters: Parameters,
         share: f64,
     ) -> f64 {
-        let base = self.kind(parameters.kind).base;
-        let base_profile = ((point[1] - base) / self.profile.puff_fade).clamp(0.0, 1.0);
         let mut profile = 0.0_f64;
-        if base_profile > 0.0 {
-            self.visit_plume_columns([point[0], point[2]], time, parameters, share, |source| {
-                profile =
-                    profile.max(source.plume.strength * source.at(point[1]).min(base_profile));
-            });
-        }
+        self.visit_plume_columns([point[0], point[2]], time, parameters, share, |source| {
+            profile = profile.max(source.at(point[1]));
+        });
         profile
     }
 
@@ -382,7 +294,7 @@ impl Field {
         let mut top = 0.0_f64;
         for source in &sources {
             let origin = source.plume.origin[1] - kind.base;
-            let stride = source.plume.height / INTERVALS;
+            let stride = source.height / INTERVALS;
             let mut lower = source.layer(0);
             for layer in 0..PLUME_INTERVALS {
                 let upper = source.layer(layer + 1);
@@ -398,24 +310,14 @@ impl Field {
                         let b = f64::from(j + 1) / f64::from(COLUMN_SUBINTERVALS);
                         let bottom = lo + a * (end - lo);
                         let high = lo + b * (end - lo);
-                        let max =
+                        let bound =
                             (clipped + a * (upper - clipped)).max(clipped + b * (upper - clipped));
-                        let bound = source.plume.strength * max.min(high / self.profile.puff_fade);
                         if bound > 0.0 {
                             events.push((bottom, high, bound));
                         }
                     }
-                    let cap = self.profile.puff_fade;
-                    let slope = (upper - clipped) / (end - lo);
-                    let crossing = if slope < 0.0 {
-                        ((clipped - lo / cap) / (1.0 / cap - slope) + lo).clamp(lo, end)
-                    } else {
-                        end
-                    };
-                    let peak = source.plume.strength
-                        * (clipped + slope * (crossing - lo)).min(crossing / cap);
-                    if peak > coverage {
-                        coverage = peak;
+                    if clipped.max(upper) > coverage {
+                        coverage = clipped.max(upper);
                         column.age = source.plume.age;
                     }
                     top = top.max(end);
@@ -440,7 +342,7 @@ impl Field {
                 max = max.max(bound);
             }
             if max > 0.0 {
-                excess += deck.excess(y, end, firm(max));
+                excess += deck.excess(y, end, plume_edge_density(max, 0.0, end));
             }
             y = end;
         }
@@ -480,7 +382,7 @@ mod tests {
                 detail_mean: 0.5,
                 erosion: 0.61,
                 puff_fade: 300.0,
-                puff_erosion: 0.85,
+                puff_erosion: 0.78,
             },
             vec![Type { deck: 0.15, ..kind }, kind],
         )
@@ -488,201 +390,100 @@ mod tests {
         .with_heaped_form(HeapedForm::Plumes)
     }
 
-    #[test]
-    fn each_profile_has_one_connected_body() {
-        const SIDE: usize = HEAPED_PLUME_SIDE;
-        for volume in HEAPED_PLUME_PROFILES.as_chunks::<PROFILE_VOXELS>().0 {
-            let start = volume
-                .iter()
-                .position(|&value| value > 0)
-                .expect("nonempty");
-            let mut visited = vec![false; PROFILE_VOXELS];
-            let mut pending = vec![start];
-            while let Some(index) = pending.pop() {
-                if visited[index] || volume[index] == 0 {
-                    continue;
-                }
-                visited[index] = true;
-                let [x, z, y] = [index % SIDE, index / SIDE % SIDE, index / SIDE / SIDE];
-                if x > 0 {
-                    pending.push(index - 1);
-                }
-                if x + 1 < SIDE {
-                    pending.push(index + 1);
-                }
-                if z > 0 {
-                    pending.push(index - SIDE);
-                }
-                if z + 1 < SIDE {
-                    pending.push(index + SIDE);
-                }
-                if y > 0 {
-                    pending.push(index - SIDE * SIDE);
-                }
-                if y + 1 < SIDE {
-                    pending.push(index + SIDE * SIDE);
-                }
-            }
-            assert!(
-                volume
-                    .iter()
-                    .zip(visited)
-                    .all(|(&value, reached)| value == 0 || reached)
-            );
-        }
-    }
-
-    #[test]
-    fn fair_bank_grows_and_erodes_at_fixed_world_altitudes() {
-        let field = weather();
-        let parameters = Parameters {
-            coverage: 0.50,
+    fn at(coverage: f64) -> Parameters {
+        Parameters {
+            coverage,
             kind: 1.0,
             wind: [0.0; 2],
             time_scale: 1.0,
-        };
-        let site = [0, 2];
+            tower: None,
+        }
+    }
+
+    #[test]
+    fn a_heap_is_widest_near_its_level_base_and_clear_at_the_edge_of_its_box() {
+        const SIDE: usize = HEAPED_PLUME_SIDE;
+        for volume in HEAPED_PLUME_PROFILES.as_chunks::<PROFILE_VOXELS>().0 {
+            let inside = |y: usize| {
+                let layer = &volume[y * SIDE * SIDE..(y + 1) * SIDE * SIDE];
+                layer.iter().filter(|&&value| value > 0).count()
+            };
+            let widest = (0..SIDE).map(inside).max().unwrap();
+            assert!(inside(0) * 3 > widest * 2 && inside(20) * 2 < widest);
+            assert_eq!(inside(SIDE - 1), 0);
+            for (index, &value) in volume.iter().enumerate() {
+                let edge = [index % SIDE, index / SIDE % SIDE]
+                    .iter()
+                    .any(|&at| at == 0 || at + 1 == SIDE);
+                assert!(!edge || value == 0);
+            }
+        }
+    }
+
+    #[test]
+    fn a_heap_rises_out_of_its_base_and_thins_away_in_one_place() {
+        let field = weather();
+        let site = (0..64)
+            .map(|index| [index % 8, index / 8])
+            .find(|&[i, j]| {
+                let mut found = false;
+                field.visit_heaped_plumes([i, j], 0.0, at(0.9), 1.0, |_| found = true);
+                found
+            })
+            .expect("a heap in moist air");
         let cell = field.cell(site[0], site[1], -1);
-        let at_age = |age: f64| {
-            let time = cell.birth + cell.life * age;
+        let aged = |age: f64| {
             let mut selected = None;
-            field.visit_heaped_plumes(site, time, parameters, 1.0, |plume| {
-                if (plume.age - age).abs() < 1e-10 {
-                    assert!(selected.replace(plume).is_none());
+            let time = cell.birth + cell.life * age;
+            field.visit_heaped_plumes(site, time, at(0.9), 1.0, |plume| {
+                if (plume.age - age).abs() < 1e-9 {
+                    selected = Some(plume);
                 }
             });
-            selected.expect("same seed-39 generation")
+            selected.expect("the same generation")
         };
-        let [young, mature, old] = [0.15, 0.53, 0.86].map(at_age);
+        let [young, mature, old] = [0.12, 0.6, 0.93].map(aged);
         for phase in [young, old] {
-            assert_eq!(
-                phase.origin.map(f64::to_bits),
-                mature.origin.map(f64::to_bits)
-            );
-            assert_eq!(phase.origin[1].to_bits(), field.kind(1.0).base.to_bits());
-            assert_eq!(
-                phase.heading.map(f64::to_bits),
-                mature.heading.map(f64::to_bits)
-            );
-            assert_eq!(
-                phase.half_width.map(f64::to_bits),
-                mature.half_width.map(f64::to_bits)
-            );
-            assert_eq!(phase.height.to_bits(), mature.height.to_bits());
+            assert_eq!(phase.origin, mature.origin);
+            assert_eq!(phase.half_width, mature.half_width);
+            assert_eq!(phase.heading, mature.heading);
             assert_eq!(phase.profile, mature.profile);
         }
         let [x, base, z] = mature.origin;
-        let phases = [young, mature, old].map(|p| p.column([x, z]).expect("bank centre"));
-        let [juvenile_base, mature_base, old_base] =
-            phases.each_ref().map(|p| p.at(base + 0.19 * mature.height));
-        let [juvenile_crown, mature_crown, old_crown] =
-            phases.each_ref().map(|p| p.at(base + 0.52 * mature.height));
-        // Compare within identical world coordinates before the uniform weight.
-        // Simply applying a life multiplier to a fixed profile also fails here.
-        assert!(juvenile_base > 0.05 && mature_base > 0.1);
-        assert!(mature_crown > 0.1 && juvenile_crown < 0.45 * mature_crown);
-        assert!(juvenile_base / mature_base > juvenile_crown / mature_crown + 0.15);
-        assert!(old_base > 0.0 && old_crown > 0.0);
-        assert!(old.strength * old_crown < mature.strength * mature_crown);
-        assert!(young.strength < mature.strength && old.strength < mature.strength);
-        assert!(at_age(0.001).strength < 0.001 && at_age(0.999).strength < 0.001);
-    }
-
-    #[test]
-    fn regional_growth_leaves_dry_interiors_and_contiguous_wet_sites() {
-        let field = weather();
-        let pitch = field.profile.pitch;
-        let mut wet_pair = false;
-        let mut dry_pair = false;
-        for z in -16..=16 {
-            for x in -16..16 {
-                let centre = [f64::from(x) * pitch, f64::from(z) * pitch];
-                let growth = field.regional_weather(centre, 0.50)[0];
-                let neighbour = field.regional_weather([centre[0] + pitch, centre[1]], 0.50)[0];
-                wet_pair |= growth > 0.85 && neighbour > 0.85;
-                dry_pair |= growth == 0.0 && neighbour == 0.0;
-                assert!(field.regional_weather(centre, 0.60)[0] >= growth);
-            }
+        let columns = [young, mature, old].map(|plume| plume.column([x, z]).expect("its middle"));
+        assert!(columns[0].height < 0.6 * columns[1].height);
+        let foot = columns
+            .each_ref()
+            .map(|column| column.at(base + 0.1 * column.height));
+        assert!(
+            foot[0] > 0.5 && foot[1] > 0.9 && foot[2] < 0.5 * foot[1],
+            "{foot:?}"
+        );
+        assert!(aged(0.001).strength < 0.01 && old.strength > 0.5);
+        for plume in [young, mature, old] {
+            let [least, most] = plume.risen();
+            let column = plume.column([x + 0.3 * plume.half_width[0], z]).unwrap();
+            assert!((least..=most).contains(&(column.height / plume.height)));
         }
-        assert!(wet_pair && dry_pair);
     }
 
     #[test]
-    fn intermediate_deck_has_regional_clearings_not_an_overcast_ceiling() {
-        let plumes = weather();
-        let puffs = weather().with_heaped_form(HeapedForm::Puffs);
-        let base = plumes.kind(1.0);
-        let deck = Type { deck: 0.58, ..base };
-        let parameters = Parameters {
-            coverage: 0.726,
-            kind: 0.42,
-            wind: [0.0; 2],
-            time_scale: 1.0,
-        };
-        let mut opened_pair = false;
-        let mut substantial_pair = false;
-        for z in -16..=16 {
-            for x in -16..16 {
-                let pitch = plumes.profile.pitch;
-                let points = [x, x + 1].map(|i| [f64::from(i) * pitch, f64::from(z) * pitch]);
-                let old = points.map(|p| puffs.deck(p, 0.0, parameters, deck).0);
-                let broken = points.map(|p| plumes.deck(p, 0.0, parameters, deck).0);
-                opened_pair |=
-                    old.iter().all(|&d| d > 0.25) && broken.iter().all(|&d| d.abs() < f64::EPSILON);
-                substantial_pair |= broken.iter().all(|&d| d > 0.05);
-                let overcast = Type { deck: 1.0, ..base };
-                let full = Parameters {
-                    coverage: 1.0,
-                    ..parameters
-                };
-                assert_eq!(
-                    plumes.deck(points[0], 0.0, full, overcast).0.to_bits(),
-                    puffs.deck(points[0], 0.0, full, overcast).0.to_bits()
-                );
-            }
-        }
-        assert!(opened_pair && substantial_pair);
-    }
-
-    #[test]
-    fn regional_front_keeps_staggered_origins_inside_their_sites() {
+    fn more_cover_adds_heaps_and_moves_none() {
         let field = weather();
-        let pitch = field.profile.pitch;
-        let at_coverage = |site, coverage| {
-            let mut formations = Vec::new();
-            field.visit_heaped_plumes(
-                site,
-                0.0,
-                Parameters {
-                    coverage,
-                    kind: 1.0,
-                    wind: [0.0; 2],
-                    time_scale: 1.0,
-                },
-                1.0,
-                |plume| formations.push(plume),
-            );
-            assert_eq!(formations.len(), 1);
-            formations[0]
+        let count = |coverage| {
+            let mut plumes = Vec::new();
+            for site in 0..1024 {
+                let site = [site % 32, site / 32];
+                field.visit_heaped_plumes(site, 700.0, at(coverage), 1.0, |plume| {
+                    plumes.push(plume.origin.map(f64::to_bits));
+                });
+            }
+            plumes
         };
-        let [near, far] = [[0_i64, 2_i64], [-1, 2]].map(|site @ [i, j]| {
-            let bank = at_coverage(site, 0.50);
-            let wetter = at_coverage(site, 0.56);
-            assert_eq!(
-                bank.origin.map(f64::to_bits),
-                wetter.origin.map(f64::to_bits)
-            );
-            assert_eq!(
-                bank.heading.map(f64::to_bits),
-                wetter.heading.map(f64::to_bits),
-            );
-            let [x, _, z] = bank.origin;
-            assert!((i as f64 * pitch..(i + 1) as f64 * pitch).contains(&x));
-            assert!((j as f64 * pitch..(j + 1) as f64 * pitch).contains(&z));
-            bank
-        });
-        assert!(far.origin[2] - near.origin[2] > 0.30 * pitch);
-        assert_eq!(near.origin[1].to_bits(), far.origin[1].to_bits());
+        let [few, half, full] = [0.3, 0.5, 1.0].map(count);
+        assert!(0 < few.len() && 2 * few.len() < half.len() && half.len() < full.len());
+        assert!(few.iter().all(|heap| half.contains(heap)));
+        assert!(half.iter().all(|heap| full.contains(heap)));
     }
 
     #[test]
@@ -693,6 +494,7 @@ mod tests {
             kind: 0.85,
             wind: [0.0; 2],
             time_scale: 1.0,
+            tower: None,
         };
         let time = 591.25;
         let kind = field.kind(parameters.kind);
@@ -711,12 +513,9 @@ mod tests {
             let exact: f64 = (0..2048)
                 .map(|i| {
                     let h = (f64::from(i) + 0.5) * dz;
-                    let heaped = firm(field.plume_profile(
-                        [air[0], kind.base + h, air[1]],
-                        time,
-                        parameters,
-                        1.0,
-                    ));
+                    let point = [air[0], kind.base + h, air[1]];
+                    let profile = field.plume_profile(point, time, parameters, 1.0);
+                    let heaped = plume_edge_density(profile, 0.0, h);
                     deck.at(h).max(heaped) * dz * kind.extinction()
                 })
                 .sum();

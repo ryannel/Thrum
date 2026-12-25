@@ -15,12 +15,14 @@ mod state;
 mod visibility;
 
 /// Production sources that define the heaped field, for renderer qualification.
-pub fn heaped_form_sources() -> [&'static str; 7] {
+pub fn heaped_form_sources() -> [&'static str; 9] {
     [
         include_str!("field.rs"),
         include_str!("field/puff.rs"),
         include_str!("field/puff/shape.rs"),
         include_str!("field/plume.rs"),
+        include_str!("field/billow.rs"),
+        include_str!("field/tower.rs"),
         include_str!("field/puff/column.rs"),
         include_str!("noise.rs"),
         include_str!("state.rs"),
@@ -30,10 +32,9 @@ pub fn heaped_form_sources() -> [&'static str; 7] {
 pub use field::{
     Cell, Column, Conformance, Density, Field, HEAPED_COARSE_SCALE, HEAPED_FINE_OFFSET,
     HEAPED_FIRM_POWER, HEAPED_PLUME_PROFILES, HEAPED_PLUME_SIDE, HeapedCell, HeapedForm,
-    HeapedPlume, HeapedPuff, HeapedShape, HeapedSphere, PLUME_COHERENCE_RANGE, PLUME_DECK_OPENING,
-    PLUME_DECK_RETREAT, PLUME_EDGE_NOISE, PLUME_EDGE_POWER, PLUME_EXPOSED_RANGE, PLUME_EXPOSURE,
-    PLUME_FINE_STRETCH, PLUME_SHELTERED_RANGE, PLUME_THRESHOLD_MEAN, PLUME_WISP_RANGE,
-    PUFF_FINE_STRETCH, ProceduralColumn, Profile, Sample, Type, plume_edge_density,
+    HeapedPlume, HeapedPuff, HeapedShape, HeapedSphere, PLUME_BASE, PLUME_BILLOWS, PLUME_CREASE,
+    PLUME_EDGE, PLUME_FINE_STRETCH, PLUME_FOOT, PLUME_FRAY, PLUME_RISE, PUFF_FINE_STRETCH,
+    ProceduralColumn, Profile, Sample, TOWER_RADIUS, Tower, Type, plume_edge_density,
 };
 pub use forest::{
     DayChange, DayEdit, DayPhase, DayRate, FOREST_DAY_SECONDS, ForestDay, WeatherSelection,

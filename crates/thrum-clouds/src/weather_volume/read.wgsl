@@ -138,10 +138,10 @@ fn weather_heaped_key(point: vec3<f32>, thresholds: vec2<f32>, single_key: bool)
             if single_key {
                 let use_new = material.x > 0.5;
                 let ext = select(material.y, material.z, use_new);
-                result.x += weight * ext * weather_filtered_firm(select(pair.x, pair.y, use_new), thresholds);
+                result.x += weight * ext * weather_firm(select(pair.x, pair.y, use_new), thresholds);
             } else {
-                result.x += weight * mix(material.y * weather_filtered_firm(pair.x, thresholds),
-                                         material.z * weather_filtered_firm(pair.y, thresholds), material.x);
+                result.x += weight * mix(material.y * weather_firm(pair.x, thresholds),
+                                         material.z * weather_firm(pair.y, thresholds), material.x);
             }
             result.y += weight;
             if result.y >= 1.0 { break; }
@@ -171,17 +171,17 @@ fn weather_heaped_key(point: vec3<f32>, thresholds: vec2<f32>, single_key: bool)
                 let use_new = material.x > 0.5;
                 let pair = weather_level_pair(level, atlas, y, f, slots, vec2(!use_new, use_new));
                 let ext = select(material.y, material.z, use_new);
-                result.x += weight * ext * weather_filtered_firm(select(pair.x, pair.y, use_new), thresholds);
+                result.x += weight * ext * weather_firm(select(pair.x, pair.y, use_new), thresholds);
             } else if material.x <= 0.0 {
                 let a = weather_level_pair(level, atlas, y, f, slots, vec2(true, false)).x;
-                result.x += weight * material.y * weather_filtered_firm(a, thresholds);
+                result.x += weight * material.y * weather_firm(a, thresholds);
             } else if material.x >= 1.0 {
                 let b = weather_level_pair(level, atlas, y, f, slots, vec2(false, true)).y;
-                result.x += weight * material.z * weather_filtered_firm(b, thresholds);
+                result.x += weight * material.z * weather_firm(b, thresholds);
             } else {
                 let pair = weather_level_pair(level, atlas, y, f, slots, vec2(true));
-                result.x += weight * mix(material.y * weather_filtered_firm(pair.x, thresholds),
-                                         material.z * weather_filtered_firm(pair.y, thresholds), material.x);
+                result.x += weight * mix(material.y * weather_firm(pair.x, thresholds),
+                                         material.z * weather_firm(pair.y, thresholds), material.x);
             }
         }
         result.y += weight;
@@ -194,16 +194,18 @@ fn weather_heaped(point: vec3<f32>, thresholds: vec2<f32>) -> vec2<f32> {
     return weather_heaped_key(point, thresholds, false);
 }
 
-fn weather_lazy_thresholds(
+// What the skin of the heaps is at a point: see `plume_thresholds`. The noise rolls up the heaps, and
+// a turn of the weather moves the base from the older key's to the newer one's.
+fn weather_thresholds(
     point: vec3<f32>, shape: texture_3d<f32>, noise: sampler,
     phase: vec4<f32>, strength: f32, footprint: f32, coarse_only: bool,
 ) -> vec2<f32> {
-    // The march attribution's no-erosion arm: the means, with no read.
-    if strength < 0.0 { return vec2(-PLUME_THRESHOLD_MEAN * strength); }
-    if coarse_only {
-        return plume_coarse_thresholds(point, shape, noise, phase, strength, footprint);
-    }
-    return plume_thresholds(point, shape, noise, phase, strength, footprint);
+    let bases = weather_volume.far_bases;
+    let height = point.y - mix(bases.x, bases.y, weather_volume.keys.x);
+    // The march attribution's no-erosion arm: a mean threshold, with no read.
+    if strength < 0.0 { return vec2(-0.15 * strength, plume_base_share(height)); }
+    let rolled = vec3(point.x, point.y - bases.w, point.z);
+    return plume_thresholds(rolled, height, shape, noise, phase, strength, footprint, !coarse_only);
 }
 
 fn weather_heaped_lazy(
@@ -239,15 +241,15 @@ fn weather_heaped_lazy(
             if single_key { need = vec2(!use_new, use_new); }
             if any(select(vec2(0.0), pair, need) > vec2(0.0)) {
                 if !have_thresholds {
-                    thresholds = weather_lazy_thresholds(point, shape, noise, phase, strength, footprint, coarse_only);
+                    thresholds = weather_thresholds(point, shape, noise, phase, strength, footprint, coarse_only);
                     have_thresholds = true;
                 }
                 if single_key {
                     let ext = select(material.y, material.z, use_new);
-                    result.x += weight * ext * weather_filtered_firm(select(pair.x, pair.y, use_new), thresholds);
+                    result.x += weight * ext * weather_firm(select(pair.x, pair.y, use_new), thresholds);
                 } else {
-                    result.x += weight * mix(material.y * weather_filtered_firm(pair.x, thresholds),
-                                             material.z * weather_filtered_firm(pair.y, thresholds), material.x);
+                    result.x += weight * mix(material.y * weather_firm(pair.x, thresholds),
+                                             material.z * weather_firm(pair.y, thresholds), material.x);
                 }
             }
             result.y += weight;
@@ -275,19 +277,19 @@ fn weather_heaped_lazy(
             let pair = weather_level_pair(level, atlas, y, f, slots, need);
             if any(select(vec2(0.0), pair, need) > vec2(0.0)) {
                 if !have_thresholds {
-                    thresholds = weather_lazy_thresholds(point, shape, noise, phase, strength, footprint, coarse_only);
+                    thresholds = weather_thresholds(point, shape, noise, phase, strength, footprint, coarse_only);
                     have_thresholds = true;
                 }
                 if single_key {
                     let ext = select(material.y, material.z, use_new);
-                    result.x += weight * ext * weather_filtered_firm(select(pair.x, pair.y, use_new), thresholds);
+                    result.x += weight * ext * weather_firm(select(pair.x, pair.y, use_new), thresholds);
                 } else if material.x <= 0.0 {
-                    result.x += weight * material.y * weather_filtered_firm(pair.x, thresholds);
+                    result.x += weight * material.y * weather_firm(pair.x, thresholds);
                 } else if material.x >= 1.0 {
-                    result.x += weight * material.z * weather_filtered_firm(pair.y, thresholds);
+                    result.x += weight * material.z * weather_firm(pair.y, thresholds);
                 } else {
-                    result.x += weight * mix(material.y * weather_filtered_firm(pair.x, thresholds),
-                                             material.z * weather_filtered_firm(pair.y, thresholds), material.x);
+                    result.x += weight * mix(material.y * weather_firm(pair.x, thresholds),
+                                             material.z * weather_firm(pair.y, thresholds), material.x);
                 }
             }
         }
@@ -350,29 +352,27 @@ fn far_cloud_at(index: u32, point: vec3<f32>) -> FarCloud {
 
 // far_cloud_mip supplied by read_textures.wgsl or read_buffers.wgsl.
 
-fn far_cloud_profile(range: vec2<u32>, point: vec3<f32>, key: u32, footprint: f32) -> f32 {
-    let cap = clamp((point.y - weather_volume.far_bases[key]) / weather_volume.far_bases.z, 0.0, 1.0);
-    if cap == 0.0 { return 0.0; }
+fn far_cloud_profile(range: vec2<u32>, point: vec3<f32>, footprint: f32) -> f32 {
     var highest = 0.0;
     for (var lane = 0u; lane < range.y; lane++) {
         let index = far_cloud_word(range, lane);
         let transform = weather_volume.far_words[index];
         let position = bitcast<vec4<f32>>(transform);
         let local_y = point.y - position.y;
-        let uv_y = local_y / position.w;
-        if uv_y <= 0.0 || uv_y >= 1.0 { continue; }
+        if local_y <= 0.0 || local_y >= position.w { continue; }
         let cell = far_cloud_at(index, point);
-        let uv = cell.local * cell.scale + vec3(0.5, 0.0, 0.5);
+        var uv = cell.local * cell.scale + vec3(0.5, 0.0, 0.5);
         if uv.x <= 0.0 || uv.x >= 1.0 || uv.z <= 0.0 || uv.z >= 1.0 { continue; }
+        uv.y /= plume_rise(cell.age, plume_crown_delay(2.0 * uv.xz - 1.0));
+        if uv.y >= 1.0 { continue; }
         let texels = footprint * f32(FAR_INTERVALS) * max(max(cell.scale.x, cell.scale.z), cell.scale.y);
         let mip = clamp(log2(max(texels, 1.0)), 0.0, 2.0);
         let lo = u32(mip);
-        let delay = plume_crown_delay(2.0 * uv.xz - 1.0);
-        var value = far_cloud_mip(cell, uv, lo, delay);
+        var value = far_cloud_mip(cell, uv, lo);
         if fract(mip) > 0.0 {
-            value = mix(value, far_cloud_mip(cell, uv, lo + 1u, delay), fract(mip));
+            value = mix(value, far_cloud_mip(cell, uv, lo + 1u), fract(mip));
         }
-        highest = max(highest, min(cap, value) * cell.strength);
+        highest = max(highest, value);
     }
     return highest;
 }
@@ -385,13 +385,13 @@ fn weather_far_heaped_key(point: vec3<f32>, footprint: f32, thresholds: vec2<f32
     if single_key {
         let key = select(0u, 1u, k.x > 0.5);
         let ext = select(k.y, k.z, k.x > 0.5);
-        let v = far_cloud_profile(far_cloud_range(bin, key), local, key, footprint);
-        return ext * weather_filtered_firm(v, thresholds);
+        let v = far_cloud_profile(far_cloud_range(bin, key), local, footprint);
+        return ext * weather_firm(v, thresholds);
     }
-    let older = far_cloud_profile(far_cloud_range(bin, 0u), local, 0u, footprint);
-    if k.x == 0.0 { return k.y * weather_filtered_firm(older, thresholds); }
-    let newer = far_cloud_profile(far_cloud_range(bin, 1u), local, 1u, footprint);
-    return mix(k.y * weather_filtered_firm(older, thresholds), k.z * weather_filtered_firm(newer, thresholds), k.x);
+    let older = far_cloud_profile(far_cloud_range(bin, 0u), local, footprint);
+    if k.x == 0.0 { return k.y * weather_firm(older, thresholds); }
+    let newer = far_cloud_profile(far_cloud_range(bin, 1u), local, footprint);
+    return mix(k.y * weather_firm(older, thresholds), k.z * weather_firm(newer, thresholds), k.x);
 }
 
 fn weather_far_heaped(point: vec3<f32>, footprint: f32, thresholds: vec2<f32>) -> f32 {
@@ -410,21 +410,21 @@ fn weather_far_heaped_lazy(
     if single_key {
         let key = select(0u, 1u, k.x > 0.5);
         let ext = select(k.y, k.z, k.x > 0.5);
-        let v = far_cloud_profile(far_cloud_range(bin, key), local, key, footprint);
+        let v = far_cloud_profile(far_cloud_range(bin, key), local, footprint);
         if v <= 0.0 { return 0.0; }
-        let thresholds = weather_lazy_thresholds(point, shape, noise, phase, strength, footprint, coarse_only);
-        return ext * weather_filtered_firm(v, thresholds);
+        let thresholds = weather_thresholds(point, shape, noise, phase, strength, footprint, coarse_only);
+        return ext * weather_firm(v, thresholds);
     }
-    let older = far_cloud_profile(far_cloud_range(bin, 0u), local, 0u, footprint);
+    let older = far_cloud_profile(far_cloud_range(bin, 0u), local, footprint);
     if k.x == 0.0 {
         if older <= 0.0 { return 0.0; }
-        let thresholds = weather_lazy_thresholds(point, shape, noise, phase, strength, footprint, coarse_only);
-        return k.y * weather_filtered_firm(older, thresholds);
+        let thresholds = weather_thresholds(point, shape, noise, phase, strength, footprint, coarse_only);
+        return k.y * weather_firm(older, thresholds);
     }
-    let newer = far_cloud_profile(far_cloud_range(bin, 1u), local, 1u, footprint);
+    let newer = far_cloud_profile(far_cloud_range(bin, 1u), local, footprint);
     if older <= 0.0 && newer <= 0.0 { return 0.0; }
-    let thresholds = weather_lazy_thresholds(point, shape, noise, phase, strength, footprint, coarse_only);
-    return mix(k.y * weather_filtered_firm(older, thresholds), k.z * weather_filtered_firm(newer, thresholds), k.x);
+    let thresholds = weather_thresholds(point, shape, noise, phase, strength, footprint, coarse_only);
+    return mix(k.y * weather_firm(older, thresholds), k.z * weather_firm(newer, thresholds), k.x);
 }
 
 fn weather_may_have_deck(height: f32, deck: f32) -> bool {

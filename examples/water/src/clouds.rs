@@ -463,6 +463,7 @@ impl Selection {
                     kind: 1.0,
                     wind: [forcing.wind_speed * c, forcing.wind_speed * s],
                     time_scale: f64::from(rate),
+                    tower: None,
                 };
                 return State::new(params, 5.0, 0)?.with_initial_time(f64::from(start));
             }
@@ -477,6 +478,7 @@ impl Selection {
                 kind,
                 wind,
                 time_scale: if self.fast { 8.0 } else { 1.0 },
+                tower: None,
             },
             5.0,
             0,

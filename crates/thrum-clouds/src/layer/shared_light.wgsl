@@ -108,25 +108,19 @@ fn cloud_deck_source(solar: vec3<f32>, phases: vec3<f32>, depths: vec2<f32>, gro
 // A heap's light where nothing resolves its billows: the visible source with its local light at the
 // mean, from the shared Sun path.
 fn cloud_heap_source(point: vec3<f32>, world: vec3<f32>, solar: vec3<f32>, phases: vec3<f32>,
-                     extinction: f32, column_depths: vec2<f32>, ray: vec3<f32>, distance: f32) -> vec3<f32> {
+                     extinction: f32, ray: vec3<f32>, distance: f32) -> vec3<f32> {
     let path = mapping.path_border.xyz;
     let sun_depth = cloud_sun_depths(world, world.y).x;
     let lit = solar * cloud.look.x;
-    let daylight = smoothstep(0.38, 0.65, path.y);
-    var source = vec3(0.0);
-    if daylight < 1.0 {
-        let twilight = 1.0 - smoothstep(0.045, 0.22, atmosphere.sun_lux.y);
-        let afterglow = smoothstep(-0.11, -0.02, atmosphere.sun_lux.y);
-        let horizon = environment_sky_radiance(normalize(vec3(path.x, 0.06, path.z)));
-        source = cloud_valley_low_source(point, CloudLowLight(0.0, vec3(0.0), 0.0), lit, phases,
-            extinction, sun_depth, column_depths, dot(ray, path), twilight, distance,
-            vec4(horizon, afterglow), vec4(0.0));
+    let twilight = 1.0 - smoothstep(0.045, 0.22, atmosphere.sun_lux.y);
+    let low = (1.0 - smoothstep(0.36, 0.62, atmosphere.sun_lux.y))
+        * smoothstep(-0.11, -0.02, atmosphere.sun_lux.y);
+    var horizon = vec4(0.0);
+    if low > 0.0 {
+        horizon = vec4(environment_sky_radiance(normalize(vec3(path.x, 0.06, path.z))), low);
     }
-    if daylight > 0.0 {
-        source = mix(source, cloud_daylight_source(CloudDaylightLight(sun_depth, 0.0, vec3(0.0)),
-            lit, phases, extinction, 0.0), daylight);
-    }
-    return source;
+    return cloud_heap_light(point, CloudLowLight(0.0, vec3(0.0), 0.0), lit, phases, extinction, sun_depth,
+        dot(ray, path), twilight, distance, horizon, vec4(0.0));
 }
 
 // How far this sky's cloud is a deck. The last heaps of a sky that closes into banks are lit with them.
