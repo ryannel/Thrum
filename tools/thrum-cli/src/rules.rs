@@ -282,6 +282,22 @@ fn validate_package(package: &Value) -> Result<()> {
     Ok(())
 }
 
+/// The Rust in `source`, which came from `path`, or the place in it that nothing can read.
+fn parsed(path: &Path, source: &str) -> Result<syn::File> {
+    syn::parse_file(source).map_err(|error| {
+        let at = error.span().start();
+        let place = format!("{}:{}:{}", path.display(), at.line, at.column + 1);
+        // What the parser says of a bracket is about itself.
+        let why = match error.to_string().as_str() {
+            "cannot parse string into token stream" => {
+                "a bracket or a quote here has no partner".to_owned()
+            }
+            why => why.to_owned(),
+        };
+        format!("{place}: {why}").into()
+    })
+}
+
 fn read_local(
     root: &Path,
     source: &str,
@@ -289,7 +305,7 @@ fn read_local(
     digest_files: &mut BTreeMap<String, String>,
 ) -> Result<bool> {
     let source = source.strip_prefix('\u{feff}').unwrap_or(source);
-    let parsed = syn::parse_file(source)?;
+    let parsed = parsed(root, source)?;
     let expanded_root = parsed.items.iter().any(root_can_expand);
     let mut modules = parsed.items.iter().filter_map(|item| match item {
         Item::Mod(module) if module.ident == "rules" => Some(module),
@@ -510,7 +526,7 @@ fn check_syntax(path: &Path, source: &str) -> Result<()> {
         path,
         failures: Vec::new(),
     };
-    syntax.visit_file(&syn::parse_file(source)?);
+    syntax.visit_file(&parsed(path, source)?);
     if syntax.failures.is_empty() {
         Ok(())
     } else {
@@ -1144,6 +1160,12 @@ mod tests {
                 "mod rules {}\nfn rules() {}",
                 "lib.rs:2: root item rules conflicts with the rules module",
             ),
+            (
+                "mod rules {}\nfn draw() { (1 }",
+                "lib.rs:2:15: a bracket or a quote here has no partner",
+            ),
+            ("mod rules {}\nfn draw( {}", "lib.rs:2:"),
+            ("mod rules {}\nfn 3() {}", "lib.rs:2:4: expected identifier"),
         ] {
             let error = read(source).unwrap_err().to_string();
             assert!(error.contains(said), "{source}: {error}");
