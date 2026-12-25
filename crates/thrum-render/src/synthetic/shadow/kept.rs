@@ -187,12 +187,13 @@ impl Raster {
     /// Whether what goes on moving over most of this map has it drawn again within a picture or two.
     fn sways(&self, changes: &Changes) -> bool {
         let mut swept = Patch::EMPTY;
-        for change in changes.moved.iter().filter(|change| change.sways) {
-            if change.moved * LASTS_PICTURES >= VISIBLE_TEXELS * self.texel {
-                swept = swept.union(self.patch_of(change.low, change.high));
-            }
-        }
-        swept.share() > WHOLE_SHARE
+        let far = |change: &&Change| {
+            change.sways && change.moved * LASTS_PICTURES >= VISIBLE_TEXELS * self.texel
+        };
+        changes.moved.iter().filter(far).any(|change| {
+            swept = swept.union(self.patch_of(change.low, change.high));
+            swept.share() > WHOLE_SHARE
+        })
     }
 }
 
@@ -224,6 +225,16 @@ impl Sheet {
 
 /// What a slot casts: the box that holds it all tick and its width in metres, or nothing.
 type Stand = Option<(ShadowBounds, f32)>;
+
+/// Whether a row stands somewhere else in every picture between two ticks.
+#[derive(Clone, Copy, PartialEq)]
+enum Pace {
+    Stands,
+    /// It is in the list of moving rows.
+    Moves,
+    /// It came to rest since the last submitted picture and is still in that list.
+    Stopped,
+}
 
 /// A row as the last submitted picture drew it.
 #[derive(Clone, Copy)]
@@ -340,9 +351,9 @@ pub(in crate::synthetic) struct Kept {
     /// Rows that were uploaded since the last submitted picture, each once.
     was: Vec<Was>,
     noted: Vec<bool>,
-    /// Rows between two poses, which stand somewhere else in every picture.
+    /// Rows between two poses, each once.
     moving: Vec<u32>,
-    in_motion: Vec<bool>,
+    paces: Vec<Pace>,
     /// The moment between ticks that this picture shows, and that the last one showed.
     alpha: f32,
     drawn_alpha: f32,
@@ -362,7 +373,7 @@ impl Kept {
             was: Vec::new(),
             noted: vec![false; instances.len()],
             moving: Vec::new(),
-            in_motion: vec![false; instances.len()],
+            paces: vec![Pace::Stands; instances.len()],
             alpha: 1.0,
             drawn_alpha: 1.0,
             drawn_manner: Manner::default(),
@@ -425,8 +436,14 @@ impl Kept {
         let stays = now.previous[3].map(f32::to_bits) == now.current[3].map(f32::to_bits)
             && !now.basis_blends();
         let moves = stand.is_some() && !stays;
-        if !std::mem::replace(&mut self.in_motion[slot as usize], moves) && moves {
+        let pace = &mut self.paces[slot as usize];
+        if moves && *pace == Pace::Stands {
             self.moving.push(slot);
+        }
+        if moves {
+            *pace = Pace::Moves;
+        } else if *pace == Pace::Moves {
+            *pace = Pace::Stopped;
         }
     }
 
@@ -437,7 +454,8 @@ impl Kept {
         self.planned = None;
     }
 
-    /// Choose what of each map this picture draws. `None` is a map it neither draws nor reads.
+    /// Choose what of each map this picture draws. `None` is a map it neither draws nor reads, and
+    /// `contributed` is `None` when no contribution's casters are drawn.
     pub(super) fn plan(
         &mut self,
         rasters: &[Option<Raster>; SHEETS],
@@ -531,8 +549,15 @@ impl Kept {
         for was in self.was.drain(..) {
             self.noted[was.slot as usize] = false;
         }
-        let in_motion = &self.in_motion;
-        self.moving.retain(|&slot| in_motion[slot as usize]);
+        let paces = &mut self.paces;
+        self.moving.retain(|&slot| {
+            let pace = &mut paces[slot as usize];
+            let moves = *pace == Pace::Moves;
+            if !moves {
+                *pace = Pace::Stands;
+            }
+            moves
+        });
     }
 
     /// Every caster that does not stand where the last submitted picture drew it.
@@ -552,7 +577,8 @@ impl Kept {
                 );
                 if moved > 0.0 {
                     let both = (before.union(after), was_width.max(width));
-                    changes.stood(Some(both), moved, self.in_motion[was.slot as usize]);
+                    let goes_on = self.paces[was.slot as usize] == Pace::Moves;
+                    changes.stood(Some(both), moved, goes_on);
                 }
             } else {
                 changes.stood(was.stand, f32::INFINITY, false);
@@ -562,7 +588,7 @@ impl Kept {
         let passed = (self.alpha - self.drawn_alpha).abs();
         if passed > 0.0 {
             for &slot in &self.moving {
-                if self.in_motion[slot as usize] && !self.noted[slot as usize] {
+                if self.paces[slot as usize] == Pace::Moves && !self.noted[slot as usize] {
                     let farthest = farthest_in_a_tick(rows.row(slot), rows.caster(slot));
                     changes.stood(self.stands[slot as usize], farthest * passed, true);
                 }

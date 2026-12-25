@@ -5,7 +5,7 @@
 
 `add` lists one test. `./dev check` runs the CPU tests with the GPU refused, so a test that opens one
 without a row here fails there and prints its own `add` command. `tidy` merges repeated rows, drops the ones whose
-test is gone and sorts the rest; run it after a merge, which keeps the rows of both sides.
+test is gone, marks each as its test is marked and sorts the rest; run it after a merge, which keeps the rows of both sides.
 """
 from pathlib import Path
 import re
@@ -182,10 +182,24 @@ def still(root, text):
     builds = known_builds(root)
 
     def kept(binary, case, variants):
-        if fault(binary, case, ignored.get(function_of(binary, case)), targets):
-            return []
-        return [variant for variant in variants if variant.removeprefix("ignored:") in builds]
+        marks = ignored.get(function_of(binary, case))
+        return [] if fault(binary, case, marks, targets) else agreeing(variants, marks, builds)
     return kept
+
+
+def agreeing(variants, marks, builds):
+    """The builds of a row as its test is marked now, which may have changed since the row was written."""
+    left = []
+    for variant in variants:
+        build = variant.removeprefix("ignored:")
+        long = build.startswith("long:")
+        if (variant != build or long) not in marks:
+            if long:
+                continue
+            variant = build if variant != build else f"ignored:{build}"
+        if build in builds and variant not in left:
+            left.append(variant)
+    return left
 
 
 def main():

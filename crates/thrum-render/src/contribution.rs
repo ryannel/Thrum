@@ -1261,6 +1261,10 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
     /// The Sun's maps are kept between pictures and drawn again only where a caster moved, so a
     /// contribution that answers this pays for its shadows only while something in it moves. The
     /// default says that anything may have moved, which draws every map whole in every picture.
+    ///
+    /// A capture draws every map whole, and so does the picture after it, whatever is said here. So a
+    /// contribution may commit its casters in every [`Self::submitted`], or only in one that
+    /// advanced the history.
     fn caster_changes(&self, changes: &mut CasterChanges) {
         if self.shadow_bounds().is_some() {
             changes.everything();

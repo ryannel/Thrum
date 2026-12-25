@@ -1,5 +1,5 @@
 // What the probe volume holds and where, shared by each shader that fills or reads it. Its sizes come
-// before this file, from `sizes_wgsl`.
+// before this file, from `records_wgsl`.
 
 struct ProbeCascade {
     origin_cell: vec3<i32>,

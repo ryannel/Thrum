@@ -44,8 +44,8 @@ const RAY_THING_LAMP: u32 = 0x800u;
 const RAY_OUT: u32 = 0x7fffffffu;
 const RAY_NOTHING: u32 = 0xffffffffu;
 const RAY_MISSES: f32 = 1e30;
-// `DEEPEST` of compute/tree.rs for each level, and the way out of a mesh.
-const RAY_STACK: u32 = 49u;
+// The root over both trees, `DEEPEST` of compute/tree.rs for each level, and the way out of a mesh.
+const RAY_STACK: u32 = 50u;
 // More than any tree takes. A fault in one then costs a wrong ray and not the device.
 const RAY_MOST_STEPS: u32 = 4096u;
 // How far past its edges a triangle still stops a ray, to its size, so that none slips between two.
