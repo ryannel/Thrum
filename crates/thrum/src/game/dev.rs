@@ -5,6 +5,7 @@ pub(crate) mod hands;
 mod held_tests;
 pub(super) mod holds;
 mod minds;
+mod moments;
 #[cfg(all(
     feature = "play",
     any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
@@ -236,6 +237,7 @@ impl TestGame {
         if link.closed() {
             let link = self.dev_link.take().expect("attached tool");
             self.screen.tool_hold = None;
+            self.hold_carried(false);
             for hold in link.actions {
                 if hold.epoch.is_some() && self.authority.state.roster.get(hold.player).is_some() {
                     self.sampler
@@ -975,6 +977,12 @@ impl TestGame {
                 any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
             ))]
             Request::TraceCommit => self.commit_trace().map(Reply::Now),
+            Request::Moment { tick, seconds } => {
+                self.moment(tick, seconds.unwrap_or(30)).map(Reply::Now)
+            }
+            Request::Go { tick } => self.dev_go(id, tick),
+            Request::TakeOver => self.take_over().map(Reply::Now),
+            Request::Say { text } => Ok(Reply::Now(self.tell_person(text))),
             Request::TakeReloadHandoff => self.dev_take_reload_handoff(),
             Request::CodeReload { .. } => Err(Error::invalid(
                 "code reload",
@@ -1154,7 +1162,7 @@ impl TestGame {
             reason = "in a match not everybody may resume"
         )
     )]
-    fn dev_resume(&mut self) -> Result {
+    pub(super) fn dev_resume(&mut self) -> Result {
         #[cfg(feature = "multiplayer")]
         if !matches!(self.dev_access, Access::Solo) {
             self.check_match_pause_authority()?;
@@ -1191,14 +1199,21 @@ impl TestGame {
             if self.is_carrying() {
                 // The recorded turn says how each of its ticks was stepped.
                 self.step()?;
-                if !self.is_carrying() {
-                    self.dev_pause()?;
-                }
                 continue;
             }
+            self.go_on_from_the_end()?;
             self.inputs.time_step = self.authority.state.paused() && self.inputs.pause.is_empty();
             self.step()?;
             self.keep_tool_hold()?;
+        }
+        Ok(())
+    }
+
+    /// Hold the clock with a pause, as any other tool does, where a recorded turn ended. Standing
+    /// there took no tick. Playing on does.
+    fn go_on_from_the_end(&mut self) -> Result {
+        if self.stands_at_the_end() {
+            self.dev_pause()?;
         }
         Ok(())
     }
@@ -1284,7 +1299,7 @@ impl TestGame {
             "version": dev::VERSION,
             "digest": (in_match || self.recording.is_some()).then(|| format!("{:016x}", self.digest())),
             "scene": self.authority.program.dev_place(self.authority.state.scene, self.authority.state.phase),
-            "paused": self.authority.state.paused(),
+            "paused": self.authority.state.paused() || self.carry_waits(),
             "game_tick": self.authority.state.tick_number(self.runtime.tick()),
             "tick_rate": self.authority.program.rate(),
             "profile_work": self.authority.profile.as_ref().map_or(0, dev::Profile::work),

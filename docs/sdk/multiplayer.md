@@ -23,12 +23,7 @@ is refused, the lobby explains why and offers **Back**, and **Try again** when t
 open the game with the ticket using the command below. Once the players are seated, the host
 presses **Start**.
 
-When testing two development windows from the same project, give the second one a separate
-Cargo target directory so each tool can cook its own asset store. Both use the same game sources.
-
-```sh
-CARGO_TARGET_DIR=target/peer thrum run --mac
-```
+To test a match alone, run `thrum run --mac` in two terminals of the same project.
 
 You can also open a Mac lobby already hosting.
 

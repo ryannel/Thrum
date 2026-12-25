@@ -22,10 +22,10 @@ fn charge(value: &Value, remaining: &mut usize) -> Result {
 }
 
 impl TestGame {
-    pub(super) fn inspect_loaded(
+    pub(in crate::game) fn inspect_loaded<T>(
         &self,
-        inspect: impl FnOnce(crate::Game) -> Result<Value>,
-    ) -> Result<Value> {
+        inspect: impl FnOnce(crate::Game) -> Result<T>,
+    ) -> Result<T> {
         let entry = self.dev_entry.ok_or_else(unavailable)?;
         crate::library::with_set(self.authority.program.library_set, || {
             // The on-disk files or web input can contain an unaccepted edit.
@@ -42,7 +42,7 @@ impl TestGame {
             .checked_add(ticks.saturating_sub(1))
             .filter(|_| tick > 0 && (1..=120).contains(&ticks))
             .ok_or_else(|| invalid_tick(tick))?;
-        let live = self.trace_live.as_ref().ok_or_else(unavailable)?;
+        self.trace_live.as_ref().ok_or_else(unavailable)?;
         let (first, latest) = self.retained_range().ok_or_else(|| invalid_tick(tick))?;
         if tick < first || last > latest {
             return Err(invalid_tick(if tick < first { tick } else { last }));
@@ -50,11 +50,9 @@ impl TestGame {
 
         // Start at the nearest retained root at or before tick - 1. A root
         // image already holds the admitted controls, including held buttons.
-        let mut segments = live
-            .previous
-            .iter()
-            .chain(&self.recording)
-            .map(|r| &r.0)
+        let mut segments = self
+            .stretches()
+            .map(|part| part.run)
             .skip_while(|r| r.ticks.last().is_none_or(|entry| entry.tick < tick))
             .peekable();
         self.inspect_loaded(|replay| {

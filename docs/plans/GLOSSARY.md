@@ -239,6 +239,9 @@ references.
 A short plain-text reference to a specific moment (and optional screen point) in a take, pasted into any agent chat
 and resolved directly by `thrum`.
 
+### Sent play
+One small file with a take's recording up to a marked tick, for another copy of the same game to open.
+
 ### Variant
 A named set of source edits, or of settings, paired with the takes or plays recorded under it for side-by-side comparison.
 

@@ -64,6 +64,10 @@ While the page fetches the game it shows the game's name, from `Game::new`, and 
 and accent colours of its [theme](interface.md). When it cannot go on it says why in the same place: the
 browser has no WebGPU, the address is not HTTPS, or a file of the folder is missing.
 
+The page also opens [a play that somebody sent](run.md#send-a-play-to-somebody): drop the file on it, or name one that
+lies in the folder with `?play=<file>`. A play that was made with other rules than the page has is announced in words
+first, and one that `thrum run`'s tools stepped or edited along the way is refused at that tick.
+
 Chrome on a Mac is the browser that Thrum's pages are checked in. Edge and Chrome on other computers share its engine and
 should play them. Nobody has tried Safari or Firefox, and a phone's browser neither, so try yours before you promise it.
 

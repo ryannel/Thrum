@@ -355,6 +355,30 @@ pub(crate) struct ReloadHandoff {
 }
 
 impl ReloadHandoff {
+    /// A world to go on from in the code that made it, and the screen's clock there.
+    pub(super) const fn at(
+        image: ReloadImage,
+        restart: Option<restart::Restart>,
+        seconds: f64,
+    ) -> Self {
+        Self {
+            image,
+            restart,
+            level: None,
+            level_refused: None,
+            made: Vec::new(),
+            #[cfg(feature = "dev")]
+            held: Vec::new(),
+            seconds,
+        }
+    }
+
+    #[cfg(feature = "dev")]
+    pub(super) const fn at_seconds(mut self, seconds: f64) -> Self {
+        self.seconds = seconds;
+        self
+    }
+
     /// The world a recorded turn starts from, for rules that may not be the recording's.
     #[cfg(feature = "dev")]
     pub(super) fn of_turn(mut image: ReloadImage, restart: Option<restart::Restart>) -> Self {

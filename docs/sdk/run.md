@@ -99,9 +99,18 @@ thrum run --offscreen --scene Results
 
 It refuses `--replay`, `--host` and `--join`: it is always a fresh solo session. It starts paused at its
 first tick and stays there until an agent steps or resumes it with `thrum mcp`'s `time` tool, so
-`thrum trace --live --tick 42` finds only the ticks it has played. It keeps the game's cooked content open while it
-runs, so stop it before `thrum shot frame.png` or another `thrum run` in the same folder, or that command
-is refused with "store is locked by another cooker".
+`thrum trace --live --tick 42` finds only the ticks it has played.
+
+## Work beside an open game
+
+Leave your game open. Any other command works in the same folder meanwhile: `thrum shot frame.png`,
+`thrum takes --record fixed`, `thrum playtest`, `thrum view`, a second `thrum run`, and every agent's own
+`thrum mcp`, with a game of its own or two [side by side](compare.md#play-two-versions-side-by-side). They share what is
+already compiled and cooked, so a file you save is cooked once however many of them are running. None of
+them stops your game or moves it.
+
+`thrum tools`, `thrum trace --live --tick 42` and an agent's `start` with `target` of `attach` mean the game in your window. They
+mean an agent's own game only while you have none open.
 
 ## Take a picture of the game
 
@@ -192,6 +201,32 @@ thrum run --mac --record roof.run
 thrum run --web --replay roof.run
 thrum run --replay roof.run --replay-start 1800
 ```
+
+## Send a play to somebody
+
+A take can go to another copy of the game as one small file: a colleague's Mac, or the page you published.
+Pack it from its [marker](tools.md#go-back-and-keep-what-just-happened):
+
+```sh
+thrum takes --pack "thrum1:..."
+```
+
+It prints the file, `target/sent/roof-t1870.thrum-play` for a game called `roof`, or the one you name with `--out`.
+The file holds the world where the take begins, every input up to the marked tick and what was pointed at. It holds
+no picture and none of your source. Whoever gets it opens it in one of these ways:
+
+- `thrum run --replay roof-t1870.thrum-play` plays it in a window of their copy.
+- On an [exported page](ship.md#the-web-folder), they drop the file on the page. Or put it beside the page and send the
+  address with `?play=roof-t1870.thrum-play` behind it.
+- `./roof --thrum-replay roof-t1870.thrum-play` plays it in an exported Mac app's program.
+- `thrum takes --unpack roof-t1870.thrum-play` adds it to their takes and prints a marker of their own for the same
+  tick, for an agent to stand on.
+
+The play stops at the marked tick. Any key, button or tap goes on from there with whoever watched. It changes
+none of their saves.
+
+If their copy has other rules, they are told so before anything is shown, because the same input can then go another
+way. A play of another game is refused by name.
 
 [Save progress and replays](saves.md) explains what a recording holds and how a test replays one.
 
