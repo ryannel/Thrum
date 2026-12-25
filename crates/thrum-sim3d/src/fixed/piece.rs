@@ -107,10 +107,91 @@ impl MeshShape {
         &self.source.corners
     }
 
+    /// Least and greatest corners of the box around it.
+    #[must_use]
+    pub fn bounds(&self) -> (Vector3, Vector3) {
+        (self.bounds.min, self.bounds.max)
+    }
+
+    /// Whether a point of the mesh's own frame is inside something solid: closed in on every side
+    /// by surfaces that face outwards. A room with walls that have a thickness holds nothing.
+    #[must_use]
+    pub fn holds(&self, point: Vector3) -> bool {
+        self.bounds.reaches(Bounds::point(point))
+            && (0..3).all(|axis| {
+                let turned = |v: Vector3| match axis {
+                    0 => [v.y, v.z, v.x],
+                    1 => [v.z, v.x, v.y],
+                    _ => [v.x, v.y, v.z],
+                };
+                let [low, high] = [self.bounds.min, self.bounds.max].map(turned);
+                let at = turned(point);
+                // The line through the point that runs along the axis.
+                let line = |along: Number| match axis {
+                    0 => Vector3::new(along, point.y, point.z),
+                    1 => Vector3::new(point.x, along, point.z),
+                    _ => Vector3::new(point.x, point.y, along),
+                };
+                let query = Bounds::point(line(low[2])).union(Bounds::point(line(high[2])));
+                let mut walls = [0_i32; 2];
+                self.tree.visit(query, |triangle| {
+                    let corners = self.source.triangles[triangle]
+                        .map(|index| turned(self.source.corners[index as usize]));
+                    if let Some((side, facing)) = crossed(corners, at) {
+                        walls[usize::from(side)] += facing;
+                    }
+                });
+                // Out of each end of the line goes one surface more than comes in.
+                walls[0] < 0 && walls[1] > 0
+            })
+    }
+
     fn placed(&self, triangle: usize, placement: MeshPlacement) -> [Vector3; 3] {
         self.source.triangles[triangle]
             .map(|index| placement.at(self.source.corners[index as usize]))
     }
+}
+
+/// Where a line along the third coordinate through a point crosses a triangle: whether on the far
+/// side of the point, and one if the triangle faces along the line and less one if against it.
+///
+/// A line through an edge or a corner that several triangles share crosses one of them, because the
+/// ends of an edge that lie on the line's own height count to its upper side.
+fn crossed(corners: [[Number; 3]; 3], at: [Number; 3]) -> Option<(bool, i32)> {
+    let mut around = 0;
+    for corner in 0..3 {
+        let [a, b] = [corners[corner], corners[(corner + 1) % 3]];
+        let [below, above] = [a[1] < at[1], b[1] < at[1]];
+        if below == above {
+            continue;
+        }
+        // The edge is always taken from its lower end, so that both of its triangles agree.
+        let (low, high, way) = if below { (a, b, 1) } else { (b, a, -1) };
+        let right = (high[0] - low[0]) * (at[1] - low[1]) - (at[0] - low[0]) * (high[1] - low[1]);
+        if right > Number::ZERO {
+            around += way;
+        }
+    }
+    if around == 0 {
+        return None;
+    }
+    let [a, b, c] = corners;
+    let less = |p: [Number; 3], q: [Number; 3]| [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+    let (u, v) = (less(b, a), less(c, a));
+    let normal = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    if normal[2] == Number::ZERO {
+        return None;
+    }
+    let out = (at[0] - a[0]) * normal[0] + (at[1] - a[1]) * normal[1];
+    let height = a[2] - out / normal[2];
+    Some((
+        height > at[2],
+        if normal[2] > Number::ZERO { 1 } else { -1 },
+    ))
 }
 
 /// Shared handle to one immutable piece, on one layer.

@@ -114,6 +114,8 @@ impl Loader {
             }
         }
         let mut profile = None;
+        // The models of a level share its maps, and are called after it: `village#House`.
+        let level = name.split('#').next().unwrap_or(name);
         let materials = table
             .materials()
             .iter()
@@ -125,7 +127,10 @@ impl Loader {
                 if parts.iter().any(|&(_, worn)| worn == index) {
                     for (slot, map) in material.maps().into_iter().enumerate() {
                         let Some(map) = map else { continue };
-                        let map = format!("{name}{map}");
+                        let own = format!("{name}{map}");
+                        let shared = || format!("{level}{map}");
+                        let held = source.resolve(&own, &Profile::ALL).is_some();
+                        let map = if held { own } else { shared() };
                         let (role, srgb) = SLOTS[slot];
                         let (hash, resolved) =
                             self.open_map(source, role, srgb, &map, confirmed, opened)?;

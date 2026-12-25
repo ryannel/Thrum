@@ -355,6 +355,8 @@ enum ModelPart {
     Cloth(usize),
     /// The map at this index of [`Model::maps`].
     Map(usize),
+    /// The model at this index of a level's.
+    Piece(usize),
 }
 
 impl Job {
@@ -363,10 +365,23 @@ impl Job {
         let part = self.model.as_ref().map(|model| model.part);
         let group = match part {
             None | Some(ModelPart::Geometry) => 0,
-            Some(ModelPart::Rig | ModelPart::Clip(_) | ModelPart::Cloth(_)) => 1,
+            Some(
+                ModelPart::Rig | ModelPart::Clip(_) | ModelPart::Cloth(_) | ModelPart::Piece(_),
+            ) => 1,
             Some(ModelPart::Map(map)) => 2 + map,
         };
         (&self.source, group)
+    }
+
+    /// The name of the file it is a product of, which its maps' names begin with.
+    fn owner(&self) -> &str {
+        match &self.model {
+            Some(ModelJob {
+                part: ModelPart::Piece(_),
+                ..
+            }) => self.name.split('#').next().unwrap_or(&self.name),
+            _ => &self.name,
+        }
     }
 
     /// Whether this job shares a preparation with a table that names at least one of its model's maps.
@@ -400,6 +415,8 @@ enum PreparedSource {
     Sheet(sheet::PreparedSheet),
     Font(Vec<u8>),
     Audio(Vec<u8>),
+    /// A level's file, which each of its models is cooked from.
+    Level(Box<gltf::Gltf>, Vec<gltf::buffer::Data>),
 }
 
 /// Incremental cooker of one store. Several may have the store open, in as many processes: each cycle
@@ -938,13 +955,14 @@ impl Cooker {
             }
             if let Some(ModelJob {
                 model,
-                part: ModelPart::Geometry,
+                part: ModelPart::Geometry | ModelPart::Piece(_),
             }) = &jobs[0].model
             {
                 let notes = model.notes.iter();
+                let name = jobs[0].owner();
                 report
                     .notes
-                    .extend(notes.map(|note| (jobs[0].name.clone(), note.clone())));
+                    .extend(notes.map(|note| (name.to_owned(), note.clone())));
             }
             report.notes.extend(rig_notes);
             report.texture_preparations += usize::from(jobs[0].kind == ProductKind::Texture);
@@ -1261,6 +1279,10 @@ impl Cooker {
                 {
                     plan.animation_families.push(family);
                 }
+                if let Some(model) = model.as_ref().filter(|model| model.level.is_some()) {
+                    self.plan_level(&name, path, model, &inputs, &mut plan.jobs);
+                    continue;
+                }
             }
             let profiles = if matches!(
                 kind,
@@ -1526,6 +1548,10 @@ impl Cooker {
                 ModelPart::Rig | ModelPart::Clip(_) | ModelPart::Cloth(_) => {
                     import(&|path| crate::rig::cook(path, model).map(PreparedSource::Rig))
                 }
+                ModelPart::Piece(_) => import(&|path| {
+                    let (document, buffers) = mesh::open(path)?;
+                    Ok(PreparedSource::Level(Box::new(document), buffers))
+                }),
                 ModelPart::Geometry if crate::face::is_source(&job.source) => {
                     import(&|path| crate::face::cook(path, model).map(PreparedSource::Face))
                 }
@@ -1699,6 +1725,18 @@ impl Cooker {
                 encoded = volume.encode(job.profile)?;
                 &encoded
             }
+            PreparedSource::Level(document, buffers) => {
+                let Some(ModelJob {
+                    model,
+                    part: ModelPart::Piece(piece),
+                }) = &job.model
+                else {
+                    unreachable!("a level is prepared for its models");
+                };
+                let level = model.level.as_ref().expect("a level's own file");
+                encoded = level.pieces[*piece].cook(document, buffers, model)?;
+                &encoded
+            }
         };
         validate(job.kind, bytes)?;
         let hash = self.cas.put(bytes)?;
@@ -1800,7 +1838,7 @@ fn classify(path: &Path) -> Option<(String, ProductKind, bool)> {
     } else {
         return None;
     };
-    let stem = path.with_extension("");
+    let stem = crate::level::stem(path);
     if kind == ProductKind::Sound {
         return Some((logical_name(&stem), kind, false));
     }

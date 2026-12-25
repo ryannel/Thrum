@@ -86,7 +86,7 @@ impl Cooker {
         for job in &geometry {
             let Some(ModelJob {
                 model,
-                part: ModelPart::Geometry,
+                part: ModelPart::Geometry | ModelPart::Piece(_),
             }) = &job.model
             else {
                 continue;
@@ -94,19 +94,20 @@ impl Cooker {
             if !matches!(job.kind, ProductKind::Mesh | ProductKind::Skin) {
                 continue;
             }
-            let lost = self.lost_maps(&job.name, model, round);
+            let owner = job.owner();
+            let lost = self.lost_maps(owner, model, round);
             if lost.is_empty() {
                 continue;
             }
             let waits = lost
                 .iter()
-                .find(|(name, _)| round.unsettled.contains(&format!("{}{name}", job.name)));
+                .find(|(name, _)| round.unsettled.contains(&format!("{owner}{name}")));
             let outcome = if let Some((name, reason)) = waits {
                 Err(format!("its map {name} is not ready: {reason}"))
             } else {
                 round.failed.retain(|(name, _)| {
                     !name
-                        .strip_prefix(job.name.as_str())
+                        .strip_prefix(owner)
                         .is_some_and(|map| lost.contains_key(map))
                 });
                 Ok(Arc::new(model.without(|map| lost.get(&map.name).cloned())))
@@ -210,6 +211,41 @@ impl Cooker {
                     soil: None,
                 });
             }
+        }
+    }
+
+    /// One mesh job for each model that the level published as `name` draws. The geometry and what it
+    /// wears decide the product, so a level saved with a house moved cooks nothing again.
+    pub(super) fn plan_level(
+        &self,
+        name: &str,
+        path: &Path,
+        model: &Arc<Model>,
+        inputs: &[(PathBuf, ContentHash)],
+        jobs: &mut Vec<Job>,
+    ) {
+        let pieces = model.level.iter().flat_map(|level| level.pieces.iter());
+        for (index, piece) in pieces.enumerate().filter(|(_, piece)| piece.drawn) {
+            let key = action_key(
+                ProductKind::Mesh,
+                Profile::Portable,
+                self.config.quality,
+                false,
+                &[(PathBuf::from("level model"), piece.print)],
+            );
+            jobs.push(Job {
+                name: format!("{name}#{}", piece.name),
+                kind: ProductKind::Mesh,
+                profile: Profile::Portable,
+                key: model.geometry_key(key),
+                source: self.config.source.join(path),
+                inputs: inputs.to_vec(),
+                model: Some(ModelJob {
+                    model: Arc::clone(model),
+                    part: ModelPart::Piece(index),
+                }),
+                soil: None,
+            });
         }
     }
 

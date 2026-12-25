@@ -154,3 +154,22 @@ fn a_copy_that_is_flat_or_leaves_the_world_is_refused() {
     far.origin = v(32_767, 0, 0);
     assert!(builder.placed(0, &shared, far).is_err());
 }
+
+#[test]
+fn a_point_is_in_what_is_closed_around_it_and_not_in_a_room() {
+    let house = MeshShape::new(house());
+    let half = |x: i32, y: i32, z: i32| Vector3::new(ratio(x, 2), ratio(y, 2), ratio(z, 2));
+    for (at, inside) in [
+        (half(-4, 2, 1), true),
+        (half(5, 3, 1), true),
+        (half(0, 7, 1), true),
+        // In the gap between the walls, over the roof and before a wall.
+        (half(0, 2, 1), false),
+        (half(0, 9, 1), false),
+        (half(-4, 2, 3), false),
+    ] {
+        assert_eq!(house.holds(at), inside, "{at:?}");
+    }
+    // On a line through the edges and corners that the triangles of a face share.
+    assert!(house.holds(v(-2, 1, 0) + half(0, 1, 1)));
+}
