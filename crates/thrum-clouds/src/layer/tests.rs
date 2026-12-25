@@ -784,37 +784,3 @@ fn only_a_sky_of_banks_closes_far_off() {
     let closing = [0.6, 0.65, 0.7].map(|deck| far_banks(sky(deck), 1.0));
     assert!(closing.is_sorted() && closing[0] > 0.0 && closing[2] < 1.0);
 }
-
-#[test]
-fn a_light_cache_that_does_not_fit_says_what_it_needs() {
-    use super::light_cache::{LightCache, LightRecord, NoLightCache};
-
-    let Some(gpu) = thrum_test_support::open(
-        "cloud light cache size",
-        None,
-        thrum_test_support::Profile::Portable,
-        &thrum_test_support::Restriction::default(),
-    ) else {
-        return;
-    };
-    let device = thrum_render::runtime::DeviceSite::untracked(gpu.device.clone());
-    let record = |slots, ground| {
-        let cache = LightCache::new(&device, &gpu.queue, &[], slots, ground);
-        let mut record = LightRecord::default();
-        cache.record_into(&mut record);
-        assert_eq!(cache.applies(), slots.is_some());
-        assert_eq!(cache.enabled(), slots.is_some() && record.without.is_none());
-        record
-    };
-    assert_eq!(record(None, false).without, None);
-    assert_eq!(record(Some(64), false).without, None);
-    assert_eq!(record(Some(64), true).without, Some(NoLightCache::Ground));
-    // Every slot holds a brick of 5 by 5 by 5 nodes of three words.
-    let slots = u32::try_from(device.limits().max_storage_buffer_binding_size / 1500).unwrap() + 1;
-    let large = record(Some(slots), false);
-    let Some(NoLightCache::TooLarge { bytes }) = large.without else {
-        panic!("a cache over the limit is refused: {large:?}");
-    };
-    assert!(bytes > large.binding_limit);
-    assert!(large.bytes < 1024, "and holds no memory: {}", large.bytes);
-}

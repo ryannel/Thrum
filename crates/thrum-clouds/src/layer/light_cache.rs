@@ -69,6 +69,16 @@ pub enum NoLightCache {
     Ground,
 }
 
+impl NoLightCache {
+    /// Why a sky with coarse levels has no cache, whose size and largest size are in bytes.
+    fn why(ground: bool, bytes: u64, limit: u64) -> Option<Self> {
+        if ground {
+            return Some(Self::Ground);
+        }
+        (bytes > limit).then_some(Self::TooLarge { bytes })
+    }
+}
+
 /// What the cache cost and held across submitted frames.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct LightRecord {
@@ -230,13 +240,7 @@ impl LightCache {
         };
         let bytes = bytes + 4 * u64::from(requests);
         let limit = limit.min(device.limits().max_buffer_size);
-        let without = slots.and_then(|_| {
-            if ground {
-                Some(NoLightCache::Ground)
-            } else {
-                (bytes > limit).then_some(NoLightCache::TooLarge { bytes })
-            }
-        });
+        let without = slots.and_then(|_| NoLightCache::why(ground, bytes, limit));
         let enabled = slots.is_some() && without.is_none();
         let size = if enabled { bytes } else { HEAD_WORDS * 4 + 32 };
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -743,7 +747,15 @@ fn needs_visible_refresh(frames: u32, rate: f64, age: f64) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{LocalLight, needs_visible_refresh};
+    use super::{LocalLight, NoLightCache, needs_visible_refresh};
+
+    #[test]
+    fn a_cache_that_does_not_fit_says_what_it_needs() {
+        assert_eq!(NoLightCache::why(false, 100, 100), None);
+        let large = NoLightCache::why(false, 101, 100);
+        assert_eq!(large, Some(NoLightCache::TooLarge { bytes: 101 }));
+        assert_eq!(NoLightCache::why(true, 1, 100), Some(NoLightCache::Ground));
+    }
 
     #[test]
     fn light_tracks_weather_time_per_sweep() {
