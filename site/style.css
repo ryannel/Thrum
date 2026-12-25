@@ -10,6 +10,7 @@
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --edge: clamp(1.25rem, 5vw, 5rem);
+  --side: max(var(--edge), 50vw - 45rem + var(--edge));
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -55,19 +56,19 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 
 /* The first page */
 .first { position: relative; }
-.first .top { position: absolute; inset: 0 0 auto; z-index: 2; color: #fff; text-shadow: 0 1px 10px #0007; }
+.first .top { position: absolute; inset: 0 0 auto; padding-inline: var(--side); z-index: 2; color: #fff; text-shadow: 0 1px 10px #0007; }
 .first .top a:hover, .first .top a[aria-current] { text-decoration-color: #fff; }
 .first .stage { height: max(34rem, min(100svh, 62vw)); }
 @media (max-width: 45rem) { .first .stage { height: 88svh; min-height: 32rem; } }
-.first .stage .cover { padding: 0 var(--edge) clamp(1.75rem, 5vh, 4rem); background: linear-gradient(#0a121600 40%, #0a12169c); }
+.first .stage .cover { padding: 0 var(--side) clamp(1.75rem, 5vh, 4rem); background: linear-gradient(#0a121600 40%, #0a12169c); }
 .first h1 { max-width: 19em; margin: 0 0 1.4rem; font-size: clamp(1.9rem, 1.1rem + 2.9vw, 3.9rem); font-weight: 600; text-shadow: 0 1px 18px #0006; }
 .first .act { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.6rem; }
 .first .act a:not(.play) { color: #fff; font: 500 1.0625rem/1.4 var(--sans); }
-.about-picture { margin: .7rem var(--edge) 0; color: var(--quiet); font: .9375rem/1.5 var(--sans); }
+.about-picture { margin: .7rem var(--side) 0; color: var(--quiet); font: .9375rem/1.5 var(--sans); }
 .part { max-width: 90rem; margin: 0 auto; padding: clamp(3.5rem, 8vw, 7rem) var(--edge) 0; }
 .part > h2 { margin: 0 0 .5rem; font-size: clamp(1.6rem, 1.2rem + 1.5vw, 2.6rem); }
 .part > p { max-width: 38rem; margin: .4rem 0 0; }
-.side { display: grid; gap: 1.5rem clamp(2rem, 6vw, 6rem); align-items: start; }
+.side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem clamp(2rem, 6vw, 6rem); align-items: start; }
 @media (min-width: 60rem) { .side { grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); } }
 .side h2 { margin: 0 0 .6rem; font-size: clamp(1.6rem, 1.2rem + 1.5vw, 2.6rem); }
 .side p { margin: 0 0 .8rem; }
@@ -81,11 +82,9 @@ pre { margin: 1.1rem 0; padding: 1rem 1.2rem; overflow-x: auto; border-radius: .
 .exchange dt { margin: 1.1rem 0 .3rem; font: 600 .9375rem/1.4 var(--sans); color: var(--quiet); }
 .exchange dd { margin: 0; }
 .exchange dd > pre { margin: 0; }
-.exchange dd > p { margin: 0; }
-.pointed { position: relative; }
-.pointed img { width: 100%; border-radius: .3rem; }
-.pointed i { position: absolute; width: 2.6rem; height: 2.6rem; translate: -50% -50%; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #0008, inset 0 0 0 1px #0008; }
-.pointed i::after { content: ""; position: absolute; inset: calc(50% - 2px); border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #0008; }
+.exchange dt:first-child { margin-top: .4rem; }
+.exchange dd > p { margin: 1rem 0 0; }
+@media (max-width: 45rem) { .exchange pre { padding: .9rem 1rem; font-size: .8125rem; white-space: pre-wrap; } }
 
 /* The showcase: pictures of different sizes, the best one widest. */
 .games { display: grid; gap: clamp(2.2rem, 4vw, 3.5rem) clamp(1rem, 2.4vw, 2.2rem); margin: 2rem 0 0; padding: 0; list-style: none; }
@@ -131,7 +130,7 @@ pre { margin: 1.1rem 0; padding: 1rem 1.2rem; overflow-x: auto; border-radius: .
 .found strong { display: block; font-weight: 600; }
 .found span { color: var(--quiet); font-size: .9rem; overflow-wrap: anywhere; }
 .found mark { background: none; color: var(--accent); }
-article { min-width: 0; max-width: 44rem; padding: 1rem 0 0; }
+article { min-width: 0; max-width: 44rem; padding: 1rem 0 0; overflow-wrap: break-word; }
 article h1 { margin: 0 0 1.2rem; font-size: clamp(2rem, 1.5rem + 1.6vw, 2.9rem); }
 article h2 { margin: 2.8rem 0 .7rem; font-size: 1.65rem; }
 article h3 { margin: 2.2rem 0 .5rem; font-size: 1.28rem; }

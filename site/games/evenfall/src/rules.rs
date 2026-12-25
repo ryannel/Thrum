@@ -150,7 +150,7 @@ fn hang(level: Level3d, mut entities: Entities) {
     let foot = level.ground_height(x, z - 5).unwrap_or(Num::ZERO);
     let window = Model::cuboid(1.1, 0.9, 0.06).material(Material::glowing(LAMPLIGHT).glow(3));
     let at = vec3(x, foot + num(1.5), z) + Rot3::about_y(Angle::degrees(-28)).rotate(vec3(0, 0, num(-2.54)));
-    entities.spawn((Transform3d::from(at).turned_y(Angle::degrees(-28)), window, Light3d::glow(14).lumens(6_000)));
+    entities.spawn((Transform3d::from(at).turned_y(Angle::degrees(-28)), window, Light3d::glow(14).lumens(30_000)));
 }
 
 fn walker(level: Level3d) -> impl Spawn + use<> {
@@ -198,7 +198,7 @@ fn light(
         entities.spawn((
             *at,
             Model::cuboid(0.24, 0.32, 0.24).material(Material::glowing(LAMPLIGHT).glow(3)),
-            Light3d::glow(30).lumens(16_000),
+            Light3d::glow(30).lumens(90_000),
             Lantern { lit: true },
         ));
         evening.lit += 1;

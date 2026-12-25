@@ -13,7 +13,7 @@ const SINKS: f32 = 0.02;
 
 pub fn lake(scene: &mut Scene) {
     scene.sky(Sky::clear().sun(SUN, 344.0).haze(0.3));
-    scene.lens(Lens::clean().exposure(-1.3).vignette(0.2));
+    scene.lens(Lens::clean().vignette(0.2));
     scene.camera(
         Camera3d::orbiting_my_character()
             .look(Walk::LOOK)
@@ -27,16 +27,28 @@ pub fn lake(scene: &mut Scene) {
 }
 
 /// The Sun sinks by itself, and goes quickly once the last lantern burns, so that the stars come out.
-fn sundown(mut sky: Screen<Sky>, evening: Res<Evening>, frame: Frame) {
+fn sun(evening: &Evening, frame: &Frame) -> f32 {
     let since = evening.done.map_or(0.0, |done| frame.in_scene() - done.num().f32());
-    sky.sun_height = (SUN - frame.in_scene() * SINKS - since * 0.7).max(-12.0);
-    sky.sun_bearing = 344.0 - frame.in_scene() * SINKS;
+    (SUN - frame.in_scene() * SINKS - since * 0.7).max(-12.0)
 }
 
-fn flicker(lanterns: Query<(Entity, &Lantern)>, mut shown: Shown<Light3d>, frame: Frame) {
+/// How much of the dusk is left, from 1 to 0.
+fn dusk(evening: &Evening, frame: &Frame) -> f32 {
+    ((sun(evening, frame) + 9.0) / 9.0).clamp(0.0, 1.0)
+}
+
+/// The eye opens as the night comes.
+fn sundown(mut sky: Screen<Sky>, mut lens: Screen<Lens>, evening: Res<Evening>, frame: Frame) {
+    sky.sun_height = sun(&evening, &frame);
+    lens.exposure = -1.3 * dusk(&evening, &frame);
+}
+
+/// The lanterns waver, and burn lower as the eye opens.
+fn flicker(lanterns: Query<(Entity, &Lantern)>, mut shown: Shown<Light3d>, evening: Res<Evening>, frame: Frame) {
+    let low = dusk(&evening, &frame).max(0.04);
     for (count, (entity, _)) in lanterns.iter().filter(|(_, lantern)| lantern.lit).enumerate() {
         let beat = frame.seconds() * 7.0 + count as f32 * 1.9;
-        shown.of(entity).strength(1.0 + 0.06 * beat.sin() * (beat * 0.37).sin());
+        shown.of(entity).strength(low * (1.0 + 0.06 * beat.sin() * (beat * 0.37).sin()));
     }
 }
 

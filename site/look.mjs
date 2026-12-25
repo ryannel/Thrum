@@ -26,7 +26,7 @@ const HEIGHTS = { 390: 844, 820: 1180, 1440: 900, 2560: 1440 };
 // What a hand does in each game: keys held one after another, in seconds. `@0.5,0.9` clicks there in the stage.
 const HANDS = {
   evenfall: [['KeyW', 1.5], ['KeyA', 2], ['KeyW', 4]], 'long-corridor': [['Enter', 0.2], ['', 5], ['KeyW', 2]], rollaway: [['KeyW', 3], ['KeyD', 0.6]],
-  waterbearer: [['@0.5,0.93', 4], ['KeyD', 0.6], ['', 1], ['Space', 0.3], ['', 1.5], ['KeyA', 0.6]], emberline: [['Enter', 0.2], ['', 4], ['KeyD', 2]],
+  waterbearer: [['@0.5,0.93', 4], ['KeyD', 0.6], ['', 1], ['Space', 0.3], ['', 1.5], ['KeyA', 0.6]], emberline: [['@0.5,0.576', 6], ['KeyD', 1], ['', 2], ['Space', 0.2]],
   'gull-point': [['Enter', 0.2], ['', 4], ['KeyD', 2], ['Space', 0.3]], island: [['KeyW', 1.5], ['Space', 0.3], ['KeyW', 1]],
 };
 const CODES = { Enter: ['Enter', 13], Space: [' ', 32] };

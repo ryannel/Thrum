@@ -198,7 +198,7 @@ def first_page(found):
     by = {game["slug"]: game for game in found}
     hero = found[0]
     page = Template(read("pages/first.html"))
-    chosen = [by[slug] for slug in ("long-corridor", "rollaway", "waterbearer") if slug in by]
+    chosen = [by[slug] for slug in ("evenfall", "long-corridor", "rollaway") if slug in by]
     body = page.substitute(
         stage=stage(hero, "", f"""<h1>{esc(FACTS['sentence'])}</h1>
 <div class="act">{play_button(hero, 'Play this evening')}
