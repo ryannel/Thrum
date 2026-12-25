@@ -33,6 +33,11 @@ fn texts(about: &str) -> Value {
     json!({"type": "array", "items": {"type": "string"}, "description": about})
 }
 
+/// Some of a few names.
+fn choices(about: &str, allowed: &[&str]) -> Value {
+    json!({"type": "array", "items": {"type": "string", "enum": allowed}, "description": about})
+}
+
 /// Two numbers, such as a place or a stick's push.
 fn pair(about: &str) -> Value {
     json!({"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2, "description": about})
@@ -157,7 +162,7 @@ const ONE_SIDED: [&str; 9] = [
 
 fn beside() -> Value {
     object(
-        "A second version of the game, to step with this one.",
+        "A second version, to step with this one.",
         &json!({
             "set": {"type": "object", "additionalProperties": true, "description": "Other settings, by key."},
             "source": text("The game at a commit, such as HEAD."),
@@ -333,7 +338,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 (
                     "name",
                     text(
-                        "Such as `rules`, `Query`, `Sprite::named`, `T0305`, `run` or `trace_input`. `chapter#section` opens one section.",
+                        "Such as `rules`, `Query`, `T0305`, `run` or `trace_input`. `chapter#section` opens one section.",
                     ),
                     false,
                 ),
@@ -516,7 +521,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
             "screen",
-            "Play as a player does: click, press or steer, through the game's own menus, bindings and pauses. Gives every text and control now on the screen. With no arguments, only reads it.",
+            "Play as a player does: click, press or steer, through the game's own menus, bindings and pauses. Gives the screen's texts and controls. With no arguments, only reads.",
             vec![
                 ("click", text("A button's label."), false),
                 (
@@ -526,12 +531,12 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "key",
-                    texts("Keys to press together: W, Space, Enter, Escape, Up, MouseLeft."),
+                    texts("Keys to press together: W, Escape, Up, MouseLeft."),
                     false,
                 ),
                 (
                     "pad",
-                    texts("Pad buttons to press together: SOUTH, START, DPAD_UP, RIGHT_TRIGGER."),
+                    texts("Pad buttons to press together: SOUTH, START, DPAD_UP."),
                     false,
                 ),
                 (
@@ -541,13 +546,18 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "left_stick",
-                    pair("The pad's left stick, right and up, from -1 to 1."),
+                    pair("The pad's left stick, right and up, -1 to 1."),
                     false,
                 ),
                 ("right_stick", pair("Its right stick."), false),
                 (
+                    "triggers",
+                    pair("Its left and right trigger, 0 to 1."),
+                    false,
+                ),
+                (
                     "pointer",
-                    pair("Where to move the pointer, in the picture's pixels."),
+                    pair("Where to put the pointer, in picture pixels."),
                     false,
                 ),
                 (
@@ -561,7 +571,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "input",
-            "Queue one player's input for the next tick. A map that is not open, such as play under a menu, ignores it.",
+            "Queue one player's input for the next tick. A closed map, such as play under a menu, ignores it.",
             vec![
                 (
                     "seat",
@@ -574,7 +584,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                 (
                     "ticks",
                     whole(
-                        "How many ticks a hold or steer lasts; 1 for a press. Needed while paused. A running game else holds until release.",
+                        "Ticks a hold or steer lasts; 1 for a press. Needed while paused. Else held until release.",
                         1,
                         Some(120),
                     ),
@@ -589,7 +599,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "time",
-            "Pause, resume or step the game. In a paused solo game, mark a tick and rewind to it. A reload drops the mark.",
+            "Pause, resume or step the game. In a paused solo game, mark a tick and rewind to it. A reload drops it.",
             vec![
                 (
                     "operation",
@@ -724,7 +734,7 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
             "Picture what the game shows, with the ticks it was drawn from.",
             vec![
                 ("step", whole("First step a paused solo game this many ticks.", 0, Some(120)), false),
-                ("minds", flag("Draw what a 3D game's characters have in mind: ground, ways, sight and memory."), false),
+                ("show", choices("Draw over a 3D game what its characters have in mind, or joints and wheels.", &["minds", "physics"]), false),
                 ("costs", flag("Add this frame's costs."), false),
                 ("gpu", flag(GPU), false),
             ],
@@ -739,13 +749,13 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
                 ("session", whole("The picture's `session`.", 0, None), false),
                 ("submission", whole("The picture's `submission`.", 0, None), false),
                 ("gpu", flag(GPU), false),
-                ("wait_ms", whole("With read, how long to wait for the report. Default 2000.", 0, Some(10_000)), false),
+                ("wait_ms", whole("With read, the wait for the report. Default 2000.", 0, Some(10_000)), false),
             ],
             &[Need { field: "operation", value: "read", needs: &["session", "submission"] }],
         ),
         tool(
             "pixel",
-            "Why one pixel of a 3D picture looks as it does: colour, light, exposure, depth, world position, and what it becomes without shadows and each other part. Can take half a minute.",
+            "Why one pixel of a 3D picture looks as it does: colour, light, exposure, depth, world position, and what it is without shadows and each other part. Can take half a minute.",
             vec![
                 ("x", whole("Pixels from the left of the picture.", 0, Some(16_383)), true),
                 ("y", whole("Pixels from its top.", 0, Some(16_383)), true),
@@ -784,6 +794,6 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
             vec![("wait_ms", whole("Wait this long for the first row. Default 0.", 0, Some(3000)), false)],
             &[],
         ),
-        tool("log", "The errors the game has reported since the last call, and saved files that an engine scene refuses.", vec![], &[]),
+        tool("log", "The game's errors since the last call, and saved files that an engine scene refuses.", vec![], &[]),
     ]
 }

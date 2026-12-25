@@ -53,7 +53,7 @@ pub(crate) const MAX_TILE_SQUARES: u64 = 1 << 20;
 pub(crate) struct Payload {
     pub(crate) bytes: Vec<u8>,
     /// Mesh: fill vertices, outline instances, tile-edge instances, portal instances. Path:
-    /// segments, markers. Tiles: squares. Solids: vertices. Unused ranges are zero.
+    /// segments, markers. Tiles: squares. Solids: vertices. Marks: lines, dots. Unused ranges are zero.
     pub(crate) counts: [u32; 4],
 }
 

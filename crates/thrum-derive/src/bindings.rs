@@ -171,6 +171,7 @@ pub(crate) fn fills(source: &str) -> (u8, &'static str) {
     const AXIS: u8 = 2;
     const STICK: u8 = 4;
     const HEADING: u8 = 8;
+    const PULL: u8 = 32;
     let (family, name) = source.split_once("::").unwrap_or_default();
     match (family, name) {
         ("Mouse" | "Touch", "look()") => (0, "an Aim"),
@@ -180,11 +181,13 @@ pub(crate) fn fills(source: &str) -> (u8, &'static str) {
         ("Keys", _) | ("Pad", "DPAD_X" | "DPAD_Y") | ("Touch", "stick_x()" | "drag_x()") => {
             (AXIS, "an Axis")
         }
-        ("Pad", "LEFT_TRIGGER" | "RIGHT_TRIGGER") => (AXIS | BUTTON, "an Axis or a Button"),
+        ("Pad", "LEFT_TRIGGER" | "RIGHT_TRIGGER") => {
+            (AXIS | BUTTON | PULL, "an Axis, a Pull or a Button")
+        }
         ("Pad", name) if name.ends_with("_X") || name.ends_with("_Y") => {
             (AXIS | HEADING, "an Axis or a Heading")
         }
-        _ => (BUTTON, "a Button"),
+        _ => (BUTTON | PULL, "a Button or a Pull"),
     }
 }
 

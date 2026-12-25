@@ -1,6 +1,7 @@
 //! Worlds that every device must step alike: each runs 600 ticks straight, from saves in the
 //! middle of the action and over a rewind, and says what it costs.
 
+mod driven;
 mod joined;
 
 use std::fmt::Write;
@@ -17,8 +18,9 @@ use thrum_core::{
     },
 };
 use thrum_dynamics3d::{
-    Body, BodyEntry, BodyShape, BodyStep, ContactEvent, Contacts, FixedLevel, Heightfield, Joined,
-    Joint, JointEntry, LevelInput, Mass, PieceBuilder, Settings, Turn, Vector3,
+    Body, BodyEntry, BodyShape, BodyStep, Car, CarEntry, ContactEvent, Contacts, FixedLevel,
+    Heightfield, Joined, Joint, JointEntry, LevelInput, Mass, PieceBuilder, Settings, Turn,
+    Vector3,
 };
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
@@ -44,7 +46,7 @@ struct Scene {
     saves: [u32; 3],
 }
 
-const SCENES: [Scene; 5] = [
+const SCENES: [Scene; 6] = [
     Scene {
         name: "land",
         level: land_level,
@@ -64,12 +66,14 @@ const SCENES: [Scene; 5] = [
     joined::DOOR,
     joined::CHAINS,
     joined::CRANE,
+    driven::CARS,
 ];
 
 #[derive(Default)]
 struct World {
     bodies: Vec<BodyEntry>,
     joints: Vec<JointEntry>,
+    cars: Vec<CarEntry>,
     contacts: Contacts,
 }
 
@@ -88,6 +92,9 @@ impl World {
         for entry in &self.joints {
             entry.joint.encode(digest);
         }
+        for entry in &self.cars {
+            entry.car.encode(digest);
+        }
     }
 
     fn digest(&self) -> u64 {
@@ -102,7 +109,7 @@ impl World {
         bytes.into_bytes().expect("world fits")
     }
 
-    /// This world again, with every body, joint and contact as it was saved.
+    /// This world again, with every body, joint, car and contact as it was saved.
     fn restored(&self, save: &[u8]) -> Self {
         let mut reader = StateReader::new(save, WORLD_BYTES).expect("reader");
         let (bodies, contacts) = read_world(&mut reader);
@@ -111,9 +118,15 @@ impl World {
             ..*entry
         };
         let joints = self.joints.iter().map(joint).collect();
+        let car = |entry: &CarEntry| CarEntry {
+            car: Car::decode(&mut reader).expect("car"),
+            ..*entry
+        };
+        let cars = self.cars.iter().map(car).collect();
         Self {
             bodies,
             joints,
+            cars,
             contacts,
         }
     }
@@ -162,6 +175,7 @@ impl<'a> Run<'a> {
         let world = Joined {
             bodies: &mut self.world.bodies,
             joints: &mut self.world.joints,
+            cars: &mut self.world.cars,
         };
         self.step
             .step_joined(
@@ -240,7 +254,7 @@ pub fn run_scene_digests(name: &str) -> String {
 fn measure(scene: Scene) -> Value {
     let level = (scene.level)();
     let mut fastest = vec![f64::MAX; TICKS as usize];
-    let (mut bodies, mut joints) = (0, 0);
+    let (mut bodies, mut joints, mut cars) = (0, 0, 0);
     for _ in 0..REPEATS {
         let mut run = Run::from_start(scene, &level);
         for (tick, fastest) in (1..).zip(&mut fastest) {
@@ -249,7 +263,8 @@ fn measure(scene: Scene) -> Value {
             *fastest = fastest.min(start.elapsed().as_secs_f64() * 1000.0);
             black_box(&run.world.bodies);
         }
-        (bodies, joints) = (run.world.bodies.len(), run.world.joints.len());
+        let world = &run.world;
+        (bodies, joints, cars) = (world.bodies.len(), world.joints.len(), world.cars.len());
     }
     let worst = (1..)
         .zip(&fastest)
@@ -261,6 +276,7 @@ fn measure(scene: Scene) -> Value {
         "scenario": scene.name,
         "bodies": bodies,
         "joints": joints,
+        "cars": cars,
         "timed_ticks": TICKS,
         "repeats": REPEATS,
         "median_ms": fastest[fastest.len() / 2],

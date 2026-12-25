@@ -7,18 +7,23 @@ publish.workspace = true
 # support.rs is a shared module with children, not an integration-test crate root.
 autotests = false
 
+description = "Renderer-free water maps, waves and rivers"
+readme = "README.md"
+repository = "https://github.com/ryannel/Thrum"
+exclude = ["/tests/", "/benches/", "/examples/"]
+
 [lib]
 doctest = false
 
 [dependencies]
-thrum-sea-model = { path = "../thrum-sea-model" }
+thrum-sea-model = { version = "=0.1.0", path = "../thrum-sea-model" }
 
 [lints]
 workspace = true
 
 [dev-dependencies]
 thrum-fixtures = { path = "../thrum-fixtures" }
-divan = "=0.1.21"
+divan = "0.1.21"
 
 [[bench]]
 name = "surf"

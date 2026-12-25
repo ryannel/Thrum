@@ -44,13 +44,6 @@ impl TestGame {
         Ok(json!({"minds": minds, "of": all}))
     }
 
-    /// Whether anybody can walk or has senses in this game.
-    pub(in crate::game) fn dev_has_minds(&self) -> bool {
-        let mut columns = self.authority.program.columns.iter();
-        let minds = [TypeId::of::<Walker3d>(), TypeId::of::<Senses3d>()];
-        columns.any(|column| minds.contains(&column.type_id))
-    }
-
     /// The world as it stands, for minds to be read in.
     pub(in crate::game) fn dev_stage<'a>(&'a self, around: &'a Around) -> Stage<'a, 'a> {
         let state = &self.authority.state;

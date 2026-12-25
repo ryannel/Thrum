@@ -50,6 +50,8 @@ Notice:
   says it came up this tick, and `presses` counts the presses admitted this tick, so a quick double
   tap between two ticks is not lost.
 - An `Axis` is one value from −1 to 1. Multiply it by a number, or compare it with one.
+- A `Pull` goes from 0 to 1, for a pedal, a throttle or a bowstring. A trigger gives how far it is pulled, and a key or a
+  button gives all of it. Multiply and compare it as an `Axis`.
 - A `Stick` is two axes whose length is never more than one, so a diagonal is no faster than a
   straight line. `Stick::ZERO`, `Stick::RIGHT`, `Stick::LEFT`, `Stick::UP` and `Stick::DOWN` name the
   idle and pushed positions, and `Stick::toward` makes one from any direction.
@@ -61,12 +63,12 @@ The sources a binding can name:
 
 | Source | Fills | Meaning |
 | --- | --- | --- |
-| `Key::A` … `Key::Z`, `Key::Space`, `Key::Enter`, `Key::Escape`, `Key::Tab`, `Key::Shift` (either one), `Key::Left` … `Key::Down`, `Key::F1` … `Key::F12` | `Button` | One key. |
-| `Mouse::LEFT`, `Mouse::RIGHT`, `Mouse::MIDDLE` (or `Key::MouseLeft` and its neighbours) | `Button` | A mouse button. |
+| `Key::A` … `Key::Z`, `Key::Space`, `Key::Enter`, `Key::Escape`, `Key::Tab`, `Key::Shift` (either one), `Key::Left` … `Key::Down`, `Key::F1` … `Key::F12` | `Button`, `Pull` | One key. |
+| `Mouse::LEFT`, `Mouse::RIGHT`, `Mouse::MIDDLE` (or `Key::MouseLeft` and its neighbours) | `Button`, `Pull` | A mouse button. |
 | `Keys::WASD`, `Keys::ARROWS` | `Stick` | Four keys as a stick. |
 | `Keys::A_D`, `Keys::LEFT_RIGHT`, `Keys::W_S`, `Keys::UP_DOWN` | `Axis` | Two keys as an axis; right and up are positive. |
-| `Pad::SOUTH`, `Pad::EAST`, `Pad::WEST`, `Pad::NORTH`, the shoulders, `Pad::START`, `Pad::SELECT`, `Pad::DPAD_UP` … `Pad::DPAD_RIGHT` | `Button` | A pad button, named by position. |
-| `Pad::LEFT_TRIGGER`, `Pad::RIGHT_TRIGGER` | `Axis` or `Button` | A trigger's travel, or a press past half its travel. |
+| `Pad::SOUTH`, `Pad::EAST`, `Pad::WEST`, `Pad::NORTH`, the shoulders, `Pad::START`, `Pad::SELECT`, `Pad::DPAD_UP` … `Pad::DPAD_RIGHT` | `Button`, `Pull` | A pad button, named by position. |
+| `Pad::LEFT_TRIGGER`, `Pad::RIGHT_TRIGGER` | `Pull`, `Axis` or `Button` | A trigger's travel, or a press past half its travel. |
 | `Pad::LEFT_STICK`, `Pad::RIGHT_STICK`, `Pad::DPAD` | `Stick` | A stick, or the D-pad as one. |
 | `Pad::LEFT_STICK_X`, `Pad::LEFT_STICK_Y`, `Pad::RIGHT_STICK_X`, `Pad::RIGHT_STICK_Y`, `Pad::DPAD_X`, `Pad::DPAD_Y` | `Axis` | One axis of a stick or the D-pad. |
 | `Mouse::look_x()`, `Touch::look_x()`, `Pad::RIGHT_STICK_X` | `Heading` | A turn. See [Aim with the mouse or a stick](#aim-with-the-mouse-or-a-stick). |

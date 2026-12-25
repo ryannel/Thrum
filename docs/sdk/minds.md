@@ -285,8 +285,8 @@ The 400 walkers nearest a player steer every tick, or as many as you say:
 
 ## See what they think, and test it
 
-Press F1 in the running game and choose [**Minds**](tools.md), or ask `thrum mcp`'s [`picture`](agent.md) with
-`minds: true`. The game is then drawn with the ground its walkers know, everybody's way over it, what each one sees and
+Press F1 in the running game and choose [**Minds**](tools.md), or ask `thrum mcp`'s [`picture`](agent.md) with `show` of
+`["minds"]`. The game is then drawn with the ground its walkers know, everybody's way over it, what each one sees and
 the places he remembers. The tile of ground that is missing, the way that ends at a wall and the hedge that hides nobody
 show at once.
 

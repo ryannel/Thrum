@@ -337,5 +337,6 @@ pub(crate) use wire::PixelAsk;
 pub(crate) use wire::VERSION;
 
 pub(crate) use wire::{
-    Address, Connection, CostOperation, EntityWatch, Envelope, Group, PendingCodeReload, Request,
+    Address, Connection, CostOperation, EntityWatch, Envelope, Group, Layers, PendingCodeReload,
+    Request,
 };

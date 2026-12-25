@@ -20,6 +20,9 @@
 - `scene.ground` takes a `Terrain`, and `Terrain::shaped` makes one from a function: hills up to 2,048 cells a side. `Soil`s
   lie on it by slope, height, patches or a painted map, six come with Thrum, and a game's own come from folders of
   pictures. `Level3d::soil_at` says what lies at a point. See [hills with soils](../../docs/sdk/worlds.md).
+- `level.pour` puts a lake or a river in a level that has a `Terrain`: `Water::lake((0, 60))`, and `Water::river([..])`, which
+  cuts its own bed. `level.water(point)` gives its height, depth and current, and `Terrain::shore` is the soil beside it. See
+  [weather, lakes and rivers](../../docs/sdk/outdoors.md#pour-a-lake).
 - A mesh called Cloak or Cape on a model that walks as a `Figure` is cloth: it swings, hangs, settles and stays
   outside the body, with nothing to write in the game. `thrum cloth` prints what was found, `TestScreen::cloth`
   reads how it hung, and the 3D template's hero wears one. See [the cloth chapter](../../docs/sdk/cloth.md).
@@ -85,7 +88,14 @@
 - `thrum new night --template stealth` starts a game with two guards to sneak past.
 - `thrum mcp` has a tool `minds`, and F1's page a view Minds: what every character has in mind, in words, with the line of
   the rule that gave each order and why he does not see the others. Meanwhile the game draws the ground they know, their
-  ways, what they see and the places they remember, and so does `picture` with `minds`.
+  ways, what they see and the places they remember.
+- A `Car` beside a 3D body puts four wheels under it, with an engine, brakes, steering that knows how far the tyres hold
+  and as much help as you like. `Camera3d::chasing_my_character()` keeps up behind it, and a `Pull` in an action map says
+  how far a trigger is down. See [the chapter](../../docs/sdk/cars.md).
+- The tools page draws over a running 3D game: what its characters have in mind, or its joints, contacts and wheels. An agent
+  gets either from `thrum mcp`'s `picture` with `show`, which also lists the joints in sight. See
+  [the joints chapter](../../docs/sdk/joints.md#see-what-holds-what).
+- `thrum mcp`'s `screen` tool pulls a pad's triggers part of the way.
 - A tuple of up to eight components can be spawned.
 - What a rule adds to a `Level3d` is drawn with its material as well as solid, a `Terrain` included, whose
   `material` sets how it looks. It goes from the picture when it is taken out.
