@@ -107,23 +107,23 @@ rules decide when a reference may change:
 - **A reference changes for a named reason.** Somebody looks at what moved, and the commit that accepts it says why it was
   meant. Otherwise the change is the fault.
 
-## Thought through and not built
+## Thought through
 
-[The roadmap](ROADMAP.md#next) says when each comes. Each has been worked out far enough that the next person should start here. The full designs are in Git: `git log --diff-filter=D -- docs/plans/PARTICLES`, and the same for `GAME-SDK-3D`
-and `ENVIRONMENT`.
+Two shapes that are built and one that is not. [The roadmap](ROADMAP.md#next) says what comes next, and
+[`next/`](next/) holds the designs that are settled.
 
-**Particles in 3D.** Today water draws its own spray, and the SDK has particles for 2D scenes only. The design has no simulation
-to step. A particle's place is worked out from its birth and its age when it is drawn, as 2D particles already do. So a pause, a
-hitch, a capture and a replay need no special case, and only births are kept. Its colour comes from the light where it is. A
-lower quality draws fewer of the same births and never moves one. What this gives up is a particle that bounces. A simulated
-pool would add two copies, a blend and a rule for catching up, for something no game has asked for.
+**Particles in 3D** have no simulation to step. A particle's place is worked out from its birth and its age when it is drawn, as
+2D particles do. So a pause, a hitch, a capture and a replay need no special case, and only births are kept. Its colour comes
+from the light where it is. A lower quality draws fewer of the same births and never moves one. What this gives up is a
+particle that bounces. A simulated pool would add two copies, a blend and a rule for catching up, for something no game has
+asked for.
 
 **Something held in the hands.** It is an ordinary model in the same scene and light, drawn with its own field of view and pulled
 toward the eye, so a wall cannot cut it ([`frame/held.rs`](../../crates/thrum/src/frame/held.rs)). A second camera for it would
 need its own light, shadow and motion. A `Spot3d` says where a point on it is seen in the world, so that a shot leaves from the
 muzzle the player sees.
 
-**Cheaper Sun shadows.** Reading the shadow maps was the dearest part of drawing opaque surfaces: 2.2 ms in the valley scene
+**Cheaper Sun shadows,** not built. Reading the shadow maps was the dearest part of drawing opaque surfaces: 2.2 ms in the valley scene
 and about 4 ms in the exit scene, drawn at 1158 × 749 on an M3 Max in November 2026. Commit `474f1d82a` skips many of those
 reads with a small map of the farthest depths. It was never merged and no branch holds it. Its reported gain, 8.77 to 7.08 ms,
 came from runs that did not take turns, and in that work the order of the runs moved the result more than most changes did. So

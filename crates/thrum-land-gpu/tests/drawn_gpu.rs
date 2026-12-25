@@ -164,6 +164,16 @@ impl Stage {
     }
 
     pub(crate) fn of(test: &str, extent: [u32; 2], shown: Shown) -> Option<Self> {
+        Self::among(test, extent, shown, Vec::new())
+    }
+
+    /// With these cubes on the ground.
+    pub(crate) fn among(
+        test: &str,
+        extent: [u32; 2],
+        shown: Shown,
+        rows: Vec<RenderRow>,
+    ) -> Option<Self> {
         let opened = thrum_test_support::open(
             test,
             Some(wgpu::Backend::Metal),
@@ -172,7 +182,7 @@ impl Stage {
         )?;
         let device = (&opened.capabilities, &opened.queue);
         let bounce = GlobalIlluminationRequest::Off;
-        Some(Self::on(device, extent, shown, bounce, LIGHT, Vec::new()))
+        Some(Self::on(device, extent, shown, bounce, LIGHT, rows))
     }
 
     fn on(
