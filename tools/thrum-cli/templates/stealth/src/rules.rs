@@ -64,18 +64,17 @@ pub const GATE: Vec3 = Vec3::lit(-10.5, 0.0, 14.0);
 pub const BELL: Vec3 = Vec3::lit(13.4, 0.95, -10.6);
 const START: Vec3 = Vec3::lit(-10.5, 0.0, 19.0);
 
-/// What a thing is made of, and its colour.
-type Made = (fn(Color) -> Material, Color);
-const WALL: Made = (Material::stone, Color::hex(0xa39a94));
-const HOUSE_WALL: Made = (Material::plaster, Color::hex(0xc9b8a0));
-const TILE: Made = (Material::tiles, Color::hex(0x8a4a3a));
-const WOOD: Made = (Material::planks, Color::hex(0x6b4a33));
-const LEAF: Made = (Material::matte, Color::hex(0x2f5a46));
+/// What things here are made of.
+const WALL: fn() -> Material = || Material::stone(Color::hex(0xa39a94)).aged(0.4);
+const HOUSE_WALL: fn() -> Material = || Material::plaster(Color::hex(0xc9b8a0)).aged(0.4);
+const TILE: fn() -> Material = || Material::tiles(Color::hex(0x8a4a3a)).aged(0.4);
+const WOOD: fn() -> Material = || Material::planks(Color::hex(0x6b4a33)).aged(0.4);
+const LEAF: fn() -> Material = || Material::matte(Color::hex(0x2f5a46));
 const WARM: Color = Color::hex(0xffb765);
 
 /// Walls and what stands in the court: the middle of the foot, how wide, high and deep each is, and
 /// what it is made of. Everything here is solid and drawn, so it hides whoever is behind it.
-const BLOCKS: [([f32; 3], [f32; 3], Made); 34] = [
+const BLOCKS: [([f32; 3], [f32; 3], fn() -> Material); 34] = [
     // The court's walls, and the gate in the south one.
     ([0.0, 0.0, -14.0], [36.5, 3.0, 0.5], WALL),
     ([-18.0, 0.0, 0.0], [0.5, 3.0, 28.0], WALL),
@@ -242,9 +241,8 @@ pub fn prefabs(game: Game) -> Game {
             .remembers(seconds(10)),
     );
     let [wide, high] = DOOR;
-    let planks = Material::planks(WOOD.1);
     let leaf = (
-        Model::cuboid(wide, high, 0.06).standing().material(planks),
+        Model::cuboid(wide, high, 0.06).standing().material(WOOD()),
         Collider3d::cuboid(wide, high, 0.06).standing().on(STONE),
     );
     let lantern = (
@@ -278,21 +276,20 @@ pub fn court(scene: &mut Scene) {
 
 /// The level. What is added here is solid and drawn.
 fn build(mut level: LevelMut3d) {
-    for ([x, y, z], [width, height, depth], (made, color)) in BLOCKS {
+    for ([x, y, z], [width, height, depth], made) in BLOCKS {
         let block = Model::cuboid(width, height, depth)
             .standing()
-            .material(made(color).aged(0.4));
+            .material(made());
         level.add(block, vec3(x, y, z), STONE);
     }
     for ([x, z], height) in TREES {
         let tree = Model::cone(num(height) / 6, height)
             .standing()
-            .material(LEAF.1);
+            .material(LEAF());
         level.add(tree, vec3(x, 0, z), STONE);
     }
     let well = Model::cylinder(1.1, 0.9).hollow(0.25).standing();
-    let stones = Material::stone(WALL.1);
-    level.add(well.material(stones), vec3(-9.5, 0, 5), STONE);
+    level.add(well.material(WALL()), vec3(-9.5, 0, 5), STONE);
     for (mark, [x, y, z]) in ROUNDS {
         level.set_mark(mark, vec3(x, y, z));
     }
@@ -410,7 +407,7 @@ fn throw(
                 lies: None,
             };
             let hand = at.position + Vec3::UP * num(1.4) + ahead * num(0.4);
-            let stone = Model::sphere(0.06).material(WALL.1);
+            let stone = Model::sphere(0.06).material(Color::hex(0xa39a94));
             entities.spawn((Transform3d::from(hand), stone, pebble));
             heard.send(Heard::Throw);
         }
