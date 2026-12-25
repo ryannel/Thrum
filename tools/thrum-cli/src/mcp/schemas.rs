@@ -561,6 +561,54 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
     ]
 }
 
+fn time_tool() -> (&'static str, McpEntry) {
+    tool(
+        "time",
+        "Pause, resume, step, or go to any tick of the last minutes. In a paused solo game, mark a tick and rewind to it. A reload drops it.",
+        vec![
+            (
+                "operation",
+                choice(
+                    "After go, step plays what happened then. take_over forgets it.",
+                    &[
+                        "pause",
+                        "resume",
+                        "step",
+                        "go",
+                        "take_over",
+                        "mark",
+                        "rewind",
+                    ],
+                ),
+                true,
+            ),
+            (
+                "ticks",
+                whole("With step, how many ticks.", 1, Some(120)),
+                false,
+            ),
+            ("tick", whole("With go, where to stand.", 0, None), false),
+            (
+                "mark",
+                text("With rewind, the mark to return to. Default: the last one."),
+                false,
+            ),
+        ],
+        &[
+            Need {
+                field: "operation",
+                value: "step",
+                needs: &["ticks"],
+            },
+            Need {
+                field: "operation",
+                value: "go",
+                needs: &["tick"],
+            },
+        ],
+    )
+}
+
 fn change_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
@@ -641,51 +689,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                 needs: &["x"],
             }],
         ),
-        tool(
-            "time",
-            "Pause, resume, step, or go to any tick of the last minutes. In a paused solo game, mark a tick and rewind to it. A reload drops it.",
-            vec![
-                (
-                    "operation",
-                    choice(
-                        "After go, step plays what happened then. take_over forgets it.",
-                        &[
-                            "pause",
-                            "resume",
-                            "step",
-                            "go",
-                            "take_over",
-                            "mark",
-                            "rewind",
-                        ],
-                    ),
-                    true,
-                ),
-                (
-                    "ticks",
-                    whole("With step, how many ticks.", 1, Some(120)),
-                    false,
-                ),
-                ("tick", whole("With go, where to stand.", 0, None), false),
-                (
-                    "mark",
-                    text("With rewind, the mark to return to. Default: the last one."),
-                    false,
-                ),
-            ],
-            &[
-                Need {
-                    field: "operation",
-                    value: "step",
-                    needs: &["ticks"],
-                },
-                Need {
-                    field: "operation",
-                    value: "go",
-                    needs: &["tick"],
-                },
-            ],
-        ),
+        time_tool(),
         tool(
             "edit",
             "Change the world: a component's or resource's field, or spawn or despawn an entity.",

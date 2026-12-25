@@ -929,7 +929,7 @@ impl Game {
             ))]
             recorded_file: None,
             replay_finished: false,
-            watches: false,
+            audience: recording::Audience::Maker,
             playback: None,
             #[cfg(feature = "dev")]
             carried: None,
@@ -1417,8 +1417,8 @@ pub struct TestGame {
     ))]
     recorded_file: Option<recording::Stream>,
     replay_finished: bool,
-    /// Whether it plays what somebody sent, and then goes on with whoever watched.
-    watches: bool,
+    /// Who a recorded play is shown to.
+    audience: recording::Audience,
     playback: Option<recording::Playback>,
     #[cfg(feature = "dev")]
     carried: Option<recording::carried::Carried>,

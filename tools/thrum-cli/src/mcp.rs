@@ -1229,6 +1229,8 @@ impl<'a> Session<'a> {
 
     /// Watch the game a `thrum run` already holds.
     fn attach(&mut self, input: &Value) -> Result<Value> {
+        // One process can have several: a person's key, the page's button and an agent.
+        static JOINED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         let (address, timeout) = attachment(self.game, input)?;
         let socket: std::net::SocketAddr = address
             .trim_end_matches('/')
@@ -1237,8 +1239,6 @@ impl<'a> Session<'a> {
             .filter(|socket: &std::net::SocketAddr| socket.ip().is_loopback())
             .ok_or("tools_url must be a loopback http:// address")?;
         self.generation += 1;
-        // One process can have several: a person's key, the page's button and an agent.
-        static JOINED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         let nth = JOINED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let client = format!("mcp-attach-{}-{nth}", std::process::id());
         self.running = Some(Connection::Attached { socket, client });

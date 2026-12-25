@@ -1022,7 +1022,7 @@ fn wants_pointer(game: &TestGame) -> bool {
         return false;
     }
     // Whoever watches a play that was sent has nothing to aim yet.
-    !game.watches && game.wants_pointer()
+    !game.watches() && game.wants_pointer()
 }
 
 fn rejected(error: impl std::fmt::Display) -> GameError {

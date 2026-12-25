@@ -13,7 +13,7 @@ impl World {
         } else {
             "shown"
         };
-        game.watches.then_some(shown)
+        game.watches().then_some(shown)
     }
 }
 

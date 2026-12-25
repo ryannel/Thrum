@@ -11,6 +11,15 @@ const HEADER: usize = 10;
 /// A checksum and the length of what is packed.
 const TRAILER: usize = 8;
 
+/// Who a recorded play is shown to.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(in crate::game) enum Audience {
+    /// Whoever works on the game. It stands where the play ends.
+    Maker,
+    /// Whoever it was sent to. They go on from where it ends.
+    Receiver,
+}
+
 /// What a sent recording says beside its input.
 #[derive(Clone, Serialize, Deserialize)]
 pub(super) struct Sent {
@@ -125,14 +134,26 @@ impl Recording {
     expect(dead_code, reason = "only a game on a screen is watched")
 )]
 impl TestGame {
+    /// Whether it plays what somebody sent.
+    pub(in crate::game) fn watches(&self) -> bool {
+        self.audience == Audience::Receiver
+    }
+
     /// Whether a play that was sent has come to its end, and waits for whoever watches it.
-    pub(in crate::game) const fn watched_to_the_end(&self) -> bool {
-        self.watches && self.replay_finished
+    pub(in crate::game) fn watched_to_the_end(&self) -> bool {
+        self.watches() && self.replay_finished
     }
 
     /// Hand the game to whoever watched, from where the play ended.
+    #[cfg_attr(
+        not(feature = "dev"),
+        expect(
+            clippy::unnecessary_wraps,
+            reason = "only a tool's game remembers what it plays"
+        )
+    )]
     pub(in crate::game) fn play_on(&mut self) -> Result {
-        self.watches = false;
+        self.audience = Audience::Maker;
         self.replay_finished = false;
         self.screen.tool_hold = None;
         if self.authority.state.paused() {

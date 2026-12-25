@@ -11,6 +11,7 @@ use std::{
 use serde_json::Value;
 
 use super::{Browser, reply};
+use crate::fs::Run as _;
 use crate::{
     ProcessEnvironment, Result,
     mcp::moment::{self, Moment},
@@ -102,7 +103,7 @@ fn clip(line: &str) -> bool {
         return false;
     }
     let mut clip = std::process::Command::new("/usr/bin/pbcopy");
-    let Ok(mut clip) = clip.stdin(std::process::Stdio::piped()).spawn() else {
+    let Ok(mut clip) = clip.stdin(std::process::Stdio::piped()).start() else {
         return false;
     };
     let wrote = clip

@@ -22,6 +22,7 @@ pub(super) mod carried;
 #[cfg(feature = "dev")]
 pub(super) mod live;
 pub(super) mod sent;
+pub(super) use sent::Audience;
 #[cfg(all(
     feature = "dev",
     feature = "ui",
@@ -950,7 +951,9 @@ impl Game {
         let part = run.image.as_ref().and_then(|image| image.input.clone());
         let mut game = self.recording_root(run.start, run.image, compare, run.initial_digest)?;
         game.screen.tool_hold = run.tool_hold;
-        game.watches = run.sent.is_some();
+        if run.sent.is_some() {
+            game.audience = Audience::Receiver;
+        }
         let maps = &game.authority.program.input;
         let carry = reading(&run.actions, part.as_ref(), maps);
         // A recording with no commit is a playback too, so a trace of its root still knows which

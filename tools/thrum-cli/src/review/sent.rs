@@ -45,12 +45,10 @@ pub(super) fn pack(game: &Path, marker: &str, out: Option<&str>) -> Result<Value
         fs::create_dir_all(folder)?;
     }
     fs::write(&path, &file)?;
-    let mut says = "Whoever has a copy of the game opens it with `thrum run --replay <file>`, or drops it on the game's page".to_owned();
-    if let Some(at) = tools {
-        says += &format!(
-            ". The tools stepped or changed the world at tick {at}, so only a game that `thrum run` started plays it past there"
-        );
-    }
+    let limit = tools.map_or_else(String::new, |at| format!(". The tools stepped or changed the world at tick {at}, so only a game that `thrum run` started plays it past there"));
+    let says = format!(
+        "Whoever has a copy of the game opens it with `thrum run --replay <file>`, or drops it on the game's page{limit}"
+    );
     Ok(json!({
         "file": path.display().to_string(),
         "bytes": file.len(),

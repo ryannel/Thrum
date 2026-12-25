@@ -9,6 +9,7 @@ struct Hands {
 #[derive(Resource, Default)]
 struct Height(u32);
 
+#[expect(clippy::needless_pass_by_value, reason = "a rule takes its inputs")]
 fn climb(hands: Inputs<'_, Hands>, mut height: ResMut<'_, Height>) {
     height.0 += if hands.of(Player::FIRST).lift.held {
         3
@@ -61,7 +62,7 @@ fn a_game_goes_to_any_tick_it_remembers_and_on_as_it_went() -> Result {
     let mut live = game().test()?;
     live.retain_inputs()?;
     let played = play(&mut live, 330)?;
-    let digest = |tick: u64| played[tick as usize - 1];
+    let digest = |tick: u64| played[usize::try_from(tick).expect("a small tick") - 1];
 
     // Backwards, forwards, and across the images between.
     let mut there = go(&mut live, 215)?;

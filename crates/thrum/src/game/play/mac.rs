@@ -171,14 +171,7 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         .rules_module
         .expect("checked digest")
         .package();
-    // Only a window is the player's own game. A picture, a capture or an agent's run leaves the
-    // player's saves, settings and controls alone, and keeps nothing unless it is given a folder.
-    let folder = options.slots.clone().or_else(|| {
-        // Nor does a play that is shown again change them.
-        let own = !options.is_offscreen() && options.replay.is_none();
-        let home = std::env::home_dir().filter(|_| own)?;
-        Some(home.join("Library/Application Support/Thrum").join(package))
-    });
+    let folder = options.saves_of(package);
     let choices = folder.clone();
     if let Some(folder) = &folder {
         game.begin_with_choices_in(folder);
@@ -501,6 +494,17 @@ struct LaunchOptions {
 }
 
 impl LaunchOptions {
+    /// Where the game keeps saves, settings and controls. Only a window is the player's own game. A
+    /// picture, a capture, an agent's run and a play that is shown again leave the player's alone,
+    /// and keep nothing unless they are given a folder.
+    fn saves_of(&self, package: &str) -> Option<std::path::PathBuf> {
+        self.slots.clone().or_else(|| {
+            let own = !self.is_offscreen() && self.replay.is_none();
+            let home = std::env::home_dir().filter(|_| own)?;
+            Some(home.join("Library/Application Support/Thrum").join(package))
+        })
+    }
+
     /// Draw with the edits of the engine's shaders that the maker asked for, from the first picture on.
     #[cfg(feature = "dev")]
     fn try_shader_edits(&self) -> Result {

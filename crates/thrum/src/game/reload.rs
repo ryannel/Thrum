@@ -363,6 +363,8 @@ impl ReloadHandoff {
             level: None,
             level_refused: None,
             made: Vec::new(),
+            #[cfg(feature = "dev")]
+            held: Vec::new(),
             seconds,
         }
     }
