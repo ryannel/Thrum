@@ -182,7 +182,7 @@ four. A part's row is what the picture saves without it.
 | `contact` | 0.1 | 0.4 | 0.6 | Things seem to float a little. |
 | `Look::plain()` | 3.1 | 4.0 | 5.1 | What is left with every part off. |
 
-Chrome on the same Mac takes 8.1, 9.8 and 11.8 ms for everything.
+Chrome on the same Mac takes 7.1, 9.1 and 11.0 ms for everything.
 
 What nobody sees costs little: a solid outside the picture is not drawn. The Sun's shadow maps are kept from one
 picture to the next, and only the part where something moved is drawn again. So a scene that mostly stands still
