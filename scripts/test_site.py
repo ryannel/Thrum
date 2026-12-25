@@ -1,6 +1,7 @@
 """The website's builder and the server that stands in for GitHub Pages, with stand-ins for the exported games."""
 from contextlib import redirect_stdout
 import http.client
+from importlib import import_module
 import io
 import json
 from pathlib import Path
@@ -12,8 +13,7 @@ import unittest
 
 SITE = Path(__file__).resolve().parents[1] / "site"
 sys.path.insert(0, str(SITE))
-import build  # noqa: E402
-import serve  # noqa: E402
+build, serve = import_module("build"), import_module("serve")
 
 
 def stand_ins(folder):
