@@ -85,6 +85,15 @@ impl EventRing {
         std::sync::Arc::new(counts)
     }
 
+    /// Whether there is an event after one moment and as far as another.
+    pub(super) fn tells_between(&self, after: Option<u64>, through: u64) -> bool {
+        self.moments.iter().any(|recorded| {
+            after.is_none_or(|after| recorded.moment > after)
+                && recorded.moment <= through
+                && recorded.events.lengths().any(|(_, count)| count != 0)
+        })
+    }
+
     /// Keep a tick's events, of which the `answers` are read in the tick's first picture.
     pub(crate) fn push(
         &mut self,

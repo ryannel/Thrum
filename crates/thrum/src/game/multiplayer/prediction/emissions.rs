@@ -116,8 +116,10 @@ impl ScreenEmissions {
         }
     }
 
-    /// The picture shows the player's own character this far. What it did by then is there to read.
-    pub(crate) fn reach(&mut self, moment: u64) {
+    /// The picture shows the player's own character this far. What it did by then is there to read, and
+    /// this answers whether that is anything new.
+    pub(crate) fn reach(&mut self, moment: u64) -> bool {
+        let before = self.serial;
         let mut index = 0;
         while let Some((at, _)) = self.ahead.get(index) {
             if *at > moment {
@@ -131,6 +133,7 @@ impl ScreenEmissions {
                 self.queue.pop_front();
             }
         }
+        self.serial != before
     }
 
     /// Whether this machine has not run an event of a tick ahead, so that the match is first to tell

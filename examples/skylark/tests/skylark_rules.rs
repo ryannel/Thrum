@@ -119,3 +119,24 @@ fn enters_a_route_reads_settings_and_runs_the_pickup_group_only_in_its_two_phase
     }
     Ok(())
 }
+
+#[test]
+fn dusk_and_day_leave_the_coins_and_a_fall_off_the_roofs_ends_at_the_checkpoint() -> Result {
+    let mut game = skylark::game().test()?;
+    game.step()?;
+    let coins = game.find::<With<Coin>>();
+    for _ in 0..4 {
+        game.press(Controls::RELIGHT);
+        game.step()?;
+        game.release(Controls::RELIGHT);
+        game.step()?;
+    }
+    assert_eq!(game.find::<With<Coin>>(), coins);
+
+    let checkpoint = hero(&game)?.1.checkpoint;
+    game.steer(Controls::RUN, -1);
+    game.step_until(seconds(5), |game| Ok(hero(game)?.2.position.y < -1))?;
+    game.steer(Controls::RUN, 0);
+    game.step_until(seconds(1), |game| Ok(hero(game)?.2.position == checkpoint))?;
+    Ok(())
+}

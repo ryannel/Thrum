@@ -11,6 +11,8 @@ use crate::Error;
 use crate::{Event, Random, Result, SceneType, Seconds, runtime::ValueRef};
 
 #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+mod explore;
+#[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
 mod worker;
 
 type Bot = Box<dyn FnMut(&mut TestGame, &mut Random) -> Result>;
@@ -430,7 +432,17 @@ impl Game {
 impl Scenario {
     /// What this scenario asks of the play of one seed.
     fn play(&self, seed: u64) -> Playtest {
-        let mut test = Playtest {
+        let mut test = Playtest::bare(seed);
+        (self.describe)(&mut test);
+        test
+    }
+}
+
+#[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+impl Playtest {
+    /// A play that starts as the game does and that nobody said anything about.
+    fn bare(seed: u64) -> Self {
+        Self {
             seed,
             scene: None,
             lasts: crate::seconds(60),
@@ -438,8 +450,6 @@ impl Scenario {
             recording: None,
             ends: Vec::new(),
             numbers: Vec::new(),
-        };
-        (self.describe)(&mut test);
-        test
+        }
     }
 }

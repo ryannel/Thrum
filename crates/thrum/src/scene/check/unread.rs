@@ -116,8 +116,11 @@ impl Used {
                         let held = (need.name, context, frame.name);
                         self.held.entry(need.id).or_insert(held);
                     }
-                    NeedKind::Actions(None) | NeedKind::Phase | NeedKind::Flat | NeedKind::Deep => {
-                    }
+                    NeedKind::Actions(None)
+                    | NeedKind::Phase
+                    | NeedKind::Flat
+                    | NeedKind::Deep
+                    | NeedKind::Pointer => {}
                 }
             }
         }
