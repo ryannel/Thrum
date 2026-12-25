@@ -148,6 +148,7 @@ fn tool_result(name: &str, mut result: Value) -> Value {
     let failed = result.get("error").is_some() || result["success"] == false;
     if failed {
         result = refusal::shaped(result);
+        brief::refusal(name, &mut result);
     } else {
         brief::answer(name, &mut result);
     }
