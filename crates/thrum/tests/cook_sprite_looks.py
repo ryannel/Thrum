@@ -3,8 +3,8 @@
 
 The Metal device case `sprite_looks_on_metal` reads the cooked catalog and store this writes,
 through `THRUM_SPRITE_LOOKS_COOKED`. Building the cooker in a clean checkout takes longer than
-one case may run, so it is built here with the `test` profile, whose dependencies the case's
-own build already compiled.
+one case may run, so it is built here with the `test` profile and the features of `dev-features`, as
+the case's own build was, which has already compiled what it needs.
 """
 
 import json
@@ -22,7 +22,7 @@ def main():
     cargo = env.get("CARGO", "cargo")
     built = subprocess.run(
         [cargo, "build", "--locked", "--offline", "--profile", "test", "-p", "thrum-cook",
-         "--bin", "thrum-cook", "--message-format=json"],
+         "-p", "dev-features", "--bin", "thrum-cook", "--message-format=json"],
         text=True, stdout=subprocess.PIPE, cwd=root, env=env,
     )
     executables = []

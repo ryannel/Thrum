@@ -28,9 +28,11 @@ chapter with the SDK reference.
 - [Doors, chains and cranes](joints.md): Hinges, slides, balls, welds and tethers between 3D bodies, and when they break.
 - [Drive a car](cars.md): Four wheels under a body, a road to drive them on, a camera that chases them and a test that drives.
 - [Characters with a mind of their own](minds.md): People who go where a rule sends them, round walls and one another, by the hundred, and guards who look, listen and remember.
+- [A door](doors.md): Doors that swing, slide or lift, locked or not, which walkers and players open and which hide and muffle.
 - [Run on the Mac, in Chrome and on the simulator](run.md): Run a game, pick a scene, record a run and replay it.
 - [Test a game with no window](testing.md): Step a game in a Cargo test, press its controls and read its world, and play it over a thousand seeds to compare two settings.
-- [Show a game's interface](interface.md): A status display, a pause menu, a choice of cards, and title and result pages.
+- [Show a game's interface](interface.md): Status, pictures, a hotbar, names over heads, a map in the corner, movement and the look of it all.
+- [Make menus and pages](menus.md): The options menu, an inventory, a shop that scrolls, a name to write, a choice of cards, and title and result pages.
 - [Add effects](effects.md): Bursts, screen effects and shaders that show what happened.
 - [Light a scene at night](lights.md): A dark scene, lamps a rule lights, a light the player carries, flickers, flashes and glows.
 - [Light a 3D scene](light3d.md): The sky, how a picture is exposed, lamps, and the parts of a 3D game's look.

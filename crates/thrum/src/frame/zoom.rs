@@ -17,6 +17,8 @@ const HELD: f64 = 2.0;
 
 const WHEEL: &str = "Mouse::wheel()";
 const PINCH: &str = "Touch::pinch()";
+/// What a pinch on a trackpad changes. Whoever follows the wheel means this too, as a page does.
+const PINCHED: [&str; 2] = [WHEEL, PINCH];
 
 fn has(sources: &[String], source: &str) -> bool {
     sources.iter().any(|own| own == source)
@@ -130,7 +132,18 @@ impl ScreenInput {
     /// Whether the game reads the wheel where the player is now, to zoom or as a button.
     #[cfg(any(test, all(target_arch = "wasm32", feature = "ui")))]
     pub(crate) fn takes_wheel(&self) -> bool {
-        const NOTCHES: [&str; 3] = [WHEEL, "Mouse::WHEEL_UP", "Mouse::WHEEL_DOWN"];
+        self.reads(&[WHEEL, "Mouse::WHEEL_UP", "Mouse::WHEEL_DOWN"])
+    }
+
+    /// Whether a pinch changes something of the game where the player is now, as [`Self::pinch`] does.
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "ui")))]
+    pub(crate) fn takes_pinch(&self) -> bool {
+        self.reads(&PINCHED)
+    }
+
+    /// Whether an action that the player can use now is bound to one of these.
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "ui")))]
+    fn reads(&self, any: &[&str]) -> bool {
         let remap = self.remap.borrow();
         self.maps.iter().any(|map| {
             map.context.is_none_or(|own| own == self.context)
@@ -138,8 +151,8 @@ impl ScreenInput {
                     .fields
                     .iter()
                     .any(|field| match remap.binding(&map.key(field)) {
-                        Some(sources) => NOTCHES.iter().any(|source| has(sources, source)),
-                        None => field.bindings.iter().any(|source| NOTCHES.contains(source)),
+                        Some(sources) => any.iter().any(|source| has(sources, source)),
+                        None => field.bindings.iter().any(|source| any.contains(source)),
                     })
         })
     }
@@ -177,14 +190,13 @@ impl ScreenInput {
         };
     }
 
-    /// Two fingers on a trackpad moved apart to so many times as far, or together. Whoever follows the
-    /// wheel means this too, as a page in a browser does.
+    /// Two fingers on a trackpad moved apart to so many times as far, or together.
     pub(crate) fn pinch(&mut self, times: f64) {
         self.physical = true;
         self.device = super::pad::Device::Keys;
         self.zooms
             .change(self.context, &self.remap.borrow(), |sources| {
-                if has(sources, WHEEL) || has(sources, PINCH) {
+                if PINCHED.iter().any(|source| has(sources, source)) {
                     times
                 } else {
                     1.0

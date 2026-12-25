@@ -112,12 +112,19 @@ struct SdkPresentation {
     script_path: Option<PathBuf>,
 }
 
+/// What the shell gives the game, and what the game's screen says to it.
+struct SdkInput {
+    events: SharedInput,
+    #[cfg(feature = "ui")]
+    reader: super::hosted::interface::reader::Reader,
+}
+
 impl MobileGame for SdkMobile {
     type World = World;
     type Scene = Source;
     type Presentation = SdkPresentation;
     type Controls = SdkControls;
-    type Input = SharedInput;
+    type Input = SdkInput;
     type Readback = ();
 
     async fn prepare(
@@ -134,7 +141,11 @@ impl MobileGame for SdkMobile {
             .expect("iOS hosted game")
             .take()
             .ok_or_else(|| GameError::Rejected("iOS game was already prepared".into()))?;
-        let input = hosted.input();
+        let input = SdkInput {
+            events: hosted.input(),
+            #[cfg(feature = "ui")]
+            reader: hosted.reader.clone(),
+        };
         let host = Box::pin(hosted.prepare_ios(gpu)).await?;
         Ok(MobilePrepared {
             host,
@@ -231,10 +242,18 @@ impl MobileGame for SdkMobile {
 
     #[cfg(feature = "ui")]
     fn event(input: &mut Self::Input, event: thrum_ui::Event<KeyCode>, _now: Duration) {
-        input
-            .lock()
-            .expect("iOS interface input")
-            .push(DeviceEvent::Interface(event));
+        let mut events = input.events.lock().expect("iOS interface input");
+        events.push(DeviceEvent::Interface(event));
+    }
+
+    #[cfg(feature = "ui")]
+    fn spoken(input: &mut Self::Input) -> Option<thrum_ui::Spoken> {
+        input.reader.take()
+    }
+
+    #[cfg(feature = "ui")]
+    fn reader_listens(input: &mut Self::Input, listens: bool) {
+        input.reader.want(listens);
     }
 }
 

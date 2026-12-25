@@ -48,6 +48,8 @@ mod wheel_tests;
 pub(crate) use dev::hands::{Hand, Hands};
 mod idle;
 mod input;
+mod labels;
+mod leaving;
 #[cfg(feature = "sound")]
 mod listen;
 mod models;
@@ -1094,12 +1096,13 @@ fn register_picture_columns(
         Column::of::<crate::Sound>(),
         Column::of::<crate::Light2d>(),
     ];
-    // Only a game that steps bodies has a place for cars.
-    let cars = Some(Column::of::<crate::Car>()).filter(|cars| deep && registry.holds(cars.key));
+    // Only a game that steps them has a place for cars and for doors, which are heard shut.
+    let stepped = [Column::of::<crate::Car>(), Column::of::<crate::Door3d>()];
+    let stepped = stepped.map(|column| (deep && registry.holds(column.key)).then_some(column));
     let own = frame_columns
         .into_iter()
         .chain(model_columns(deep))
-        .chain(cars);
+        .chain(stepped.into_iter().flatten());
     for column in own.chain(flat) {
         if !selected.contains(&column.key) {
             // A picture shows both between the last two ticks.
@@ -2036,6 +2039,7 @@ impl TestGame {
         self.record_offer_notices();
         self.record_pose_cuts();
         self.sample_figures();
+        self.tell_the_scene_that_was_left();
         self.collect_frame_events();
         // The entry already published these. They return at the head of the
         // first running tick's events so the scene's rules can read them.
@@ -2575,6 +2579,7 @@ impl TestGame {
             *self.screen.requested_scene.get_mut() = None;
             self.screen.requested_pause.set(None);
             self.inputs.pause.clear();
+            self.tell_the_scene_that_was_left();
             self.collect_frame_events();
         }
         self.authority.events.collect(&mut self.candidate.events);

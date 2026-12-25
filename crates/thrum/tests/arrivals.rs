@@ -16,7 +16,7 @@ fn spawn() -> impl Spawn {
 
 #[test]
 fn arriving_players_and_bots_land_with_their_children_and_events() {
-    crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-player-arrivals"), &[]);
+    crate::fixture("player_arrivals", &[]);
 }
 
 #[test]

@@ -2,10 +2,13 @@
 //!
 //! Interface paint lists in output pixels.
 
+use std::sync::Arc;
+
 mod atlas;
 mod compose;
 mod face;
 mod input;
+mod spoken;
 mod text;
 mod tree;
 pub use atlas::{Atlas, Mark};
@@ -14,14 +17,16 @@ pub use input::{
     Button, ButtonState, Contact, Direction, Disposition, Event, Held, InputLayout, Intent, Routed,
     Router, Routing, Scope, TextSource,
 };
-pub use text::{Alignment, Elision, FaceText, RunGlyph, TextError, TextOptions, TextRun};
+pub use spoken::{Ask, Spoken, SpokenPart, SpokenRole};
+pub use text::{Alignment, Elision, FaceText, RunGlyph, Span, TextError, TextOptions, TextRun};
 pub use tree::{
     Anchor, Axis, Box2, Font, Image, Insets, Marks, Node, NodeId, NodeKind, PaintInputs, Shadow,
     Size, SizeRule, Text, Tree, TreeError, TreeStats, Viewport,
 };
 
 pub use thrum_render::sprite::{
-    GlyphSheet, InterfaceConfig, InterfaceSheets, PaintList, PaintStamp, Plate, SpriteRow,
+    GlyphSheet, InterfaceConfig, InterfaceSheets, PaintClip, PaintList, PaintStamp, Plate,
+    SpriteRow,
 };
 
 /// Build rows in drawing order for one output extent.
@@ -58,6 +63,7 @@ impl PaintListBuilder {
             extent: self.extent,
             stamp: self.stamp,
             rows: self.rows.into(),
+            clips: Arc::default(),
             glyphs: None,
         }
     }

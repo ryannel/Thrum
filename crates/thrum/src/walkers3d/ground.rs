@@ -12,7 +12,8 @@ use std::{
 
 use thrum_core::{profile::Number, sim::Executor};
 use thrum_nav::{
-    Ground, MadeTile, NavAgent, NavLevel, NavSolid, NavTile, PolyRef, TileBuilder, TileId, Tree,
+    Ground, MadeTile, NavAgent, NavGate, NavLevel, NavSolid, NavTile, PolyRef, TileBuilder, TileId,
+    Tree,
 };
 use thrum_sim3d::Vector3;
 
@@ -38,10 +39,15 @@ const ENTERS: u64 = 4_000_000;
 const LEAST: u64 = 6_084;
 /// Ways a tick settles in all its trees.
 const SETTLES: u32 = 10_000;
+/// How many sets of doors that are walls to somebody have their ground kept.
+const WALLED: usize = 16;
 /// The most sorts of walker a scene has.
 pub(super) const SORTS: usize = 4;
 /// How far from the middle of the world ground is made, in tiles.
 const FAR: i32 = 1_024;
+
+/// The numbers of the doors that are walls to somebody, in ascending order. Most have none.
+pub(super) type Barred = Vec<u16>;
 
 /// Walkers of nearly one size on the same layers, who share their ground.
 #[derive(Clone, Debug, PartialEq)]
@@ -53,8 +59,8 @@ pub(super) struct Sort {
     agent: NavAgent,
     /// Tiles that are made, by z and then x.
     made: Arc<BTreeSet<[i32; 2]>>,
-    /// The goals with a tree, and how many ways each has settled.
-    ways: BTreeMap<PolyRef, u32>,
+    /// The goals with a tree, each past the same doors, and how many ways each has settled.
+    ways: BTreeMap<(Barred, PolyRef), u32>,
 }
 
 /// A tile whose ground is no longer what it was made of. It answers as it was until it is mended.
@@ -76,10 +82,27 @@ pub(super) struct Box3d {
     solids: Vec<NavSolid>,
 }
 
+/// A door that a walker's way can lead through, whose ground is polygons of its own.
+#[derive(Clone, Debug, PartialEq)]
+struct Doorway {
+    entity: Entity,
+    number: u16,
+    /// The lowest and highest corner of the ground's box.
+    corners: [Vec3; 2],
+}
+
+/// What stands on the level without being part of it.
+struct Stands {
+    solids: Vec<NavSolid>,
+    gates: Vec<NavGate>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Memory {
     sorts: Vec<Sort>,
     boxes: Vec<Box3d>,
+    /// By entity.
+    doors: Vec<Doorway>,
     /// Oldest first.
     changed: Vec<Changed>,
     /// Work saved up for tiles never made, and for changed ones.
@@ -94,7 +117,9 @@ struct Memory {
 #[derive(Clone)]
 struct Derived {
     ground: Arc<Ground>,
-    trees: BTreeMap<PolyRef, Arc<Tree>>,
+    /// The same ground as those have it to whom some doors are walls.
+    walled: BTreeMap<Barred, Arc<Ground>>,
+    trees: BTreeMap<(Barred, PolyRef), Arc<Tree>>,
     /// The tiles ground is made for, and how many of them are not made.
     cover: Option<(Arc<Cover>, usize)>,
 }
@@ -309,16 +334,17 @@ pub(super) fn agent(radius: Num, height: Num) -> Option<NavAgent> {
     NavAgent::new(radius.0, height.0, STEP.0, slope.0, u64::MAX).ok()
 }
 
-/// What a tile is made of: the level's pieces on a sort's layers, and the crates at rest.
+/// What a tile is made of: the level's pieces on a sort's layers, the crates at rest and the doors.
 struct Land<'a> {
     level: NavLevel<'a>,
 }
 
 impl<'a> Land<'a> {
-    fn new(level: &Level3d<'a>, on: &On, solids: &'a [NavSolid]) -> Self {
+    fn new(level: &Level3d<'a>, on: &On, stands: &'a Stands) -> Self {
         let (fixed, mask) = level.fixed(&filter(on));
+        let level = NavLevel::new(fixed).on(mask);
         Self {
-            level: NavLevel::new(fixed).on(mask).with_solids(solids),
+            level: level.with_solids(&stands.solids).with_gates(&stands.gates),
         }
     }
 
@@ -467,11 +493,97 @@ fn reached(agent: &NavAgent, [min, max]: [Vector3; 2]) -> [[i32; 2]; 2] {
 }
 
 impl WalkersGround3d {
-    fn solids(&self) -> Vec<NavSolid> {
-        let resting = self.memory.boxes.iter().filter(|crated| crated.rests);
-        resting
-            .flat_map(|crated| crated.solids.iter().copied())
-            .collect()
+    fn stands(&self) -> Stands {
+        let half = Number::literal(0.5);
+        let gate = |door: &Doorway| {
+            let [low, high] = door.corners.map(point);
+            NavGate {
+                id: door.number,
+                center: (low + high) * half,
+                size: high - low,
+                kind: 0,
+                lock: 0,
+                open: true,
+            }
+        };
+        Stands {
+            solids: self.resting().copied().collect(),
+            gates: self.memory.doors.iter().map(gate).collect(),
+        }
+    }
+
+    /// The number a door's ground has, once the step has seen it.
+    pub(super) fn door(&self, entity: Entity) -> Option<u16> {
+        let doors = &self.memory.doors;
+        let index = doors.binary_search_by_key(&entity, |door| door.entity);
+        index.ok().map(|index| doors[index].number)
+    }
+
+    /// The ground with all its doors open and with those walled up that are shut, by which it is known
+    /// who is shut off from whom. Nothing when no door is.
+    pub(super) fn rooms(&mut self, shut: &Barred) -> Option<Rooms<'_>> {
+        if shut.is_empty() || self.memory.sorts.is_empty() {
+            return None;
+        }
+        self.walled(0, shut);
+        let derived = self.derived(0);
+        Some(Rooms {
+            joined: &derived.ground,
+            parted: derived.walled.get(shut)?,
+        })
+    }
+
+    /// The numbers of these doors, in ascending order.
+    #[cfg(all(feature = "dev", feature = "play"))]
+    pub(super) fn numbers(&self, doors: &[Entity]) -> Barred {
+        let mut numbers: Barred = doors.iter().filter_map(|&door| self.door(door)).collect();
+        numbers.sort_unstable();
+        numbers
+    }
+
+    /// Give the ground of each doorway polygons of its own. `doors` are the boxes across them, by entity.
+    pub(super) fn settle_doors(&mut self, level: &Level3d<'_>, doors: &[(Entity, [Vec3; 2])]) {
+        let known = &self.memory.doors;
+        let same = known.len() == doors.len()
+            && known
+                .iter()
+                .zip(doors)
+                .all(|(door, new)| (door.entity, door.corners) == *new);
+        if same {
+            return;
+        }
+        let before = self.stands();
+        let old = std::mem::take(&mut self.memory.doors);
+        let mut places = Vec::new();
+        let mut free: Vec<u16> = Vec::new();
+        for &(entity, corners) in doors {
+            let was = old.iter().find(|door| door.entity == entity);
+            if was.is_none_or(|was| was.corners != corners) {
+                places.push(corners.map(point));
+                places.extend(was.map(|was| was.corners.map(point)));
+            }
+            // The lowest number that nobody has or had, so that the order they come in does not matter.
+            let number = was.map_or_else(
+                || {
+                    let taken = |number: &u16| {
+                        old.iter().any(|door| door.number == *number) || free.contains(number)
+                    };
+                    let number = (1..u16::MAX).find(|number| !taken(number)).unwrap_or(1);
+                    free.push(number);
+                    number
+                },
+                |was| was.number,
+            );
+            self.memory.doors.push(Doorway {
+                entity,
+                number,
+                corners,
+            });
+        }
+        let gone = old.iter().filter(|door| self.door(door.entity).is_none());
+        places.extend(gone.map(|door| door.corners.map(point)));
+        let after = self.stands();
+        self.note((level, &before), (level, &after), &places);
     }
 
     /// Whether a box has lain still long enough to be ground.
@@ -531,14 +643,14 @@ impl WalkersGround3d {
         if self.derived.iter().all(Option::is_some) {
             return;
         }
-        let solids = self.solids();
+        let stands = self.stands();
         for index in 0..self.memory.sorts.len() {
             if self.derived[index].is_some() {
                 continue;
             }
             let sort = &self.memory.sorts[index];
             let agent = sort.agent;
-            let land = Land::new(level, &sort.on, &solids);
+            let land = Land::new(level, &sort.on, &stands);
             let was = |tile: [i32; 2]| {
                 let mut changed = self.memory.changed.iter();
                 changed.find(|it| usize::from(it.sort) == index && it.tile == tile)
@@ -559,9 +671,14 @@ impl WalkersGround3d {
             );
             let mut ground = Ground::new(agent);
             ground.put(&made);
-            let mut trees: Vec<_> = sort.ways.iter().map(|(&goal, _)| (goal, None)).collect();
-            let regrow = |(goal, tree): &mut (PolyRef, Option<Arc<Tree>>)| {
-                *tree = Some(Arc::new(regrown(&ground, *goal, sort.ways.get(goal))));
+            let mut trees: Vec<_> = sort.ways.keys().map(|way| (way.clone(), None)).collect();
+            let barred = sort.ways.keys().filter(|(barred, _)| !barred.is_empty());
+            let walled: BTreeMap<Barred, Arc<Ground>> = barred
+                .map(|(barred, _)| (barred.clone(), Arc::new(wall(&ground, barred))))
+                .collect();
+            let regrow = |(way, tree): &mut ((Barred, PolyRef), Option<Arc<Tree>>)| {
+                let ground = walled.get(&way.0).map_or(&ground, |walled| &**walled);
+                *tree = Some(Arc::new(regrown(ground, way.1, sort.ways.get(way))));
             };
             if let Some(executor) = executor {
                 executor.for_each_mut(&mut trees, regrow);
@@ -572,6 +689,7 @@ impl WalkersGround3d {
             let trees = trees.collect();
             self.derived[index] = Some(Derived {
                 ground: Arc::new(ground),
+                walled,
                 trees,
                 cover: None,
             });
@@ -581,6 +699,23 @@ impl WalkersGround3d {
     /// The ground of a sort, once [`Self::ready`] has run.
     pub(super) fn ground(&self, sort: usize) -> &Ground {
         &self.derived(sort).ground
+    }
+
+    /// The ground of a sort for those to whom some doors are walls.
+    pub(super) fn walled(&mut self, sort: usize, barred: &Barred) -> &Ground {
+        let derived = self.derived_mut(sort);
+        if barred.is_empty() {
+            return &derived.ground;
+        }
+        // Doors come and go, and what is made anew costs less than keeping it all.
+        if derived.walled.len() >= WALLED && !derived.walled.contains_key(barred) {
+            derived.walled.clear();
+        }
+        let ground = &derived.ground;
+        derived
+            .walled
+            .entry(barred.clone())
+            .or_insert_with(|| Arc::new(wall(ground, barred)))
     }
 
     /// The made ground of every sort, for a picture. A sort's ground lies over that of the one before.
@@ -606,17 +741,17 @@ impl WalkersGround3d {
         on: &On,
         at: Vec3,
         goal: Vec3,
+        barred: &Barred,
     ) -> Option<Vec<Vector3>> {
         let sort = self.known(radius, height, on)?;
         let derived = self.derived[sort].as_ref()?;
         let near = [radius.0, (STEP + num(0.1)).0];
-        let from = derived.ground.nearest(point(at), near, |_| true)?;
-        let island = derived.ground.island(from.poly);
-        let goal = derived
-            .ground
-            .toward(point(goal), |run| Some(run) == island)?;
-        let tree = derived.trees.get(&goal.poly)?;
-        tree.corners(&derived.ground, from, goal.at)
+        let ground = derived.walled.get(barred).unwrap_or(&derived.ground);
+        let from = ground.nearest(point(at), near, |_| true)?;
+        let island = ground.island(from.poly);
+        let goal = ground.toward(point(goal), |run| Some(run) == island)?;
+        let tree = derived.trees.get(&(barred.clone(), goal.poly))?;
+        tree.corners(ground, from, goal.at)
     }
 
     fn derived(&self, sort: usize) -> &Derived {
@@ -685,8 +820,8 @@ impl WalkersGround3d {
     /// Note what an edit of the level, or a crate that moved, does to the made tiles.
     fn note(
         &mut self,
-        before: (&Level3d<'_>, &[NavSolid]),
-        after: (&Level3d<'_>, &[NavSolid]),
+        before: (&Level3d<'_>, &Stands),
+        after: (&Level3d<'_>, &Stands),
         places: &[[Vector3; 2]],
     ) {
         if places.is_empty() {
@@ -698,7 +833,7 @@ impl WalkersGround3d {
             let derived = derived[index].as_ref().expect("the ground is ready");
             let agent = sort.agent;
             let [was, is] =
-                [before, after].map(|(level, solids)| Land::new(level, &sort.on, solids));
+                [before, after].map(|(level, stands)| Land::new(level, &sort.on, stands));
             let mut tiles = BTreeSet::new();
             for &place in places {
                 let [low, high] = reached(&agent, place);
@@ -742,8 +877,8 @@ impl WalkersGround3d {
         if places.is_empty() {
             return;
         }
-        let solids = self.solids();
-        self.note((before, &solids), (after, &solids), &places);
+        let stands = self.stands();
+        self.note((before, &stands), (after, &stands), &places);
         for derived in self.derived.iter_mut().flatten() {
             derived.cover = None;
         }
@@ -758,7 +893,7 @@ impl WalkersGround3d {
     ) {
         let rests_after = crate::seconds(1).ticks(tick.rate);
         let now = tick.number().0;
-        let before = self.solids();
+        let before = self.stands();
         let mut places = Vec::new();
         let mut old = std::mem::take(&mut self.memory.boxes)
             .into_iter()
@@ -797,7 +932,7 @@ impl WalkersGround3d {
         old.for_each(&mut leave);
         places.extend(arrived);
         if !places.is_empty() {
-            let after = self.solids();
+            let after = self.stands();
             self.note((level, &before), (level, &after), &places);
         }
     }
@@ -811,8 +946,8 @@ impl WalkersGround3d {
         executor: Executor,
     ) -> bool {
         self.ready(level, Some(executor));
-        let solids = self.solids();
-        self.mend(level, &solids, executor);
+        let stands = self.stands();
+        self.mend(level, &stands, executor);
         let entering = self.memory.entered.is_none_or(|spent| spent != u64::MAX);
         if entering {
             let spent = self.memory.entered.replace(u64::MAX).unwrap_or(0);
@@ -835,7 +970,7 @@ impl WalkersGround3d {
             self.memory.saved[0] += MAKES;
         }
         open.sort_by_key(|&(ring, sort, _)| (ring, sort));
-        self.pay(level, &solids, open, Some(executor));
+        self.pay(level, &stands, open, Some(executor));
         if entering {
             self.memory.saved[0] = 0;
         }
@@ -892,14 +1027,14 @@ impl WalkersGround3d {
     fn pay(
         &mut self,
         level: &Level3d<'_>,
-        solids: &[NavSolid],
+        stands: &Stands,
         open: Vec<(u32, usize, [i32; 2])>,
         executor: Option<Executor>,
     ) {
         let agents: Vec<NavAgent> = self.memory.sorts.iter().map(|sort| sort.agent).collect();
         let mut paid = vec![Vec::new(); agents.len()];
         for (_, sort, tile) in open {
-            let land = Land::new(level, &self.memory.sorts[sort].on, solids);
+            let land = Land::new(level, &self.memory.sorts[sort].on, stands);
             let (cost, id) = land.price(&agents[sort], tile);
             if cost > self.memory.saved[0] {
                 break;
@@ -908,11 +1043,11 @@ impl WalkersGround3d {
             paid[sort].push((tile, id));
         }
         for (sort, tiles) in paid.into_iter().enumerate() {
-            self.lay(level, solids, sort, &tiles, executor);
+            self.lay(level, stands, sort, &tiles, executor);
         }
     }
 
-    fn mend(&mut self, level: &Level3d<'_>, solids: &[NavSolid], executor: Executor) {
+    fn mend(&mut self, level: &Level3d<'_>, stands: &Stands, executor: Executor) {
         if self.memory.changed.is_empty() {
             self.memory.saved[1] = 0;
             return;
@@ -923,7 +1058,7 @@ impl WalkersGround3d {
         for changed in &self.memory.changed {
             let sort = usize::from(changed.sort);
             let which = &self.memory.sorts[sort];
-            let land = Land::new(level, &which.on, solids);
+            let land = Land::new(level, &which.on, stands);
             let (cost, id) = land.price(&which.agent, changed.tile);
             if cost > self.memory.saved[1] {
                 break;
@@ -934,7 +1069,7 @@ impl WalkersGround3d {
         }
         self.memory.changed.drain(..count);
         for (sort, tiles) in paid.into_iter().enumerate() {
-            self.lay(level, solids, sort, &tiles, Some(executor));
+            self.lay(level, stands, sort, &tiles, Some(executor));
         }
     }
 
@@ -942,7 +1077,7 @@ impl WalkersGround3d {
     fn lay(
         &mut self,
         level: &Level3d<'_>,
-        solids: &[NavSolid],
+        stands: &Stands,
         sort: usize,
         tiles: &[([i32; 2], TileId)],
         executor: Option<Executor>,
@@ -951,7 +1086,7 @@ impl WalkersGround3d {
             return;
         }
         let which = &self.memory.sorts[sort];
-        let land = Land::new(level, &which.on, solids);
+        let land = Land::new(level, &which.on, stands);
         let made = make(&land, &which.agent, tiles.iter().copied(), executor);
         let mut touched: Vec<[i32; 2]> = tiles
             .iter()
@@ -959,13 +1094,14 @@ impl WalkersGround3d {
             .collect();
         touched.sort_unstable();
         touched.dedup();
-        for goal in which.ways.keys().copied().collect::<Vec<_>>() {
-            if self.tree(sort, goal).touches(&touched) {
-                self.memory.sorts[sort].ways.remove(&goal);
-                self.derived_mut(sort).trees.remove(&goal);
+        for way in which.ways.keys().cloned().collect::<Vec<_>>() {
+            if self.tree(sort, &way.0, way.1).touches(&touched) {
+                self.memory.sorts[sort].ways.remove(&way);
+                self.derived_mut(sort).trees.remove(&way);
             }
         }
         let derived = self.derived[sort].as_mut().expect("the ground is ready");
+        derived.walled.clear();
         Arc::make_mut(&mut derived.ground).put(&made);
         let held = Arc::make_mut(&mut self.memory.sorts[sort].made);
         for &(tile, _) in tiles {
@@ -992,7 +1128,7 @@ impl WalkersGround3d {
             return;
         }
         let spent = self.memory.entered.unwrap_or(0);
-        let solids = self.solids();
+        let stands = self.stands();
         let cover = self.cover(sort, level);
         let which = &self.memory.sorts[sort];
         let agent = which.agent;
@@ -1011,32 +1147,37 @@ impl WalkersGround3d {
         }
         open.sort_unstable();
         self.memory.saved[0] = ENTERS.saturating_sub(spent);
-        self.pay(level, &solids, open, Some(executor));
+        self.pay(level, &stands, open, Some(executor));
         self.memory.entered = Some(ENTERS - self.memory.saved[0]);
         self.memory.saved[0] = 0;
     }
 
     /// The tree of a goal with as many ways settled as the world remembers.
-    fn tree(&mut self, sort: usize, goal: PolyRef) -> &Arc<Tree> {
-        let settled = self.memory.sorts[sort].ways.get(&goal).copied();
+    fn tree(&mut self, sort: usize, barred: &Barred, goal: PolyRef) -> &Arc<Tree> {
+        self.walled(sort, barred);
+        let way = (barred.clone(), goal);
+        let settled = self.memory.sorts[sort].ways.get(&way).copied();
         let derived = self.derived[sort].as_mut().expect("the ground is ready");
-        let ground = &derived.ground;
+        let ground = derived.walled.get(barred).unwrap_or(&derived.ground);
         let trees = &mut derived.trees;
         trees
-            .entry(goal)
+            .entry(way)
             .or_insert_with(|| Arc::new(regrown(ground, goal, settled.as_ref())))
+    }
+
+    /// The ground that a goal's ways lead over, once somebody has asked for its tree.
+    pub(super) fn under(&self, goal: &Leads) -> &Ground {
+        let derived = self.derived(goal.sort);
+        let walled = derived.walled.get(&goal.barred);
+        walled.unwrap_or(&derived.ground)
     }
 
     /// Find ways for whoever wants one, those first who have waited longest. Gives the tree of each goal
     /// and whether each one's way is known. Goals nobody asks for are forgotten.
-    pub(super) fn find(
-        &mut self,
-        goals: &[(usize, PolyRef)],
-        asks: &[Ask],
-    ) -> (Vec<Arc<Tree>>, Vec<bool>) {
+    pub(super) fn find(&mut self, goals: &[Leads], asks: &[Ask]) -> (Vec<Arc<Tree>>, Vec<bool>) {
         let mut trees: Vec<Arc<Tree>> = goals
             .iter()
-            .map(|&(sort, goal)| Arc::clone(self.tree(sort, goal)))
+            .map(|goal| Arc::clone(self.tree(goal.sort, &goal.barred, goal.poly)))
             .collect();
         for (sort, derived) in self.memory.sorts.iter_mut().zip(&mut self.derived) {
             sort.ways.clear();
@@ -1055,21 +1196,24 @@ impl WalkersGround3d {
                 }
                 let tree = Arc::make_mut(tree);
                 grown.entry(ask.goal).or_insert_with(|| tree.settled());
-                tree.grow_to(self.ground(goals[ask.goal].0), ask.from, &mut left)
+                tree.grow_to(self.under(&goals[ask.goal]), ask.from, &mut left)
             })
             .collect();
         // A tree that somebody finds too small is made twice as large, as growing it copies it when a
         // rewind holds it too.
         for (goal, before) in grown {
             let tree = Arc::make_mut(&mut trees[goal]);
-            let ground = self.ground(goals[goal].0);
+            let ground = self.under(&goals[goal]);
             while left > 0 && tree.settled() < before * 2 && tree.grow(ground) {
                 left -= 1;
             }
         }
-        for (&(sort, goal), tree) in goals.iter().zip(&trees) {
-            self.memory.sorts[sort].ways.insert(goal, tree.settled());
-            self.derived_mut(sort).trees.insert(goal, Arc::clone(tree));
+        for (goal, tree) in goals.iter().zip(&trees) {
+            let way = (goal.barred.clone(), goal.poly);
+            let ways = &mut self.memory.sorts[goal.sort].ways;
+            ways.insert(way.clone(), tree.settled());
+            let trees = &mut self.derived_mut(goal.sort).trees;
+            trees.insert(way, Arc::clone(tree));
         }
         (trees, known)
     }
@@ -1098,6 +1242,39 @@ pub(super) struct Ask {
     pub(super) from: PolyRef,
     /// Which of the goals he has.
     pub(super) goal: usize,
+}
+
+/// The rooms of a level, as its doors stand.
+pub(super) struct Rooms<'a> {
+    joined: &'a Ground,
+    parted: &'a Ground,
+}
+
+impl Rooms<'_> {
+    /// Whether only shut doors lead from one place to another.
+    pub(super) fn part(&self, one: Vec3, other: Vec3) -> bool {
+        let same = |ground: &Ground| {
+            let [one, other] = [one, other].map(|at| {
+                let near = [num(1.0).0, num(2.5).0];
+                let spot = ground.nearest(point(at), near, |_| true)?;
+                ground.island(spot.poly)
+            });
+            one.zip(other).map(|(one, other)| one == other)
+        };
+        same(self.joined) == Some(true) && same(self.parted) == Some(false)
+    }
+}
+
+/// A goal's polygon, for walkers of one sort to whom the same doors are walls.
+#[derive(Clone, PartialEq)]
+pub(super) struct Leads {
+    pub(super) sort: usize,
+    pub(super) barred: Barred,
+    pub(super) poly: PolyRef,
+}
+
+fn wall(ground: &Ground, barred: &Barred) -> Ground {
+    ground.walled(barred).unwrap_or_else(|| ground.clone())
 }
 
 /// The tree of a goal with as many ways settled as it had, if it had any.
@@ -1134,7 +1311,11 @@ impl Memory {
                 run.write(writer);
             }
             count(sort.ways.len()).write(writer);
-            for (goal, settled) in &sort.ways {
+            for ((barred, goal), settled) in &sort.ways {
+                count(barred.len()).write(writer);
+                for door in barred {
+                    door.write(writer);
+                }
                 goal.tile.write(writer);
                 goal.poly.write(writer);
                 settled.write(writer);
@@ -1150,6 +1331,12 @@ impl Memory {
                 from_point(solid.center).write(writer);
                 solid.half_edges.map(from_point).write(writer);
             }
+        }
+        count(self.doors.len()).write(writer);
+        for door in &self.doors {
+            door.entity.write(writer);
+            door.number.write(writer);
+            door.corners.write(writer);
         }
         count(self.changed.len()).write(writer);
         for changed in &self.changed {
@@ -1189,9 +1376,10 @@ impl Memory {
                 made.extend((x..x + length).map(|x| [z, x]));
             }
             let ways = many(reader, |reader| {
+                let barred = many(reader, u16::read)?;
                 let tile = <[i32; 2]>::read(reader)?;
                 let poly = u16::read(reader)?;
-                Ok((PolyRef { tile, poly }, u32::read(reader)?))
+                Ok(((barred, PolyRef { tile, poly }), u32::read(reader)?))
             })?;
             Ok(Sort {
                 radius,
@@ -1218,6 +1406,13 @@ impl Memory {
                 })?,
             })
         })?;
+        let doors = many(reader, |reader| {
+            Ok(Doorway {
+                entity: Entity::read(reader)?,
+                number: u16::read(reader)?,
+                corners: <[Vec3; 2]>::read(reader)?,
+            })
+        })?;
         let changed = many(reader, |reader| {
             let sort = u8::read(reader)?;
             let tile = <[i32; 2]>::read(reader)?;
@@ -1237,6 +1432,7 @@ impl Memory {
         Ok(Self {
             sorts,
             boxes,
+            doors,
             changed,
             saved: <[u64; 2]>::read(reader)?,
             entered: Option::read(reader)?,
@@ -1263,7 +1459,7 @@ impl Data for WalkersGround3d {
     }
 
     const SCHEMA: &'static str =
-        "thrum::walkers3d::WalkersGround3d(sorts, boxes, changed, saved, entered, players)";
+        "thrum::walkers3d::WalkersGround3d(sorts, boxes, doors, changed, saved, entered, players)";
 
     fn same_encoding(&self, other: &Self) -> bool {
         self.memory == other.memory
@@ -1282,12 +1478,12 @@ impl Data for WalkersGround3d {
 
     /// The made tiles as other code of the same game reads them with `take_over`.
     fn hand_over(&self, level: &Level3d<'_>) -> Vec<Vec<u8>> {
-        let solids = self.solids();
+        let stands = self.stands();
         let mut tiles = Vec::new();
         for (sort, derived) in self.memory.sorts.iter().zip(&self.derived) {
             let Some(derived) = derived else { continue };
             let agent = sort.agent;
-            let land = Land::new(level, &sort.on, &solids);
+            let land = Land::new(level, &sort.on, &stands);
             tiles.extend(sort.made.iter().filter_map(|&made| {
                 let tile = turned(made);
                 let id = land.price(&agent, tile).1;

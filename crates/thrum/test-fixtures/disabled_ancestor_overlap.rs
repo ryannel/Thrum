@@ -1,7 +1,5 @@
 //! Checks query overlap on a prefab under a disabled ancestor.
 
-extern crate thrum_engine as thrum;
-
 use thrum::prelude::*;
 #[derive(Component)]
 struct Charge(u32);
@@ -24,7 +22,7 @@ fn conflicting(_: SharedCharge<'_>) {}
     clippy::print_stdout,
     reason = "the integration test reads the fixture output"
 )]
-fn main() {
+pub(crate) fn play() {
     let game = Game::new("authored disabling")
         .prefab(RELIC, (Charge(1),))
         .prefab(PACK, PrefabDef::new(()).child(RELIC.at_local(1, 0)))

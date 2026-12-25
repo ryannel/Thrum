@@ -1,5 +1,7 @@
 //! Frames and names over the picture, round what somebody points at.
 
+use std::sync::Arc;
+
 use thrum_ui::{PaintList, Plate, SpriteRow};
 
 use super::{
@@ -163,6 +165,9 @@ impl Display {
             extent: paint.as_ref().map_or(extent, |paint| paint.extent),
             stamp: paint.as_ref().and_then(|paint| paint.stamp),
             rows: under.iter().copied().chain(rows).collect(),
+            clips: paint
+                .as_ref()
+                .map_or_else(Default::default, |paint| Arc::clone(&paint.clips)),
             glyphs: Some(sheet),
         })
     }

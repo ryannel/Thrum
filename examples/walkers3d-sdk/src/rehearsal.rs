@@ -6,11 +6,15 @@ use thrum::{TestGame, prelude::*};
 
 use crate::rules::{Crate, GROUND, Hero, SHOP_DOOR, Shopper, Tour, Walk};
 
-/// Which scene a number of people stands for in a run: one visits the house, up to 200 are in the
-/// square and more in the town.
+/// How many guards the manor has.
+pub const GUARDS: u32 = 6;
+
+/// Which scene a number of people stands for in a run: one visits the house, six guard the manor, up to
+/// 200 are in the square and more in the town.
 fn game(people: u32) -> Game {
     match people {
         0 | 1 => crate::house(),
+        GUARDS => crate::manor(),
         2..=200 => crate::square(people),
         _ => crate::town(people),
     }
@@ -80,7 +84,7 @@ pub struct Witnesses {
     pub shut_out: u32,
     /// Ticks somebody stood in a wall.
     pub in_walls: u32,
-    /// Orders the people of a square or a town have carried out.
+    /// Orders the people of a square or a town have carried out, or doors the guards have opened.
     pub trips: u32,
     /// Recordings taken part way and played again.
     pub replays: u32,

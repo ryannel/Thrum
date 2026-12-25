@@ -110,69 +110,11 @@ thrum-test-support = { path = "../thrum-test-support", features = ["no-gpu"] }
 name = "it"
 path = "tests/it.rs"
 
-# These standalone games have process-wide prefab and ID declarations (or a global
-# allocator). Cargo makes their executables available to the `it` integration test.
-# Keep the executable sources beside tests/ so its modules all belong to the test target.
-
+# The games of the `it` tests that declare prefabs, which hold for a whole program. Their source is beside tests/, so
+# that every module there belongs to the test target.
 [[bin]]
-name = "sdk-fixture-disabled-ancestor-overlap"
-path = "test-fixtures/disabled_ancestor_overlap.rs"
-test = false
-bench = false
-doc = false
-
-[[bin]]
-name = "sdk-fixture-family-directory"
-path = "test-fixtures/family_directory.rs"
-test = false
-bench = false
-doc = false
-
-[[bin]]
-name = "sdk-fixture-missing-part"
-path = "test-fixtures/missing_part.rs"
-test = false
-bench = false
-doc = false
-
-[[bin]]
-name = "sdk-fixture-ownership-game"
-path = "test-fixtures/ownership_game.rs"
-test = false
-bench = false
-doc = false
-
-[[bin]]
-name = "sdk-fixture-placed-glyphs"
-path = "test-fixtures/placed_glyphs.rs"
-test = false
-bench = false
-doc = false
-
-[[bin]]
-name = "sdk-fixture-player-arrivals"
-path = "test-fixtures/player_arrivals.rs"
-test = false
-bench = false
-doc = false
-
-[[bin]]
-name = "sdk-fixture-prefab-game"
-path = "test-fixtures/prefab_game.rs"
-test = false
-bench = false
-doc = false
-
-[[bin]]
-name = "sdk-fixture-prefab-overlap"
-path = "test-fixtures/prefab_overlap.rs"
-test = false
-bench = false
-doc = false
-
-[[bin]]
-name = "sdk-fixture-retired-parent"
-path = "test-fixtures/retired_parent.rs"
+name = "sdk-fixtures"
+path = "test-fixtures/main.rs"
 test = false
 bench = false
 doc = false
@@ -186,46 +128,20 @@ test = false
 bench = false
 doc = false
 
+# And search this one, as `thrum playtest --explore` does.
+[[bin]]
+name = "sdk-fixture-explore"
+path = "test-fixtures/explore.rs"
+required-features = ["dev"]
+test = false
+bench = false
+doc = false
+
 # thrum-cli's launch contract tests host this game as `thrum serve` builds it.
 [[bin]]
 name = "sdk-fixture-serve-contract"
 path = "test-fixtures/serve_contract/main.rs"
 required-features = ["multiplayer"]
-test = false
-bench = false
-doc = false
-
-[[bin]]
-name = "sdk-fixture-spawn-under"
-path = "test-fixtures/spawn_under.rs"
-test = false
-bench = false
-doc = false
-
-[[bin]]
-name = "sdk-fixture-tuple-part-overlap"
-path = "test-fixtures/tuple_part_overlap.rs"
-test = false
-bench = false
-doc = false
-
-[[bin]]
-name = "sdk-fixture-body-prefabs"
-path = "test-fixtures/body_prefabs.rs"
-test = false
-bench = false
-doc = false
-
-[[bin]]
-name = "sdk-fixture-undefined-prefab"
-path = "test-fixtures/undefined_prefab.rs"
-test = false
-bench = false
-doc = false
-
-[[bin]]
-name = "sdk-fixture-undefined-prefab-alone"
-path = "test-fixtures/undefined_prefab_alone.rs"
 test = false
 bench = false
 doc = false

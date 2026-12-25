@@ -12,12 +12,10 @@ use crate::{
     NEXTEST_STORE, TaskResult, cargo, cargo_command,
     check_schedule::{self, NOT_RUN, Step},
     check_web, check_windows,
-    cpu_tests::{self, Depth},
-    device_tests,
-    doc_tests::{self, Examples},
-    lane,
+    cpu_tests::{self, Depth, Features},
+    device_tests, doc_tests, lane,
     load_verdict::{self, Verdict},
-    long_tests::{self, FeatureTests, MainTierList},
+    long_tests::{self, MainTierList},
     nextest::{self, PoolWidth, SLOW_TEST_SECONDS, TestTime},
     python_cpu_only, script_suites,
     selection::{
@@ -341,9 +339,11 @@ fn run_step(
         Step::ClippyWorkspace => clippy(&["--workspace", "--all-targets"]),
         Step::ClippyWasm => check_web(),
         Step::CheckWindows => check_windows(),
-        Step::ClippyFeatureTests => feature_lint(root, None)?.map_or(Ok(()), |args| {
-            clippy(&args.iter().map(String::as_str).collect::<Vec<_>>())
-        }),
+        Step::ClippyFeatureTests => {
+            let lines = MainTierList::read(root)?.features;
+            let packages = lines.into_iter().map(|line| line.package).collect();
+            clippy_selected(&packages)
+        }
         Step::BuildFeatureTests => {
             cpu_tests::build_feature_lines(root, graph, chosen.packages.as_ref(), depth)
         }
@@ -358,7 +358,7 @@ fn run_step(
                 record, root, graph, names, depth,
             ))
         }
-        Step::DocTests => doc_tests::run(root, graph, chosen.packages.as_ref(), Examples::All),
+        Step::DocTests => doc_tests::run(graph, chosen.packages.as_ref()),
     }
 }
 
@@ -369,25 +369,14 @@ pub(crate) fn clippy(args: &[&str]) -> TaskResult {
     cargo(&full)
 }
 
-/// The arguments that lint every target of each package a feature line names, with all their features on
-/// at once, so the dependency graph is resolved once. With `names`, only those packages' lines count, and
-/// there may be none.
-pub(crate) fn feature_lint(
-    root: &Path,
-    names: Option<&BTreeSet<String>>,
-) -> Result<Option<Vec<String>>, Box<dyn Error>> {
-    let list = MainTierList::read(root)?;
-    let mut args: Vec<String> = vec!["--all-targets".into()];
-    let mut features = Vec::new();
-    let chosen = |entry: &&FeatureTests| names.is_none_or(|names| names.contains(&entry.package));
-    for entry in list.features.iter().filter(chosen) {
-        if !args.contains(&entry.package) {
-            args.extend(["--package".into(), entry.package.clone()]);
-        }
-        features.extend(entry.named_features());
-    }
-    args.extend(["--features".into(), features.join(",")]);
-    Ok((!features.is_empty()).then_some(args))
+/// Lints every target of `packages`, with the features of every line of `.config/long-tests.txt` on.
+pub(crate) fn clippy_selected(packages: &BTreeSet<String>) -> TaskResult {
+    let mut args = vec!["--all-targets".to_owned()];
+    args.extend(cpu_tests::package_selection(
+        packages,
+        Features::WithTheLines,
+    )?);
+    clippy(&args.iter().map(String::as_str).collect::<Vec<_>>())
 }
 
 /// What a guard step runs: its check, and in `./dev check-all` the controls that prove it still refuses.

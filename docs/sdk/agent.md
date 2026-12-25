@@ -68,6 +68,7 @@ Each tool describes its own arguments, and `docs` with `{"name":"tool:picture"}`
 | Change the running world, not the source | `edit`, `settings` |
 | Read the game's errors | `log` |
 | Play it a thousand times | [`playtest`](testing.md#play-it-a-thousand-times) |
+| Find what nobody thought to ask about | [`playtest`](testing.md#find-out-what-nobody-asked) with `{"explore":true}` |
 | Learn why | [`trace_input`](why.md#trace-a-key-press-or-touch) for a tick, [`pixel`](why.md#ask-what-a-pixel-is) for what a place in the picture is, or what the person points at |
 
 Some answers worth knowing beforehand:
@@ -81,6 +82,10 @@ Some answers worth knowing beforehand:
 - **`time` steps 1 to 120 ticks.** In a paused solo game `mark` remembers a tick and `rewind` returns to it. An
   experiment replaces the mark, and a reload retires it.
 - **A press takes one tick.** While the game is paused, give `input` the `ticks` a hold or a steer lasts, and step them.
+- **`playtest` with `{"explore":true}`** needs no scenario and takes about a minute after an edit of a rule or a level. `findings`
+  holds what broke and where a player falls out or is shut in, each with a recording and a tick for `trace_input`. `levels`
+  holds the parts nobody got to and a map to look at, and `since` what your edit put out of reach. It does not know what
+  you meant ([what it cannot do](testing.md#what-it-cannot-do)).
 - **A setting** outside its range moves to the range's end, and the reply gives the `value` it stored.
 
 ### The tools used less often
@@ -110,10 +115,10 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 
 ## Play as a player does
 
-`screen` with `{}` reads what the screen says. Each row is a text, a `button`, a `card`, a `prompt`, a `bar`, or a
-`slider`, a `toggle` or a `choice` with the `value` it shows, with
-the group it is `in`, its box `at` left, top, width and height in the picture's pixels, and for a control whether it is
-`enabled` and `focused`. `modal` is the title of the menu that is open, and `paused` says whether the game itself is
+`screen` with `{}` reads what the screen says. Each row is a text, a `picture` by its words, a `button`, a `card`, a
+`slot`, a `tile`, a `prompt`, a `bar`, a `map` and what is `on the map`, or a `slider`, a `toggle`, a `choice` or a
+`field` with the `value` it shows, with the group it is `in`, its box `at` left, top, width and height in the picture's
+pixels, and for a control whether it is `enabled` and `focused`. A name over a head says what it is `over`. `modal` is the title of the menu that is open, and `paused` says whether the game itself is
 paused. So a menu can be checked without a picture.
 
 Give it something to do and it answers with the screen that came of it:
@@ -123,6 +128,7 @@ Give it something to do and it answers with the screen that came of it:
 | Click a button by its label | `{"click":"Roll again"}` |
 | Pick a card by the `key` it lists | `{"choose":"high"}` |
 | Set a slider, a toggle or a choice by its words | `{"choose":"Music volume=40%"}`, `{"choose":"Subtitles=Off"}` |
+| Write in a field | `{"choose":"Your name=Ada"}` |
 | Turn to a page of the options menu | `{"click":"Controls"}` |
 | Press a key, or hold it for a second at 60 ticks | `{"key":["Escape"]}`, `{"key":["W"],"ticks":60}` |
 | Press a pad's button, push its stick or pull a trigger | `{"pad":["START"]}`, `{"left_stick":[0,1],"triggers":[0,0.5],"ticks":30}` |

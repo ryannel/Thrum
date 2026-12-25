@@ -330,6 +330,18 @@ pub trait Game {
         Ok(KeyResponse::Ignored)
     }
 
+    /// What the screen says in words, once each time it says another thing: all of it while a reader
+    /// listens, and otherwise only the field that is written in, for the system's own keyboard. What
+    /// either asks comes back as [`thrum_ui::Event::Ask`].
+    #[cfg(feature = "interface")]
+    fn spoken(&mut self) -> Option<thrum_ui::Spoken> {
+        None
+    }
+
+    /// Whether the reader of a player who does not see the screen listens from here on.
+    #[cfg(feature = "interface")]
+    fn reader_listens(&mut self, _listens: bool) {}
+
     /// The full string the game asks the shell to copy.
     #[cfg(feature = "interface")]
     fn take_clipboard_copy(&mut self) -> Option<String> {

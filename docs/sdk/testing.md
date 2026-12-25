@@ -362,7 +362,7 @@ fn the_menu_resumes() -> Result {
 Notice that `click` names the button by its label and refuses one that is missing, disabled or behind
 a modal, just as a player couldn't press it. `set("Music volume", "40%")` gives a slider, a toggle or a choice a value by
 the words a player reads, and `shown("Music volume")` reads them back, so a test can open
-[the options menu](interface.md#give-the-game-its-options-menu) with `key(Key::Escape, true)` and change what a
+[the options menu](menus.md#give-the-game-its-options-menu) with `key(Key::Escape, true)` and change what a
 player would. `choose` picks a card by its key. `key` offers a raw key
 press, `pad` a pad button and `touch_down` a touch. `sounds`, `sounding` and `music` report what the
 picture played ([Give a game sound](sound.md)), `bursts` the effects it drew
@@ -653,6 +653,113 @@ left over flatter it. The report says how many plays of each variant broke, and 
 be had those seeds gone against the variant ahead. It names a winner only if that one still wins.
 
 A shipped game contains none of this. `.playtest(..)` does nothing in an exported build.
+
+## Find out what nobody asked
+
+A test and a scenario answer the question you thought of. Nobody thinks to ask whether a player can run off the
+left end of the first level. `thrum playtest --explore` needs no question and no scenario. It is a player that knows only
+what your game declares: it tries the [actions](input.md), keeps every place that is somewhere new, and goes back to
+one to try something else. A world can be put back exactly as it was in microseconds, so it plays hours in seconds.
+
+```sh
+thrum playtest --explore
+```
+
+This is some of what it says of a new [platformer](new.md) in which somebody took three bricks out of the ground:
+
+```text
+Platformer  1,949,593 ticks in 17.0 s, 9,560 attempts, seed 0, version b5778e2fb7e8
+It worked Controls.run, Controls.jump, Controls.relight, Controls.restart and watched the player's character
+...
+  2  falls out of the world: the player falls and nothing stops it
+     at (21.4, 0.1), tick 229, 1,106 times, a careful player gets here
+     thrum trace "target/explore/finding-2.thrum-rec" --tick 229
+...
+How far it got, in the game's own words
+  phase: Cleared at tick 252 (attempt 1,487)
+     thrum trace "target/explore/milestone-1.thrum-rec" --tick 252
+  Run.coins: 1 at tick 52, 11 more, 128 or more at tick 1604 (attempt 1,407)
+     thrum trace "target/explore/milestone-2.thrum-rec" --tick 1604
+...
+Where the player gets to
+  The level 32 by 9: 37 of the 37 places it would stand in, each 0.8 wide
+     Map: target/explore/map-1.png
+```
+
+An end of the game that nothing leads on from is told apart, under *Where the game stops*, because most games mean to
+have one.
+
+Run the line under a finding to open the play that shows it, at the tick. The map is a picture of the level: blue is
+where the player was at once and yellow what took longest, orange is where its body would stand and never did, white is a thing
+it never touched, the red numbers are the findings, and a pink ring is where the game puts the player back, or, larger,
+what an edit put out of reach.
+
+An agent asks MCP `playtest` with `{"explore": true}` and gets the same as JSON, with the maps as files. The full report is in
+`target/explore/report.json`.
+
+### What it looks for
+
+| Finding | When it is told |
+| --- | --- |
+| panicked, refused, stuck, stopped | A rule broke, with its words and its line. A tick that never ends and one that ends the whole program are found as well, and the search goes on without them. |
+| does not repeat | The same input came to another world. A rule reads the clock, a file, or something kept outside the world. |
+| is nowhere | Something stands at a place that is no number, or a million units away. |
+| falls out of the world | The player fell under the level and went on falling. |
+| shut in | A part of a level lets the player in, and at least 160 attempts from inside found no way out but being put back to a start. |
+| leaves the level | The player is over the edge of the level and stands there. |
+| slow | A tick takes longer than a tick lasts, each time it is played again. This depends on your computer. |
+
+Two players take turns. A **careful** one does one thing at a time and holds it. A **reckless** one presses everything at
+once. A finding says which of them had it, so what only the reckless one found can wait.
+
+Beside the findings the report says how far the game went in the game's own **words**. Those are its scene, its phase, and
+everything countable in its resources and components, such as `Run.coins` or `Climb.lit`. If you keep how far a player is in a
+resource, the search sees it, and a new value there is somewhere new to go on from. Then come the places: how many of
+those where the player's body would stand it did stand in, which parts it never got to and how far the nearest place was,
+and where the game keeps putting it back.
+
+Nothing has to be said, and three things may be:
+
+- `--goal Climb.lit` or `--goal phase=Cleared` names the end of the game. A place from which it is out of reach says so.
+- Naming a scenario starts from its `scene` and takes each `goal` it has as an end: `thrum playtest --explore rooftops`. Its
+  bot does not play.
+- `--ticks 5000000` looks for longer. Without it a search plays 3,000,000 ticks, stops early when nothing new comes of
+  trying more, and stops after two minutes in any case and says so. `--seed 7` is another world and another player.
+
+The same seed gives the same report, however many `--jobs` there are, unless the clock stopped it.
+
+### What broke since you last asked
+
+Every search leaves its ways behind. When you edit a rule or a level and search again, the report compares the two. Here
+somebody raised a ledge by one row, and nobody can jump on it now:
+
+```text
+Since the version 0470d7dfa0c8
+  lost: 8 places near (22.1, 3.7), which the player got to at tick 176
+     The way there goes otherwise from tick 176, at (22.8, 1.5)
+     thrum trace "target/explore/lost-1.thrum-rec" --tick 176
+...
+     never: 6 places near (24, 4.7), where coin is. The nearest it stood is (22, 1.7), 0.0 across and 3.0 up from there
+```
+
+Whatever the player got to before and not now is tried again, by the old way and from beside it, before it is called lost. Its
+recording plays the old input in the new version, and the report names the tick at which the old way goes otherwise. Findings
+that were not there before are marked `new`. Searching twice without an edit keeps the comparison.
+
+### What it cannot do
+
+- **It does not know what you meant.** It cannot tell a wall you meant from one you did not, so read the parts it never got to.
+- **It does not see or hear.** A missing picture, a dark room and a silent jump are nothing to it. Look at a picture of it, as [an agent does](agent.md).
+- **Not found is not proof.** It plays by chance. A place that takes a long run of exact jumps, or a puzzle with one answer among
+  thousands, can stay unreached in a game that is right. On a 3D climb of a dozen jumps the end came after two million ticks. More `--ticks` help, and a scenario with a bot settles it.
+- **It plays one player.** A match of several, and what an opponent does to a level, it does not try.
+- **It reads what rules can read.** What only a frame function knows, such as an open menu, is no word of the game. It does
+  press the buttons on the screen, by their labels, and the pointer where a frame function reads `Pointer`. It types no text.
+- **Shut in is told of places.** A player who can walk everywhere and has lost the only key is not found, unless you name a
+  goal and look at how rarely it is met.
+- **Dying is a way out.** A room that only dying leaves is told as a place where the game puts the player back.
+- **Many things to count are slow to learn.** A game with a dozen counters has more states than a search has ticks. It then
+  tells fewer of them apart, and leaves out those that go to and fro or never end.
 
 ## Read a refusal
 

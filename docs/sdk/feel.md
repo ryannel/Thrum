@@ -201,7 +201,7 @@ fn dazzle(blasts: Events<Blast>, mut lens: Screen<Lens>) {
 
 Each is also a field, as `lens.vignette = 0.8`, so a frame function can darken the edges as the player's
 health falls. `lens.flash(stops, time)` is an exposure that dies away, and flashes add up. A player can turn
-flashes down [in the menu](interface.md#give-the-game-its-options-menu). The interface lies in front of the lens and stays straight and clean.
+flashes down [in the menu](menus.md#give-the-game-its-options-menu). The interface lies in front of the lens and stays straight and clean.
 
 - What the lens bends, a click bends with it: `camera.ray(pointer.position())` finds what is under the pointer.
 - A bent picture brings its middle nearer, by a tenth at 0.4 and a quarter at 1. Widen `camera.fov` if that

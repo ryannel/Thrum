@@ -126,9 +126,7 @@ impl Shown {
         let extent = EXTENT.map(|side| f32::from(u16::try_from(side).expect("a small side")));
         game.draw_sample(0.0, Some(1.0), Some(extent))
             .expect("a picture");
-        self.display
-            .draw_layout(game, EXTENT, false)
-            .expect("a layout");
+        self.display.draw_layout(game, EXTENT, false);
         game.screen().__picture_submitted();
         if let Some(hands) = game.dev_link.as_mut().and_then(|link| link.hands.as_mut()) {
             hands.picture_shown();
@@ -180,7 +178,7 @@ fn words(game: &TestGame) -> Vec<String> {
     let interface = game.screen.interface.borrow();
     let elements = interface.submitted.iter().flat_map(|group| &group.elements);
     let text = |element: &Element| match element {
-        Element::Text(text, ..) => Some(text.clone()),
+        Element::Text(words, ..) => Some(words.text.clone()),
         _ => None,
     };
     elements.filter_map(text).collect()

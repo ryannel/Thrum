@@ -117,8 +117,10 @@ class Book(unittest.TestCase):
         self.assertLessEqual(read, set(re.findall(r"^    pub (\w+):", landed, re.M)))
 
     def test_interface_and_sound_chapters(self):
-        interface = (BOOK / "interface.md").read_text()
-        self.assertEqual(len([1 for language, _ in BLOCK.findall(interface) if language == "rust"]), 11)
+        for name, count in (("interface.md", 11), ("menus.md", 11)):
+            chapter = (BOOK / name).read_text()
+            rust = [1 for language, _ in BLOCK.findall(chapter) if language == "rust"]
+            self.assertEqual(len(rust), count, name)
         self.assertIn("sound.md", sdk_book.chapter_files())
 
 

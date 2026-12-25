@@ -239,6 +239,13 @@ A named set of source edits, or of settings, paired with the takes or plays reco
 ### Scenario
 A function in a game that says who plays, when a play is over and which numbers to read, for `thrum playtest`.
 
+### Search
+What `thrum playtest --explore` does: a player that needs no scenario tries the declared actions, goes back to every place
+it reached and says what is wrong.
+
+### Word
+One countable thing a game says of itself, such as `phase` or `Run.coins`, by which a search tells how far a play is.
+
 ### Trial
 One play of a scenario with no window, settled by the rules, a seed and the settings.
 
