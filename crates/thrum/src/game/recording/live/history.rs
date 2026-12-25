@@ -17,8 +17,9 @@ use crate::{
 const LONGEST: usize = 4096;
 /// The time between two images of a world that is quick to copy, in seconds.
 const OFTEN: usize = 10;
-/// How long an image may hold up its tick and still be taken often.
-const QUICK: Duration = Duration::from_millis(4);
+/// An image takes at most one part in this many of a play: one that holds its tick up for 4 ms is
+/// taken every ten seconds, and one of 16 ms every forty.
+const SHARE: f64 = 2500.0;
 /// What is remembered in all: at 60 ticks a second, five minutes.
 const MOST_TICKS: usize = 18_000;
 const MOST_IMAGE_BYTES: usize = 128 * 1024 * 1024;
@@ -125,11 +126,7 @@ impl TestGame {
     }
 
     fn next_length(&self, image: Duration) -> usize {
-        if image > QUICK {
-            LONGEST
-        } else {
-            (OFTEN * self.authority.program.rate() as usize).min(LONGEST)
-        }
+        stretch_length(image, self.authority.program.rate())
     }
 
     /// Everything that is remembered, in order: what was played before, and what is under way or,
@@ -408,6 +405,17 @@ impl TestGame {
             live.history.ahead.clear();
         }
     }
+}
+
+/// The ticks between two images, for a game at `rate` whose last image took this long.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a time in ticks is small and positive"
+)]
+fn stretch_length(image: Duration, rate: u32) -> usize {
+    let apart = (image.as_secs_f64() * SHARE * f64::from(rate)) as usize;
+    apart.max(OFTEN * rate as usize).min(LONGEST)
 }
 
 /// Stretches that follow one another, as one run from the image of the first.

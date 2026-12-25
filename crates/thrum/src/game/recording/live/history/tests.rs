@@ -134,3 +134,9 @@ fn a_long_play_forgets_its_beginning_and_no_more_than_that() -> Result {
     assert_eq!(there.committed_tick(), first);
     Ok(())
 }
+
+#[test]
+fn a_world_that_is_dear_to_copy_is_copied_less_often() {
+    let length = |millis| super::stretch_length(std::time::Duration::from_millis(millis), 60);
+    assert_eq!([0, 4, 16, 1000].map(length), [600, 600, 2400, 4096]);
+}

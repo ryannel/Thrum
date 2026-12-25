@@ -35,13 +35,13 @@ pub(super) fn unpacked(bytes: &[u8]) -> Result<std::borrow::Cow<'_, [u8]>> {
         let why = "file exceeds the recording limit";
         return Err(Error::invalid("recording", why));
     }
-    #[cfg(feature = "ui")]
+    #[cfg(feature = "packed")]
     {
         let whole = miniz_oxide::inflate::decompress_to_vec_with_limit(body, length);
         let whole = whole.ok().filter(|whole| whole.len() == length);
         whole.map(Into::into).ok_or_else(damaged)
     }
-    #[cfg(not(feature = "ui"))]
+    #[cfg(not(feature = "packed"))]
     {
         let _ = body;
         let why = "it is packed, and this build of the engine can't unpack it";

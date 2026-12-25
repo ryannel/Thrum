@@ -34,10 +34,10 @@ are one take and nothing in it can change unnoticed.
 
 **What was just played becomes a take.** A game that a tool started always remembers its last play as a row of
 **stretches**: a world image and the inputs after it, a new one about every ten seconds. It holds 18,000 ticks, which is
-five minutes, and 128 MiB of images at most, and the oldest stretch goes first. An image that takes more than 4 ms to make
-would be felt, so such a world gets one every 4,096 ticks. Keeping hands a tool the image at or before the
-tick asked for and the inputs since. That is a take of the `realtime` kind with one frame, the picture that was on the
-screen, and the marker names it. The game is asked four questions and goes on between them.
+five minutes, and 128 MiB of images at most, and the oldest stretch goes first. An image holds up one tick, so one that
+takes more than 4 ms is made less often in proportion, down to one every 4,096 ticks. Keeping hands a tool the image at
+or before the tick asked for and the inputs since. That is a take of the `realtime` kind with one frame, the picture
+that was on the screen, and the marker names it. The game is asked four questions and goes on between them.
 
 **A game goes back in what it remembers.** `go` plays the stretch up to the tick in a game of its own, checks the
 digest against the one recorded, and puts that world into the window between two pictures, as an edited one is. The inputs

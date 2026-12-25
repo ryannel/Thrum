@@ -596,6 +596,19 @@ mod tests {
     }
 
     #[test]
+    fn the_key_that_keeps_a_play_reaches_the_tool_and_no_client() {
+        let mut broker = Broker::default();
+        broker.heard();
+        let hello = json!({"client":"page","requests":[]});
+        broker.poll(&hello, false).unwrap();
+        broker.deliver(json!({"event":"entity","tick":4}));
+        assert!(!broker.keep);
+        broker.deliver(json!({"event":"keep_moment","tick":4}));
+        assert!(std::mem::take(&mut broker.keep));
+        assert!(broker.poll(&hello, false).unwrap().is_empty());
+    }
+
+    #[test]
     fn whatever_the_page_asks_is_let_through() {
         let page = concat!(
             include_str!("../../support/tools.js"),
