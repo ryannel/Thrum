@@ -23,8 +23,7 @@ the way in ([its design](../plans/GAME-SDK/DESIGN.md)).
 - **See inside.** The committed world, the cost of each pass, and why a request got a fallback.
 - **Change it quickly.** A save shows in the running scene. An edit that fails leaves the last good picture and says why.
   Nothing stale is ever shown as new. After a change to saving, run
-  `python3 scripts/check_starter_live_reload.py <output folder>`: it saves good and bad edits into the starter and checks
-  what is drawn.
+  `./dev slow starter`: it saves good and bad edits into the starter and checks what is drawn.
 - **Run it again exactly.** The same inputs give the same ticks, and a marker takes a person and an agent to the same moment
   ([takes and markers](../plans/PLAY-REVIEW/DESIGN.md)).
 

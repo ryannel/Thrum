@@ -3,8 +3,9 @@
 //! those builds their own Cargo output and invalidate just the package on a
 //! new source revision, including a copy with the original modification time.
 use super::{Cargo, Result, text};
+use crate::fs::{self, Run as _};
 use std::{
-    fs::{self, File},
+    fs::File,
     io::{ErrorKind, Read, Seek, Write},
     path::Path,
     process::Command,
@@ -62,12 +63,14 @@ pub(super) fn refresh(cargo: &Cargo<'_>, target: &Path, key: [u8; 32], wasm: boo
     if parent.is_symlink() || target.is_symlink() || inputs.is_symlink() {
         return Err("the private rules cache must not be a symbolic link".into());
     }
-    let mut marker = File::options()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .open(inputs)?;
+    let mut marker = fs::open_as(
+        inputs,
+        File::options()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true),
+    )?;
     marker.lock()?;
     let mut previous = [0; 32];
     let changed = match marker.read_exact(&mut previous) {
@@ -97,7 +100,7 @@ pub(super) fn refresh(cargo: &Cargo<'_>, target: &Path, key: [u8; 32], wasm: boo
             if wasm {
                 clean.args(["--target", "wasm32-unknown-unknown"]);
             }
-            let result = clean.output()?;
+            let result = clean.run_and_read()?;
             if !result.status.success() {
                 return Err(format!(
                     "could not refresh the private rules cache: {}",

@@ -80,16 +80,7 @@ fn live(
         #[cfg(live_shaders)]
         frames: 0,
     };
-    // The window applies the file and reloads the game once it is up; so does this.
-    live.reload_params(false)?;
-    let config = live.still.frame_config();
-    let mut host = pollster::block_on(live.game.build_host(&capabilities, &queue, config))
-        .map_err(|error| error.to_string())?;
-    live.still.wait_drawn(&mut live.game, &mut host)?;
-    live.host = Some(host);
-    live.reload_game();
-    live.settle()?;
-    live.write("start")?;
+    // Watch before the files are first read, so that no save falls between the two.
     let files = params.into_iter().map(|path| (path, Kinds::PARAMS)).chain(
         live.game
             .reload_files()
@@ -101,6 +92,16 @@ fn live(
     let watch = FileWatch::start(files.collect(), file_watch::TICK, Box::new(|_| {}))
         .map_err(|error| format!("cannot watch files: {error}"))?
         .ok_or("nothing to watch: set THRUM_PARAMS or THRUM_MATERIAL")?;
+    // The window applies the file and reloads the game once it is up; so does this.
+    live.reload_params(false)?;
+    let config = live.still.frame_config();
+    let mut host = pollster::block_on(live.game.build_host(&capabilities, &queue, config))
+        .map_err(|error| error.to_string())?;
+    live.still.wait_drawn(&mut live.game, &mut host)?;
+    live.host = Some(host);
+    live.reload_game();
+    live.settle()?;
+    live.write("start")?;
     let end = Instant::now() + Duration::from_secs_f64(seconds);
     while Instant::now() < end {
         let kinds = watch.take();

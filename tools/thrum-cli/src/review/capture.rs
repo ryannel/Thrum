@@ -4,8 +4,8 @@
 //! by a script, driven in a browser of the tool's own. Times are when the engine submitted a
 //! frame. Neither says when a display showed it.
 
+use crate::fs;
 use std::{
-    fs,
     path::{Path, PathBuf},
     thread,
     time::{Duration, Instant},

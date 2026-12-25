@@ -1,8 +1,8 @@
 //! One playtest: build the worker, play every seed under every variant, and record the seeds worth
 //! watching.
 
+use crate::fs;
 use std::{
-    fs,
     io::{BufRead as _, BufReader},
     path::{Path, PathBuf},
     time::{Duration, Instant},
@@ -416,7 +416,7 @@ const fn shown(digest: &str) -> &str {
 /// The last whole tick a recording holds, for a play whose own program could not say.
 fn last_tick(file: &Path) -> Result<Option<(u64, String)>> {
     let mut last = None;
-    for line in BufReader::new(fs::File::open(file)?).lines() {
+    for line in BufReader::new(fs::open(file)?).lines() {
         if let Ok(tick) = serde_json::from_str::<Value>(&line?)
             && let (Some(at), Some(digest)) = (tick["tick"].as_u64(), tick["digest"].as_u64())
         {

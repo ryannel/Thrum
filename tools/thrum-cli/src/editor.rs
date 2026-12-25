@@ -14,7 +14,6 @@
 use std::{
     collections::BTreeMap,
     ffi::OsStr,
-    fs,
     io::{BufRead as _, BufReader, Write},
     path::{Path, PathBuf},
     process::{Command, ExitCode, Stdio},
@@ -27,7 +26,9 @@ use crate::{
     catalog::Assets,
     command_table::{CliContext, CliEntry},
     engine::{self, Set, Stage},
+    fs::{self, Run as _},
     metadata,
+    refusal::Refusal,
     rules::{self, Cargo, has_kind, text},
     source,
 };
@@ -165,7 +166,7 @@ fn write(cargo: &Cargo<'_>, set: &Set, messages: &[Value]) -> Result<bool> {
 }
 
 /// The folder of the compiler and Rust's own source.
-fn sysroot(compiler: &OsStr) -> Result<PathBuf> {
+pub(crate) fn sysroot(compiler: &OsStr) -> Result<PathBuf> {
     let compiler = Path::new(compiler);
     if compiler.is_absolute()
         && let Some(folder) = compiler.ancestors().nth(2)
@@ -175,7 +176,7 @@ fn sysroot(compiler: &OsStr) -> Result<PathBuf> {
     }
     let said = Command::new(compiler)
         .args(["--print", "sysroot"])
-        .output()?;
+        .run_and_read()?;
     Ok(String::from_utf8(said.stdout)?.trim().into())
 }
 
@@ -420,7 +421,7 @@ pub(crate) fn with_game<T>(
     environment: &ProcessEnvironment,
     act: impl FnOnce(&Cargo<'_>) -> Result<T>,
 ) -> Result<T> {
-    let directory = &directory.canonicalize()?;
+    let directory = &fs::canonicalize(directory)?;
     let metadata = metadata::matched(directory, None)?;
     let game = metadata::package(&metadata, directory)?;
     let compiler = rules::compiler(environment.rustc.clone(), directory)?;
@@ -461,10 +462,7 @@ pub(crate) fn command() -> (&'static str, CliEntry) {
 
 /// An editor starts this at the workspace's folder and names the package it saved a file of.
 fn run(context: &mut CliContext<'_>, words: &[String]) -> Result<bool> {
-    let folder = match words.first() {
-        Some(package) => package_folder(context.directory, package)?,
-        None => context.directory.to_owned(),
-    };
+    let folder = game_folder(context.directory, words.first().map(String::as_str))?;
     with_game(&folder, context.environment, |cargo| {
         let set = cargo.engine_set(None, Stage::Making)?;
         // A crate that was just added has a name and source before it is compiled. The editor reads
@@ -490,7 +488,7 @@ pub(crate) fn check(cargo: &Cargo<'_>, to: &mut dyn Write) -> Result<bool> {
     let mut check = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .spawn()?;
+        .start()?;
     let mut messages = Vec::new();
     let said = check.stdout.take().ok_or("Cargo has no output")?;
     for line in BufReader::new(said).lines() {
@@ -503,23 +501,43 @@ pub(crate) fn check(cargo: &Cargo<'_>, to: &mut dyn Write) -> Result<bool> {
     Ok(passed)
 }
 
-/// The folder of a package of the workspace around `directory`.
-fn package_folder(directory: &Path, package: &str) -> Result<PathBuf> {
+/// The folder of the game to check when an editor saved a file of the package `saved`, or of the one in
+/// `directory`.
+fn game_folder(directory: &Path, saved: Option<&str>) -> Result<PathBuf> {
+    metadata::game_folder(directory)?;
     let said = Command::new("cargo")
         .args(["metadata", "--no-deps", "--format-version", "1"])
         .current_dir(directory)
-        .output()?;
+        .run_and_read()?;
     if !said.status.success() {
         return Err(String::from_utf8_lossy(&said.stderr).trim().into());
     }
-    let workspace: Value = serde_json::from_slice(&said.stdout)?;
-    let mut packages = workspace["packages"].as_array().into_iter().flatten();
-    let found = packages.find(|it| it["name"] == package);
-    let manifest = found.and_then(|it| it["manifest_path"].as_str());
-    let folder = manifest.and_then(|manifest| Path::new(manifest).parent());
-    Ok(folder
-        .ok_or_else(|| format!("there is no package {package} here"))?
-        .into())
+    let workspace = serde_json::from_slice(&said.stdout)?;
+    let game = game_beside(&workspace, &fs::canonicalize(&directory)?, saved);
+    let refusal = || Refusal::new("no-game", "the game must depend on thrum");
+    Ok(game.ok_or_else(refusal)?.to_owned())
+}
+
+/// The package of a workspace whose engine its check uses. Cargo checks all of them together, so the
+/// one that was saved counts only if it uses the engine, and else another one that does.
+fn game_beside<'a>(
+    workspace: &'a Value,
+    directory: &Path,
+    saved: Option<&str>,
+) -> Option<&'a Path> {
+    let packages = workspace["packages"].as_array().into_iter().flatten();
+    let games = packages.filter_map(|package| {
+        let uses = package["dependencies"].as_array().into_iter().flatten();
+        let mut engine = uses.filter(|used| source::is_sdk(&used["name"])).peekable();
+        engine.peek()?;
+        // One that can go without the engine may be doing so.
+        let unsure = engine.all(|used| used["optional"] == true);
+        let folder = Path::new(string(&package["manifest_path"])).parent()?;
+        let named = saved.map_or(folder == directory, |saved| package["name"] == saved);
+        Some(((unsure, !named), folder))
+    });
+    let game = games.min_by_key(|(order, _)| *order);
+    game.map(|(_, folder)| folder)
 }
 
 #[cfg(test)]

@@ -143,11 +143,5 @@ fn build(raw: &str, library_set: usize, entry: *mut c_void) -> Result<Game> {
 /// Entry point for the persistent macOS two-part development host binary.
 pub(crate) fn run_mac_host(library: &Path) -> Result {
     let options = super::LaunchOptions::read()?;
-    let game = load_game_library(library)?.game;
-    if let Some(pass) = &options.check_candidate {
-        game.verify_dev_rules(pass)?;
-        return game.checked_start().map(drop);
-    }
-    game.__require_rules_pass()?;
-    super::launch_with_options(game, options)
+    super::check_or_launch(load_game_library(library)?.game, options)
 }

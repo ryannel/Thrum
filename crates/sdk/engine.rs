@@ -99,7 +99,7 @@ pub(crate) struct Fit {
     pub(crate) home: PathBuf,
     /// Show what Cargo says while it compiles. A build script has nobody to show it to.
     pub(crate) shows: bool,
-    /// The person asked for an engine compiled here, with `THRUM_BUILD=source`.
+    /// The person asked for an engine that is not here to be compiled, with `THRUM_BUILD=source`.
     pub(crate) here: bool,
 }
 
@@ -123,6 +123,15 @@ impl Fit {
         };
         let abort = if self.aborts() { "-abort" } else { "" };
         format!("{}-{kind}{abort}", self.target)
+    }
+
+    /// The folder Cargo compiles in. An engine without the 3D renderer has one to itself: the option that
+    /// leaves it out goes to the compiler and not to Cargo, which would take a crate of one for the other's.
+    pub(crate) fn work(&self) -> &'static str {
+        match self.stage {
+            Stage::Making | Stage::Shipping => "cargo",
+            Stage::ShippingFlat => "cargo-flat",
+        }
     }
 
     /// Compiled to be sent to players, rather than for a game that is being made.
@@ -323,8 +332,8 @@ impl Checkout {
         let name = fit.name();
         Set::latest(&self.compiled(fit).join(&name)).or_else(|| {
             let release = self.release.as_ref()?;
-            let fits = !fit.here && fits(release, fit);
-            Set::latest(&release.folder.join("parts").join(&name)).filter(|_| fits)
+            let arrived = Set::latest(&release.folder.join("parts").join(&name));
+            arrived.filter(|_| fits(release, fit))
         })
     }
 
@@ -354,7 +363,7 @@ impl Checkout {
         }
         // What is saved from here on may not be in it.
         let started = SystemTime::now();
-        let folder = own.join("cargo");
+        let folder = own.join(fit.work());
         if fit.shows {
             say(format_args!(
                 "thrum: compiling the engine, once for every game on this computer"
@@ -554,7 +563,7 @@ impl Checkout {
             cargo.env("IPHONEOS_DEPLOYMENT_TARGET", "18.0");
         }
         if fit.ships() {
-            let folders = self.folders();
+            let folders = self.folders(fit);
             let folders: Vec<_> = folders
                 .iter()
                 .map(|to| format!("-ffile-prefix-map={to}"))
@@ -578,17 +587,20 @@ impl Checkout {
             // A game that asks for link-time optimisation needs it, and Cargo does not say whether
             // this one does.
             options.push("-Cembed-bitcode=yes".to_owned());
-            let folders = self.folders();
+            let folders = self.folders(fit);
             options.extend(folders.iter().map(|to| format!("--remap-path-prefix={to}")));
         }
         options
     }
 
     /// The folders a shipped game must not name, as `folder=name`. The last that fits counts.
-    fn folders(&self) -> Vec<String> {
+    fn folders(&self, fit: &Fit) -> Vec<String> {
         let mut folders = Vec::new();
+        // With Rust's source there, the compiler names that by where it is.
+        let rust = Path::new(&fit.compiler).ancestors().nth(2);
         for (folder, name) in [
             (env::home_dir(), "home"),
+            (rust.map(Path::to_owned), "rust"),
             (cargo_home(), "cargo"),
             (Some(self.root.clone()), "thrum"),
         ] {

@@ -635,7 +635,7 @@ fn save_after_history_rollover_restores_flight_wetness_and_first_hit_receipts() 
 
 #[test]
 fn shared_schedule_is_anchored_and_quality_never_writes_physical_water() {
-    use thrum_rain_model::{ImpactSchedule, RainImpacts, RainWindow, RingProfile};
+    use thrum_rain_model::{ImpactSchedule, RainImpacts, RainWindow};
     use thrum_water_model::{RainBands, RainBandsProfile, RateHistory};
     let mut tiles = terrain();
     let mut history = RateHistory::dry(1.0 / 60.0, -1, 62);
@@ -653,7 +653,7 @@ fn shared_schedule_is_anchored_and_quality_never_writes_physical_water() {
     }
     let bands = RainBands::new(
         RainBandsProfile::default(),
-        Arc::new(RingProfile::default().table()),
+        crate::support::rings(),
         history,
         Arc::new(tiles.terrain().shelters.canopy().clone()),
     )
@@ -753,7 +753,7 @@ fn calm_ground_and_partial_crown_receipts_use_the_exact_vertical_footprint() {
 
 #[test]
 fn a_rising_pool_and_a_spreading_film_cannot_retime_old_impacts() {
-    use thrum_rain_model::{ImpactSchedule, RainImpacts, RainWindow, RingProfile};
+    use thrum_rain_model::{ImpactSchedule, RainImpacts, RainWindow};
     use thrum_water_model::{RainBands, RainBandsProfile, RateHistory};
     let mut scene = terrain();
     let mut history = RateHistory::dry(1.0 / 60.0, -1, 62);
@@ -775,7 +775,7 @@ fn a_rising_pool_and_a_spreading_film_cannot_retime_old_impacts() {
     }
     let bands = RainBands::new(
         RainBandsProfile::default(),
-        Arc::new(RingProfile::default().table()),
+        crate::support::rings(),
         history,
         Arc::new(scene.terrain().shelters.canopy().clone()),
     )

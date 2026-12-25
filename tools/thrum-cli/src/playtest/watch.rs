@@ -1,6 +1,7 @@
 //! Watch one seed: a take of it under every variant, for the review page.
 
-use std::{fmt::Write as _, fs, path::PathBuf};
+use crate::fs;
+use std::{fmt::Write as _, path::PathBuf};
 
 use serde_json::{Value, json};
 use thrum_playtest::protocol::{End, Record, Trial};

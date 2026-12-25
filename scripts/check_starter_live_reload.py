@@ -8,10 +8,10 @@ rename the cooker accepts but the starter's placements cannot draw must be repor
 previous content keeps drawing. It exercises the window's shared reload body offscreen, not the
 window's event path, and needs Metal.
 
-Each invocation retains a fresh run directory under the requested output root, so
-rechecking a checkout never overwrites earlier evidence or refuses its existing folder.
+The starter is built first, and the GPU is held only while it draws. `./dev slow starter` is the same run. Its pictures
+and logs replace the last run's in target/starter-live, or in the folder that is named.
 
-Usage: python3 scripts/check_starter_live_reload.py <output root>
+Usage: python3 scripts/check_starter_live_reload.py [<output folder>]
 """
 
 import hashlib
@@ -21,15 +21,19 @@ import shutil
 import struct
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import zlib
 from pathlib import Path
 
+import device_lock
+
 REPO = Path(__file__).resolve().parent.parent
 STARTER = REPO / "examples" / "starter"
 LIVE_SECONDS = 90
+# What `./dev starter` builds before it runs, so that run finds it built.
+BUILD = ["build", "--locked", "--offline", "--release", "--package", "thrum-starter", "--bin", "thrum-starter",
+         "--package", "thrum-cook", "--bins", "--features", "thrum-app/dev-link"]
 LINE_WAIT = 30.0
 QUIET_WAIT = 1.5
 CHANGED = 0.002
@@ -171,11 +175,15 @@ def missing_store_checks(out, binary):
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) > 2 or any(argument.startswith("-") for argument in sys.argv[1:]):
         sys.exit(__doc__)
-    output_root = Path(sys.argv[1]).resolve()
-    output_root.mkdir(parents=True, exist_ok=True)
-    out = Path(tempfile.mkdtemp(prefix="run-", dir=output_root))
+    out = Path(sys.argv[1] if sys.argv[1:] else REPO / "target/starter-live").resolve()
+    if "gpu" not in device_lock.held():
+        subprocess.run([REPO / "dev", "cargo", *BUILD], cwd=REPO, check=True)
+        command = device_lock.wrap("gpu", [sys.executable, Path(__file__).resolve(), out])
+        os.execv(command[0], command)
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
     params = out / "starter.params.json"
     material = out / "material.wgsl"
     params.write_text((STARTER / "starter.params.json").read_text())
