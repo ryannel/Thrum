@@ -4272,13 +4272,15 @@ where a place can be named the clay has its number.
 | It finds | What a player would see |
 | --- | --- |
 | `scale` | A model in centimetres, a hundred times too large or too small |
-| `inside-out` | The inside of its far side, through its front |
+| `inside-out` | The inside of its far side, through its front, for all of it or for faces that were turned over |
 | `no-normals`, `normals-turned` | Every edge round, or the light on the wrong side |
 | `seam` | A line in the light where the surface goes on and its normals do not |
 | `crack` | Sky through a gap between edges that were never joined |
 | `hole` | Nothing behind an opening, and a shadow thinner than the model |
+| `no-number`, `flat` | Triangles that are not there, or a model without a thickness |
 | `sheet` | A leaf or a cloth that is gone from behind, and casts no shadow while the Sun is behind it |
-| `off-the-ground` | Feet that hover or sink, or an origin that is not where the model stands |
+| `off-the-ground` | Feet that hover or sink, or an origin over or under the model |
+| `beside-its-origin` | A model that stands beside where the game puts it, and swings round that place when it turns |
 | `coarse-picture`, `large-picture` | Square texels close to, or memory spent on what no screen shows |
 | `no-uv`, `metal` | One colour where a picture should be, or a mirror where cloth should be |
 | `does-not-loop` | A walk or an idle that jumps each time round |
@@ -4286,6 +4288,13 @@ where a place can be named the clay has its number.
 
 An opening is left alone where nobody can see into it: under a model that stands on it, or inside another part, as a
 wrist is in its sleeve. The inner wall of a bowl is not inside out.
+
+`scale` is found for what is over 30 metres or under 2 centimetres. A crate of 20 centimetres that was made in
+centimetres is 20 metres wide and may be a house, so judge anything between by the picture beside somebody.
+
+The files that a model names are found as a game finds them, in other folders too. In a game they lie in its `assets`,
+and what lies outside is left out and told. A picture's name ends in `.png`, and `thrum view` never writes over the
+model or a file that it is read from.
 
 `--message-format json` gives all of it as one document, with the path of the picture as `picture`.
 `thrum inspect fox.glb` gives the words alone, at once, and reports on pictures and sounds as well. In
@@ -9534,8 +9543,15 @@ fn sparks(struck: Events<Struck>, mut draw: Draw3d, mut camera: Screen<Camera3d>
 ```
 
 From the next tick the scene's rules wait, and everything they move stands still, with `frame.in_scene()`
-and every timer. The camera, the particles, the sound and the interface go on. A button pressed meanwhile
-counts when the rules go on. The longest hold asked for wins, and none lasts more than half a second.
+and every timer. The camera, the particles, the sound and the interface go on. The longest hold asked for wins,
+and none lasts more than half a second. A hold ends with its scene, so a last blow that also wins the fight
+leads straight on.
+
+- A button pressed meanwhile counts when the rules go on. Its `presses` go up to 3: a fourth in one hold starts the
+  count again at none.
+- An event shows in the first picture after its tick, and a moving thing is still drawn on its way to where that
+  tick left it. So on a screen of 120 pictures a second the sparks begin two or three pictures before the hammer
+  is seen to land.
 
 | A blow | Hold for |
 |---|---|
@@ -9575,7 +9591,7 @@ fn dazzle(blasts: Events<Blast>, mut lens: Screen<Lens>) {
 | `grain` | Heavy film grain | New in each picture, and still in one shown again |
 | `fringe` | Colours part by a hundredth at the corners | Red and blue edges |
 | `bend` | A door viewer | Straight lines bow outward, and `camera.ray` bends with them |
-| `exposure` | One stop: twice as bright | −1 is half as bright |
+| `exposure` | One stop: twice as bright | −1 is half as bright. It goes to 12 either way: at −4 a blink, at −12 black even at noon |
 
 Each is also a field, as `lens.vignette = 0.8`, so a frame function can darken the edges as the player's
 health falls. `lens.flash(stops, time)` is an exposure that dies away, and flashes add up. A player can turn
@@ -10835,11 +10851,19 @@ was, brings the save in, pictures the same tick again and says what differs:
 - `previous_image` and `image` count the pictures that come with the answer.
   The earlier one is only the part inside `box`. Send `"pairs":true` for all
   of it, or `"pairs":false` for none. A picture you were given before that has
-  not changed is not sent again.
+  not changed is not sent again. With `"slightly":true` the two are not alike, but by so
+  little that it counts as nothing.
 - `world` lists the resource and component fields that differ, with the value
-  `before` and `after`. When a field changed on several entities of a prefab, one
-  row names the first and counts the `entities`. Past 512 entities the rest are
-  not compared.
+  `before` and `after`. What a save added has no `before`, and what it removed no
+  `after`. When a field changed on several entities of a prefab, one row names the
+  first and counts the `entities`. Other rows count the entities that `came` or `went`.
+  In a world of more than 512 entities the last row says how many were `not_compared`.
+
+```text
+{"what": "hero Poisoned", "entity": "0000000000000000000000000000000c", "before": {"left": 3}},
+{"what": "gull", "went": 1},
+{"what": "entities", "not_compared": 94}
+```
 
 A look, a shader or a colour shows at the paused tick. A rule shows after it has
 run, so give `experiment` the ticks to play, `{"frames":[30]}`, or
@@ -10848,8 +10872,12 @@ the paused tick afterwards. The next `experiment` `{}` plays the same turn and
 compares with this one. If you have stepped on since, it begins again from
 where the game is.
 
-Nothing but the save makes the two differ: played again with nothing saved, the
-same turn gives the same picture, and `changed` is 0.
+Played again with nothing saved, the same turn gives the same picture. `changed` is
+then 0, and at most `slightly` stands beside it. A save leaves a person in the middle of a stride, and a cloak in its folds. In
+Chrome new code comes with a new page, where people begin again from standing, so there
+an experiment stands them up before both pictures. Smoke, sparks and marks that your frame
+functions drew belong to the screen and not to the turn. New code begins without those
+that were there, so they can show as a difference.
 
 A picture costs a model about its area: some 690 tokens at 960 by 540, and a
 quarter of that with `"small":true`. Offscreen, the first 3D picture after a
@@ -11399,7 +11427,7 @@ list of nested field names.
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
 | `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, `lamps`, with `shown`, `left_out` and `most`, and `rate`, with `governed` and, when it is, `screen_hertz`, `pictures_a_second`, `picture_may_take_ms`, `order`, `gave_way`, `all_given`, `limited_by` and `why`. A game that goes on from a take adds [`turn`](#play-two-versions-side-by-side) |
-| `picture` | `step?`, `show?`, `fresh?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64), and `physics` if it is shown |
+| `picture` | `step?`, `show?`, `fresh?`, `starts?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64), and `physics` if it is shown |
 | `show` | `show` | An empty reply, and every picture from then on has those layers over it. `status` lists under `shows` what the game has |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `pixel` | `x`, `y`, `parts?` | [Why the pixel looks as it does](#ask-why-a-pixel-looks-as-it-does). A long answer sends `progress` messages first. |
@@ -21544,13 +21572,13 @@ Hold the world still for a moment, to make a blow land.
 
 From the next tick the scene's rules wait, and everything they move stands still with every
 timer. The camera, particles, sound and interface go on. A button pressed meanwhile counts when
-the rules go on.
+the rules go on, up to three times.
 
 ```rust
 use thrum::prelude::*;
 #[derive(Component)] struct Hammer { landed: bool }
-fn strike(hammers: Query<&Hammer>, mut stop: HitStop) {
-    if hammers.iter().any(|hammer| hammer.landed) { stop.hold(seconds(0.06)); }
+fn strike(hammer: &mut Hammer, mut stop: HitStop) {
+    if std::mem::take(&mut hammer.landed) { stop.hold(seconds(0.06)); }
 }
 ```
 
@@ -21561,8 +21589,8 @@ pub fn hold(&mut self, time: Seconds)
 ```
 
 Hold the world still for this long, from the next tick on. The longest hold that anybody
-asks for wins, and none lasts more than half a second. A scene that is entered meanwhile
-begins at once.
+asks for wins, and none lasts more than half a second. A scene that is entered meanwhile,
+or in the tick that asks, begins at once.
 
 ```rust
 fn thud(mut stop: thrum::HitStop) { stop.hold(thrum::seconds(0.1)); }

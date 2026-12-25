@@ -6,7 +6,8 @@ starts each as an agent does, and times every kind of call from outside: the sta
 a saved look until the picture that shows them, a setting, a step with a read, a picture alone, ten
 pictures along a path, and a turn that is played again after a save. Beside each time stands what
 came back: the bytes of its JSON, and the pictures with their bytes and what they cost a model that
-reads them. The game's digest at two ticks says whether two builds of the engine play it the same.
+reads them. It stops when a save that shows nowhere is told as a difference. The game's digest at two
+ticks says whether two builds of the engine play it the same.
 
     python3 scripts/device_lock.py gpu -- python3 scripts/agent_bench.py --tool target/debug/thrum
     python3 scripts/device_lock.py gpu chrome -- python3 scripts/agent_bench.py --target chrome-webgpu
@@ -229,6 +230,22 @@ def one(options: argparse.Namespace, kind: Kind, tool: str, folder: Path,
         game.call("time", operation="step", ticks=1)
         save(kind.look, 21.0 + count)
         row("saved: what differs", before_and_after)
+
+    def nothing() -> dict[str, Any]:
+        """The same call after a save that shows nowhere, in the middle of a stride."""
+        reply, _ = game.call("experiment", frames=[0])
+        sample = reply["samples"][0]
+        if sample["picture"]["changed"] or sample["world"]:
+            raise RuntimeError(f"{kind.name}: a save that shows nowhere was told as {sample}")
+        return (reply.get("reload") or {}).get("step_ms", {})
+
+    for count in range(0 if options.by_hand else options.runs):
+        if kind.walk:
+            game.call("input", seat=0, ticks=33, **kind.walk)
+        game.call("time", operation="step", ticks=35)
+        with source[kind.look[0]].open("a", encoding="utf-8") as text:
+            text.write(f"\npub fn unused_{count}() {{}}\n")
+        row("saved: nothing shows", nothing)
 
     if kind.setting:
         key, values = kind.setting

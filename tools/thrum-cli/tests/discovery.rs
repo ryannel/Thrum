@@ -277,6 +277,8 @@ fn exit_codes_tell_a_missing_game_from_a_refused_one() {
         ("view", 2, "invalid-command"),
         ("view a.glb b.png c", 2, "invalid-command"),
         ("view absent.glb", 1, "io-error"),
+        ("view a.glb b.glb", 2, "invalid-command"),
+        ("view a.glb b.jpg", 2, "invalid-command"),
         ("inspect absent.glb", 1, "io-error"),
         ("inspect", 0, ""),
         ("help", 0, ""),

@@ -1,7 +1,7 @@
 //! Commands and MCP tools owned by `PLAY-REVIEW`.
 
 pub(crate) mod capture;
-mod chrome;
+pub(crate) mod chrome;
 mod commands;
 pub(crate) mod page;
 pub(crate) mod replay;

@@ -48,7 +48,7 @@ impl Stage {
     fn new(opened: &OpenedDevice, scene: impl Fn(&mut Scene) + 'static) -> Outcome<Self> {
         let game = Game::new("Wall").look(Look::plain()).scene(scene).test()?;
         let mut host = Offscreen::new(
-            Hosted::new(game, Assets::default(), None)?,
+            Hosted::new(game, Assets::default(), None)?.offscreen(),
             &opened.device,
             &opened.capabilities,
             &opened.queue,
@@ -128,5 +128,30 @@ pub(super) fn bent_and_darkened() -> Outcome {
     let [corner, middle] = [1, 90 * 320 + 40].map(|at| [clean[at][1], dark[at][1]]);
     assert!(corner[1] < corner[0] / 3, "{corner:?} in a corner");
     assert!(middle[1] > middle[0], "{middle:?} inside, a stop brighter");
+
+    // By day, far below what the meter itself adapts to: the foot of the picture halves with each
+    // stop, and noon can go black.
+    let light = |picture: &[[u8; 4]]| {
+        let floor = &picture[170 * 320..];
+        floor
+            .iter()
+            .map(|[_, green, ..]| linear(*green))
+            .sum::<f32>()
+    };
+    let [four, six] = [-4.0, -6.0].map(|stops| stage.picture(Lens::clean().exposure(stops)));
+    let share = light(&six?) / light(&four?);
+    assert!((0.2..0.3).contains(&share), "two stops leave {share}");
+    let black = stage.picture(Lens::clean().exposure(-12.0))?;
+    let brightest = black.iter().map(|pixel| pixel[1]).max();
+    assert!(brightest < Some(12), "{brightest:?} at twelve stops down");
     Ok(())
+}
+
+fn linear(value: u8) -> f32 {
+    let value = f32::from(value) / 255.0;
+    if value <= 0.04045 {
+        value / 12.92
+    } else {
+        ((value + 0.055) / 1.055).powf(2.4)
+    }
 }

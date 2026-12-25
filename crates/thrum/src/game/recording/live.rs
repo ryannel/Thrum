@@ -40,6 +40,8 @@ struct Mark {
     /// The screen's clock, so that the same ticks draw the same pictures.
     seconds: f64,
     pending: Vec<super::super::screen_events::Observation>,
+    /// The bodies of the figures, so that the turn from here looks the same each time.
+    bodies: super::super::figures::Bodies,
 }
 
 fn unavailable() -> Error {
@@ -110,6 +112,8 @@ impl TestGame {
         }
         let tick = self.committed_tick();
         let digest = self.digest();
+        self.start_bodies();
+        let bodies = self.copy_bodies();
         let live = self.trace_live.as_mut().expect("checked solo session");
         live.mark = Some(Mark {
             tick,
@@ -120,10 +124,8 @@ impl TestGame {
             // These observations belong to the approach. The next commit
             // will take them, so retain the bounded pending prefix only.
             pending: self.screen_events.clone(),
+            bodies,
         });
-        // A figure's stride and what swings on it begin anew, as they do when the world goes back or
-        // a save comes in, so that the turn from here looks the same each time.
-        self.sample_figures();
         Ok(
             json!({"mark":format!("{tick}-{digest:016x}"),"digest":format!("{digest:016x}"),"limit":limit}),
         )
@@ -160,7 +162,9 @@ impl TestGame {
         self.rewind(span)?;
         self.screen.tool_hold = tool_hold;
         self.screen.set_clock(seconds);
-        self.sample_figures();
+        let mark = self.trace_live.as_mut().and_then(|live| live.mark.take());
+        let mark = mark.expect("checked mark");
+        self.take_bodies(&mark.bodies);
         if let Some(link) = &mut self.dev_link {
             link.actions.clear();
             link.pending_actions.clear();
@@ -169,8 +173,8 @@ impl TestGame {
         self.screen.replies.get_mut().clear();
         self.screen.requested_pause.set(None);
         let live = self.trace_live.as_mut().expect("checked solo session");
-        self.screen_events
-            .clone_from(&live.mark.as_ref().expect("checked mark").pending);
+        self.screen_events.clone_from(&mark.pending);
+        live.mark = Some(mark);
         // A step can rotate the live recording across this mark. Restore
         // the prior segment when it contains ticks on the discarded branch.
         if live

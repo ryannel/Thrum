@@ -26,7 +26,9 @@ struct Eye {
     // From the resolve: the light on open ground, in lux, and the share of the sky that is covered.
     ground_lux: f32,
     covered: f32,
-    padding: array<f32, 3>,
+    // The stops that were asked for on top of the reading in the last picture that eased its gain.
+    asked: f32,
+    padding: array<f32, 2>,
 }
 // The light the camera exposes for. An eye follows the picture where it is stops away from what the
 // light on open ground would show: under a roof by day, or among lamps by night. A sky that was only

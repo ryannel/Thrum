@@ -368,10 +368,12 @@ impl SyntheticView {
     }
 
     /// Select a flat horizontal incident-light camera meter for physical atmosphere.
-    /// Positive compensation brightens the camera; bounds are EV at ISO 100.
+    /// Positive compensation brightens the camera; bounds are EV at ISO 100, with the
+    /// compensation in them.
     /// Other lighting profiles use the prepared fixed fallback, flagged unmetered.
     /// # Errors
-    /// Refuses nonfinite settings, reversed bounds or EV settings outside -24..=24.
+    /// Refuses nonfinite settings, reversed bounds, a compensation outside -24..=24 or a bound
+    /// outside -48..=48.
     pub fn with_incident_exposure(
         mut self,
         compensation_ev: f32,

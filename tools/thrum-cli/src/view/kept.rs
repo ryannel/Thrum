@@ -146,22 +146,19 @@ fn program(here: &Here<'_>) -> Result<PathBuf> {
 pub(super) struct Model {
     /// The file itself.
     pub(super) path: PathBuf,
-    /// The folder that its name and its files are read from: the `assets` that it lies in, or else
-    /// its own.
+    /// The folder that its name and its files are read from.
     root: PathBuf,
 }
 
 impl Model {
-    pub(super) fn new(path: &Path) -> Result<Self> {
-        let path = fs::canonicalize(path)?;
-        let mut above = path.ancestors().skip(1);
-        let assets = above.find(|folder| folder.file_name().is_some_and(|name| name == "assets"));
-        let root = assets.or(path.parent()).unwrap_or(&path).to_owned();
-        Ok(Self { path, root })
+    pub(super) fn new(own: &Appraisal) -> Self {
+        Self {
+            path: own.path.clone(),
+            root: own.root.clone(),
+        }
     }
 
     fn within(&self, file: &Path) -> Option<PathBuf> {
-        let file = fs::canonicalize(file).ok()?;
         file.strip_prefix(&self.root).ok().map(Path::to_owned)
     }
 
@@ -307,18 +304,19 @@ impl Model {
     }
 }
 
-/// Whether two paths are links to one file. A new link costs a second when it is first run, as macOS
-/// looks through it.
+/// Whether two paths name one file. A new link costs a second when it is first run, as macOS looks
+/// through it.
 #[cfg(unix)]
-fn is_same_file(a: &Path, b: &Path) -> bool {
+pub(super) fn is_same_file(a: &Path, b: &Path) -> bool {
     use std::os::unix::fs::MetadataExt as _;
     let of = |path| fs::metadata(path).map(|file| (file.dev(), file.ino())).ok();
     of(a).is_some_and(|a| of(b) == Some(a))
 }
 
 #[cfg(not(unix))]
-fn is_same_file(_: &Path, _: &Path) -> bool {
-    false
+pub(super) fn is_same_file(a: &Path, b: &Path) -> bool {
+    let of = |path| fs::canonicalize(path).ok();
+    of(a).is_some_and(|a| of(b) == Some(a))
 }
 
 /// Forget the models that were looked at longest ago, beside the one in `folder`.

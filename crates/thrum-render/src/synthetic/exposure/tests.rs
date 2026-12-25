@@ -52,8 +52,8 @@ fn policy_refuses_unrepresentable_or_reversed_ev_settings() {
         (0.0, 0.0, f32::INFINITY),
         (0.0, 18.0, 0.0),
         (25.0, 0.0, 18.0),
-        (0.0, -25.0, 18.0),
-        (0.0, 0.0, 25.0),
+        (0.0, -49.0, 18.0),
+        (0.0, 0.0, 49.0),
     ] {
         assert!(
             SyntheticView::default()

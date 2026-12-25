@@ -367,8 +367,7 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
   `hosted/props.rs` shows a piece that is a file's model with the entities' models.
 
 Limits: every entity is visited for every page. A scene's models are resident while it runs, with those of the scenes that may follow it (`game/play/hosted/loading.rs`), and a page still fetches every model's file at its start.
-[The roadmap](../ROADMAP.md#1-make-a-3d-game-with-the-public-sdk)
-says what 3D games need next.
+[The roadmap](../ROADMAP.md#2-what-an-ambitious-3d-game-misses) says what 3D games need next.
 
 ## The tool
 
@@ -424,8 +423,9 @@ means the same as for a player. A recording keeps `tool_hold` beside each commit
   and rewinds. When a save waits and nothing is kept to compare with, it plays the old build first. The same moment is then
   compared with the new code: the picture's part that changed, and every field that differs (`mcp/experiment/different.rs`).
 - **The same turn is the same picture.** The two pictures can be compared because neither owes anything to what was drawn
-  before it: each begins a new history, whose jitter sequence starts again at a cut, a mark and a rewind put the
-  screen's clock back, figures and cloth begin anew there, and a reload hands the clock on.
+  before it: each begins a new history, whose jitter sequence starts again at a cut. A mark keeps the screen's clock and
+  a copy of the figures' bodies with their cloth, a rewind puts them back, and a reload in place hands them on. A new
+  page has no bodies to go on with, so in Chrome a mark and the still that starts a turn begin them anew.
 - An attached agent can read, step and edit, but cannot reload: the session that started the game owns its build.
 
 ### Export

@@ -92,8 +92,8 @@ impl ExposurePolicy {
             || !min_ev100.is_finite()
             || !max_ev100.is_finite()
             || min_ev100 > max_ev100
-            || !(-24.0..=24.0).contains(&min_ev100)
-            || !(-24.0..=24.0).contains(&max_ev100)
+            || !(-48.0..=48.0).contains(&min_ev100)
+            || !(-48.0..=48.0).contains(&max_ev100)
         {
             return Err(RenderError::InvalidExposure);
         }

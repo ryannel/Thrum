@@ -14,6 +14,11 @@ const HUGE: f32 = 30.0;
 const TINY: f32 = 0.02;
 /// A model stands on the ground when it is this near to it, as a share of its height.
 const STANDS: f32 = 0.02;
+/// A model is beside its origin when that is further from the ground it covers than this share of
+/// its size.
+const BESIDE: f32 = 0.25;
+/// A model is flat when it is thinner than this share of its size.
+const FLAT: f32 = 1e-4;
 /// How many pixels a picture is high on a large screen.
 const PIXELS: f32 = 2160.0;
 /// Texels along a metre that a player can see at most, with a thing held before the face.
@@ -26,11 +31,14 @@ const LARGE: f32 = 2.0;
 impl Seen<'_> {
     pub(super) fn findings(&self, own: &Appraisal, worn: &[(Wears, Use)]) -> Vec<Finding> {
         let mut found = Vec::new();
+        found.extend(self.nowhere());
         found.extend(self.scale(own));
-        self.sides(&mut found);
-        self.normals(&mut found);
+        found.extend(self.flat());
+        let inside_out = self.sides(&mut found);
+        self.normals(inside_out, &mut found);
         self.openings(&mut found);
         found.extend(self.stands(own));
+        found.extend(Self::beside(own));
         found.extend(self.metal(worn));
         for (wears, used) in worn {
             Self::pictures(own, wears, used, &mut found);
@@ -49,6 +57,39 @@ impl Seen<'_> {
         }));
         found.sort_by_key(|finding| !finding.fault);
         found
+    }
+
+    fn nowhere(&self) -> Option<Finding> {
+        let many = self.surface.nowhere;
+        (many > 0).then(|| Finding {
+            about: "no-number",
+            fault: true,
+            what: format!(
+                "{} a corner whose place is not a number, or is endless, so it is not there.",
+                count(many, "triangle has", "triangles have")
+            ),
+            mend: "Whatever moved those vertices divided by zero, as a modifier or a script does with \
+                   an edge of no length. Merge the vertices by distance before it, and export again."
+                .into(),
+            at: None,
+        })
+    }
+
+    /// A closed thing that was scaled to nothing on one side. A leaf of two sides is meant to be so.
+    fn flat(&self) -> Option<Finding> {
+        let size = self.surface.size();
+        let thin = size.min_element() <= size.max_element() * FLAT;
+        let shells = &self.surface.shells;
+        let closed = shells.iter().all(|shell| shell.openings.is_empty());
+        (thin && closed && self.surface.triangles.len() > 4).then(|| Finding {
+            about: "flat",
+            fault: false,
+            what: format!("It is flat: {}.", measure(size)),
+            mend:
+                "If it should be solid, its scale is 0 on one axis. Set that to 1 and export again."
+                    .into(),
+            at: None,
+        })
     }
 
     fn scale(&self, own: &Appraisal) -> Option<Finding> {
@@ -83,24 +124,54 @@ impl Seen<'_> {
         })
     }
 
-    fn sides(&self, found: &mut Vec<Finding>) {
+    /// Says what is inside out, and gives how much of the surface that is.
+    fn sides(&self, found: &mut Vec<Finding>) -> f32 {
         let surface = self.surface;
-        let shells = surface.shells.iter().enumerate();
-        let wrong: Vec<_> = shells
-            .filter(|(index, shell)| {
-                shell.inside_out()
-                    // The inner wall of a bowl faces what the bowl holds.
-                    && !surface.is_inside(shell.middle(), *index)
-                    && !self.is_two_sided(shell.triangles[0])
-            })
-            .map(|(_, shell)| shell)
-            .collect();
-        let area = |shells: &mut dyn Iterator<Item = f32>| shells.sum::<f32>();
-        let whole = area(&mut surface.shells.iter().map(|shell| shell.area));
-        let share = area(&mut wrong.iter().map(|shell| shell.area)) / whole.max(f32::MIN_POSITIVE);
-        let worst = wrong.iter().max_by(|a, b| a.area.total_cmp(&b.area));
-        if let Some(worst) = worst.filter(|_| share > 0.001) {
-            let which = self.drawn_by(surface.triangles[worst.triangles[0] as usize].part);
+        // Triangles that face inwards, with their area.
+        let mut wrong = Vec::new();
+        let mut add = |triangles: &mut dyn Iterator<Item = u32>| {
+            let triangles: Vec<_> = triangles.filter(|own| !self.is_two_sided(*own)).collect();
+            let area = self.area(&triangles);
+            if area > 0.0 {
+                wrong.push((triangles, area));
+            }
+        };
+        // The inner wall of a bowl faces what the bowl holds.
+        let lines = |index: usize| surface.is_inside(surface.shells[index].middle(), index);
+        let mut mixed = vec![false; surface.shells.len()];
+        if !surface.mixed.is_empty() {
+            let mut shell_of = vec![0; surface.triangles.len()];
+            for (index, shell) in surface.shells.iter().enumerate() {
+                for triangle in &shell.triangles {
+                    shell_of[*triangle as usize] = index;
+                }
+            }
+            for piece in &surface.mixed {
+                let shell = shell_of[piece.sides[0][0] as usize];
+                mixed[shell] = true;
+                let area = [0, 1].map(|side| self.area(&piece.sides[side]));
+                let smaller = usize::from(area[1] < area[0]);
+                let side = piece.inwards.filter(|_| !lines(shell)).unwrap_or(smaller);
+                add(&mut piece.sides[side].iter().copied());
+            }
+        }
+        for (index, shell) in surface.shells.iter().enumerate() {
+            if !mixed[index] && shell.inside_out() && !lines(index) {
+                add(&mut shell.triangles.iter().copied());
+            }
+        }
+        let whole: f32 = surface.shells.iter().map(|shell| shell.area).sum();
+        let share = wrong.iter().map(|(_, area)| area).sum::<f32>() / whole.max(f32::MIN_POSITIVE);
+        let worst = wrong.iter().max_by(|a, b| a.1.total_cmp(&b.1));
+        if let Some((worst, area)) = worst.filter(|_| share > 0.001) {
+            // The triangle that is nearest to the middle of them all.
+            let triangle = |own: &u32| &surface.triangles[*own as usize];
+            let middles = worst.iter().map(triangle);
+            let middle = middles.map(|own| own.middle() * own.area()).sum::<Vec3>() / *area;
+            let off = |own: &u32| triangle(own).middle().distance_squared(middle);
+            let nearest = worst.iter().min_by(|a, b| off(a).total_cmp(&off(b)));
+            let nearest = triangle(nearest.unwrap_or(&worst[0]));
+            let which = self.drawn_by(nearest.part);
             let how = if share > 0.99 {
                 "The whole model is".to_owned()
             } else {
@@ -121,12 +192,19 @@ impl Seen<'_> {
                        Outside; apply a negative scale before exporting. Only a room that is seen \
                        from inside is meant to be so."
                         .into(),
-                at: Some(worst.middle().to_array()),
+                at: Some(nearest.middle().to_array()),
             });
         }
+        share
     }
 
-    fn normals(&self, found: &mut Vec<Finding>) {
+    fn area(&self, triangles: &[u32]) -> f32 {
+        let area = |own: &u32| self.surface.triangles[*own as usize].area();
+        triangles.iter().map(area).sum()
+    }
+
+    /// What is wrong with the normals, when `inside_out` is the share of the surface that is.
+    fn normals(&self, inside_out: f32, found: &mut Vec<Finding>) {
         let without: Vec<_> = (0..)
             .zip(self.parts)
             .filter(|(_, part)| !part.own_normals)
@@ -151,7 +229,8 @@ impl Seen<'_> {
             return;
         }
         let turned = self.surface.turned;
-        if turned.amount > 0.01 {
+        // The normals of a triangle that is inside out may be right.
+        if turned.amount > 0.01 && turned.amount > inside_out * 1.1 {
             found.push(Finding {
                 about: "normals-turned",
                 fault: true,
@@ -202,7 +281,9 @@ impl Seen<'_> {
         let surface = self.surface;
         let size = surface.size().max_element();
         let floor = surface.low.y + size * 0.01;
-        let (mut holes, mut sheets, mut cracks) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut holes, mut cracks) = (Vec::new(), Vec::new());
+        // Those that lie and face up, as the ground does, are seen from above alone.
+        let (mut sheets, mut ground) = (Vec::new(), Vec::new());
         for (index, shell) in surface.shells.iter().enumerate() {
             let sheet = shell.is_sheet();
             for opening in &shell.openings {
@@ -214,6 +295,8 @@ impl Seen<'_> {
                     || surface.is_hidden(opening, index)
                 {
                     // Its back is drawn, it stands on the hole, or the hole is out of sight.
+                } else if sheet && shell.out.y > 0.7 * shell.out.length() {
+                    ground.push((opening, shell));
                 } else if sheet {
                     sheets.push((opening, shell));
                 } else {
@@ -257,14 +340,17 @@ impl Seen<'_> {
                 at: Some(opening.middle.to_array()),
             });
         }
+        let standing = !sheets.is_empty();
+        let sheets = if standing { sheets } else { ground };
         if let Some((opening, which)) = self.worst(&sheets) {
             found.push(Finding {
                 about: "sheet",
-                fault: true,
+                fault: standing,
                 what: format!(
-                    "{} one side only, the largest {which}: from behind it is not there, and it \
-                     casts no shadow while the Sun is behind it.",
-                    count(sheets.len(), "sheet has", "sheets have")
+                    "{} one side only, the largest {which}: from {} it is not there, and it casts no \
+                     shadow while the Sun is there.",
+                    count(sheets.len(), "sheet has", "sheets have"),
+                    if standing { "behind" } else { "below" }
                 ),
                 mend:
                     "Make its material double-sided (in Blender untick Backface Culling), or give \
@@ -292,6 +378,7 @@ impl Seen<'_> {
         };
         // A bird that only flies and swims has its origin where its maker holds it.
         let stands = has_legs && (own.clips.is_empty() || own.clips.iter().any(meant));
+        let ground = under(own.low, own.high);
         let (off, side) = (length(low.abs()), if low > 0.0 { "over" } else { "under" });
         let (what, mend) = if stands {
             let when = if idle.is_some() { " in its idle" } else { "" };
@@ -321,7 +408,38 @@ impl Seen<'_> {
             fault: stands && !walks,
             what,
             mend: mend.into(),
-            at: Some([0.0, low, 0.0]),
+            at: Some([ground[0], low, ground[1]]),
+        })
+    }
+
+    /// Whether its origin is off to its side.
+    fn beside(own: &Appraisal) -> Option<Finding> {
+        let (low, high) = own.stood();
+        let ground = under(low, high);
+        let size = (Vec3::from(high) - Vec3::from(low)).max_element();
+        if ground[0].hypot(ground[1]) <= size * BESIDE {
+            return None;
+        }
+        let [x, z] = [0, 2].map(|axis| f32::midpoint(low[axis], high[axis]));
+        let along = |off: f32, axis: &str| {
+            let side = if off < 0.0 { '-' } else { '+' };
+            format!("{} to {side}{axis}", length(off.abs()))
+        };
+        Some(Finding {
+            about: "beside-its-origin",
+            fault: own.body.iter().any(|part| part.part == "leg"),
+            what: format!(
+                "Its middle is {} from its origin, {} and {}. A game puts the origin where the model \
+                 is placed and turns the model round it.",
+                length(x.hypot(z)),
+                along(x, "x"),
+                along(z, "z")
+            ),
+            mend:
+                "Move it over the world's origin, apply its location (in Blender Object > Apply > \
+                   Location) and export again. A piece of a set that shares one origin may stay."
+                    .into(),
+            at: Some([ground[0], low[1], ground[1]]),
         })
     }
 
@@ -476,6 +594,11 @@ impl Seen<'_> {
             });
         }
     }
+}
+
+/// The place of the ground that a box covers which is nearest to the origin.
+fn under(low: [f32; 3], high: [f32; 3]) -> [f32; 2] {
+    [0, 2].map(|axis| 0.0_f32.max(low[axis]).min(high[axis]))
 }
 
 fn name_of(wears: &Wears) -> String {

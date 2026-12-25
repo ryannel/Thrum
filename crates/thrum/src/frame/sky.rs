@@ -75,12 +75,24 @@ pub struct Sky {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Below {
     /// Land of the sky's `land` colour, out to the horizon.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Sky::clear().below, thrum::Below::Land);
+    /// ```
     #[default]
     Land,
     /// Air alone: the sky goes on below and pales with depth.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Sky::clear().open().below, thrum::Below::Air);
+    /// ```
     Air,
     /// A sea of cloud whose highest billows stand at this height, in metres. What goes under them is
     /// lost in it.
+    ///
+    /// ```
+    /// fn dive(mut sky: thrum::Screen<thrum::Sky>) { sky.below = thrum::Below::Clouds(12.0); }
+    /// ```
     Clouds(f32),
 }
 
