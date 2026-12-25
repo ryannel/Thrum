@@ -9,19 +9,26 @@
             let rest = input.rest + screen.x * rest_x + screen.y * rest_y;
             let column = input.world.xz + shift;
             let point = river_ownership_point(column, rest, transformed);
-            var sample = row;
-            if i != 0u || any(point != river_ownership_point(input.world.xz, input.rest, transformed)) {
-                sample = surface_pixel(point, input.body);
+            let raster = input.world.y + dot(mesh_gradient, screen);
+            let datum = mesh_level + dot(mesh_gradient - retained_gradient, screen);
+            let moved = shift - held_at;
+            let reach = select(river_reach(held), 0.0, below || transformed);
+            if any(point != held_point) && dot(moved, moved) >= reach * reach {
+                held = surface_pixel(point, input.body);
+                held_at = shift;
+                held_point = point;
+                held_datum = datum;
                 work.probes+=1u;
             } else {
                 work.reused+=1u;
             }
+            var sample = held;
+            sample.level += datum - held_datum;
+            sample.previous_level += datum - held_datum;
             if !sample.owned { work.reason=4u; break; }
             work.steps=i+1u;
-            let raster = input.world.y + dot(mesh_gradient, screen);
-            let datum = mesh_level + dot(mesh_gradient - retained_gradient, screen);
             let sheet = river_sheet_height(column, spacing, sample, raster, datum, transformed,
-                river_refinement(column, surface_body(input.body), spacing));
+                river_refinement(column, surface_body(input.body), spacing), settled);
             let residual = (sheet - input.world.y) - height;
             let error = abs(residual);
             // Keep the best owned intersection if the iteration crosses a

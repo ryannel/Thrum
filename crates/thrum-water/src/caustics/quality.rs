@@ -14,9 +14,11 @@ pub(crate) fn settings(shafts: bool) -> QualitySettings {
         value,
         range,
         invalidation,
-        governor_steps: Some(steps),
+        governor_steps: steps,
     };
     let reset = QualityInvalidation::EffectHistory;
+    // The governor makes the net coarser and its window smaller. It leaves out no rung and no picture:
+    // with fewer rungs a deep bed shows a shallow, sharp net, and a net that jumps reads as a twinkle.
     let mut knobs = vec![
         knob(
             WINDOW,
@@ -24,7 +26,7 @@ pub(crate) fn settings(shafts: bool) -> QualitySettings {
             18,
             12..=24,
             reset,
-            [18, 15, 12],
+            Some([18, 15, 12]),
         ),
         knob(
             CELL,
@@ -32,7 +34,7 @@ pub(crate) fn settings(shafts: bool) -> QualitySettings {
             1,
             1..=3,
             reset,
-            [1, 2, 3],
+            Some([1, 2, 3]),
         ),
         knob(
             RUNGS,
@@ -40,7 +42,7 @@ pub(crate) fn settings(shafts: bool) -> QualitySettings {
             13,
             5..=13,
             reset,
-            [13, 9, 5],
+            None,
         ),
         knob(
             CADENCE,
@@ -48,7 +50,7 @@ pub(crate) fn settings(shafts: bool) -> QualitySettings {
             1,
             1..=4,
             reset,
-            [1, 2, 4],
+            None,
         ),
     ];
     if shafts {
@@ -59,7 +61,7 @@ pub(crate) fn settings(shafts: bool) -> QualitySettings {
                 16,
                 0..=32,
                 QualityInvalidation::None,
-                [16, 12, 8],
+                Some([16, 12, 8]),
             ),
             knob(
                 RESOLUTION,
@@ -67,7 +69,7 @@ pub(crate) fn settings(shafts: bool) -> QualitySettings {
                 2,
                 2..=4,
                 QualityInvalidation::None,
-                [2, 3, 4],
+                Some([2, 3, 4]),
             ),
         ]);
     }

@@ -106,8 +106,7 @@ Chrome beside it (8.9, 12.1 and 13.5 ms against 7.1, 9.1 and 11.0), which nobody
 | Change | What it gives |
 |---|---|
 | Bounced light is read for fewer pixels, half precision where it does, one pass where there are several | The yard, the street, the room and the town at 120 over the whole screen |
-| Opaque Metal surfaces stop writing a sample mask, which switches off hidden-surface removal | 3.8 ms on the river |
-| A lake and a river cost what they show | They add 16 to 26 ms at 960 by 540 on a busy Mac |
+| A lake's surface is found without a search in each pixel, which takes a third of its time | 2 ms of the 9.5 that a lake and a river add at 1920 by 1080 ([costs](next/world.md)) |
 | The cloud trace keeps its refresh stride when there is ground mist, and cloud shapes are kept between frames | About 70 ms when the river looks up, and half its processor time |
 | Plant shadows use cheaper distant shapes and solid trunks | 5 ms or more in the forest |
 | [Rules beside the picture](next/lane.md) | A heavy tick, a save or a level load never drops a picture |

@@ -3,7 +3,7 @@
 //!
 //! The messages themselves are `thrum_bench::paired::exchange`; `docs/PAIRED-TIMING.md` joins the two.
 
-use std::time::Duration;
+use std::{path::PathBuf, time::Duration};
 
 use thrum_render::{
     capabilities::{DeviceRecipe, HardwareLaunchError, OpenedDevice},
@@ -21,6 +21,10 @@ use thrum_render::{
 
 /// Longest wait for one frame's completion before the program gives up on it.
 const FRAME_DEADLINE: Duration = Duration::from_secs(20);
+
+/// Names a file that each timed frame's picture is written to in turn, as rows of RGBA bytes, so that two
+/// versions can be compared at the same frame. The write is outside the frame's time.
+const PICTURE: &str = "THRUM_PAIRED_PICTURE";
 
 /// Why a frame could not be drawn and timed.
 #[derive(Debug)]
@@ -47,6 +51,8 @@ pub enum StageError {
     Edits(String),
     /// No render scale draws at this percentage.
     Scale(u32),
+    /// The frame's picture could not be written.
+    Picture(std::io::Error),
 }
 
 impl std::fmt::Display for StageError {
@@ -63,6 +69,7 @@ impl std::fmt::Display for StageError {
             Self::Untimed(at) => write!(f, "the frame at {at:?} came back without its GPU time"),
             Self::Edits(error) => write!(f, "shader edits: {error}"),
             Self::Scale(percent) => write!(f, "no render scale draws at {percent}%"),
+            Self::Picture(error) => write!(f, "writing the frame's picture: {error}"),
         }
     }
 }
@@ -73,6 +80,7 @@ impl std::error::Error for StageError {
             Self::Device(error) => Some(error),
             Self::Frame(error) => Some(error),
             Self::Wait(error) => Some(error),
+            Self::Picture(error) => Some(error),
             _ => None,
         }
     }
@@ -84,7 +92,9 @@ pub struct Stage {
     pub opened: OpenedDevice,
     /// What the output looks like to a host.
     pub profile: SurfaceProfile,
+    output: wgpu::Texture,
     view: wgpu::TextureView,
+    picture: Option<PathBuf>,
 }
 
 impl Stage {
@@ -99,6 +109,11 @@ impl Stage {
             .open_admitted(&gpu.instance, &gpu.adapter)
             .await
             .map_err(StageError::Device)?;
+        let picture = std::env::var_os(PICTURE).map(PathBuf::from);
+        let mut usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
+        if picture.is_some() {
+            usage |= wgpu::TextureUsages::COPY_SRC;
+        }
         let output = opened.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("paired timing output"),
             size: wgpu::Extent3d {
@@ -110,11 +125,13 @@ impl Stage {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            usage,
             view_formats: &[],
         });
         Ok(Self {
             view: output.create_view(&wgpu::TextureViewDescriptor::default()),
+            output,
+            picture,
             opened,
             profile: SurfaceProfile { format, extent },
         })
@@ -187,7 +204,24 @@ impl Stage {
             .filter(|_| !sample.timing_fault)
             .ok_or(StageError::Untimed(now))?
             / 1.0e6;
+        self.write_picture().map_err(StageError::Picture)?;
         Ok(Drawn { sample, gpu_ms })
+    }
+
+    fn write_picture(&self) -> std::io::Result<()> {
+        let Some(path) = &self.picture else {
+            return Ok(());
+        };
+        let mip = crate::readback::Mip::level(0);
+        let (device, queue) = (&self.opened.device, &self.opened.queue);
+        let mut texels = crate::readback::texture(device, queue, &self.output, mip, ..);
+        let blue_first = wgpu::TextureFormat::Bgra8Unorm;
+        if self.profile.format.remove_srgb_suffix() == blue_first {
+            for texel in texels.as_chunks_mut::<4>().0 {
+                texel.swap(0, 2);
+            }
+        }
+        std::fs::write(path, texels)
     }
 }
 
