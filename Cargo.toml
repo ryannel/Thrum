@@ -17,6 +17,10 @@ strip = "none"
 [profile.release.package."*"]
 strip = "none"
 
+# This repository's own macros and build scripts, which the setting for other people's crates leaves out.
+[profile.release.build-override]
+strip = "none"
+
 # Test programs are compiled far more often than most of their tests need speed. Debug assertions and overflow
 # checks stay on at every level, so no test changes meaning with it.
 [profile.test]
