@@ -1,6 +1,11 @@
 //! Row recording and ownership transfer at the frame host's publication barrier.
 
-use super::super::{PreparedSynthetic, RenderError, camera_culling, mesh_arena::MeshArena};
+use std::collections::BTreeSet;
+
+use super::super::{
+    PreparedSynthetic, RenderError, camera_culling,
+    mesh_arena::{MeshArena, MeshId},
+};
 
 impl PreparedSynthetic {
     pub(crate) fn record_mesh_rows(&mut self, queue: &wgpu::Queue) -> Result<bool, RenderError> {
@@ -21,16 +26,21 @@ impl PreparedSynthetic {
         }
         // A colour-only switch still resets history, but its instance table
         // and visibility/caster geometry are already current.
-        if rows.geometry_switched() {
-            self.refresh_mesh_rows(queue)?;
+        let switches = rows.switched();
+        if !switches.is_empty() {
+            self.refresh_mesh_rows(queue, &switches)?;
         }
         Ok(switched)
     }
 
-    fn refresh_mesh_rows(&mut self, queue: &wgpu::Queue) -> Result<(), RenderError> {
+    fn refresh_mesh_rows(
+        &mut self,
+        queue: &wgpu::Queue,
+        switches: &BTreeSet<MeshId>,
+    ) -> Result<(), RenderError> {
         let mut reshaped = Vec::new();
         if let (Some(shadow), Some(route)) = (&self.shadow, &self.bucket_route) {
-            reshaped = route.reshaped_slots(&self.mesh_arena)?;
+            reshaped = route.slots_that_draw(switches);
             let rows = self.caster_rows();
             let mut kept = shadow.kept();
             for &slot in &reshaped {

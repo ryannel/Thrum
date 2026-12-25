@@ -47,7 +47,7 @@ use super::{
     cloud_sea::CloudSea,
     lands::Lands,
     level_models::{LevelModels, Soils},
-    made::{Near, Shelf},
+    made::{For, Near, Shelf},
     meshes::Mesh,
     surfaces::{Covered, GLOW, Shown, Stands},
     wheels::Wheels,
@@ -233,9 +233,9 @@ pub(super) struct Part {
 
 impl Part {
     /// The mesh the piece of a model is drawn with, when it is seen from so near.
-    pub(super) fn mesh(self, model: &Model, shelf: &Shelf, near: Near) -> u32 {
+    pub(super) fn mesh(self, model: &Model, shelf: &Shelf, near: Near, by: For) -> u32 {
         match model.solid {
-            Solid::Made(made) => shelf.mesh(made, near),
+            Solid::Made(made) => shelf.mesh(made, near, by),
             _ => self.engines_mesh(),
         }
     }
@@ -326,6 +326,7 @@ pub(super) fn parts(
         }
         // The cooked models draw it.
         Solid::Asset(_) => [None, None, None],
+        Solid::Made(made) if made.0.is_nothing() => [None, None, None],
         Solid::Made(_) => [piece(MADE, 0.0, size), None, None],
         solid => {
             let mesh = match solid {
@@ -650,6 +651,7 @@ impl Solids {
         retained.swinging.clear();
         let changed = &mut retained.changed;
         let view = game.screen.view3d;
+        retained.level.shelf().begin(state.scene_entry);
         retained
             .level
             .follow(&state.level3d, &mut retained.materials, |material| {
@@ -699,7 +701,8 @@ impl Solids {
                     let reach = (model.size.length() / 2 + model.off_centre().length())
                         * ends.now.scale.abs();
                     let near = retained.made[slot].1.seen(view, at, reach.float());
-                    retained.made[slot] = (retained.level.shelf().mesh(made, near), near);
+                    let mesh = retained.level.shelf().mesh(made, near, For::Tick);
+                    retained.made[slot] = (mesh, near);
                 }
                 let made = retained.made[slot].0;
                 if let Some(lands) = &mut retained.lands {

@@ -22,7 +22,7 @@ use crate::{
 };
 
 use super::{
-    made::{self, Near, Shelf},
+    made::{For, Near, Shelf},
     meshes::{Mesh, vertex},
     solids::{PARTS, parts, whole},
     surfaces::{Covered, Stands},
@@ -47,6 +47,8 @@ pub(super) struct LevelModels {
     waits: bool,
     ground: Ground,
     shelf: Shelf,
+    /// How much plainer than they ask the rows' made shapes are.
+    eased: u8,
 }
 
 /// Whether anything beside these rows draws ground with soils.
@@ -81,7 +83,8 @@ impl LevelModels {
     ) -> Self {
         let ground = Ground::new(&game.authority.state.level3d, binding, soils);
         Self {
-            shelf: Shelf::new(ground.meshes.clone(), binding),
+            shelf: Shelf::new(ground.meshes.clone(), binding, &ground.prepared),
+            eased: 0,
             first: [first_row, first_material],
             places: vec![false; Self::places_in(game) as usize],
             held: HashMap::new(),
@@ -154,6 +157,7 @@ impl LevelModels {
         mut changed: impl FnMut(u32),
     ) {
         let same = !self.waits
+            && self.eased == self.shelf.eased()
             && self
                 .recipe
                 .as_ref()
@@ -162,7 +166,19 @@ impl LevelModels {
             return;
         }
         self.recipe = Some(Arc::clone(&level.recipe));
+        // Where its shapes do not all fit, they are laid again at once with fewer sides.
+        loop {
+            self.eased = self.shelf.eased();
+            self.lay(level, materials, &mut changed);
+            if self.eased == self.shelf.eased() {
+                break;
+            }
+        }
+    }
+
+    fn lay(&mut self, level: &Held, materials: &mut [Covered], changed: &mut impl FnMut(u32)) {
         self.waits = false;
+        self.shelf.lay_level();
         let before = std::mem::take(&mut self.held);
         self.places.fill(false);
         for (piece, _) in level.drawn() {
@@ -217,7 +233,7 @@ impl LevelModels {
                     self.rows.extend(shown.map(|(index, part)| {
                         row(index, part.position)
                             .with_basis(part.basis)
-                            .with_mesh(part.mesh(&model, &self.shelf, Near::LEVEL))
+                            .with_mesh(part.mesh(&model, &self.shelf, Near::LEVEL, For::Level))
                     }));
                 }
                 Drawn::Terrain(terrain) => {
@@ -267,7 +283,7 @@ impl Ground {
         }
         let spare = TERRAINS.saturating_sub(held.len());
         Self {
-            meshes: MeshRows::new(prepared.clone()).with_spare_meshes(spare + made::PLACES),
+            meshes: MeshRows::new(prepared.clone()).with_spare_meshes(spare),
             prepared,
             most: held.len().max(TERRAINS),
             held,

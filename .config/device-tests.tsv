@@ -120,6 +120,8 @@ thrum-engine	game::play::hosted::drawn3d::tests::a_mark_in_the_floors_own_colour
 thrum-engine	game::play::hosted::drawn3d::tests::what_is_drawn_lies_on_a_wall_and_hides_behind_it	feature:thrum-engine:multiplayer,dev, workspace
 thrum-engine	game::play::hosted::lens_tests::a_ray_through_a_bent_picture_lands_on_what_it_covers	feature:thrum-engine:multiplayer,dev, workspace
 thrum-engine	game::play::hosted::lights_tests::lights_on_metal	feature:thrum-engine:multiplayer,dev, workspace
+thrum-engine	game::play::hosted::made::tests::a_scene_opens_with_every_made_shape	feature:thrum-engine:multiplayer,dev, workspace
+thrum-engine	game::play::hosted::made::tests::a_thin_wall_casts_the_shadow_of_what_it_goes_round	feature:thrum-engine:multiplayer,dev, workspace
 thrum-engine	game::play::hosted::particle_effects_tests::particle_effects_on_metal	feature:thrum-engine:multiplayer,dev, workspace
 thrum-engine	game::play::hosted::pick::tests::a_pixel_names_the_tree_of_a_wood	workspace
 thrum-engine	game::play::hosted::pick::tests::a_pixel_names_what_drew_it_in_2d	feature:thrum-engine:multiplayer,dev, workspace

@@ -1,6 +1,9 @@
-//! The meshes of the shapes that a game makes, added to the running scene when one is first seen from so
-//! near.
-use std::{cell::RefCell, collections::HashMap};
+//! The meshes of the shapes that a game makes, put in the running scene when one is first seen from so
+//! near. Each stays until another needs its room and nothing shows it.
+use std::{
+    cell::RefCell,
+    collections::{HashMap, hash_map::Entry},
+};
 
 use glam::Vec3;
 use thrum_render::synthetic::{
@@ -17,9 +20,18 @@ use crate::{
     },
 };
 
-/// Meshes that a scene keeps places for. A shape takes one for each distance it is seen from, and there
-/// are six of those.
-pub(super) const PLACES: usize = 384;
+/// Different meshes that a picture may show. A shape takes one for each distance it is seen from.
+const PLACES: usize = 384;
+/// Vertices and indices in all of them together: 20 MiB and 8 MiB.
+const ROOM: [u32; 2] = [436_906, 2_097_152];
+/// Corners that one mesh may have. A shape with more is drawn a step plainer, so that one coil does not take
+/// the room of everything else.
+const CORNERS: usize = 5_000;
+/// The same for a piece of a level, down to a step under what it asks. All of those are there at once, however
+/// far off.
+const CORNERS_IN_LEVEL: usize = 1_000;
+/// Extractions until a mesh that had no room is tried again.
+const PATIENCE: u64 = 64;
 /// Pixels from the middle of the picture to its top, on a large screen.
 const LINES: f32 = 800.0;
 
@@ -28,7 +40,7 @@ const LINES: f32 = 800.0;
 pub(super) struct Near(u8);
 
 impl Near {
-    /// For a piece of a level, which somebody may walk up to.
+    /// For what somebody may walk up to.
     pub(super) const LEVEL: Self = Self(5);
     const NEAREST: u8 = 6;
 
@@ -61,6 +73,15 @@ impl Near {
     }
 }
 
+/// What a mesh is asked for by, which says how long it stays in use.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum For {
+    /// A row of this extraction, which the next one asks for again.
+    Tick,
+    /// A piece of the level, whose rows stand until the level is laid anew.
+    Level,
+}
+
 /// The meshes of made shapes in a scene.
 pub(super) struct Shelf {
     meshes: MeshRows,
@@ -69,49 +90,275 @@ pub(super) struct Shelf {
     held: RefCell<Held>,
 }
 
-#[derive(Default)]
 struct Held {
-    places: HashMap<(u128, Near), u32>,
+    places: HashMap<(u128, Near), Place>,
+    /// The fewest corners of a mesh that no room was left for a short while ago. Nothing larger is tried.
+    short: usize,
+    /// How many corners each mesh has that was ever built, and how wide each shape casts.
+    corners: HashMap<(u128, Near), usize>,
+    widths: HashMap<u128, f32>,
+    /// The scene's entry, and counts of the extractions and of the times the level was laid.
+    entry: Option<u64>,
+    tick: u64,
+    laid: u64,
+    /// How much plainer everything is drawn than its distance asks, since the room ran out, and the extraction
+    /// and the laying of the level that asked for it.
+    eased: (u8, [u64; 2]),
     crowded: bool,
+    told: bool,
+}
+
+/// What there is too little of for a mesh.
+#[derive(PartialEq, Eq)]
+enum Short {
+    Places,
+    Room,
+}
+
+struct Place {
+    mesh: u32,
+    /// The extraction and the laying of the level that last asked for it.
+    tick: u64,
+    laid: u64,
+}
+
+impl Held {
+    /// The mesh that is here already.
+    fn find(&mut self, key: (u128, Near), by: For) -> Option<u32> {
+        let place = self.places.get_mut(&key)?;
+        match by {
+            For::Tick => place.tick = self.tick,
+            For::Level => place.laid = self.laid,
+        }
+        Some(place.mesh)
+    }
+
+    /// How many corners the mesh of a shape has, seen from so near.
+    fn corners(&mut self, made: Made, near: Near) -> usize {
+        let count = || surface(made.0, near).vertices.len();
+        *self
+            .corners
+            .entry((made.0.id(), near))
+            .or_insert_with(count)
+    }
+
+    /// Give up every mesh that is not in use, so that their room is in one piece.
+    fn make_room(&mut self, meshes: &MeshRows) -> bool {
+        let any = self.give_up_one(meshes);
+        while self.give_up_one(meshes) {}
+        any
+    }
+
+    /// Give up what a shape was drawn with until now, for a plainer mesh of it.
+    fn give_up_finer(&mut self, meshes: &MeshRows, id: u128, than: u8) {
+        for near in than + 1..=Near::NEAREST {
+            let key = (id, Near(near));
+            let idle = |place: &Place| place.tick != self.tick && place.laid != self.laid;
+            if self.places.get(&key).is_some_and(idle) {
+                self.give_up(meshes, key);
+            }
+        }
+    }
+
+    fn give_up(&mut self, meshes: &MeshRows, key: (u128, Near)) {
+        if let Some(place) = self.places.remove(&key) {
+            meshes.unshelve(place.mesh);
+            self.short = usize::MAX;
+        }
+    }
+
+    /// Give up the mesh that was in use longest ago, if one is not in use. What the last extraction showed
+    /// may well be asked for in this one.
+    fn give_up_one(&mut self, meshes: &MeshRows) -> bool {
+        let idle = |place: &&Place| place.tick + 1 < self.tick && place.laid != self.laid;
+        let places = self.places.iter().filter(|(_, place)| idle(place));
+        let oldest = places.min_by_key(|(key, place)| (place.tick, place.laid, **key));
+        let Some(&key) = oldest.map(|(key, _)| key) else {
+            return false;
+        };
+        self.give_up(meshes, key);
+        true
+    }
+
+    /// Draw everything plainer from the next extraction on. What this one shows has to leave first, so that
+    /// the next step is taken only if this one was not enough.
+    fn ease(&mut self) {
+        let (eased, [tick, laid]) = self.eased;
+        if eased + 1 < Near::NEAREST && (eased == 0 || self.tick > tick + 2 || self.laid != laid) {
+            self.eased = (eased + 1, [self.tick, self.laid]);
+            self.short = usize::MAX;
+        }
+    }
 }
 
 impl Shelf {
-    pub(super) fn new(meshes: MeshRows, binding: u64) -> Self {
+    /// Places beside a scene's `others`, before the scene is prepared with them.
+    pub(super) fn new(meshes: MeshRows, binding: u64, others: &[SyntheticMesh]) -> Self {
+        // A device that binds little keeps half of what the other meshes leave for replacing those.
+        let room = |most: u32, bytes: usize, count: fn(&SyntheticMesh) -> usize| {
+            let used: u64 = others.iter().map(|mesh| count(mesh) as u64).sum();
+            let left = (binding / bytes as u64).saturating_sub(used) / 2;
+            u32::try_from(left).unwrap_or(most).min(most)
+        };
+        let vertices = room(ROOM[0], size_of::<SyntheticVertex>(), |mesh| {
+            mesh.vertices.len()
+        });
+        let indices = room(ROOM[1], size_of::<u32>(), |mesh| mesh.indices.len());
+        Self::with_room(meshes, binding, [vertices, indices])
+    }
+
+    fn with_room(meshes: MeshRows, binding: u64, [vertices, indices]: [u32; 2]) -> Self {
         Self {
-            meshes,
+            meshes: meshes.with_shelf(PLACES, vertices, indices),
             binding,
-            held: RefCell::default(),
+            held: RefCell::new(Held {
+                places: HashMap::new(),
+                short: usize::MAX,
+                corners: HashMap::new(),
+                widths: HashMap::new(),
+                entry: None,
+                tick: 2,
+                laid: 1,
+                eased: (0, [0; 2]),
+                crowded: false,
+                told: false,
+            }),
         }
     }
 
-    /// The mesh of a shape seen from so near, among the scene's.
-    pub(super) fn mesh(&self, made: Made, near: Near) -> u32 {
+    /// An extraction begins, in this entry of a scene. Nothing that another scene's rows showed is in use.
+    pub(super) fn begin(&self, entry: u64) {
+        let mut held = self.held.borrow_mut();
+        held.tick += 1;
+        if held.entry.replace(entry) != Some(entry) {
+            held.tick += 1;
+            held.eased = (0, [0; 2]);
+            held.short = usize::MAX;
+        }
+        if held.tick % PATIENCE == 0 {
+            held.short = usize::MAX;
+        }
+    }
+
+    /// The level is laid anew, so its pieces ask for their meshes again.
+    pub(super) fn lay_level(&self) {
+        self.held.borrow_mut().laid += 1;
+    }
+
+    /// How much plainer everything is drawn than it asks.
+    pub(super) fn eased(&self) -> u8 {
+        self.held.borrow().eased.0
+    }
+
+    /// The mesh of a shape seen from so near, among the scene's. Where no room is left for it, the next
+    /// plainer one that has room.
+    pub(super) fn mesh(&self, made: Made, near: Near, by: For) -> u32 {
         let mut held = self.held.borrow_mut();
         let id = made.0.id();
-        if let Some(&mesh) = held.places.get(&(id, near)) {
+        let plain = if made.0.is_round() {
+            Mesh::Tube as u32
+        } else {
+            Mesh::Cuboid as u32
+        };
+        if made.0.is_nothing() {
+            return plain;
+        }
+        if held.eased.0 == 0
+            && let Some(mesh) = held.find((id, near), by)
+        {
             return mesh;
         }
-        let added = (held.places.len() < PLACES)
-            .then(|| MeshRowGeometry::new(surface(made.0, near), self.binding).ok())
-            .flatten()
-            .and_then(|geometry| self.meshes.add(geometry).ok());
-        if let Some(mesh) = added {
-            held.places.insert((id, near), mesh);
-            return mesh;
+        let near = Self::light_enough(&mut held, made, near, by);
+        let near = near.saturating_sub(held.eased.0).max(1);
+        if held.eased.0 > 0 {
+            held.give_up_finer(&self.meshes, id, near);
         }
-        held.crowded = true;
-        // The same shape for another distance is better than none.
-        let others = (0..=Near::NEAREST).rev().map(Near);
-        let mut others = others.filter_map(|near| held.places.get(&(id, near)).copied());
-        others.next().unwrap_or(Mesh::Cuboid as u32)
+        let mut places = true;
+        for plainer in (1..=near).rev().map(Near) {
+            if let Some(mesh) = held.find((id, plainer), by) {
+                return mesh;
+            }
+            if !places {
+                continue;
+            }
+            match self.put(&mut held, made, plainer, by) {
+                Ok(mesh) => return mesh,
+                Err(short) => {
+                    held.crowded = true;
+                    places = short == Short::Room;
+                    if places {
+                        held.ease();
+                    }
+                }
+            }
+        }
+        let mut finer = (near + 1..=Near::NEAREST).map(Near);
+        let finer = finer.find_map(|near| held.find((id, near), by));
+        finer.unwrap_or(plain)
     }
 
-    /// Say once that some shapes have no mesh of their own.
+    /// The finest that a shape is drawn at when it is seen from so near.
+    fn light_enough(held: &mut Held, made: Made, Near(near): Near, by: For) -> u8 {
+        let near = if by == For::Level && held.corners(made, Near(near)) > CORNERS_IN_LEVEL {
+            near.saturating_sub(1).max(1)
+        } else {
+            near
+        };
+        let mut plainer = (2..=near).rev();
+        let light = plainer.find(|near| held.corners(made, Near(*near)) <= CORNERS);
+        light.unwrap_or(1)
+    }
+
+    /// The triangles of a shape seen from so near. All of them cast as wide as the plainest does.
+    fn geometry(&self, held: &mut Held, made: Made, near: Near) -> Option<MeshRowGeometry> {
+        let width = match held.widths.entry(made.0.id()) {
+            Entry::Occupied(width) => *width.get(),
+            Entry::Vacant(place) => {
+                let plainest = MeshRowGeometry::new(surface(made.0, Near(1)), self.binding).ok()?;
+                *place.insert(plainest.cast_width())
+            }
+        };
+        MeshRowGeometry::with_cast_width(surface(made.0, near), self.binding, width).ok()
+    }
+
+    fn put(&self, held: &mut Held, made: Made, near: Near, by: For) -> Result<u32, Short> {
+        let key = (made.0.id(), near);
+        if held.places.len() >= PLACES && !held.give_up_one(&self.meshes) {
+            return Err(Short::Places);
+        }
+        let corners = held.corners(made, near);
+        if corners >= held.short {
+            return Err(Short::Room);
+        }
+        let geometry = self.geometry(held, made, near);
+        let mesh = geometry.and_then(|geometry| {
+            let shelve = || self.meshes.shelve(&geometry).ok();
+            shelve().or_else(|| held.make_room(&self.meshes).then(shelve).flatten())
+        });
+        let Some(mesh) = mesh else {
+            held.short = corners;
+            return Err(Short::Room);
+        };
+        let place = Place {
+            mesh,
+            tick: 0,
+            laid: 0,
+        };
+        held.places.insert(key, place);
+        held.find(key, by).ok_or(Short::Places)
+    }
+
+    /// Say once that shapes are not drawn as finely as they should be.
     pub(super) fn take_notice(&self) -> Option<String> {
-        std::mem::take(&mut self.held.borrow_mut().crowded).then(|| {
+        let mut held = self.held.borrow_mut();
+        let news = held.crowded && !held.told;
+        held.told |= news;
+        news.then(|| {
             format!(
-                "the scene has shown {PLACES} meshes of made shapes and has no room for more, so some \
-                 are drawn as boxes. Make each shape once, and not a new one for every entity or tick."
+                "this scene shows more made shapes than there is room for, so they are drawn with fewer \
+                 sides, or as boxes. There is room for {PLACES} different ones at once, and for fewer that \
+                 are large and finely bent. Give one shape to many entities: another `.size(..)` or scale \
+                 is still the same shape, and other numbers in `Model::lathe` or `.rounded` are not."
             )
         })
     }
@@ -145,82 +392,4 @@ fn surface(shape: &Shape, near: Near) -> SyntheticMesh {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{Model, frame::model::Solid};
-
-    fn made(model: &Model) -> Made {
-        let Solid::Made(made) = model.solid else {
-            panic!("{model:?} is a made shape");
-        };
-        made
-    }
-
-    #[test]
-    fn a_shape_gets_more_triangles_the_nearer_it_is_seen_and_one_mesh_for_each_distance() {
-        let shelf = Shelf::new(
-            MeshRows::new(vec![Mesh::Cuboid.build()]).with_spare_meshes(9),
-            1 << 27,
-        );
-        let cup = made(&Model::cylinder(0.04, 0.09).hollow(0.004));
-        let [far, near] = [Near(3), Near(6)].map(|near| surface(cup.0, near).indices.len());
-        assert!(near > 2 * far, "{near} {far}");
-        let first = shelf.mesh(cup, Near(3));
-        assert_eq!(first, 1, "after the scene's own");
-        assert_eq!(shelf.mesh(cup, Near(3)), first);
-        assert_ne!(shelf.mesh(cup, Near(6)), first);
-        assert!(shelf.take_notice().is_none());
-    }
-
-    #[test]
-    fn a_shape_that_goes_to_and_fro_keeps_its_mesh() {
-        let view = |far: f32| {
-            Some(View {
-                eye: [0.0, 0.0, far],
-                rotation: glam::Quat::IDENTITY,
-                fov: 60.0,
-                near: 0.1,
-                bend: 0.0,
-            })
-        };
-        let from = |was: Near, far: f32| was.seen(view(far), [0.0; 3], 0.0);
-        let first = from(Near(1), 5.0);
-        let turned = (50..200).map(|far| 0.1 * f64::from(far));
-        #[expect(clippy::cast_possible_truncation, reason = "a few metres")]
-        let turned = turned
-            .map(|far| far as f32)
-            .find(|far| from(first, *far) != first);
-        let turned = turned.expect("another mesh from farther off");
-        assert_ne!(
-            from(Near(1), turned - 0.1),
-            first,
-            "it was kept for a while"
-        );
-        assert_eq!(from(from(first, turned), turned - 0.1), from(first, turned));
-    }
-
-    #[test]
-    fn a_mesh_fills_its_metre_and_its_rows_stretch_gives_true_normals() {
-        for model in [
-            Model::ring(0.5, 0.1),
-            Model::cuboid(3, 1, 0.2).rounded(0.05),
-            Model::stairs(1, 0.6, 0.9, 3),
-        ] {
-            let shape = made(&model).0;
-            let size = Vec3::from_array(shape.size().f32());
-            let mesh = surface(shape, Near::LEVEL);
-            assert_eq!(
-                super::super::meshes::tests::open_edges(&mesh),
-                0,
-                "{model:?}"
-            );
-            for corner in &mesh.vertices {
-                let at = Vec3::from_array(corner.position);
-                assert!(at.abs().max_element() < 0.501, "{model:?} {at}");
-                // As the inverse of the row's stretch turns it.
-                let normal = Vec3::from_array(corner.normal) / size;
-                assert!((normal.length() - 1.0).abs() < 1e-2, "{model:?} {normal}");
-            }
-        }
-    }
-}
+mod tests;

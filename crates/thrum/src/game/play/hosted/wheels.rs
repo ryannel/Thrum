@@ -18,7 +18,7 @@ use crate::{
 };
 
 use super::{
-    made::{Near, Shelf},
+    made::{For, Near, Shelf},
     meshes::{self, Mesh},
     solids::{PARTS, parts},
     surfaces::{Covered, Stands},
@@ -211,7 +211,7 @@ impl Wheels {
                     row(
                         part,
                         material + OWN + at,
-                        drawn.mesh(&model, shelf, Near::LEVEL),
+                        drawn.mesh(&model, shelf, Near::LEVEL, For::Tick),
                         drawn.basis,
                         drawn.position,
                     );
@@ -558,7 +558,7 @@ mod tests {
         wheels.follow(&page, |_| 7, &mut materials, |_| ());
         let mut rows = Vec::new();
         let showing = game.standing(&page).showing(share, None);
-        let shelf = Shelf::new(MeshRows::new(vec![Mesh::Cuboid.build()]), 1 << 27);
+        let shelf = Shelf::new(MeshRows::new(vec![Mesh::Cuboid.build()]), 1 << 27, &[]);
         wheels.place(game, &page, showing, &shelf, |row| rows.push(row));
         rows
     }

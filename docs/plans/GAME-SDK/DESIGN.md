@@ -372,9 +372,11 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
   across it.
 - **A made shape is its numbers.** `frame/model/shape.rs` keeps each different shape once for as long as the program
   runs, and a `Model` holds the place. A save and another machine get the numbers. `hosted/made.rs` builds its mesh for
-  how large it is in the picture, in the scene's spare mesh places. The patterns are worked out where a pixel is lit (`thrum-render`'s `synthetic/laid`), so no mesh is unwrapped
-  and a pattern costs a scene nothing that shows none. `laid_look` there is the one place that says what a pattern looks
-  like, and a maker's own surface would be another case of it.
+  how large it is in the picture. The meshes stand on a shelf of the scene's arena (`MeshRows::with_shelf`), which
+  says at once whether one fits, and whose newcomers are whole in the next picture. One that nothing shows gives
+  its room to another, and when all are shown every shape is drawn plainer. The patterns are worked out where a
+  pixel is lit (`thrum-render`'s `synthetic/laid`), so no mesh is unwrapped. `laid_look` there is the
+  one place that says what a pattern looks like, and a maker's own surface would be another case of it.
 - **One answer to where a thing stands.** `Standing` in `frame/standing.rs` composes an attached entity's place through
   its parents, 2D or 3D: at this tick through this tick's tree, and at the last tick through the last tick's. So
   attaching and letting go neither flicker nor slide. `Showing` is one picture between the two, with what this screen

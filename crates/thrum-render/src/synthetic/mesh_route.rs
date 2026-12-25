@@ -115,8 +115,11 @@ pub(super) fn admit_meshes(
             }
         })
         .collect::<Result<Vec<_>, _>>()?;
-    if meshes.updates.is_some() {
-        arena.enable_live(declared.is_some());
+    if let Some(updates) = &meshes.updates {
+        let shelf = updates.state().map_or([0; 2], |state| state.shelf_room());
+        arena
+            .enable_live(declared.is_some(), shelf)
+            .map_err(RenderError::Arena)?;
     }
     for _ in rows.len()..meshes.capacity() {
         arena.insert_empty();
@@ -247,17 +250,13 @@ impl BucketRoute {
         self.slot_meshes[slot as usize]
     }
 
-    /// The slots whose mesh has other geometry in `arena` than the draws laid out here.
-    pub(super) fn reshaped_slots(&self, arena: &MeshArena) -> Result<Vec<u32>, RenderError> {
-        let now = draw_ranges(arena)?;
-        Ok((0..)
-            .zip(&self.slot_meshes)
-            .filter(|(_, mesh)| {
-                let row = mesh.row() as usize;
-                now.get(row) != self.ranges.get(row)
-            })
+    /// The slots that draw one of these meshes.
+    pub(super) fn slots_that_draw(&self, meshes: &std::collections::BTreeSet<MeshId>) -> Vec<u32> {
+        let slots = (0..).zip(&self.slot_meshes);
+        slots
+            .filter(|(_, mesh)| meshes.contains(mesh))
             .map(|(slot, _)| slot)
-            .collect())
+            .collect()
     }
 
     pub(super) fn refresh_rows(
