@@ -84,7 +84,7 @@ pre { margin: 1.1rem 0; padding: 1rem 1.2rem; overflow-x: auto; border-radius: .
 .exchange dd > pre { margin: 0; }
 .exchange dt:first-child { margin-top: .4rem; }
 .exchange dd > p { margin: 1rem 0 0; }
-@media (max-width: 45rem) { .exchange pre { padding: .9rem 1rem; font-size: .8125rem; white-space: pre-wrap; } }
+@media (max-width: 45rem) { .exchange pre { padding: .9rem 1rem; font-size: .8125rem; white-space: pre-wrap; overflow-wrap: anywhere; } }
 
 /* The showcase: pictures of different sizes, the best one widest. */
 .games { display: grid; gap: clamp(2.2rem, 4vw, 3.5rem) clamp(1rem, 2.4vw, 2.2rem); margin: 2rem 0 0; padding: 0; list-style: none; }
