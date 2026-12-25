@@ -1277,7 +1277,8 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
     // The types of the fields decide who can take the struct, and never what they are called: an
     // alias hides a write, and a game may have a `Session` of its own. So it serves a rule where
     // every field does and a frame function where every field does. The lifetime of each bound lets
-    // it name a type that never meets it.
+    // it name a type that never meets it. A bound that isn't met leaves functions that nothing can
+    // call, and a shared library has every function that isn't inline: the compiler fails on them.
     let lent: Vec<_> = field_types
         .iter()
         .map(|ty| lent(quote!(#ty), lifetime))
@@ -1300,24 +1301,31 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
                 const READS_EVENTS: bool = false #(|| <#field_types as ::thrum::__derive::FrameArgument>::READS_EVENTS)*;
                 const USES_UI: bool = false #(|| <#field_types as ::thrum::__derive::FrameArgument>::USES_UI)*;
 
+                #[inline]
                 fn screens(values: &mut Vec<::thrum::__derive::MakeValue>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::screens(values);)*
                 }
+                #[inline]
                 fn captures(bindings: &mut Vec<(Option<::thrum::InputContext>, bool)>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::captures(bindings);)*
                 }
+                #[inline]
                 fn touch_bindings(bindings: &mut Vec<(Option<::thrum::InputContext>, &'static [::thrum::__derive::TouchBinding])>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::touch_bindings(bindings);)*
                 }
+                #[inline]
                 fn actions(maps: &mut Vec<::thrum::__derive::ActionMap>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::actions(maps);)*
                 }
+                #[inline]
                 fn columns(columns: &mut Vec<::thrum::__derive::Column>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::columns(columns);)*
                 }
+                #[inline]
                 fn needs(needs: &mut Vec<::thrum::__derive::Need>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::needs(needs);)*
                 }
+                #[inline]
                 fn item<'__thrum>(
                     scratch: &'__thrum mut Self::Scratch,
                     context: &'__thrum ::thrum::__derive::FrameContext<'_>,
@@ -1342,21 +1350,26 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
         unsafe impl<#lifetime> ::thrum::__derive::Param for #name<#lifetime> #bounds {
             type State = (#(<#field_types as ::thrum::__derive::Param>::State,)*);
             type Item<'__thrum> = #name<'__thrum>;
+            #[inline]
             fn describe(name: &str, list: &mut ::thrum::__derive::ParameterList) {
                 #(<#field_types as ::thrum::__derive::Param>::describe(&format!("{name}.{}", #labels), list);)*
             }
+            #[inline]
             fn read(state: &mut Self::State, context: &::thrum::__derive::ReadContext<'_>) -> ::thrum::Result {
                 #(<#field_types as ::thrum::__derive::Param>::read(&mut state.#indices, context)?;)*
                 Ok(())
             }
+            #[inline]
             fn item<'__thrum>(state: &'__thrum mut Self::State, context: &::thrum::__derive::ReadContext<'_>) -> Self::Item<'__thrum> {
                 #construct
             }
+            #[inline]
             fn journal(state: &mut Self::State, context: &mut ::thrum::__derive::Context<'_, '_>) -> ::thrum::Result {
                 let result = Ok(());
                 #(let result = result.and(<#field_types as ::thrum::__derive::Param>::journal(&mut state.#indices, context));)*
                 result
             }
+            #[inline]
             fn write(state: &mut Self::State, context: &mut ::thrum::__derive::Context<'_, '_>) -> ::thrum::Result {
                 #(<#field_types as ::thrum::__derive::Param>::write(&mut state.#indices, context)?;)*
                 Ok(())
@@ -1397,4 +1410,35 @@ pub fn settings(input: TokenStream) -> TokenStream {
 pub fn simulation_build(_: TokenStream) -> TokenStream {
     let build = env!("THRUM_SIMULATION_BUILD");
     quote::quote!(#build).into()
+}
+
+#[cfg(test)]
+mod tests {
+    use syn::{ImplItem, Item, parse_quote};
+
+    /// A struct that only a rule can take has the functions of a frame parameter all the same, whose
+    /// bounds are never met. The compiler stops with a fault of its own on such a function in the
+    /// shared library of an engine or a game, unless it is inline.
+    #[test]
+    fn no_function_of_a_parameter_struct_goes_into_a_shared_library() {
+        let input = parse_quote!(
+            struct Doorposts<'t> {
+                level: Level3d<'t>,
+                used: Emit<'t, Used>,
+            }
+        );
+        let written = super::expand_params(&input).expect("a struct of parameters");
+        let file: syn::File = syn::parse2(written).expect("Rust");
+        let mut functions = 0;
+        for item in &file.items {
+            let Item::Impl(item) = item else { continue };
+            for own in &item.items {
+                let ImplItem::Fn(own) = own else { continue };
+                functions += 1;
+                let inline = own.attrs.iter().any(|attr| attr.path().is_ident("inline"));
+                assert!(inline, "{}", own.sig.ident);
+            }
+        }
+        assert_eq!(functions, 12);
+    }
 }
