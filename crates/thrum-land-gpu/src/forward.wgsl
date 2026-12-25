@@ -202,7 +202,7 @@ fn ground_surface(input: GroundOutput) -> GroundSurface {
             let far = select(1.0, 1.0 - (1.0 - thinned) * pow(max(ground.grass_wider, 1.0), -0.67),
                 GROUND_HAS_BLADES);
             // The lower the Sun, the less of it comes down between them.
-            let shade = mix(0.16, 0.62, saturate(light.direction_to_light.y * 1.3));
+            let shade = mix(0.24, 0.72, saturate(light.direction_to_light.y * 1.3));
             surface.grown = look.grown;
             surface.grass = look.grown * far;
             surface.colour = mix(surface.colour * mix(1.0, shade, look.grown), look.leaf / look.grown,

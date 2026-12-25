@@ -7,7 +7,7 @@ check.
 | You want to time | Use |
 |---|---|
 | Two versions, two settings or a shader edit against each other | This page |
-| One picture of a 2D game, part by part | `thrum mcp`'s `frame_costs` ([what a frame cost](sdk/agent.md#read-what-a-frame-cost)) |
+| One picture of a 2D game, part by part | `thrum mcp`'s `frame_costs` ([what a frame cost](sdk/why.md#read-what-a-frame-cost)) |
 | How long a new game or a saved change takes to show | `python3 scripts/iteration_bench.py` ([what it times](plans/PLAY-REVIEW/DESIGN.md#the-wait-for-a-change)) |
 | How long an agent waits for each call while it makes a 3D game, and what it reads | `python3 scripts/agent_bench.py`, whose `--compare` sets two results side by side |
 | Weather, at play speed on the Mac and in Chrome | [Weather in play](CAPTURE.md#weather-in-play) |
@@ -95,6 +95,8 @@ replace = ")"
   time.
 - A trial that doesn't compile ends the run with the compiler's message, which names the shader.
 - Give several `[[variant]]` tables to time them in one run. They share the copy, and each has its own report.
+- A development build of an SDK game takes the same edits with `--thrum-shader-edits FILE`, beside `--thrum-costs`,
+  `--thrum-paired` or `--thrum-shot`. The file holds each `find` and `replace` in turn with a zero byte between them.
 - `--first` and `--first-set` choose the checkout and its settings. `--variants` takes the place of the second version.
 
 ## Read the answer
@@ -182,6 +184,10 @@ the folders `2`, `3` and so on, and they share the copy's launches.
 A game made with the SDK is already such a program. Launch it with `--thrum-paired WALK --thrum-scene 'Town'` and it
 draws the first four seconds of that scene two pictures a tick, so one plan times two builds of any game, or one build at
 two sizes. `examples/town` and `examples/lamplight` are there to be timed this way.
+
+**To compare what two versions draw,** set `THRUM_PAIRED_PICTURE` to a file. The river and the walks then write each frame
+they draw to it as rows of RGBA bytes, before they reply. Draw each version against itself first: the clouds, the
+exposure and the ray-traced light settle a little differently each time, and that difference is the least that counts.
 
 The folder then holds `report.md`, `report.json`, every frame in `record.json`, and what each program printed on
 standard error.

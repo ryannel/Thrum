@@ -6,6 +6,7 @@ struct FragmentOutput {
 // Explicit coverage prevents Metal triangle merging from borrowing a neighbour
 // primitive's interpolants for derivative/helper lanes. All samples stay covered;
 // the ordinary depth test still owns visibility. Volumes keep FragmentOutput.
+// On Metal shaders/covered_edges.rs puts another guard in the mask's place.
 struct OpaqueFragmentOutput {
     @location(0) colour: vec4<f32>,
     @location(1) motion: vec2<f32>,

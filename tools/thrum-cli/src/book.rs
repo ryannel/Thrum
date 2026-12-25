@@ -1,11 +1,13 @@
 //! The book of the commit this tool was built from, read with no network and no checkout: its
 //! chapters, the reference to every SDK item, and the error codes its `errors` chapter lists.
 
+use std::sync::LazyLock;
+
 mod lookup;
 mod search;
 
 pub(crate) use lookup::{Answer, find};
-pub(crate) use search::{Hit, search};
+pub(crate) use search::{Hit, Search, search};
 
 include!(concat!(env!("OUT_DIR"), "/book.rs"));
 
@@ -70,6 +72,29 @@ pub(crate) fn sections(text: &'static str, depth: usize) -> Vec<Section> {
         .collect()
 }
 
+/// A row of three cells in one of a chapter's tables, with the title of the part it stands in.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Row {
+    pub(crate) part: &'static str,
+    pub(crate) cells: [&'static str; 3],
+}
+
+/// Every such row of a chapter, headings among them.
+pub(crate) fn rows(name: &str) -> Vec<Row> {
+    let parts = sections(chapter(name).unwrap_or_default(), 2);
+    let rows = parts.into_iter().skip(1).flat_map(|part| {
+        part.text.lines().filter_map(move |line| {
+            let line = line.strip_prefix('|')?.strip_suffix('|')?;
+            let mut cells = line.split('|').map(str::trim);
+            Some(Row {
+                part: part.title,
+                cells: [cells.next()?, cells.next()?, cells.next()?],
+            })
+        })
+    });
+    rows.collect()
+}
+
 /// An SDK item from the reference: a type, trait, function or macro, or a member of one.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Item {
@@ -101,7 +126,12 @@ impl Item {
 }
 
 /// Every item of the reference that follows the chapters in the whole book.
-pub(crate) fn items() -> Vec<Item> {
+pub(crate) fn items() -> &'static [Item] {
+    static ITEMS: LazyLock<Vec<Item>> = LazyLock::new(read_items);
+    &ITEMS
+}
+
+fn read_items() -> Vec<Item> {
     let start = FULL.rfind("\n# Reference\n").map_or(0, |at| at + 1);
     let all = sections(&FULL[start..], 3);
     all.iter()

@@ -149,6 +149,48 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Vec<u8>, CookError> {
     build(primitives, model)
 }
 
+/// The names of a model's parts, in the order a cook writes them.
+pub(crate) fn names(path: &Path) -> Result<Vec<crate::PartName>, CookError> {
+    fn walk(node: &gltf::Node<'_>, out: &mut Vec<crate::PartName>) {
+        let owned = |name: Option<&str>| name.map(str::to_owned);
+        if let Some(mesh) = node.mesh() {
+            out.extend(
+                mesh.primitives()
+                    .filter(is_part)
+                    .map(|part| crate::PartName {
+                        node: owned(node.name()),
+                        mesh: owned(mesh.name()),
+                        material: owned(part.material().name()),
+                    }),
+            );
+        }
+        for child in node.children() {
+            walk(&child, out);
+        }
+    }
+    let document = crate::document::open(path)?;
+    let scene = document
+        .default_scene()
+        .or_else(|| document.scenes().next());
+    let mut out = Vec::new();
+    for node in scene.iter().flat_map(gltf::Scene::nodes) {
+        walk(&node, &mut out);
+    }
+    Ok(out)
+}
+
+/// Whether a cook makes a part of a primitive, as [`Part::read`] finds it.
+fn is_part(primitive: &gltf::Primitive<'_>) -> bool {
+    let positions = primitive.get(&gltf::Semantic::Positions);
+    primitive.mode() == gltf::mesh::Mode::Triangles
+        && positions.is_some_and(|positions| {
+            let corners = primitive
+                .indices()
+                .map_or(positions.count(), |list| list.count());
+            corners >= 3
+        })
+}
+
 /// The corners of the box a model fills at rest, and the length of each of its clips.
 pub(crate) struct Measure {
     pub(crate) low: [f32; 3],
@@ -710,6 +752,24 @@ mod tests {
             matches!(source, gltf::Error::Io(error) if error.kind() == std::io::ErrorKind::NotFound)
         );
     }
+    #[test]
+    fn a_models_part_names_stand_in_the_order_of_its_cooked_parts() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../thrum/tests/fixtures/sprite_looks/looks/post.gltf");
+        let model = Model::read(
+            Path::new(""),
+            &path,
+            &std::fs::read(&path).expect("the post"),
+        );
+        let cooked = cook(&path, &model.expect("its materials")).expect("a cooked post");
+        let product = MeshProduct::open(ProductBytes::copy_from(&cooked)).expect("a mesh");
+        let names = super::names(&path).expect("its parts");
+        assert_eq!(names.len(), product.submeshes().len());
+        let materials: Vec<_> = names.iter().map(|part| part.material.as_deref()).collect();
+        assert_eq!(materials, [Some("blue"), Some("red")]);
+        assert_eq!(names[1].node.as_deref(), Some("post"));
+    }
+
     use std::path::Path;
 
     use thrum_asset::{MeshProduct, ProductBytes};

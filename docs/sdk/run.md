@@ -115,7 +115,7 @@ or a recording three quarters of a second in. A recording a test saved replays t
 `--record` made, so a test that walks the player somewhere and saves its run sets up the picture:
 `thrum shot frame.png --replay target/walk.run`. Like `thrum run`, it cooks new or changed art first. To picture a later tick of a recording, such as one a
 test saved, use `thrum trace target/survival.run --tick 150 --pictures target/trace`, which
-[Look into a running game with an agent](agent.md) explains.
+[Find out why it did that](why.md) explains.
 
 ```sh
 thrum shot frame.png

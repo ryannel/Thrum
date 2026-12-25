@@ -212,6 +212,11 @@ deck. Before, each reader had its own light, and a card got a fifth of what the 
   at sunset. The coarse levels leave those gaps open, and a low Sun showed them as rows of bright dashes. The rays there are the longest of a
   picture, and they now end at the banks that close them.
 - Land below the horizon is drawn in clear daylight, and the view gives it the share that this sky lets through.
+- An open sky has no land, and its weather goes on below (`cloud_below`). A view just under the horizon marches where one
+  at the horizon does, so nothing marks the line. Within twelve degrees that gives way to the air that hangs under the
+  clouds: the chart's own under scattered heaps, and under banks and decks a grey of 0.54 of the light that comes
+  through. The overlay has the same, so reflections and the light from below agree with the picture. Rejected: the deck
+  mirrored all the way down, which reads as a lake.
 
 ### Local light is cached where it lies
 

@@ -663,5 +663,6 @@ fn bucket_error(error: BucketError) -> RenderError {
     }
 }
 
+mod pick;
 #[cfg(test)]
 mod tests;

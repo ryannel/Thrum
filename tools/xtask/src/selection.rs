@@ -98,14 +98,14 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         reader: "every_cooked_pipeline_goes_through_the_seam_and_escapes_nothing scans that folder",
     },
     Edge {
-        path: "docs/design/maturity.json",
-        package: "thrum-cli",
-        reader: "the tool embeds the ledger's capabilities, and its tests read them as `thrum describe` prints them",
-    },
-    Edge {
         path: "docs/sdk/",
         package: "thrum-cli",
-        reader: "the named-command and dev-link message tests read the SDK guides",
+        reader: "the tool embeds the book, and its tests hold what it says a game can do to the SDK's items",
+    },
+    Edge {
+        path: "docs/DEV-LINK.md",
+        package: "thrum-cli",
+        reader: "page_requests_match_the_dev_link_in_both_directions reads its table",
     },
     Edge {
         path: "tests/fixtures/people/",
@@ -136,6 +136,11 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         path: "tests/fixtures/game-ui/status-wide/",
         package: "v1-game",
         reader: "interface_status_switch cooks the widened font edit",
+    },
+    Edge {
+        path: "crates/thrum/tests/fixtures/sprite_looks/looks/post.gltf",
+        package: "thrum-cook",
+        reader: "the names of a model's parts are read beside its cooked parts",
     },
     Edge {
         path: "docs/MATCH-HOSTING.md",

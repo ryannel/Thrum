@@ -72,6 +72,12 @@ impl Tree {
         Ok(paint)
     }
 
+    /// How many rows of the last paint list each node drew, in the order they are painted.
+    pub fn painted(&self) -> impl Iterator<Item = (NodeId, usize)> + '_ {
+        let shown = self.nodes.iter().filter(|entry| entry.visible);
+        shown.map(|entry| (entry.node.id, entry.rows.len()))
+    }
+
     fn paint_entry(
         entry: &mut super::Entry,
         scale: u32,

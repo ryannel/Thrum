@@ -187,10 +187,33 @@ pub struct Walker {
     pub height: f32,
     /// How far to either side grass is pressed aside, in metres.
     pub wide: f32,
-    /// How much of that is left, from 1 while somebody stands there to 0.
-    pub left: f32,
-    /// Nothing.
-    pub padding: f32,
+    /// How much of that is left where the stretch begins and where it ends, from 1 while somebody
+    /// stands there to 0.
+    pub left: [f32; 2],
+}
+
+/// The shape of a piece of the level.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PieceShape {
+    /// Flat on every side.
+    Box,
+    /// Round about its own upright axis.
+    Cylinder,
+    /// Round every way.
+    Ball,
+}
+
+/// A piece of the level that stands on the ground or over it. No grass grows up through it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Piece {
+    /// Its middle in the world.
+    pub middle: [f32; 3],
+    /// Half its size along each of its own axes.
+    pub half: [f32; 3],
+    /// Its own axes in the world, each one metre long.
+    pub axes: [[f32; 3]; 3],
+    /// What it is like.
+    pub shape: PieceShape,
 }
 
 #[derive(Debug, Default)]
@@ -201,6 +224,7 @@ struct State {
     stands: Option<[f32; 2]>,
     air: Air,
     walkers: Arc<[Walker]>,
+    pieces: Arc<[Piece]>,
 }
 
 /// What a picture is to draw, and how.
@@ -211,6 +235,7 @@ pub(crate) struct Asked {
     pub(crate) stands: Option<[f32; 2]>,
     pub(crate) air: Air,
     pub(crate) walkers: Arc<[Walker]>,
+    pub(crate) pieces: Arc<[Piece]>,
 }
 
 /// Tells a [`Ground`](crate::Ground) what to draw, from the next picture on.
@@ -249,6 +274,11 @@ impl Feed {
         self.state().walkers = walkers.into();
     }
 
+    /// Let no grass grow up through these. The same ones again cost nothing.
+    pub fn build(&self, pieces: Arc<[Piece]>) {
+        self.state().pieces = pieces;
+    }
+
     pub(crate) fn asked(&self) -> Asked {
         let state = self.state();
         Asked {
@@ -258,6 +288,7 @@ impl Feed {
             stands: state.stands,
             air: state.air,
             walkers: Arc::clone(&state.walkers),
+            pieces: Arc::clone(&state.pieces),
         }
     }
 

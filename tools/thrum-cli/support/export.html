@@ -74,7 +74,7 @@ async function take(path) {
 async function refusal() {
     if (location.protocol === "file:") return "Open this game through a web server. A browser loads no program from a page on the disk.";
     if (!isSecureContext) return "Open this game at an https address. A browser offers WebGPU, which draws it, only there and on localhost.";
-    if (!navigator.gpu) return "This browser has no WebGPU, which draws the game. A current Chrome, Edge or Safari has it.";
+    if (!navigator.gpu) return "This browser has no WebGPU, which draws the game. A current Chrome or Edge on a computer has it.";
     if (!await navigator.gpu.requestAdapter().catch(() => null)) return "This browser's WebGPU found no graphics device. Its hardware acceleration may be turned off.";
 }
 window.thrumStore = null;

@@ -49,6 +49,3 @@ thrum-test-support = { path = "../../crates/thrum-test-support" }
 
 [lints]
 workspace = true
-
-[build-dependencies]
-serde_json = "1.0.154"

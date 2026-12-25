@@ -21,6 +21,6 @@ fn grass_canopy(colour: vec3<f32>, slope: vec3<f32>, v: vec3<f32>, sun: vec3<f32
     // From the Sun's side no blade's shadow shows. From the other side light comes through.
     let ahead = saturate(0.5 - 0.5 * dot(v, sun));
     let lit = mix(1.0, 0.16, smoothstep(0.1, 0.7, ahead)) * caught / max(dot(normal, sun), 1e-3);
-    let gain = lit + 1.8 * ahead * ahead * ahead * vec3(1.15, 1.10, 0.35);
-    return GrassCanopy(colour * gain, normal, 1.0 / max(dot(gain, vec3(0.3, 0.6, 0.1)), 1.0));
+    let gain = 0.88 * lit + 1.7 * ahead * ahead * ahead * vec3(1.15, 1.10, 0.35);
+    return GrassCanopy(colour * gain, normal, 0.8 / max(dot(gain, vec3(0.3, 0.6, 0.1)), 1.0));
 }

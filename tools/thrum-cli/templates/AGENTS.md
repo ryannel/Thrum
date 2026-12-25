@@ -3,7 +3,8 @@
 Read Thrum's book with `thrum docs`, which prints the chapters for the SDK version this tool was
 built for. `thrum docs <name>` answers about a chapter, an SDK item, an error code or a command,
 such as `thrum docs rules`, `thrum docs Query` or `thrum docs T0305`, and `thrum docs --search <words>`
-finds the right name. `thrum describe` lists what Thrum can do and what it cannot. Check the game with
+finds the right name. Before you plan on something, ask whether a game can do it, in any words:
+`thrum describe capabilities split screen` answers yes with what to use, or no with what there is instead. Check the game with
 `thrum check`, and look into a running game with `thrum mcp`, whose `catalog` tool returns the
 game's own scenes, components, actions and settings.
 

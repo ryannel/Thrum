@@ -11,10 +11,11 @@ A recipe is one way to run the same frame graph on one family of device. There a
 (`crates/thrum-render/src/capabilities/recipe.rs`):
 
 - **Portable** is what a device gets unless something asks for more. It uses ordinary stored targets and Thrum's own
-  reconstruction. Chrome always runs it, and so does an SDK game on a Mac.
-- **Apple tile** needs Metal, unified memory and transient targets. It adds memoryless targets, MetalFX, and, when the launch
-  turns them on, ray queries and mesh stages. A `SkyGame` scene on a Mac with ray queries gets it, because the standard look
-  asks for them ([how a recipe is chosen](../../plans/APPLE-TILE/DESIGN.md#how-a-recipe-is-chosen)).
+  reconstruction. Chrome always runs it, and so do a 2D game and a 3D game whose look asks for no rays.
+- **Apple tile** needs Metal, unified memory and transient targets. It adds memoryless targets, MetalFX and ray queries, and
+  mesh stages when a launch turns them on. A 3D game made with the SDK gets it on a Mac that traces rays, with nothing set,
+  and so does a `SkyGame` scene, because the light that bounces in the standard look asks for rays
+  ([how a recipe is chosen](../../plans/APPLE-TILE/DESIGN.md#how-a-recipe-is-chosen)).
 
 Desktop Vulkan would be a third recipe over the same graph. Quality settings scale work inside a recipe and never choose one.
 
@@ -27,6 +28,9 @@ Desktop Vulkan would be a third recipe over the same graph. Quality settings sca
   few look plainer: the Sun's shadows come from maps. What a contact, a query or a digest says never depends on the path.
 - **A faster path becomes the default only after it wins a [paired timing](../../PAIRED-TIMING.md)** of a whole frame on that
   device. Until then a scene or a launch asks for it. A gain in one pass can be lost elsewhere in the frame.
+  The Apple tile recipe of an SDK game has no such timing on record: it came with the hardware's rays. The book's own table
+  has Chrome, on the portable recipe, cheaper than the Mac in the same three scenes
+  ([what the look costs](../../sdk/light3d.md#the-look)), so this pairing is owed.
 - **Hardware that wgpu calls experimental is opted into at launch** (`HardwareFeature` in `capabilities/hardware.rs`).
 - **Every reconstructor reads [the same things](../../plans/APPLE-PRESENTATION/DESIGN.md#what-a-contribution-writes)** and
   hands on a `PreToneInput`. So a new upscaler is a new `Reconstruction` (`synthetic/view.rs`), with TAAU prepared behind it,

@@ -7,14 +7,15 @@ use thrum_render::{
     contribution::{
         AfterOpaqueImages, AfterOpaqueKind, AfterOpaquePass, ContributionFrame, ContributionPasses,
         EffectCadence, EffectGraph, QualityError, QualityInvalidation, QualityKnob,
-        QualitySettings, SceneContribution, SceneDrawStage, SceneSurface,
+        QualitySettings, SceneContribution, SceneDrawStage, SceneSurface, ShadowBounds,
     },
     memory::MemoryHeld,
+    pick::{PickView, Thing},
     runtime::{DeviceSite, FrameError, PipelineInput, RenderPipeline},
     timing::{ContributedPass, PassOwners},
 };
 
-use super::{Batch, DECALS, DEEP, Mark, Ordering, Picture, Quad, Shared};
+use super::{Batch, DECALS, DEEP, Mark, Ordering, Picture, Quad, Shared, Source, pick::DRAWN};
 
 pub(super) const PASS: &str = "particles and decals";
 /// The name of the control by which fewer particles are thrown, on a device that cannot keep up.
@@ -28,6 +29,8 @@ pub(super) struct Drawer {
     /// What this picture draws.
     quads: Vec<Batch>,
     marks: Vec<Batch>,
+    /// What each quad is a piece of.
+    sources: Vec<Source>,
 }
 
 /// What a device holds.
@@ -109,6 +112,7 @@ impl Drawer {
             gpu: None,
             quads: Vec::new(),
             marks: Vec::new(),
+            sources: Vec::new(),
         }
     }
 
@@ -332,6 +336,28 @@ impl Gpu {
     }
 }
 
+impl Gpu {
+    /// Draw only the records that `of` names.
+    fn draw_alone(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        pipeline: &RenderPipeline,
+        corners: u32,
+        batches: &[Batch],
+        of: impl Fn(u32) -> bool,
+    ) {
+        for batch in batches {
+            for record in batch.records.clone().filter(|&record| of(record)) {
+                let alone = Batch {
+                    sheet: batch.sheet,
+                    records: record..record + 1,
+                };
+                self.draw(pass, pipeline, corners, &[alone]);
+            }
+        }
+    }
+}
+
 impl SceneContribution for Drawer {
     fn pass_owners(&self, pass: ContributedPass) -> PassOwners {
         match pass {
@@ -389,6 +415,7 @@ impl SceneContribution for Drawer {
         let picture = self.shared.picture();
         self.quads.clone_from(&picture.batches);
         self.marks.clone_from(&picture.mark_batches);
+        self.sources.clone_from(&picture.sources);
         if let Some(gpu) = &mut self.gpu
             && !(self.quads.is_empty() && self.marks.is_empty())
         {
@@ -404,6 +431,57 @@ impl SceneContribution for Drawer {
         let Some(gpu) = &self.gpu else { return };
         gpu.draw(pass, &gpu.draw_marks, 14, &self.marks);
         gpu.draw(pass, &gpu.draw_quads, 4, &self.quads);
+    }
+
+    fn late_things(&self, _: usize, view: &PickView, _: &ContributionFrame) -> Vec<Thing> {
+        let picture = self.shared.picture();
+        let marks = picture.marks.iter().enumerate();
+        let marks = marks
+            .filter(|(_, mark)| super::pick::mark_reaches(mark, view))
+            .map(|(index, _)| Source::of(Source::Decal, index));
+        // A burst is one thing, as near as the nearest of its particles on the pixel.
+        let mut near: Vec<Source> = Vec::new();
+        for (quad, &source) in picture.quads.iter().zip(&picture.sources) {
+            if super::pick::quad_reaches(quad, view) {
+                near.retain(|known| *known != source);
+                near.push(source);
+            }
+        }
+        let things = marks.chain(near).map(|source| Thing::Piece {
+            system: DRAWN,
+            key: source.key(),
+            part: 0,
+        });
+        things.collect()
+    }
+
+    fn draw_late_thing(
+        &self,
+        _: usize,
+        thing: &Thing,
+        pass: &mut wgpu::RenderPass<'_>,
+        _: &ContributionFrame,
+    ) {
+        let (Some(gpu), Thing::Piece { key, .. }) = (&self.gpu, thing) else {
+            return;
+        };
+        let source = Source::from_key(*key);
+        if let Source::Decal(index) = source {
+            gpu.draw_alone(pass, &gpu.draw_marks, 14, &self.marks, |at| at == index);
+        } else {
+            gpu.draw_alone(pass, &gpu.draw_quads, 4, &self.quads, |at| {
+                self.sources.get(at as usize) == Some(&source)
+            });
+        }
+    }
+
+    fn thing_bounds(&self, thing: &Thing) -> Option<ShadowBounds> {
+        let Thing::Piece { system, key, .. } = thing else {
+            return None;
+        };
+        (*system == DRAWN)
+            .then(|| super::pick::bounds(&self.shared.picture(), Source::from_key(*key)))
+            .flatten()
     }
 
     fn quality_knobs(&self) -> Vec<QualityKnob> {

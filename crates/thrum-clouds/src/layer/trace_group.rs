@@ -27,11 +27,13 @@ impl FixedResource {
 const FRESH_BINDINGS: [u32; 2] = [3, 4];
 
 /// The trace's bindings that the pass before it uses: the layer's parameters, this frame's stops,
-/// the ground's frame and the list of land.
-pub(super) const SURFACE: [u32; 5] = [
+/// the light of the sky, which the air under an open sky shows, the ground's frame and the list of
+/// land.
+pub(super) const SURFACE: [u32; 6] = [
     0,
     FRESH_BINDINGS[0],
     FRESH_BINDINGS[1],
+    10,
     crate::ground::lighting::FIRST + 1,
     temporal::REJECTED,
 ];

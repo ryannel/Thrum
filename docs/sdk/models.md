@@ -216,7 +216,7 @@ props/fox: vertex colours are ignored; bake them into the base colour texture
 | Blended transparency | Cuts it out where it is less than half opaque. Glass comes out as a hole or a solid. |
 | Morph targets (shape keys) | Leaves them out, in clips too. Use joints. |
 | Vertex colours | Leaves them out. Bake them into a texture. |
-| Mesh compression (Draco, meshopt) | Refuses the file with T0619. Export it without. |
+| Mesh compression (Draco, meshopt), or numbers cut short by a packer (`KHR_mesh_quantization`) | Refuses the file with T0619. Export it without, or open it in Blender and write a new `.glb`. |
 | Lights and cameras | Leaves them out. Place them in the scene. |
 | Animated materials and other properties | Leaves them out. Animate a node instead. |
 | Extensions Thrum does not know | Leaves them out, and names each. |

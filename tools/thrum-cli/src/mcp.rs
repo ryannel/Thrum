@@ -44,6 +44,8 @@ const TRACE_SILENCE: Duration = Duration::from_secs(15);
 /// a program that is new to the computer compiles its shaders for that. Clouds and water took a minute
 /// beside other builds.
 const FIRST_ANSWER: Duration = Duration::from_secs(120);
+/// How long the light at a pixel may take: many pictures are drawn until it has settled.
+const SETTLED: Duration = Duration::from_secs(120);
 /// How long a started scene may take to answer: its first content draws before it does.
 const SCENE_START: Duration = Duration::from_secs(60);
 const WATCH_WAIT: Duration = Duration::from_secs(120);
@@ -275,15 +277,19 @@ impl<'a> Session<'a> {
                        "capabilities": {"tools": {}}})
             }
             "ping" => json!({}),
-            "tools/list" => json!({"tools": self.table.mcp_tool_schemas()}),
+            "tools/list" => json!({"tools": self.table.listed_tools()}),
             "tools/call" => {
                 let name = params["name"].as_str().unwrap_or_default();
                 let arguments = params
                     .get("arguments")
                     .cloned()
                     .unwrap_or_else(|| json!({}));
+                // An answer that came through `more` is the answer of the tool it called.
+                let through =
+                    (name == "more").then(|| arguments["tool"].as_str().map(str::to_owned));
+                let through = through.flatten();
                 let result = self.guarded_call(name, arguments);
-                tool_result(name, result)
+                tool_result(through.as_deref().unwrap_or(name), result)
             }
             _ => return Some(rpc_error(id, -32601, "Method not found")),
         };
@@ -343,6 +349,15 @@ impl<'a> Session<'a> {
         }
         arguments::settle(&tool.input_schema, &mut arguments);
         arguments::check(name, tool, &arguments)?;
+        if name == "more" {
+            let name = arguments["tool"].take();
+            let name = name.as_str().unwrap_or_default();
+            if arguments["arguments"].is_object() {
+                return self.checked_call(name, arguments["arguments"].take());
+            }
+            let about = crate::describe::document(self.table, Some("tools"), Some(name))?;
+            return Ok(about["tools"][0].clone());
+        }
         match tool.run {
             McpRun::Builtin => self.call_sides(name, arguments),
             McpRun::Module(handler) => {
@@ -679,6 +694,8 @@ impl<'a> Session<'a> {
             WATCH_WAIT
         } else if pending.len() == 1 && pending[0]["request"] == "trace_prepare" {
             self.environment.trace_silence.unwrap_or(TRACE_SILENCE)
+        } else if pending.iter().any(|request| request["parts"].is_boolean()) {
+            SETTLED
         } else {
             DEADLINE
         };

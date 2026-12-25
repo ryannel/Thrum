@@ -667,6 +667,7 @@ const PI: f32 = 3.14159265;
 struct AtmosphereStub {
     camera_altitude: vec4<f32>,
     sun_lux: vec4<f32>,
+    ground: vec4<f32>,
 }
 struct EnvironmentAerial {
     transmission: vec3<f32>,

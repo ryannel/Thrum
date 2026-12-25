@@ -32,26 +32,34 @@ fn ground(cliff: bool) -> Arc<Land> {
     Arc::new(land.expect("land"))
 }
 
+/// The grass of a meadow of which nothing is said.
+pub(crate) const MEADOW: GrassLook = GrassLook {
+    height: 0.4,
+    thick: 1.0,
+    dry: 0.2,
+    leaf: [0.105, 0.150, 0.036],
+    flowers: 0.0,
+    petals: [0.0; 3],
+};
+
 /// Level ground, all of it a meadow.
 fn meadow() -> Shown {
+    field(MEADOW)
+}
+
+/// Level ground with this grass on all of it.
+pub(crate) fn field(grass: GrassLook) -> Shown {
     Shown {
         land: ground(false),
-        soils: looks(),
+        soils: looks(grass),
     }
 }
 
 /// Grass and bare rock.
-fn looks() -> Arc<[SoilLook]> {
+fn looks(grass: GrassLook) -> Arc<[SoilLook]> {
     let grass = SoilLook {
         far_colour: [0.093, 0.117, 0.042],
-        grass: Some(GrassLook {
-            height: 0.4,
-            thick: 1.0,
-            dry: 0.2,
-            leaf: [0.105, 0.150, 0.036],
-            flowers: 0.0,
-            petals: [0.0; 3],
-        }),
+        grass: Some(grass),
         ..soil(Pictures::Made(MadeSoil::Grass), [1.0; 3])
     };
     let rock = soil(Pictures::Made(MadeSoil::Rock), [1.0; 3]);
@@ -59,7 +67,7 @@ fn looks() -> Arc<[SoilLook]> {
 }
 
 /// The Sun so many degrees high and so many round from straight ahead, which is north.
-fn sun(high: f64, round: f64) -> FrameLighting {
+pub(crate) fn sun(high: f64, round: f64) -> FrameLighting {
     let ((up, flat), (east, north)) = (high.to_radians().sin_cos(), round.to_radians().sin_cos());
     FrameLighting::Photometric(PhotometricEnvironment {
         toward_sun: [flat * east, up, -flat * north],
@@ -71,7 +79,7 @@ fn sun(high: f64, round: f64) -> FrameLighting {
 }
 
 /// The mean of a picture's pixels, as light and not as a screen's codes.
-fn mean(picture: &[u8]) -> [f32; 3] {
+pub(crate) fn mean(picture: &[u8]) -> [f32; 3] {
     let pixels = picture.as_chunks::<4>().0;
     let mut sum = [0.0_f32; 3];
     for pixel in pixels {
@@ -170,7 +178,7 @@ fn grass_stands_on_no_rock_and_no_steep_face() {
         land: Arc::clone(&land),
         soils,
     };
-    let Some(mut stage) = Stage::of("grass and rock", [320, 180], shown(looks())) else {
+    let Some(mut stage) = Stage::of("grass and rock", [320, 180], shown(looks(MEADOW))) else {
         return;
     };
     stage.feed.wait(true);
@@ -182,7 +190,7 @@ fn grass_stands_on_no_rock_and_no_steep_face() {
         ([16.0, 28.0, 0.0], [16.0, 24.0, -0.1]),
     ];
     let grown = views.map(|(eye, target)| stage.picture(eye, target));
-    let mut bare = looks().to_vec();
+    let mut bare = looks(MEADOW).to_vec();
     bare[0].grass = None;
     stage.feed.show(Some(shown(bare.into())));
     let bare = views.map(|(eye, target)| stage.picture(eye, target));
@@ -191,9 +199,29 @@ fn grass_stands_on_no_rock_and_no_steep_face() {
     assert_eq!([face, rock], [0; 2], "pixels of the face and of the rock");
 }
 
+/// The size of pictures that compare a meadow from near and from far. A pixel of a smaller one is as
+/// broad as several blades at one's feet, which closes the dark gaps between them.
+const COMPARED: [u32; 2] = [640, 360];
+
+/// The light of level and even ground from so high up, looking down by so much. Many pictures from near
+/// show what one from afar does.
+fn from(stage: &mut Stage, up: f32, falls: f32) -> [f32; 3] {
+    let places = if up < 10.0 { 8 } else { 1 };
+    let mut sum = [0.0; 3];
+    for place in 0_u8..places {
+        let turn = f32::from(place) * 2.4;
+        let far = 12.0 * f32::from(place).sqrt();
+        let at = [far * turn.cos(), up, far * turn.sin()];
+        let to = [at[0], up - 10.0 * falls, at[2] - 10.0];
+        let seen = mean(&stage.picture(at, to));
+        sum = [0, 1, 2].map(|c| sum[c] + seen[c] / f32::from(places));
+    }
+    sum
+}
+
 #[test]
 fn a_meadow_has_one_colour_from_near_and_from_far() {
-    let Some(mut stage) = Stage::of("grass from afar", [240, 135], meadow()) else {
+    let Some(mut stage) = Stage::of("grass from afar", COMPARED, meadow()) else {
         return;
     };
     stage.feed.wait(true);
@@ -206,25 +234,52 @@ fn a_meadow_has_one_colour_from_near_and_from_far() {
     ] {
         stage.light(sun(high, round));
         for falls in [1.1_f32, 1.8] {
-            // Level and even, so that many small pictures from near show what one from afar does.
-            let mut from = |up: f32| {
-                let places = if up < 10.0 { 24 } else { 3 };
-                let mut sum = [0.0; 3];
-                for place in 0_u8..places {
-                    let turn = f32::from(place) * 2.4;
-                    let far = 12.0 * f32::from(place).sqrt();
-                    let at = [far * turn.cos(), up, far * turn.sin()];
-                    let to = [at[0], up - 10.0 * falls, at[2] - 10.0];
-                    let seen = mean(&stage.picture(at, to));
-                    sum = [0, 1, 2].map(|c| sum[c] + seen[c] / f32::from(places));
-                }
-                sum
-            };
-            let (near, afar) = (from(1.7), from(70.0));
-            let apart = [0, 1, 2].map(|c| afar[c] / near[c] - 1.0);
+            let near = from(&mut stage, 1.7, falls);
+            for up in [25.0, 70.0] {
+                let afar = from(&mut stage, up, falls);
+                let apart = [0, 1, 2].map(|c| afar[c] / near[c] - 1.0);
+                assert!(
+                    apart[..2].iter().all(|apart| apart.abs() < 0.25),
+                    "Sun {high} high {round} round, down {falls}: {near:.3?} near by, {afar:.3?} from {up} m"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn far_ground_has_as_much_of_its_flowers_colour_as_near_ground() {
+    let Some(mut stage) = Stage::of("flowers from afar", COMPARED, meadow()) else {
+        return;
+    };
+    stage.feed.wait(true);
+    let flowering = |petals, flowers| GrassLook {
+        petals,
+        flowers,
+        ..MEADOW
+    };
+    for (high, round) in [(55.0, 120.0), (25.0, 180.0)] {
+        stage.light(sun(high, round));
+        let mut seen = |grass| {
+            stage.feed.show(Some(field(grass)));
+            [1.7, 70.0].map(|up| from(&mut stage, up, 1.1))
+        };
+        let plain = seen(MEADOW);
+        let white = seen(flowering([1.0; 3], 20.0));
+        let magenta = seen(flowering([0.85, 0.02, 0.80], 60.0));
+        for [near, afar] in [white, magenta] {
+            let apart = [0, 1, 2].map(|c| (afar[c] / near[c] - 1.0).abs());
             assert!(
-                apart[..2].iter().all(|apart| apart.abs() < 0.25),
-                "Sun {high} high {round} round, down {falls}: {near:.3?} near by, {afar:.3?} from afar"
+                apart.iter().all(|apart| *apart < 0.2),
+                "Sun {high} high: {near:.3?} near by, {afar:.3?} from afar"
+            );
+        }
+        // What the magenta ones add to the red and to the blue of the meadow.
+        for c in [0, 2] {
+            let [near, afar] = [0, 1].map(|up| magenta[up][c] - plain[up][c]);
+            assert!(
+                (0.6 * near..2.0 * near).contains(&afar),
+                "Sun {high} high: {near} near by, {afar} from afar"
             );
         }
     }

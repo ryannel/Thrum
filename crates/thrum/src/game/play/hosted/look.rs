@@ -62,6 +62,7 @@ fn order(parts: impl Iterator<Item = GivesWay>) -> Order {
         .map(|part| match part {
             GivesWay::Size => Part::Size,
             GivesWay::Outdoors => Part::Effects,
+            GivesWay::Water => Part::Water,
             GivesWay::Air => Part::Air,
             GivesWay::LampShadows => Part::LampShadows,
             GivesWay::BouncedLight => Part::BouncedLight,
@@ -87,6 +88,7 @@ mod tests {
                 gives_way: Order::new(&[
                     Part::Size,
                     Part::Effects,
+                    Part::Water,
                     Part::Air,
                     Part::LampShadows,
                     Part::BouncedLight,

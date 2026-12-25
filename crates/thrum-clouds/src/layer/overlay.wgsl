@@ -108,6 +108,8 @@ fn trace_overlay(@builtin(global_invocation_id) id: vec3<u32>) {
         }
     }
     // Below the horizon the chart is ground in clear daylight, which this sky does not give it.
-    if ray.y < 0.0 { transmission *= cloud_ground; }
+    let below = cloud_below_seen(cloud_below(ray.y));
+    scattering += transmission * below.rgb;
+    transmission *= below.a;
     textureStore(overlay_output, vec2<i32>(pixel), i32(id.z), vec4(scattering, transmission));
 }

@@ -339,7 +339,7 @@ fn launch_game(
         } else {
             cargo.directory
         };
-        let tools = tools_page::Server::start(marker, false, browser)?;
+        let tools = tools_page::Server::start(marker, false, browser)?.of(cargo.directory);
         let link = tools.link.as_ref();
         let entry = session.0.join("entry");
         let child = if let Some(live) = &live {
@@ -425,23 +425,10 @@ fn recorded_under(recording: &Path, current: &str) -> Result<()> {
 }
 
 fn chrome(session: &Session, address: &str) -> Result<Child> {
-    let program = match std::env::consts::OS {
-        "macos" => "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-        _ => "google-chrome",
-    };
     let profile = session.0.join("chrome");
-    Ok(Command::new(program)
-        .arg(format!("--user-data-dir={}", profile.display()))
-        .args([
-            "--headless=new",
-            "--no-first-run",
-            "--no-default-browser-check",
-            "--window-size=960,640",
-            "--disable-backgrounding-occluded-windows",
-        ])
+    Ok(crate::review::chrome::headless(&profile)
+        .arg("--window-size=960,640")
         .arg(format!("{address}/"))
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
         .start()?)
 }
 

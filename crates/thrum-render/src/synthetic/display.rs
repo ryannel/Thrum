@@ -215,6 +215,7 @@ struct LensTone {
     values: wgpu::Buffer,
     /// The next picture is drawn through it.
     on: bool,
+    bend: f32,
 }
 
 /// Graph-bound colour, motion and matching exposure for the retained SDR stage.
@@ -440,6 +441,7 @@ impl SdrToneStage {
                     mapped_at_creation: false,
                 }),
                 on: false,
+                bend: 0.0,
             }),
             prepare_draws: false,
         }
@@ -449,10 +451,17 @@ impl SdrToneStage {
     pub(super) fn look_through(&mut self, queue: &wgpu::Queue, picture: LensPicture) {
         if let Some(lens) = &mut self.lens {
             lens.on = picture.shows();
+            lens.bend = picture.bend;
             if lens.on {
                 queue.write_buffer(&lens.values, 0, bytemuck::cast_slice(&picture.words()));
             }
         }
+    }
+
+    /// How far the last picture's lens bowed it.
+    pub(super) fn bend(&self) -> f32 {
+        let lens = self.lens.as_ref().filter(|lens| lens.on);
+        lens.map_or(0.0, |lens| lens.bend)
     }
 
     pub(super) fn write_headroom(&self, queue: &wgpu::Queue, headroom: f32) {
