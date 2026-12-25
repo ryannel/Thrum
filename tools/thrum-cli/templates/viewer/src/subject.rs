@@ -55,6 +55,23 @@ impl Numbers<'_> {
     }
 }
 
+/// The name of a clip, whose line ends are written as `\n` and `\r` to keep it on one line.
+fn named(written: &str) -> String {
+    let mut letters = written.chars();
+    let mut name = String::new();
+    while let Some(letter) = letters.next() {
+        name.push(match letter {
+            '\\' => match letters.next() {
+                Some('n') => '\n',
+                Some('r') => '\r',
+                other => other.unwrap_or(letter),
+            },
+            letter => letter,
+        });
+    }
+    name
+}
+
 impl Subject {
     pub fn read(text: &str) -> Self {
         let (mut name, mut clips) = ("", Vec::new());
@@ -74,7 +91,7 @@ impl Subject {
                 "stand" => (turn, at) = (read.next(), read.ends()),
                 "clip" => {
                     let (seconds, clip) = rest.split_once(' ').unwrap_or_default();
-                    let clip = &*clip.to_owned().leak();
+                    let clip = &*named(clip).leak();
                     let seconds = seconds.parse().unwrap_or(0.0);
                     clips.push((clip, ModelClip::new(name, clip, seconds)));
                 }

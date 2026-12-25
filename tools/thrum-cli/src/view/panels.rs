@@ -703,7 +703,7 @@ fn window(name: &str, stand: &Stand<'_>) -> Result<String, fmt::Error> {
         spaced(stand.copy([0.0; 3], 0.0).at)
     )?;
     for clip in &stand.model.clips {
-        writeln!(text, "clip {} {}", clip.seconds, one_line(&clip.name))?;
+        writeln!(text, "clip {} {}", clip.seconds, written(&clip.name))?;
     }
     Ok(text)
 }
@@ -715,6 +715,12 @@ pub(super) fn stage(name: &str, model: &Appraisal) -> Result<String, fmt::Error>
         writeln!(text, "note {}", one_line(&finding.what))?;
     }
     Ok(text)
+}
+
+/// The name of a clip as the viewer reads it back whole, on one line.
+fn written(name: &str) -> String {
+    let name = name.replace('\\', "\\\\");
+    name.replace('\n', "\\n").replace('\r', "\\r")
 }
 
 /// A name from a file without the characters that would end its line.

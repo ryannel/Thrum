@@ -122,7 +122,7 @@ mod tests {
     use super::{game_of, rules, subject::Subject};
     use thrum::prelude::*;
 
-    const SHEET: &str = "model fox\nticks 40\nbox -0.2 0 -0.4 0.2 0.5 0.4\nstand 180 0 0 0\nclip 0.8 Run fast\n\
+    const SHEET: &str = "model fox\nticks 40\nbox -0.2 0 -0.4 0.2 0.5 0.4\nstand 180 0 0 0\nclip 0.8 Run\\nfast \\\\n\n\
         panel 0 1 3 0 0.2 0 30 40 120 1 0\ncopy 0 0 0 180 -1 0\nperson 1 0 0\n\
         panel 0 1 3 0 0.2 0 30 -40 120 0.1 1\ncopy -1 0 0 180 0 0.2\ncopy 1 0 0 180 0 0.6\n\
         rule 0 0 0 0.1 5\nlamp 1 1 1 6 800\n";
@@ -130,7 +130,7 @@ mod tests {
     #[test]
     fn a_sheet_shows_one_picture_after_the_other() -> Result {
         let told = Subject::read(SHEET);
-        assert_eq!((told.clips[0].0, told.pages.len()), ("Run fast", 2));
+        assert_eq!((told.clips[0].0, told.pages.len()), ("Run\nfast \\n", 2));
         let mut game = game_of(&told).test()?;
         let counted = |game: &mut thrum::TestGame, ticks| -> Result<[usize; 2]> {
             game.step_ticks(ticks)?;

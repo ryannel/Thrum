@@ -260,7 +260,7 @@ fn a_window_has_the_model_over_the_middle_and_one_line_for_a_name() {
     let at = stand.expect("where it stands").split(' ');
     let at: Vec<f32> = at.map(|axis| axis.parse().expect("a number")).collect();
     assert!((at[0] - 3.0).abs() < 1e-3 && at[1] == 0.0 && (at[2] + 2.0).abs() < 1e-3);
-    assert!(told.contains("\nclip 1 Idle panel 0 0 0\n"), "{told}");
+    assert!(told.contains("\nclip 1 Idle\\npanel 0 0 0\n"), "{told}");
 }
 
 #[test]

@@ -4171,13 +4171,15 @@ where a place can be named the clay has its number.
 | It finds | What a player would see |
 | --- | --- |
 | `scale` | A model in centimetres, a hundred times too large or too small |
-| `inside-out` | The inside of its far side, through its front |
+| `inside-out` | The inside of its far side, through its front, for all of it or for faces that were turned over |
 | `no-normals`, `normals-turned` | Every edge round, or the light on the wrong side |
 | `seam` | A line in the light where the surface goes on and its normals do not |
 | `crack` | Sky through a gap between edges that were never joined |
 | `hole` | Nothing behind an opening, and a shadow thinner than the model |
+| `no-number`, `flat` | Triangles that are not there, or a model without a thickness |
 | `sheet` | A leaf or a cloth that is gone from behind, and casts no shadow while the Sun is behind it |
-| `off-the-ground` | Feet that hover or sink, or an origin that is not where the model stands |
+| `off-the-ground` | Feet that hover or sink, or an origin over or under the model |
+| `beside-its-origin` | A model that stands beside where the game puts it, and swings round that place when it turns |
 | `coarse-picture`, `large-picture` | Square texels close to, or memory spent on what no screen shows |
 | `no-uv`, `metal` | One colour where a picture should be, or a mirror where cloth should be |
 | `does-not-loop` | A walk or an idle that jumps each time round |
@@ -4185,6 +4187,13 @@ where a place can be named the clay has its number.
 
 An opening is left alone where nobody can see into it: under a model that stands on it, or inside another part, as a
 wrist is in its sleeve. The inner wall of a bowl is not inside out.
+
+`scale` is found for what is over 30 metres or under 2 centimetres. A crate of 20 centimetres that was made in
+centimetres is 20 metres wide and may be a house, so judge anything between by the picture beside somebody.
+
+The files that a model names are found as a game finds them, in other folders too. In a game they lie in its `assets`,
+and what lies outside is left out and told. A picture's name ends in `.png`, and `thrum view` never writes over the
+model or a file that it is read from.
 
 `--message-format json` gives all of it as one document, with the path of the picture as `picture`.
 `thrum inspect fox.glb` gives the words alone, at once, and reports on pictures and sounds as well. In
