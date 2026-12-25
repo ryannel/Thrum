@@ -145,8 +145,10 @@ pub(crate) struct Drawn<'a> {
     /// Its joints in the skeleton's order, in the model's own space, and after them the frames of
     /// its cloths' points when they swing.
     pub(crate) joints: &'a [Matrix],
-    /// How far the furthest of those points is from the model's origin.
-    pub(crate) reach: Option<f32>,
+    /// How far it goes from the model's origin, where that is further than its clips take it.
+    pub(crate) reach: f32,
+    /// Whether those frames of its cloths' points are there.
+    pub(crate) worn: bool,
 }
 
 /// The picture that the bodies are walked up to.
@@ -248,8 +250,10 @@ struct Walker {
     clothes: Option<Box<dyn Clothes>>,
     /// How far it went in the last tick.
     went: Vec3,
-    /// How far the furthest drawn point of its clothes is from the model's origin.
-    reach: Option<f32>,
+    /// How far it goes from the model's origin where its clothes fly or it lies, or zero.
+    reach: f32,
+    /// Whether its clothes swing in this picture.
+    worn: bool,
     able: Arc<Able>,
     /// What it does besides going, as its rules have it and as its body does it.
     doing: Doing,
@@ -459,7 +463,8 @@ impl Walker {
             joints: Vec::new(),
             clothes: cloths::dress(garments, size(sample.build.placed)),
             went: Vec3::ZERO,
-            reach: None,
+            reach: 0.0,
+            worn: false,
             able: Arc::clone(able),
             doing: sample.doing,
             acts: Acts::new(dt),
@@ -851,7 +856,8 @@ impl Walker {
         root: impl Fn() -> Option<Mat4>,
     ) {
         self.look = None;
-        self.reach = None;
+        self.reach = 0.0;
+        self.worn = false;
         self.joints.clear();
         if plays || self.beyond() {
             return;
@@ -875,13 +881,14 @@ impl Walker {
             let back = Mat4::from_translation(self.went * (alpha - 1.0));
             let drawn = back * self.build.turned(facing + self.front);
             let furthest = clothes.frames(alpha, drawn.inverse(), &mut self.joints);
-            self.reach = Some((furthest + self.went.length()) / size(self.build.placed));
+            self.reach = (furthest + self.went.length()) / size(self.build.placed);
+            self.worn = true;
         }
         if !self.falling.is_up() || self.acts.under() != WALKS {
             // Lying, it is as wide as it is tall, and its box was made of it as it stands.
             let away = model.iter().map(|joint| joint.w_axis.truncate().length());
             let furthest = away.fold(0.0, f32::max) + LIMB;
-            self.reach = Some(self.reach.map_or(furthest, |reach| reach.max(furthest)));
+            self.reach = self.reach.max(furthest);
         }
         let Some(root) = root() else {
             return;
@@ -1361,6 +1368,7 @@ impl Host for People {
             front: walker.front,
             joints: &walker.joints,
             reach: walker.reach,
+            worn: walker.worn,
         })
     }
 
@@ -1382,7 +1390,7 @@ impl Host for People {
 
     fn cloth(&mut self, entity: Entity, part: ClothPart) -> Option<ClothLook> {
         let walker = self.bodies.get_mut(&entity)?.walker.as_mut()?;
-        let drawn = walker.reach.is_some() && walker.build.model == part.model;
+        let drawn = walker.worn && walker.build.model == part.model;
         let clothes = walker.clothes.as_mut().filter(|_| drawn)?;
         clothes.look(part.name, walker.place.at)
     }

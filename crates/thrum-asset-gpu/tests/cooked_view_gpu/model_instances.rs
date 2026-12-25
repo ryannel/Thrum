@@ -198,15 +198,27 @@ fn a_list_shows_each_copy_as_it_is_and_draws_a_thousand_at_once() {
     // The skeleton is the model's origin and the door, and the caller puts the door up.
     let joints = [here, OPEN].map(|place| Mat4::from_translation(place.into()));
     let joints = joints.map(|joint| joint.to_cols_array_2d()).to_vec();
-    let posed = copy(here, OWN, Some(InstancePose::Joints(0)));
-    list.show_posed(vec![posed], joints.clone());
-    let picture = models.picture(here, 14.0);
-    assert_eq!(
-        [post, SHUT, OPEN].map(|point| hue(&picture, point)),
-        ["green", "none", "red"]
-    );
+    let posed = |reach| {
+        let pose = InstancePose::Joints {
+            first: 0,
+            reach,
+            worn: false,
+        };
+        vec![copy(here, OWN, Some(pose))]
+    };
+    // One that goes further than its clips, as somebody who lies does, is posed too, though it has
+    // no cloth.
+    for reach in [0.0, 5.0] {
+        list.show_posed(posed(reach), joints.clone());
+        let picture = models.picture(here, 14.0);
+        assert_eq!(
+            [post, SHUT, OPEN].map(|point| hue(&picture, point)),
+            ["green", "none", "red"],
+            "{reach}"
+        );
+    }
     // Without all its joints a copy is drawn at rest.
-    list.show_posed(vec![posed], joints[..1].to_vec());
+    list.show_posed(posed(0.0), joints[..1].to_vec());
     let picture = models.picture(here, 14.0);
     assert_eq!(hue(&picture, SHUT), "red");
 
@@ -324,9 +336,10 @@ fn a_cloak_is_drawn_where_its_points_are() {
         let moved = Mat4::from_translation(Vec3::X * aside).to_cols_array_2d();
         let mut joints = bound.clone();
         joints.extend(std::iter::repeat_n(moved, count));
-        let pose = InstancePose::Worn {
+        let pose = InstancePose::Joints {
             first: 0,
             reach: 2.0 + aside,
+            worn: true,
         };
         let worn = ModelInstance {
             transform: Mat4::from_rotation_y(std::f32::consts::PI).to_cols_array_2d(),
