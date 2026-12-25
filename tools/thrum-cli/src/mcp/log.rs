@@ -8,6 +8,15 @@ use crate::Result;
 /// The newest rows of each line of source that a search answers with.
 const FOUND: usize = 40;
 
+/// What tells one failure from another. The words about a rule that hangs say for how long, so that
+/// they differ each time.
+fn which(row: &Value) -> Option<String> {
+    if row["error_code"] == thrum_link::pulse::HANGS && !row["fault"].is_null() {
+        return Some(row["fault"].to_string());
+    }
+    row["error"].as_str().map(str::to_owned)
+}
+
 impl Session<'_> {
     pub(super) fn log(&mut self, input: &Value) -> Result<Value> {
         let scene = matches!(self.running, Some(Connection::Scene(_)));
@@ -34,15 +43,11 @@ impl Session<'_> {
         }
         // Every call that met the same failure has it. Here it is said once.
         let mut told = std::collections::BTreeSet::new();
-        errors.retain(|row| {
-            row["error"]
-                .as_str()
-                .is_none_or(|why| told.insert(why.to_owned()))
-        });
+        errors.retain(|row| which(row).is_none_or(|which| told.insert(which)));
         let mut answer = answer?;
         // A failure that answered a request was told there. This is the rest.
         for fault in answer["faults"].take().as_array_mut().into_iter().flatten() {
-            if !errors.iter().any(|told| told["error"] == fault["error"]) {
+            if !errors.iter().any(|told| which(told) == which(fault)) {
                 errors.push(fault.take());
             }
         }
@@ -78,13 +83,26 @@ impl Session<'_> {
                 asked["side"] = side.clone();
             }
             answer = self.wire("log", asked)?["result"].take();
-            if answer["said"]
-                .as_array()
-                .is_some_and(|said| !said.is_empty())
-            {
+            let said = answer["said"].as_array();
+            if said.is_some_and(|said| !said.is_empty()) {
+                // A number can be an entity, or stand in what somebody said.
+                answer["matched"] = field.into();
                 break;
             }
         }
         Ok(answer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hang_is_the_same_one_at_every_age() {
+        let hang = |taking: &str, tick: u64| json!({"error": taking, "error_code": "T0318", "fault": {"rule": "walk", "tick": tick}});
+        assert_eq!(which(&hang("for 1.0 s", 3)), which(&hang("for 5.0 s", 3)));
+        assert_ne!(which(&hang("for 1.0 s", 3)), which(&hang("for 1.0 s", 4)));
+        assert_ne!(which(&json!({"error": "a"})), which(&json!({"error": "b"})));
     }
 }
