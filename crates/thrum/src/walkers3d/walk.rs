@@ -107,8 +107,8 @@ struct Row {
     corners: Vec<Vector3>,
     crossed: Option<Crossed>,
     halt: Option<Halt>,
-    /// Whether a shut leaf stops him.
-    stops: bool,
+    /// How near he comes to a shut leaf, or nothing if he goes through it.
+    keeps: Option<Num>,
     wants: Vec3,
     /// How many ticks it answers for in this one. Far from every player it does so for a few at once,
     /// and glides on through the others.
@@ -411,7 +411,7 @@ impl Scratch {
                 corners: Vec::new(),
                 crossed: None,
                 halt: None,
-                stops: !walker.doors.passes(),
+                keeps: (!walker.doors.passes()).then_some(radius),
                 wants: Vec3::ZERO,
                 ticks: 1,
             });
@@ -973,12 +973,13 @@ impl Scratch {
                 let land = ground.ground(row.sort);
                 let to = land.slide(spot, moved.to);
                 // A shut leaf is a wall in ground that goes on beneath it.
-                let stops = row.stops && gates.near(spot.at);
-                let short = stops.then(|| gates.stops(row.radius, spot.at, to.at));
-                Some(match short.flatten() {
-                    Some(short) => land.slide(spot, short),
-                    None => to,
-                })
+                let keeps = row.keeps.filter(|_| gates.near(spot.at));
+                Some(
+                    match keeps.and_then(|keeps| gates.stops(keeps, spot.at, to.at)) {
+                        Some(short) => land.slide(spot, short),
+                        None => to,
+                    },
+                )
             }));
         let level = |at: Vector3| from_point(Vector3::new(at.x, Number::ZERO, at.z));
         let mut gives: Vec<(usize, Vec3)> = Vec::new();
@@ -1015,7 +1016,8 @@ impl Scratch {
                 let to = place.at + point(give);
                 let row = &self.rows[index];
                 let given = ground.ground(row.sort).slide(*place, to);
-                if !(row.stops && gates.part(from_point(place.at), from_point(given.at))) {
+                if !(row.keeps.is_some() && gates.part(from_point(place.at), from_point(given.at)))
+                {
                     *place = given;
                 }
             }

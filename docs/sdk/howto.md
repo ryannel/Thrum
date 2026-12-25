@@ -62,7 +62,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Make things fall, roll and bump | `Body3d` or `Body2d` beside a collider, and the step among the scene's rules | [Rigid bodies](bodies.md#give-a-prefab-a-body) |
 | Set gravity, or turn it off for one thing | `scene.physics3d(Physics3d::gravity(..))`, `.gravity_scale(0)` | [Rigid bodies](bodies.md#put-the-step-in-a-scene) |
 | Push, kick or spin a thing | `push`, `impulse`, `push_at` and `set_spin` on its body | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
-| Move a platform, a lift or a door | A `kinematic()` body whose `Transform3d` a rule writes | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
+| Move a platform or a lift | A `kinematic()` body whose `Transform3d` a rule writes | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
 | Make a floor of ice or a kerb of rubber | `TRACK.friction(0.02)`, `TRACK.bounce(0.8)` where a piece takes its layer | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
 | Keep a ball on a moving deck | Nothing: it rides. `.rolls_free()` leaves it behind, `floor_velocity()` reads the deck | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
 | Know what hit what and how hard | `Events<Contact3d>` in a rule after the step | [Rigid bodies](bodies.md#read-a-contact) |
@@ -70,7 +70,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Make a car and drive it | `Car` beside a `Body3d`, and `car.drive(gas, brake, steer)` | [Drive a car](cars.md) |
 | Follow a car with the camera | `Camera3d::chasing_my_character()` | [Drive a car](cars.md#show-it) |
 | Read how far a trigger is pulled | A `Pull` field in the action map | [Read the player's controls](input.md) |
-| Hang a door, a chain or a hook on a line | `Hinge3d`, `Ball3d` or `Tether3d` beside the body | [Doors, chains and cranes](joints.md) |
+| Hang a door that people open, lock it, or have a guard kick it in | `Door3d` on the leaf and `doors3d::step` | [A door](doors.md) |
+| Hang a loose door, a chain or a hook on a line | `Hinge3d`, `Ball3d` or `Tether3d` beside the body | [Doors, chains and cranes](joints.md) |
 | Find what a ray or a line of sight meets | `space.ray(from, to).first_hit()` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
 
 ## Show and hear
@@ -144,6 +145,7 @@ Searching for one, as in `thrum docs --search raycast`, shows its section first.
 | raycast, ray cast, linecast, spherecast, shapecast, hitscan | `space.ray`, `space.sweep_sphere` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
 | character controller, character body, move and slide, kinematic character | `move_shape` | [Levels and character moves in 3D](levels3d.md#move-a-character) |
 | hinge, joint, constraint, ball joint, slider joint, slider, fixed joint, distance joint | `Hinge3d`, `Ball3d`, `Slide3d`, `Weld3d`, `Tether3d` | [Doors, chains and cranes](joints.md) |
+| smart link, off-mesh link, nav link, door blueprint, nav modifier | `Door3d` | [A door](doors.md) |
 | ragdoll | Not built | [Doors, chains and cranes](joints.md#what-is-not-built) |
 | vehicle, wheel collider, suspension, throttle, drift | `Car`, `Pull` | [Drive a car](cars.md) |
 | game object, gameobject, node, actor, instantiate | An entity from a `Prefab`, spawned with `Spawn` | [Make things from prefabs](prefabs.md#declare-a-prefab-and-spawn-it) |

@@ -193,7 +193,13 @@ impl Stage<'_, '_> {
     }
 
     fn going(&self, thing: &Thing, walker: &Walker3d) -> String {
-        let mut said = format!("{:?}", walker.going);
+        let mut said = match walker.going {
+            Going::AtDoor(door) => {
+                let stood = walker.doors.at().map_or(Seconds::ZERO, |(_, stood)| stood);
+                format!("AtDoor {}, for {}", self.around.name(door), time(stood))
+            }
+            going => format!("{going:?}"),
+        };
         let left = walker.goal - thing.at.position;
         if walker.order.is_some() {
             let far = metres(left.length());
@@ -209,6 +215,14 @@ impl Stage<'_, '_> {
             && let Some(why) = self.no_way(thing, walker)
         {
             let _ = write!(said, ": {why}");
+        }
+        let shut: Vec<&str> = walker
+            .doors
+            .tried()
+            .map(|door| self.around.name(door))
+            .collect();
+        if !shut.is_empty() {
+            let _ = write!(said, ", found that {} stays shut", shut.join(" and "));
         }
         if walker.slow > 0 && !walker.stands() {
             let held = Seconds::from_ticks(u64::from(walker.slow), self.rate);

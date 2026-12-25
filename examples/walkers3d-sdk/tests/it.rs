@@ -3,7 +3,7 @@
 
 use thrum::prelude::*;
 use walkers3d_sdk::{
-    judge::Judge,
+    judge::{Judge, Judgement},
     rehearsal::{self, Run, Trace},
 };
 
@@ -60,6 +60,35 @@ fn sixty_people_keep_apart_and_go_the_way_they_look() -> Result {
     );
     assert_eq!(worst.shivers, 0, "{worst:?}");
     Ok(())
+}
+
+/// Six guards walk through fourteen doors, and none is held up for longer than a door takes.
+#[test]
+fn the_guards_of_the_manor_go_through_its_doors() -> Result {
+    let worst = guards_walk(1_800)?;
+    assert!(worst.held < DOOR_TAKES && worst.in_walls == 0, "{worst:?}");
+    Ok(())
+}
+
+#[test]
+#[ignore = "long: guards whose rounds meet at a door in one of many ways, minutes in"]
+fn the_guards_of_the_manor_walk_for_ten_minutes() -> Result {
+    let worst = guards_walk(36_000)?;
+    assert!(worst.held < DOOR_TAKES && worst.in_walls == 0, "{worst:?}");
+    Ok(())
+}
+
+/// The ticks in which somebody stops at a door, opens it and is through.
+const DOOR_TAKES: u32 = 240;
+
+fn guards_walk(ticks: u32) -> Result<Judgement> {
+    let mut run = Run::new(rehearsal::GUARDS)?;
+    let mut judge = Judge::default();
+    for _ in 0..ticks {
+        run.step(false)?;
+        judge.look(&mut run)?;
+    }
+    Ok(judge.worst)
 }
 
 /// Somebody with a body of his own is a wall to what is thrown at him.

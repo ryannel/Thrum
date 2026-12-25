@@ -138,7 +138,10 @@ fn wall(gaps: &[f32]) -> Vec<(Vec3, Vec3)> {
     let mut from = -8.0;
     for gap in gaps.iter().copied().chain([8.45]) {
         let to = gap - 0.45;
-        walls.push((vec3((from + to) / 2.0, 1.5, 0), vec3(to - from, 3, 0.2)));
+        walls.push((
+            vec3(f32::midpoint(from, to), 1.5, 0),
+            vec3(to - from, 3, 0.2),
+        ));
         from = gap + 0.45;
     }
     for &gap in gaps {
@@ -152,8 +155,8 @@ fn leaf() -> Collider3d {
     Collider3d::cuboid(wide, high, deep).standing().on(GROUND)
 }
 
-fn hang(game: &mut TestGame, x: f32, door: Door3d) -> Entity {
-    game.spawn((Transform3d::at(x, 0, 0), leaf(), door))
+fn hang(game: &mut TestGame, x: f32, door: &Door3d) -> Entity {
+    game.spawn((Transform3d::at(x, 0, 0), leaf(), *door))
         .expect("a door")
 }
 
@@ -161,8 +164,8 @@ fn body() -> Collider3d {
     Collider3d::capsule(0.3, 1.8).standing().on(PEOPLE)
 }
 
-fn send(game: &mut TestGame, from: Vec3, to: Vec3, walker: Walker3d) -> Entity {
-    game.spawn((Transform3d::from(from), body(), walker, Sent(Some(to))))
+fn send(game: &mut TestGame, from: Vec3, to: Vec3, walker: &Walker3d) -> Entity {
+    game.spawn((Transform3d::from(from), body(), *walker, Sent(Some(to))))
         .expect("a walker")
 }
 
@@ -221,8 +224,8 @@ const NORTH: Vec3 = Vec3::lit(0.0, 0.0, -4.0);
 #[test]
 fn a_walker_opens_a_door_and_shuts_it_behind_him() -> Result {
     let mut game = started(&wall(&[0.0]));
-    let front = hang(&mut game, 0.0, Door3d::swings());
-    let guard = send(&mut game, SOUTH, NORTH, Walker3d::new().shuts_doors());
+    let front = hang(&mut game, 0.0, &Door3d::swings());
+    let guard = send(&mut game, SOUTH, NORTH, &Walker3d::new().shuts_doors());
     let mut stood = 0;
     let mut ticks = 0;
     while ticks == 0 || !walker(&game, guard).arrived() {
@@ -260,9 +263,9 @@ fn a_walker_opens_a_door_and_shuts_it_behind_him() -> Result {
 #[test]
 fn a_locked_door_is_tried_and_gone_round() -> Result {
     let mut game = started(&wall(&[0.0, 4.0]));
-    let front = hang(&mut game, 0.0, Door3d::swings().locked());
-    let side = hang(&mut game, 4.0, Door3d::swings());
-    let guard = send(&mut game, SOUTH, NORTH, Walker3d::new());
+    let front = hang(&mut game, 0.0, &Door3d::swings().locked());
+    let side = hang(&mut game, 4.0, &Door3d::swings());
+    let guard = send(&mut game, SOUTH, NORTH, &Walker3d::new());
     arrives(&mut game, guard, 900);
     assert!(door(&game, front).is_shut() && door(&game, side).is_open());
     let locked = heard(&game)
@@ -272,8 +275,8 @@ fn a_locked_door_is_tried_and_gone_round() -> Result {
     assert_eq!(locked, 1);
 
     let mut game = started(&wall(&[0.0]));
-    let front = hang(&mut game, 0.0, Door3d::swings().locked());
-    let guard = send(&mut game, SOUTH, NORTH, Walker3d::new());
+    let front = hang(&mut game, 0.0, &Door3d::swings().locked());
+    let guard = send(&mut game, SOUTH, NORTH, &Walker3d::new());
     game.step_ticks(500)?;
     assert_eq!(walker(&game, guard).going(), Going::NoWay);
     assert!(at(&game, guard).z > 0.3, "{:?}", at(&game, guard));
@@ -284,16 +287,16 @@ fn a_locked_door_is_tried_and_gone_round() -> Result {
 
 /// One forces it, one has the key, a ghost goes through and a dog stays out.
 #[test]
-fn each_walker_has_his_own_way_with_doors() -> Result {
-    let run = |walker: Walker3d| {
+fn each_walker_has_his_own_way_with_doors() {
+    let run = |walker: &Walker3d| {
         let mut game = started(&wall(&[0.0]));
-        let front = hang(&mut game, 0.0, Door3d::swings().locked());
+        let front = hang(&mut game, 0.0, &Door3d::swings().locked());
         let who = send(&mut game, SOUTH, NORTH, walker);
         game.step_ticks(600).expect("ten seconds");
         let north = at(&game, who).z < -3;
         (north, door(&game, front), heard(&game))
     };
-    let (north, front, said) = run(Walker3d::new().forces_doors(seconds(1.5)));
+    let (north, front, said) = run(&Walker3d::new().forces_doors(seconds(1.5)));
     assert!(north && front.is_open() && !front.is_locked(), "{said:?}");
     let struck = said.iter().filter(|how| **how == DoorUse::Struck).count();
     assert_eq!(
@@ -302,31 +305,30 @@ fn each_walker_has_his_own_way_with_doors() -> Result {
         "{said:?}"
     );
 
-    let (north, front, said) = run(Walker3d::new().unlocks_doors());
+    let (north, front, said) = run(&Walker3d::new().unlocks_doors());
     assert!(north && front.is_open() && !front.is_locked(), "{said:?}");
 
-    let (north, front, said) = run(Walker3d::new().passes_doors());
+    let (north, front, said) = run(&Walker3d::new().passes_doors());
     assert!(
         north && front.is_shut() && front.is_locked() && said.is_empty(),
         "{said:?}"
     );
 
-    let (north, front, said) = run(Walker3d::new().leaves_doors());
+    let (north, front, said) = run(&Walker3d::new().leaves_doors());
     assert!(!north && front.is_shut() && said.is_empty(), "{said:?}");
-    Ok(())
 }
 
 /// Ten who come from both sides to one door are all through it in half a minute.
 #[test]
 fn a_crowd_comes_through_one_door() -> Result {
     let mut game = started(&wall(&[0.0]));
-    hang(&mut game, 0.0, Door3d::swings());
+    hang(&mut game, 0.0, &Door3d::swings());
     let mut who = Vec::new();
     for index in 0..10_i32 {
         let side = if index % 2 == 0 { 1 } else { -1 };
         let x = num(0.9) * (index / 2) - num(1.8);
         let [from, to] = [side, -side].map(|side| vec3(x, 0, side * 4));
-        who.push(send(&mut game, from, to, Walker3d::new()));
+        who.push(send(&mut game, from, to, &Walker3d::new()));
     }
     for _ in 0..1800 {
         game.step()?;
@@ -345,7 +347,7 @@ fn a_crowd_comes_through_one_door() -> Result {
 #[test]
 fn a_leaf_neither_throws_nor_pins_anybody() -> Result {
     let mut game = started(&wall(&[0.0]));
-    let front = hang(&mut game, 0.0, Door3d::swings());
+    let front = hang(&mut game, 0.0, &Door3d::swings());
     let person = (Transform3d::at(0.1, 0, -0.5), body(), Walker3d::new());
     let person = game.spawn(person)?;
     let stood = at(&game, person);
@@ -391,11 +393,11 @@ fn a_leaf_neither_throws_nor_pins_anybody() -> Result {
 #[test]
 fn a_crate_behind_a_door_keeps_it_shut() -> Result {
     let mut game = started(&wall(&[0.0, 4.0]));
-    let front = hang(&mut game, 0.0, Door3d::swings().one_way());
-    hang(&mut game, 4.0, Door3d::swings());
+    let front = hang(&mut game, 0.0, &Door3d::swings().one_way());
+    hang(&mut game, 4.0, &Door3d::swings());
     let crated = Collider3d::cuboid(0.8, 0.8, 0.8).standing().on(GROUND);
     game.spawn((Transform3d::at(0.2, 0, -0.5), crated))?;
-    let guard = send(&mut game, SOUTH, NORTH, Walker3d::new());
+    let guard = send(&mut game, SOUTH, NORTH, &Walker3d::new());
     arrives(&mut game, guard, 1200);
     assert!(!door(&game, front).is_open());
     assert!(
@@ -410,10 +412,10 @@ fn a_crate_behind_a_door_keeps_it_shut() -> Result {
 #[test]
 fn leaves_pair_slide_lift_and_stop_at_walls() -> Result {
     let mut game = started(&[]);
-    let left = hang(&mut game, 0.0, Door3d::swings().locked());
-    let right = hang(&mut game, 0.9, Door3d::swings().on_the_right());
-    let slides = hang(&mut game, 5.0, Door3d::slides().shuts_after(seconds(1)));
-    let lifts = hang(&mut game, -5.0, Door3d::lifts().takes(seconds(2)));
+    let left = hang(&mut game, 0.0, &Door3d::swings().locked());
+    let right = hang(&mut game, 0.9, &Door3d::swings().on_the_right());
+    let slides = hang(&mut game, 5.0, &Door3d::slides().shuts_after(seconds(1)));
+    let lifts = hang(&mut game, -5.0, &Door3d::lifts().takes(seconds(2)));
     game.step()?;
     assert!(door(&game, right).is_locked(), "they lock together");
     ask(&mut game, right, Asks::Open(SOUTH));
@@ -450,7 +452,7 @@ fn leaves_pair_slide_lift_and_stop_at_walls() -> Result {
     // A wall square to it lets it open to there and no farther.
     let beside = (vec3(-0.75, 1.5, -1.5), vec3(0.2, 3, 2));
     let mut game = started(&[beside]);
-    let front = hang(&mut game, 0.0, Door3d::swings().turns(Angle::degrees(170)));
+    let front = hang(&mut game, 0.0, &Door3d::swings().turns(Angle::degrees(170)));
     ask(&mut game, front, Asks::Open(SOUTH));
     game.step_ticks(90)?;
     let place: Transform3d = game.get(front)?;
@@ -466,8 +468,8 @@ fn leaves_pair_slide_lift_and_stop_at_walls() -> Result {
 fn a_door_is_part_of_the_world() -> Result {
     let walls = wall(&[0.0]);
     let mut game = started(&walls);
-    hang(&mut game, 0.0, Door3d::swings().shuts_after(seconds(0.5)));
-    send(&mut game, SOUTH, NORTH, Walker3d::new());
+    hang(&mut game, 0.0, &Door3d::swings().shuts_after(seconds(0.5)));
+    send(&mut game, SOUTH, NORTH, &Walker3d::new());
     game.step_ticks(130)?;
     game.start_recording()?;
     let mut seen = Vec::new();
@@ -489,7 +491,7 @@ fn a_door_is_part_of_the_world() -> Result {
 #[test]
 fn a_shut_door_hides_and_muffles() -> Result {
     let mut game = started(&wall(&[0.0]));
-    let front = hang(&mut game, 0.0, Door3d::swings());
+    let front = hang(&mut game, 0.0, &Door3d::swings());
     let senses = Senses3d::of(PEOPLE).sight(12, Angle::degrees(120));
     let facing = Transform3d::from(NORTH).facing(vec3(0, 0, 1));
     let guard = game.spawn((facing, body(), Walker3d::new(), senses))?;

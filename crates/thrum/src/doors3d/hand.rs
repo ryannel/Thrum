@@ -77,7 +77,7 @@ impl Doors3d<'_> {
             }
         }
         let (_, entity) = best?;
-        self.doors.get_mut(entity).map(|(who, door)| (who, door))
+        self.doors.get_mut(entity)
     }
 
     /// One door, by its entity.

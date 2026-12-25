@@ -27,6 +27,7 @@ chapter with the SDK reference.
 - [Doors, chains and cranes](joints.md): Hinges, slides, balls, welds and tethers between 3D bodies, and when they break.
 - [Drive a car](cars.md): Four wheels under a body, a road to drive them on, a camera that chases them and a test that drives.
 - [Characters with a mind of their own](minds.md): People who go where a rule sends them, round walls and one another, by the hundred, and guards who look, listen and remember.
+- [A door](doors.md): Doors that swing, slide or lift, locked or not, which walkers and players open and which hide and muffle.
 - [Run on the Mac, in Chrome and on the simulator](run.md): Run a game, pick a scene, record a run and replay it.
 - [Test a game with no window](testing.md): Step a game in a Cargo test, press its controls and read its world, and play it over a thousand seeds to compare two settings.
 - [Show a game's interface](interface.md): A status display, a pause menu, a choice of cards, and title and result pages.
