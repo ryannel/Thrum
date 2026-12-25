@@ -60,6 +60,7 @@ Each tool describes its own arguments, and `docs` with `{"name":"tool:picture"}`
 | Check the source on disk | `check`, which answers with the file, the line and a fix. `cook` first brings in changed art and sound |
 | Bring a saved edit in | `reload`, or [`experiment`](compare.md#see-what-a-save-changed), which also shows what it changed |
 | See the picture | `picture`. `small` costs a quarter to read. `step` steps a paused game first, `show` draws [minds](minds.md) or [joints](joints.md#see-what-holds-what) over a 3D game, and `costs` adds [what the frame cost](why.md#read-what-a-frame-cost) |
+| Hear it | [`listen`](sound.md#listen-to-the-game): how loud, what clips, what was heard and what hid it, in words, a picture and a WAV file. `ticks` steps a paused game and tells of those |
 | Read and press what is on the screen | [`screen`](#play-as-a-player-does) |
 | Drive an action by its name, on any seat | `input` |
 | Pause, step, or go back to a marked tick | `time` |
@@ -154,7 +155,8 @@ an action by its name past the screen, on any seat, and `time` to step even a ga
 An `offscreen` run opens no window, no sound output and no game pad. Its saves, settings and changed controls go
 in `target/sdk/<game>/slots` inside the project, where the next run finds them, and never among the player's own. Give
 `start` `"slots":"fresh"` for another folder of the game, such as an empty one to play as a new player, and
-`"sound":true` to hear it. The mix runs all the same, so `status` counts what a player would have heard. A shot
+`"sound":true` to hear it. The mix runs all the same, so [`listen`](sound.md#listen-to-the-game) tells what a
+player would have heard. A shot
 and a trace keep their saves in memory.
 
 ## See a save in the running game

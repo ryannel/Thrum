@@ -1,6 +1,7 @@
 //! CPU proofs for the 48 kHz audio buffer and game-side handle.
 
 mod allocations;
+mod apart;
 mod buses;
 mod codec;
 mod crowd;

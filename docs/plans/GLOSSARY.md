@@ -213,6 +213,13 @@ silently in phase as a **virtual voice** when crowded out.
 ### Listener
 The position and orientation from which the mix hears spatialised sounds (normally the active camera).
 
+### Stand-in (sound)
+A sound computed from a few numbers in a `.standin.ron` file, until a recording of its name takes its place.
+
+### Coming through
+The share of a sound that a listener can tell from everything else that sounds with it, estimated by `thrum-hearing`
+pitch by pitch and ear by ear. What takes the most of the rest **hides** it.
+
 ### Layer (music)
 One of up to four length-matched recordings in a music track played in lockstep with independent gain.
 

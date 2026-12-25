@@ -62,6 +62,8 @@ pub use library::__library_load_scope;
 #[cfg(feature = "sound")]
 #[doc(hidden)]
 pub use sound::output::Heard as __Heard;
+#[cfg(feature = "sound")]
+pub use sound::{Heard, HeardSound};
 mod space;
 mod space3d;
 mod time;

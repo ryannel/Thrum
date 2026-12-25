@@ -1,6 +1,7 @@
 //! Audio source import. Shipping packages read the resulting products through `thrum-asset`.
 mod encode;
 mod source;
+mod stand_in;
 
 use std::path::{Component, Path, PathBuf};
 
@@ -10,6 +11,7 @@ use thrum_asset::audio::{
 };
 
 use crate::CookError;
+pub(crate) use stand_in::is_stand_in;
 
 /// The cooked form to emit.
 #[derive(Clone, Copy, Debug)]
@@ -220,15 +222,20 @@ fn loop_point(path: &Path, frames: u32, seconds: Option<f64>) -> Result<Option<u
         .transpose()
 }
 
-/// Cook a WAV or Ogg Vorbis source into a 48 kHz sound or music product.
+/// Cook a WAV or Ogg Vorbis source, or a stand-in's description, into a 48 kHz sound or music product.
 ///
 /// # Errors
 /// Names the source and the reason its format, PCM data or loop point was refused.
 pub fn cook_audio(path: &Path, bytes: &[u8], kind: AudioKind) -> Result<Vec<u8>, CookError> {
     let error = |reason| CookError::Source(format!("{}: {reason}", path.display()));
-    let source = source::read(bytes).map_err(error)?;
-    let channels = source.channels;
-    let samples = source::at_output_rate(source).map_err(error)?;
+    let (channels, samples) = if is_stand_in(path) {
+        let text = std::str::from_utf8(bytes).map_err(|why| error(why.to_string()))?;
+        (1, stand_in::compute(text).map_err(error)?)
+    } else {
+        let source = source::read(bytes).map_err(error)?;
+        let channels = source.channels;
+        (channels, source::at_output_rate(source).map_err(error)?)
+    };
     let frames = u32::try_from(samples.len() / usize::from(channels))
         .map_err(|_| error("too many audio frames".into()))?;
     match kind {

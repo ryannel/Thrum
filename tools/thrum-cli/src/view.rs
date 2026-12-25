@@ -28,7 +28,7 @@ use crate::{
 
 mod kept;
 mod panels;
-mod sheet;
+pub(crate) mod sheet;
 pub(crate) mod words;
 
 pub(crate) fn command() -> (&'static str, CliEntry) {

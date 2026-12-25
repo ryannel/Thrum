@@ -176,6 +176,7 @@ impl Assets {
                     .is_some_and(|name| {
                         name.ends_with(".sheet.ron")
                             || name.ends_with(".music.ron")
+                            || name.ends_with(".standin.ron")
                             || Path::new(name).extension().is_some_and(|extension| {
                                 extension.eq_ignore_ascii_case("wav")
                                     || extension.eq_ignore_ascii_case("ogg")
@@ -308,6 +309,26 @@ impl Assets {
             self.sheet_groups.len(),
             SCENE_SHEET_SLOTS
         )
+    }
+
+    /// The sounds that are still computed and have no recording, in a sentence for the maker.
+    pub(crate) fn stand_ins(&self) -> Option<String> {
+        let inventory: Value = serde_json::from_str(&self.inventory).ok()?;
+        let records = inventory.as_array()?.iter();
+        let names: Vec<&str> = records
+            .filter(|record| record["stand_in"] == true)
+            .filter_map(|record| record["sound"].as_str())
+            .collect();
+        let sounds = match names.len() {
+            0 => return None,
+            1 => "1 sound is a stand-in".to_owned(),
+            several => format!("{several} sounds are stand-ins"),
+        };
+        Some(format!(
+            "{sounds}: {}. A recording named like one, such as {}.wav, takes its place",
+            names.join(", "),
+            names[0]
+        ))
     }
 
     pub(crate) fn sheet_slots_json(&self) -> Value {

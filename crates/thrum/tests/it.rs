@@ -37,6 +37,8 @@ mod input;
 mod joints3d;
 mod lights;
 mod lights3d;
+#[cfg(feature = "sound")]
+mod listen;
 #[cfg(feature = "multiplayer")]
 mod match3d;
 mod menu_requests;

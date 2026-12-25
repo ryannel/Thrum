@@ -95,6 +95,8 @@ pub(crate) fn run(
     if command.mode == Mode::Ios {
         return ios::run(cargo, command, output, digest, dev, browser, ios_env);
     }
+    // A game that is only heard ends by itself, and nobody works it.
+    let listens = command.game_args.iter().any(|arg| arg == "--thrum-listen");
     let single_run = command.bind.is_some()
         || command.join.is_some()
         || command.mode == Mode::Shot
@@ -103,16 +105,20 @@ pub(crate) fn run(
         || command
             .game_args
             .iter()
-            .any(|arg| matches!(arg.as_str(), "--thrum-fixed" | "--thrum-realtime"));
+            .any(|arg| matches!(arg.as_str(), "--thrum-fixed" | "--thrum-realtime"))
+        || listens;
     let executable = build(cargo, digest, command.mode, dev)?;
     if single_run {
-        let _watch =
-            if command.mode == Mode::Shot || command.bind.is_some() || command.join.is_some() {
-                None
-            } else {
-                Some(cargo.assets.watch(cargo.directory, cargo.legacy, false)?)
-            };
-        let tools = (dev && command.replay.is_none())
+        let _watch = if command.mode == Mode::Shot
+            || listens
+            || command.bind.is_some()
+            || command.join.is_some()
+        {
+            None
+        } else {
+            Some(cargo.assets.watch(cargo.directory, cargo.legacy, false)?)
+        };
+        let tools = (dev && command.replay.is_none() && !listens)
             .then(|| tools_page::Server::start(cargo.directory, false, browser))
             .transpose()?;
         let link = tools.as_ref().and_then(|server| server.link.as_ref());

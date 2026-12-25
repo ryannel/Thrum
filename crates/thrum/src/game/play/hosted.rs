@@ -62,6 +62,8 @@ mod shapes;
 mod solids;
 #[cfg(feature = "dev")]
 mod tools;
+#[cfg(all(feature = "sound", target_os = "macos"))]
+mod unseen;
 #[cfg(target_os = "macos")]
 mod watched;
 mod wheels;
@@ -272,6 +274,10 @@ impl Hosted {
         }
         #[cfg(feature = "sound")]
         let deep = game.is_3d();
+        #[cfg(all(feature = "sound", feature = "dev"))]
+        let keeps = game.dev_link.is_some();
+        #[cfg(all(feature = "sound", not(feature = "dev")))]
+        let keeps = false;
         #[cfg(all(feature = "sound", any(target_os = "macos", target_os = "ios")))]
         {
             game.screen.speaker.get_mut().hearer = assets.hearer.clone();
@@ -281,6 +287,7 @@ impl Hosted {
                 &assets.tracks,
                 assets.store.as_deref(),
                 deep,
+                keeps,
             );
         }
         #[cfg(all(feature = "sound", target_arch = "wasm32"))]
@@ -290,6 +297,7 @@ impl Hosted {
             &assets.tracks,
             cooked.as_ref(),
             deep,
+            keeps,
         );
         #[cfg(feature = "dev")]
         let (controls, settings_count) = Self::makers_controls(&game)?;

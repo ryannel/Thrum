@@ -1,8 +1,8 @@
 # Give a game sound
 
-Sound is on by default. A game plays its sounds on the Mac, in Chrome and on the iPhone simulator, and
-a test hears what it played without a device. Put recordings under `assets/` and the tool cooks them
-with the rest of the game's art.
+Sound is on by default. A game plays its sounds on the Mac, in Chrome and on the iPhone simulator. Put
+recordings under `assets/` and the tool cooks them with the rest of the game's art. Nobody has to be there to hear
+it: [`thrum listen`](#listen-to-the-game) says how loud it is, what clips, what was heard and what hid it.
 
 ## Add sounds and music
 
@@ -37,6 +37,50 @@ in place. A change to a track's list of layers changes the game's constants, so 
 and starts it again, and the old game keeps its old music until then.
 
 The examples in this chapter spell out what `src/art.rs` would hold, so each one stands alone.
+
+## Start before you have recordings
+
+A game without a single recording can still knock, step and creak. Save a small file that ends in `.standin.ron`
+where the recording will be, and the tool computes the sound:
+
+```ron
+Knock(weight: 0.8, hardness: 0.3)
+```
+
+As `assets/sounds/knock.standin.ron` that is `art::sounds::KNOCK`, like any other sound. Every knob may be left out,
+so `Knock()` is a file too.
+
+| Stand-in | Knobs |
+|---|---|
+| `Knock(..)` | `weight`, from a tap on a box to a fist on a door, and `hardness`, from cloth to bare wood |
+| `Step(..)` | `weight`, and `softness`, from stone to grass |
+| `Creak(..)` | `seconds`, and `pitch`, from a floorboard to a small hinge |
+| `Click(..)` | `pitch`, and `hardness`, from a rubber key to a steel latch |
+| `Chime(..)` | `hz`, and how many `seconds` it rings |
+| `Hum(..)` | `hz`, and `roughness`, from a transformer to an engine. It loops without a seam |
+| `Gust(..)` | `gusts`, how much the wind swells, and `howl`, how much it whistles. It loops without a seam |
+
+`hz` and `seconds` are what they say, and the other knobs go from 0 to 1 with 0.5 in the middle. `take` makes another of
+the same kind, so four steps are `Step(take: 1)` to `Step(take: 4)` in four files, for `play_any`.
+
+A stand-in tells you that something is heard, where and when. It isn't what a finished game sounds like, and it doesn't
+pretend to be: `thrum check` names every sound that is still one, and so does an export. Save `knock.wav` beside
+`knock.standin.ron` and the recording takes its place, with no change to the code. Then delete the stand-in.
+
+### Bring in a recording
+
+[Get art and sound](art.md) names the places with free recordings, and their licences. A phone in a quiet room does for
+doors, steps, cloth and switches. Any `.wav` or `.ogg` will do, at any rate, and the cook brings it to 48 kHz.
+
+Before you save one into the game:
+
+- Cut the silence before the sound. Fifty milliseconds of it make a shot feel late.
+- Use one channel for anything with a place in the world. Two are for music and for a sound heard as it is.
+- Keep three to six takes of whatever repeats, such as steps and hits, and play them with `play_any`.
+- Record the licence and the page it came from beside your sources.
+
+`thrum listen assets/sounds/knock.wav` then says what is wrong with the file by itself: that it clips, starts late, leans
+to one side, or is so quiet that no volume in the game will save it.
 
 ## Play a sound when something happens
 
@@ -279,6 +323,65 @@ fn quiet(mut ui: Ui<'_>, mut mix: Screen<'_, Mix>) {
 
 A rule can't take `Screen<Mix>`: the compiler refuses it, since the mix belongs to one screen.
 
+## Listen to the game
+
+```sh
+thrum listen
+thrum listen --for 30 --scene Cellar
+thrum listen --plan walk.json
+```
+
+`thrum listen` plays the game without a window, a picture or a loudspeaker, much faster than it lasts, and says what a
+player would have heard. `--plan` presses keys meanwhile, as it does for [a film](run.md#film-what-a-player-does), and `--take` or `--replay` plays
+a turn that was kept. It answers with a WAV file, a picture and this:
+
+```text
+20.0 s at -22.0 LUFS in all. The loudest moment is -17.6 LUFS at 16.2 s, and the true peak -5.2 dBTP.
+
+Heard, the loudest first (LUFS):
+  -17.3  music/night: calm all the time, in the middle: clear
+  -25.4  sounds/heavy_2 x6 from 2.5 to 15.7 s, a little right: clear  [creature_sounds, src/view.rs:254]
+  -35.2  sounds/breath for 4.7 s, in the middle (14 off, ahead) on thing: HIDDEN by music/night, 5 % comes through, 9 dB under it
+
+Played and not heard:
+  sounds/bell: it was out of range. It was 40 off, ahead, and it carries 12  [bells, src/view.rs:31]
+
+Nothing has asked for these since the game started: sounds/growl, sounds/key
+```
+
+- **LUFS** is loudness as broadcasters measure it, the way an ear weighs it. A finished game is commonly near -24 on a
+  television and -18 on a phone. 1 LUFS is 1 dB.
+- **CLIPS** heads a line of its own when the mix went over the top, with how far, when, and what was loudest there. The
+  limiter then squashes everything, so turn that sound down.
+- **What comes through** is the share of a sound that an ear can still tell from the rest, pitch by pitch, each ear by
+  itself. Under half is `mostly hidden`, and the sound that hides most of it is named. A sound may be under another and
+  still be `clear`, if its pitch is one the other leaves free.
+- **Where** is what the ears got, and in brackets where the thing was for the camera. A sound that is played at a place
+  with nothing near it says so: often that place was worked out wrong.
+- The line in brackets is the one that played it.
+- The last lists are the sounds that were asked for and not heard, with [the reason](#find-out-why-a-sound-was-not-heard),
+  and those that nothing asked for at all.
+
+`--all` tells of each play, with its place and its level. The picture has the loudness, what was in the sound at each
+pitch with the names on it, and a line for each sound that is green where it comes through and red where it is hidden.
+
+`thrum mcp` has the same for the game that is running. `listen` with `{"ticks":300}` plays a paused game on and tells of
+those five seconds. `listen` with `{"seconds":20}` tells of the last twenty of a game that somebody is playing, of which
+two minutes are kept, and `"all":true` is `--all`.
+
+### Make a sound come through
+
+Somebody says that the steps are too quiet under the rain. Listen, change a number, and listen again:
+
+```text
+  -24.6  sounds/rain all the time, in the middle: clear
+  -41.0  sounds/step x8 from 0.5 to 9.1 s, in the middle: HIDDEN by sounds/rain, 9 % comes through, 14 dB under it
+```
+
+The step's own `.volume(..)` is the first number to try. Doubling it adds 6 dB. When the step is loud enough and still
+hidden, both live at the same pitch, and the rain is what to turn down while someone walks: `shown.of(rain).volume(0.5)`,
+or `music.layer(..)` for a layer of the music.
+
 ## Find out why a sound was not heard
 
 The first time a sound does not play for one of these reasons, the game says so in its output, or in the page's
@@ -315,9 +418,52 @@ fn a_ship_900_metres_off_is_out_of_earshot() -> Result {
 }
 ```
 
+## Measure the mix in a test
+
+`game.listen()` hears a test's game from there on, and `game.heard()` returns what was heard as a `Heard`. A picture
+then follows every tick, since frame functions play the sounds. It needs the game's cooked recordings, which `thrum
+check --cook` makes.
+
+```rust,no_run
+use thrum::prelude::*;
+use thrum::{Heard, HeardSound};
+
+const VOICE: SoundAsset = SoundAsset::new("sounds/voice");
+const NIGHT: MusicAsset = MusicAsset::new("music/night", &["calm"]);
+
+fn night(scene: &mut Scene) {
+    scene.each_frame(|mut music: Screen<'_, Music>| music.track = NIGHT);
+    scene.on_enter(|mut entities: Entities<'_>| {
+        entities.spawn((Transform2d::at(-3, 0), Sound::looping(VOICE)));
+    });
+}
+
+#[test]
+fn the_voice_is_heard_through_the_music() -> thrum::Result {
+    let mut game = Game::new("Night").scene(night).test()?;
+    game.listen()?;
+    game.step_for(seconds(10))?;
+    let heard: Heard = game.heard();
+    let voice: HeardSound<'_> = heard.of(VOICE);
+    assert!(voice.came_through() > 0.6, "{heard}");
+    assert!(voice.side() < 0.0, "he stands on the left");
+    assert_eq!(heard.clipped(), seconds(0));
+    assert!(heard.of_music(NIGHT).loudness() < voice.loudness());
+    Ok(())
+}
+```
+
+A `Heard` prints as the report above, so a failed test says what was wrong. `heard.loudness()` and `heard.peak()` are of the
+whole, `clipped()` is how long the limiter had to hold it down, and `save("target/night.wav")` keeps the sound. Of one
+sound, `times()`, `loudness()`, `side()` from -1 to 1, `came_through()` from 0 to 1, `over()` in dB over everything else,
+and `hidden_by()`.
+
+A [playtest](testing.md) asks the same with `test.listens()`, and a number such as `game.heard().of(VOICE).came_through()`
+then shows whether a changed setting drowns the voice.
+
 ## Hear sound in a test
 
-A test needs no device. After a picture, the test screen reports what it said:
+Without its recordings a test still knows what was played. After a picture, the test screen reports what it said:
 
 - `screen.sounds()` lists each `PlayedSound` the pictures started since the last read, in order, with
   its `sound`, its place `at` or, in a 3D scene, `at3d` (both `None` for a sound heard as it is), `radius`,
