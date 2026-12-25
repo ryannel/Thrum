@@ -31,7 +31,9 @@ pub use frame_threads::before_frame_work;
 pub use history::{HistoryError, HistoryGame, RuntimeHistory};
 pub use input::{ControlBinding, InputFrame, InputFrameError};
 pub use publication::{PublicationChanges, PublicationPage};
-pub use registered_world::{ChunkedVisit, EntityWriter, RegisteredWorldError};
+pub use registered_world::{
+    ChangePoint, ChangedSlots, ChunkedVisit, EntityWriter, RegisteredWorldError,
+};
 pub use runtime::{
     ColumnRead, ExecutionMode, Executor, GameRuntime, LiveSlot, PublicationMode, Read2, ReadPermit,
     RegisteredSystem, RuleColumn, RuleRows, RuleSetIdentity, RuleStorage, RuntimeCapture,

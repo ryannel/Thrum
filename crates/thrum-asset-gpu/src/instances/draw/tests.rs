@@ -17,11 +17,8 @@ fn validate(name: &str, source: &str) -> naga::Module {
 
 #[test]
 fn the_shaders_compile_on_each_scene_and_as_casters() {
-    for (wanted, secondary) in [("Scene", false), ("SecondaryScene", true)] {
-        let (name, scene) = thrum_render::composed_sources()
-            .into_iter()
-            .find(|(name, _)| *name == wanted)
-            .expect("a composed scene");
+    for (name, secondary) in [("Scene", false), ("SecondaryScene", true)] {
+        let scene = thrum_render::composed_source(name);
         let entries = if secondary {
             model::SECONDARY
         } else {

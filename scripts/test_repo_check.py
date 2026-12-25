@@ -656,12 +656,15 @@ class RepositoryChecks(unittest.TestCase):
 
             run.side_effect = cargo_tree
             errors = repo_check.check_shipping_runtime_closures(Path("."), "1.99.1")
-            self.assertEqual(run.call_count, 4)
+            self.assertEqual(run.call_count, len(repo_check.SHIPPING_RUNTIME_TARGETS))
         self.assertEqual(errors, [
             *(f"v1-game on {mac} includes authoring package: {name}"
               for name in ("hound", "lewton", "ogg", "rubato", "thrum-cook")),
             *(f"v1-game-ios on {ios} includes authoring package: {name}"
               for name in ("libsqlite3-sys", "rusqlite", "thrum-source")),
+            *(f"{package} on {mac} includes authoring package: {name}"
+              for package in ("thrum-starter", "skylark")
+              for name in ("hound", "lewton", "ogg", "rubato", "thrum-cook")),
         ])
 
     def test_sdk_headless_closure_uses_only_skylarks_normal_dependencies_without_defaults(self):

@@ -144,7 +144,7 @@ One tick, in the order it happens:
   their hash. `HEAD` is 64 bytes, names a manifest and is replaced atomically. A reader sees the old set or the new one,
   never a mix, and needs no lock.
 - **One cooker writes; games only read.** `thrum-cook/src/cas.rs` takes a lock file. A shipped game does not link
-  `thrum-cook`: `python3 scripts/g5_shipping_links.py` builds one and looks.
+  `thrum-cook`: `scripts/repo_check.py` reads what each one is built from.
 - **A cook key names everything that shaped the output** (`thrum-cook/src/cooker/identity.rs`): library versions, the
   container format, the recipe version, the settings and every input's path and hash. Change what a cook writes and its
   recipe version must change, or old output is served as new. That version is the digest of the recipe's golden outputs.

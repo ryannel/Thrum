@@ -2,6 +2,8 @@
 
 use thrum_app::arguments::{Argument, Stop};
 
+use crate::Error;
+
 /// What `--help` says after the list.
 pub(super) const TOOL: &str = "`thrum run` builds the game and passes these for you. `thrum shot picture.png` draws a picture and \
 opens no window. What follows a lone -- is left for the game's own code to read.";
@@ -35,6 +37,7 @@ arguments! {
     "--thrum-paired" "<name>": "Draw a picture whenever `thrum-bench pairs` asks, in turns with another build. Opens no window.";
     ["multiplayer"] "--thrum-host" "<address>": "Host a match on this address, such as 127.0.0.1:0.";
     ["multiplayer"] "--thrum-join" "<ticket>": "Join a match.";
+    ["sound"] "--thrum-sound" "<on|off>": "Whether the speakers play. Without it only a game in a window is heard.";
     ["sound"] "--thrum-sound-tap" "<file.wav>": "Write the mix there and play nothing.";
     ["sound"] "--thrum-sound-tap-seconds" "<seconds>": "How much of the mix to write.";
     "--thrum-entry-in" "<file>": "Enter the scene a stopped game was in.";
@@ -44,10 +47,12 @@ arguments! {
     ["dev"] "--thrum-dev-link" "<address>": "Answer the tools that listen there.";
     ["dev"] "--thrum-check-candidate" "<receipt>": "Start without a device, check and end.";
     ["dev"] "--thrum-trace-content" "<file>": "Read the content records a run was kept with.";
+    "--thrum-log" "<level>": "Print what the engine logs, such as warn or wgpu=info.";
     "--thrum-pad-script" "<file>": "Play a scripted pad.";
     "--thrum-pad-trace" "<file>": "Write what the pad gave.";
     ["ui"] "--thrum-window-interface-proof" "<file>": "Play a scripted interface in the window.";
     "--thrum-proof-window" "<folder>": "Film the window on request.";
+    "--thrum-full-screen" "<seconds>": "Go to full screen, check the pictures for that long and end.";
     "--thrum-window-witness" "<file>": "Write what the window showed.";
     "--thrum-window-pointer-proof" "<file>": "Write what the window showed, with a moving pointer.";
 }
@@ -68,4 +73,16 @@ pub(super) fn left_out(stop: Stop) -> Stop {
         }
         help @ Stop::Help(_) => help,
     }
+}
+
+/// What a wrong value of an argument is refused with: the argument as it was given, and why.
+pub(super) fn wrong_value(flag: &str, value: &str, refused: &Error) -> Error {
+    let takes = ARGUMENTS.iter().find(|argument| argument.name == flag);
+    let takes = takes.map_or("", |argument| argument.value);
+    Error::refused(
+        refused.code(),
+        format!("{flag} {value}"),
+        refused.why(),
+        format!("It takes {takes}. Correct it and start again."),
+    )
 }

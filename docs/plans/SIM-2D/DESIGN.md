@@ -27,12 +27,31 @@ A rule gathers circles in slot order and calls `CircleIndex::build`, which keeps
 then asks for overlaps, the nearest few or a swept hit, and gets the answers in a fixed order. The index is thrown away
 and rebuilt each tick. After a rewind it is built again from the restored world, so nothing about it is saved.
 
+An SDK game's `Space2d` keeps its grids instead, one for each layer (`thrum/src/space/standing.rs`, `MovingCircles`). It is
+told which slots' collider or transform was written and puts only those right, so a still crowd costs nothing. There are two:
+where things stand now, and where they stood when the tick began. Its answers are sorted by distance or by entity, so the
+order in which circles wait in a grid is never seen. A sweep widens its search by the furthest that anything of the layer has
+moved in the tick. What one question costs, in nanoseconds, in a crowd that stands 1.25 units apart with a cell of 2 (M3 Max,
+load 41 from other work, 24 December 2026; `crowd-sdk-run`'s `capacity-costs queries`):
+
+| | 1,000 colliders | 10,000 |
+|---|---|---|
+| `within` 2 units | 170 | 160 |
+| `nearest`, within 4 units | 330 | 300 |
+| `nearest`, anywhere | 540 | 460 |
+| The same three at the tick's start | 230, 430, 540 | 220, 370, 460 |
+| A ray of 5 units, now or at the start | 190 | 200 |
+| The sweep of a body's motion | 220 | 220 |
+
+When each of these looked at every collider of the layer, a sweep took 90 µs among 1,000 and 1,000 µs among 10,000.
+
 ### A tick with bodies
 
 `physics::step` is one rule that a scene names once. Rules before it push bodies, and rules after it read its contacts.
 
-1. It gathers every `Body2d` and turns the level's solid pieces into static bodies (`thrum/src/physics.rs`).
-2. `BodyStep::step` checks its input, orders bodies by identity and wakes what has been disturbed. A refusal moves
+1. It gathers every `Body2d`. The level's solid pieces are static bodies, made once for each build of the level
+   (`thrum/src/physics.rs`), and only those near a moving body take part in a step (`FixedBodies`).
+2. `BodyStep::step_among` checks its input, orders bodies by identity and wakes what has been disturbed. A refusal moves
    nothing.
 3. It finds pairs, builds contact points, and matches each to the impulse the same point carried last tick.
 4. It solves four sub-steps of contacts, then bounce, and commits positions, turns and velocities.
@@ -66,7 +85,7 @@ leave open is the bits of a NaN, which no `Number` operation reads and which enc
 - **Stick input enters through `Number::from_axis`**, which rounds to the 16-bit grid the network sends. A local player
   and a remote one feed the rules the same number.
 - **A tick that would commit a number that is not finite is refused whole**, before anything is committed
-  (`validate_profile` in `registered_world.rs`).
+  (`validate_written` in `registered_world.rs`). Each value is checked where it is written.
 - **Positions keep millimetres below 16,384 units** at one unit to a metre.
 
 **Fixed point lost.** Photon Quantum shows it works. It needs overflow rules on every multiply, a slow divide and a

@@ -42,13 +42,10 @@ pub(crate) fn validate_scene(name: &str, scene: &str, secondary: bool, turn: usi
 /// The scene variants are met one by one where the material hooks are.
 #[test]
 fn model_shaders_compile_on_every_vertex_stage() {
-    for wanted in ["Scene", "SecondaryScene"] {
-        let (name, scene) = thrum_render::composed_sources()
-            .into_iter()
-            .find(|(name, _)| *name == wanted)
-            .expect("a composed scene");
+    for name in ["Scene", "SecondaryScene"] {
+        let scene = thrum_render::composed_source(name);
         for turn in 0..SKINS.len() {
-            validate_scene(name, &scene, wanted == "SecondaryScene", turn);
+            validate_scene(name, &scene, name == "SecondaryScene", turn);
         }
     }
     for skinned in SKINS {

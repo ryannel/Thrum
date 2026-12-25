@@ -66,24 +66,37 @@ fn a_swell_overturns_at_the_ledge_of_a_reef() {
     assert!(released > 0.1 && released < 2. * event[5] * wave.amplitude);
 }
 
-#[test]
-fn the_same_swell_over_a_flat_bed_does_not_overturn() {
-    let (_, wave) = reef();
-    let flat = Bed::new([0.0, 0.0], 1.0, [121, 2], vec![-9.0; 242]).unwrap();
-    let quiet = section(&flat, wave);
-    let no_lip = quiet.breaker().unwrap();
-    assert!(no_lip.strike().is_none());
-    assert_eq!(no_lip.roller().len(), 0);
+/// The free surface over a bed at half the resolution of a section, which costs an eighth. A swell that does
+/// not overturn is followed for whole periods, so it is the dear one to solve.
+fn half_as_fine(bed: &Bed, wave: Component) -> super::step::Solve {
+    let step = 2. * 120. / super::PANELS as f64;
+    let floors: Vec<f64> = (0..super::PANELS / 2)
+        .map(|i| bed.height([step * (i as f64 + 0.5), 0.]).unwrap())
+        .collect();
+    super::step::integrate(
+        &floors,
+        step,
+        wave.frequency(),
+        wave.amplitude,
+        super::STEPS / 2,
+    )
+    .expect("a wet transect")
 }
 
 #[test]
-fn a_small_swell_does_not_overturn_at_the_ledge() {
+fn a_swell_overturns_only_where_it_is_high_and_the_bed_rises() {
     let (bed, wave) = reef();
+    assert!(half_as_fine(&bed, wave).impact.is_some());
     let small = Component {
         amplitude: 0.3,
         ..wave
     };
-    assert!(section(&bed, small).breaker().unwrap().strike().is_none());
+    let flat = Bed::new([0.0, 0.0], 1.0, [121, 2], vec![-9.0; 242]).unwrap();
+    for (bed, wave) in [(&bed, small), (&flat, wave)] {
+        let quiet = half_as_fine(bed, wave);
+        assert!(quiet.impact.is_none());
+        assert_eq!(quiet.roller.len(), 0);
+    }
 }
 
 #[test]

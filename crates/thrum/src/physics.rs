@@ -23,8 +23,8 @@ use thrum_core::{
 use thrum_sim2d::{
     Shape,
     bodies::{
-        Body, BodyEntry, BodyKind, BodyShape, BodyStep, ContactEventKind, Contacts, Rotation,
-        Settings, StepError, StepStats,
+        Body, BodyEntry, BodyKind, BodyShape, BodyStep, ContactEventKind, Contacts, FixedBodies,
+        Rotation, Settings, StepError, StepStats,
     },
 };
 
@@ -1048,6 +1048,7 @@ thread_local! {
 struct Scratch {
     step: BodyStep,
     entries: Vec<BodyEntry>,
+    level: LevelBodies,
     events: Vec<thrum_sim2d::bodies::ContactEvent>,
     carried: Vec<Carried>,
     /// The bodies whose entities are attached to others, in entity order.
@@ -1159,6 +1160,27 @@ struct Carried {
     rotation: Rotation,
     linear: Vector,
     angular: N,
+}
+
+/// The static bodies of a level, for as long as the level stays as it is.
+#[derive(Default)]
+struct LevelBodies {
+    /// Which level they are of, and its pieces.
+    of: (u64, Vec<u64>),
+    bodies: FixedBodies,
+}
+
+impl LevelBodies {
+    fn follow(&mut self, level: &Level2d<'_>) {
+        let (made, pieces) = level.fixed_from();
+        if (self.of.0, self.of.1.as_slice()) != (made, pieces) {
+            let mut entries = Vec::new();
+            level_bodies(level, &mut entries);
+            level.look_at(entries.len());
+            self.bodies = FixedBodies::new(entries);
+            self.of = (made, pieces.to_vec());
+        }
+    }
 }
 
 /// The level's fixed collision as static bodies: every solid piece on every layer.
@@ -1392,13 +1414,15 @@ fn run(
         scratch.entries.push(entry);
     }
     let count = scratch.entries.len();
-    level_bodies(level, &mut scratch.entries);
-    let stepped = scratch.step.step(
+    scratch.level.follow(level);
+    let stepped = scratch.step.step_among(
         &settings,
         &mut scratch.entries,
+        &mut scratch.level.bodies,
         &mut contacts.contacts,
         &mut scratch.events,
     );
+    level.look_at(scratch.level.bodies.given());
     stepped.map_err(|error| refusal(error, &scratch.entries))?;
     contacts.last = scratch.step.stats();
     if let Some(lost) = scratch.entries.iter().find(|entry| !entry.body.is_finite()) {

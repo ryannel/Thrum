@@ -32,6 +32,8 @@ pub(super) trait UndoColumn: Send + Sync {
         visited: &mut Vec<u32>,
     );
     fn visit_changed_slots(&self, visit: &mut dyn FnMut(u32));
+    /// Every slot the record puts back, the structural ones too.
+    fn visit_slots(&self, visit: &mut dyn FnMut(u32));
     fn has_rows(&self) -> bool;
     fn can_coalesce_without_drop_order(&self) -> bool;
     fn clear(&mut self);
@@ -170,6 +172,12 @@ impl<T: Send + Sync + 'static> UndoColumn for TypedUndo<T> {
             if tick != u64::MAX {
                 visit(slot);
             }
+        }
+    }
+
+    fn visit_slots(&self, visit: &mut dyn FnMut(u32)) {
+        for &(slot, _) in &self.rows {
+            visit(slot);
         }
     }
 

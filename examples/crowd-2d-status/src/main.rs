@@ -7,17 +7,24 @@ mod browser;
 fn main() {}
 
 #[cfg(target_os = "macos")]
-fn main() -> Result<(), thrum_app::GameError> {
+fn main() {
     use std::{env, path::PathBuf};
 
     use crowd_2d_status::CrowdStatus;
-    use thrum_app::{Config, ExtentWindow, GameError, InterfaceScript, WindowExtentCapture};
+    use thrum_app::{
+        Config, ExtentWindow, GameError, InterfaceScript, WindowExtentCapture,
+        arguments::{self, Stop},
+    };
 
-    let store = env::var_os("THRUM_ASSET_STORE").ok_or_else(|| {
-        GameError::Rejected(
-            "run ./dev scene examples/crowd-2d-status to cook the font store".into(),
-        )
-    })?;
+    const NAME: &str = "crowd-2d-status";
+    if let Err(stop) = arguments::read(NAME, &[], &[], env::args_os().skip(1)) {
+        arguments::end(NAME, &stop);
+    }
+    let store = env::var_os("THRUM_ASSET_STORE").unwrap_or_else(|| {
+        let argument = "THRUM_ASSET_STORE".into();
+        let cause = "it names no store of cooked fonts. ./dev scene examples/crowd-2d-status cooks one and sets it";
+        arguments::end(NAME, &Stop::Refused { argument, cause: cause.into() })
+    });
     let script = env::var_os("THRUM_CROWD_INPUT")
         .zip(env::var_os("THRUM_CROWD_WITNESS"))
         .map(|(input, output)| InterfaceScript {
@@ -26,7 +33,7 @@ fn main() -> Result<(), thrum_app::GameError> {
         });
     let game =
         || Ok::<_, GameError>(CrowdStatus::new(PathBuf::from(store).into()).with_script(script));
-    let mut config = Config::new("crowd-2d-status", "Crowd");
+    let mut config = Config::new(NAME, "Crowd");
     config.window_size = [960, 640];
     if let Some(output) = env::var_os("THRUM_CROWD_CAPTURE") {
         thrum_app::run_with_extent_capture(
@@ -43,5 +50,4 @@ fn main() -> Result<(), thrum_app::GameError> {
     } else {
         thrum_app::run_until_closed(config, game);
     }
-    Ok(())
 }

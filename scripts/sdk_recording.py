@@ -65,8 +65,7 @@ def chrome(tool, log, work, env, game, output, *options):
                         return line.decode().strip().split("=", 1)[1]
             return None
         url = wait_for(address, "tool's loopback URL", timeout=480)
-        run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
-        run(log, ["/usr/bin/caffeinate", "-di", "node", ROOT / "scripts/sdk_recording_browser.mjs",
+        run(log, ["node", ROOT / "scripts/sdk_recording_browser.mjs",
                   "replay" if options else "storage", url, output, work / "chrome"], ROOT)
 
 

@@ -260,9 +260,9 @@ pub(super) fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterato
     };
     let pieces: [Option<Part>; PARTS as usize] = match model.solid {
         Solid::Capsule => {
-            let across = size[0];
-            let straight = (size[1] - across).max(0.0);
-            let ball = [across; 3];
+            let [across, tall, depth] = size;
+            let straight = (tall - across).max(0.0);
+            let ball = [across, across, depth];
             // The far dome hangs upside down: turned half round its front-to-back axis.
             let under = piece(FAR_DOME, -straight / 2.0, ball).map(|part| {
                 let [x, y, z] = part.basis;
@@ -274,7 +274,7 @@ pub(super) fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterato
             [
                 piece(Mesh::Dome as u32, straight / 2.0, ball),
                 under,
-                piece(Mesh::Tube as u32, 0.0, [across, straight, across]),
+                piece(Mesh::Tube as u32, 0.0, [across, straight, depth]),
             ]
         }
         // The cooked models draw it.
@@ -1005,6 +1005,11 @@ mod tests {
             };
             near(span(model), [0.5, 3.5]);
             near(span(model.standing()), [2.0, 5.0]);
+        }
+        // Every piece of a capsule is as deep as its size says.
+        let flat = Model::capsule(0.5, 3).size(1, 3, 0.2);
+        for part in parts(flat, pose(Transform3d::ORIGIN), [1.0; 3]) {
+            assert!((part.basis[2][2].abs() - 0.2).abs() < 1e-5, "{part:?}");
         }
         // Shorter than its own ends, a capsule is a ball.
         assert!((span(Model::capsule(1, 0.5))[1] - 3.0).abs() < 1e-5);

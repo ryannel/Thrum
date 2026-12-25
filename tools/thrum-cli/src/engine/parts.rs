@@ -8,7 +8,6 @@
 
 use std::{
     env,
-    fs::{self, File},
     io::{self, Write as _},
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -19,7 +18,11 @@ use super::{
     release::{self, Release, say},
     set::{self, Checkout, Fit},
 };
-use crate::{Result, refusal::Refusal};
+use crate::{
+    Result,
+    fs::{self, Run as _},
+    refusal::Refusal,
+};
 
 /// The sets of a release that a game on this computer uses: while it is being made, and for its
 /// players. There are none for a computer the release was not compiled for.
@@ -56,7 +59,7 @@ pub(crate) fn rustup() -> bool {
         .arg("--version")
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    rustup.status().is_ok_and(|ended| ended.success())
+    rustup.run().is_ok_and(|ended| ended.success())
 }
 
 /// Why this computer's Rust does not do, when the tool has asked rustup for the right one.
@@ -139,7 +142,7 @@ fn load(folder: &Path) {
         .env("DYLD_INSERT_LIBRARIES", libraries)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .status();
+        .run();
 }
 
 /// Unpack `zstd`, which the system's own `tar` cannot read.
@@ -150,9 +153,9 @@ fn unpack(archive: &Path, folder: &Path) -> release::Result<()> {
         .arg(folder)
         .stdin(Stdio::piped())
         .stderr(Stdio::piped())
-        .spawn()
+        .start()
         .map_err(failed)?;
-    let read = File::open(archive).and_then(zstd::Decoder::new);
+    let read = fs::open(archive).and_then(zstd::Decoder::new);
     let unpacked = read.and_then(|mut read| {
         let mut into = tar.stdin.take().ok_or(io::ErrorKind::BrokenPipe)?;
         io::copy(&mut read, &mut into)?;

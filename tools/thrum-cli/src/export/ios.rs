@@ -2,7 +2,8 @@
 //! It builds and runs on the simulator from `xcodebuild` with no edit; a device and the App Store
 //! need the maker's own signing team, chosen in Xcode.
 
-use std::{fmt::Write as _, fs, path::Path, process::Command};
+use crate::fs::{self, Run as _};
+use std::{fmt::Write as _, path::Path, process::Command};
 
 use serde_json::{Value, json};
 
@@ -45,7 +46,7 @@ pub(super) fn export(plan: &Plan<'_>, folder: &Path) -> Result<Value> {
     for library in &libraries {
         create.arg("-library").arg(library);
     }
-    let created = create.arg("-output").arg(&framework).output()?;
+    let created = create.arg("-output").arg(&framework).run_and_read()?;
     if !created.status.success() {
         return Err(format!(
             "xcodebuild could not make the game's framework: {}",
