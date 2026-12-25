@@ -71,24 +71,38 @@ kept: the device picks the blades afresh for each picture, in the frame's comput
 
 - **Blocks** (`grass.rs`) are 8 by 8 tiles of about a metre on the nearest pages, within 105 m and in view. The processor
   lists some hundreds of them.
+- **Room** (`room.wgsl`) is settled before anything is picked. Each tile adds what it wants to a ring of distance
+  (`grass_wishes`), and one group works out from the rings how much of it there is room for (`grass_fits`): of all blades, of
+  all flowers, and how far off a blade may still be drawn in many stretches. It thins the whole picture alike, so what is
+  drawn does not depend on which group of the device ran first. A common view has room for all of it. A long lens held along
+  a meadow asks for twice as much.
 - **Tiles** (`grass_tiles` in `grow.wgsl`) that no grass grows on or nobody sees go no further. Each other tile asks for
   bunches of 64 places, by its distance.
 - **Blades** (`grass_blades`) stand on the ground as it is drawn, slid towards the coarser page and all. One takes its soil by
   how much there is of each, its colour and height from its tuft and from the same blotches that tint the ground, and its lean
-  from the wind and from who walks by. 40 bytes each go to one of four lists by how tall it is on the screen, and flowers to a
-  fifth.
-- **Drawing** (`blades.wgsl`) is five indirect draws of strips, of five stretches down to one, before the ground that they
-  hide.
+  from the wind and from who walks by. 40 bytes each go to one of four lists by how tall it is on the screen, and flowers to
+  two more, with six petals or too small for any.
+- **Flowers** stand on one blade in four at the most, and the fewer a distance leaves, the larger each is. So they cover as much
+  of the ground from near and from far, until they shrink over the last half of the way. Far ground has as much of their colour
+  (`petals_share`).
+- **Floors and walls** keep the grass out from under them. The shapes of the level are listed by the block of ground that they
+  stand over, once for each change of the level (`among.rs`), and a blade ends where the first of them begins (`under.wgsl`).
+- **Drawing** (`blades.wgsl`) is six indirect draws, strips of five stretches down to one and then flowers, before the ground
+  that they hide.
 - **Light** on a blade is its own near by and that of a whole meadow far off, and each is worked out by itself: a normal half
   way between the two may face no light and turn the blade black. The fewer blades a slower machine draws, the more of theirs
   is the meadow's, as it is on the ground between them.
-- **Width** is a pixel at the least. A picture drawn smaller than it is shown has fewer pixels to put together again, so there
-  a blade is as much broader, or it would break into beads.
+- **Width** grows with distance, so that the fewer blades there cover more of the ground, and is a pixel at the least. A picture
+  drawn smaller than it is shown has fewer pixels to put together again, so there a blade is as much broader, or it would break
+  into beads.
 
 The wind is the one that rules read: `Air::gust` and `grass_gust` are the same three waves, and tests hold both to
-`Weather::wind_at`. Waves a few metres long and each blade's own swing ride on it, which rules do not know of. Whoever moves
-leaves a trail for 1.8 seconds (`Trodden` in `crates/thrum/src/game/play/hosted/lands/meadow.rs`), and blades lean out of the
-last 32 stretches of all the trails near by.
+`Weather::wind_at`. Waves a few metres long and each blade's own swing ride on it, which rules do not know of.
+
+Whoever stands in it parts it, and whoever walks leaves a trail for 1.8 seconds (`Trodden` in
+`crates/thrum/src/game/play/hosted/lands/meadow.rs`). The 64 nearest to the eye are followed, whoever has walked before what
+never moved, and nobody farther than 70 m or higher over the ground than the grass takes a place. Blades lean out of the last 64
+stretches of all their trails.
 
 Grass costs one to two milliseconds of an M3 Max's graphics time at 1920 by 1080. These are medians of whole pictures of
 `examples/dale` before there was grass and after, taken by turns while the machine was busy (24 December 2026). The two
@@ -170,7 +184,10 @@ ground with the camera.
 **Far grass is a colour and a normal, from one function.** `grass_canopy` says what standing grass throws back: more along the
 ground than straight up, yellow light through the blades with the Sun ahead, no glare. The ground takes it over where blades
 thin out, far blades take it too, and painted pages keep how much grass they have beside their colour, so the light on them is
-found when they are drawn. A test compares the colour of a meadow from 1.7 m and from 70 m up, under five Suns.
+found when they are drawn. A test holds the red and the green of a meadow from 25 m and from 70 m up to within a quarter of
+what they are from 1.7 m, under five Suns, and another does so for one full of flowers. Its pictures are large enough for a pixel
+to be no broader than a blade at one's feet. In smaller ones the blades close the dark gaps between them, and near grass
+looks brighter than it is in a game.
 
 **Cliffs are read from the side.** A page is painted from above, so on a steep slope its texels are long. There it is read as
 coarsely across as they are long, its normals are those of a wider piece of the slope, and one more size of blocks is laid from
@@ -237,6 +254,10 @@ to a level of its own (`examples/v1-game/src/navigation.rs`).
 - **Grass throws no shadow** on anything but itself, and that one is worked out from how deep in it a point lies.
 - **Grass stands under water too**, where a river or a lake covers a soil that grows it. Ground with a `.shore` has none
   there.
+- **A meadow is still brighter from far off.** In a game, plain grass looked down on by 45 degrees gave back 0.11 of the light at
+  1.7 m, 0.12 at 6 m, 0.14 at 25 m and 0.15 at 60 m (25 December 2026). Some of that is the haze in between.
+- **Grass comes up through a model from a file** and through a floor that is an entity. Only the level's own shapes keep it out:
+  a file does not say what of its box is floor and what is a tree's shade.
 - **No blades stand in a view that the scene draws again**, such as a lake's mirror on a Mac. The ground there wears the
   colour and light of a whole meadow, as far ground does.
 - **Light that comes back from layered ground has the first soil's colour.** So does a reflection of ground outside the

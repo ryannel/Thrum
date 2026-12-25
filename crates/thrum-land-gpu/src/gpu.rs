@@ -8,7 +8,7 @@ use thrum_render::{
 
 use crate::{
     feed::{MadeSoil, Pictures, SoilLook, SoilPictures},
-    grass::{Drawers, Grass, Growers, Seen, Under},
+    grass::{Drawers, Field, Grass, Growers, Seen, Under},
     pages::{SHARP, Square, sizes},
     select::PATCH,
 };
@@ -71,6 +71,7 @@ impl Soil {
             let [r, g, b] = grass.leaf;
             self.grows = [grass.height, grass.thick, grass.dry, grass.flowers];
             self.leaf = [r, g, b, hides];
+            self.shape[3] = crate::grass::petals_share(grass);
             let [r, g, b] = grass.petals;
             let [red, green, blue] = look.far_colour;
             let light = 0.3 * red + 0.6 * green + 0.1 * blue;
@@ -929,7 +930,8 @@ pub(crate) struct Store {
     pub(crate) squares: wgpu::Buffer,
     sources: wgpu::Buffer,
     places: wgpu::Buffer,
-    pub(crate) grass: Grass,
+    /// None until a soil grows some.
+    grass: Option<Grass>,
     pub(crate) shape: wgpu::BindGroup,
     pub(crate) whole: wgpu::BindGroup,
 }
@@ -993,9 +995,8 @@ impl Store {
             wgpu::BufferUsages::UNIFORM,
         );
         let cones = buffer("ground late pages", 32 * 1_024, wgpu::BufferUsages::STORAGE);
-        let mut grass = Grass::new(kit);
         let textures = [&heights, &near, &painted];
-        let (shape, whole) = groups(kit, soils, textures, &frame, &cones, &mut grass);
+        let (shape, whole) = groups(kit, soils, textures, &frame, &cones, None);
         Self {
             squares: buffer(
                 "ground patches",
@@ -1009,7 +1010,7 @@ impl Store {
             painted,
             frame,
             cones,
-            grass,
+            grass: None,
             shape,
             whole,
         }
@@ -1023,8 +1024,34 @@ impl Store {
             [&self.heights, &self.near, &self.painted],
             &self.frame,
             &self.cones,
-            &mut self.grass,
+            self.grass.as_mut(),
         );
+    }
+
+    /// Look for the grass of a picture on this land.
+    pub(crate) fn grow(&mut self, kit: &Kit, soils: &Soils, field: &Field<'_>) {
+        let grass = self.grass.get_or_insert_with(|| Grass::new(kit));
+        if grass.write(kit, field) {
+            self.rebind(kit, soils);
+        }
+    }
+
+    /// What a picture's grass is drawn by, or none where nothing grows.
+    pub(crate) fn seen(&self) -> Seen {
+        let grass = self.grass.as_ref();
+        grass.map_or_else(Seen::default, |grass| grass.seen)
+    }
+
+    /// The grass of this picture, if it has any.
+    pub(crate) fn grass(&self) -> Option<&Grass> {
+        self.grass.as_ref().filter(|grass| grass.waits())
+    }
+
+    /// The device has this picture.
+    pub(crate) const fn submitted(&mut self) {
+        if let Some(grass) = &mut self.grass {
+            grass.submitted();
+        }
     }
 
     pub(crate) fn write_page(&self, kit: &Kit, sent: &crate::pages::Send) {
@@ -1181,11 +1208,12 @@ impl Store {
         ] {
             held.buffer("patches and paint", buffer);
         }
-        self.grass.memory(held);
+        if let Some(grass) = &self.grass {
+            grass.memory(held);
+        }
     }
 }
 
-/// Replace a buffer that is too small for so many bytes. It is true when the buffer is another one.
 /// What pages are painted from, as large as a page of a few texels a cell.
 fn sources(device: &wgpu::Device) -> wgpu::Buffer {
     device.create_buffer(&wgpu::BufferDescriptor {
@@ -1196,6 +1224,7 @@ fn sources(device: &wgpu::Device) -> wgpu::Buffer {
     })
 }
 
+/// Replace a buffer that is too small for so many bytes. It is true when the buffer is another one.
 pub(crate) fn grow(kit: &Kit, buffer: &mut wgpu::Buffer, bytes: u64) -> bool {
     if bytes <= buffer.size() {
         return false;
@@ -1215,13 +1244,12 @@ fn groups(
     [heights, near, painted]: [&wgpu::Texture; 3],
     frame: &wgpu::Buffer,
     cones: &wgpu::Buffer,
-    grass: &mut Grass,
+    grass: Option<&mut Grass>,
 ) -> (wgpu::BindGroup, wgpu::BindGroup) {
     let [heights, near, painted, pictures] =
         [heights, near, painted, &soils.texture].map(whole_view);
-    grass.bind(
-        kit,
-        &Under {
+    if let Some(grass) = grass {
+        let under = Under {
             frame,
             cones,
             heights: &heights,
@@ -1229,8 +1257,9 @@ fn groups(
             pictures: &pictures,
             sampler: &kit.pictured,
             near: &near,
-        },
-    );
+        };
+        grass.bind(kit, &under);
+    }
     let shape = [
         bound(0, frame.as_entire_binding()),
         bound(1, cones.as_entire_binding()),
