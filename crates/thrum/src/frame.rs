@@ -1301,6 +1301,17 @@ impl ScreenState {
         }
     }
 
+    /// The screen's own clocks go on by a picture's time.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "screen clock exposed as f32"
+    )]
+    pub(crate) fn clocks_go_on(&mut self, dt: f32) {
+        self.since_tick += dt;
+        self.seconds_f64 += f64::from(dt);
+        self.seconds = self.seconds_f64 as f32;
+    }
+
     /// How many seconds the world went on from the last picture to this one, which is none while it
     /// stands still, or `None` when what the last one showed does not lead up to this.
     pub(crate) fn world_went(&mut self, frame: Frame, timeline: u64) -> Option<f32> {

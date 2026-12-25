@@ -586,15 +586,7 @@ impl TestGame {
         if screen.last_page != Some((page.id(), page.timeline())) {
             screen.since_tick = 0.0;
         }
-        screen.since_tick += dt;
-        screen.seconds_f64 += f64::from(dt);
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "screen clock exposed as f32"
-        )]
-        {
-            screen.seconds = screen.seconds_f64 as f32;
-        }
+        screen.clocks_go_on(dt);
         let rate = self.authority.program.rate();
         let tick = Tick {
             number: TickNumber(state.tick_number(committed)),
