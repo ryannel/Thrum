@@ -381,6 +381,15 @@ impl Angle {
         Self(Num(normalize_turn(turns.into().0)))
     }
 
+    /// This angle in degrees, from just over -180 to 180.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Angle::degrees(270).to_degrees(), -90);
+    /// ```
+    pub fn to_degrees(self) -> Num {
+        self.signed_turns() * 360
+    }
+
     fn plus(self, other: Self) -> Self {
         Self::turns(self.0 + other.0)
     }

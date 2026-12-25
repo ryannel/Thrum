@@ -153,7 +153,7 @@ fn populate(bodies: u32, mut entities: Entities<'_>, mut random: Random) {
     let mut placed = 0;
     while placed < bodies {
         let at = place_in(FIELD, &mut random);
-        if at.length_squared() > num(2.25) {
+        if at.length_squared() > 2.25 {
             entities.spawn(body(at, Vec2::ZERO, placed));
             placed += 1;
         }
@@ -239,7 +239,7 @@ pub fn close_in(
     };
     for at in &mut bodies {
         let toward = figure - at.position;
-        if toward.length_squared() > num(1.7) {
+        if toward.length_squared() > 1.7 {
             at.position += toward.normalized_or_zero() * num(0.4) * tick.dt();
         }
     }

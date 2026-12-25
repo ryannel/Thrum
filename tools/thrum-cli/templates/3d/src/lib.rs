@@ -36,17 +36,17 @@ mod tests {
         for _ in 0..600 {
             let at = game.get::<Transform3d>(hero)?.position;
             let way = vec3(num(x) - at.x, 0, num(z) - at.z);
-            if way.length() < num(0.3) {
+            if way.length() < 0.3 {
                 break;
             }
             // Looking north, a push up walks north.
             let push = way.normalized_or_zero();
             game.steer(Walk::LOOK, (Angle::ZERO, Angle::ZERO));
             game.steer(Walk::GO, vec2(push.x, -push.z));
-            let ahead = at + push * num(0.9);
+            let ahead = at + push * 0.9;
             let ground = game.level3d().ground_height(ahead.x, ahead.z);
             let step = ground.map_or(num(-9.0), |ground| ground - at.y);
-            if step > num(0.35) || step < num(-0.35) {
+            if step > 0.35 || step < -0.35 {
                 game.press(Walk::JUMP);
             }
             game.step()?;
@@ -78,7 +78,7 @@ mod tests {
         let start = game.get::<Hero>(hero)?.safe;
         game.steer(Walk::GO, Stick::RIGHT);
         game.step_until(seconds(5), |game| {
-            Ok(game.get::<Transform3d>(hero)?.position.y < num(0.3))
+            Ok(game.get::<Transform3d>(hero)?.position.y < 0.3)
         })?;
         game.steer(Walk::GO, Stick::ZERO);
         game.step_for(seconds(2))?;

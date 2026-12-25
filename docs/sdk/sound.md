@@ -159,7 +159,7 @@ struct Car {
 }
 
 fn car() -> impl Spawn {
-    (Transform2d::at(0, 0), Car { speed: num(0.0) }, Sound::looping(ENGINE).radius(14.0))
+    (Transform2d::at(0, 0), Car { speed: num(0.0) }, Sound::looping(ENGINE).radius(14))
 }
 
 fn engines(cars: Query<'_, (Entity, &Car)>, mut shown: Shown<'_, Sound>) {

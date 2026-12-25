@@ -102,7 +102,7 @@ fn chase(at: &mut Transform2d, chase: &Chase, tick: Tick) {
 }
 
 fn spread(index: u32) -> Vec2 {
-    vec2(Num::from(index) * num(1.5) - 3, 0)
+    vec2(Num::from(index) * 1.5 - 3, 0)
 }
 ```
 
@@ -136,7 +136,7 @@ fn track(turret: &mut Turret, at: &Transform2d, tick: Tick) {
 }
 
 fn muzzle(turret: &Turret, at: &Transform2d) -> Vec2 {
-    at.position + turret.aim.direction() * num(0.8)
+    at.position + turret.aim.direction() * 0.8
 }
 
 fn side(turret: &Turret) -> Vec2 {

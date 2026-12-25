@@ -94,7 +94,7 @@ pub fn walk(mut walkers: Query<'_, (&mut Transform3d, &Walker)>, tick: Tick) {
 /// Rise and sink a hand's width.
 pub fn lift(mut lifts: Query<'_, &mut Transform3d, With<Lift>>, tick: Tick) {
     for at in &mut lifts {
-        at.position.y = num(1.2) + Angle::turns(tick.in_scene().num() / 3).sin() * num(0.35);
+        at.position.y = num(1.2) + Angle::turns(tick.in_scene().num() / 3).sin() * 0.35;
     }
 }
 
@@ -102,7 +102,7 @@ pub fn lift(mut lifts: Query<'_, &mut Transform3d, With<Lift>>, tick: Tick) {
 pub fn swing(mut doors: Query<'_, (&mut Transform3d, &Door)>, tick: Tick) {
     let time = tick.in_scene().num();
     let into = time - (time / 10).floor() * 10;
-    let moved = |from: i32| ((into - from) * num(0.8)).clamp(0, 1);
+    let moved = |from: i32| ((into - from) * 0.8).clamp(0, 1);
     let open = Angle::degrees(Door::WIDEST) * (moved(6) + 1 - moved(2));
     for (at, door) in &mut doors {
         *at = door.open(open);
