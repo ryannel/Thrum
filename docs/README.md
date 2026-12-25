@@ -23,6 +23,7 @@ For an engine scene, a tool or a test. A game reaches all of this through the SD
 | Draw an interface with your own font | [The interface](GAME-INTERFACE.md) |
 | Play sound, echoes and layered music | [Sound](SOUND.md) |
 | Write rules that agree on every device | [Portable rules](SIM2D-RULES.md) |
+| Draw a sea, a lake or a river, and rain with its puddles | [Water](WATER.md), [rain](RAIN.md) |
 | Read or drive a running scene as `thrum mcp` does | [The dev link](DEV-LINK.md) |
 | Put rules in an online match | [Sessions](SESSION.md), over [message links](TRANSPORT.md) |
 
