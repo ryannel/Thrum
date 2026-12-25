@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use super::{Drawn, Flooded, Held, Solid};
-use crate::LevelPiece;
+use super::{Drawn, Flooded, Held, Solid, shapes::Placed};
+use crate::{LevelPiece, frame::model::Solid::Asset};
 
 impl Held {
     /// The ground as its water cut it, and that water, for a level that has any.
@@ -22,6 +22,18 @@ impl Held {
                 Solid::Box(..) | Solid::Water(_) => return None,
             };
             Some((piece.id, drawn))
+        })
+    }
+
+    /// Every shape that the level shows, solid or not. A model from a file is none of them: what fills
+    /// the box around it is not known.
+    #[cfg(feature = "play")]
+    pub(crate) fn shapes(&self) -> impl Iterator<Item = Placed> {
+        self.drawn().filter_map(|(_, drawn)| match drawn {
+            Drawn::Model(model, pose) if !matches!(model.solid, Asset(_)) => {
+                Some(Placed::new(model, pose))
+            }
+            _ => None,
         })
     }
 

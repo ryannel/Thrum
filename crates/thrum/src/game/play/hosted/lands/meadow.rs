@@ -1,15 +1,15 @@
-//! What the grass of a scene's ground is told: how it looks, what blows over it and who has walked
-//! through it.
+//! What the grass of a scene's ground is told: how it looks, what blows over it, what stands on it and
+//! who has walked through it.
 use std::collections::{BTreeMap, VecDeque};
 
-use thrum_land_gpu::{Air, GrassLook, Walker};
+use thrum_land_gpu::{Air, GrassLook, Piece, PieceShape, Walker};
 use thrum_render::extract::SourceTick;
 
 use crate::{
-    Entity, Model, Weather,
+    Entity, Model, Num, Transform3d, Vec3, Weather,
     frame::model::Solid,
-    game::TestGame,
-    level3d::{Grown, SoilAsset},
+    game::{TestGame, models::ShownAs},
+    level3d::{Grown, Placed, SoilAsset},
     weather,
 };
 
@@ -19,16 +19,22 @@ const GREEN: [f32; 3] = [0.115, 0.168, 0.037];
 const STILL: [f32; 2] = [1.1, 0.5];
 /// Seconds in which trodden grass stands up again.
 const RISES: f64 = 1.8;
-/// Metres between two of the places that somebody is remembered at.
-const STEP: f32 = 0.3;
-/// Farther than this in one picture nobody walks.
+/// Metres and seconds between two of the places that somebody is remembered at.
+const STEP: (f32, f64) = (0.3, 0.2);
+/// Farther than this from one picture to the next nobody walks.
 const LEAP: f32 = 4.0;
-/// Walkers that are followed, those that moved last.
+/// How many are followed, the nearest to the eye first.
 const FOLLOWED: usize = 64;
 /// Stretches of their ways that one picture's grass can part round.
-const STRETCHES: usize = 32;
+const STRETCHES: usize = 64;
 /// Farther from the eye than this no grass is seen to part.
 const SEEN: f32 = 70.0;
+/// Feet so high over the ground touch no grass.
+const OVER: f32 = 1.2;
+/// Whoever walks is followed before what never moved, though it stands so much nearer.
+const FIRST: f32 = 30.0;
+/// What never moved and is wider than this to either side is no person or barrel, but a house.
+const WIDEST: f32 = 1.5;
 
 /// How the grass on a soil looks.
 pub(super) fn look(grown: Grown, soil: SoilAsset, far_colour: [f32; 3]) -> GrassLook {
@@ -72,54 +78,143 @@ pub(super) fn air(game: &TestGame, source: SourceTick, alpha: f32) -> Air {
     }
 }
 
-/// Somebody who moved, and where they were in the last seconds.
-#[derive(Clone, Debug)]
-struct Trail {
-    /// How far to either side of them grass is pressed aside, in metres.
+/// A shape of the level, as the grass that keeps clear of it is told of it.
+pub(super) fn piece(placed: Placed) -> Piece {
+    let turn = placed.pose.rotation;
+    Piece {
+        middle: placed.pose.position.f32(),
+        half: placed.half.f32(),
+        axes: [Vec3::X, Vec3::Y, Vec3::Z].map(|axis| turn.rotate(axis).f32()),
+        shape: match placed.solid {
+            Solid::Cuboid | Solid::Asset(_) => PieceShape::Box,
+            Solid::Sphere => PieceShape::Ball,
+            // What of a cone or a capsule stands in the grass is as wide as it is.
+            Solid::Capsule | Solid::Cylinder | Solid::Cone => PieceShape::Cylinder,
+        },
+    }
+}
+
+/// How far the feet of a model are under its place, in metres at the scale it is made in.
+fn under(model: &Model) -> f32 {
+    match model.solid {
+        Solid::Asset(_) => 0.0,
+        _ if model.standing => 0.0,
+        _ => 0.5 * model.size.y.float(),
+    }
+}
+
+/// What of somebody presses the grass aside.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Body {
+    /// How far to either side of them, in metres.
     wide: f32,
-    /// How far their feet are under their place.
-    foot: f32,
-    /// When they last moved, by the count of such moves.
-    moved: u64,
+    /// From their middle along x and z to the end of a body that is longer than it is wide, as a
+    /// horse and a car are.
+    long: [f32; 2],
+}
+
+impl Body {
+    /// Nothing where a house stands that never moved.
+    fn of(shown: &ShownAs, walks: bool) -> Option<Self> {
+        let model = &shown.model;
+        let size = model.size.f32();
+        let [x, z] = [0, 2].map(|axis| (size[axis] * shown.scale[axis]).abs());
+        let round = match model.solid {
+            // Somebody may spread their arms in the box that a file tells.
+            Solid::Asset(_) => (0.5 * x.min(z)).max(0.4),
+            _ => 0.5 * x.min(z) + 0.15,
+        };
+        let ahead = model.facing().rotate(Vec3::Z);
+        let [east, _, south] = shown.pose.rotation.rotate(ahead).f32();
+        let long = 0.5 * (z - x).max(0.0);
+        (walks || round < WIDEST).then(|| Self {
+            wide: round.clamp(0.15, 3.0),
+            long: [east * long, south * long],
+        })
+    }
+}
+
+/// Where somebody was in the last seconds.
+#[derive(Clone, Debug, Default)]
+struct Trail {
+    body: Body,
     /// Where they were, and when: the oldest first.
     steps: VecDeque<([f32; 3], f64)>,
     /// Where they are.
     at: [f32; 3],
+    /// They have moved since they are followed.
+    walks: bool,
 }
 
-/// Who has walked where.
+/// Somebody who stands somewhere in a tick.
+#[derive(Clone, Copy, Debug)]
+struct Stands {
+    entity: Entity,
+    /// Where their feet are.
+    at: Vec3,
+    moved: bool,
+}
+
+/// Who stands in the grass, and who has walked where.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Trodden {
+    /// There is grass to stand in.
+    grass: bool,
+    /// The eye of the last picture.
+    eye: Option<[f32; 3]>,
+    /// Everybody near it in the last tick.
+    here: Vec<Stands>,
     trails: BTreeMap<Entity, Trail>,
-    moves: u64,
+}
+
+fn between(a: [f32; 3], b: [f32; 3]) -> f32 {
+    let [x, y, z] = [0, 1, 2].map(|axis| a[axis] - b[axis]);
+    x.hypot(y).hypot(z)
 }
 
 impl Trodden {
-    /// Follow somebody who moved in this tick.
-    pub(super) fn note(&mut self, entity: Entity, model: &Model) {
-        self.moves += 1;
-        let size = model.size.f32();
-        // An asset's box holds its arms and its bags, and its size may be told by its file.
-        let (wide, foot) = match model.solid {
-            Solid::Asset(_) => (0.5, 0.0),
-            _ if model.standing => (0.5 * size[0].max(size[2]) + 0.15, 0.0),
-            _ => (0.5 * size[0].max(size[2]) + 0.15, 0.5 * size[1]),
-        };
-        let trail = self.trails.entry(entity).or_insert_with(|| Trail {
-            wide,
-            foot,
-            moved: 0,
-            steps: VecDeque::new(),
-            at: [0.0; 3],
-        });
-        (trail.wide, trail.foot) = (wide.clamp(0.15, 3.0), foot);
-        trail.moved = self.moves;
-        if self.trails.len() > FOLLOWED {
-            let oldest = self.trails.iter().min_by_key(|(_, trail)| trail.moved);
-            if let Some(entity) = oldest.map(|(entity, _)| *entity) {
-                self.trails.remove(&entity);
-            }
+    /// Begin a tick's list of who stands near an eye.
+    pub(super) fn ask(&mut self, grass: bool, eye: Option<[f32; 3]>) {
+        (self.grass, self.eye) = (grass, eye);
+        self.here.clear();
+    }
+
+    /// Somebody shows this model here, and may have moved in the tick.
+    pub(super) fn stands(&mut self, entity: Entity, model: &Model, at: Transform3d, moved: bool) {
+        // The eye may have come nearer by the time of the picture.
+        let near = |eye| between(at.position.f32(), eye) < 1.5 * SEEN;
+        if self.grass && self.eye.is_none_or(near) {
+            let under = Num::from(under(model)) * at.scale;
+            let at = at.position - Vec3::UP * under;
+            self.here.push(Stands { entity, at, moved });
         }
+    }
+
+    /// Those whom a picture's grass parts round, the nearest to the eye first. Nobody takes a place
+    /// who is too far off to be seen or too high over the ground.
+    fn nearest(
+        &self,
+        eye: Option<[f32; 3]>,
+        ground: impl Fn(Vec3) -> Option<Num>,
+    ) -> Vec<(Entity, bool)> {
+        let mut near: Vec<_> = self
+            .here
+            .iter()
+            .filter_map(|stands| {
+                let away = eye.map_or(0.0, |eye| between(stands.at.f32(), eye));
+                let trail = self.trails.get(&stands.entity);
+                let walks = stands.moved || trail.is_some_and(|trail| trail.walks);
+                let behind = if walks { 0.0 } else { FIRST };
+                (away < SEEN).then_some((away + behind, stands, walks))
+            })
+            .collect();
+        near.sort_by(|(a, ..), (b, ..)| a.total_cmp(b));
+        let low = |at: Vec3| ground(at).is_some_and(|ground| (at.y - ground).abs() < OVER);
+        near.into_iter()
+            .filter(|(_, stands, _)| low(stands.at))
+            .take(FOLLOWED)
+            .map(|(_, stands, walks)| (stands.entity, walks))
+            .collect()
     }
 
     /// The stretches that the grass of a picture parts round, the nearest to the eye first.
@@ -140,19 +235,28 @@ impl Trodden {
         let looks = game.screen.looks.borrow();
         let showing = game.standing(&page).showing(alpha, Some(&looks));
         let eye = game.screen.view3d.map(|view| view.eye);
+        let land = game.authority.state.level3d.land();
+        let ground = |at: Vec3| Some(Num(land?.land().surface(at.x.0, at.z.0)?));
+        let nearest = self.nearest(eye, ground);
+        let mut before = std::mem::take(&mut self.trails);
         let mut found = Vec::new();
-        self.trails.retain(|&entity, trail| {
-            let Some(shown) = game.shown_model(showing, entity) else {
-                return false;
+        for (entity, walks) in nearest {
+            let shown = game.shown_model(showing, entity);
+            let Some((shown, body)) =
+                shown.and_then(|shown| Body::of(&shown, walks).map(|body| (shown, body)))
+            else {
+                continue;
             };
             let [x, y, z] = shown.pose.position;
-            trail.walk([x, y - trail.foot, z], now);
-            let away = eye.map_or(0.0, |eye| (x - eye[0]).hypot(z - eye[2]));
-            if away < SEEN && !shown.hidden {
+            let mut trail = before.remove(&entity).unwrap_or_default();
+            (trail.body, trail.walks) = (body, walks);
+            trail.walk([x, y - under(&shown.model) * shown.scale[1], z], now);
+            if !shown.hidden {
+                let away = eye.map_or(0.0, |eye| between(trail.at, eye));
                 trail.stretches(now, |walker, age| found.push((away + 6.0 * age, walker)));
             }
-            true
-        });
+            self.trails.insert(entity, trail);
+        }
         found.sort_by(|(a, _), (b, _)| a.total_cmp(b));
         found.truncate(STRETCHES);
         found.into_iter().map(|(_, walker)| walker).collect()
@@ -164,40 +268,47 @@ impl Trail {
     fn walk(&mut self, at: [f32; 3], now: f64) {
         let apart = |from: [f32; 3]| (at[0] - from[0]).hypot(at[2] - from[2]);
         // A rewind goes back in time, and somebody who was put elsewhere trod nothing on the way.
-        let broken = |&(from, when): &([f32; 3], f64)| when > now || apart(from) > LEAP;
-        if self.steps.back().is_some_and(broken) {
+        let back = self.steps.back().is_some_and(|&(_, when)| when > now);
+        if back || apart(self.at) > LEAP {
             self.steps.clear();
         }
         while self.steps.len() > 1 && self.steps[1].1 < now - RISES {
             self.steps.pop_front();
         }
-        if self
-            .steps
-            .back()
-            .is_none_or(|&(from, _)| apart(from) >= STEP)
-        {
+        let (far, long) = STEP;
+        let goes = |&(from, when): &([f32; 3], f64)| apart(from) >= far && now - when >= long;
+        if self.steps.back().is_none_or(goes) {
             self.steps.push_back((at, now));
         }
         self.at = at;
     }
 
-    /// Each stretch of the way, and how many seconds ago they left it.
+    /// Each stretch of the way and what they stand on, and how many seconds ago they left it.
     fn stretches(&self, now: f64, mut each: impl FnMut(Walker, f32)) {
-        let ends = self.steps.iter().copied().skip(1).chain([(self.at, now)]);
-        for (&(from, _), (to, when)) in self.steps.iter().zip(ends) {
+        let mut press = |[(from, left), (to, right)]: [([f32; 3], f64); 2], age| {
             #[expect(clippy::cast_possible_truncation, reason = "a second or two")]
-            let age = (now - when) as f32;
-            #[expect(clippy::cast_possible_truncation, reason = "a second or two")]
-            let gone = (age / RISES as f32).clamp(0.0, 1.0);
+            let left = [left, right].map(|when| {
+                let gone = ((now - when) / RISES).clamp(0.0, 1.0) as f32;
+                1.0 - gone * gone * (3.0 - 2.0 * gone)
+            });
             let walker = Walker {
                 from: [from[0], from[2]],
                 to: [to[0], to[2]],
                 height: to[1],
-                wide: self.wide,
-                left: 1.0 - gone * gone * (3.0 - 2.0 * gone),
-                padding: 0.0,
+                wide: self.body.wide,
+                left,
             };
             each(walker, age);
+        };
+        let [x, y, z] = self.at;
+        let [east, south] = self.body.long;
+        let ends = [[x - east, y, z - south], [x + east, y, z + south]];
+        press(ends.map(|end| (end, now)), 0.0);
+        let ways = self.steps.iter().copied();
+        for (from, to) in ways.clone().zip(ways.skip(1).chain([(self.at, now)])) {
+            #[expect(clippy::cast_possible_truncation, reason = "a second or two")]
+            let age = (now - to.1) as f32;
+            press([from, to], age);
         }
     }
 }
@@ -205,7 +316,7 @@ impl Trail {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Game, Num, Scene, vec3};
+    use crate::{Game, Scene, vec3};
 
     #[test]
     fn the_grass_leans_in_the_wind_that_rules_read() {
@@ -233,59 +344,88 @@ mod tests {
         }
     }
 
-    fn trail() -> Trail {
-        Trail {
-            wide: 0.4,
-            foot: 0.0,
-            moved: 0,
-            steps: VecDeque::new(),
-            at: [0.0; 3],
-        }
-    }
-
-    fn stretches(trail: &Trail, now: f64) -> Vec<Walker> {
+    /// The stretches of a trail: what they stand on, and their way with the oldest first.
+    fn stretches(trail: &Trail, now: f64) -> (Walker, Vec<Walker>) {
         let mut found = Vec::new();
         trail.stretches(now, |walker, _| found.push(walker));
-        found
+        let here = found.remove(0);
+        (here, found)
     }
 
     #[test]
     fn trodden_grass_stands_up_again_behind_a_walker() {
-        let mut trail = trail();
+        let mut trail = Trail::default();
         for tick in 0..240_u8 {
             let now = f64::from(tick) / 60.0;
             trail.walk([f32::from(tick) * 0.05, 0.0, 0.0], now);
         }
         let last = f64::from(239_u8) / 60.0;
-        let found = stretches(&trail, last);
-        // Three metres a second for a little under two seconds.
-        assert!((15..=22).contains(&found.len()), "{}", found.len());
-        let here = found.last().expect("one");
-        assert!((here.to[0] - 11.95).abs() < 1e-3 && here.left > 0.99);
-        assert!(found[0].left < 0.05, "{:?}", found[0]);
-        assert!(found.windows(2).all(|pair| pair[0].left <= pair[1].left));
-        let joined =
-            |pair: &[Walker]| pair[0].to.map(f32::to_bits) == pair[1].from.map(f32::to_bits);
-        assert!(found.windows(2).all(joined));
+        let (here, way) = stretches(&trail, last);
+        assert!((here.from[0] - 11.95).abs() < 1e-3 && here.left[1] > 0.99);
+        // Three metres a second for a little under two seconds, by fifths of one.
+        assert!((8..=11).contains(&way.len()), "{}", way.len());
+        let end = way.last().expect("one");
+        assert!((end.to[0] - 11.95).abs() < 1e-3 && end.left[1] > 0.99);
+        assert!(way[0].left[0] < 0.05, "{:?}", way[0]);
+        assert!(way.iter().all(|walker| walker.left[0] < walker.left[1]));
+        // One begins where the one before it ends, with as much left.
+        let of = |walker: &Walker, at: [f32; 2], left: f32| [at[0], walker.height, left];
+        for pair in way.windows(2) {
+            let [ends, begins] = [
+                of(&pair[0], pair[0].to, pair[0].left[1]),
+                of(&pair[1], pair[1].from, pair[1].left[0]),
+            ];
+            assert_eq!(ends.map(f32::to_bits), begins.map(f32::to_bits));
+        }
 
         // Somebody who stands still keeps down only what is under them.
         for tick in 0..240_u8 {
             trail.walk([11.95, 0.0, 0.0], last + f64::from(tick) / 60.0);
         }
-        let stood = stretches(&trail, last + 4.0);
-        assert_eq!(stood.len(), 1);
-        assert!(stood[0].left > 0.99);
+        let (here, way) = stretches(&trail, last + 4.0);
+        assert!(here.left[0] > 0.99);
+        let gone =
+            |walker: &Walker| walker.left[0] < 0.01 && walker.to[0] - walker.from[0] < STEP.0;
+        assert!(way.iter().all(gone), "{way:?}");
     }
 
     #[test]
     fn nobody_treads_the_way_of_a_jump_or_of_a_rewind() {
-        let mut trail = trail();
+        let mut trail = Trail::default();
         trail.walk([0.0; 3], 1.0);
-        trail.walk([0.5, 0.0, 0.0], 1.1);
-        assert_eq!(stretches(&trail, 1.1).len(), 2);
-        trail.walk([90.0, 0.0, 0.0], 1.2);
-        assert_eq!(stretches(&trail, 1.2).len(), 1);
+        trail.walk([0.5, 0.0, 0.0], 1.3);
+        assert_eq!(stretches(&trail, 1.3).1.len(), 2);
+        trail.walk([90.0, 0.0, 0.0], 1.4);
+        assert_eq!(stretches(&trail, 1.4).1.len(), 1);
         trail.walk([90.4, 0.0, 0.0], 0.4);
-        assert_eq!(stretches(&trail, 0.4).len(), 1);
+        assert_eq!(stretches(&trail, 0.4).1.len(), 1);
+    }
+
+    /// What a model presses aside where it stands and is not turned.
+    fn body(model: Model, walks: bool) -> Option<Body> {
+        let stall = |scene: &mut Scene| {
+            scene.camera(crate::Camera3d::default());
+        };
+        let mut game = Game::new("Stall").scene(stall).test().expect("a game");
+        let one = game.spawn((Transform3d::ORIGIN, model)).expect("one");
+        game.step().expect("a tick");
+        let page = game.runtime.latest().expect("a page");
+        let shown = game.shown_model(game.standing(&page).showing(1.0, None), one);
+        Body::of(&shown.expect("a model"), walks)
+    }
+
+    #[test]
+    fn a_model_parts_the_grass_as_wide_and_as_long_as_it_is() {
+        let man = body(Model::capsule(0.35, 1.8).standing(), true).expect("a man");
+        assert_eq!((man.wide, man.long), (0.5, [0.0; 2]));
+        // Half a metre at the least, for all that a file says of arms.
+        let file = |x, y, z| Model::new(crate::ModelAsset::new("it", [0.0; 3], [x, y, z]));
+        let arms = body(file(1.7, 1.8, 0.3), true).expect("a man");
+        assert_eq!((arms.wide, arms.long), (0.4, [0.0; 2]));
+        let car = body(file(1.8, 1.4, 4.4), true).expect("a car");
+        assert!((car.wide - 0.9).abs() < 1e-5 && (car.long[1] - 1.3).abs() < 1e-5);
+        // A house that never moved parts none, or its middle would lie in a crater.
+        assert_eq!(body(Model::cuboid(8, 3, 8), false), None);
+        assert!(body(Model::cuboid(1, 1, 1), false).is_some());
     }
 }
