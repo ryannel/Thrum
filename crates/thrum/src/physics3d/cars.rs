@@ -244,10 +244,6 @@ impl Car {
     /// let _ = Car::four_wheels(1.5, 2.6, 0.34).wheel(red);
     /// ```
     #[must_use]
-    #[expect(
-        clippy::large_types_passed_by_value,
-        reason = "a maker writes the model where it goes"
-    )]
     pub fn wheel(mut self, model: Model) -> Self {
         self.wheel = Some(model);
         self

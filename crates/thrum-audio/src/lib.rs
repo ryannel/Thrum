@@ -23,7 +23,7 @@ mod web;
 
 pub use apart::{Ear, Source};
 pub use buses::{Bus, Buses, Ducking};
-pub use handle::{Handle, music_layer_names, sound_frames};
+pub use handle::{Handle, music_join, music_layer_names, sound_frames};
 pub use mix::Mix;
 pub use spatial::{
     DEFAULT_FORWARD, HEADPHONE_HISTORY_FRAMES, HEADPHONE_TAPS_PER_EAR, HeadphoneFallback,

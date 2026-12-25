@@ -45,6 +45,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Draw ground, walls and steps that are solid too | `LevelMut3d::add` with a `Model` | [Levels and character moves in 3D](levels3d.md) |
 | Make hills with grass, rock and snow | `Terrain::shaped` and `Soil` in `scene.ground` | [Hills with soils](worlds.md) |
 | Make a meadow: taller or shorter grass, dry grass, flowers, or none | `.grass(0.9)`, `.dry`, `.thick` and `.flowers` on a `Soil` | [Let grass stand on it](worlds.md#let-grass-stand-on-it) |
+| Plant a wood, of your own models or of shapes | `level.plant(Plants::of(model).apart(7))` | [Plant a wood](worlds.md#plant-a-wood) |
+| Put trees where a rule can fell them | `level.scatter(plants)` and `spawn` | [Plant a wood](worlds.md#plant-a-wood) |
 | Put a lake or a river in the ground | `level.pour(Water::lake((0, 60)))`, `Water::river([..])` | [Weather, lakes and rivers](outdoors.md#pour-a-lake) |
 | Wade, swim or drift | `level.water(point)`: its height, depth and current | [Weather, lakes and rivers](outdoors.md#wade-swim-and-float) |
 | Know what a foot or a wheel stands on | `level.soil_at(point)` | [Hills with soils](worlds.md) |
@@ -253,6 +255,7 @@ shows its section first.
 | water quality, water shader, caustics, mirror in water | `Look::water` with a `WaterDetail` | [Weather, lakes and rivers](outdoors.md) |
 | terrain, landscape, heightmap, height map, heightfield, hill, mountain, island, valley, ground, open landscape, import a heightmap | `Terrain::shaped`, `Terrain::from_heights` | [Hills with soils](worlds.md) |
 | terrain layer, splat map, terrain texture, terrain painting, snow on a mountain, snow on the ground, snowy mountain, snowy ground, sand, mud, gravel, ground texture | `Soil`, by slope, height or a painted map | [Hills with soils](worlds.md) |
+| trees that sway, foliage, vegetation, forest, woods, tree, trees, bush, shrub, plants, tree impostors, tree LOD | `Plants`, `LevelMut3d::plant` | [Plant a wood](worlds.md#plant-a-wood) |
 | grass, meadow, flower, lawn, field of grass, wild flowers | `Soil::grass`, `Soil::flowers` | [Hills with soils](worlds.md#let-grass-stand-on-it) |
 | noise, perlin noise, simplex noise, procedural generation, procedural level, procedural, procedural world, random level, random dungeon, dungeon generator, roguelike, maze | `Noise` for a ground, `Random` in a rule that builds with `LevelMut3d` | [Hills with soils](worlds.md#shape-the-ground) |
 | random number, RNG, random seed, seeded random, dice, random, randomness, chance, probability, shuffle | `Random` | [Write your first rule](rules.md#draw-random-numbers) |

@@ -84,6 +84,33 @@ impl Props {
         self.list.clone()
     }
 
+    /// The place of a planted model in the list, and what stands it on a plant's foot.
+    #[cfg(feature = "outdoors")]
+    pub(super) fn stands(&self, model: &Model, models: &[CatalogModel]) -> Option<(usize, Mat4)> {
+        let Solid::Asset(asset) = model.solid else {
+            return None;
+        };
+        let id = asset.name.id;
+        let index = models.iter().position(|model| model.id == id);
+        if index.is_none() {
+            self.tell(id, 0, || {
+                crate::game::assets::missing_model("a planting", asset)
+            });
+        }
+        let shown = Shown {
+            model,
+            material: model.material,
+            pose: Pose3d::sample(crate::Transform3d::ORIGIN, None, 1.0, false, false),
+            scale: [1.0; 3],
+            played: None,
+            figure: None,
+            held: None,
+            key: 0,
+            life: 0,
+        };
+        index.map(|index| (index, transform(&shown, &models[index], asset)))
+    }
+
     /// Say once that something cannot be shown, and why.
     fn tell(&self, asset: u128, clip: u128, error: impl FnOnce() -> crate::Error) {
         if self.told.borrow_mut().insert((asset, clip)) {
@@ -159,7 +186,7 @@ fn transform(shown: &Shown<'_>, file: &CatalogModel, own: crate::ModelAsset) -> 
     )
 }
 
-fn look(material: Material) -> InstanceLook {
+pub(super) fn look(material: Material) -> InstanceLook {
     let [r, g, b, _] = material.color.0.map(Num::float);
     if material.cover == Cover::Own {
         return InstanceLook::Own([r, g, b].map(|channel| channel.max(0.0)));
@@ -335,6 +362,11 @@ impl Props {
         let mut shown = BTreeSet::new();
         for copy in &list {
             shown.insert(copy.model);
+        }
+        for (_, wood) in state.level3d.woods() {
+            if let Solid::Asset(asset) = wood.model().solid {
+                shown.extend(models.iter().position(|model| model.id == asset.name.id));
+            }
         }
         self.spare.replace(self.list.show_posed(list, joints));
         shown

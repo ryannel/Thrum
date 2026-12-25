@@ -21,9 +21,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   surfaces made from a few numbers](../sdk/shapes.md), [glTF models](../sdk/models.md) with their materials and clips,
   [people who walk](../sdk/figures.md) with planted feet as a rule moves them, [wave, carry, aim and
   fall](../sdk/acting.md), [cloaks that swing](../sdk/cloth.md), a look that
-  turns with the mouse, a stick or a finger, levels, [hills with soils](../sdk/worlds.md) where grass stands by itself,
-  characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are knocked over as in 2D. A
-  first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick. A course can hang in the
+  turns with the mouse, a stick or a finger, levels, [hills with soils](../sdk/worlds.md) where grass stands by itself
+  and [a wood](../sdk/worlds.md#plant-a-wood) by one call, characters that walk, climb steps and ride lifts, and
+  rigid bodies that stack, rest and are knocked over as in 2D. A first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick. A course can hang in the
   open sky or over a sea of cloud, with ice, rubber and decks that carry what rolls on them. Bursts, streams,
   flashes of light, tracers, trails and decals are calls a 2D maker knows, and effect files need no art. It is drawn
   with the standard look and a sky that can be hazy, dusk or night ([light a 3D scene](../sdk/light3d.md)). On every
@@ -100,7 +100,7 @@ designer, and as a player's machine. Their findings set this order.
 | Slice | What a game maker gets | Known by |
 |---|---|---|
 | Village | A model as solid as it looks, and a whole place from one Blender file | A guard walks through a modelled gate; a house moved in the file moves in the running game |
-| Outdoors | Woods, rain that falls and wets, boats and crates that float ([design](next/world.md)) | A shed in a storm: dry floor, wet yard; a boat on a lake that climbs two metres |
+| Outdoors | Rain that falls and wets, boats and crates that float ([design](next/world.md)), beside the [woods](../sdk/worlds.md#plant-a-wood) that are there | A shed in a storm: dry floor, wet yard; a boat on a lake that climbs two metres |
 | Surfaces | A maker's own surface and picture shaders in 3D, and glass | A dissolve, an outline and a window at dusk, each in under thirty lines |
 | Faces | A mouth and eyes that move: the shapes of a face from its file, set by a frame function | A person says a line and blinks, near the camera, on the Mac and in Chrome |
 

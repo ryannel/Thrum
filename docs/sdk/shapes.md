@@ -180,4 +180,4 @@ and 64 different ones show at once.
 A shape has one material. Words cut in relief, a shape with a hole anywhere and one shape taken from another are
 not there: put parts beside each other, or write a [model](models.md) to a file. A mirror and glass are not
 surfaces. An asset's model takes the colour of a surface and not its pattern, because its file says how pictures
-lie on it.
+lie on it. So does a [planted](worlds.md#plant-a-wood) tree.

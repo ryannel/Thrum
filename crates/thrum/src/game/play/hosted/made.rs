@@ -117,6 +117,11 @@ impl Shelf {
     }
 }
 
+/// The mesh of a shape that is drawn many times over, such as a tree of a wood.
+pub(super) fn planted(made: Made) -> SyntheticMesh {
+    surface(made.0, Near(4))
+}
+
 /// A made shape that fills one metre on each axis, as every mesh of a model does.
 fn surface(shape: &Shape, near: Near) -> SyntheticMesh {
     let built = shape.build(|radius| near.sides(radius));

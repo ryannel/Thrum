@@ -135,10 +135,6 @@ struct Gpu {
 impl NavOverlay {
     /// An overlay drawn with `style`, showing nothing until its feed is given geometry.
     #[must_use]
-    #[expect(
-        clippy::large_types_passed_by_value,
-        reason = "public constructor keeps owned OverlayStyle value"
-    )]
     pub fn new(style: OverlayStyle) -> Self {
         Self {
             feed: OverlayFeed::new(&style),

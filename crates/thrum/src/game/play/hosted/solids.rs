@@ -236,8 +236,13 @@ impl Part {
     pub(super) fn mesh(self, model: &Model, shelf: &Shelf, near: Near) -> u32 {
         match model.solid {
             Solid::Made(made) => shelf.mesh(made, near),
-            _ => mesh_of(self.pool),
+            _ => self.engines_mesh(),
         }
+    }
+
+    /// The mesh of the engine's own that a piece is drawn with, for a model that is not made.
+    pub(super) const fn engines_mesh(self) -> u32 {
+        mesh_of(self.pool)
     }
 }
 
