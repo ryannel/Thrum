@@ -601,6 +601,23 @@ fn no_pedal_spins_up_or_locks_the_wheels_of_a_steady_car() {
     assert!(worst_slip(&world) > n(4.0), "{:?}", worst_slip(&world));
 }
 
+/// It gets past it down a cliff, off a boost, or as a rule lowers it. The air slows it then, and its
+/// gas does not, and nothing presses it onto the ends of its springs.
+#[test]
+fn a_car_past_its_top_speed_comes_down_to_it_gently() {
+    let mut car = four_wheels();
+    car.top_speed = n(20.0);
+    let mut world = on_a_floor(&car, 1200.0, 60.0);
+    let mut heaviest = N::ZERO;
+    for _ in 0..40 {
+        go(&mut world, GAS);
+        let loads = world.cars[0].car.wheels().iter().map(|wheel| wheel.load);
+        heaviest = loads.fold(heaviest, most);
+    }
+    assert!(heaviest < n(9000.0), "{heaviest:?} N on a wheel");
+    assert!(world.speed() > n(45.0), "{:?} m/s are left", world.speed());
+}
+
 /// It leans enough to see, and neither a tall van nor one on racing tyres falls over.
 #[test]
 fn a_car_leans_out_of_a_bend_and_a_tall_one_stays_up() {
