@@ -129,8 +129,15 @@ impl ScreenEmissions {
         }
     }
 
-    /// The picture shows what this machine ran ahead this far. What happened by then is there to read.
-    pub(crate) fn reach(&mut self, moment: u64) {
+    /// Whether the match bore something out that a function may not have read yet.
+    pub(crate) fn has_certain(&self) -> bool {
+        self.early && !self.certain.is_empty()
+    }
+
+    /// The picture shows what this machine ran ahead this far. What happened by then is there to read, and
+    /// this answers whether that is anything new.
+    pub(crate) fn reach(&mut self, moment: u64) -> bool {
+        let before = self.serial;
         let mut index = 0;
         while let Some((at, _)) = self.ahead.get(index) {
             if *at > moment {
@@ -144,6 +151,7 @@ impl ScreenEmissions {
                 self.queue.pop_front();
             }
         }
+        self.serial != before
     }
 
     pub(crate) fn append_certain<E: crate::Event>(&self, after: &mut u64, output: &mut Vec<E>) {

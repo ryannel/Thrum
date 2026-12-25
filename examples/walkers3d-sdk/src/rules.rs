@@ -1,5 +1,9 @@
 //! The house, the square and the town: what stands in them, who walks there and what he is told.
 
+mod manor;
+
+pub(crate) use manor::manor;
+
 use thrum::{SceneType, prelude::*};
 
 /// What the player does.
@@ -87,7 +91,7 @@ pub(crate) struct Tour {
 }
 
 /// An upright body, broader across the shoulders than it is deep, so that it shows where it faces.
-fn person(coat: Color) -> Model {
+pub(crate) fn person(coat: Color) -> Model {
     Model::cylinder(0.25, 1.8)
         .size(num(0.5), num(1.8), num(0.28))
         .standing()
@@ -198,10 +202,10 @@ fn visit(
 #[derive(Resource)]
 pub(crate) struct People(pub(crate) u32);
 
-/// Somebody who goes from stall to stall.
+/// Somebody who goes from stall to stall, or on his round through the manor.
 #[derive(Component, Default)]
 pub(crate) struct Shopper {
-    /// Orders he has carried out.
+    /// Orders he has carried out, or doors he has opened.
     pub(crate) trips: u32,
 }
 

@@ -376,6 +376,59 @@ impl Ground {
         }
     }
 
+    /// The nav gate whose ground a polygon is, if it is one's.
+    pub fn gate(&self, poly: PolyRef) -> Option<u16> {
+        let part = self.part(poly.tile)?;
+        part.loaded.tile.polygons.get(usize::from(poly.poly))?.gate
+    }
+
+    /// The same ground with these nav gates walled up: their ground is joined to nothing. `None` when none of its ground is one of theirs. The gates are in ascending order.
+    #[must_use]
+    pub fn walled(&self, gates: &[u16]) -> Option<Self> {
+        let shut = |part: &Part, poly: u16| {
+            let polygon = part.loaded.tile.polygons.get(usize::from(poly));
+            polygon
+                .and_then(|polygon| polygon.gate)
+                .is_some_and(|gate| gates.binary_search(&gate).is_ok())
+        };
+        let mut walled = self.clone();
+        let mut any = false;
+        for (index, part) in self.parts.iter().enumerate() {
+            let sides = [0, 1, 2, 3].map(|side| self.part(beside(part.loaded.tile.coord, side)));
+            let into = |edge: &Edge| match edge.to {
+                Beyond::Nothing => false,
+                Beyond::Here(poly) => shut(part, poly),
+                Beyond::Side(side, poly) => {
+                    sides[usize::from(side)].is_some_and(|part| shut(part, poly))
+                }
+            };
+            let from = |poly: usize| shut(part, u16::try_from(poly).unwrap_or(u16::MAX));
+            if !part.edges.iter().any(into) && !(0..part.count()).any(from) {
+                continue;
+            }
+            any = true;
+            let mut edges = part.edges.clone();
+            let mut first = 0;
+            for (poly, &end) in part.ends.iter().enumerate() {
+                for edge in &mut edges[first as usize..end as usize] {
+                    if from(poly) || into(edge) {
+                        edge.to = Beyond::Nothing;
+                    }
+                }
+                first = end;
+            }
+            walled.parts[index] = Arc::new(Part {
+                loaded: Arc::clone(&part.loaded),
+                edges,
+                ends: part.ends.clone(),
+            });
+        }
+        any.then(|| {
+            walled.find_islands();
+            walled
+        })
+    }
+
     /// The number of the run of joined polygons that one belongs to, if it stands. Two polygons with
     /// one number are joined. The number itself means something only until the ground changes.
     pub fn island(&self, poly: PolyRef) -> Option<u32> {

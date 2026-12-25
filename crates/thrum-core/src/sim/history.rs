@@ -153,6 +153,16 @@ impl<S: Clone, R> RuntimeHistory<S, R> {
         self.oldest_tick
     }
 
+    /// Resources of the latest endpoint.
+    pub fn committed_state(&self) -> &S {
+        &self.committed_state
+    }
+
+    /// Resources of the endpoint before the latest tick, if that tick is retained.
+    pub fn previous_state(&self) -> Option<&S> {
+        self.states.back()
+    }
+
     /// Approximate reserved storage, including recycled records. Callbacks
     /// return each value's nested allocation bytes, excluding its inline size.
     pub fn reserved_bytes(

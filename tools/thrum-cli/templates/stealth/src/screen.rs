@@ -39,7 +39,15 @@ fn cloaks(
     }
 }
 
-fn display(mut ui: Ui, night: Res<Night>, guards: Query<&Guard>, frame: Frame) {
+fn display(
+    mut ui: Ui,
+    me: Me,
+    night: Res<Night>,
+    guards: Query<&Guard>,
+    thieves: Query<&Thief>,
+    doors: Query<&Door3d>,
+    frame: Frame,
+) {
     if let Some(over) = night.over() {
         ui.top_center(|ui| {
             if night.caught.is_some() {
@@ -65,7 +73,11 @@ fn display(mut ui: Ui, night: Res<Night>, guards: Query<&Guard>, frame: Frame) {
     } else if guards.iter().any(|guard| guard.mood == Mood::Wary) {
         ui.top_center(|ui| ui.text("What was that?"));
     }
-    if frame.in_scene() < 10.0 {
+    let thief = thieves.get(me.character());
+    if let Some(door) = thief.and_then(|thief| doors.get(thief.reaches?)) {
+        let word = if door.is_open() { "Shut the door" } else { "Open the door" };
+        ui.bottom_center(|ui| ui.prompt(Sneak::HAND).caption(word));
+    } else if frame.in_scene() < 10.0 {
         ui.bottom_center(|ui| {
             ui.prompt(Sneak::RUN).caption("Run, and be heard");
             ui.prompt(Sneak::THROW).caption("Throw a pebble");
@@ -85,6 +97,19 @@ fn sounds(heard: Events<Heard>, mut audio: Audio) {
                 .play(art::sounds::CLATTER)
                 .pitch_between(0.9, 1.15)
                 .volume(0.6),
+            // Until the game has sounds of its own for them, a door is a low clatter.
+            Heard::Door(place, how) => {
+                let loud = match how {
+                    DoorUse::Struck | DoorUse::Burst => 0.9,
+                    DoorUse::Opened | DoorUse::Shut => 0.35,
+                    _ => continue,
+                };
+                audio
+                    .play(art::sounds::CLATTER)
+                    .at(*place)
+                    .volume(loud)
+                    .pitch(0.45)
+            }
             Heard::Bell => audio.play(art::sounds::BELL),
             Heard::Caught => audio.play(art::sounds::CAUGHT),
             Heard::Away => audio.play(art::sounds::AWAY),

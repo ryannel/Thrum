@@ -2,6 +2,9 @@
 
 mod build;
 mod commands;
+mod explore;
+mod found;
+mod map;
 mod run;
 mod told;
 mod watch;

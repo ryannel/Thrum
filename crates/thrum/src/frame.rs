@@ -489,6 +489,28 @@ pub struct FrameContext<'a> {
 
 type Runtime = thrum_core::sim::GameRuntime<crate::runtime::Authority>;
 
+/// What one picture shows its frame functions of the world, and how far it has got.
+#[derive(Clone, Copy)]
+pub(crate) struct Picture<'a> {
+    pub(crate) world: &'a State,
+    /// What the host of a match last confirmed, where the world is played ahead of it.
+    pub(crate) confirmed: Option<&'a State>,
+    pub(crate) names: &'a crate::scene::Names,
+    pub(crate) events: &'a EventRing,
+    /// The last [moment](events) that it has reached.
+    pub(crate) reached: u64,
+    pub(crate) frame: Frame,
+    pub(crate) runtime: &'a Runtime,
+    pub(crate) page: &'a thrum_core::sim::PublicationPage,
+    pub(crate) alpha: f32,
+    pub(crate) saves: (
+        &'a crate::game::save::Storage,
+        &'a crate::content::Catalog,
+        &'a crate::prefab::Catalog,
+    ),
+    pub(crate) offered: menu::Offered<'a>,
+}
+
 #[derive(Default)]
 #[doc(hidden)]
 /// One frame function's place in the event stream.
@@ -540,6 +562,8 @@ pub(crate) enum NeedKind {
     Flat,
     /// A parameter that draws in a 3D game alone.
     Deep,
+    /// Where the pointer is.
+    Pointer,
 }
 
 impl Need {
@@ -986,6 +1010,15 @@ impl FrameCallback {
         self.set_event_cursor(tick.checked_sub(1).map(at_the_end), before);
     }
 
+    pub(crate) const fn is_menu(&self) -> bool {
+        self.is_menu
+    }
+
+    /// Whether it reads events and has yet to be told of one as far as this moment.
+    pub(crate) fn waits_for(&self, events: &EventRing, through: u64) -> bool {
+        self.reads_events && events.tells_between(self.cursor.last, through)
+    }
+
     /// Whether the function takes `Screen<T>` for the type with this identity.
     pub(crate) fn takes_screen(&self, kind: std::any::TypeId) -> bool {
         self.screens.iter().any(|&(screen, _)| screen == kind)
@@ -1395,25 +1428,8 @@ impl ScreenState {
         );
     }
 
-    pub(crate) fn draw(
-        &mut self,
-        callbacks: &mut [FrameCallback],
-        world: &State,
-        confirmed: Option<&State>,
-        names: &crate::scene::Names,
-        events: &EventRing,
-        reached: u64,
-        frame: Frame,
-        runtime: &Runtime,
-        page: &thrum_core::sim::PublicationPage,
-        alpha: f32,
-        saves: (
-            &crate::game::save::Storage,
-            &crate::content::Catalog,
-            &crate::prefab::Catalog,
-        ),
-        offered: menu::Offered<'_>,
-    ) -> Result {
+    pub(crate) fn draw(&mut self, callbacks: &mut [FrameCallback], picture: Picture<'_>) -> Result {
+        let Picture { frame, page, .. } = picture;
         let endpoint = (page.id(), page.timeline());
         self.last_page = Some(endpoint);
         let comfort = self.comfort();
@@ -1426,6 +1442,43 @@ impl ScreenState {
         let (kind, initialize) = input::context_value();
         self.values.entry(kind).or_insert_with(initialize);
         let has_menu = callbacks.iter().any(|callback| callback.is_menu);
+        self.call(callbacks.iter_mut(), has_menu, picture)?;
+        self.interface.get_mut().settle();
+        let value = self.values[&kind].borrow();
+        let context = *value.downcast_ref::<InputContext>().expect("typed context");
+        self.input.context(if self.interface.get_mut().modal() {
+            InputContext::MODAL
+        } else {
+            context
+        });
+        self.input.finish_frame();
+        let interface = self.interface.get_mut();
+        interface.activation = None;
+        interface.edits.clear();
+        self.pending_pose_cuts.clear();
+        Ok(())
+    }
+
+    /// Run frame functions for a picture, each with what it reads from there.
+    pub(crate) fn call<'a>(
+        &mut self,
+        callbacks: impl Iterator<Item = &'a mut FrameCallback>,
+        has_menu: bool,
+        picture: Picture<'_>,
+    ) -> Result {
+        let Picture {
+            world,
+            confirmed,
+            names,
+            events,
+            reached,
+            frame,
+            runtime,
+            page,
+            alpha,
+            saves,
+            offered,
+        } = picture;
         for callback in callbacks {
             for &(kind, make) in &callback.screens {
                 self.values.entry(kind).or_insert_with(make);
@@ -1491,19 +1544,6 @@ impl ScreenState {
             callback.cursor.last = Some(callback.cursor.reaches(reached));
             callback.cursor.baseline = None;
         }
-        self.interface.get_mut().settle();
-        let value = self.values[&kind].borrow();
-        let context = *value.downcast_ref::<InputContext>().expect("typed context");
-        self.input.context(if self.interface.get_mut().modal() {
-            InputContext::MODAL
-        } else {
-            context
-        });
-        self.input.finish_frame();
-        let interface = self.interface.get_mut();
-        interface.activation = None;
-        interface.edits.clear();
-        self.pending_pose_cuts.clear();
         Ok(())
     }
 }

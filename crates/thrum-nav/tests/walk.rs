@@ -6,7 +6,10 @@ use thrum_nav::{
     Ground, MadeTile, NavAgent, NavLevel, NavMesh, NavSolid, PathOutcome, Spot, TileBuilder, Tree,
     level_tiles, tile_price,
 };
-use thrum_nav_fixtures::levels::{n, query_ground, ratio, solid, v, walker};
+use thrum_nav_fixtures::{
+    levels::{n, query_ground, ratio, solid, v, walker},
+    routes::{DOOR, LOCKED, gate_rooms, room_gates},
+};
 use thrum_sim3d::{FixedLevel, Piece, PieceBuilder, Vector3};
 
 fn mesh_and_ground() -> (NavMesh, Ground) {
@@ -441,4 +444,39 @@ fn a_doorway_is_narrow_and_the_square_is_not() {
         across(free, v(n(0), n(0), n(-3))) < ratio(1, 100),
         "{free:?}"
     );
+}
+
+/// Two rooms with a door to the south and one to the north, and no other way between them.
+#[test]
+fn a_gate_that_is_walled_up_turns_a_way_to_the_other_or_ends_it() {
+    let (fixed, gates) = (gate_rooms(true, false), room_gates());
+    let level = NavLevel::new(&fixed).with_gates(&gates);
+    let mesh = NavMesh::build_whole(level, walker(), &mut TileBuilder::default());
+    let made = |tile: &thrum_nav::NavTile| MadeTile::new(&walker(), tile.clone());
+    let mut open = Ground::new(walker());
+    open.put(&mesh.tiles().map(made).collect::<Vec<_>>());
+    let at = |ground: &Ground, x: i32| {
+        let near = ground.nearest(v(n(x), Number::ZERO, n(6)), [n(1), n(1)], |_| true);
+        near.expect("ground")
+    };
+    let long = |ground: &Ground| {
+        let (from, to) = (at(ground, 15), at(ground, 26));
+        let mut tree = Tree::new(ground, to.poly);
+        tree.grow_to(ground, from.poly, &mut u32::MAX.clone())
+            .then(|| tree.walk(ground, from, to.at).expect("a way"))
+    };
+    let door = open.nearest(v(ratio(41, 2), Number::ZERO, n(6)), [n(1), n(1)], |_| true);
+    assert_eq!(door.and_then(|spot| open.gate(spot.poly)), Some(DOOR));
+    assert!(long(&open).expect("through the door") < n(12));
+    let mut one = [DOOR];
+    one.sort_unstable();
+    let one = open.walled(&one).expect("a door of it");
+    assert!(long(&one).expect("through the other") > n(20));
+    let mut both = [DOOR, LOCKED];
+    both.sort_unstable();
+    let both = open.walled(&both).expect("doors of it");
+    assert_eq!(long(&both), None);
+    let islands = [15, 26].map(|x| both.island(at(&both, x).poly));
+    assert_ne!(islands[0], islands[1]);
+    assert!(open.walled(&[999]).is_none());
 }

@@ -380,10 +380,13 @@ impl TestGame {
     fn places(&mut self) -> Places {
         self.candidate.entities_valid = false;
         self.candidate.list_entities(&self.runtime.read());
-        (self.placed::<Transform2d>(), self.placed::<Transform3d>())
+        (
+            self.standing_by::<Transform2d>(),
+            self.standing_by::<Transform3d>(),
+        )
     }
 
-    fn placed<T: Component + Copy>(&self) -> Vec<(Entity, T)> {
+    fn standing_by<T: Component + Copy>(&self) -> Vec<(Entity, T)> {
         let world = self.runtime.read();
         let column = self.authority.program.bindings().try_read::<T>();
         let Some(Ok(column)) = column.map(|permit| world.column(permit)) else {
@@ -425,6 +428,7 @@ impl TestGame {
         let near = told::near(self.authority.program.rate());
         let entering = matches!(self.candidate.transition, Some(Transition::Scene(..)));
         if entering {
+            self.tell_the_scene_that_was_left();
             self.screen.predicted_events.reset();
         }
         let told = &mut self.screen.predicted_events.told;

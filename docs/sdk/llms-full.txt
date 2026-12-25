@@ -77,7 +77,7 @@ Without `--template` you get the `2d` template. There are eight:
 | `thrum new island --template 3d` | A 3D island to climb, seen from behind, with embers to gather and a beacon to light. |
 | `thrum new marble --template 3d-empty` | A floor, a Sun, a camera and one ball that falls: a 3D game with nothing to take out first. |
 | `thrum new cloister --template first-person` | A 3D courtyard seen through the eyes, with sparks to throw at its lanterns. |
-| `thrum new night --template stealth` | A walled court at night, seen from behind: carry a bell out of the house past two guards who look and listen. |
+| `thrum new night --template stealth` | A walled court at night, seen from behind: carry a bell out of the house, through its two doors, past two guards who look and listen. |
 | `thrum new arena --template multiplayer` | A game that plays alone or as a match of several players. |
 
 The game is named after its folder: `thrum new marble-run` makes Marble Run. The name is in `Game::new` in
@@ -979,7 +979,13 @@ A frame function can read the same events to show or play them, and it reads eac
 stands between two ticks, on the way from one to the next, so what a tick did is told as the picture gets
 there: a blow sounds and sparks in the picture where the hammer lands. What a rule sends because of a button,
 a key or a command it read in that tick is told at once, in the first picture after it, so that a press is
-never answered late.
+never answered late. That holds for the rule that reads the button. What another rule sends when it reads that
+event, and what follows a trigger, a stick or an axis, is told at the end of the tick like the rest.
+
+When a scene ends, its frame functions still read what its ticks before the last one told, once and at the
+latest just before the next scene's first picture. What a rule sends in the tick that calls `go_to` belongs to a
+world that no picture shows, and no frame function reads it. So let the scene go on for a moment after the
+blow that ends it, in [a phase](#split-a-scene-into-phases) that lasts as long as the sound.
 
 ## See what nothing reads
 
@@ -1564,9 +1570,11 @@ Notice:
 - In 3D, divide the camera's distance by it: `Camera3d::looking_at(eye, target)` with an `eye` that is
   `away / view.zoom.times().f32()` metres off. For a scope, divide the field of view.
 - A list or a menu under the pointer that is too tall for the picture scrolls first, and then the game's zoom
-  stays. In Chrome, a wheel that no list, zoom or button of the game reads scrolls the page around it.
+  stays. In Chrome, a wheel that no list, zoom or button of the game reads scrolls the page around it, and a
+  pinch on a trackpad that no list or zoom reads makes that page larger.
 - Rules can read a `Zoom` too, from a map with `#[derive(Actions)]`: a scope that steadies the hand, say.
-  `game.steer(Walk::SCOPE, 2)` sets it in a test.
+  `game.steer(Walk::SCOPE, 2)` sets it in a test. Steering to 1 gives it back to the test's own wheel and keys,
+  because 1 is what a zoom that nobody steers says.
 - To change weapons with the wheel, bind two buttons to `Mouse::WHEEL_UP` and `Mouse::WHEEL_DOWN`. Each notch is
   one press, and it is never held.
 - The player can't rebind a zoom in the pause menu.
@@ -2810,8 +2818,9 @@ Rigid bodies slide and bounce on a piece as its layer says: `WALLS.friction(0.02
 here and in a tileset's `solid` ([the rules](bodies.md#ice-rubber-and-a-moving-deck)).
 
 `add_rect` and `add_segment` give a `LevelPiece`, and `remove` takes it away once. `add_tiles(map, origin)`
-places another map beside the first, and `clear` empties the level. A scene holds 256 pieces unless
-`scene.level_shapes` sets another limit.
+places another map beside the first, and `clear` empties the level. `level.redraw(piece, sheet)` draws a map that
+stands with another sheet, at dusk or in winter: its walls and what it spawned stay, where loading it again would spawn
+its coins once more. A scene holds 256 pieces unless `scene.level_shapes` sets another limit.
 
 ## Move a character through the level
 
@@ -5652,6 +5661,9 @@ fn house(scene: &mut Scene) {
 }
 ```
 
+People do not open this door: it gives way to what bumps into it. One that walkers and players open is
+[a `Door3d`](doors.md).
+
 The point and the axis are the body's own, and zero is where things stand when the joint is made. Without `.to(..)` a
 joint holds on to the world, and with it to another body.
 
@@ -6132,6 +6144,7 @@ fn yard(scene: &mut Scene) {
 | Order | What it does |
 |---|---|
 | `walk_to(x)`, `run_to(x)` | Goes there and stands. `x` is a place, or somebody, and then he stops a metre short |
+| `within(0.6).run_to(x)` | Stops so near to somebody instead, from middle to middle. With 0 he goes on until they touch |
 | `walk_round(MARK, rest)` | Goes from one of these marks to the next, in the order they were set, and looks about at each for as long as `rest` says. He begins at the nearest, and later where he left off |
 | `search(x, 8)` | Goes there and looks about, and then round the corners within 8 m, until another order. He begins anew when `x` is farther off than that |
 | `stop()` | Stands where he is |
@@ -6142,10 +6155,15 @@ fn yard(scene: &mut Scene) {
   may give its orders every tick, and one who is sent to somebody follows him. `walker.running()` before an order makes
   it one to run. A `Goal3d` holds a place, somebody or what was noticed, for a component that keeps where he is to go.
 - **He keeps his place.** Whoever is shouldered or moved more than a metre off where he stood walks back to it.
-- **`walker.going()` says how it goes,** as a `Going`: `Walking`, `Arrived`, `Waiting`, `NoWay` or `Falling`.
+- **One who is to catch somebody** needs `within`. `if walker.arrived()` is then true when he has him, and a rule that
+  waits for 0.8 m between two people waits for ever for one who stops at a metre.
+- **He opens doors** that have a [`Door3d`](doors.md), and shuts, unlocks or forces them if you say so.
+- **`walker.going()` says how it goes,** as a `Going`: `Walking`, `Arrived`, `Waiting`, `NoWay`, `AtDoor` or `Falling`.
   `walker.stood()` is how long he has been where he was sent.
 - **No way there?** He goes as near as he can and stands, and `going()` is `NoWay`. He sets off by himself when a way
   opens. The terminal says once why: *Entity(3) finds no way to (12, 3, 4): a step of 0.5 m, and it climbs 0.3 m.*
+- **Held up?** One who gets nowhere for five seconds is told of once, too: *Entity(3) has been held up on its way to
+  (12, 3, 4) since tick 1204 by Entity(7), which stands in its way.*
 - **He walks up steps of 0.3 m and slopes of 45 degrees,** as `move_shape` does with its `step_up`. His size is his
   collider's. He takes the way his body fits through, so somebody larger may have to go round.
 - **To choose what is ground and wall,** name the layers: `Walker3d::new().on((GROUND, GLASS))`. Without it every solid
@@ -6245,8 +6263,9 @@ fn footsteps(runners: Query<(&Transform3d, &Runner)>, tick: Tick, mut noises: Re
 }
 ```
 
-It is heard within 12 m, and twice as far by one with `.hearing(2)`. That is everybody, so name whoever
-listens and makes a noise himself: `noises.make_by(guard, at.position, 6)` is one that this guard does not hear. A cry says more: it carries what the caller noticed. Name this rule beside `guard`, and one who sees a
+It is heard within 12 m, and twice as far by one with `.hearing(2)`. Behind shut [doors](doors.md) he hears half as
+far. That is everybody, so name whoever listens and makes a noise himself: `noises.make_by(guard, at.position, 6)` is
+one that this guard does not hear. A cry says more: it carries what the caller noticed. Name this rule beside `guard`, and one who sees a
 thief brings the others within 30 m:
 
 ```rust
@@ -6455,6 +6474,175 @@ fn main() -> Result {
     Ok(())
 }
 ```
+
+# A door
+
+A door is one component on its leaf. Whoever walks by himself stops before it, opens it and goes through. A player opens
+it with a button. Shut, it hides who is behind it and muffles what he says. The words here are for 3D games.
+
+## Hang one
+
+Spawn the leaf where it stands shut, with a box for a collider and a `Door3d`, and name `doors3d::step` among the
+scene's rules, after the rules that open doors and before `walkers3d::step`.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Keys::WASD, Pad::LEFT_STICK)]
+    go: Stick,
+    #[bind(Mouse::look(), Pad::RIGHT_STICK)]
+    look: Aim,
+    #[bind(Key::E, Pad::WEST)]
+    hand: Button,
+}
+
+/// A wall with an opening of 0.9 by 2.1 m in its middle, the door in it, and a guard behind.
+fn build(mut level: LevelMut3d, mut entities: Entities) {
+    for x in [-2.95, 2.95] {
+        level.add(Model::cuboid(5, 2.8, 0.2).standing(), vec3(x, 0, 0), GROUND);
+    }
+    level.add(Model::cuboid(0.9, 0.7, 0.2).standing(), vec3(0, 2.1, 0), GROUND);
+    entities.spawn((
+        Transform3d::at(0, 0, 0),
+        Model::cuboid(0.9, 2.1, 0.05).standing().material(Color::hex(0x6b4a33)),
+        Collider3d::cuboid(0.9, 2.1, 0.05).standing().on(GROUND),
+        Door3d::swings(),
+    ));
+    let body = Collider3d::capsule(0.3, 1.8).standing();
+    entities.spawn((Transform3d::at(0, 0, -4), body, Walker3d::new()));
+}
+
+/// The button opens the door that the player looks at, and shuts one that is open.
+fn hand(people: Query<(&Player, &Transform3d)>, input: Inputs<Walk>, mut doors: Doors3d) {
+    for (player, at) in &people {
+        let walk = input.of(*player);
+        let eyes = at.position + Vec3::UP * num(1.6);
+        if walk.hand.pressed && let Some((_, door)) = doors.ahead(eyes, walk.look.direction(), 1.6) {
+            door.toggle(at.position);
+        }
+    }
+}
+
+fn send(mut guards: Query<&mut Walker3d>) {
+    for walker in &mut guards {
+        walker.walk_to(vec3(0, 0, 4));
+    }
+}
+
+fn house(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.on_enter(build);
+    scene.rules((hand, send, doors3d::step, walkers3d::step));
+}
+```
+
+The guard needs nothing: every `Walker3d` opens doors. `thrum new night --template stealth` starts a game with two double
+doors, guards who use them and a thief who hides behind them.
+
+| A door that | Is |
+|---|---|
+| swings on its left edge, away from whoever opens it | `Door3d::swings()` |
+| hangs on its right edge | `.on_the_right()` |
+| swings only the way it faces, as a cupboard's does | `.one_way()` |
+| slides into the wall to its left, or goes up | `Door3d::slides()`, `Door3d::lifts()` |
+| is double | Two leaves that meet in the middle, the right one `.on_the_right()`. They open, shut and lock together |
+| is locked | `.locked()`, later `door.unlock()` and `door.lock()` |
+| shuts by itself | `.shuts_after(seconds(2))` |
+| is heavy | `.takes(seconds(3))` |
+| stands open at first | `.opened()` |
+
+A leaf faces -z before it is turned, and its left is -x. It is as large as its collider. Leave the opening as wide as the
+leaf. A wall beside the door stops the swing, and a door that has no room on one side opens to the other.
+
+**A rule** opens a door with `door.open(from)`, away from that place, and has `shut()`, `toggle(from)` and `burst(from)`,
+which forces a locked one too. It asks `is_open()`, which means that somebody can walk through, `is_shut()` and
+`is_locked()`. Give a rule `Query<&mut Door3d>` or `Doors3d`.
+
+## Say what a walker does with doors
+
+| `Walker3d::new()` with | At a shut door he |
+|---|---|
+| nothing | stands for 0.4 s, opens it and goes through. A locked one he tries once and goes another way |
+| `.opens_doors(seconds(1.5))` | stands that long first |
+| `.shuts_doors()` | shuts it behind him, unless somebody comes after him |
+| `.unlocks_doors()` | opens locked ones too: he has the keys |
+| `.forces_doors(seconds(1.5))` | beats on it twice a second for so long, and then it flies open, locked or not |
+| `.passes_doors()` | goes through it as if it were not there, as a ghost does |
+| `.leaves_doors()` | takes it for a wall, as a dog does. An open one he goes through |
+
+His mood may change it: `*walker = walker.forces_doors(seconds(1.5))` while he hunts, and `.opens_doors(seconds(0.4))`
+when he is calm.
+
+`going()` is `AtDoor(door)` while he stands there. When a door stays shut he goes round it for twelve seconds, or until
+it is unlocked. If there is no other way, `going()` is `NoWay` and the terminal says which door it is.
+
+## Hear what happens at a door
+
+`doors3d::step` and the walkers send a `DoorUsed3d` with the `door`, its `place`, the walker it was done `by` and `how`:
+
+| `DoorUse` | When |
+|---|---|
+| `Reached` | A walker stands before it and is about to open it |
+| `Opened`, `Shut` | It leaves its frame, and is back in it |
+| `Locked` | Somebody tried it, and it is locked |
+| `Struck` | Somebody who forces it beats on it |
+| `Burst` | It flies open |
+| `Blocked` | A crate or a cupboard behind it has kept it from opening for 1.5 s |
+
+```rust
+use thrum::prelude::*;
+
+/// A door that is beaten on is heard by the other guards, and by the player as well.
+fn alarm(used: Events<DoorUsed3d>, mut noises: ResMut<Noises3d>) {
+    for used in used.read() {
+        let Some(who) = used.by else { continue };
+        match used.how {
+            DoorUse::Struck => noises.make_by(who, used.place, 15),
+            DoorUse::Burst => noises.make_by(who, used.place, 30),
+            _ => {}
+        }
+    }
+}
+
+fn sounds(used: Events<DoorUsed3d>, mut audio: Audio) {
+    for used in used.read() {
+        let sound = match used.how {
+            DoorUse::Opened => SoundAsset::new("sounds/creak"),
+            DoorUse::Shut => SoundAsset::new("sounds/latch"),
+            DoorUse::Locked => SoundAsset::new("sounds/rattle"),
+            DoorUse::Struck | DoorUse::Burst => SoundAsset::new("sounds/thud"),
+            _ => continue,
+        };
+        audio.play(sound).at(used.place);
+    }
+}
+```
+
+## What a leaf does to people and things
+
+- **It never pushes anybody.** A leaf that opens onto somebody waits a second for him to step aside and then goes on
+  through him, solid again once he is clear. One that shuts waits until he is out of the doorway. Forced, it waits for
+  nobody.
+- **People** are walkers, the players' characters and every other upright capsule that no force moves.
+- **Things stop it.** What has a `Body3d::dynamic()`, a crate or a cupboard that stands there keeps it where it is.
+- **It hides and muffles.** [Senses](minds.md#a-guard-who-looks-and-listens) do not see through it, and
+  [`Acoustics`](sound.md) takes 0.7 of what sounds behind it, less as it opens. A guard hears half as far when only shut
+  doors lead from the noise to him.
+- **Lamps shine through as it opens,** for the leaf is a model like any other, and its shadow turns with it.
+- **A player's own walk** has to meet it: `Space3d::move_shape` does, with the leaf's layer in `.on(..)`, and
+  `Level3d::move_shape` knows only the level.
+- **In a match** everybody has the same doors, open at the same tick. A leaf moves as everybody's input comes in, so a
+  player's walk that meets one takes `Space3d` and is
+  [`.unpredicted()`](multiplayer.md#one-controller).
+
+A door that hangs loose, creaks in the wind and is pushed by what bumps into it is [a hinge](joints.md#hang-a-door), and
+walkers do not open it. In 2D there are no walkers and no `Door3d`.
+
+[Run on the Mac, in Chrome and on the simulator](run.md)
 
 # Run on the Mac, in Chrome and on the simulator
 
@@ -7304,6 +7492,113 @@ left over flatter it. The report says how many plays of each variant broke, and 
 be had those seeds gone against the variant ahead. It names a winner only if that one still wins.
 
 A shipped game contains none of this. `.playtest(..)` does nothing in an exported build.
+
+## Find out what nobody asked
+
+A test and a scenario answer the question you thought of. Nobody thinks to ask whether a player can run off the
+left end of the first level. `thrum playtest --explore` needs no question and no scenario. It is a player that knows only
+what your game declares: it tries the [actions](input.md), keeps every place that is somewhere new, and goes back to
+one to try something else. A world can be put back exactly as it was in microseconds, so it plays hours in seconds.
+
+```sh
+thrum playtest --explore
+```
+
+This is some of what it says of a new [platformer](new.md) in which somebody took three bricks out of the ground:
+
+```text
+Platformer  1,949,593 ticks in 17.0 s, 9,560 attempts, seed 0, version b5778e2fb7e8
+It worked Controls.run, Controls.jump, Controls.relight, Controls.restart and watched the player's character
+...
+  2  falls out of the world: the player falls and nothing stops it
+     at (21.4, 0.1), tick 229, 1,106 times, a careful player gets here
+     thrum trace "target/explore/finding-2.thrum-rec" --tick 229
+...
+How far it got, in the game's own words
+  phase: Cleared at tick 252 (attempt 1,487)
+     thrum trace "target/explore/milestone-1.thrum-rec" --tick 252
+  Run.coins: 1 at tick 52, 11 more, 128 or more at tick 1604 (attempt 1,407)
+     thrum trace "target/explore/milestone-2.thrum-rec" --tick 1604
+...
+Where the player gets to
+  The level 32 by 9: 37 of the 37 places it would stand in, each 0.8 wide
+     Map: target/explore/map-1.png
+```
+
+An end of the game that nothing leads on from is told apart, under *Where the game stops*, because most games mean to
+have one.
+
+Run the line under a finding to open the play that shows it, at the tick. The map is a picture of the level: blue is
+where the player was at once and yellow what took longest, orange is where its body would stand and never did, white is a thing
+it never touched, the red numbers are the findings, and a pink ring is where the game puts the player back, or, larger,
+what an edit put out of reach.
+
+An agent asks MCP `playtest` with `{"explore": true}` and gets the same as JSON, with the maps as files. The full report is in
+`target/explore/report.json`.
+
+### What it looks for
+
+| Finding | When it is told |
+| --- | --- |
+| panicked, refused, stuck, stopped | A rule broke, with its words and its line. A tick that never ends and one that ends the whole program are found as well, and the search goes on without them. |
+| does not repeat | The same input came to another world. A rule reads the clock, a file, or something kept outside the world. |
+| is nowhere | Something stands at a place that is no number, or a million units away. |
+| falls out of the world | The player fell under the level and went on falling. |
+| shut in | A part of a level lets the player in, and at least 160 attempts from inside found no way out but being put back to a start. |
+| leaves the level | The player is over the edge of the level and stands there. |
+| slow | A tick takes longer than a tick lasts, each time it is played again. This depends on your computer. |
+
+Two players take turns. A **careful** one does one thing at a time and holds it. A **reckless** one presses everything at
+once. A finding says which of them had it, so what only the reckless one found can wait.
+
+Beside the findings the report says how far the game went in the game's own **words**. Those are its scene, its phase, and
+everything countable in its resources and components, such as `Run.coins` or `Climb.lit`. If you keep how far a player is in a
+resource, the search sees it, and a new value there is somewhere new to go on from. Then come the places: how many of
+those where the player's body would stand it did stand in, which parts it never got to and how far the nearest place was,
+and where the game keeps putting it back.
+
+Nothing has to be said, and three things may be:
+
+- `--goal Climb.lit` or `--goal phase=Cleared` names the end of the game. A place from which it is out of reach says so.
+- Naming a scenario starts from its `scene` and takes each `goal` it has as an end: `thrum playtest --explore rooftops`. Its
+  bot does not play.
+- `--ticks 5000000` looks for longer. Without it a search plays 3,000,000 ticks, stops early when nothing new comes of
+  trying more, and stops after two minutes in any case and says so. `--seed 7` is another world and another player.
+
+The same seed gives the same report, however many `--jobs` there are, unless the clock stopped it.
+
+### What broke since you last asked
+
+Every search leaves its ways behind. When you edit a rule or a level and search again, the report compares the two. Here
+somebody raised a ledge by one row, and nobody can jump on it now:
+
+```text
+Since the version 0470d7dfa0c8
+  lost: 8 places near (22.1, 3.7), which the player got to at tick 176
+     The way there goes otherwise from tick 176, at (22.8, 1.5)
+     thrum trace "target/explore/lost-1.thrum-rec" --tick 176
+...
+     never: 6 places near (24, 4.7), where coin is. The nearest it stood is (22, 1.7), 0.0 across and 3.0 up from there
+```
+
+Whatever the player got to before and not now is tried again, by the old way and from beside it, before it is called lost. Its
+recording plays the old input in the new version, and the report names the tick at which the old way goes otherwise. Findings
+that were not there before are marked `new`. Searching twice without an edit keeps the comparison.
+
+### What it cannot do
+
+- **It does not know what you meant.** It cannot tell a wall you meant from one you did not, so read the parts it never got to.
+- **It does not see or hear.** A missing picture, a dark room and a silent jump are nothing to it. Look at a picture of it, as [an agent does](agent.md).
+- **Not found is not proof.** It plays by chance. A place that takes a long run of exact jumps, or a puzzle with one answer among
+  thousands, can stay unreached in a game that is right. On a 3D climb of a dozen jumps the end came after two million ticks. More `--ticks` help, and a scenario with a bot settles it.
+- **It plays one player.** A match of several, and what an opponent does to a level, it does not try.
+- **It reads what rules can read.** What only a frame function knows, such as an open menu, is no word of the game. It does
+  press the buttons on the screen, by their labels, and the pointer where a frame function reads `Pointer`. It types no text.
+- **Shut in is told of places.** A player who can walk everywhere and has lost the only key is not found, unless you name a
+  goal and look at how rarely it is met.
+- **Dying is a way out.** A room that only dying leaves is told as a place where the game puts the player back.
+- **Many things to count are slow to learn.** A game with a dozen counters has more states than a search has ticks. It then
+  tells fewer of them apart, and leaves out those that go to and fro or never end.
 
 ## Read a refusal
 
@@ -10909,6 +11204,7 @@ Each tool describes its own arguments, and `docs` with `{"name":"tool:picture"}`
 | Change the running world, not the source | `edit`, `settings` |
 | Read the game's errors | `log` |
 | Play it a thousand times | [`playtest`](testing.md#play-it-a-thousand-times) |
+| Find what nobody thought to ask about | [`playtest`](testing.md#find-out-what-nobody-asked) with `{"explore":true}` |
 | Learn why | [`trace_input`](why.md#trace-a-key-press-or-touch) for a tick, [`pixel`](why.md#ask-what-a-pixel-is) for what a place in the picture is, or what the person points at |
 
 Some answers worth knowing beforehand:
@@ -10922,6 +11218,10 @@ Some answers worth knowing beforehand:
 - **`time` steps 1 to 120 ticks.** In a paused solo game `mark` remembers a tick and `rewind` returns to it. An
   experiment replaces the mark, and a reload retires it.
 - **A press takes one tick.** While the game is paused, give `input` the `ticks` a hold or a steer lasts, and step them.
+- **`playtest` with `{"explore":true}`** needs no scenario and takes about a minute after an edit of a rule or a level. `findings`
+  holds what broke and where a player falls out or is shut in, each with a recording and a tick for `trace_input`. `levels`
+  holds the parts nobody got to and a map to look at, and `since` what your edit put out of reach. It does not know what
+  you meant ([what it cannot do](testing.md#what-it-cannot-do)).
 - **A setting** outside its range moves to the range's end, and the reply gives the `value` it stored.
 
 ### The tools used less often
@@ -12898,8 +13198,8 @@ struct Bang {
 }
 
 #[derive(Component)]
-struct Door {
-    open: bool,
+struct Engine {
+    covered: bool,
 }
 
 fn quarry(scene: &mut Scene) {
@@ -12910,7 +13210,7 @@ fn quarry(scene: &mut Scene) {
 fn noises(
     steps: Events<'_, Step>,
     bangs: Events<'_, Bang>,
-    doors: Query<'_, (Entity, &Door)>,
+    engines: Query<'_, (Entity, &Engine)>,
     mut shown: Shown<'_, Sound>,
     mut audio: Audio<'_>,
 ) {
@@ -12921,9 +13221,9 @@ fn noises(
     for bang in bangs.read() {
         audio.play(SHOT).at(bang.at).radius(900.0).travels();
     }
-    // Each door has the `Sound` of the machine behind it.
-    for (entity, door) in &doors {
-        shown.of(entity).muffled(if door.open { 0.0 } else { 0.7 });
+    // Each engine has a `Sound`, and sometimes a hood over it.
+    for (entity, engine) in &engines {
+        shown.of(entity).muffled(if engine.covered { 0.7 } else { 0.0 });
     }
 }
 ```
@@ -12936,8 +13236,9 @@ muffled while the level stands in between. The 48 loudest loops within reach sou
 scene has 16.
 
 - Every layer of the level muffles. `.walls(ROCK)` names the ones that do, so glass and hedges let sound through.
+  A shut [door](doors.md) takes 0.7 of what sounds behind it, and less as it opens.
 - `.muffled(0.7)`, on a play or a `Shown<Sound>`, takes the place of what the level says; 0 is clear. Use it for a
-  door, a crate or anything else that is an entity, which the level does not know.
+  crate or anything else that is an entity, which the level does not know.
 - `.travels()` makes a sound arrive late, as thunder does: 343 metres take a second. At most 128 wait at once, and
   they go with the scene. One played at more than twice its radius is out of range at once.
 - A scene that does not say `scene.acoustics` is open, with every layer a wall and no echo. `Screen<Acoustics>` changes
@@ -13725,7 +14026,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Make things fall, roll and bump | `Body3d` or `Body2d` beside a collider, and the step among the scene's rules | [Rigid bodies](bodies.md#give-a-prefab-a-body) |
 | Set gravity, or turn it off for one thing | `scene.physics3d(Physics3d::gravity(..))`, `.gravity_scale(0)` | [Rigid bodies](bodies.md#put-the-step-in-a-scene) |
 | Push, kick or spin a thing | `Body3d::push`, `impulse`, `push_at` and `set_spin` | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
-| Move a platform, a lift or a door | A `kinematic()` body whose `Transform3d` a rule writes | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
+| Move a platform or a lift | A `kinematic()` body whose `Transform3d` a rule writes | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
 | Make a floor of ice or a kerb of rubber | `TRACK.friction(0.02)`, `TRACK.bounce(0.8)` where a piece takes its layer | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
 | Keep a ball on a moving deck | Nothing: it rides. `.rolls_free()` leaves it behind, `floor_velocity()` reads the deck | [Rigid bodies](bodies.md#ice-rubber-and-a-moving-deck) |
 | Know what hit what and how hard | `Events<Contact3d>` in a rule after the step | [Rigid bodies](bodies.md#read-a-contact) |
@@ -13734,7 +14035,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Follow a car with the camera | `Camera3d::chasing_my_character()` | [Drive a car](cars.md#show-it) |
 | Zoom with the wheel, a trackpad or two fingers | A `Zoom` field in the action map | [Read the player's controls](input.md#zoom-with-a-wheel-a-trackpad-or-two-fingers) |
 | Read how far a trigger is pulled | A `Pull` field in the action map | [Read the player's controls](input.md) |
-| Hang a door, a chain or a hook on a line | `Hinge3d`, `Ball3d` or `Tether3d` beside the body | [Doors, chains and cranes](joints.md) |
+| Hang a door that people open, lock it, or have a guard kick it in | `Door3d` on the leaf and `doors3d::step` | [A door](doors.md) |
+| Hang a loose door, a chain or a hook on a line | `Hinge3d`, `Ball3d` or `Tether3d` beside the body | [Doors, chains and cranes](joints.md) |
 | Find what a ray or a line of sight meets | `space.ray(from, to).first_hit()` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
 
 ## Show and hear
@@ -13774,6 +14076,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Record a run and play it back | `thrum run --record run.thrum-rec`, then `thrum run --replay run.thrum-rec` | [Save progress and replays](saves.md) |
 | Step a game in a test and press its keys | `game().test()`, `TestGame` and `TestPlayer` | [Test a game with no window](testing.md) |
 | Find out whether a setting makes the game easier, or how often a play breaks | `.playtest(..)`, `Playtest` and `thrum playtest` | [Play it a thousand times](testing.md#play-it-a-thousand-times) |
+| Find holes, dead ends, places nobody can reach and rare crashes without writing a test | `thrum playtest --explore` | [Find out what nobody asked](testing.md#find-out-what-nobody-asked) |
 | Change a value while the game runs | `thrum tools` | [Tune a running game](tools.md) |
 | Let an agent see and drive the game | `thrum mcp` | [Look into a running game with an agent](agent.md) |
 | Let an agent press keys, buttons and a pad, and read the screen | `screen` in `thrum mcp` | [Look into a running game with an agent](agent.md#play-as-a-player-does) |
@@ -13817,7 +14120,8 @@ shows its section first.
 | jump, jumping, player movement, movement, move the player, walk, walking, sprint | `Move2d` in 2D and `Move3d` in 3D, from a rule that reads the stick | [Levels and character moves in 3D](levels3d.md#move-a-character) |
 | overlap sphere, overlap circle, nearest enemy, find the nearest, proximity, distance check, interact, interact with an object, press E to use | `space.nearest`, `space.within` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
 | continuous collision detection, CCD, tunnelling, tunneling, fast moving object | `Body3d`: a fast one is swept along its way by itself. In 2D nothing stops two small ones | [Rigid bodies](bodies.md#fast-bodies-in-3d) |
-| hinge, joint, constraint, ball joint, slider joint, fixed joint, distance joint, spring joint, motor, door, swinging door, open a door, chain, crane, drawbridge | `Hinge3d`, `Ball3d`, `Slide3d`, `Weld3d`, `Tether3d` | [Doors, chains and cranes](joints.md) |
+| hinge, joint, constraint, ball joint, slider joint, fixed joint, distance joint, spring joint, motor, loose door, saloon door, chain, crane, drawbridge | `Hinge3d`, `Ball3d`, `Slide3d`, `Weld3d`, `Tether3d` | [Doors, chains and cranes](joints.md) |
+| door, doors, swinging door, sliding door, double door, open a door, locked door, door lock, trapdoor, gate, smart link, off-mesh link, nav link, door blueprint, nav modifier | `Door3d`, and `doors3d::step` beside `walkers3d::step` | [A door](doors.md) |
 | car, vehicle, drivable car, VehicleBody3D, wheel collider, suspension, throttle, drift, drive, driving, driving game, racing game, racing, race car, kart, truck, traffic, handbrake | `Car`, `Pull` | [Drive a car](cars.md) |
 | tag, tags, find by tag, group of entities, filter entities | `Query` with `With<T>` | [Write your first rule](rules.md#read-entities-with-queries) |
 | game object, gameobject, node, actor, instantiate, spawn, spawning, spawner, spawn point, enemy wave, wave spawner, wave of enemies, create an object, clone | An entity from a `Prefab`, spawned with `Spawn` | [Make things from prefabs](prefabs.md#declare-a-prefab-and-spawn-it) |
@@ -13938,6 +14242,7 @@ shows its section first.
 | simulate lag, lag simulation, test a match, bad connection | `Link::delayed` in a `TestMatch` | [Play the same game alone or together](multiplayer.md#test-a-match) |
 | MCP, MCP server, AI agent, coding agent, AI assistant, automation, control the game from a script | `thrum mcp` | [Look into a running game with an agent](agent.md) |
 | unit test, headless test, continuous integration, bot, automated playtest, monte carlo, test, testing, automated test, test the game, CI, regression test | `TestGame`, `Playtest` | [Test a game with no window](testing.md) |
+| fuzzing, monkey test, exploratory test, softlock, unreachable area, playtest without a person | `thrum playtest --explore` | [Find out what nobody asked](testing.md#find-out-what-nobody-asked) |
 | hot reload, live reload, live coding, play mode | `thrum run` | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | screenshot, promotional picture, gameplay film, trailer | `thrum shot frame.png`, or a folder for a film | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | profiler, performance, frame rate, slow frame, FPS counter, 60 fps, optimization, optimize, frame budget, GPU time, how fast it runs, draw call count, benchmark, memory use, memory usage, memory profiler, show FPS, FPS overlay, FPS display | `thrum tools` | [Tune a running game](tools.md#find-out-what-is-slow) |
@@ -14038,7 +14343,7 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 | machine learning, ML agents, neural network, reinforcement learning, language model, LLM, chatbot | A crate of your own, from a frame function | [Pin the SDK in your game](manifest.md#use-cargo-as-you-always-do) |
 | behaviour tree, behavior tree, GOAP, utility AI, planner, StateTree | `Walker3d` and `Senses3d` for walking and noticing, and an enum in a component for what somebody is doing | [Characters with a mind of their own](minds.md) |
 | navigation in 2D, NavigationAgent2D, pathfinding in 2D, AStarGrid2D, flow field, flocking, boids, nav mesh in 2D, navmesh 2D, NavigationRegion2D, path finding in 2D, pathfinding 2D | Walkers are 3D. In 2D a rule steers with `Space2d` queries | [Levels and character moves in 2D](levels.md#find-things-near-a-point) |
-| nav link, ladder for characters, doors for characters, cover system, formation, squad tactics, cover shooter, take cover, snap to cover | Walkers walk, climb steps and go round. They use no ladder and open no door | [Characters with a mind of their own](minds.md) |
+| ladder for characters, cover system, formation, squad tactics, cover shooter, take cover, snap to cover | Walkers walk, climb steps and go round. They [open doors](doors.md) and use no ladder | [Characters with a mind of their own](minds.md) |
 | slow motion, time scale, bullet time, rewind time, time travel | `HitStop` holds the world for a moment, and rules may scale their own speeds | [Make a 3D game feel good](feel.md#stop-for-a-blow) |
 | fog of war, unit selection, select units, building placement | Components, and rules that ask `Space3d` what is near | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
 | coyote time, jump buffering, double jump, wall jump, dash, crouch, crouching, prone, crawl, dodge, dodge roll, ledge grab, vault, mantle, parkour, wall run, grappling hook, jetpack, glide, aim assist, auto aim, lock onto a target, target lock, combo input, key combo, input buffer, input sequence, fighting game inputs | A rule of your own beside the move, with a `Cooldown` or a count in a component | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
@@ -14289,6 +14594,8 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0630 | An order to `walk_round` names a mark that the level does not have. | Set it with `level.set_mark` in an `on_enter` rule, once for each place, or spell it as it is there ([characters with a mind](minds.md)). |
 | T0631 | A `Terrain::shaped` has a size it cannot have. | Make it the size the message names, or change the size of its cells ([worlds](worlds.md)). |
 | T0632 | The height function of a `Terrain` gave two heights at one point. | Use its arguments and constants alone: no counter, clock or other value that changes ([worlds](worlds.md)). |
+| T0633 | A scene has a `Door3d` and its rules do not name the doors' step. | Add `doors3d::step` after the rules that open doors and before `walkers3d::step` ([a door](doors.md)). |
+| T0634 | A `Door3d` has no collider, which says how large the leaf is. | Give it a box as large as its model: `Collider3d::cuboid(0.9, 2.1, 0.05).standing()`. |
 
 ### Matches: T08
 
@@ -18274,6 +18581,32 @@ use thrum::prelude::*;
 let _doorway = Collider3d::cuboid(2, 3, 1).on(Layer::new("doors")).sensor();
 ```
 
+### `Collider3d::set_solid`
+
+```rust
+pub const fn set_solid(&mut self, solid: bool)
+```
+
+Set whether moves stop at the shape, as they do unless [`sensor`](Self::sensor) said otherwise.
+```rust
+use thrum::prelude::*;
+fn fade(mut ghosts: Query<&mut Collider3d>, by_day: bool) {
+    for body in &mut ghosts { body.set_solid(!by_day); }
+}
+```
+
+### `Collider3d::is_solid`
+
+```rust
+pub const fn is_solid(&self) -> bool
+```
+
+Whether moves stop at the shape.
+```rust
+use thrum::prelude::*;
+assert!(!Collider3d::sphere(1).sensor().is_solid());
+```
+
 ## `thrum::Color`
 
 ```rust
@@ -19334,6 +19667,393 @@ fn sleepers(query: Query<Entity, Disabled>) -> u32 { query.count() }
 ```
 
 Implements `Filter`.
+
+## `thrum::Door3d`
+
+```rust
+pub struct Door3d {
+    /* private fields */
+}
+```
+
+A door: the entity is its leaf, spawned where it stands shut, with a box for a [`Collider3d`] and a
+[`Model`] of the same size. [`step`] moves the leaf from then on. Whoever has a [`Walker3d`] opens it
+by himself, and a rule opens it for a player.
+
+Two leaves whose free ends meet when they are shut are one double door: they open, shut and lock
+together.
+
+[`Collider3d`]: crate::Collider3d
+[`Model`]: crate::Model
+[`Walker3d`]: crate::Walker3d
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn hang(mut entities: Entities) {
+    let leaf = || Model::cuboid(0.9, 2.1, 0.05).standing().material(Color::hex(0x6b4a33));
+    let solid = Collider3d::cuboid(0.9, 2.1, 0.05).standing().on(GROUND);
+    entities.spawn((Transform3d::at(0, 0, 0), leaf(), solid, Door3d::swings()));
+    // A double door.
+    entities.spawn((Transform3d::at(4.55, 0, 0), leaf(), solid, Door3d::swings()));
+    entities.spawn((Transform3d::at(5.45, 0, 0), leaf(), solid, Door3d::swings().on_the_right()));
+}
+```
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`.
+
+### `Door3d::swings`
+
+```rust
+pub const fn swings() -> Self
+```
+
+A door on a hinge at its left edge. It opens away from whoever opens it, a little more than
+square to the wall and no farther than the level lets it, in 0.6 seconds.
+```rust
+use thrum::prelude::*;
+assert!(Door3d::swings().is_shut());
+```
+
+### `Door3d::slides`
+
+```rust
+pub const fn slides() -> Self
+```
+
+A door that slides to its left by its own width, into the wall or along it.
+```rust
+use thrum::prelude::*;
+let _lift = [Door3d::slides(), Door3d::slides().on_the_right()];
+```
+
+### `Door3d::lifts`
+
+```rust
+pub const fn lifts() -> Self
+```
+
+A door that goes up by its own height, as a portcullis does.
+```rust
+use thrum::prelude::*;
+let _gate = Door3d::lifts().takes(seconds(3));
+```
+
+### `Door3d::on_the_right`
+
+```rust
+pub const fn on_the_right(self) -> Self
+```
+
+Hang it by its right edge, or have it slide to the right. The left is where -x is before it is
+turned, for somebody who looks the way it faces.
+```rust
+use thrum::prelude::*;
+let _pair = [Door3d::swings(), Door3d::swings().on_the_right()];
+```
+
+### `Door3d::one_way`
+
+```rust
+pub const fn one_way(self) -> Self
+```
+
+Have it swing only the way it faces, whichever side it is opened from. Whoever stands there steps
+back first.
+```rust
+use thrum::prelude::*;
+let _cupboard = Door3d::swings().one_way();
+```
+
+### `Door3d::turns`
+
+```rust
+pub fn turns(self, angle: Angle) -> Self
+```
+
+Set how far it swings.
+```rust
+use thrum::prelude::*;
+let _shed = Door3d::swings().turns(Angle::degrees(170));
+```
+
+### `Door3d::takes`
+
+```rust
+pub const fn takes(self, time: Seconds) -> Self
+```
+
+Set how long it takes to open, which is 0.6 seconds without this.
+```rust
+use thrum::prelude::*;
+let _vault = Door3d::swings().takes(seconds(4));
+```
+
+### `Door3d::shuts_after`
+
+```rust
+pub const fn shuts_after(self, time: Seconds) -> Self
+```
+
+Have it shut by itself once nobody has been in the doorway for so long.
+```rust
+use thrum::prelude::*;
+let _shop = Door3d::slides().shuts_after(seconds(2));
+```
+
+### `Door3d::locked`
+
+```rust
+pub const fn locked(self) -> Self
+```
+
+Have it locked. [`Self::unlock`] ends that, and so does force.
+```rust
+use thrum::prelude::*;
+assert!(Door3d::swings().locked().is_locked());
+```
+
+### `Door3d::opened`
+
+```rust
+pub const fn opened(self) -> Self
+```
+
+Have it stand open from the start.
+```rust
+use thrum::prelude::*;
+assert!(Door3d::swings().opened().is_open());
+```
+
+### `Door3d::open`
+
+```rust
+pub const fn open(&mut self, from: Vec3)
+```
+
+Open it, away from a place, which is where whoever opens it stands. One that is locked stays shut,
+and [`DoorUse::Locked`] says so.
+```rust
+use thrum::prelude::*;
+fn let_in(mut doors: Query<&mut Door3d>, bell: Vec3) {
+    for door in &mut doors { door.open(bell); }
+}
+```
+
+### `Door3d::shut`
+
+```rust
+pub const fn shut(&mut self)
+```
+
+Shut it. The leaf waits for whoever stands in its way.
+```rust
+use thrum::prelude::*;
+fn curfew(mut doors: Query<&mut Door3d>) {
+    for door in &mut doors { door.shut(); }
+}
+```
+
+### `Door3d::toggle`
+
+```rust
+pub const fn toggle(&mut self, from: Vec3)
+```
+
+Open it away from a place if it is shut, and shut it if it is not: what a hand does.
+```rust
+use thrum::prelude::*;
+fn hand(door: &mut Door3d, me: &Transform3d) { door.toggle(me.position); }
+```
+
+### `Door3d::burst`
+
+```rust
+pub const fn burst(&mut self, from: Vec3)
+```
+
+Force it open away from a place, locked or not. It flies open and is locked no longer.
+```rust
+use thrum::prelude::*;
+fn kick(door: &mut Door3d, me: &Transform3d) { door.burst(me.position); }
+```
+
+### `Door3d::lock`
+
+```rust
+pub const fn lock(&mut self)
+```
+
+Lock it. One that is open can be shut, and is then locked.
+```rust
+use thrum::prelude::*;
+fn lock_up(door: &mut Door3d) { door.shut(); door.lock(); }
+```
+
+### `Door3d::unlock`
+
+```rust
+pub const fn unlock(&mut self)
+```
+
+Unlock it. It stays shut until somebody opens it.
+```rust
+use thrum::prelude::*;
+fn use_key(door: &mut Door3d, me: &Transform3d) { door.unlock(); door.open(me.position); }
+```
+
+### `Door3d::is_locked`
+
+```rust
+pub const fn is_locked(&self) -> bool
+```
+
+Whether it is locked.
+```rust
+use thrum::prelude::*;
+fn says(door: &Door3d) -> &'static str { if door.is_locked() { "Locked" } else { "Open the door" } }
+```
+
+### `Door3d::is_shut`
+
+```rust
+pub fn is_shut(&self) -> bool
+```
+
+Whether the leaf is all the way shut, and hides what is behind it.
+```rust
+use thrum::prelude::*;
+fn safe(doors: Query<&Door3d>) -> bool { doors.iter().all(|door| door.is_shut()) }
+```
+
+### `Door3d::is_open`
+
+```rust
+pub fn is_open(&self) -> bool
+```
+
+Whether somebody can walk through.
+```rust
+use thrum::prelude::*;
+fn way_out(door: &Door3d) -> bool { door.is_open() }
+```
+
+### `Door3d::place`
+
+```rust
+pub fn place(&self) -> Vec3
+```
+
+The middle of the doorway at the height of its handle, where it is heard and a prompt is shown.
+It is known once [`step`] has run.
+```rust
+use thrum::prelude::*;
+fn creaks(door: &Door3d, mut audio: Audio) { audio.play(SoundAsset::new("sounds/door")).at(door.place()); }
+```
+
+## `thrum::DoorUse`
+
+```rust
+pub enum DoorUse {
+    Reached,
+    Opened,
+    Shut,
+    Locked,
+    Struck,
+    Burst,
+    Blocked,
+}
+```
+
+What was done to a door, in a [`DoorUsed3d`].
+```rust
+use thrum::prelude::*;
+fn loud(how: DoorUse) -> bool { matches!(how, DoorUse::Struck | DoorUse::Burst) }
+```
+
+Implements `Choice`, `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `PartialEq`.
+
+## `thrum::DoorUsed3d`
+
+```rust
+pub struct DoorUsed3d {
+    pub door: Entity,
+    pub by: Option<Entity>,
+    pub place: Vec3,
+    pub how: DoorUse,
+}
+```
+
+What happened at a door, for the rules after the step and for what is heard.
+```rust
+use thrum::prelude::*;
+fn alarm(used: Events<DoorUsed3d>, mut noises: ResMut<Noises3d>) {
+    for used in used.read() {
+        if used.how == DoorUse::Burst { noises.make(used.place, 30); }
+    }
+}
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Event`, `PartialEq`.
+
+## `thrum::Doors3d`
+
+```rust
+pub struct Doors3d<'t> {
+    /* private fields */
+}
+```
+
+The scene's doors, for a rule in which a player's hand opens them.
+```rust
+use thrum::prelude::*;
+#[derive(Actions)]
+struct Walk {
+    #[bind(Mouse::look())] look: Aim,
+    #[bind(Key::E)] hand: Button,
+}
+fn hands(people: Query<(&Player, &Transform3d)>, input: Inputs<Walk>, mut doors: Doors3d) {
+    for (player, at) in &people {
+        let walk = input.of(*player);
+        let eyes = at.position + Vec3::UP * num(1.6);
+        if walk.hand.pressed && let Some((_, door)) = doors.ahead(eyes, walk.look.direction(), 1.6) {
+            door.toggle(at.position);
+        }
+    }
+}
+```
+
+### `Doors3d::ahead`
+
+```rust
+pub fn ahead(&mut self, eyes: Vec3, look: Vec3, reach: impl Into<Num>) -> Option<(Entity, &mut Door3d)>
+```
+
+The door that somebody means who looks from his eyes one way, within so many metres: the one
+nearest the middle of his view whose doorway or leaf no wall hides. Whether he looks up or down
+makes no difference.
+```rust
+use thrum::prelude::*;
+fn prompt(me: Single<(&Transform3d, &Player)>, mut doors: Doors3d) {
+    let (at, _) = me.into_inner();
+    let eyes = at.position + Vec3::UP * num(1.6);
+    let _in_reach = doors.ahead(eyes, at.rotation.forward(), 1.6).is_some();
+}
+```
+
+### `Doors3d::get_mut`
+
+```rust
+pub fn get_mut(&mut self, door: Entity) -> Option<&mut Door3d>
+```
+
+One door, by its entity.
+```rust
+use thrum::prelude::*;
+#[derive(Resource)] struct Cell(Entity);
+fn let_out(cell: Res<Cell>, mut doors: Doors3d) {
+    if let Some(door) = doors.get_mut(cell.0) { door.unlock(); }
+}
+```
 
 ## `thrum::Draw2d`
 
@@ -21608,6 +22328,7 @@ pub enum Going {
     Walking,
     Waiting,
     NoWay,
+    AtDoor(Entity),
     Falling,
 }
 ```
@@ -21618,7 +22339,7 @@ use thrum::prelude::*;
 fn stuck(walker: &Walker3d) -> bool { matches!(walker.going(), Going::Waiting | Going::NoWay) }
 ```
 
-Implements `Choice`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Eq`, `PartialEq`.
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Eq`, `PartialEq`.
 
 ## `thrum::Ground`
 
@@ -23437,6 +24158,23 @@ Add a map beside the existing pieces.
 use thrum::prelude::*;
 fn extend(mut level: LevelMut2d, map: &Tilemap) -> LevelPiece {
     level.add_tiles(map, vec2(16, 0)).piece()
+}
+```
+
+### `LevelMut2d::redraw`
+
+```rust
+pub fn redraw(&mut self, piece: LevelPiece, sheet: impl Into<Arc<str>>) -> bool
+```
+
+Draw a map that stands with another sheet, whose tiles have the same names. Its walls and what
+it spawned stay, so dusk falls without a second set of coins. Gives whether the piece is a map
+that stands.
+
+```rust
+use thrum::prelude::*;
+fn nightfall(mut level: LevelMut2d, streets: LevelPiece) -> bool {
+    level.redraw(streets, "night")
 }
 ```
 
@@ -41936,6 +42674,80 @@ game.step_until(seconds(8), |game| Ok(game.get::<Walker3d>(guard)?.arrived()))
 
 Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `Default`, `PartialEq`.
 
+### `Walker3d::opens_doors`
+
+```rust
+pub const fn opens_doors(self, pause: Seconds) -> Self
+```
+
+Set how long it stands at a shut door before it opens it, which is 0.4 seconds without this. A
+locked one it tries, and then it looks for another way.
+```rust
+use thrum::prelude::*;
+let _careful = Walker3d::new().opens_doors(seconds(1.5));
+```
+
+### `Walker3d::forces_doors`
+
+```rust
+pub const fn forces_doors(self, beats_for: Seconds) -> Self
+```
+
+Have it force its way: it beats on a shut door for so long, and then the door flies open, locked or
+not. A rule changes this as the mood does, as in `*walker = walker.forces_doors(seconds(1.5))`.
+```rust
+use thrum::prelude::*;
+let _brute = Walker3d::new().runs(5).forces_doors(seconds(1.5));
+```
+
+### `Walker3d::passes_doors`
+
+```rust
+pub const fn passes_doors(self) -> Self
+```
+
+Have it go through shut doors as if they were not there.
+```rust
+use thrum::prelude::*;
+let _ghost = Walker3d::new().passes_doors();
+```
+
+### `Walker3d::leaves_doors`
+
+```rust
+pub const fn leaves_doors(self) -> Self
+```
+
+Have it open no door, as an animal does. A shut one is a wall to it.
+```rust
+use thrum::prelude::*;
+let _dog = Walker3d::new().leaves_doors();
+```
+
+### `Walker3d::unlocks_doors`
+
+```rust
+pub const fn unlocks_doors(self) -> Self
+```
+
+Give it the key to every lock. It unlocks a door as it opens it.
+```rust
+use thrum::prelude::*;
+let _warden = Walker3d::new().unlocks_doors();
+```
+
+### `Walker3d::shuts_doors`
+
+```rust
+pub const fn shuts_doors(self) -> Self
+```
+
+Have it shut doors behind it, unless somebody comes after it.
+```rust
+use thrum::prelude::*;
+let _butler = Walker3d::new().shuts_doors();
+```
+
 ### `Walker3d::walk_round`
 
 ```rust
@@ -42038,7 +42850,8 @@ let _shy = Walker3d::new().apart(0.5);
 pub fn walk_to(&mut self, goal: impl Into<Goal3d>)
 ```
 
-Walk to a place, or to within a metre of an entity or of whom he sees, and stand there.
+Walk to a place and stand there, or a metre short of an entity or of whom he sees.
+[`within`](Self::within) brings him nearer.
 ```rust
 use thrum::prelude::*;
 fn come(mut walkers: Query<&mut Walker3d>) {
@@ -42052,7 +42865,8 @@ fn come(mut walkers: Query<&mut Walker3d>) {
 pub fn run_to(&mut self, goal: impl Into<Goal3d>)
 ```
 
-Run to a place, or to within a metre of an entity or of whom he sees, and stand there.
+Run to a place and stand there, or a metre short of an entity or of whom he sees. One who is to
+catch somebody comes [`within`](Self::within) reach of him.
 ```rust
 use thrum::prelude::*;
 fn chase(mut dogs: Query<&mut Walker3d>, thief: Entity) {
@@ -42070,6 +42884,24 @@ Have the order that follows be run and not walked.
 ```rust
 use thrum::prelude::*;
 fn hurry(walker: &mut Walker3d, home: Vec3) { walker.running().walk_to(home); }
+```
+
+### `Walker3d::within`
+
+```rust
+pub fn within(&mut self, metres: impl Into<Num>) -> &mut Self
+```
+
+Have the order that follows end so near to somebody, in metres between their middles, and not a
+metre short of him. With zero he goes on until they touch. `run_to(thief.place)` runs to the spot
+and not to the man.
+```rust
+use thrum::prelude::*;
+fn hunt(mut wolves: Query<(&mut Walker3d, &Senses3d)>) {
+    for (walker, senses) in &mut wolves {
+        if let Some(deer) = senses.sees() { walker.within(0.6).run_to(deer); }
+    }
+}
 ```
 
 ### `Walker3d::stop`
@@ -42835,6 +43667,30 @@ A zoom of so many times, as a test steers it or a bot's map holds it.
 assert_eq!(thrum::Zoom::of(3).times(), 3);
 assert!(thrum::Zoom::of(-1).times() > 0);
 ```
+
+## `thrum::doors3d::step`
+
+```rust
+pub fn step(leaves: Query<'_, (Entity, &'_ mut Door3d, &'_ mut Transform3d, Option<&'_ mut Collider3d>)>, bodies: Query<'_, (Entity, &'_ Transform3d, &'_ Collider3d, Option<&'_ Body3d>, Option<&'_ Walker3d>), Without<Door3d>>, posts: Doorposts<'_>) -> Result
+```
+
+The doors' step, named once in a scene's rules after the rules that open and shut them and before
+`walkers3d::step`. It moves the leaves and says what happened as [`DoorUsed3d`] events.
+
+A leaf goes no farther than what stands in its way. When it opens onto a person he has a second to
+step aside, and then it goes on through him, solid again once he is clear. When it shuts it waits
+until he has gone. A crate keeps it as it is.
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.rules((doors3d::step, walkers3d::step));
+}
+Game::new("Yard").scene(yard).test().unwrap().step().unwrap();
+```
+#### Errors
+A door has no collider.
 
 ## `thrum::ids`
 

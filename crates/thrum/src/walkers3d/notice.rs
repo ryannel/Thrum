@@ -17,7 +17,8 @@ use crate::{
 };
 
 use super::{
-    Noises3d, Others, Senses3d, Walkers, Watchers, ground,
+    Noises3d, Others, Senses3d, Walkers, Watchers,
+    ground::{self, Rooms},
     senses::{How, Known, Noise},
     told::Event,
 };
@@ -283,7 +284,7 @@ pub(super) fn step(
     others: &Others<'_, '_, '_, '_>,
     watchers: &mut Watchers<'_, '_, '_, '_>,
     noises: &mut Noises3d,
-    (level, family): (&Level3d<'_>, &Family<'_>),
+    (level, family, rooms): (&Level3d<'_>, &Family<'_>, Option<&Rooms<'_>>),
     tick: Tick,
 ) -> Result {
     let tree = family.tree();
@@ -327,7 +328,7 @@ pub(super) fn step(
     }
     for mind in &mut minds {
         mind.remember(passed, tick, &body);
-        mind.listen(&noises.0, tick, &body);
+        mind.listen(&noises.0, rooms, tick, &body);
     }
     noises.0.clear();
     look(&mut minds, walkers, others, (level, family), tick);
@@ -504,7 +505,13 @@ impl Mind {
     }
 
     /// Take in the noises that he hears.
-    fn listen(&mut self, noises: &[Noise], tick: Tick, body: &impl Fn(Entity) -> Option<Body>) {
+    fn listen(
+        &mut self,
+        noises: &[Noise],
+        rooms: Option<&Rooms<'_>>,
+        tick: Tick,
+        body: &impl Fn(Entity) -> Option<Body>,
+    ) {
         let senses = &mut self.senses;
         let mut loudest: Option<(Num, Vec3, Seconds)> = None;
         for noise in noises {
@@ -514,6 +521,16 @@ impl Mind {
             let here = || vec3(off.x, 0, off.z).length() < 0.5 && off.y.abs() < 2.5;
             let own = noise.by == Some(self.watcher.who) || noise.tells.is_some() && here();
             if senses.hears == 0 || louder < 0 || own {
+                continue;
+            }
+            // A shut door takes half of it.
+            let muffled = rooms.is_some_and(|rooms| rooms.part(noise.place, senses.at));
+            let louder = if muffled {
+                louder - noise.carries * senses.hears / 2
+            } else {
+                louder
+            };
+            if louder < 0 {
                 continue;
             }
             let mut heard = (noise.place, Seconds::ZERO);

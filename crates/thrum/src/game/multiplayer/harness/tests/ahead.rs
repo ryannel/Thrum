@@ -374,3 +374,96 @@ fn a_blow_that_is_guessed_is_heard_where_the_picture_has_it() -> Result {
     }
     Ok(())
 }
+
+#[derive(crate::Scene, Default)]
+struct Shift;
+
+#[derive(crate::Scene, Default)]
+struct Rest;
+
+#[derive(Resource, Default)]
+struct Worked(bool);
+
+/// The shift ends in the tick after a throw.
+#[expect(clippy::needless_pass_by_value, reason = "rule parameters")]
+fn work(
+    hands: Inputs<'_, Hand>,
+    mut worked: ResMut<'_, Worked>,
+    mut threw: Emit<'_, Threw>,
+    mut struck: Emit<'_, Struck>,
+    mut scenes: Scenes<'_>,
+) {
+    if worked.0 {
+        worked.0 = false;
+        scenes.go_to(Rest);
+    } else if let Some((by, _)) = hands.iter().find(|(_, hand)| hand.throw.pressed) {
+        worked.0 = true;
+        threw.send(Threw { by, at: Vec3::ZERO });
+    }
+    if worked.0 {
+        struck.send(Struck);
+    }
+}
+
+#[derive(Default)]
+struct Last([usize; 4]);
+
+#[expect(clippy::needless_pass_by_value, reason = "frame parameters")]
+fn count(
+    threw: Events<'_, Threw>,
+    struck: Events<'_, Struck>,
+    mut last: Screen<'_, Last>,
+    mut ui: Ui<'_>,
+) {
+    let now = [
+        threw.read().len(),
+        threw.confirmed().len(),
+        struck.read().len(),
+        struck.confirmed().len(),
+    ];
+    for (all, now) in last.0.iter_mut().zip(now) {
+        *all += now;
+    }
+    ui.text(format!("shift {:?}", last.0));
+}
+
+fn after(last: Screen<'_, Last>, mut ui: Ui<'_>) {
+    ui.text(format!("rest {:?}", last.0));
+}
+
+fn shift() -> Game {
+    Game::new("Shift")
+        .multiplayer(Multiplayer::players(1..=2))
+        .resource(Worked::default())
+        .scene(|scene: &mut Scene<Shift>| {
+            scene.rules(work);
+            scene.each_frame(count);
+        })
+        .scene(|scene: &mut Scene<Rest>| scene.each_frame(after))
+}
+
+/// The scene that ends hears what its last tick told, as it was guessed and as the host confirmed it, on both screens.
+#[test]
+fn a_scene_that_ends_with_a_guess_hears_its_last_tick_once() -> Result {
+    // Wherever its few pictures fall between the tick that is told of and the one that ends the scene.
+    for phase in 0..4 {
+        let mut table = TestMatch::new(|| fixture_game(shift()))?;
+        let peer = table.join(Link::delayed(seconds(0.05)))?;
+        table.step_for(seconds(1))?;
+        for pulse in 0..40 {
+            if pulse == phase + 4 {
+                table.peer(peer).press(Hand::THROW);
+            }
+            table.pulse()?;
+            if pulse % 4 == 0 {
+                table.host().screen().picture(true)?;
+                table.peer(peer).screen().picture(true)?;
+            }
+        }
+        assert!(table.digests_agree());
+        let said = |game: &mut TestGame| game.screen().texts()[0].text.clone();
+        let said = [said(table.host()), said(table.peer(peer))];
+        assert_eq!(said, ["rest [1, 1, 1, 1]"; 2], "{phase}");
+    }
+    Ok(())
+}
