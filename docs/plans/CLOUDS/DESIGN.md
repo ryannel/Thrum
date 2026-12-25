@@ -130,6 +130,10 @@ therefore show the shape as it was one presentation delay ago, 30 ticks by defau
 has its own keys and an apron read with the same keys (`weather_volume/part_keys.rs`).
 
 Beyond the fine levels, puffs fall back to the map's column form. Plumes read **sparse coarse levels** out to the
+A puff cell's spheres follow from the cell and the field alone; the weather's clock moves only its age, strength and
+lift. So the map and the volume keep the spheres of the cells they show (`weather_volume/cell_shapes.rs`), and work out
+those of a cell that enters.
+
 horizon if the profile lists any, as the valley's does; otherwise, as in the forest mist, each sample walks the
 formations near it. A brick has 8 intervals and repeats its shared face, so a filtered read never leaves it. A page
 entry is empty (exactly clear air), a slot, or missing. Missing falls through to the next coarser level, so slots go to

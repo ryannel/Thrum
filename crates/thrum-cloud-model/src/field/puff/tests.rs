@@ -1,7 +1,7 @@
 use crate::{Field, Profile, Type};
 
 #[test]
-fn cluster_extent_fits_each_mature_cell() {
+fn shape_extent_fits_each_mature_cell() {
     const DEPTH: [f64; 2] = [1450.0, 3800.0];
     // Subtracting a world-space centre from a puff's position can lose a
     // few ulps at the outer lattice sites.
@@ -27,9 +27,9 @@ fn cluster_extent_fits_each_mature_cell() {
         for j in -5..=5 {
             let cell = field.cell(i, j, 0);
             let depth = DEPTH[0] + cell.depth * (DEPTH[1] - DEPTH[0]);
-            let cluster = field.cluster(cell, 0.5, 1.0, DEPTH, 300.0);
-            assert!(!cluster.puffs.is_empty());
-            for puff in cluster.puffs {
+            let shape = field.shape(cell, DEPTH, 300.0);
+            assert!(shape.spheres.len() > 1);
+            for puff in shape.spheres {
                 let [x, y, z] = puff.centre;
                 let reach = (x - cell.centre[0]).hypot(z - cell.centre[1]) + puff.radius;
                 let top = y + puff.radius;
