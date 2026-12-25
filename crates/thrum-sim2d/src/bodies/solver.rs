@@ -78,7 +78,7 @@ pub(super) struct Motion {
     angular: N,
     moved: Vector,
     turned: Rotation,
-    inverse_mass: N,
+    pub(super) inverse_mass: N,
     inverse_inertia: N,
     /// How fast the moving floor under it goes, for a body that its floor takes along. Damping slows
     /// it toward this.
@@ -166,6 +166,12 @@ impl Constraint {
         let mut points = self.points[..self.count].iter();
         points.any(|point| point.total_impulse > N::ZERO)
     }
+
+    /// How hard they did, over the tick.
+    pub(super) fn pressed(&self) -> N {
+        let points = self.points[..self.count].iter();
+        points.fold(N::ZERO, |sum, point| sum + point.total_impulse)
+    }
 }
 
 /// The moving floor under a body.
@@ -179,6 +185,10 @@ pub(super) struct Floor {
     pub(super) ahead: Vector,
     /// The part of that which the body has.
     pub(super) given: Vector,
+    /// The same before anything held the body back.
+    pub(super) gave: Vector,
+    /// Whether it takes the body along, and does not leave it to friction alone.
+    pub(super) takes: bool,
 }
 
 /// What the last step did, for tests, witnesses and costs. Not world state.
@@ -402,6 +412,7 @@ impl BodyStep {
         self.prepare(settings, bodies, contacts);
         self.ride(settings, bodies);
         self.solve(settings, bodies);
+        self.hold_carried(bodies);
         self.report(settings, bodies, contacts, events);
         std::mem::swap(&mut contacts.pairs, &mut self.pairs);
         for (rank, &index) in self.order.iter().enumerate() {
