@@ -23,6 +23,8 @@ use super::{
     stage::{Footing, RISING, Shown, Stage, borne, identity},
     tread::Tread,
 };
+#[cfg(feature = "multiplayer")]
+use crate::game::multiplayer::prediction::births::Renumbered;
 use crate::{
     ClothLook, ClothPart, Collider3d, Entity, Figure, FigureLook, FootLook, Footstep, Model, Rot3,
     Socket, TestGame, Transform3d,
@@ -64,6 +66,11 @@ pub(super) trait Host: Send {
     /// [`sample`](Self::sample) at the same tick finds them there, and they go on from it.
     #[cfg(any(feature = "dev", debug_assertions))]
     fn copy(&self) -> Box<dyn Host>;
+    #[cfg(feature = "multiplayer")]
+    fn renumber(&mut self, renumbered: &Renumbered);
+    /// Go on with the rows that each entity's values are in now.
+    #[cfg(feature = "multiplayer")]
+    fn find(&mut self, rows: &dyn Fn(Entity) -> Option<Handle>);
     /// Note where the figures are at a tick just committed, and what there is to stand on.
     fn sample(&mut self, noted: Noted<'_>);
     /// Walk every body up to the picture's tick, and say how far each is turned from its rules.
@@ -966,12 +973,34 @@ fn lie(body: &Body, rig: &Locomotion, tier: Tier, mid: &mut MidPose, alpha: f32,
 }
 
 impl Person {
-    /// Stand in the same place of another game, with what that one has there to stand on.
-    fn stand_in(&mut self, build: Build, stage: &Arc<Stage>) {
+    /// Its entity's values are in the rows of `handle`.
+    fn stands_at(&mut self, handle: Handle) {
         let builds = self.samples.iter_mut().map(|sample| &mut sample.build);
         for known in builds.chain(self.walker.as_mut().map(|walker| &mut walker.build)) {
-            known.handle = build.handle;
+            known.handle = handle;
         }
+    }
+
+    /// It is `entity` now, and what it holds has other numbers too.
+    #[cfg(feature = "multiplayer")]
+    fn renumber(&mut self, entity: Entity, renumbered: &Renumbered) {
+        self.hands = std::mem::take(&mut self.hands)
+            .into_iter()
+            .filter_map(|hand| hand.renumbered(renumbered))
+            .collect();
+        for sample in &mut self.samples {
+            let changes = &mut sample.changes;
+            changes.retain_mut(|change| change.renumber(renumbered));
+        }
+        if let Some(walker) = &mut self.walker {
+            renumbered.keys(&mut walker.grips);
+            walker.tread.who = entity;
+        }
+    }
+
+    /// Stand in the same place of another game, with what that one has there to stand on.
+    fn stand_in(&mut self, build: Build, stage: &Arc<Stage>) {
+        self.stands_at(build.handle);
         if let Some(sample) = self.samples.back_mut() {
             sample.build = build;
             sample.stage = Arc::clone(stage);
@@ -1228,6 +1257,32 @@ impl Host for People {
             last.is_some_and(|last| Arc::ptr_eq(&last.stage, &stage))
         };
         self.bodies.retain(|_, person| noted(person));
+    }
+
+    #[cfg(feature = "multiplayer")]
+    fn renumber(&mut self, renumbered: &Renumbered) {
+        renumbered.keys(&mut self.bodies);
+        for (&entity, person) in &mut self.bodies {
+            person.renumber(entity, renumbered);
+        }
+        self.changes
+            .retain_mut(|(_, change)| change.renumber(renumbered));
+        self.easing.retain_mut(|easing| {
+            let now = renumbered.of(easing.thing);
+            easing.thing = now.unwrap_or(easing.thing);
+            now.is_some()
+        });
+        #[cfg(feature = "dev")]
+        self.lately.renumber(renumbered);
+    }
+
+    #[cfg(feature = "multiplayer")]
+    fn find(&mut self, rows: &dyn Fn(Entity) -> Option<Handle>) {
+        for (&entity, person) in &mut self.bodies {
+            if let Some(handle) = rows(entity) {
+                person.stands_at(handle);
+            }
+        }
     }
 
     fn advance(&mut self, picture: Picture<'_>, turning: &mut HashMap<Entity, f32>) {

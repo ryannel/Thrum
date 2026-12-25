@@ -535,22 +535,10 @@ impl Storage {
         #[cfg(feature = "dev")]
         self.play_on();
         for index in 0..self.persisted.len() {
+            let Some(value) = self.unsaved(index, state, game, local) else {
+                continue;
+            };
             let entry = &self.persisted[index];
-            let player = match entry.owner {
-                Owner::Game if game => Player::FIRST,
-                Owner::Player if let Some(player) = local => player,
-                _ => continue,
-            };
-            let Some(value) = (entry.confirmed)(state, player) else {
-                continue;
-            };
-            if !self.again.contains(&index)
-                && self.observed[index]
-                    .as_ref()
-                    .is_some_and(|last| value.equals(last.as_ref()))
-            {
-                continue;
-            }
             let failed = self.status.get(entry.slot.name()).cloned();
             let slot = entry.slot;
             if self.write(slot, (entry.encode)(value), tick) {
@@ -580,10 +568,33 @@ impl Storage {
         self.undo.clear();
     }
 
-    /// Whether the game keeps something by itself as it is played.
+    /// The value that a slot has yet to be given of this world, for a game's own slot or a player's.
+    fn unsaved<'a>(
+        &self,
+        index: usize,
+        state: &'a State,
+        game: bool,
+        local: Option<Player>,
+    ) -> Option<&'a dyn Value> {
+        let entry = &self.persisted[index];
+        let player = match entry.owner {
+            Owner::Game if game => Player::FIRST,
+            Owner::Player => local?,
+            Owner::Game => return None,
+        };
+        let value = (entry.confirmed)(state, player)?;
+        let last = self.observed[index].as_ref();
+        let known = last.is_some_and(|last| value.equals(last.as_ref()));
+        (self.again.contains(&index) || !known).then_some(value)
+    }
+
+    /// Whether this world of a match has progress of a guest's own that is not in its slot yet.
     #[cfg(feature = "multiplayer")]
-    pub(super) const fn keeps_progress(&self) -> bool {
-        !self.persisted.is_empty()
+    pub(super) fn has_new_progress(&mut self, state: &State, local: Option<Player>) -> bool {
+        self.poll();
+        !matches!(self.backend, Backend::Replay)
+            && (0..self.persisted.len())
+                .any(|index| self.unsaved(index, state, false, local).is_some())
     }
 
     pub(super) fn check_rewind(&self) -> Result {

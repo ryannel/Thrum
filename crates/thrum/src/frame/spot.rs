@@ -46,6 +46,16 @@ impl Spot3d {
     }
 }
 
+impl Spot3d {
+    /// What the screen calls the entity that it is on.
+    pub(super) fn of(self, showing: Showing<'_>) -> Option<u128> {
+        match self.0 {
+            Spot::At(_) => None,
+            Spot::On(entity, _) => Some(showing.standing.called(entity)),
+        }
+    }
+}
+
 impl From<Vec3> for Spot3d {
     fn from(place: Vec3) -> Self {
         place.f32().into()
