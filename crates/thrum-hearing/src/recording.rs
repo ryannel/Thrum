@@ -1,5 +1,7 @@
 //! What one recording is like by itself, and what is wrong with it.
 
+use std::fmt::Write as _;
+
 use serde::{Deserialize, Serialize};
 
 use crate::{RATE, SILENCE, meter};
@@ -22,6 +24,9 @@ pub struct Recording {
     pub right: f32,
 }
 
+/// A recording whose loudest moment is under this, in LUFS, is lost under anything else in a game,
+/// whose volumes only turn a sound down.
+const FAINT: f32 = -45.0;
 /// How many samples have to stand at full scale one after another to be heard as a fault.
 const FLAT: usize = 4;
 
@@ -50,9 +55,7 @@ pub fn look(frames: &[[f32; 2]]) -> Recording {
         flat += usize::from(here);
     }
     // What is 40 decibels under its peak is where it begins to be heard.
-    let begins = frames
-        .iter()
-        .position(|frame| frame.iter().any(|sample| sample.abs() > peak * 0.01));
+    let begins = frames.iter().position(|frame| !is_still(*frame, peak));
     let power = |ear: usize| {
         frames
             .iter()
@@ -70,14 +73,128 @@ pub fn look(frames: &[[f32; 2]]) -> Recording {
     }
 }
 
+/// How the end of a recording leads to what comes after it where it goes round.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Join {
+    /// How sharply the wave breaks there, when that is heard as a click each time. 1 is full scale,
+    /// and 0 is a join that nobody hears.
+    pub click: f32,
+    /// Seconds of nothing there, when they are more than any it has elsewhere and so are heard as a
+    /// hole each time.
+    pub hole: f32,
+}
+
+/// Look at how `end`, the last frames of a recording at 48 kHz, leads to `again`, those it goes on
+/// with. Of a recording that begins again at its first frame both are the whole of it.
+#[must_use]
+pub fn join(end: &[[f32; 2]], again: &[[f32; 2]]) -> Join {
+    /// Frames on each side of the join that it is compared with, 20 ms.
+    const BESIDE: usize = 960;
+    if end.len() < BESIDE || again.len() < BESIDE {
+        return Join::default();
+    }
+    let near = [&end[end.len() - BESIDE..], &again[..BESIDE]].concat();
+    let bend = |frames: &[[f32; 2]]| {
+        let ear = |ear: usize| (frames[0][ear] - 2.0 * frames[1][ear] + frames[2][ear]).abs();
+        ear(0).max(ear(1))
+    };
+    let (mut across, mut beside) = (0.0_f32, 0.0_f32);
+    for (at, frames) in near.windows(3).enumerate() {
+        // The two that hold frames of both sides.
+        let most = if (BESIDE - 2..BESIDE).contains(&at) {
+            &mut across
+        } else {
+            &mut beside
+        };
+        *most = most.max(bend(frames));
+    }
+    // What is sharper than all beside it, and no fainter than 46 decibels under full scale, stands out.
+    let clicks = across > 0.005 && across > beside * 4.0;
+
+    let highest = |frames: &[[f32; 2]]| {
+        let samples = frames.as_flattened().iter();
+        samples.fold(0.0_f32, |high, sample| high.max(sample.abs()))
+    };
+    let peak = highest(end).max(highest(again));
+    // The frames at the front that are still, and the longest stretch of them further on.
+    let stills = |frames: &mut dyn Iterator<Item = &[f32; 2]>| {
+        let (mut first, mut inside, mut run, mut heard) = (0, 0, 0, false);
+        for frame in frames {
+            if is_still(*frame, peak) {
+                run += 1;
+                continue;
+            }
+            *(if heard { &mut inside } else { &mut first }) = run.max(inside);
+            (run, heard) = (0, true);
+        }
+        (if heard { first } else { run }, inside)
+    };
+    let (last, before) = stills(&mut end.iter().rev());
+    let (first, after) = stills(&mut again.iter());
+    let hole = (last + first) as f32 / RATE as f32;
+    let inside = before.max(after) as f32 / RATE as f32;
+    Join {
+        click: if clicks { across } else { 0.0 },
+        hole: if hole > 0.1 && hole > inside * 1.5 {
+            hole
+        } else {
+            0.0
+        },
+    }
+}
+
+impl Join {
+    /// What is wrong with it, in words that say what to do.
+    #[must_use]
+    pub fn faults(self) -> Vec<String> {
+        let mut faults = Vec::new();
+        if self.click > 0.0 {
+            faults.push(
+                "clicks each time it goes round, because its end does not lead to its beginning: cut it where the wave does, or fade its end into its beginning"
+                    .to_owned(),
+            );
+        }
+        if self.hole > 0.0 {
+            faults.push(format!(
+                "is still for {:.2} s each time it goes round: cut the nothing off its ends",
+                self.hole
+            ));
+        }
+        faults
+    }
+}
+
+/// Whether this frame is so far under the peak that nothing is heard in it.
+fn is_still(frame: [f32; 2], peak: f32) -> bool {
+    frame.iter().all(|sample| sample.abs() <= peak * 0.01)
+}
+
 impl Recording {
+    /// A recording whose true peak is under this, in dBTP, is silent.
+    pub const SILENT: f32 = -60.0;
+
     /// What is wrong with it, in words that say what to do.
     #[must_use]
     pub fn faults(&self) -> Vec<String> {
         let mut faults = Vec::new();
-        if self.peak < -60.0 {
+        if self.peak < Self::SILENT {
             faults.push("the recording is silent".to_owned());
             return faults;
+        }
+        if self.loudness < FAINT {
+            let mut fault = format!(
+                "the recording is too quiet, {:.0} LUFS at its loudest, and a volume of 1 plays it no louder",
+                self.loudness
+            );
+            // One decibel is left to the top.
+            let room = -1.0 - self.peak;
+            if room >= 1.0 {
+                let _written = write!(
+                    fault,
+                    ": raise the file itself, which has room for {room:.0} dB"
+                );
+            }
+            faults.push(fault);
         }
         // The top of a slow tone at exactly full scale stands still for a sample or two as well.
         if self.flat > 0.0005 && self.flat > self.seconds * 0.003 {
@@ -115,6 +232,35 @@ mod tests {
             .collect()
     }
 
+    /// A second of a tone that comes to so many turns.
+    fn turns(turns: f32) -> Vec<[f32; 2]> {
+        (0..RATE)
+            .map(|at| at as f32 / RATE as f32 * turns * std::f32::consts::TAU)
+            .map(|turned| [0.4 * turned.cos(); 2])
+            .collect()
+    }
+
+    #[test]
+    fn a_loop_says_whether_its_end_leads_to_its_beginning() {
+        let faults = |frames: &[[f32; 2]]| join(frames, frames).faults();
+        assert_eq!(faults(&turns(220.0)), Vec::<String>::new());
+        // A quarter of a turn too many.
+        let clicks = turns(220.25);
+        assert!(join(&clicks, &clicks).click > 0.3);
+        assert!(faults(&clicks)[0].contains("clicks each time"));
+        assert_eq!(look(&clicks).faults(), Vec::<String>::new());
+        // Nothing at its end, as some programs leave it.
+        let still = |frames: usize| vec![[0.0; 2]; frames];
+        let late = [turns(220.0), still(9_600)].concat();
+        let told = faults(&late);
+        assert!(told.iter().any(|own| own.contains("0.20 s")), "{told:?}");
+        // One that is still for longer inside is meant to be.
+        let drips = [turns(220.0), still(30_000), late].concat();
+        assert!(join(&drips, &drips).hole <= 0.0);
+        assert!(join(&still(48_000), &still(48_000)).hole > 1.0);
+        assert_eq!(join(&[], &[]), Join::default());
+    }
+
     #[test]
     fn a_recording_says_what_is_wrong_with_it() {
         assert_eq!(look(&tone(0.5, 0)).faults(), Vec::<String>::new());
@@ -124,6 +270,12 @@ mod tests {
         let late = look(&tone(0.5, 9600));
         assert!((late.late - 0.2).abs() < 0.01, "{late:?}");
         assert_eq!(look(&tone(0.0, 0)).faults(), ["the recording is silent"]);
+        let quiet = look(&tone(0.003, 0)).faults();
+        assert_eq!(quiet.len(), 1, "{quiet:?}");
+        assert!(
+            quiet[0].contains("too quiet") && quiet[0].contains("room for 49 dB"),
+            "{quiet:?}"
+        );
         let left: Vec<_> = tone(0.5, 0).iter().map(|[l, _]| [*l, 0.0]).collect();
         assert!(look(&left).faults()[0].contains("left side alone"));
     }

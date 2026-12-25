@@ -1,4 +1,5 @@
 //! The package's integration tests, one module a file, built into one program. Declare a new test file here.
+#![recursion_limit = "256"]
 
 mod await_drawn;
 mod cooked_view_gpu;
@@ -10,6 +11,7 @@ mod placement_detail;
 mod static_scene;
 mod texture_profiles;
 mod wgsl_records;
+mod wood_gpu;
 
 #[cfg(feature = "fault-probe")]
 mod cooked_fault_gpu;

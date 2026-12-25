@@ -7,6 +7,22 @@
 
 ## Unreleased
 
+- `thrum listen` says where the level of a sound went that comes through badly: what its recording has, and what its
+  volume, the player's and the way here take. It names a loop or a track that clicks or falls still each time it goes round,
+  and of a recording by itself it says too when nothing is wrong.
+- A sound that a thing plays round and round no longer clicks at each turn when its file isn't at 48 kHz.
+- A game that `thrum run --offscreen` plays goes on after a saved rule. It stood still for good once it had played for longer
+  than half a second.
+- Music that goes round no longer clicks where it does, and a sound recorded at another rate than 48 kHz keeps its last
+  moment. Both were pulled towards silence there. Every recording is cooked once more.
+- `thrum listen` plays a game without a loudspeaker, faster than it lasts, and says what a player would have heard: how
+  loud, what clips, what hid what, and what was asked for and not heard with the reason. It writes the sound and a picture.
+  `listen` in `thrum mcp` does it for the running game, `TestGame::listen` and `TestGame::heard` in a test, and
+  `Playtest::listens` in a playtest. `thrum listen knock.wav` tells of one recording. See
+  [listen to the game](../../docs/sdk/sound.md#listen-to-the-game).
+- A game without recordings has its first sounds from files such as `knock.standin.ron`, which holds `Knock(weight: 0.8)`: a
+  knock, step, creak, click, chime, hum or gust. A recording saved beside one takes its place. See
+  [start before you have recordings](../../docs/sdk/sound.md#start-before-you-have-recordings).
 - In a match everything answers its player's hand at once. A guest's machine plays the whole world ahead of the host while a
   tick of it is cheap, so a car, a thrown box or a shot shows in the next picture or the one after. Nothing jumps when a
   guess about another player was wrong, and an event is heard once. A frame function reads what must never be taken back,

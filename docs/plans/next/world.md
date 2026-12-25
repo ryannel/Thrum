@@ -1,10 +1,10 @@
 # The world outside
 
-Weather, clouds, wind, lakes and rivers are built: [the outdoors chapter](../../sdk/outdoors.md) teaches them. Part 1 is what that chapter will gain as the rest is. Part 2 is for the builder.
+Weather, clouds, wind, lakes, rivers and woods are built: [the outdoors chapter](../../sdk/outdoors.md) and [Hills with soils](../../sdk/worlds.md#plant-a-wood) teach them. Part 1 is what those chapters will gain as the rest is. Part 2 is for the builder.
 
-# Part 1. Rain, boats and trees
+# Part 1. Rain and boats
 
-An outdoor scene gains rain that falls, a lake that rises, a boat that rides its waves and a wood. Rules set them and ask about them, so what a player sees is what the rules know. Lengths are metres and speeds are metres a second. 
+An outdoor scene gains rain that falls, a lake that rises and a boat that rides its waves. Rules set them and ask about them, so what a player sees is what the rules know. Lengths are metres and speeds are metres a second. 
 
 ## Keep out of the rain
 
@@ -27,7 +27,7 @@ fn burn(weather: Res<Weather>, level: Level3d, mut fires: Query<(&Transform3d, &
 }
 ```
 
-The one wind also bends the trees and slants the rain, as it raises the waves on a lake today. A gust that a rule reads is the gust that crosses the trees.
+The one wind also slants the rain, as it raises the waves on a lake and bends the trees today.
 
 ## Raise and drain a lake
 
@@ -64,52 +64,11 @@ fn bob(boats: Query<Entity, With<Boat>>, mut shown: Shown<Model>) {
 
 The surface a rule reads is still, and waves are drawn on top of it, up to 0.3 m high in a storm. `ride_waves`, in a frame function, lifts and tilts what is drawn to sit on them. Water is drawn through an open hull, so keep a deck 0.3 m above the water.
 
-## Plant a wood
-
-`level.plant` scatters one plant over the terrain:
-
-```rust
-use thrum::prelude::*;
-
-const GROUND: Layer = Layer::new("ground");
-
-fn pine() -> Model {
-    Model::cone(1.6, 7).standing().material(Color::hex(0x2f5d3a))
-}
-
-fn grow(mut level: LevelMut3d) {
-    level.plant(Plants::of(pine()).apart(7).solid(0.3, GROUND).keep_clear((0, 30), 12));
-}
-
-#[derive(Component)]
-struct Tree { wood: u8 }
-
-fn fellable(level: Level3d, mut entities: Entities) {
-    for place in level.scatter(Plants::of(pine()).apart(12)) {
-        entities.spawn((place, pine(), Tree { wood: 3 }));
-    }
-}
-```
-
-| Setting | Unless said | What it does |
-|---|---|---|
-| `.apart(metres)` | 6 | The least distance between two of them |
-| `.keep_clear(place, radius)` | nowhere | Not here. Say it again for each clearing |
-| `.solid(radius, layer)` | not solid | An upright trunk that stops moves and rays |
-| `.seed(number)` | 0 | Another scatter of the same wood |
-
-`Plants::of` takes any `Model`, a model file included. Plants vary in size and turn, sway from the root in the wind, and stay out of water and off slopes over 30 degrees. They also keep off every solid piece that stands when you plant, so plant after the cabin. The same call gives the same wood on every machine, and nothing you add or remove later moves a tree, except water poured over it.
-
-A planting is one `LevelPiece`. For trees that can be felled, `level.scatter` gives the places and you spawn the trees, as `fellable` does. Run it after the rule that builds the level: `scene.on_enter((build, fellable))`.
-
 ## When something goes wrong
-
-The level in `thrum tools` and `thrum mcp` lists how many plants each planting dropped, and why.
 
 | Code | What happened | What to do |
 |---|---|---|
 | T0620 | `set_height` was given a piece that is not a lake | Keep the piece that `pour` returned for the lake |
-| T0622 | Plants with no `Terrain`; a `load` after a `plant` in one rule; more than 20,000 plants in a planting | The message says which, with the `Terrain` line to write or the least `.apart` that fits |
 
 Not here yet: a sea, waterfalls, a pool in a floor, water of another colour, ground mist, puddles, thunder and snow.
 
@@ -126,7 +85,7 @@ An outside valley (the owner's `valley-showcase`) wrote 1,730 lines to reach the
 | Level recipe: pieces, image, undo, reuse of collision | kit3d `thrum/src/level3d.rs:87-360`, `level3d/image.rs` | Change what is reused and drawn: [the level contract](#the-level-contract) |
 | Terrain drawn as the triangles it is stood on, a mesh for each grid id | kit3d `game/play/hosted/level_models.rs` | Same |
 | A setting that is a scene line and a resource | `Scene::physics2d`, `thrum/src/scene.rs:510` | Copy the shape |
-| Weather, its step and its air | `thrum/src/weather.rs` | Read `wind_at` for waves and plants |
+| Weather, its step and its air | `thrum/src/weather.rs` | Read `wind_at` for waves |
 | The clouds the host draws | `thrum/src/game/play/hosted/outdoors.rs`, `outdoors/clouds.rs` | Water joins the same list of contributions |
 | Water in a level: the survey, the cut ground and what is drawn | `thrum/src/level3d/{water,survey,flooded}.rs`, `outdoors/water.rs` | `set_height` and `ride_waves` start here |
 | Lake and river map with joins | `thrum-water-model/src/map.rs`: `Chart` `:86`, `End` `:57`, `set_stage` `:352`, `row` `:703` | Drawing only |
@@ -137,8 +96,8 @@ An outside valley (the owner's `valley-showcase`) wrote 1,730 lines to reach the
 
 What slices 2 and 3 built, and what the next need:
 
-- **The recipe** is the only state: the grid as given, then `Solid::Water` (code 5). `Solid::Plants` takes the next code. A lake's present height goes beside `pieces`, as marks do, because `Cache::build` compares pieces only: then `set_height` every tick builds nothing.
-- **`Built.flooded`** holds the cut terrain, with its own id, and the water survey. It is kept while the raw terrain and every `Water` stay the same, so opening a gate surveys nothing. A planting keeps its places in the same way, keyed by the flooded land's id and the planting.
+- **The recipe** is the only state: the grid as given, then `Solid::Water` (code 5) and `Solid::Plants` (7). A lake's present height goes beside `pieces`, as marks do, because `Cache::build` compares pieces only: then `set_height` every tick builds nothing.
+- **`Built.flooded`** holds the cut terrain, with its own id, and the water survey. It is kept while the raw terrain and every `Water` stay the same, so opening a gate surveys nothing. A planting keeps its places in the same way (`level3d/plants.rs`).
 - **What is solid and what is drawn** both read the cut terrain, the scene's own ground too. The ground a rule gave is never changed, so a removed river leaves no trench.
 - **The shore** is a map of one pixel a cell that the survey paints, and `.shore` is a soil painted with it. It replaced two weights in the mesh's texture coordinate: soils, drawn by the ground's own shader, came first.
 
@@ -150,7 +109,7 @@ Built in `thrum/src/weather.rs`. What the later slices need to know, and where t
 
 - **The air** is one engine value in the world state. It starts with the first scene that has weather, outlives scenes, and only the step moves it on. A `Weather` carries a copy, so a save that holds one holds the air, and a scene restored from a save starts with new air and takes that copy. Its travel is counted in 1/65,536 m: at 1/1024 a light wind lost a fifth of its speed to rounding.
 - **`turn_to`** compares with the weather last *asked* for, not with where the turn ends. A setter moves the end, and a rule that says `turn_to` every tick would otherwise start the turn again.
-- **Gusts** are three sines with fixed wave vectors in `weather.rs`, at `point - travel`, and repeat every 1,024 m. Plants need the same function in WGSL: slice 4 writes it, with a test that compares the two at 1,000 points to 1 %.
+- **Gusts** are three sines with fixed wave vectors in `weather.rs`, at `point - travel`, and repeat every 1,024 m. Whatever leans asks for them on the processor, through one function, `Weather::wind_at` or the air that a contribution is lent, so there is no second copy in WGSL to keep the same.
 - **The turn is not even.** From fair to storm in 40 s, most of the sky closes between 20 and 23 s: the sky goes white with small clouds, and then dark. In a turn of 5 or 10 s the far ones sparkle. An easing of cover and kind in `outdoors/clouds.rs` is the place to spread it.
 - **Presets.** `fair` and `cloudy` are heaps 0.7 to 1.9 km deep. V1's reach 3.8 km, and one of those overhead hid most of a small view.
 - **`open_sky`** casts from 0.1 m above the point to above `bounds().max`, on all layers. From the point itself it would fail for anything standing on the ground, because a ray that starts on a triangle's plane or a box's face hits at once (`thrum-sim3d/src/ray.rs:88`, `:444`). Test it on a box, a terrain and the scene's floor.
@@ -206,11 +165,14 @@ For slice 6:
 
 ## Plants
 
-- **Places.** One candidate in each cell of side `apart`, moved inside its cell by a hash of the cell, `.seed` and the planting's own settings, never its index. It is dropped if a neighbour with a lower hash is nearer than `apart`, or by slope, water, a metre of bank or `keep_clear`.
+`level3d/plants.rs` says where they stand, `outdoors/wood.rs` hands them on, and `thrum-asset-gpu/src/wood.rs` draws them ([VEGETATION](../VEGETATION/DESIGN.md#a-wood-of-any-model)). Where the code proved this design wrong:
+
+- **Places.** One candidate in each cell of a lattice, moved inside its cell by a hash of the cell, `.seed`, what is planted, and `apart`: a shape's kind and size, or a file's name and the height the rule gives it. Colour, crown, trunk, clearings and how large the file's own model is are left out of the hash, so an edit of one of them moves no tree. Of two that are nearer than `apart` the one with the lower hash stays. Slope, water, a metre of bank, a clearing, a solid piece or an earlier planting then drop it, and count what they dropped.
 - **Solid pieces** are kept off by copying their turned footprints, 0.5 m wider, into the planting at the rule barrier. So a gate that goes later grows no tree in its place.
-- **`level.scatter`** gives the same places as `Transform3d`, with turn and size. Nothing is stored.
-- **Trunks** of a planting are one `MeshSource` of eight-sided prisms without caps.
-- **Drawing.** One instance buffer a planting, written once and sorted into 32 m cells that are culled, with the draw of models3d's `ModelInstances` (`thrum-asset-gpu/src/instances.rs`). New: a mesh from a built-in shape, and the sway, `(height above root / plant height)²`, so the root is still. Shadows past 60 m only in the two far cascades. A plant under 3 pixels is dropped. No distant shapes yet: `models.md` should say that a wood of detailed trees is slow. Plants need no feature. Link it as `ModelInstances` does: only `Plants::of` names the code.
+- **Two plantings.** The later one gives way to the earlier within a quarter of both distances together, because a pine and an oak do not keep a pine's distance from each other.
+- **Trunks** of a planting are one mesh of eight-sided prisms, closed at the top, so a planted stone can be stood on.
+- **None is dropped by size.** A wood that thinned out with distance showed the lawn under it from a hill. A plant of one pixel is a card, whole squares of 32 m are drawn from a buffer that never changes, and 10,000 of them cost little.
+- **Distant shapes** were left for later here, and a wood of detailed trees was then too dear to use. The device makes them from the model itself when the scene opens.
 
 ## Host and engine
 
@@ -240,23 +202,24 @@ An M3 Max, and none of it quiet. [The clouds' cost](#weather) is above.
 | The same, Mac, 1280 × 720 | They add 6.8 ms low over the lake and 6.4 down the river. The surface is 4.1 and 3.0 of it. The waves and the Sun's net cost the same at every size (the same way, load 28 to 32) |
 | A pond that fills a tenth of the picture, Mac, 960 × 540 | It adds 3.7 ms where it added 7.2 (the quietest of nine pictures, others drawing, load 16 to 30) |
 | The valley's lake and river, Chrome, 960 × 553 | They add 9.9 ms low over the lake, 11.9 down the river and 4.6 for a pond, about what they did (11.5, 11.1, 3.9), because the default water now draws the Sun's net there too. `WaterDetail::Simple`, the water Chrome had before, adds 7.8, 9.7 and 3.3 (one look with no bounce or reflections in both, each beside its own dry scene, medians of 6, quiet, load 18 to 33) |
-| Trees, forest walk, Mac, 720p | Plant shadows 12.5 ms of a 28 to 30 ms frame, all surfaces 10.8 (same audit) |
+| A wood of glTF trees, Mac, 1280 × 720 | Spruces of 18,000 triangles and oaks of 26,000, planted 20 m apart (about 1,000) and 6.3 m apart (about 10,000), beside the same scene with a handful, a picture of each in turn: 1,000 add 3.2 ms on foot among them and 3.8 from a hill, 10,000 add 18.9 and 16.3. 10,000 trees of shapes add 3.5 (960 pairs each, good to 0.3 ms, load 41 to 76). Since then a card stands in relief, which adds 0.8 ms from the hill and 0.3 on foot to 10,000 of files (960 pairs each, load 36 to 48) |
+| The same by pass | 10,000 on foot: what the picture shows 7 to 19 ms, the Sun's maps none to 4.8. From the hill: 8 to 19, and none to 1.4. Most of it is lighting the leaves close to the eye, which is 7.7 ms on foot; all the pictures of far trees together are 1 ms. Of the processor, 3 ms (load 50 to 85). When `Outdoors` gives way, trees that show as themselves from 70 and then 45 parts of a hundred of the distance save 1.9 and 4.3 ms on foot |
+| The same in Chrome, a canvas of 640 × 360 | Size gives way first, to hold 16.7 ms. On foot: 11.0 ms with no tree at full size, 12.5 with 1,000 at 85 %, 16.0 with 10,000 at 67 %. From the hill: 11.2, 13.2 at 75 % and 15.1 at 67 %. The Sun's maps are 4.6 ms of the 16.0 (240 pictures each, load 48 to 81) |
 | Pouring a lake and a river into 256 m of ground | 6 to 10 ms at 257², 37 to 147 ms at 513², 0.5 to 0.7 s at 1,025². Taking the river out again is a tenth of that (Mac, load 39) |
 
-**Target.** The page's valley at 1280 × 720: 60 frames a second on this Mac and never under 30, in Chrome too, as the roadmap asks of River Bend. The parts above do not add up to that yet. Keeping cloud shapes between frames and a cheaper cloud trace come before the trees. The water is still to come under 5 ms at 1920 × 1080: two of the surface's six go to finding where each pixel's ray meets the waves, and most of the rest to the light under and over it. A game says how much of the water is drawn (`Look::water`), the same on every device, and the governor lowers what each device can't hold: resolution first, never below 67 %, then the clouds and the water ([the order](../../sdk/light3d.md#when-a-device-cannot-keep-up)). Plant shadows past 60 m and the distance plants are drawn to join that order with the trees. A water box over 64 MiB is drawn at twice the cell, and the host says so. Time each slice in three views: along the shore, into the wood, and up at the sky.
+**Target.** The page's valley at 1280 × 720: 60 frames a second on this Mac and never under 30, in Chrome too, as the roadmap asks of River Bend. The parts above do not add up to that yet. Keeping cloud shapes between frames and a cheaper cloud trace come first, and a thick wood close to the eye wants its leaves lit for less. The water is still to come under 5 ms at 1920 × 1080: two of the surface's six go to finding where each pixel's ray meets the waves, and most of the rest to the light under and over it. A game says how much of the water is drawn (`Look::water`), the same on every device, and the governor lowers what each device can't hold: resolution first, never below 67 %, then the clouds and the water ([the order](../../sdk/light3d.md#when-a-device-cannot-keep-up)). How near a tree shows as its model goes down with the clouds. A water box over 64 MiB is drawn at twice the cell, and the host says so. Time each slice in three views: along the shore, into the wood, and up at the sky.
 
 ## Slices
 
-Slice 1, weather, clouds and wind, slice 2, a lake, and slice 3, a river, are built. Each of the rest lands alone, with its part of the page. A look review by somebody who did not build it closes slices 1, 3 and 4, in motion, at noon and low Sun. Slices 1 and 3 still wait for theirs: `examples/valley` has six views to judge the water in.
+Slice 1, weather, clouds and wind, slice 2, a lake, slice 3, a river, and slice 4, trees, are built. Each of the rest lands alone, with its part of the page. A look review by somebody who did not build it closes slices 1, 3 and 4, in motion, at noon and low Sun. All three still wait for theirs: `examples/valley` has six views to judge the water in, and `examples/woods` five to judge a wood in.
 
-4. **Trees.** *Proof:* a gust crosses the wood as a kite that a rule drives lifts; none stands in the river or the cabin, and removing a crate moves none.
 5. **Rain.** Streaks, wet ground, rings, `open_sky`. Say in the outdoors chapter that the picture shows rain. *Proof:* a shed in a storm: dry floor, wet yard, a fire outside that dies and one inside that does not.
 6. **A moving lake and a boat.** `set_height`, `ride_waves`. *Proof:* a boat rides a storm while the lake climbs 2 m, and its deck stays dry.
 7. **Ports.** `examples/starter` moves to the SDK with `scene.weather`; its models and lamp come from the other branches. `examples/valley` replaces `examples/water/examples/surveyed_river.rs`, whose lines build a bed, levels and currents by hand. The rest of `examples/water` stays: it tests what the SDK does not offer. Move what is still true in `docs/WATER.md` and `docs/RAIN.md` to `docs/ENGINE-SCENES.md` and delete both. *Proof:* neither example names `thrum-app`.
 
 ## Left for later
 
-- **Grass** stands on layered ground ([its chapter](../../sdk/worlds.md#let-grass-stand-on-it)). It does not know yet which cells are wet or planted.
+- **Grass** stands on layered ground ([its chapter](../../sdk/worlds.md#let-grass-stand-on-it)). It does not know yet which cells are wet.
 - **Streamed ground**, soils and places are designed in [Large worlds](worlds.md).
 - **Water of another colour** needs a record for each body, where optics are one set today (`thrum-water/src/optics.rs:134`). **A sea** needs waves that rules can read, and the long ones use `sin` in `f64`.
 

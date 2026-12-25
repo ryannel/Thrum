@@ -13,13 +13,22 @@ use super::{Hosted, SceneState, World, clock_of, rejected};
 
 /// A game that plays without being drawn.
 pub(in crate::game::play) struct Unseen {
-    world: World,
+    pub(super) world: World,
     /// The screen's clock at the last picture.
     clock: Duration,
     extent: [u32; 2],
 }
 
 impl Hosted {
+    /// Keep all that a player would have heard of this run, for whoever listens to it.
+    pub(in crate::game::play) fn keep_heard(&mut self) {
+        if let Some(game) = &mut self.game
+            && let Some(output) = &mut game.screen.speaker.get_mut().output
+        {
+            output.keep_all();
+        }
+    }
+
     /// Play this game without drawing it, for pictures of this size.
     pub(in crate::game::play) fn unseen(mut self, extent: [u32; 2]) -> Result<Unseen, GameError> {
         let game = self
@@ -91,10 +100,15 @@ impl Unseen {
         game.screen().__picture_submitted();
         #[cfg(feature = "ui")]
         if let Some(interface) = &self.world.interface {
-            let focus = game.screen.interface.borrow().focus;
-            interface.borrow_mut().submitted(focus, now);
+            let mut shown = game.screen.interface.borrow_mut();
+            interface.borrow_mut().submitted(&mut shown, now);
         }
         Ok(())
+    }
+
+    /// The last committed tick.
+    pub(in crate::game::play) fn tick(&self) -> u64 {
+        self.world.game.borrow_mut().committed_tick()
     }
 
     /// Whether the recording that plays the game has ended.

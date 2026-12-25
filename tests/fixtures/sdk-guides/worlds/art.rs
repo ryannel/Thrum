@@ -3,6 +3,8 @@
 /// mud.
 pub const MUD_MAP: ::thrum::MapAsset =
     ::thrum::MapAsset::new("mud", 0xb16d_bdb1_0c28_ed7f_4733_6f4f_3800_63e5, include_bytes!("mud.map.png"));
+/// spruce.
+pub const SPRUCE: ::thrum::ModelAsset = ::thrum::ModelAsset::new("spruce", [-2.0, 0.0, -2.0], [2.0, 12.0, 2.0]);
 /// Assets in soils.
 pub mod r#soils {
     /// soils/peat.

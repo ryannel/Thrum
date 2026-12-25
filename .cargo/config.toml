@@ -2,6 +2,10 @@
 xtask = "run --locked --offline --package xtask --"
 play = "run --locked --offline --package xtask -- play"
 
+# A page is compiled with the browser's SIMD (`PAGE_FLAG` in crates/sdk/engine.rs says it for a game's).
+[target.wasm32-unknown-unknown]
+rustflags = ["-Ctarget-feature=+simd128"]
+
 [env]
 # A game's rules run on the main thread, which has 8 MiB on macOS and Linux. Test threads get the same: at 2 MiB
 # the unoptimised test programs run out while they read a save near its size limit.

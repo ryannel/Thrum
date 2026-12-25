@@ -6,6 +6,7 @@ mod held_tests;
 pub(super) mod holds;
 mod minds;
 mod moments;
+mod people;
 #[cfg(all(
     feature = "play",
     any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
@@ -1006,6 +1007,9 @@ impl TestGame {
                 .dev_named_entity(&entity, &components, &field)
                 .map(Reply::Now),
             Request::Minds { entity } => self.dev_minds(entity.as_deref()).map(Reply::Now),
+            Request::Figure { entity, worst } => {
+                self.dev_figure(entity.as_deref(), worst).map(Reply::Now)
+            }
             #[cfg(all(feature = "sound", feature = "play"))]
             Request::Listen { seconds, ticks } => self.dev_listen(seconds, ticks).map(Reply::Now),
             Request::WatchMinds => Ok(self.watch(|link| &mut link.minds, id)),

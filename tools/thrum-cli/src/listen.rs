@@ -1,6 +1,7 @@
 //! `thrum listen`: what a player would hear, as a file, in words and in a picture.
 
 use std::{
+    fs::File,
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -21,6 +22,9 @@ use crate::{
 
 mod picture;
 
+/// The end of a picture's name, so that it never takes the place of a file somebody made.
+const PICTURE: &str = "listen.png";
+
 /// The seconds that are played when nobody says how many.
 const PLAYED: u32 = 10;
 
@@ -35,8 +39,8 @@ pub(crate) fn command() -> (&'static str, CliEntry) {
                     "<file.json>",
                     "What a player presses meanwhile, as `thrum shot --plan` takes it",
                 ),
-                Flag::taking("--replay", "<file>", "Play a recording"),
-                Flag::taking("--take", "<take>", "Play a take, by its ID or label"),
+                Flag::taking("--replay", "<file>", "Play all of a recording"),
+                Flag::taking("--take", "<take>", "Play all of a take, by its ID or label"),
                 Flag::taking(
                     "--scene",
                     "<name>",
@@ -45,7 +49,7 @@ pub(crate) fn command() -> (&'static str, CliEntry) {
                 Flag::taking(
                     "--out",
                     "<file.wav>",
-                    "Where the sound goes, with the picture beside it (default target/listen/heard.wav)",
+                    "Where the sound goes, with the picture beside it as <file>.listen.png (default target/listen/heard.wav)",
                 ),
                 Flag::new("--all", "Tell of every play and every sound"),
                 FORMAT,
@@ -143,12 +147,11 @@ fn run(context: &mut CliContext<'_>, words: &[String]) -> ExitCode {
 
 /// Play the game without drawing it, and tell what was heard.
 fn play(context: &CliContext<'_>, asked: &Asked) -> Result<Told> {
-    let folder = context.directory.join("target/listen");
-    fs::create_dir_all(&folder)?;
-    let out = asked.out.as_ref().map_or_else(
-        || folder.join("heard.wav"),
-        |out| context.directory.join(out),
-    );
+    let own = Own::take(context.directory, "heard")?;
+    let out = asked
+        .out
+        .as_ref()
+        .map_or_else(|| own.file("wav"), |out| context.directory.join(out));
     if out
         .extension()
         .is_none_or(|ends| !ends.eq_ignore_ascii_case("wav"))
@@ -162,12 +165,10 @@ fn play(context: &CliContext<'_>, asked: &Asked) -> Result<Told> {
         )
         .into());
     }
-    // One that an earlier run left is not this run's.
-    if out.exists() {
-        fs::remove_file(&out)?;
-    }
+    // What was there stays until this run has something to put in its place.
+    let heard = own.file("part.wav");
     let mut command = GameCommand {
-        game_args: vec!["--thrum-listen".to_owned(), out.display().to_string()],
+        game_args: vec!["--thrum-listen".to_owned(), heard.display().to_string()],
         ..GameCommand::default()
     };
     let mut give = |flag: &str, value: String| {
@@ -182,7 +183,7 @@ fn play(context: &CliContext<'_>, asked: &Asked) -> Result<Told> {
         .map(|file| context.directory.join(file));
     if let Some(name) = &asked.take {
         let (store, take) = review::named_take(context.directory, name)?;
-        let recording = folder.join("take.thrum-rec");
+        let recording = own.file("thrum-rec");
         store.write_replay(&take, &recording)?;
         replay = Some(recording);
     }
@@ -192,24 +193,69 @@ fn play(context: &CliContext<'_>, asked: &Asked) -> Result<Told> {
         let plan = context.directory.join(plan);
         give("--thrum-capture-plan", plan.display().to_string());
     } else {
-        let plan = folder.join("plan.json");
+        let plan = own.file("plan.json");
         let length = asked.length.unwrap_or(PLAYED);
         fs::write(&plan, json!({ "seconds": length }).to_string())?;
         give("--thrum-capture-plan", plan.display().to_string());
     }
     command.replay = replay;
-    crate::dispatch(
+    let played = crate::dispatch(
         context.directory,
         &command,
         None,
         context.environment,
         &mut std::io::sink(),
-    )?;
-    let bytes = fs::read(&out)?;
-    let mut told = tell(&out, &bytes, asked.all, Some(&out.with_extension("png")))?;
+    )
+    .and_then(|()| Ok(fs::read(&heard)?));
+    for own in [heard, own.file("thrum-rec"), own.file("plan.json")] {
+        let _gone = fs::remove_file(own);
+    }
+    let bytes = played?;
+    if let Some(folder) = out.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    fs::write(&out, &bytes)?;
+    let mut told = tell(&out, &bytes, asked.all, Some(&out.with_extension(PICTURE)))?;
     told.text = format!("{}\n{}", out.display(), told.text);
     told.document["file"] = json!(out);
     Ok(told)
+}
+
+/// A name in the game's `target/listen` that nobody else has while this lives: `heard`, or `heard-2`
+/// while another run is at work, so that no run reads what another one heard.
+pub(crate) struct Own {
+    path: PathBuf,
+    /// Its lock goes with the file.
+    _held: File,
+}
+
+impl Own {
+    pub(crate) fn take(game: &Path, name: &str) -> Result<Self> {
+        let folder = game.join("target/listen");
+        fs::create_dir_all(&folder)?;
+        let mut number = 1;
+        loop {
+            let name = match number {
+                1 => name.to_owned(),
+                _ => format!("{name}-{number}"),
+            };
+            let held = fs::create(folder.join(format!(".{name}.lock")))?;
+            match held.try_lock() {
+                Ok(()) => {
+                    return Ok(Self {
+                        path: folder.join(name),
+                        _held: held,
+                    });
+                }
+                Err(std::fs::TryLockError::WouldBlock) => number += 1,
+                Err(std::fs::TryLockError::Error(why)) => return Err(why.into()),
+            }
+        }
+    }
+
+    pub(crate) fn file(&self, ends: &str) -> PathBuf {
+        self.path.with_extension(ends)
+    }
 }
 
 /// What there is to say of a recording.
@@ -243,8 +289,20 @@ pub(crate) fn tell(file: &Path, bytes: &[u8], all: bool, to: Option<&Path>) -> R
     let report = told.unwrap_or_else(|| Report::plain(frames.clone()));
     let mut text = report.words(all)?;
     if recorded {
-        let own = recording::look(&frames);
-        for fault in own.faults() {
+        let faults = recording::look(&frames).faults();
+        if faults.is_empty() {
+            text.push_str("Nothing is wrong with the recording by itself: it is loud enough, does not clip, begins at once and has both sides.\n");
+        }
+        for fault in faults {
+            text.push_str(&fault);
+            text.push('\n');
+        }
+        let faults = recording::join(&frames, &frames).faults();
+        if faults.is_empty() {
+            text.push_str("As a loop or as music, its end leads to its beginning.\n");
+        }
+        for fault in faults {
+            text.push_str("As a loop or as music, it ");
             text.push_str(&fault);
             text.push('\n');
         }
@@ -285,12 +343,12 @@ fn frames(product: &[u8]) -> Vec<[f32; 2]> {
 
 /// Where the picture of a recording goes: with a game's other output, or else beside it.
 fn of_its_own(directory: &Path, file: &Path) -> PathBuf {
-    let name = file.with_extension("png");
-    let name = name.file_name().unwrap_or_default();
+    let picture = file.with_extension(PICTURE);
+    let name = picture.file_name().unwrap_or_default();
     if directory.join("Cargo.toml").is_file() {
         directory.join("target/listen").join(name)
     } else {
-        file.with_extension("png")
+        picture
     }
 }
 

@@ -84,6 +84,33 @@ impl Props {
         self.list.clone()
     }
 
+    /// The place of a planted model in the list, and what stands it on a plant's foot.
+    #[cfg(feature = "outdoors")]
+    pub(super) fn stands(&self, model: &Model, models: &[CatalogModel]) -> Option<(usize, Mat4)> {
+        let Solid::Asset(asset) = model.solid else {
+            return None;
+        };
+        let id = asset.name.id;
+        let index = models.iter().position(|model| model.id == id);
+        if index.is_none() {
+            self.tell(id, 0, || {
+                crate::game::assets::missing_model("a planting", asset)
+            });
+        }
+        let shown = Shown {
+            model,
+            material: model.material,
+            pose: Pose3d::sample(crate::Transform3d::ORIGIN, None, 1.0, false, false),
+            scale: [1.0; 3],
+            played: None,
+            figure: None,
+            held: None,
+            key: 0,
+            life: 0,
+        };
+        index.map(|index| (index, transform(&shown, &models[index], asset)))
+    }
+
     /// Say once that something cannot be shown, and why.
     fn tell(&self, asset: u128, clip: u128, error: impl FnOnce() -> crate::Error) {
         if self.told.borrow_mut().insert((asset, clip)) {
@@ -159,7 +186,7 @@ fn transform(shown: &Shown<'_>, file: &CatalogModel, own: crate::ModelAsset) -> 
     )
 }
 
-fn look(material: Material) -> InstanceLook {
+pub(super) fn look(material: Material) -> InstanceLook {
     let [r, g, b, _] = material.color.0.map(Num::float);
     if material.own {
         return InstanceLook::Own([r, g, b].map(|channel| channel.max(0.0)));
@@ -226,17 +253,17 @@ impl Props {
                 blend: played.blend,
             }))
         });
-        // A clip that something plays has the whole body.
+        // A figure's body has what its model plays in it, unless a frame function plays it.
         let walked = shown.figure.filter(|figure| !figure.joints.is_empty());
-        let pose = pose.or_else(|| {
+        let walked = walked.map(|walked| {
             let first = joints.len();
-            let walked = walked?;
             joints.extend_from_slice(walked.joints);
-            Some(match walked.reach {
+            match walked.reach {
                 Some(reach) => InstancePose::Worn { first, reach },
                 None => InstancePose::Joints(first),
-            })
+            }
         });
+        let pose = walked.or(pose);
         into.push(ModelInstance {
             model: index,
             key: shown.key,
@@ -336,6 +363,11 @@ impl Props {
         for copy in &list {
             shown.insert(copy.model);
         }
+        for (_, wood) in state.level3d.woods() {
+            if let Solid::Asset(asset) = wood.model().solid {
+                shown.extend(models.iter().position(|model| model.id == asset.name.id));
+            }
+        }
         self.spare.replace(self.list.show_posed(list, joints));
         shown
     }
@@ -352,7 +384,9 @@ impl Source {
                 && let Some(gaits) = props.list.gaits(index)
             {
                 let garments = props.list.garments(index);
-                game.screen.figures.take_gaits(model.id, gaits, garments);
+                let clips = props.list.clips(index);
+                let figures = &mut game.screen.figures;
+                figures.take_gaits(model.id, gaits, garments, &clips);
             }
         }
     }

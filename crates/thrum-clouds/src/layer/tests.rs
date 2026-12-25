@@ -645,7 +645,7 @@ fn shader_record_matches_rust_offsets() {
             bank_noise,
             density_profile,
             per_pixel_stops,
-            sparse_stops,
+            ground_stops,
             active_extent,
             sample_cap,
             field_overlay,
@@ -718,9 +718,14 @@ fn sun_irradiance(world: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
             &["trace"],
         ),
         (
-            shader(Stops::PerPixel, false, true, false, [true, true]),
+            shader(Stops::SparseGround, false, false, false, [false, false]),
             false,
-            &["trace"],
+            &["trace_sky", "trace_surface"],
+        ),
+        (
+            shader(Stops::SparseGround, true, true, false, [true, true]),
+            false,
+            &["trace_sky", "trace_surface"],
         ),
         (
             shader(Stops::SparseSky, false, false, false, [true, false]),

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     RATE, SILENCE, decibels, meter,
     recorder::{Kind, Stretch, Told, Track, is_nothing},
-    recording::Recording,
+    recording::{Join, Recording},
     spectrum::{BANDS, HOP, middle},
 };
 
@@ -41,9 +41,15 @@ impl Where {
     pub fn away(&self) -> f32 {
         self.right.hypot(self.up).hypot(self.ahead.unwrap_or(0.0))
     }
+
+    /// Whether it is too far off to be heard at all.
+    #[must_use]
+    pub fn is_out_of_range(&self) -> bool {
+        self.radius.is_some_and(|radius| self.away() >= radius)
+    }
 }
 
-/// From one second of the stretch to another.
+/// From one second of the run to another.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Span {
     /// The second it begins at.
@@ -67,7 +73,8 @@ pub struct Loudest {
 /// Where the mix was louder than it can be played.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Limited {
-    /// Seconds in which the limiter bent the mix.
+    /// Seconds in which the mix went over full scale, or in which the limiter bent it when it never
+    /// did.
     pub seconds: f32,
     /// When.
     pub spans: Vec<Span>,
@@ -81,7 +88,7 @@ pub struct Limited {
 /// One time that a sound was heard, or one thing that makes it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Played {
-    /// The second of the stretch it was first heard in.
+    /// The second of the run it was first heard in.
     pub from: f32,
     /// The second it was last heard in.
     pub to: f32,
@@ -130,6 +137,9 @@ pub struct Sound {
     pub hidden_by: Option<(String, f32)>,
     /// What its recording is like by itself.
     pub recording: Option<Recording>,
+    /// How its end leads on, for what goes round.
+    #[serde(default)]
+    pub join: Option<Join>,
     /// Each play, in order.
     pub plays: Vec<Played>,
     /// When it sounded, and how much came through then.
@@ -145,7 +155,7 @@ pub struct Missed {
     pub why: String,
     /// The line of code that played it.
     pub line: Option<String>,
-    /// Where it was.
+    /// Where it was. Of several, the nearest.
     pub at: Option<Where>,
     /// The second it was last played at.
     #[serde(default)]
@@ -154,9 +164,16 @@ pub struct Missed {
     pub times: u32,
 }
 
-/// What a listener would say of a stretch of a mix.
+/// What a listener would say of a stretch of a mix. Every second in it is counted from the beginning
+/// of the run that the stretch is of.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Report {
+    /// The second of the run that the stretch begins at.
+    #[serde(default)]
+    pub from: f32,
+    /// Seconds before it that were asked for and are no longer kept.
+    #[serde(default)]
+    pub left_out: f32,
     /// How long the stretch is.
     pub seconds: f32,
     /// Its integrated loudness in LUFS.
@@ -173,7 +190,7 @@ pub struct Report {
     pub silent: Vec<Span>,
     /// How many decibels louder the right was than the left.
     pub right: f32,
-    /// What was heard, the loudest first. A file that no game made has none.
+    /// What was heard, the loudest first and the echo last. A file that no game made has none.
     pub sounds: Vec<Sound>,
     /// What was played and not heard.
     pub missed: Vec<Missed>,
@@ -261,7 +278,11 @@ impl Family<'_> {
 }
 
 /// A track's looks that fall in the stretch, each with its place in it.
-fn within(track: &Track, begins: u64, ends: u64) -> impl Iterator<Item = (usize, &Told)> {
+pub(crate) fn within(
+    track: &Track,
+    begins: u64,
+    ends: u64,
+) -> impl Iterator<Item = (usize, &Told)> {
     let skipped = begins.saturating_sub(track.first);
     let first = track.first.max(begins);
     track
@@ -501,6 +522,8 @@ pub(crate) fn of(stretch: &Stretch<'_>) -> Report {
     report.sounds = sounds(stretch);
     report.limited = limited(stretch);
     report.missed = missed(stretch);
+    report.left_out = stretch.left_out;
+    report.begin_at(stretch.from);
     report
 }
 
@@ -516,6 +539,8 @@ fn plain(frames: Vec<[f32; 2]>) -> Report {
         })
         .collect();
     let mut report = of(&Stretch {
+        from: 0.0,
+        left_out: 0.0,
         begins: 0,
         ends: (frames.len() / HOP) as u64,
         frames,
@@ -534,6 +559,44 @@ impl Report {
     #[must_use]
     pub fn plain(frames: Vec<[f32; 2]>) -> Self {
         plain(frames)
+    }
+
+    /// Count its seconds from the beginning of the run, `from` seconds before the stretch.
+    fn begin_at(&mut self, from: f32) {
+        self.from = from;
+        self.loudest.at += from;
+        let sounds = &mut self.sounds;
+        for play in sounds.iter_mut().flat_map(|own| &mut own.plays) {
+            play.from += from;
+            play.to += from;
+        }
+        for missed in &mut self.missed {
+            missed.last += from;
+        }
+        let limited = self.limited.iter_mut().flat_map(|own| &mut own.spans);
+        let when = sounds.iter_mut().flat_map(|own| &mut own.when);
+        for span in limited.chain(when).chain(&mut self.silent) {
+            span.from += from;
+            span.to += from;
+        }
+    }
+
+    /// Add something that was asked for and not heard. The same again is counted, and of its places
+    /// the nearest is kept.
+    pub fn miss(&mut self, missed: Missed) {
+        let known = self.missed.iter_mut().find(|known| {
+            known.name == missed.name && known.why == missed.why && known.line == missed.line
+        });
+        let Some(known) = known else {
+            self.missed.push(missed);
+            return;
+        };
+        known.times += missed.times;
+        known.last = known.last.max(missed.last);
+        let away = |at: &Option<Where>| at.map_or(f32::INFINITY, |at| at.away());
+        if away(&missed.at) < away(&known.at) {
+            known.at = missed.at;
+        }
     }
 }
 
@@ -565,18 +628,17 @@ fn silent(momentary: &[f32], seconds: f32) -> Vec<Span> {
 
 fn limited(stretch: &Stretch<'_>) -> Option<Limited> {
     let skipped = stretch.begins.saturating_sub(stretch.highest_from);
-    let looks = stretch
-        .highest
-        .iter()
-        .skip(usize::try_from(skipped).unwrap_or(usize::MAX))
-        .enumerate()
-        .filter(|(_, high)| **high >= KNEE)
-        .map(|(look, high)| (look, *high))
-        .collect::<Vec<_>>();
-    let highest = looks.iter().map(|look| look.1).fold(0.0, f32::max);
-    if looks.is_empty() {
+    let highs = || {
+        let skipped = usize::try_from(skipped).unwrap_or(usize::MAX);
+        stretch.highest.iter().skip(skipped).copied().enumerate()
+    };
+    let highest = highs().map(|look| look.1).fold(0.0, f32::max);
+    if highest < KNEE {
         return None;
     }
+    // Where a mix goes over the top, what only comes near it is not worth a word.
+    let least = if highest > 1.0 { 1.0 } else { KNEE };
+    let looks: Vec<_> = highs().filter(|look| look.1 >= least).collect();
     let mut by = BTreeMap::<&str, (f64, bool)>::new();
     for track in stretch.tracks.values() {
         let Some(fact) = &track.fact else { continue };
@@ -611,26 +673,17 @@ fn limited(stretch: &Stretch<'_>) -> Option<Limited> {
 }
 
 fn missed(stretch: &Stretch<'_>) -> Vec<Missed> {
-    let mut all: Vec<Missed> = Vec::new();
+    let mut all = Report::default();
     for (look, own) in stretch.missed {
-        if *look < stretch.begins {
+        let Some(look) = look.checked_sub(stretch.begins) else {
             continue;
-        }
-        let last = second(usize::try_from(look - stretch.begins).unwrap_or(0));
-        let same = |known: &&mut Missed| {
-            known.name == own.name && known.why == own.why && known.line == own.line
         };
-        if let Some(known) = all.iter_mut().find(same) {
-            known.times += own.times;
-            (known.at, known.last) = (own.at, last);
-        } else {
-            all.push(Missed {
-                last,
-                ..own.clone()
-            });
-        }
+        all.miss(Missed {
+            last: second(usize::try_from(look).unwrap_or(0)),
+            ..own.clone()
+        });
     }
-    all
+    all.missed
 }
 
 /// The least that `when` tells apart.
@@ -677,7 +730,8 @@ fn sounds(stretch: &Stretch<'_>) -> Vec<Sound> {
         .filter_map(|track| {
             let fact = track.fact.as_ref()?;
             let looks: Vec<_> = within(track, stretch.begins, stretch.ends).collect();
-            (!looks.is_empty()).then_some((track, fact, looks))
+            let heard = looks.iter().any(|(_, told)| told.is_heard());
+            heard.then_some((track, fact, looks))
         })
         .collect();
     let long = usize::try_from(stretch.ends.saturating_sub(stretch.begins)).unwrap_or(0);
@@ -741,6 +795,7 @@ fn sounds(stretch: &Stretch<'_>) -> Vec<Sound> {
                 over: 0.0,
                 hidden_by: None,
                 recording: None,
+                join: None,
                 plays: Vec::new(),
                 when: Vec::new(),
             };
@@ -768,7 +823,9 @@ fn sounds(stretch: &Stretch<'_>) -> Vec<Sound> {
             sound
         })
         .collect();
-    sounds.sort_by(|a, b| b.loudness.total_cmp(&a.loudness));
+    // The echo is as loud as what it answers, and tells less.
+    let echo = |own: &Sound| own.kind == Kind::Echo;
+    sounds.sort_by(|a, b| (echo(a).cmp(&echo(b))).then_with(|| b.loudness.total_cmp(&a.loudness)));
     sounds
 }
 

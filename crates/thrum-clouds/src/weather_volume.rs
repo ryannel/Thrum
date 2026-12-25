@@ -1,5 +1,6 @@
 //! Two-key heaped profiles in an air-frame volume.
 mod atlas;
+mod cell_shapes;
 mod far;
 pub(crate) mod geometry;
 mod keys;
@@ -9,6 +10,7 @@ mod sparse;
 
 use crate::{Error, RowStamp, weather::resolve_type};
 use atlas::Atlas;
+pub(crate) use cell_shapes::CellShapes;
 use keys::KEY_COUNT;
 use schedule::{Published, Recording, Schedule};
 pub(crate) use sparse::LightBricks;
@@ -224,6 +226,7 @@ pub struct WeatherVolume {
     far: Option<far::Far>,
     last_far_upload_bytes: u64,
     levels: Vec<Level>,
+    shapes: CellShapes,
     prepared: bool,
 }
 
@@ -525,6 +528,7 @@ impl WeatherVolume {
             far,
             last_far_upload_bytes: 0,
             levels,
+            shapes: CellShapes::default(),
             prepared: false,
         })
     }
@@ -623,6 +627,7 @@ impl WeatherVolume {
             level.fills.clear();
             level.geometry.truncate(level.resident_header);
             let mut sources = Vec::new();
+            let shown = level.pending_origin;
             for (index, part) in self.atlas.parts.iter().enumerate() {
                 let reset = recording.part_reset(index);
                 let entering = moved
@@ -639,10 +644,14 @@ impl WeatherVolume {
                         continue;
                     };
                     let region = if full {
-                        Some((
-                            level.pending_origin.map(|axis| axis - 1),
-                            [self.profile.size + 2; 2],
-                        ))
+                        filled_whole(
+                            &self.atlas.parts,
+                            recording,
+                            self.key_count,
+                            stamp.tick,
+                            self.profile.size,
+                            shown,
+                        )
                     } else {
                         entering
                     };
@@ -657,6 +666,7 @@ impl WeatherVolume {
                             &mut level.geometry,
                             level.capacity,
                             &self.field,
+                            &mut self.shapes,
                             &geometry::Region {
                                 pitch: self.model.pitch,
                                 spacing: level.spacing,
@@ -1162,8 +1172,64 @@ impl WeatherVolume {
     }
 }
 
-// Reproduce the fill shader's wrapped interior and apron addressing for each
-// axis. A column enters if either axis changes. Keep the bounding rectangle
+// Reproduce the fill shader's wrapped interior and apron addressing on one axis: the column of
+// the level that each local column of the part holds.
+fn columns_of(
+    part: &atlas::Part,
+    size: u32,
+    axis: usize,
+) -> impl Iterator<Item = impl Fn(i32) -> i32> {
+    let size = i32::try_from(size).expect("admitted volume size");
+    let first = i32::try_from(part.origin[axis]).expect("part origin");
+    let last = i32::try_from(part.extent[axis]).expect("part extent") - 3;
+    (-1..=last + 1).map(move |local| {
+        let interior = local.clamp(0, last);
+        move |base: i32| base + (first + interior - base).rem_euclid(size) + local - interior
+    })
+}
+
+/// The region of a moment that is filled whole, in window columns. The parts that take the moment
+/// share their cells from it, and no part reads the rest of the window.
+fn filled_whole(
+    parts: &[atlas::Part],
+    recording: Recording<'_>,
+    keys: u32,
+    tick: u64,
+    size: u32,
+    shown: [i32; 2],
+) -> Option<([i32; 2], [u32; 2])> {
+    let whole = |index| {
+        let mut fills = (0..keys as usize).filter_map(|slot| recording.fill(index, slot));
+        fills.any(|(stamp, full)| full && stamp.tick == tick)
+    };
+    let parts = parts.iter().enumerate();
+    parts
+        .filter(|&(index, _)| whole(index))
+        .map(|(_, part)| part_columns(part, size, shown))
+        .reduce(|a, b| {
+            std::array::from_fn(|axis| [a[axis][0].min(b[axis][0]), a[axis][1].max(b[axis][1])])
+        })
+        .map(region_of)
+}
+
+/// First and last column that a part and its apron hold, along each axis.
+fn part_columns(part: &atlas::Part, size: u32, window: [i32; 2]) -> [[i32; 2]; 2] {
+    std::array::from_fn(|axis| {
+        columns_of(part, size, axis).fold([i32::MAX, i32::MIN], |[lo, hi], column| {
+            let column = column(window[axis]);
+            [lo.min(column), hi.max(column)]
+        })
+    })
+}
+
+fn region_of(bounds: [[i32; 2]; 2]) -> ([i32; 2], [u32; 2]) {
+    (
+        bounds.map(|[lo, _]| lo),
+        bounds.map(|[lo, hi]| u32::try_from(hi - lo + 1).expect("nonempty volume region")),
+    )
+}
+
+// A column enters if either axis changes. Keep the bounding rectangle
 // of that union for this keeper, avoiding staging the entire level per key.
 fn entering_bounds(
     part: &atlas::Part,
@@ -1171,40 +1237,26 @@ fn entering_bounds(
     previous: [i32; 2],
     window: [i32; 2],
 ) -> Option<([i32; 2], [u32; 2])> {
-    let size = i32::try_from(size).expect("admitted volume size");
-    let mut occupied = [[i32::MAX, i32::MIN]; 2];
-    let mut changed = occupied;
-    for axis in 0..2 {
-        let first = i32::try_from(part.origin[axis]).expect("part origin");
-        let last = i32::try_from(part.extent[axis]).expect("part extent") - 3;
-        for local in -1..=last + 1 {
-            let interior = local.clamp(0, last);
-            let world =
-                |base: i32| base + (first + interior - base).rem_euclid(size) + local - interior;
-            let column = world(window[axis]);
-            let extend = |range: &mut [i32; 2]| {
-                range[0] = range[0].min(column);
-                range[1] = range[1].max(column);
-            };
-            extend(&mut occupied[axis]);
-            if column != world(previous[axis]) {
-                extend(&mut changed[axis]);
+    let occupied = part_columns(part, size, window);
+    let changed: [[i32; 2]; 2] = std::array::from_fn(|axis| {
+        columns_of(part, size, axis).fold([i32::MAX, i32::MIN], |[lo, hi], column| {
+            let shown = column(window[axis]);
+            if shown == column(previous[axis]) {
+                [lo, hi]
+            } else {
+                [lo.min(shown), hi.max(shown)]
             }
-        }
-    }
+        })
+    });
     let used = changed.map(|[lo, hi]| lo <= hi);
     if !used[0] && !used[1] {
         return None;
     }
-    let bounds = std::array::from_fn::<_, 2, _>(|axis| {
+    Some(region_of(std::array::from_fn(|axis| {
         if used[1 - axis] {
             occupied[axis]
         } else {
             changed[axis]
         }
-    });
-    Some((
-        bounds.map(|[lo, _]| lo),
-        bounds.map(|[lo, hi]| u32::try_from(hi - lo + 1).expect("nonempty volume region")),
-    ))
+    })))
 }

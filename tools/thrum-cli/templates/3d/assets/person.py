@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write person.glb: a small traveller in a cloak who stands, walks, runs, jumps and climbs.
+"""Write person.glb: a small traveller in a cloak who walks, runs, crouches, climbs and waves.
 
 Change a number and run `python3 assets/person.py`. A running game shows the new walk.
 It needs Python 3 and nothing else. The person faces +z, as glTF says, with +x to the left.
@@ -26,11 +26,14 @@ class Gait:
     bounce: float = 0.022  # how far the hips rise and fall
     toe_off: float = 48  # how far the heel tips up as the foot leaves
     heel: float = 16  # how far the toes are up as it lands
+    low: float = 0  # how far the hips are down on bent knees
 
 
 WALK = Gait(seconds=1.02, stride=1.45, on_ground=0.62, lift=0.10, lean=3, arm_swing=24, bounce=0.035)
 RUN = Gait(seconds=0.62, stride=3.1, on_ground=0.34, lift=0.30, lean=11, arm_swing=44,
            elbow=82, bounce=0.045, toe_off=52, heel=6)
+CROUCH = Gait(seconds=1.05, stride=1.05, on_ground=0.62, lift=0.11, lean=17, arm_swing=12,
+              elbow=34, bounce=0.02, toe_off=40, heel=8, low=0.23)
 IDLE_SECONDS = 4.0
 KEYS_A_SECOND = 30
 
@@ -123,6 +126,9 @@ def wave(at):
 
 
 # ------------------------------------------------------------------------------------------ poses
+STOOD = 0.9215  # how high the hips are over straight legs
+
+
 def pose_of(turns, hips):
     """Turns in the model's space become turns under each bone's parent."""
     local = {}
@@ -206,7 +212,7 @@ def going(gait, at):
     runs = gait.on_ground < 0.5
     middle = at - gait.on_ground / 2
     rise = gait.bounce * math.cos(2 * math.tau * middle) * (-1 if runs else 1)
-    hips = [sway * (0.012 if runs else 0.022), hip_height(gait) + rise, 0.0]
+    hips = [sway * (0.012 if runs else 0.022), hip_height(gait) + rise - gait.low, 0.0]
     yaw = wave(at + 0.25)  # The left hip is ahead as the left foot lands.
     turns = {"hips": times(turn(Y, -7 * yaw), times(turn(X, gait.lean * 0.55), turn(Z, -3 * sway)))}
     turns["spine"] = times(turn(Y, 1 * yaw), turn(X, gait.lean * 0.8))
@@ -291,11 +297,110 @@ def in_the_air(hips, lean, knees, arms):
     return pose_of(turns, hips)
 
 
+# What a person does with the hands while the legs walk, and crouching: moments with their time
+# first. A moment changes what it names, and what it leaves out goes on from the one before.
+REST = {
+    "low": 0.0,  # how far the hips are down
+    "lean": 2.0, "twist": 0.0,  # of the chest, forward and to the left
+    "nod": 3.0, "look": 0.0,  # of the head, down and to the left
+    # Each hand from its shoulder: out to its side, up, and ahead.
+    "left": (0.05, -0.465, 0.05), "right": (0.05, -0.465, 0.05),
+    # Which way each elbow points, in the same, and how the hand is turned: up at the wrist, and
+    # its thumb inward.
+    "left_elbow": (0.4, -0.5, -1.0), "right_elbow": (0.4, -0.5, -1.0),
+    "left_hand": (0.0, 0.0), "right_hand": (0.0, 0.0),
+}
+# The right hand carries, so the left one waves.
+WAVE = [(0.0, {}),
+        (0.22, {"left": (0.22, 0.24, 0.14), "left_elbow": (1, -0.6, -0.3), "left_hand": (0, 90),
+                "lean": 0, "nod": -2, "look": 5}),
+        (0.36, {"left": (0.32, 0.20, 0.13)}), (0.50, {"left": (0.13, 0.26, 0.14)}),
+        (0.64, {"left": (0.32, 0.20, 0.13)}), (0.78, {"left": (0.16, 0.25, 0.14)}),
+        (1.0, REST)]
+# Something is held up before the shoulder, as a torch is.
+HELD = {"right": (0.08, -0.15, 0.33), "right_elbow": (0.35, -1, -0.5), "right_hand": (-28, 0)}
+CARRY = [(0.0, HELD)]
+# A hand goes out to a table and brings what stands there to where it carries it.
+TAKE = [(0.0, {}),
+        (0.45, {"right": (-0.02, -0.27, 0.38), "right_hand": (24, 0), "lean": 20, "twist": 12, "nod": 22}),
+        (0.55, {}), (1.0, {**REST, **HELD})]
+CROUCHED = [(0.0, {"low": 0.23, "lean": 24, "nod": -14, "left": (0.06, -0.33, 0.24),
+                   "right": (0.06, -0.33, 0.24)})]
+
+
+def moment(moments, at):
+    """What is asked at a share of the time, eased from each moment to the next."""
+    now = dict(REST)
+    earlier = 0.0, now
+    for time, changed in moments:
+        now = {**earlier[1], **changed}
+        if at <= time:
+            share = smooth((at - earlier[0]) / (time - earlier[0])) if time else 1
+            return {name: ease(earlier[1][name], now[name], share) for name in now}
+        earlier = time, now
+    return now
+
+
+def ease(a, b, share):
+    if isinstance(a, tuple):
+        return tuple(ease(x, y, share) for x, y in zip(a, b))
+    return a + (b - a) * share
+
+
+def doing(moments, breath=0.0):
+    """Both feet stand, and the rest does what the moments say."""
+    def pose(at):
+        now, air = moment(moments, at), breath * wave(2 * at)
+        lean, twist = now["lean"] + air, now["twist"]
+        hips = (0.0, STOOD - now["low"] + 0.0015 * air, -0.25 * now["low"])
+        chest = times(turn(Y, twist), turn(X, lean))
+        turns = {"hips": turn(X, lean * 0.3), "spine": times(turn(Y, twist * 0.4), turn(X, lean * 0.7)),
+                 "chest": chest, "neck": times(turn(Y, now["look"] * 0.5), turn(X, now["nod"] * 0.5)),
+                 "head": times(turn(Y, now["look"]), turn(X, now["nod"]))}
+        for side, sign in (("l", 1), ("r", -1)):
+            ankle = (sign * (0.095 + 0.12 * now["low"]), ANKLE, sign * 0.55 * now["low"])
+            bend_leg(turns, hips, side, ankle, 0, 0, sign * 9)
+        arms_to(turns, now)
+        return pose_of(turns, hips)
+    return pose
+
+
+def arms_to(turns, now):
+    """Both hands where a moment has them, from the shoulders and with the chest."""
+    for side, sign, name in (("l", 1, "left"), ("r", -1, "right")):
+        upper, fore = f"upperarm_{side}", f"forearm_{side}"
+        lengths = (-BONES[fore][1][1], -BONES[f"hand_{side}"][1][1])
+        # A longer arm reaches further.
+        far = sum(lengths) / 0.49
+        out, up, ahead = (far * part for part in now[name])
+        elbow = tuple(way * part for way, part in zip((sign, 1, 1), now[f"{name}_elbow"]))
+        bend_two(turns, (upper, fore), lengths, (0, 0, 0), (sign * out, up, ahead), elbow)
+        for bone in (upper, fore):
+            # A knee is ahead of its leg, and an elbow behind its arm.
+            turns[bone] = times(turns["chest"], times(turns[bone], turn(Y, 180)))
+        bent, thumb = now[f"{name}_hand"]
+        palm = times(palm_of(turns[fore], turns["chest"], sign), turn(Y, -sign * thumb))
+        # The forearm turns half of the way with the hand, or its skin would be wrung at the wrist.
+        x, y, z, w = times(back(turns[fore]), palm)
+        rolls = math.degrees(2 * math.atan2(y, w))
+        rolls = (rolls + 180) % 360 - 180
+        turns[fore] = times(turns[fore], turn(Y, rolls / 2))
+        turns[f"hand_{side}"] = times(palm, turn(X, -bent))
+
+
+def palm_of(fore, chest, sign):
+    """A hand in line with its forearm, whose thumb is up or ahead."""
+    down = rotate(fore, (0, -1, 0))
+    ahead = rotate(chest, unit((0, 1.0, 0.35)))
+    thumb = sub(ahead, scale(down, sum(a * b for a, b in zip(ahead, down))))
+    thumb = unit(thumb)
+    return frame(cross(down, thumb), down)
+
+
 # Poses in time: lean, how far the left knee is drawn up and ahead, the same of the right, and the
 # arms. The game leaves the ground at the first, and a figure falls once it no longer rises.
 LEAP = [(0, 8, 0.01, -0.10, 0.02, -0.02, 14, -20, 20), (0.35, 3, 0.05, -0.02, 0.20, 0.17, 38, 40, 55),
         (1, 5, 0.10, 0.00, 0.22, 0.16, 46, 34, 48)]
-STOOD = 0.9215
 
 
 def leaping(at):
@@ -726,4 +831,9 @@ if __name__ == "__main__":
         ("Fall", 1.2, falling),
         ("Land", 0.45, landing),
         ("Climb", 1.1, climbing),
+        ("Crouch_Idle", IDLE_SECONDS, doing(CROUCHED, breath=1)),
+        ("Crouch_Walk", CROUCH.seconds, lambda at: going(CROUCH, at)),
+        ("Wave", 1.9, doing(WAVE)),
+        ("Take", 1.0, doing(TAKE)),
+        ("Carry", 0.1, doing(CARRY)),
     ])

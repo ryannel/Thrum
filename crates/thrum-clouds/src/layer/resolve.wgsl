@@ -151,12 +151,21 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
                 return;
             }
         }
+        // Each sky slot is the same whole ray. Reproject it once per texel.
+        var sky_reactive = -1.0;
         for (var slot = 0; slot < 4; slot++) {
             let value = textureLoad(fresh, at, slot, 0);
             let metadata = textureLoad(fresh_front, at, slot, 0);
             let age = select(0.0, -metadata.z, metadata.z < 0.0);
+            var reactive = metadata.y;
+            if cloud.ground_stops != 0u && depths[slot] == 0.0 {
+                if sky_reactive < 0.0 {
+                    sky_reactive = ground_sky_reactive(texel, value.a, metadata.x);
+                }
+                reactive = sky_reactive;
+            }
             textureStore(next, at, slot, value);
-            textureStore(next_front, at, slot, vec4(metadata.xy, age + min(metadata.y, 0.999), metadata.w));
+            textureStore(next_front, at, slot, vec4(metadata.xy, age + min(reactive, 0.999), metadata.w));
         }
         return;
     }
@@ -169,7 +178,8 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
     var distance = sample.front;
     var reactive = sample.opacity;
     var age = select(f32(stride * stride - 1u), 0.0, traced);
-    if cloud.temporal.x != 0u {
+    // In a time-lapse a ground sky only follows its clouds with the last frame, and keeps none of it.
+    if cloud.temporal.x == 1u || cloud.temporal.x == 2u {
         let uv = cloud_ground_texel_uv(texel);
         let hit = cloud.inverse_raster * vec4(uv*vec2(2.0,-2.0)+vec2(-1.0,1.0),0.0,1.0);
         let ray = normalize(hit.xyz/hit.w-view.camera.xyz);
@@ -262,6 +272,7 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
             }
         }
     }
+    if cloud.ground_stops != 0u { reactive = ground_sky_reactive(texel, value.a, distance); }
     textureStore(next,at,0,value);
     textureStore(next_front,at,0,vec4(distance,1.0-value.a,reactive,-1.0-age));
 }
@@ -271,26 +282,8 @@ fn resolve(@builtin(global_invocation_id) id:vec3<u32>) {
     let size=cloud.active_extent;if any(id.xy>=size) {return;}
     let at=vec2<i32>(id.xy);
     if all(id.xy == vec2(0u)) { next_storage_scale = current_storage_scale; }
-    if cloud.sparse_stops != 0u {
-        resolve_sparse_sky(id.xy);
-        return;
-    }
     if cloud.per_pixel_stops != 0u {
-        // Each sky slot is the same whole ray. Reproject it once per texel.
-        var sky_reactive = -1.0;
-        for (var slot = 0; slot < 4; slot++) {
-            let value = textureLoad(fresh, at, slot, 0);
-            let metadata = textureLoad(fresh_front, at, slot, 0);
-            var reactive = metadata.y;
-            if metadata.w == 0.0 {
-                if sky_reactive < 0.0 {
-                    sky_reactive = ground_sky_reactive(id.xy, value.a, metadata.x);
-                }
-                reactive = sky_reactive;
-            }
-            textureStore(next, at, slot, value);
-            textureStore(next_front, at, slot, vec4(metadata.xy, reactive, metadata.w));
-        }
+        resolve_sparse_sky(id.xy);
         return;
     }
     let stride = cloud.temporal.z;

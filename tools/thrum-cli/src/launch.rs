@@ -844,7 +844,7 @@ fn game_binary(
     }
     if mode == Mode::Web {
         build.args(["--target", PAGE]);
-        build.args(["--", "-C", WEB_STACK]);
+        build.args(["--", "-C", WEB_STACK, crate::engine::PAGE_FLAG]);
         if library.is_some() && compact_web {
             // This development bundle drops DWARF during binding. Skip
             // generating it in the edited game and discard dependency

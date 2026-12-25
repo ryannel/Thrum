@@ -539,6 +539,11 @@ impl ModelDressing {
         self.hidden
     }
 
+    /// Whether a frame function plays a clip on it in this picture.
+    pub(crate) fn plays(&self) -> bool {
+        self.playing.is_some_and(|screened| screened.asked)
+    }
+
     /// The pose of the clip this screen plays at `time` on its clock.
     pub(crate) fn pose(&self, time: f32) -> Option<PlayedPose> {
         self.playing
@@ -575,6 +580,21 @@ impl ModelDressing {
     }
 }
 
+/// A blow that a figure took on this screen.
+#[derive(Clone, Copy)]
+pub(crate) struct Blow {
+    /// The way it pushed in the world, in metres a second.
+    pub(crate) push: [f32; 3],
+    /// How long before this picture it was, in seconds.
+    pub(crate) since: f32,
+    /// When the first picture showed it, on the screen's clock.
+    start: Option<f64>,
+}
+
+/// A blow is forgotten after this many seconds, and a figure shows no more than the last few.
+const BLOW_SECONDS: f32 = 1.5;
+const MOST_BLOWS: usize = 4;
+
 /// One picture's model dressings, a slot for each entity it names.
 #[derive(Default)]
 pub(crate) struct ModelDressings {
@@ -582,6 +602,8 @@ pub(crate) struct ModelDressings {
     slots: Vec<(Entity, ModelDressing)>,
     /// The kicks that are not over, which outlive their pictures.
     kicks: Vec<(Entity, Kicks)>,
+    /// The blows that figures still show.
+    blows: Vec<(Entity, Blow)>,
     /// The eye and hand of this picture, once its view is final.
     hand: Option<Hand>,
 }
@@ -623,6 +645,13 @@ impl ModelDressings {
             kicked.is_some()
         });
         self.kicks = kicks;
+        self.blows.retain_mut(|(_, blow)| {
+            let start = *blow.start.get_or_insert(clock);
+            #[expect(clippy::cast_possible_truncation, reason = "a blow is seconds old")]
+            let since = (clock - start).max(0.0) as f32;
+            blow.since = since;
+            since < BLOW_SECONDS
+        });
     }
 
     #[cfg(feature = "multiplayer")]
@@ -631,6 +660,7 @@ impl ModelDressings {
         renumbered: &crate::game::multiplayer::prediction::births::Renumbered,
     ) {
         renumbered.keys(&mut self.kicks);
+        renumbered.keys(&mut self.blows);
         renumbered.keys(&mut self.slots);
         self.index.clear();
         for (slot, (entity, _)) in (0..).zip(&self.slots) {
@@ -638,9 +668,16 @@ impl ModelDressings {
         }
     }
 
-    /// Forget every kick: the world went back to before them.
+    /// The blows that a figure still shows.
+    pub(crate) fn blows(&self, entity: Entity) -> impl Iterator<Item = Blow> + '_ {
+        let own = self.blows.iter().filter(move |(who, _)| *who == entity);
+        own.map(|(_, blow)| *blow)
+    }
+
+    /// Forget every kick and blow: the world went back to before them.
     pub(crate) fn still(&mut self) {
         self.kicks.clear();
+        self.blows.clear();
     }
 
     /// The near plane that still shows everything held from a view of this height, if anything is.
@@ -767,6 +804,37 @@ impl ShownModel<'_> {
             models.kicks.len() - 1
         });
         models.kicks[at].1.kick(&kick);
+    }
+
+    /// Bend a [`Figure`](crate::Figure)'s back as a blow does, and let it swing upright again over
+    /// what else it does. `push` is the way the blow went, in metres a second along the world's
+    /// axes: 2 is a slap and 6 a club. It moves the picture alone. What a blow does to the figure's
+    /// place, its walk or its health is a rule's.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Event)] struct Struck { who: Entity, push: Vec3 }
+    /// fn hurt(blows: Events<Struck>, mut shown: Shown<Model>) {
+    ///     for blow in blows.read() { shown.of(blow.who).flinch(blow.push); }
+    /// }
+    /// ```
+    pub fn flinch(&mut self, push: impl Into<[f32; 3]>) {
+        let push = push.into().map(|axis| finite(axis, 0.0));
+        let models = &mut self.looks.borrow_mut().models;
+        let entity = models.slots[self.slot as usize].0;
+        let own = |(who, _): &(Entity, Blow)| *who == entity;
+        let first = models.blows.iter().position(own);
+        if models.blows.iter().filter(|blow| own(blow)).count() == MOST_BLOWS
+            && let Some(first) = first
+        {
+            models.blows.remove(first);
+        }
+        let blow = Blow {
+            push,
+            since: 0.0,
+            start: None,
+        };
+        models.blows.push((entity, blow));
     }
 
     /// Turn the model about its own upward axis by an angle in radians, anticlockwise seen from

@@ -2,7 +2,9 @@ use std::ops::{Index, IndexMut};
 
 use crate::{Component, Data, Entity, Event, Resource, TickNumber};
 
+#[cfg(feature = "multiplayer")]
 mod seated;
+#[cfg(feature = "multiplayer")]
 pub(crate) use seated::Seated;
 
 pub(crate) const SEAT_COUNT: usize = 16;

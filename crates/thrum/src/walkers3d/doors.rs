@@ -30,6 +30,8 @@ const HOLDS: Num = num(1.6);
 const THROUGH: Num = num(0.8);
 /// How long he goes by what he found out about a door before he tries it again.
 const TRIED: Seconds = Seconds::lit(12.0);
+/// How many of those he goes by at once.
+const TRIES: usize = 8;
 /// How often somebody beats on a door that he forces.
 const BEATS: Num = num(0.5);
 /// Half the depth of a doorway's own ground.
@@ -62,7 +64,7 @@ pub(super) struct Hand {
     /// The one he goes through and shuts after him.
     behind: Option<Entity>,
     /// Those he found shut for good, and until when he goes by that.
-    tried: [Option<(Entity, u64)>; 4],
+    tried: [Option<(Entity, u64)>; TRIES],
 }
 
 impl Hand {
@@ -74,7 +76,7 @@ impl Hand {
         at: None,
         stood: Seconds::ZERO,
         behind: None,
-        tried: [None; 4],
+        tried: [None; TRIES],
     };
 
     pub(super) fn passes(&self) -> bool {
@@ -91,6 +93,7 @@ impl Hand {
     }
 
     /// The doors he found shut and goes round.
+    #[cfg(feature = "dev")]
     pub(super) fn tried(&self) -> impl Iterator<Item = Entity> {
         self.tried.iter().flatten().map(|(door, _)| *door)
     }
@@ -108,13 +111,17 @@ impl Hand {
     }
 
     fn remember(&mut self, door: Entity, until: u64) {
+        // While he goes from one shut door to the next he goes by them all, or he would never find that
+        // none is left.
+        for (_, held) in self.tried.iter_mut().flatten() {
+            *held = until;
+        }
         let free = self.tried.iter().position(Option::is_none);
-        let oldest = || {
-            let tried = self.tried.iter().enumerate();
-            let tried = tried.filter_map(|(index, tried)| Some((tried.as_ref()?.1, index)));
-            tried.min().map_or(0, |(_, index)| index)
-        };
-        let index = free.unwrap_or_else(oldest);
+        let index = free.unwrap_or_else(|| {
+            // The one he found first gives way.
+            self.tried.rotate_left(1);
+            TRIES - 1
+        });
         self.tried[index] = Some((door, until));
         self.at = None;
     }
@@ -310,6 +317,17 @@ impl Gates {
             }
         }
         None
+    }
+
+    /// The first door on a way of those that are walls to somebody.
+    pub(super) fn first_barred(&self, corners: &[Vector3], barred: &Barred) -> Option<Entity> {
+        let shut = || self.0.iter().filter(|gate| barred.contains(&gate.number));
+        corners.windows(2).find_map(|pair| {
+            let [from, to] = [from_point(pair[0]), from_point(pair[1])];
+            let crossed = shut().filter_map(|gate| Some((gate.crosses(from, to)?, gate.entity)));
+            let first = crossed.reduce(|best, next| if next.0 < best.0 { next } else { best });
+            first.map(|(_, door)| door)
+        })
     }
 
     /// Whether a leaf that is not open lies between two places.

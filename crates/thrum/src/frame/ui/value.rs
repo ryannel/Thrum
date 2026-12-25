@@ -263,7 +263,7 @@ pub(super) struct Handle<'a> {
     pub(super) state: &'a RefCell<Interface>,
     pub(super) group: usize,
     pub(super) element: usize,
-    pub(super) ordinal: usize,
+    pub(super) ordinal: u64,
 }
 
 impl Handle<'_> {

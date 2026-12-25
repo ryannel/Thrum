@@ -11,7 +11,7 @@ use thrum_core::Handle;
 use thrum_sim3d::{Collider, ColliderIndex, Shape, Vector3};
 
 use crate::{
-    Angle, Collider3d, Entity, Figure, Layer, Layers, Num, Rot3, Transform3d,
+    Angle, Collider3d, Entity, Figure, Layer, Layers, Num, Rot3, Transform3d, Underfoot,
     frame::standing::{Placed as _, Standing},
     level3d::Held,
     num,
@@ -29,12 +29,15 @@ pub(super) const RISING: f32 = 1.0;
 const STEEPEST: i32 = 60;
 /// How far under a foot the ground is looked for, in metres.
 const FOOT_RAY: f32 = 4.0;
+/// How far over a foot that is down, and under it, what it is on is looked for, in metres.
+const FOOT_ABOVE: f32 = 0.25;
 
 /// An entity that a figure can stand on.
 #[derive(PartialEq)]
 struct Solid {
     /// The number that a body knows it by.
     id: u64,
+    entity: Entity,
     layer: Layer,
     now: Transform3d,
     /// Where it was one tick ago.
@@ -66,6 +69,7 @@ struct Hit {
     at: Vec3,
     normal: Vec3,
     on: u64,
+    layer: Layer,
 }
 
 /// What a body keys its own small differences by, and what it knows its deck by.
@@ -138,6 +142,7 @@ impl Stage {
                 };
                 let solid = Solid {
                     id,
+                    entity: *entity,
                     layer: collider.layer(),
                     now,
                     // The commit is over, so where it came from is known only here.
@@ -234,6 +239,7 @@ impl Stage {
             at: Vec3::from_array(hit.point.f32()),
             normal: Vec3::from_array(hit.normal.f32()),
             on: 0,
+            layer: hit.layer,
         });
         if self.owners.is_empty() {
             return first;
@@ -251,11 +257,29 @@ impl Stage {
                         at: Vec3::from_array(from_point(hit.point).f32()),
                         normal: Vec3::from_array(from_point(hit.normal).f32()),
                         on: solid.id,
+                        layer: solid.layer,
                     });
                 }
             }
         });
         first
+    }
+
+    /// The way out of the ground under a foot that is down at `at`, and what it is on there.
+    pub(super) fn under(&self, layers: Option<&Layers>, at: Vec3) -> (Vec3, Underfoot) {
+        let from = point(at + Vec3::Y * FOOT_ABOVE);
+        let Some(hit) = self.ray(layers, from, num(2.0 * FOOT_ABOVE)) else {
+            return (Vec3::Y, Underfoot::default());
+        };
+        let soil = (hit.on == 0)
+            .then(|| self.level.view(None, Num::ZERO).soil_at(point(hit.at)))
+            .flatten();
+        let under = Underfoot {
+            layer: Some(hit.layer),
+            entity: self.solid(hit.on).map(|solid| solid.entity),
+            soil,
+        };
+        (hit.normal, under)
     }
 
     /// The solid that a shape rests on once it sinks by `down`.
