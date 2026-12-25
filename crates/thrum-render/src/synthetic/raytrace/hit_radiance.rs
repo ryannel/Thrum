@@ -37,7 +37,7 @@ pub struct HitRadianceProducts {
 }
 
 /// The light at a hit that comes from everywhere at once, for a scene without probes.
-const OPEN_SKY: &str = "fn ray_hit_indirect_irradiance(_world_point: vec3<f32>, world_normal: vec3<f32>) -> vec3<f32> { return environment_diffuse(world_normal); }\n";
+const OPEN_SKY: &str = "fn ray_hit_indirect_irradiance(_world_point: vec3<f32>, world_normal: vec3<f32>, _seen_from: vec3<f32>) -> vec3<f32> { return environment_diffuse(world_normal); }\n";
 
 impl HitRadianceProducts {
     /// WGSL extension directive that must appear at the top of any shader composing
@@ -75,7 +75,7 @@ impl HitRadianceProducts {
     }
 
     /// Compose `hit_radiance.wgsl` with what answers its rays and a custom
-    /// `ray_hit_indirect_irradiance(world_point, world_normal)` helper (e.g. reading the probe
+    /// `ray_hit_indirect_irradiance(world_point, world_normal, seen_from)` helper (e.g. reading the probe
     /// volume).
     pub(crate) fn shader_source_with_indirect(
         provider: RayProvider,
@@ -504,7 +504,7 @@ mod layout_tests {
              fn sun_irradiance(_p: vec3<f32>) -> vec3<f32> {{ return vec3(1.0); }}\n\
              fn ray_hit_cloud_factor(_p: vec3<f32>) -> f32 {{ return 1.0; }}\n\
              fn environment_diffuse(_n: vec3<f32>) -> vec3<f32> {{ return vec3(0.1); }}\n\
-             fn ray_hit_indirect_irradiance(_p: vec3<f32>, n: vec3<f32>) -> vec3<f32> {{ return environment_diffuse(n); }}\n\
+             fn ray_hit_indirect_irradiance(_p: vec3<f32>, n: vec3<f32>, _o: vec3<f32>) -> vec3<f32> {{ return environment_diffuse(n); }}\n\
              struct AerialSample {{ scatter: vec4<f32>, transmission: vec3<f32>, night: f32 }}\n\
              fn aerial_sample(_d: f32, _uv: vec2<f32>) -> AerialSample {{ return AerialSample(vec4(0.0), vec3(1.0), 0.0); }}\n\
              fn aerial_radiance(_s: vec3<f32>) -> vec3<f32> {{ return vec3(0.0); }}\n\

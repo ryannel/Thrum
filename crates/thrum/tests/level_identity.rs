@@ -121,3 +121,54 @@ fn the_drawing_sheet_changes_the_digest_and_shares_collision() -> Result {
     assert_ne!(digests[0], digests[1], "only the named sheet differs");
     Ok(())
 }
+
+#[test]
+fn a_map_that_stands_takes_another_sheet_and_spawns_nothing_again() -> Result {
+    #[derive(Component)]
+    struct Coin;
+    #[derive(Resource, Default)]
+    struct Pieces {
+        map: Option<LevelPiece>,
+        gate: Option<LevelPiece>,
+        redrawn: [bool; 2],
+    }
+    fn coin(at: Placed) -> impl Spawn {
+        (Coin, Transform2d::at(at.at.x, at.at.y))
+    }
+    fn build(maps: Content<'_, Maps>, mut level: LevelMut2d<'_>, mut pieces: ResMut<'_, Pieces>) {
+        pieces.map = Some(level.load(&maps.get(test_id("rooms")).first).piece());
+        pieces.gate = Some(level.add_rect(Rect::centered(vec2(9, 0), 1, 1), STONE));
+    }
+    fn dusk(mut level: LevelMut2d<'_>, mut pieces: ResMut<'_, Pieces>) {
+        if let (Some(map), Some(gate)) = (pieces.map, pieces.gate) {
+            pieces.redrawn = [level.redraw(map, "dusk"), level.redraw(gate, "dusk")];
+        }
+    }
+    let mut game = Game::new("Nightfall")
+        .component::<Coin>()
+        .scene(|scene: &mut Scene| {
+            let tiles = Tileset::new("stone").draws('#', "brick").solid('#', STONE);
+            scene.tiles(tiles.spawns('o', coin));
+            scene.resource(Pieces::default());
+            scene.on_enter(build);
+            scene.rules(dusk);
+        })
+        .test_setup()
+        .with_content(
+            "rooms",
+            Maps {
+                first: Tilemap::from_rows(["# o "]),
+                second: Tilemap::from_rows([" "]),
+                rooms: Vec::new(),
+            },
+        )
+        .start()?;
+    let (day, coins) = (wall(game.level2d(), -2), game.find::<With<Coin>>());
+    assert_eq!(coins.len(), 1);
+    game.step_ticks(2)?;
+    assert_eq!(game.resource::<Pieces>()?.redrawn, [true, false]);
+    assert_eq!(game.find::<With<Coin>>(), coins);
+    assert_eq!(wall(game.level2d(), -2), day);
+    assert_eq!(game.level_builds(), 1, "the walls were built once");
+    Ok(())
+}

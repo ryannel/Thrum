@@ -12,6 +12,7 @@ use thrum_core::{
 use crate::{
     Component, Data, Entities, Entity, Error, Event, Filter, PhaseType, ResMut, Resource, Result,
     Scene, SceneType, Seconds, Spawn,
+    frame::events::{EventRing, Keep},
     names::type_name,
     player::{Roster, RosterChange, SEAT_COUNT, TickInputs},
     prefab::{Authored, Catalog, Fields},
@@ -39,10 +40,15 @@ mod camera3d;
 mod checked;
 #[cfg(feature = "dev")]
 mod dev;
+#[cfg(test)]
+mod event_tests;
+#[cfg(test)]
+mod wheel_tests;
 #[cfg(feature = "dev")]
 pub(crate) use dev::hands::{Hand, Hands};
 mod idle;
 mod input;
+mod leaving;
 mod models;
 #[cfg(feature = "multiplayer")]
 pub(crate) mod multiplayer;
@@ -704,7 +710,7 @@ impl Game {
             .any(|callback| {
                 callback.reads_events || callback.needs.iter().any(crate::frame::Need::draws3d)
             })
-            .then(crate::frame::EventRing::default);
+            .then(EventRing::default);
         let (mut program, mut registry, systems) = Program::compile(
             Names(names),
             scenes,
@@ -809,6 +815,8 @@ impl Game {
                 )
                 .map_err(|reason| Error::invalid("recording", reason))?;
                 authority.state = restored;
+                #[cfg(feature = "dev")]
+                candidate.give_makers(&mut authority.state, &image.made);
                 authority.state.presentation = visible;
                 *authority.operation.get_mut().expect("operation") = Operation::Tick;
                 runtime.publish_initial(&mut authority, &mut candidate);
@@ -832,6 +840,8 @@ impl Game {
                 match attempt {
                     Ok(restored) => {
                         authority.state = restored;
+                        #[cfg(feature = "dev")]
+                        candidate.give_makers(&mut authority.state, &handoff.image.made);
                         authority.state.presentation = visible;
                         *authority.operation.get_mut().expect("operation") = Operation::Tick;
                         runtime.publish_initial(&mut authority, &mut candidate);
@@ -882,8 +892,9 @@ impl Game {
                     runtime.tick(),
                     rate as usize,
                     &candidate.events,
+                    &candidate.answered,
                     &candidate.departed,
-                    |_| 0,
+                    Keep::After(&|_| 0),
                 );
             }
             authority.events.collect(&mut candidate.events);
@@ -926,6 +937,8 @@ impl Game {
             initial_digest: None,
             #[cfg(feature = "dev")]
             level_behind: None,
+            #[cfg(feature = "dev")]
+            held_before: Vec::new(),
             rules_digest: rules_module.and_then(RulesModule::digest),
             initial_entry: if installed_image {
                 None
@@ -1076,12 +1089,13 @@ fn register_picture_columns(
         Column::of::<crate::Sound>(),
         Column::of::<crate::Light2d>(),
     ];
-    // Only a game that steps bodies has a place for cars.
-    let cars = Some(Column::of::<crate::Car>()).filter(|cars| deep && registry.holds(cars.key));
+    // Only a game that steps them has a place for cars and for doors, which are heard shut.
+    let stepped = [Column::of::<crate::Car>(), Column::of::<crate::Door3d>()];
+    let stepped = stepped.map(|column| (deep && registry.holds(column.key)).then_some(column));
     let own = frame_columns
         .into_iter()
         .chain(model_columns(deep))
-        .chain(cars);
+        .chain(stepped.into_iter().flatten());
     for column in own.chain(flat) {
         if !selected.contains(&column.key) {
             // A picture shows both between the last two ticks.
@@ -1413,6 +1427,9 @@ pub struct TestGame {
     /// level the standing one was last brought up to.
     #[cfg(feature = "dev")]
     level_behind: Option<(u64, Vec<u8>)>,
+    /// What a tool held in the game before this one, until its link attaches here.
+    #[cfg(feature = "dev")]
+    held_before: Vec<dev::holds::Held>,
     rules_digest: Option<&'static str>,
     initial_entry: Option<recording::Start>,
     #[cfg(all(
@@ -1452,7 +1469,7 @@ pub struct TestGame {
     /// The pads a test or a tool plugged in, beside those of the machine.
     pretended: Vec<(crate::PadId, crate::__derive::PadReading)>,
     pads_made: u64,
-    frames_events: Option<crate::frame::EventRing>,
+    frames_events: Option<EventRing>,
     hosted: bool,
     screen: crate::frame::ScreenState,
     local_settings: Vec<crate::settings::Local>,
@@ -2003,6 +2020,7 @@ impl TestGame {
         self.record_offer_notices();
         self.record_pose_cuts();
         self.sample_figures();
+        self.tell_the_scene_that_was_left();
         self.collect_frame_events();
         // The entry already published these. They return at the head of the
         // first running tick's events so the scene's rules can read them.
@@ -2060,21 +2078,30 @@ impl TestGame {
             }
         };
         let capacity = self.authority.program.rate() as usize;
+        let sent = &self.candidate;
         #[cfg(feature = "multiplayer")]
-        if let Some(ranges) = &self.candidate.control_emissions {
-            let confirmed =
-                self.screen
-                    .predicted_events
-                    .confirmed(tick, &self.candidate.events, ranges, skip);
-            events.push(tick, capacity, &confirmed, &self.candidate.departed, |_| 0);
+        if let Some(ranges) = &sent.control_emissions {
+            let ahead = &self.screen.predicted_events;
+            let news =
+                |kind, index| index >= skip(kind) && ahead.is_news(tick, ranges, kind, index);
+            events.push(
+                tick,
+                capacity,
+                &sent.events,
+                &sent.answered,
+                &sent.departed,
+                Keep::News(&news),
+            );
+            self.screen.predicted_events.confirm(tick);
             return;
         }
         events.push(
             tick,
             capacity,
-            &self.candidate.events,
-            &self.candidate.departed,
-            skip,
+            &sent.events,
+            &sent.answered,
+            &sent.departed,
+            Keep::After(&skip),
         );
     }
 
@@ -2533,6 +2560,7 @@ impl TestGame {
             *self.screen.requested_scene.get_mut() = None;
             self.screen.requested_pause.set(None);
             self.inputs.pause.clear();
+            self.tell_the_scene_that_was_left();
             self.collect_frame_events();
         }
         self.authority.events.collect(&mut self.candidate.events);

@@ -30,7 +30,7 @@ usage: thrum new <folder> [--template 2d|platformer|top-down|3d|3d-empty|first-p
        thrum mcp
        thrum docs [<name>|--search <words>] [--full]
        thrum inspect [<file>] [--message-format text|json]
-       thrum describe [capabilities|commands|tools|errors|settings [<name>]]
+       thrum describe [capabilities [<words>]|commands|tools|errors|settings [<name>]]
        thrum help [<command>]
        thrum cloth [<model>] [--message-format text|json]
        thrum figure [<model>] [--message-format text|json]
@@ -101,7 +101,7 @@ fn help_and_tools_list_come_from_the_command_table() {
     //    module adds commands or MCP tools in its own folder).
     let module_entries = thrum_cli::command_table::module_folder_entries();
     let expected_help = expected_default_help(&module_entries);
-    let tools = CommandTable::default_table().unwrap().mcp_tool_schemas();
+    let tools = CommandTable::default_table().unwrap().listed_tools();
     let expected_tools = json!({"jsonrpc": "2.0", "id": 1, "result": {"tools": tools}}).to_string();
 
     let mut stdout = Vec::new();

@@ -1,11 +1,13 @@
 # Put water in a 3D scene
 
+Making your own game? Start with [Make a game with Thrum](sdk/README.md).
+
 Water uses a world-space map and one frame contribution. Your game owns the bed, body declarations,
 forcing and tick records. The engine draws the water and answers the body's queries. Camera position,
 recipe and quality tier do not change who owns a column of water or what a body query returns.
 
-This guide uses the engine crates directly, as the [water scene](../../examples/water/README.md)
-does. It is not a command for the standalone 2D project templates.
+This guide uses the engine crates directly, as the [water scene](../examples/water/README.md)
+does. A game pours a lake with one line of the SDK.
 
 ## Prepare a map and a scene contribution
 
@@ -25,7 +27,7 @@ does. It is not a command for the standalone 2D project templates.
 3. Build the `thrum_sea_model::Spectrum` from the scene's forcing. Make a `thrum_water::Profile`
    for the capabilities the scene needs. `Water::new` is the single-body path, `Water::mapped` is
    the mapped path, and `with_live_waves` accepts a live forcing publication for controlled
-   wind changes. The example's [channel builder](../../examples/water/src/channel.rs) assembles
+   wind changes. The example's [channel builder](../examples/water/src/channel.rs) assembles
    a sea, lake and outlet and prepares them as one contribution.
 4. Where needed, enable foam with `Water::enable_foam` and lend a cooked pattern with
    `Water::lend_foam_pattern`. Keep the returned input, mailboxes and report before moving
@@ -110,7 +112,7 @@ choice enables caustics and releases it when they turn off.
   Sun-path factor and the surface exit point for Sun visibility. Apply the factor once to direct
   sunlight. With caustics and the underwater view, opt into `shafts` for scattered direct light.
   If your camera meter enters water, use `thrum_water_model::meter_light_factor` to build its
-  incident-light multiplier. Leave it at one in air. The [dive builder](../../examples/water/src/island/dive.rs)
+  incident-light multiplier. Leave it at one in air. The [dive builder](../examples/water/src/island/dive.rs)
   shows the lens, light and camera integration together.
 - Water uses the scene's **reverse-Z** convention. The displaced, depth-tested surface writes
   its actual sheet depth where it owns the visible fragment. Opaque geometry in front keeps its
@@ -137,7 +139,7 @@ committed tick, optionally naming the body the windows follow. For point disturb
 impulse ID is ignored and a retired tick ignores late posts. Limits bound body records, impulses
 and regional solves. A separate `foam::Hull` input gives the foam step the hull's pose and
 contact motion to seed transported foam. The
-[floating scene](../../examples/water/src/floating/scene.rs) uses all three inputs with the
+[floating scene](../examples/water/src/floating/scene.rs) uses all three inputs with the
 game's own body integration.
 
 ## Inspect without changing the model
@@ -163,7 +165,7 @@ field and queries.
 For **CLOUDS**, lend cloud transmittance through the scene's direct-Sun light path and composite
 later volumes against post-water depth. Rain comes through the shared rain record rather than a
 per-water rain force. For **PUDDLES**, supply the hollows body and wet-ground provider.
-The [runnable water examples](../../examples/water/README.md) demonstrate these handoffs and
+The [runnable water examples](../examples/water/README.md) demonstrate these handoffs and
 the streams' and hollows' preparation rules.
 
 ## Add a river or stream
@@ -222,7 +224,7 @@ through `thrum_water_model::RiverFile::read`.
 ### Use a river you surveyed
 
 A river needs no solver when you already know its bed, levels and currents. The
-[surveyed river example](../../examples/water/examples/surveyed_river.rs) puts such arrays on the
+[surveyed river example](../examples/water/examples/surveyed_river.rs) puts such arrays on the
 map and prints what the engine did with them, on a Mac with no window:
 
 ```text
@@ -288,6 +290,6 @@ The read costs nothing until you ask, and it never waits for the GPU.
   the key). `Map::add_river` refuses mismatched gauges, out-of-range gauge values, or a river
   that violates bank containment, leaving the `Map` unchanged on error.
 
-See [`examples/water/src/river.rs`](../../examples/water/src/river.rs) and
-[`examples/water/river.params.json`](../../examples/water/river.params.json) for a complete
+See [`examples/water/src/river.rs`](../examples/water/src/river.rs) and
+[`examples/water/river.params.json`](../examples/water/river.params.json) for a complete
 spring-fed stream and lake-outlet river wired into `Water::mapped` on both Mac and Chrome.

@@ -40,18 +40,22 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 - **The renderer is strong.** Sky, clouds, water, forests, lit rooms, animation and sleeping rigid bodies exist as engine crates.
 - **The Sun's shadows cost what moves.** Their maps are kept from picture to picture, in a third of the memory. A new 3D
   scene holds 780 MB of graphics memory where it held 1,236, and is drawn in a millisecond less.
-- **An agent can ask what Thrum has.** `thrum describe` lists every capability, command, tool and error, `thrum docs` answers a
-  name or a question, and a wrong request is refused with the field at fault and what it may be.
+- **An agent can ask what Thrum has, and what it has not.** `thrum describe capabilities <any words>` answers yes with what to
+  use and a line of code, or no with what there is instead, and a check holds the names in both to the public crate. `thrum docs`
+  answers a name or a question, and a wrong request is refused with the field at fault and what it may be.
 - **A model is seen before it is used.** `thrum view fox.glb` draws it as a game will, at four hours of the day, from every
   side and in every clip, and says in words what is wrong with it ([look at a model](../sdk/view.md)).
 - **Point at a thing in a picture and know what it is.** `pixel` names the entity, its prefab, file and mesh and the line of
   Rust that made it, in 2D and 3D, on the Mac and in Chrome, in about a tenth of a second. A person points in the running
-  game and an agent reads what they chose ([ask what a pixel is](../sdk/agent.md#ask-what-a-pixel-is)). An engine scene names
+  game and an agent reads what they chose ([ask what a pixel is](../sdk/why.md#ask-what-a-pixel-is)). An engine scene names
   the part that drew it, and which system holds its graphics memory.
 - **An agent plays as a player does.** The `screen` tool reads the texts and buttons on the screen and presses them, and keys and
   a pad, with no window, no sound and none of the player's own saves.
 - **A game can be played a thousand times in seconds.** `thrum playtest` compares two values of a setting over seeds with no
   window, and any play of it opens in the trace, in an agent's session and on the review page.
+- **A game is searched for what is wrong with it.** `thrum playtest --explore` needs no scenario. It finishes the 2D and the 3D
+  template by itself, says where a player gets to, where it falls out or is shut in, what breaks and what an edit put out of
+  reach, each with a recording and a map ([find out what nobody asked](../sdk/testing.md#find-out-what-nobody-asked)).
 - **Checks follow the change.** `./dev quick` checks an edit while you work, `./dev check` runs once before a push, and
   `./dev slow` runs the rest.
 - **A game's window keeps its rate beside a build.** With the Mac at a load of 100, the slowest twentieth of frames took
@@ -73,7 +77,6 @@ designer, and as a player's machine. Their findings set this order.
 | Keep | What is tuned by hand is listed, undone, or written into the source. A changed number shows in a tenth of a second with no compile | Five things tuned on the page, two undone and three kept, with the diff |
 | Say | A rule can write a line to the log. A panic, a refusal and a loop that never ends name the rule, the file and the line, and the session goes on | An agent finds three planted faults from the answers alone |
 | See | What is solid is drawn over the picture, in 2D and 3D. A late picture is remembered with its cause | A collider half a metre too wide found from one picture, and planted hitches named afterwards |
-| True | What the tool says of itself is held to the public crate, and what is missing is said plainly | Sixty questions, sixty right answers |
 | Listen | An agent hears: any stretch of play as a sound file, with its loudness, what clips, what played when and what drowned what. Today it sees everything and hears nothing | Four planted faults in a mix found from the answers alone |
 | First hour | The small stones two newcomers wrote down are gone: templates that name themselves, one kind of parameter in rules and frame functions, a place that is never answered wrongly | The second newcomer's game, shorter, with its tests passing |
 
@@ -87,7 +90,6 @@ designer, and as a player's machine. Their findings set this order.
 | Village | A model as solid as it looks, and a whole place from one Blender file | A guard walks through a modelled gate; a house moved in the file moves in the running game |
 | Online | Play that answers at once for a car, a ball or a shot, and room for more than four | A car shown within two pictures of the key at 100 ms there and back |
 | People | Waving, holding, looking, aiming, flinching and falling ([design](next/people.md)) | A person takes a torch, looks at who passes, is hit and falls down a stair, in one take |
-| Doors | A door in one line. People and guards open it, it hides and muffles, and nobody is stuck in one | Six guards walk a house of fourteen doors for ten minutes, and none waits longer than a door takes |
 | Made in code | Rings, tapers, shapes turned and swept, and brick, boards, tiles and paper on any shape, with no file | The second newcomer's house again, in fewer lines, looking papered and boarded |
 | Outdoors | Rain that falls and wets, boats and crates that float ([design](next/world.md)), beside the [woods](../sdk/worlds.md#plant-a-wood) that are there | A shed in a storm: dry floor, wet yard; a boat on a lake that climbs two metres |
 | Surfaces | A maker's own surface and picture shaders in 3D, textures on built-in shapes, and glass | A dissolve, an outline and a window at dusk, each in under thirty lines |
@@ -163,10 +165,10 @@ Known by: `scripts/iteration_bench.py` and `scripts/agent_bench.py` on a quiet a
 
 *Ambitions 1, 6 and 8.* `thrum playtest` plays a scenario from the game's own code over seeds and settings, names the better
 setting with its interval, and keeps the seeds worth opening ([play it a thousand times](../sdk/testing.md#play-it-a-thousand-times)).
-Still to come: a player that needs no scenario and explores by itself, and a scenario with several players.
+`--explore` needs no scenario and looks for what is wrong. Still to come: a scenario and a search with several players.
 
-Known by: with nothing written for it, it finishes two templates and finds a hole cut in a level. A third newcomer makes
-another game and meets none of the faults that the first two wrote down.
+Known by: a match of two is searched as one player's game is. A third newcomer makes another game and meets none of the
+faults that the first two wrote down.
 
 ### 7. Good to look at with nothing set
 
@@ -209,15 +211,16 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **Craft, ropes and falls** ([design](next/joints.md)): ropes and a hover craft that is good to fly, as steady in a replay as
   the bodies are. [Doors, chains and cranes](../sdk/joints.md) and [cars](../sdk/cars.md) are built. Nobody who did not
   build the car has driven it yet.
-- **Characters with a mind** ([design](next/minds.md)): a herd that weighs what it wants, cover, doors and ladders, in 2D
-  too. In 3D hundreds already [find their own way](../sdk/minds.md), and guards look, listen, remember and search.
+- **Characters with a mind** ([design](next/minds.md)): a herd that weighs what it wants, cover and ladders, in 2D
+  too. In 3D hundreds already [find their own way](../sdk/minds.md), open [doors](../sdk/doors.md), and guards look,
+  listen, remember and search.
 - **Water, clouds and wet ground worth travelling for:** breaking waves, falls, storms that arrive. What a look review of River
   Bend and the starter asks for comes first.
 - **More cloth, and soft bodies** ([design](next/cloth.md)): anybody's skirt, hair and straps, many wearers at once, then flags,
   nets and things that squash.
 - **Split screen** ([design](next/views.md)): a part of the window for each player, with a camera of its own. People at one Mac
   [share one picture](../sdk/together.md) today, and an agent [plays two versions side by
-  side](../sdk/agent.md#play-two-versions-side-by-side). A person's window with both versions is to come.
+  side](../sdk/compare.md#play-two-versions-side-by-side). A person's window with both versions is to come.
 - **Hosted matches** ([design](MATCH-HOSTING/DESIGN.md)): a match service that keeps itself running, proved on this Mac. A rented
   server is a cost to approve first.
 - **Streamed worlds** ([design](next/worlds.md)) for places larger than one valley: kilometres, roads, places that wake and

@@ -1,4 +1,4 @@
-use crate::{Frame, Key, PointerCapture, Result, Seconds, Tick, TickNumber, frame::EventRing};
+use crate::{Frame, Key, PointerCapture, Result, Seconds, frame::events::EventRing};
 
 use crate::data::Stored;
 
@@ -152,6 +152,7 @@ impl TestGame {
             }
         }
         input.aims.watch(input.maps.iter().copied());
+        input.zooms.watch(input.maps.iter().copied());
     }
 
     /// The platform took the pointer for this screen, or gave it back.
@@ -640,17 +641,15 @@ impl TestGame {
         }
         screen.clocks_go_on(dt);
         let rate = self.authority.program.rate();
-        let tick = Tick {
-            number: TickNumber(state.tick_number(committed)),
-            rate,
-            scene_entered: TickNumber(state.scene_entered),
-            phase_time: state.phase_clock.time(rate),
-        };
+        let tick = state.shown_tick(committed, rate);
         let adjacent = !state.rules_wait() && page.previous_id().is_some();
         let alpha =
             sample_alpha.unwrap_or_else(|| (screen.since_tick / tick.dt().float()).clamp(0.0, 1.0));
         let alpha = state.way_through(alpha);
         let frame = Frame::sample(tick, alpha, adjacent, screen.seconds, dt);
+        // A test's picture stands for all of its tick, whatever time it is given, so it reads what the
+        // tick told. A host says how far on the way its picture is.
+        let behind = sample_alpha.map_or(0.0, |_| frame.behind.into());
         screen.shader_clocks = [frame.seconds(), frame.in_scene()];
         let empty = EventRing::default();
         let frame_scene = state.scene;
@@ -715,23 +714,25 @@ impl TestGame {
             .clone_from(&self.inputs.settings);
         screen.draw(
             &mut self.frames[frame_scene],
-            state,
-            self.authority.program.names(),
-            self.frames_events.as_ref().unwrap_or(&empty),
-            committed,
-            frame,
-            &self.runtime,
-            &page,
-            alpha,
-            (
-                &self.storage,
-                &self.authority.program.content,
-                &self.authority.program.prefabs,
-            ),
-            crate::frame::menu::Offered {
-                local: &self.local_settings,
-                shared: &self.shared_settings,
-                world_is_theirs,
+            crate::frame::Picture {
+                world: state,
+                names: self.authority.program.names(),
+                events: self.frames_events.as_ref().unwrap_or(&empty),
+                reached: crate::frame::events::reached(committed, behind),
+                frame,
+                runtime: &self.runtime,
+                page: &page,
+                alpha,
+                saves: (
+                    &self.storage,
+                    &self.authority.program.content,
+                    &self.authority.program.prefabs,
+                ),
+                offered: crate::frame::menu::Offered {
+                    local: &self.local_settings,
+                    shared: &self.shared_settings,
+                    world_is_theirs,
+                },
             },
         )?;
         // What the menu changed about the world goes to its next tick.
@@ -1086,6 +1087,61 @@ impl TestScreen<'_> {
         action: crate::Action<A, T>,
     ) -> crate::Aim {
         self.0.live_look(&crate::frame::aim::LiveLook::of(action))
+    }
+
+    /// Turn the wheel of this screen's mouse by so many notches, away from the player for a positive number, or
+    /// move two fingers over its trackpad as far.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(LocalActions)] struct View { #[bind(Mouse::wheel())] zoom: Zoom }
+    /// fn read(_: MyInput<'_, View>) {}
+    /// let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(read)).test().unwrap();
+    /// game.screen().wheel(3.0);
+    /// assert!(game.screen().zoom(View::ZOOM).times() > num(1.3));
+    /// ```
+    pub fn wheel(&mut self, notches: f32) {
+        let up = f64::from(notches) * crate::frame::zoom::NOTCH;
+        self.0.observe_input(|| Raw::Scroll([0.0; 2], [0.0, up]));
+        self.0.screen.input.wheel(up);
+    }
+
+    /// Move two fingers on this screen's trackpad apart to so many times as far, or together below 1. For the
+    /// fingers on a touch screen, move two with [`Self::touch_move`].
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(LocalActions)] struct View { #[bind(Mouse::wheel())] zoom: Zoom }
+    /// fn read(_: MyInput<'_, View>) {}
+    /// let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(read)).test().unwrap();
+    /// game.screen().pinch(0.5);
+    /// assert_eq!(game.screen().zoom(View::ZOOM).times(), num(0.5));
+    /// ```
+    pub fn pinch(&mut self, times: f32) {
+        self.0
+            .observe_input(|| Raw::Pinch([0.0; 2], f64::from(times)));
+        self.0.screen.input.pinch(f64::from(times));
+    }
+
+    /// Read how far in this screen's player has gone, ahead of the tick that will admit it.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(LocalActions)] struct View { #[bind(Mouse::wheel())] zoom: Zoom }
+    /// fn read(_: MyInput<'_, View>) {}
+    /// let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(read)).test().unwrap();
+    /// assert_eq!(game.screen().zoom(View::ZOOM), Zoom::default());
+    /// ```
+    pub fn zoom<A: crate::__derive::ScreenActions>(
+        &self,
+        action: crate::Action<A, crate::Zoom>,
+    ) -> crate::Zoom {
+        crate::frame::pad::field_of(action)
+            .and_then(|field| {
+                let map = crate::names::type_name::<A>();
+                self.0.screen.input.zooms.value(map, field.name)
+            })
+            .unwrap_or_default()
     }
 
     /// Inspect the requested capture transition.
@@ -2263,8 +2319,19 @@ fn settle_drawing(
     }
 }
 
+/// The doorways that a leaf stands in, and how much each muffles.
+fn shut_doors(page: &thrum_core::sim::PublicationPage) -> Vec<(crate::doors3d::Doorway, f32)> {
+    let mut doors = Vec::new();
+    page.visit2::<Stored<crate::Door3d>, Stored<crate::Transform3d>>(|_, _, door, _| {
+        let door = door.map(|door| &door.0);
+        let shut = door.and_then(|door| Some((*door.doorway()?, door.muffles())));
+        doors.extend(shut.filter(|(_, takes)| *takes > 0.0));
+    });
+    doors
+}
+
 /// Give the speaker what this picture's world and frame functions sound like.
-fn finish_sound(
+pub(super) fn finish_sound(
     screen: &mut crate::frame::ScreenState,
     state: &crate::runtime::State,
     runtime: &thrum_core::sim::GameRuntime<crate::runtime::Authority>,
@@ -2297,12 +2364,15 @@ fn finish_sound(
             .position;
         Some([x, y, 0.0])
     };
+    let doors = if deep { shut_doors(page) } else { Vec::new() };
     let place = match screen.heard3d {
         Some(view) => Place {
+            doors: &doors,
             ear: Ear::deep(view),
             level: Some((state.level3d.view(None, crate::Num::ZERO), &acoustics)),
         },
         None => Place {
+            doors: &doors,
             ear: Ear::flat(screen.value::<crate::Camera2d>().unwrap_or_default()),
             level: None,
         },

@@ -277,15 +277,19 @@ impl<'a> Session<'a> {
                        "capabilities": {"tools": {}}})
             }
             "ping" => json!({}),
-            "tools/list" => json!({"tools": self.table.mcp_tool_schemas()}),
+            "tools/list" => json!({"tools": self.table.listed_tools()}),
             "tools/call" => {
                 let name = params["name"].as_str().unwrap_or_default();
                 let arguments = params
                     .get("arguments")
                     .cloned()
                     .unwrap_or_else(|| json!({}));
+                // An answer that came through `more` is the answer of the tool it called.
+                let through =
+                    (name == "more").then(|| arguments["tool"].as_str().map(str::to_owned));
+                let through = through.flatten();
                 let result = self.guarded_call(name, arguments);
-                tool_result(name, result)
+                tool_result(through.as_deref().unwrap_or(name), result)
             }
             _ => return Some(rpc_error(id, -32601, "Method not found")),
         };
@@ -343,8 +347,24 @@ impl<'a> Session<'a> {
         if arguments.is_null() {
             arguments = json!({});
         }
+        if name == "more"
+            && let Some(inner) = arguments["arguments"].as_str()
+            && let Ok(inner @ Value::Object(_)) = serde_json::from_str(inner)
+        {
+            // Some clients write an object of any shape as text.
+            arguments["arguments"] = inner;
+        }
         arguments::settle(&tool.input_schema, &mut arguments);
         arguments::check(name, tool, &arguments)?;
+        if name == "more" {
+            let name = arguments["tool"].take();
+            let name = name.as_str().unwrap_or_default();
+            if arguments["arguments"].is_object() {
+                return self.checked_call(name, arguments["arguments"].take());
+            }
+            let about = crate::describe::document(self.table, Some("tools"), Some(name))?;
+            return Ok(about["tools"][0].clone());
+        }
         match tool.run {
             McpRun::Builtin => self.call_sides(name, arguments),
             McpRun::Module(handler) => {
@@ -1333,7 +1353,10 @@ fn poll_attached(
 
 #[cfg(test)]
 mod tests {
-    use std::{thread, time::Duration};
+    use std::{
+        thread,
+        time::{Duration, Instant},
+    };
 
     use serde_json::Value;
 
@@ -1350,11 +1373,11 @@ mod tests {
         let environment = ProcessEnvironment::default();
         let mut session = Session::new(&table, &folder, &environment);
         let bridge = tools.bridge.clone();
-        // One page's life: it says hello, answers so many requests by its name, and is gone.
-        let page = move |name: &'static str, wait: u64, answers: usize| {
+        // One page's life: once `begins` has come it says hello, answers so many requests by its name, and is gone.
+        let page = move |name: &'static str, begins: Box<dyn FnOnce() + Send>, answers: usize| {
             let bridge = bridge.clone();
             thread::spawn(move || {
-                thread::sleep(Duration::from_millis(wait));
+                begins();
                 bridge.joined();
                 let mut told = String::new();
                 for _ in 0..answers {
@@ -1374,26 +1397,35 @@ mod tests {
                 bridge.exchange(told.as_bytes())
             })
         };
-        let first = page("first", 0, 1);
+        let first = page("first", Box::new(|| ()), 1);
         first_exchange(&tools.bridge);
         let attached = session.attach(&json!({"tools_url": tools.address}))?;
         assert_eq!(attached["status"]["result"]["page"], "first");
         first.join().expect("the first page");
 
-        // `thrum run` replaced the page, and the next one starts a while later.
+        // `thrum run` replaced the page, and the next one starts once the agent has asked.
         tools.bridge.reset();
-        let second = page("second", 150, 1);
+        let (bridge, away) = (tools.bridge.clone(), Instant::now());
+        let asked = move || {
+            while !bridge.asked_since(away) {
+                thread::sleep(Duration::from_millis(1));
+            }
+        };
+        let second = page("second", Box::new(asked), 1);
         let answer = session.wire("status", json!({}))?;
         assert_eq!(answer["result"]["page"], "second", "{answer}");
         second.join().expect("the second page");
 
         // The player reloaded it by hand, and the page that went took a question along.
-        let third = page("third", 150, 2);
         let bridge = tools.bridge.clone();
-        let taken = thread::spawn(move || while bridge.exchange(&[]).is_empty() {});
+        let taken = move || {
+            while bridge.exchange(&[]).is_empty() {
+                thread::sleep(Duration::from_millis(1));
+            }
+        };
+        let third = page("third", Box::new(taken), 2);
         let answer = session.wire("status", json!({}))?;
         assert_eq!(answer["result"]["page"], "third", "{answer}");
-        taken.join().expect("the page that went");
         let answer = session.wire("census", json!({}))?;
         assert_eq!(answer["result"]["asked"], "census", "{answer}");
         third.join().expect("the third page");

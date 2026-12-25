@@ -36,6 +36,13 @@ struct Shown {
 }
 
 impl Shown {
+    /// What the game hands to the one that a save has made of it.
+    fn handoff(&self) -> Outcome<String> {
+        let source = self.host.host().source();
+        let handoff = source.game.borrow_mut().take_code_handoff()?;
+        Ok(serde_json::to_string(&handoff)?)
+    }
+
     fn new(game: TestGame, device: &OpenedDevice) -> Outcome<Self> {
         let mut game = game;
         let listener = TcpListener::bind("127.0.0.1:0")?;
@@ -179,8 +186,8 @@ fn at(x: f32, y: f32) -> [u32; 2] {
     pixels.map(|axis| axis as u32)
 }
 
-pub(super) fn flat() -> Outcome {
-    let game = Game::new("Flat")
+fn flat_game() -> crate::TestSetup {
+    Game::new("Flat")
         .component::<Mover>()
         .scene(|scene: &mut Scene| {
             scene.background(Color::BLACK);
@@ -192,8 +199,11 @@ pub(super) fn flat() -> Outcome {
         })
         .test_setup()
         .with_content("floor", Floor(Tilemap::from_rows(["###", "###"])))
-        .start()?;
-    let mut shown = Shown::new(game, &device()?)?;
+}
+
+pub(super) fn flat() -> Outcome {
+    let device = device()?;
+    let mut shown = Shown::new(flat_game().start()?, &device)?;
 
     let tile = shown.things(at(-6.5, -3.5))?;
     assert_eq!(tile[0]["kind"], "tile", "{tile:?}");
@@ -222,8 +232,71 @@ pub(super) fn flat() -> Outcome {
     assert_eq!(sprite[0]["entity"], format!("{:032x}", mover.0.0));
     assert!(made_at(&sprite[0], MOVER), "{sprite:?}");
 
+    // It is all known in the game that goes on with other code, and that the lines are old.
+    let handoff = shown.handoff()?;
+    let mut again = Shown::new(flat_game().__start_for_reload(&handoff)?.0, &device)?;
+    assert_eq!(again.things(at(-6.5, -3.5))?, carried(&tile));
+    let (_, x) = self::mover(&again)?;
+    let sprite = again.things(at(x, -1.0))?;
+    assert_eq!(sprite[0]["asset"], "looks/dot", "{sprite:?}");
+    assert!(made_at(&sprite[0], MOVER), "{sprite:?}");
+    assert_eq!(sprite[0]["made"]["before_reload"], true, "{sprite:?}");
+    drop(again);
+
     the_score_and_a_mark(&mut shown)?;
+    a_mark_is_looked_through(&mut shown)?;
     a_person_points(&mut shown)
+}
+
+/// What was there before a reload, as it is told after one: a frame function runs again, and what
+/// stands in the world is from before.
+fn carried(things: &[Value]) -> Vec<Value> {
+    let mut things = things.to_vec();
+    for thing in &mut things {
+        if thing["made"].is_object() && thing["kind"] != "line" {
+            thing["made"]["before_reload"] = true.into();
+        }
+    }
+    things
+}
+
+/// The pixels under the letters and the frame of a mark, and under the words that say how to point,
+/// answer as they do without them.
+fn a_mark_is_looked_through(shown: &mut Shown) -> Outcome {
+    let pane = at(5.2, 2.0);
+    let look = |shown: &mut Shown, bounds: [f32; 4]| -> Outcome<Vec<Vec<Value>>> {
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a place in the picture"
+        )]
+        let [left, top, right, bottom] = bounds.map(|side| side as u32);
+        let mut places: Vec<_> = (0..10)
+            .map(|step| [left + 4 + step * 5, top - 12])
+            .collect();
+        places.extend([left - 1, left, right, right + 1].map(|x| [x, top.midpoint(bottom)]));
+        places.extend((0..10).map(|step| [100 + step * 12, 6]));
+        places.into_iter().map(|at| shown.things(at)).collect()
+    };
+    let [x, y] = pane;
+    shown.ask(json!({"request": "pixel", "x": x, "y": y, "show": true}))?;
+    let bounds = {
+        let source = shown.host.host().source();
+        let game = source.game.borrow_mut();
+        let marks = &game.dev_link.as_ref().expect("the tool").pointing.marks;
+        marks[0].bounds.expect("a frame round the pane")
+    };
+    let watch = shown.ask(json!({"request": "watch_pointing"}))?["id"].clone();
+    let under = look(shown, bounds)?;
+    shown.ask(json!({"request": "stop", "subscription": watch}))?;
+    shown.ask(json!({"request": "pixel", "show": true}))?;
+    let without = look(shown, bounds)?;
+    assert!(
+        without.iter().all(|things| !things.is_empty()),
+        "{without:?}"
+    );
+    assert_eq!(under, without);
+    Ok(())
 }
 
 /// The sprite that goes across the picture, and how far it is.
@@ -467,9 +540,23 @@ pub(super) fn solid() -> Outcome {
     let beside = [307, 90];
     let through = shown.things(beside)?;
     assert_eq!(through[0]["kind"], "ground", "{through:?}");
-    let game = Game::new("Bent").scene(bent).test()?;
-    let through = Shown::new(game, &device)?.things(beside)?;
+    // A save of the scene bent it, in a world that goes on: what stands there is known as before, and
+    // that its lines are old.
+    let middle = seen(0.0, 0.5, 0.5);
+    let post = shown.things(middle)?;
+    let handoff = shown.handoff()?;
+    let game = Game::new("Solid").scene(bent);
+    let mut shown = Shown::new(game.__start_for_reload(&handoff)?.0, &device)?;
+    let after = shown.things(middle)?;
+    for field in ["entity", "asset", "part"] {
+        assert_eq!(after[0][field], post[0][field], "{after:?}");
+    }
+    let through = shown.things(beside)?;
     assert_eq!(through[0]["asset"], "looks/post", "{through:?}");
+    for (thing, line) in [(&after[0], BALL + 6), (&through[0], BALL + 8)] {
+        assert!(made_at(thing, line), "{thing}");
+        assert_eq!(thing["made"]["before_reload"], true, "{thing}");
+    }
     let right = through[0]["box"][2].as_f64().expect("a box");
     assert!((307.0..320.0).contains(&right), "{through:?}");
     Ok(())

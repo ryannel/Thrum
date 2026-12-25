@@ -173,6 +173,8 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0630 | An order to `walk_round` names a mark that the level does not have. | Set it with `level.set_mark` in an `on_enter` rule, once for each place, or spell it as it is there ([characters with a mind](minds.md)). |
 | T0631 | A `Terrain::shaped` has a size it cannot have. | Make it the size the message names, or change the size of its cells ([worlds](worlds.md)). |
 | T0632 | The height function of a `Terrain` gave two heights at one point. | Use its arguments and constants alone: no counter, clock or other value that changes ([worlds](worlds.md)). |
+| T0633 | A scene has a `Door3d` and its rules do not name the doors' step. | Add `doors3d::step` after the rules that open doors and before `walkers3d::step` ([a door](doors.md)). |
+| T0634 | A `Door3d` has no collider, which says how large the leaf is. | Give it a box as large as its model: `Collider3d::cuboid(0.9, 2.1, 0.05).standing()`. |
 
 ### Matches: T08
 
@@ -188,7 +190,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 
 | Code | Meaning | Remedy |
 |---|---|---|
-| T0901 | The traced tick is outside the recording, or `--tick` is missing or no tick. | Choose a committed tick ([agent](agent.md)). |
+| T0901 | The traced tick is outside the recording, or `--tick` is missing or no tick. | Choose a committed tick ([why](why.md)). |
 | T0902 | The recording belongs to other rules, or a trace named neither a recording nor `--live`. | Trace with the matching build and one source. |
 | T0903 | A trace argument is malformed. | Correct the argument the message names. |
 | T0904 | A recording's last tick was cut off, so it plays up to the one before. | Nothing: every whole tick is kept ([saves](saves.md)). |

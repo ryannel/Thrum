@@ -23,6 +23,7 @@ mod content;
 mod data;
 #[cfg(feature = "dev")]
 mod dev;
+pub mod doors3d;
 mod entity;
 mod error;
 mod frame;
@@ -73,6 +74,7 @@ mod weather;
 pub use choice::Choice;
 pub use content::{Content, ContentType, Id, test_id};
 pub use data::{Component, Data, Event, PhaseType, Resource, SceneType};
+pub use doors3d::{Door3d, DoorUse, DoorUsed3d, Doors3d};
 pub use entity::family::{Family, Part};
 pub use entity::{Attach, Detach, Entities, Entity, Reparenting, Spawn};
 pub use error::{Diagnostic, Error, Result};
@@ -125,6 +127,7 @@ pub use input::offer::{
     Answer, Asked, MyOffer, Offer, OfferId, OfferStatus, Offers, Pending, Tally,
 };
 pub use input::pull::Pull;
+pub use input::zoom::Zoom;
 pub use input::{Action, Actions, Axis, BotInputs, Button, Heading, Inputs, LocalActions, Stick};
 pub use level::{
     Cell, FoundTiles, Level2d, LevelMut2d, LevelPiece, Mark, Placed, Tile, TileLoad, Tilemap,
@@ -337,8 +340,8 @@ pub mod prelude {
         ShaderInput, ShaderInputs, Shape2d, Shown, Side, Single, Size, Sky, SolidLayer, Sound,
         SoundAsset, Space2d, Spawn, Split, Sprite, SpriteAsset, Stick, Style, Tally, Text, Theme,
         Tick, TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d,
-        Ui, Unheard, Vec2, Vec3, Water, WaterAt, Weather, With, WithDisabled, Without, ids, num,
-        physics, prefabs, rules_module, seconds, test_id, vec2, vec3,
+        Ui, Unheard, Vec2, Vec3, Water, WaterAt, Weather, With, WithDisabled, Without, Zoom, ids,
+        num, physics, prefabs, rules_module, seconds, test_id, vec2, vec3,
     };
     pub use crate::{
         Axle, Ball3d, Body3d, Bounds3d, Broke3d, Car, Collider3d, Contact3d, Hinge3d, Hit3d,
@@ -346,7 +349,8 @@ pub mod prelude {
         SoilAsset, Space3d, Spot3d, Spring, Terrain, Tether3d, Weld3d, physics3d,
     };
     pub use crate::{
-        Goal3d, Going, Noises3d, Noticed3d, Senses3d, Walkable3d, Walker3d, Walkers3d, walkers3d,
+        Door3d, DoorUse, DoorUsed3d, Doors3d, Goal3d, Going, Noises3d, Noticed3d, Senses3d,
+        Walkable3d, Walker3d, Walkers3d, doors3d, walkers3d,
     };
     #[cfg(feature = "multiplayer")]
     pub use crate::{
@@ -405,6 +409,7 @@ pub mod __derive {
     };
     pub use crate::input::aim::AimLimits;
     pub use crate::input::frame::{Admission as InputAdmission, Cursor as InputCursor};
+    pub use crate::input::zoom::ZoomLimits;
     pub use crate::input::{
         ActionField,
         command::CommandRead,
@@ -418,7 +423,7 @@ pub mod __derive {
         Function, Group, Invocation, ReadFunction, Rule, RuleFunction, RuleOutput,
         ScheduledFunction,
     };
-    pub use crate::scene::authored::{AuthoredField, ReadSceneField, SceneField};
+    pub use crate::scene::authored::{AuthoredField, OwnDefault, ReadSceneField, SceneField};
     pub use crate::scene::{Duration, PhaseDuration, PlayerSpawn, SceneDescription, SpawnCallback};
     pub use crate::scene::{PhaseRequests, SceneRequests, StillRequests};
     pub use crate::settings::{

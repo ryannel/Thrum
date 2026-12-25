@@ -35,6 +35,21 @@ pub(crate) fn prebuild(cargo: &Cargo<'_>, command: &GameCommand, output: &Path) 
     live.verify_start()
 }
 
+/// Compile what `run` would start, so that nothing is left to compile when it does.
+pub(crate) fn compile(cargo: &Cargo<'_>, command: &GameCommand, output: &Path) -> Result<()> {
+    let dev = development(cargo, command);
+    let window = matches!(command.mode, Mode::Mac | Mode::Offscreen);
+    if dev && window && editor(cargo, command) {
+        return prebuild(cargo, command, output);
+    }
+    let digest = &crate::rules::check(cargo, output)?;
+    if command.mode == Mode::Ios {
+        let session = Session::new(output)?;
+        return ios::build_app(cargo, digest, &session.0.join("ios-0"), dev).map(drop);
+    }
+    build(cargo, digest, command.mode, dev).map(drop)
+}
+
 pub(crate) fn run(
     cargo: &Cargo<'_>,
     command: &GameCommand,

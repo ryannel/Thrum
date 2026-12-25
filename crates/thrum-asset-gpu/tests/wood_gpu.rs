@@ -209,7 +209,11 @@ impl Stage {
 
     /// The front thing at a pixel of the last picture.
     fn pixel(&mut self, pixel: [u32; 2]) -> Option<PickedThing> {
-        self.host.ask_pick(PickAsk { id: 1, pixel });
+        self.host.ask_pick(PickAsk {
+            id: 1,
+            pixel,
+            interface: None,
+        });
         for frame in 1..9 {
             let now = Duration::from_millis(17 * frame);
             let drawn = self.host.drive(now, None).expect("a picture");

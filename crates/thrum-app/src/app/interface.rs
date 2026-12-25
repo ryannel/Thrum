@@ -141,15 +141,19 @@ impl<G: WindowGame + 'static> App<G> {
         self.interface_event(event)
     }
 
+    /// Where the pointer is on the picture. A game without an interface is not told where, and nothing is there.
+    fn interface_pointer(&self) -> [f64; 2] {
+        self.interface_input
+            .cursor
+            .map_or([-1e6; 2], |cursor| self.picture_point(cursor))
+    }
+
     /// A wheel or two fingers on a trackpad moved what is under the pointer.
     pub(super) fn interface_wheel(&mut self, delta: MouseScrollDelta) -> Result<(), String> {
         /// How far one notch of a wheel goes, in points.
         const NOTCH: f64 = 40.0;
-        let Some(cursor) = self.interface_input.cursor else {
-            return Ok(());
-        };
         let by = match delta {
-            MouseScrollDelta::LineDelta(x, y) => [x, y].map(|lines| f64::from(lines) * NOTCH),
+            MouseScrollDelta::LineDelta(x, y) => [x, y].map(|lines| whole(lines) * NOTCH),
             MouseScrollDelta::PixelDelta(pixels) => {
                 let density = self
                     .window
@@ -158,7 +162,12 @@ impl<G: WindowGame + 'static> App<G> {
                 [pixels.x, pixels.y].map(|side| side / density)
             }
         };
-        self.interface_event(Event::Scroll(self.picture_point(cursor), by))
+        self.interface_event(Event::Scroll(self.interface_pointer(), by))
+    }
+
+    /// Two fingers moved apart on a trackpad, by so large a part of what is under the pointer.
+    pub(super) fn interface_pinch(&mut self, larger: f64) -> Result<(), String> {
+        self.interface_event(Event::Pinch(self.interface_pointer(), 1.0 + larger))
     }
 
     pub(super) fn interface_touch(&mut self, touch: Touch) -> Result<(), String> {
@@ -215,9 +224,21 @@ fn copy(text: &str) -> bool {
     board.setString_forType(&NSString::from_str(text), unsafe { NSPasteboardTypeString })
 }
 
+/// The lines a wheel went, with any part of one as a whole. A Mac makes a notch that is turned slowly a
+/// tenth of a line, and it is a notch all the same.
+fn whole(lines: f32) -> f64 {
+    f64::from(lines.abs().ceil().copysign(lines))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::map_picture_point;
+    use super::{map_picture_point, whole};
+
+    #[test]
+    fn a_notch_turned_slowly_is_a_whole_one() {
+        let said = [0.1, -0.1, 1.0, -1.0, 2.3, 0.0];
+        assert_eq!(said.map(whole), [1.0, -1.0, 1.0, -1.0, 3.0, 0.0]);
+    }
 
     #[test]
     fn picture_point_uses_the_picture_still_on_screen_in_both_directions() {

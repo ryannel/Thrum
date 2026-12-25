@@ -7,6 +7,27 @@
 
 ## Unreleased
 
+- `LevelMut2d::redraw(piece, sheet)` draws a map that stands with another sheet, without spawning its things again. The
+  platformer template did that with a second `load`, which doubled its coins, and a hero who runs off its roofs now returns
+  to the checkpoint. If your game started from that template, take both over from its `rules.rs`.
+- `thrum playtest --explore` searches a game for what is wrong with it, with no scenario. It tries the declared actions, goes
+  back to every place it reached, and tells what breaks, where a player falls out or is shut in, where it never gets and
+  what an edit put out of reach, each with a recording and a map of the level. See
+  [find out what nobody asked](../../docs/sdk/testing.md#find-out-what-nobody-asked).
+- `Door3d` on a leaf and `doors3d::step` make a door that swings, slides or lifts. Every `Walker3d` stops, opens it and goes
+  through, or is told to force, unlock, shut or pass doors. `Doors3d::ahead` finds the one a player means, and
+  `DoorUsed3d` says what happened. A shut leaf hides, and takes some of what sounds behind it. See
+  [a door](../../docs/sdk/doors.md).
+- `walker.within(0.6).run_to(thief)` ends an order that near to somebody, and no longer always a metre short.
+  `Collider3d::set_solid` changes whether a shape stops moves. Whoever is held up for five seconds is told of once in
+  the terminal. `Going` has an `AtDoor`. A game with walkers has other digests than before.
+- `thrum describe capabilities <any words>` says whether a game can do something: yes with what to use and a line of code, or
+  no with what there is instead, from [How do I](../../docs/sdk/howto.md) and [What is not built](../../docs/sdk/not-built.md).
+  The document's `schema_version` is 2: the capabilities have `answer`, `use`, `not_built` and `instead`, and no levels of
+  proof.
+- `thrum mcp` lists 24 tools in place of 32. `takes`, `minds`, `frame_costs`, `profile`, `watch_entity`, `events`,
+  `unsubscribe`, `network` and `scenes` are called through [`more`](../../docs/sdk/agent.md#the-tools-used-less-often), and
+  still answer to their own names. `profile` and `watch_entity` answer with the `id` that stops them again.
 - A layer says how slippery and how bouncy what is put on it is: `TRACK.friction(0.02)` is ice and `TRACK.bounce(0.8)` rubber,
   wherever a level, a tileset or the ground takes a layer. A car has less grip on slippery ground. See
   [ice, rubber and a moving deck](../../docs/sdk/bodies.md#ice-rubber-and-a-moving-deck).
@@ -46,7 +67,7 @@
 - `start` in `thrum mcp` takes `beside`: the same game with other settings, as it was at a commit, or a recorded turn by
   the rules it was made with. Both step together, `picture` joins them, and `watch` finds the first tick at which they
   differ. *Play beside* on the tools page's Review tab does it with an open turn. See
-  [the agent chapter](../../docs/sdk/agent.md#play-two-versions-side-by-side).
+  [the agent chapter](../../docs/sdk/compare.md#play-two-versions-side-by-side).
 - A take keeps the files of the game it was made from, and a recording the layout of its actions. So a turn plays under
   rules that were edited since, and a saved rule that adds or removes an action keeps the running world.
 - `thrum mcp` has a `screen` tool that reads the texts and controls on the screen and plays with a pointer, keys and a

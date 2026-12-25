@@ -69,13 +69,17 @@ macro_rules! named {
                 } else {
                     schema_id(name, &[])
                 };
-                Ok(Self { id, label: None })
+                Ok(Self {
+                    id,
+                    label: crate::data::names::of(id),
+                })
             }
 
             fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
+                let id = u128::read(reader)?;
                 Ok(Self {
-                    id: u128::read(reader)?,
-                    label: None,
+                    id,
+                    label: crate::data::names::of(id),
                 })
             }
         }

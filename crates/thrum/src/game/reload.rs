@@ -324,6 +324,10 @@ pub(crate) struct ReloadImage {
     /// The input in the image, which rules with other actions read past. An older image has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) input: Option<crate::input::frame::carry::Part>,
+    /// The lines that made what is in the image, which the world itself does not hold.
+    #[cfg(feature = "dev")]
+    #[serde(default, skip_serializing_if = "crate::made::Carried::is_empty")]
+    pub(crate) made: crate::made::Carried,
     pub(crate) bytes: Vec<u8>,
 }
 
@@ -341,6 +345,10 @@ pub(crate) struct ReloadHandoff {
     /// What the resources had worked out, which the new code need not do again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     made: Vec<Vec<u8>>,
+    /// The controls that a tool holds, whose hand the new page or app takes over.
+    #[cfg(feature = "dev")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    held: Vec<super::dev::holds::Held>,
     /// The screen's clock, so that what moves by it goes on from where it was.
     #[serde(default)]
     seconds: f64,
@@ -349,13 +357,15 @@ pub(crate) struct ReloadHandoff {
 impl ReloadHandoff {
     /// The world a recorded turn starts from, for rules that may not be the recording's.
     #[cfg(feature = "dev")]
-    pub(super) fn of_turn(image: ReloadImage, restart: Option<restart::Restart>) -> Self {
+    pub(super) fn of_turn(mut image: ReloadImage, restart: Option<restart::Restart>) -> Self {
+        image.made.before_reload();
         Self {
             image,
             restart: restart.map(restart::Restart::with_first_counts),
             level: None,
             level_refused: None,
             made: Vec::new(),
+            held: Vec::new(),
             seconds: 0.0,
         }
     }
@@ -526,6 +536,8 @@ impl TestGame {
             level: None,
             level_refused: None,
             made: self.authority.state.resources.hand_over(&self.level3d()),
+            #[cfg(feature = "dev")]
+            held: self.held_by_the_tool(),
             seconds: self.screen.seconds_f64,
         })
     }
@@ -533,6 +545,14 @@ impl TestGame {
     /// The handoff for other code of the same game, which the level that stands is brought up to.
     #[cfg(feature = "dev")]
     pub(crate) fn take_code_handoff(&mut self) -> Result<ReloadHandoff> {
+        let mut handoff = self.take_content_handoff()?;
+        handoff.image.made.before_reload();
+        Ok(handoff)
+    }
+
+    /// The same for the code that runs now, after an edit of the game's data alone.
+    #[cfg(feature = "dev")]
+    pub(crate) fn take_content_handoff(&mut self) -> Result<ReloadHandoff> {
         let mut handoff = self.take_reload_handoff()?;
         let entry = self.authority.state.scene_entry;
         let behind = self.level_behind.clone().filter(|(at, _)| *at == entry);
@@ -630,6 +650,13 @@ impl TestGame {
             input: Some(crate::input::frame::carry::Part::of(
                 &self.authority.state.input,
             )),
+            #[cfg(feature = "dev")]
+            made: {
+                let pool = self.candidate.edit_pool.lock();
+                let makers = &pool.expect("structural edit pool").makers;
+                let lives = |entity: crate::Entity| self.runtime.handle(entity.stable()).is_some();
+                crate::made::Carried::of(&self.authority.state, makers, lives)
+            },
             bytes,
         })
     }
@@ -760,6 +787,8 @@ impl Game {
         crate::walkers3d::take_over(std::mem::take(&mut handoff.made));
         #[cfg(feature = "dev")]
         let (level, refused) = (handoff.level.take(), handoff.level_refused.take());
+        #[cfg(feature = "dev")]
+        let held = std::mem::take(&mut handoff.held);
         let mut game = self.start_with_entry(
             first,
             0,
@@ -776,6 +805,10 @@ impl Game {
             .expect("reload entry records outcome");
         if outcome.kept_world {
             game.screen.set_clock(seconds);
+            #[cfg(feature = "dev")]
+            {
+                game.held_before = held;
+            }
         }
         #[cfg(feature = "dev")]
         if outcome.kept_world {
@@ -847,6 +880,9 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(all(test, feature = "dev"))]
+mod known_tests;
 
 #[cfg(all(test, feature = "dev"))]
 mod level_tests {

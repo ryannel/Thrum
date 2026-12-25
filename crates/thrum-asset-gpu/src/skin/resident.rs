@@ -1,5 +1,5 @@
 //! Admission and staged immutable geometry for a skinned resident.
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use thrum_animation::cloth::Garment;
 use thrum_asset::animation::{ClothLevel, ClothRig, SkinVertex, SkinnedProduct};
@@ -14,6 +14,8 @@ pub(crate) struct Resident {
     pub(crate) garments: Vec<Arc<Garment>>,
     /// The vertices of a body whose cloths swing.
     worn: Option<Vertexes>,
+    /// The same as records, for whoever asks where one of them is. Made when first asked.
+    worn_records: OnceLock<Option<Vec<SkinVertex>>>,
     pub(crate) indices: wgpu::Buffer,
     pub(crate) vertex_count: u32,
     pub(crate) count: u32,
@@ -140,6 +142,7 @@ impl Resident {
         Ok(Self {
             vertices: own,
             worn,
+            worn_records: OnceLock::new(),
             garments,
             product,
             indices,
@@ -157,6 +160,15 @@ impl Resident {
     /// The same of a body whose cloths swing.
     pub(crate) fn worn_vertices_for(&self, own: bool) -> &wgpu::Buffer {
         self.worn.as_ref().unwrap_or(&self.vertices).wearing(own)
+    }
+
+    /// The vertices of a body whose cloths swing, where each follows what a pose of it holds.
+    pub(crate) fn worn_records(&self) -> &[SkinVertex] {
+        let records = self
+            .worn_records
+            .get_or_init(|| worn(&self.product, &self.garments));
+        let own = || self.product.skin().vertices();
+        records.as_deref().unwrap_or_else(own)
     }
 
     /// What each joint moves.

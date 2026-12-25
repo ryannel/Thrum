@@ -466,8 +466,17 @@ pub(super) fn answer(event: &Event<UiKey>, game: &mut TestGame) -> bool {
 #[cfg(target_arch = "wasm32")]
 impl super::super::World {
     /// Whether a turn of the wheel with the pointer here is the game's: over a list, or anywhere while
-    /// a menu is open. Otherwise it scrolls the page that the game stands in.
+    /// a menu is open or the game reads the wheel. Otherwise it scrolls the page that the game stands in.
     pub(in crate::game::play) fn takes_wheel(&self, at: [f64; 2]) -> bool {
+        self.game.borrow_mut().screen.input.takes_wheel() || self.interface_takes(at)
+    }
+
+    /// As [`Self::takes_wheel`], for a pinch on a trackpad, which otherwise makes that page larger.
+    pub(in crate::game::play) fn takes_pinch(&self, at: [f64; 2]) -> bool {
+        self.game.borrow_mut().screen.input.takes_pinch() || self.interface_takes(at)
+    }
+
+    fn interface_takes(&self, at: [f64; 2]) -> bool {
         self.interface.as_ref().is_some_and(|display| {
             let display = display.borrow_mut();
             display.open || display.band_at(at).is_some()

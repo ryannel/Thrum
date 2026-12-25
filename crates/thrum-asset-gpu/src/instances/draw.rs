@@ -1134,7 +1134,11 @@ impl BoundInstances for Bound {
         match &shape.geometry {
             Geometry::Still(_) => Some(copy.bounds),
             Geometry::Moving(skin) | Geometry::Worn(skin) => {
-                let vertices = skin.product.skin().vertices();
+                let vertices = match &shape.geometry {
+                    // A cloth is where its points are, which may be far from the bones.
+                    Geometry::Worn(_) => skin.worn_records(),
+                    _ => skin.product.skin().vertices(),
+                };
                 posed_box(&state.data, copy.row as usize, vertices).or(Some(copy.bounds))
             }
         }

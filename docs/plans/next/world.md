@@ -215,7 +215,7 @@ Slice 1, weather, clouds and wind, slice 2, a lake, slice 3, a river, and slice 
 
 5. **Rain.** Streaks, wet ground, rings, `open_sky`. Say in the outdoors chapter that the picture shows rain. *Proof:* a shed in a storm: dry floor, wet yard, a fire outside that dies and one inside that does not.
 6. **A moving lake and a boat.** `set_height`, `ride_waves`. *Proof:* a boat rides a storm while the lake climbs 2 m, and its deck stays dry.
-7. **Ports.** `examples/starter` moves to the SDK with `scene.weather`; its models and lamp come from the other branches. `examples/valley` replaces `examples/water/examples/surveyed_river.rs`, whose lines build a bed, levels and currents by hand. The rest of `examples/water` stays: it tests what the SDK does not offer. Move what is still true in `docs/sdk/water.md` and `rain.md` to `docs/ENGINE-SCENES.md`, delete both and `ENGINE_PAGES` in `scripts/sdk_book.py`. *Proof:* neither example names `thrum-app`.
+7. **Ports.** `examples/starter` moves to the SDK with `scene.weather`; its models and lamp come from the other branches. `examples/valley` replaces `examples/water/examples/surveyed_river.rs`, whose lines build a bed, levels and currents by hand. The rest of `examples/water` stays: it tests what the SDK does not offer. Move what is still true in `docs/WATER.md` and `docs/RAIN.md` to `docs/ENGINE-SCENES.md` and delete both. *Proof:* neither example names `thrum-app`.
 
 ## Left for later
 

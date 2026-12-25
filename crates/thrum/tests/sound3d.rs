@@ -177,6 +177,29 @@ fn a_wall_muffles_what_is_behind_it_and_nothing_in_plain_sight() -> Result {
     Ok(())
 }
 
+/// A shut leaf takes some of what sounds behind it and nothing of its own creak, and an open one takes
+/// nothing.
+#[test]
+fn a_shut_door_muffles_what_is_behind_it() -> Result {
+    const PLACES: [[f32; 3]; 2] = [[0.0, 1.6, -9.0], [0.0, 1.05, -4.0]];
+    let mut range = Range::new(|scene| scene.rules(doors3d::step));
+    let leaf = Collider3d::cuboid(0.9, 2.1, 0.05).standing();
+    let front = range
+        .game
+        .spawn((Transform3d::at(0, 0, -4), leaf, Door3d::swings()))?;
+    range.game.step()?;
+    assert_eq!(muffles(&mut range, &PLACES), [0.7, 0.0]);
+    let mut door: Door3d = range.game.get(front)?;
+    door.open(Vec3::ZERO);
+    range.game.set(front, door)?;
+    range.game.step_ticks(16)?;
+    let ajar = muffles(&mut range, &PLACES)[0];
+    assert!(ajar > 0.0 && ajar < 0.7, "{ajar}");
+    range.game.step_ticks(30)?;
+    assert_eq!(muffles(&mut range, &PLACES), [0.0, 0.0]);
+    Ok(())
+}
+
 /// A wall between a hum and the camera takes most of the hum's level, softly, and the box the
 /// hum is inside does not count as one.
 #[test]

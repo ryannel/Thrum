@@ -82,6 +82,20 @@ impl Sampler {
             .map(drop)
     }
 
+    /// Work a control as [`TestPlayer`] does, by its name: beside the screen's devices, which add
+    /// to it when they are sampled.
+    #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+    pub(super) fn work_control(
+        &mut self,
+        player: Player,
+        action: &crate::dev::SeatAction,
+    ) -> crate::Result {
+        for maps in [&mut self.maps, &mut self.controls] {
+            maps.dev_control(player, action, &action.edit, None)?;
+        }
+        Ok(())
+    }
+
     #[cfg(feature = "dev")]
     pub(super) fn neutralize_dev_control(
         &mut self,
@@ -573,6 +587,12 @@ impl Steering<Self> for Heading {
 impl Steering<(Angle, Angle)> for Aim {
     fn steering((yaw, pitch): (Angle, Angle)) -> Self {
         Self::of(yaw, pitch)
+    }
+}
+
+impl<V: Into<Num>> Steering<V> for crate::Zoom {
+    fn steering(value: V) -> Self {
+        Self::of(value)
     }
 }
 

@@ -271,6 +271,19 @@ impl Recipe {
         pieces.find_map(|piece| matches!(piece.solid, Solid::Terrain(..)).then_some(piece.made))
     }
 
+    /// Every piece, with the line that added it.
+    #[cfg(feature = "dev")]
+    pub(crate) fn made_by(&self) -> impl Iterator<Item = (u64, Made)> + '_ {
+        self.pieces.iter().map(|piece| (piece.id.0, piece.made))
+    }
+
+    #[cfg(feature = "dev")]
+    pub(crate) fn give_makers(&mut self, makers: &std::collections::HashMap<u64, Made>) {
+        for piece in &mut self.pieces {
+            piece.made = makers.get(&piece.id.0).copied().unwrap_or(piece.made);
+        }
+    }
+
     /// The line that added a piece, and what the piece is.
     #[cfg(all(feature = "dev", feature = "play"))]
     pub(crate) fn piece(&self, id: u64) -> Option<(Made, Option<Drawn<'_>>)> {
@@ -1081,6 +1094,18 @@ impl<'t> Level3d<'t> {
             .iter()
             .filter(move |(known, _)| *known == mark)
             .map(|&(_, at)| at)
+    }
+
+    /// The layers something here is solid on.
+    #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+    pub(crate) fn layers(&self) -> &'t [Layer] {
+        &self.built.layers
+    }
+
+    /// Every mark, with the name it was made with.
+    #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+    pub(crate) fn every_mark(&self) -> &'t [(Mark, Vec3)] {
+        &self.recipe.marks
     }
 
     /// Bounds of the solid pieces a rule has added. The scene's own ground has none.
