@@ -1,8 +1,10 @@
 //! Loopback tools page and routing between browser clients and the launched game.
 
 mod broker;
+mod keep;
 mod polls;
 pub(crate) use broker::MAX_REQUESTS;
+use keep::Keeper;
 
 use crate::fs::{self, Run as _};
 use std::{
@@ -31,6 +33,7 @@ use broker::Broker;
 
 const PAGE: &str = include_str!("../support/tools.html");
 const SCRIPT: &str = include_str!("../support/tools.js");
+const TIME: &str = include_str!("../support/time.js");
 const STYLE: &str = include_str!("../support/tools.css");
 const TICK: Duration = Duration::from_millis(12);
 const MARKER: &str = "target/.thrum-tools";
@@ -42,6 +45,9 @@ const HEALTH: &str = "Thrum tools ready";
 pub(super) struct Browser {
     pub(super) program: Option<OsString>,
     pub(super) unattended: bool,
+    /// Whether it is for an agent's own game, which is not the one that this folder's commands mean
+    /// while a person plays there.
+    pub(super) beside: bool,
     /// What the tool was started with, for the games that its page starts.
     pub(super) vars: Arc<[(OsString, OsString)]>,
 }
@@ -53,6 +59,7 @@ impl Browser {
         Self {
             program: None,
             unattended: true,
+            beside: true,
             vars: Arc::clone(&self.vars),
         }
     }
@@ -204,6 +211,8 @@ pub(super) struct Server {
     pub(super) bridge: Bridge,
     pub(super) link: Option<Listener>,
     marker: PathBuf,
+    /// The address that the marker had when this server started, of a game still open then.
+    before: Option<String>,
     stop: Arc<AtomicBool>,
     workers: Vec<thread::JoinHandle<io::Result<()>>>,
 }
@@ -225,11 +234,14 @@ impl Server {
         bridge.0.lock().expect("tools broker").sources = Some(crate::pointed::Sources::new(game));
         let stop = Arc::new(AtomicBool::new(false));
         let marker = game.join(MARKER);
+        let before = marked(&marker).map(|(socket, _)| format!("http://{socket}"));
+        let named = !browser.beside || before.is_none();
         let mut server = Self {
             address,
             bridge,
             link: None,
             marker,
+            before,
             stop,
             workers: Vec::new(),
         };
@@ -255,14 +267,17 @@ impl Server {
                 let bridge = server.bridge.clone();
                 let stop = Arc::clone(&server.stop);
                 let stage = Stage::new(game, &browser.vars);
-                move || serve(&http, socket, &bridge, &stop, stage)
+                let keeper = Keeper::new(game, &server.address, browser);
+                move || serve(&http, socket, &bridge, &stop, stage, &keeper)
             })?);
-        fs::create_dir_all(game.join("target"))?;
-        let staged = server
-            .marker
-            .with_extension(format!("tools-{}", std::process::id()));
-        fs::write(&staged, &server.address)?;
-        fs::rename(staged, &server.marker)?;
+        if named {
+            fs::create_dir_all(game.join("target"))?;
+            let staged = server
+                .marker
+                .with_extension(format!("tools-{}", std::process::id()));
+            fs::write(&staged, &server.address)?;
+            fs::rename(staged, &server.marker)?;
+        }
         Ok(server)
     }
 }
@@ -278,6 +293,13 @@ impl Drop for Server {
             .is_ok_and(|value| value == self.address)
         {
             drop(fs::remove_file(&self.marker));
+            // The game that was meant before this one may still be open.
+            if let Some(before) = &self.before
+                && fs::write(&self.marker, before).is_ok()
+                && marked(&self.marker).is_none()
+            {
+                drop(fs::remove_file(&self.marker));
+            }
         }
     }
 }
@@ -288,6 +310,17 @@ pub(super) fn open_running(game: &Path, browser: &Browser) -> Result<String> {
     Ok(address)
 }
 
+/// The tools server that a marker names, if one listens there.
+fn marked(marker: &Path) -> Option<(SocketAddr, TcpStream)> {
+    let address = fs::read_to_string(marker).ok()?;
+    let socket = address
+        .strip_prefix("http://")
+        .and_then(|host| host.parse::<SocketAddr>().ok())
+        .filter(|socket| socket.ip() == Ipv4Addr::LOCALHOST)?;
+    let stream = TcpStream::connect_timeout(&socket, Duration::from_millis(300)).ok()?;
+    Some((socket, stream))
+}
+
 /// Only attach to a loopback server that identifies itself as this game's tools.
 pub(super) fn running_address(game: &Path) -> Result<String> {
     let absent = || {
@@ -296,14 +329,7 @@ pub(super) fn running_address(game: &Path) -> Result<String> {
             "no game running here; start one with thrum run",
         )
     };
-    let address = fs::read_to_string(game.join(MARKER)).map_err(|_| absent())?;
-    let socket = address
-        .strip_prefix("http://")
-        .and_then(|host| host.parse::<SocketAddr>().ok())
-        .filter(|socket| socket.ip() == Ipv4Addr::LOCALHOST)
-        .ok_or_else(absent)?;
-    let mut stream =
-        TcpStream::connect_timeout(&socket, Duration::from_millis(300)).map_err(|_| absent())?;
+    let (socket, mut stream) = marked(&game.join(MARKER)).ok_or_else(absent)?;
     stream.set_read_timeout(Some(Duration::from_millis(500)))?;
     write!(
         stream,
@@ -317,7 +343,7 @@ pub(super) fn running_address(game: &Path) -> Result<String> {
     if !response.ends_with(HEALTH) {
         return Err(absent().into());
     }
-    Ok(address)
+    Ok(format!("http://{socket}"))
 }
 
 fn open(address: &str, browser: &Browser) -> Result<()> {
@@ -466,18 +492,30 @@ fn serve(
     bridge: &Bridge,
     stop: &AtomicBool,
     mut stage: Stage,
+    keeper: &Keeper,
 ) -> io::Result<()> {
     let mut pending = polls::Pending::default();
     while !stop.load(Ordering::Relaxed) {
-        {
+        let keep = {
             let mut broker = bridge.0.lock().expect("tools broker");
             broker.expire();
             broker.expire_game();
+            std::mem::take(&mut broker.keep)
+        };
+        if keep {
+            keeper.by_key();
         }
         pending.respond(bridge);
         match http.accept() {
             Ok((socket, _)) => {
-                drop(respond(socket, address, bridge, &mut pending, &mut stage));
+                drop(respond(
+                    socket,
+                    address,
+                    bridge,
+                    &mut pending,
+                    &mut stage,
+                    keeper,
+                ));
             }
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => pending.wait(bridge),
             Err(error) => return Err(error),
@@ -492,6 +530,7 @@ fn respond(
     bridge: &Bridge,
     pending: &mut polls::Pending,
     stage: &mut Stage,
+    keeper: &Keeper,
 ) -> io::Result<()> {
     socket.set_nonblocking(false)?;
     socket.set_read_timeout(Some(Duration::from_secs(1)))?;
@@ -546,6 +585,12 @@ fn respond(
         stage.ask(serde_json::from_slice(&payload)?);
         return reply(&mut socket, "200 OK", "application/json", "{}");
     }
+    if (&*method, &*path) == ("POST", "/review/keep") && local && length <= 1024 {
+        let mut payload = vec![0; length];
+        reader.read_exact(&mut payload)?;
+        keeper.for_the_page(socket, &serde_json::from_slice(&payload)?);
+        return Ok(());
+    }
     if method == "GET"
         && let Some((mime, body)) = stage
             .get(&path)
@@ -556,6 +601,7 @@ fn respond(
     let (mime, body) = match (&*method, &*path) {
         ("GET", "/") => ("text/html; charset=utf-8", PAGE),
         ("GET", "/tools.js") => ("text/javascript", SCRIPT),
+        ("GET", "/time.js") => ("text/javascript", TIME),
         ("GET", "/tools.css") => ("text/css", STYLE),
         ("GET", "/health") if bridge.0.lock().expect("tools broker").ready() => {
             ("text/plain", HEALTH)
@@ -594,11 +640,35 @@ mod tests {
         let owner = Browser {
             program: Some("a browser".into()),
             unattended: false,
+            beside: false,
             vars: [("PATH".into(), "/usr/bin".into())].into(),
         };
         let agent = owner.for_agent();
         assert_eq!(agent.vars, owner.vars);
         assert!(agent.unattended && agent.program.is_none());
+    }
+
+    /// `attach` and `thrum tools` read the marker, and mean the game that a person plays.
+    #[test]
+    fn an_agents_game_leaves_the_marker_to_the_game_a_person_plays() {
+        let game = std::env::temp_dir().join(format!("thrum-marker-{}", std::process::id()));
+        let person = Browser::default();
+        let start = |browser: &Browser| Server::start(&game, false, browser).unwrap();
+        let meant = || marked(&game.join(MARKER)).map(|(socket, _)| format!("http://{socket}"));
+        fs::create_dir_all(&game).unwrap();
+
+        let agent = start(&person.for_agent());
+        assert_eq!(meant().unwrap(), agent.address);
+        let played = start(&person);
+        let second = start(&person.for_agent());
+        assert_eq!(meant().unwrap(), played.address);
+        drop(second);
+        assert_eq!(meant().unwrap(), played.address);
+        drop(played);
+        assert_eq!(meant().unwrap(), agent.address);
+        drop(agent);
+        assert!(meant().is_none());
+        fs::remove_dir_all(&game).unwrap();
     }
 
     #[test]

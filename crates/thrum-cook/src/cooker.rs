@@ -267,6 +267,9 @@ pub struct CookReport {
     pub cook_time: Duration,
     /// The new publication, when the manifest changed.
     pub published: Option<Head>,
+    /// What another cooker of this store had published since this one last looked, which it goes on
+    /// from.
+    pub followed: Option<Head>,
     /// Time spent building and publishing the manifest.
     pub publish_time: Duration,
 }
@@ -399,7 +402,9 @@ enum PreparedSource {
     Audio(Vec<u8>),
 }
 
-/// Incremental cooker owning one store.
+/// Incremental cooker of one store. Several may have the store open, in as many processes: each cycle
+/// takes the store's turn, goes on from what the others published and finds what they cooked, so a
+/// save is cooked once.
 pub struct Cooker {
     config: CookConfig,
     cas: Cas,
@@ -411,6 +416,8 @@ pub struct Cooker {
     models: HashMap<(PathBuf, ContentHash), Arc<Model>>,
     published: Products,
     published_font_inputs: FontInputs,
+    /// The publication that `published` was read from or became.
+    published_head: Option<Head>,
     /// Possible private PNGs from the last legacy scan. None means no saved scan was available
     /// for that font. Keep the snapshot until a manifest records the committed input.
     legacy_grid_candidates: HashMap<PathBuf, Option<HashSet<String>>>,
@@ -427,7 +434,7 @@ impl Cooker {
     /// so the next cycle recooks it.
     ///
     /// # Errors
-    /// I/O failure opening the store, or another cooker already writes it.
+    /// I/O failure opening the store.
     pub fn open(mut config: CookConfig) -> Result<Self, CookError> {
         // Every device must find a loadable product: the portable fallback is always cooked.
         if !config.profiles.contains(&Profile::Portable) {
@@ -445,6 +452,7 @@ impl Cooker {
             models: HashMap::new(),
             published: BTreeMap::new(),
             published_font_inputs: BTreeMap::new(),
+            published_head: None,
             legacy_grid_candidates: HashMap::new(),
             verified: HashSet::new(),
             generation: 0,
@@ -474,6 +482,7 @@ impl Cooker {
             }
         };
         self.generation = head.generation;
+        self.published_head = Some(head);
         let Ok(manifest) = store.load_manifest(&head) else {
             return;
         };
@@ -494,6 +503,7 @@ impl Cooker {
             .collect();
         let damaged: Vec<ContentHash> = entries
             .par_iter()
+            .filter(|(_, (_, product))| !self.verified.contains(&product.hash))
             .filter(|(_, (_, product))| {
                 store
                     .map(&product.hash)
@@ -515,6 +525,24 @@ impl Cooker {
             .and_then(|bytes| serde_json::from_slice(bytes).ok())
             .unwrap_or_default();
         self.recover_legacy_font_inputs();
+    }
+
+    /// Go on from what other cookers of this store published since this one last looked. Call it with
+    /// the store's turn. Returns their publication, if there is one.
+    fn catch_up(&mut self) -> Option<Head> {
+        let head = self.cas.store().read_head().ok()?;
+        if head == self.published_head {
+            return None;
+        }
+        self.published = BTreeMap::new();
+        self.published_font_inputs = BTreeMap::new();
+        self.published_head = None;
+        self.legacy_grid_candidates.clear();
+        if let Some(head) = &head {
+            self.cas.follow(head);
+        }
+        self.recover();
+        head
     }
 
     fn recover_legacy_font_inputs(&mut self) {
@@ -617,6 +645,8 @@ impl Cooker {
         &mut self,
         tiles: &[(String, Vec<u8>)],
     ) -> Result<Option<Head>, CookError> {
+        let _turn = self.cas.turn()?;
+        self.catch_up();
         let mut products = self.published.clone();
         for (name, bytes) in tiles {
             let hash = self.cas.put(bytes)?;
@@ -734,6 +764,15 @@ impl Cooker {
             scan_time,
             ..CookReport::default()
         };
+        let _turn = self.cas.turn()?;
+        report.followed = self.catch_up();
+        if report.followed.is_some() {
+            // They may have cooked a save that came after this cycle's scan. Never publish what the
+            // sources were before it.
+            let start = Instant::now();
+            report.scan = self.stat.scan_all(&self.config.source)?;
+            report.scan_time += start.elapsed();
+        }
         let start = Instant::now();
         let CookPlan {
             jobs,
@@ -1686,6 +1725,7 @@ impl Cooker {
         };
         self.cas.publish(&head)?;
         self.generation = generation;
+        self.published_head = Some(head);
         Ok(head)
     }
 }
