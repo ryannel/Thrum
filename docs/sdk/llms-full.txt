@@ -14263,10 +14263,10 @@ Somebody says that the steps are too quiet under the rain. Listen, change a numb
          its recording is -31.2 LUFS: its volume takes 10 dB
 ```
 
-Its volume takes the most here, so the step's own `.volume(..)` is the number to try. A recording that is quiet by
-itself is made louder in its file. Doubling it adds 6 dB. When the step is loud enough and still
-hidden, both live at the same pitch, and the rain is what to turn down while someone walks: `shown.of(rain).volume(0.5)`,
-or `music.layer(..)` for a layer of the music.
+Its volume takes the most here, so the step's own `.volume(..)` is the number to try: doubling it adds 6 dB. A recording
+that is quiet by itself is made louder in its file. When the step is loud enough and still hidden, both live at the same
+pitch, and the rain is what to turn down while someone walks: `shown.of(rain).volume(0.5)`, or `music.layer(..)` for a
+layer of the music.
 
 ## Find out why a sound was not heard
 
