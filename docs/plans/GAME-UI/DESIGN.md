@@ -277,7 +277,7 @@ it was laid out with (`PaintList::glyphs`), and the stage adds those it lacks be
 | The interface has eight sheets of its own: the SDK's page of letters, and seven of the game's pictures | `Display::config`, `hosted/interface.rs` |
 | The page is 2,048 pixels square, one byte each, and holds 2,048 letters | `GlyphSheet`, `sprite/interface.rs` |
 | A cooked font has scales 1, 2 and 3; up to 2,048 characters; outline sizes up to 256 points | `thrum-cook/src/font.rs`, `font/outline.rs` |
-| The SDK's paint list holds 8,192 rows | `ROWS`, `hosted/interface.rs` |
+| The SDK's paint list holds 16,384 rows | `ROWS`, `hosted/interface.rs` |
 | The SDK's sizes are 13, 16, 20, 28, 56 and 96 points | `Size`, `thrum/src/frame/ui/style.rs` |
 | A line is at most 480 points long | `MEASURE`, `hosted/interface/layout.rs` |
 | `thrum-ui` uses only `thrum-asset` and `thrum-render`'s row types, and links no session or rule code | `.config/architecture.toml` |

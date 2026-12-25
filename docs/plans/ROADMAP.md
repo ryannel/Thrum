@@ -37,6 +37,10 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   revision, or a checkout whose edits then show in every game that names it. There are no features to choose and nothing to
   patch, a game may add any crate beside the engine, and a page is refused only a second `wasm-bindgen`
   ([the manifest](../sdk/manifest.md)). rust-analyzer explains the engine's items, opens their source and checks a save.
+- **A game has the interface its players expect.** A hotbar of icons, an inventory, a shop that scrolls, names and health over
+  heads, a map in the corner, a logo and a name typed in take a few lines each. All of it works by mouse, finger, keys and pad
+  with nothing written for that, and the `screen` tool and a blind player's reader know every picture by its words
+  ([during play](../sdk/interface.md), [menus and pages](../sdk/menus.md)).
 - **The renderer is strong.** Sky, clouds, water, forests, lit rooms, animation and sleeping rigid bodies exist as engine crates.
 - **The Sun's shadows cost what moves.** Their maps are kept from picture to picture, in a third of the memory. A new 3D
   scene holds 780 MB of graphics memory where it held 1,236, and is drawn in a millisecond less.
@@ -86,7 +90,6 @@ designer, and as a player's machine. Their findings set this order.
 
 | Slice | What a game maker gets | Known by |
 |---|---|---|
-| Interface | Icons, grids, scrolling lists, a place of one's choosing, names and health over heads, a name typed in | A game with a hotbar, an inventory and names over heads, played by pad alone |
 | Village | A model as solid as it looks, and a whole place from one Blender file | A guard walks through a modelled gate; a house moved in the file moves in the running game |
 | Online | Play that answers at once for a car, a ball or a shot, and room for more than four | A car shown within two pictures of the key at 100 ms there and back |
 | People | Waving, holding, looking, aiming, flinching and falling ([design](next/people.md)) | A person takes a torch, looks at who passes, is hit and falls down a stair, in one take |
