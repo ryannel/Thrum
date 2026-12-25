@@ -155,6 +155,69 @@ fn a_car_reads_out_what_its_wheels_do() -> Result {
     Ok(())
 }
 
+/// Its wheels roll as fast as it goes wherever a rule puts it, so none squeals there.
+#[test]
+fn a_car_put_back_on_the_road_stands_on_wheels_that_do_not_slip() -> Result {
+    fn race(mut cars: Query<'_, (&mut Car, &mut Transform3d, &mut Body3d)>, tick: Tick) {
+        for (car, at, body) in &mut cars {
+            if tick.seconds() <= seconds(4) {
+                car.drive(1, 0, 0);
+            } else if car.speed() > 25 {
+                *at = Transform3d::at(8, 0.55, 0);
+                *body = body.moving(Vec3::ZERO);
+            }
+        }
+    }
+    let mut game = Game::new("Road")
+        .scene(|scene: &mut Scene| {
+            scene.ground(Ground::flat().on(road::ROAD));
+            scene.on_enter(road::stand);
+            scene.rules((race, physics3d::step));
+        })
+        .test()?;
+    game.step_ticks(240)?;
+    assert!(only(&mut game).1.speed() > 25);
+    for _ in 0..3 {
+        game.step()?;
+        let (entity, car) = only(&mut game);
+        assert_eq!(at(&game, entity).position.x.round(), 8);
+        let slips = car.wheels().map(|wheel| wheel.slip);
+        assert!(slips.iter().all(|slip| *slip < 0.5), "{slips:?}");
+    }
+    Ok(())
+}
+
+/// One that nobody asks for anything holds its brakes, and a touch of gas lets it roll.
+#[test]
+fn a_car_tows_another_that_has_a_touch_of_gas() -> Result {
+    let towed = |gas: f32| -> Result<Num> {
+        let mut game = parked()?;
+        let (first, _) = only(&mut game);
+        let hitch = Ball3d::new(vec3(0, 0, -2.4)).to(first);
+        let second = game.spawn((
+            Transform3d::at(0, 0.55, 4.8),
+            Body3d::dynamic().mass(1200),
+            Collider3d::cuboid(1.7, 0.7, 4),
+            Car::four_wheels(1.5, 2.6, 0.34),
+            hitch,
+        ))?;
+        for _ in 0..300 {
+            for (entity, gas) in [(first, 1.0), (second, gas)] {
+                let mut car: Car = game.get(entity)?;
+                car.drive(gas, 0, 0);
+                game.set(entity, car)?;
+            }
+            game.step()?;
+        }
+        let [front, back] = [first, second].map(|car| at(&game, car).position);
+        assert!((front.distance(back) - num(4.8)).abs() < 0.3, "it came off");
+        Ok(num(4.8) - back.z)
+    };
+    let (held, rolling) = (towed(0.0)?, towed(0.02)?);
+    assert!(held < 1 && rolling > 30, "{held:?} and {rolling:?} m");
+    Ok(())
+}
+
 /// One car twice its size drives as the other does, with everything about it twice as large.
 #[test]
 fn a_car_grows_with_its_entity() -> Result {
@@ -230,6 +293,16 @@ fn a_car_that_cannot_be_is_refused() -> Result {
     let mut game = parked()?;
     game.spawn((Transform3d::ORIGIN, good))?;
     said.push(game.step().expect_err("no body").to_string());
+    for body in [Body3d::fixed(), Body3d::kinematic()] {
+        let mut game = parked()?;
+        game.spawn((
+            Transform3d::ORIGIN,
+            body,
+            Collider3d::cuboid(1.7, 0.7, 4),
+            good,
+        ))?;
+        said.push(game.step().expect_err("no driving it").to_string());
+    }
     for (error, part) in said.iter().zip([
         "above zero",
         "0 to 1",
@@ -237,6 +310,8 @@ fn a_car_that_cannot_be_is_refused() -> Result {
         "gear",
         "above zero",
         "no Body3d",
+        "not dynamic",
+        "not dynamic",
     ]) {
         assert!(error.contains(part), "{part:?} is not in: {error}");
         assert!(error.contains("its Car"), "{error}");
@@ -301,6 +376,38 @@ fn a_tool_asks_to_see_what_a_game_has() -> Result {
     assert!(
         none["error"].as_str().expect("why").contains("Walker3d"),
         "{none}"
+    );
+    Ok(())
+}
+
+/// A step uses up what a driver asks, so between two of them a tool reads what the last was asked.
+#[cfg(feature = "dev")]
+#[test]
+fn a_tool_reads_what_the_last_step_was_asked() -> Result {
+    use serde_json::json;
+    let mut game = parked()?;
+    driven(&mut game, 30, |car| {
+        car.drive(1, 0, -0.5);
+        car.handbrake(true);
+    })?;
+    let mut link = super::frame_costs::Link::to(game);
+    let cars = json!({"by": "component", "name": "Car"});
+    let found = link.request(json!({"request": "entities", "group": cars, "limit": 1}));
+    let entity = &found["result"][0]["entity"];
+    let ask = json!({"request": "entity", "entity": entity, "components": ["Car"]});
+    let asked = |link: &mut super::frame_costs::Link| {
+        let seen = link.request(ask.clone());
+        assert!(seen["error"].is_null(), "{seen}");
+        seen["result"]["components"]["Car"]["asked"].clone()
+    };
+    assert_eq!(
+        asked(&mut link),
+        json!({"gas": 1.0, "brake": 0.0, "steer": -0.5, "handbrake": true})
+    );
+    link.game.step()?;
+    assert_eq!(
+        asked(&mut link),
+        json!({"gas": 0.0, "brake": 0.0, "steer": 0.0, "handbrake": false})
     );
     Ok(())
 }
