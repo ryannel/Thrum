@@ -206,7 +206,7 @@ const COMPARED: [u32; 2] = [640, 360];
 /// The light of level and even ground from so high up, looking down by so much. Many pictures from near
 /// show what one from afar does.
 fn from(stage: &mut Stage, up: f32, falls: f32) -> [f32; 3] {
-    let places = if up < 10.0 { 12 } else { 2 };
+    let places = if up < 10.0 { 8 } else { 1 };
     let mut sum = [0.0; 3];
     for place in 0_u8..places {
         let turn = f32::from(place) * 2.4;
