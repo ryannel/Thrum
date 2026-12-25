@@ -139,6 +139,7 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
     ///     query.get(entity).is_some_and(|health| health.0 > 0)
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn get(&self, entity: impl Into<Option<Entity>>) -> Option<D::Read<'_>> {
         let index = self.index(entity.into()?)?;
         let row = &self.rows[index];
@@ -164,6 +165,7 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
     ///     if let Some(health) = query.get_mut(entity) { health.0 += 1; }
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn get_mut(&mut self, entity: impl Into<Option<Entity>>) -> Option<D::Item<'_>> {
         let index = self.index(entity.into()?)?;
         let row = &mut self.rows[index];
@@ -183,6 +185,7 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
     ///     if let Some((from, to)) = query.pair_mut(from, to) { to.0 = from.0; }
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn pair_mut(&mut self, a: Entity, b: Entity) -> Option<(D::Item<'_>, D::Item<'_>)> {
         let [a, b] = [self.index(a)?, self.index(b)?];
         let [a, b] = self.rows.get_disjoint_mut([a, b]).ok()?;
@@ -238,6 +241,7 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
         }
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn index(&self, entity: Entity) -> Option<usize> {
         let found = self.rows.binary_search_by_key(&entity, |row| row.entity);
         #[cfg(feature = "dev")]

@@ -425,7 +425,7 @@ impl TestGame {
     ))]
     pub(super) fn publish_dev_picture(&mut self, id: u64, mut result: Result<Value>) {
         // A game that waits at a failure still draws. Whoever looks at that learns why nothing moves.
-        if let (Ok(result), Some(stopped)) = (&mut result, &self.screen.stopped) {
+        if let (Ok(result), Some(stopped)) = (&mut result, self.stopped()) {
             result["stopped"] = stopped.told["error"].clone();
         }
         if let Some(link) = &mut self.dev_link
@@ -1298,7 +1298,7 @@ impl TestGame {
             "seat": seat,
             "sound": self.sound_status(),
         });
-        if let Some(stopped) = &self.screen.stopped {
+        if let Some(stopped) = self.stopped() {
             status["stopped"] = Value::Object(stopped.told.clone());
         }
         if let Some(link) = &self.dev_link {

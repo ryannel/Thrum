@@ -78,6 +78,12 @@ fn the_entity_in_hand_is_the_one_of_the_loops_that_failed() {
         let bare = entities.spawn(());
         let _held = barrels.get(bare).unwrap().0;
     }
+    fn found(barrels: Query<'_, &Barrel>, mut entities: Entities<'_>) {
+        if barrels.get(entities.spawn(())).is_none() {
+            let full = barrels.iter().find(|barrel| barrel.0 > 9);
+            let _held = full.unwrap().0;
+        }
+    }
 
     let said = why(share);
     assert!(
@@ -105,6 +111,10 @@ fn the_entity_in_hand_is_the_one_of_the_loops_that_failed() {
         said.contains("(the query it asked last does not hold entity 4). What this line expects"),
         "{said}"
     );
+
+    // A query that another line asked has nothing to do with it.
+    let said = why(found);
+    assert!(said.contains("on a `None` value. What this"), "{said}");
 }
 
 #[test]

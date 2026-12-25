@@ -1,14 +1,13 @@
 //! What a development session keeps outside its program, so that a rule which never comes back or a
 //! crash ends the program and not the session.
 //!
-//! In the folder that the tool names are the rule that runs now ([`thrum_link::pulse`]) and the run
-//! since the last launch or reload, a line for each tick that worked. When the tool has to start the
-//! program again it leaves why beside them, and the game goes on from the last of those ticks.
+//! In the folder that the tool names is the run since the last launch or reload, a line for each tick
+//! that worked. When the tool has to start the program again it leaves why beside it, and the game goes
+//! on from the last of those ticks.
 
 use std::{
     path::{Path, PathBuf},
     sync::OnceLock,
-    time::Duration,
 };
 
 use serde_json::Value;
@@ -19,8 +18,6 @@ use crate::{Error, Game, Result, TestGame, game::Stopped};
 const RUN: &str = "run.thrum-rec";
 /// Why the program before this one ended.
 const WHY: &str = "stopped.json";
-/// How long the program may be at one thing after its tool has gone.
-const ALONE: Duration = Duration::from_secs(3);
 
 static FOLDER: OnceLock<PathBuf> = OnceLock::new();
 
@@ -31,29 +28,10 @@ pub(in crate::game) struct Kept {
     ticks: usize,
 }
 
-/// Keep this session's run and what it is at in this folder.
-pub(in crate::game) fn keep_in(folder: &Path) -> Result {
-    let error = |why: std::io::Error| Error::invalid(folder.display().to_string(), why.to_string());
-    let pulse =
-        thrum_link::pulse::Pulse::in_file(&folder.join(thrum_link::pulse::FILE)).map_err(error)?;
-    crate::fault::beat(pulse);
+/// Keep this session's run in this folder.
+pub(in crate::game) fn keep_in(folder: &Path) {
     crate::fault::said::to_tool();
     let _once = FOLDER.set(folder.to_owned());
-    let tool = std::os::unix::process::parent_id();
-    let alone = move || {
-        let mut at = None;
-        loop {
-            std::thread::sleep(ALONE);
-            let now = pulse.busy().map(|busy| busy.turn);
-            // Nobody is left to end a program that will not end by itself.
-            if now.is_some() && now == at && std::os::unix::process::parent_id() != tool {
-                std::process::exit(1);
-            }
-            at = now;
-        }
-    };
-    let watch = std::thread::Builder::new().name("thrum-alone".into());
-    watch.spawn(alone).map(drop).map_err(error)
 }
 
 impl TestGame {

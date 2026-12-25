@@ -1,4 +1,4 @@
-use thrum_link::pulse::{Busy, Pulse};
+use thrum_link::pulse::{Busy, GAME, Kind, Pulse};
 
 #[test]
 fn another_program_reads_what_one_is_at() {
@@ -6,11 +6,11 @@ fn another_program_reads_what_one_is_at() {
     let pulse = Pulse::in_file(&file).unwrap();
     let read = || Busy::read(&std::fs::read(&file).unwrap());
     assert_eq!(read(), None);
-    pulse.begin("marsh::rules::fall_in", 30, false);
+    pulse.begin("marsh::rules::fall_in", 30, Kind::Rule);
     let first = read().unwrap();
     assert_eq!(
-        (&*first.name, first.tick, first.draws),
-        ("marsh::rules::fall_in", 30, false)
+        (&*first.name, first.tick, first.kind),
+        ("marsh::rules::fall_in", 30, Kind::Rule)
     );
     assert_eq!(
         read().unwrap().turn,
@@ -27,8 +27,17 @@ fn another_program_reads_what_one_is_at() {
     pulse.end();
     assert_eq!(read(), None);
     let long = format!("{}::draw", "a".repeat(400));
-    pulse.begin(&long, 31, true);
+    pulse.begin(&long, 31, Kind::Frame);
     let second = read().unwrap();
-    assert!(second.turn > first.turn && second.draws && second.name.ends_with("a::draw"));
+    assert!(
+        second.turn > first.turn && second.kind == Kind::Frame && second.name.ends_with("a::draw")
+    );
+    pulse.begin(GAME, 0, Kind::Game);
+    let makes = read().unwrap();
+    assert_eq!(makes.to_string(), "the game's own `game()`");
+    for busy in [first, second, makes] {
+        let told = Busy::told(&busy.fault()).unwrap();
+        assert_eq!(Busy { turn: 0, ..busy }, told);
+    }
     std::fs::remove_file(file).unwrap();
 }

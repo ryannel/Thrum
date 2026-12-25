@@ -8,6 +8,7 @@
 use std::{
     cell::Cell,
     io::Write as _,
+    path::Path,
     sync::{Mutex, Once, OnceLock, PoisonError},
     time::Duration,
 };
@@ -21,6 +22,9 @@ const LOOK: Duration = Duration::from_millis(250);
 const TOLD: u32 = 6;
 /// The looks after which the program ends.
 const ENDS: u32 = 240;
+/// How long a program may be at one thing after its tool has gone.
+#[cfg(unix)]
+const ALONE: Duration = Duration::from_secs(1);
 
 thread_local! {
     static PULSE: Cell<Option<&'static Pulse>> = const { Cell::new(None) };
@@ -42,10 +46,33 @@ pub(super) fn pulse() -> &'static Pulse {
     PULSE.get().unwrap_or_else(watched)
 }
 
-/// Keep what this thread is at where its tool can read it.
-#[cfg(all(feature = "play", target_os = "macos"))]
-pub(crate) fn beat(pulse: &'static Pulse) {
+/// Keep what this thread is at in this file, where the tool that started the program reads it. One
+/// that cannot be written leaves the program to watch itself.
+pub(crate) fn beat(file: &Path) {
+    let Ok(pulse) = Pulse::in_file(file) else {
+        return;
+    };
     PULSE.set(Some(pulse));
+    #[cfg(unix)]
+    {
+        let alone = std::thread::Builder::new().name("thrum-alone".into());
+        let tool = std::os::unix::process::parent_id();
+        let _started = alone.spawn(move || end_alone(pulse, tool));
+    }
+}
+
+/// End the program when it is at one thing after its tool has gone, because nobody else will.
+#[cfg(unix)]
+fn end_alone(pulse: &Pulse, tool: u32) {
+    let mut at = None;
+    loop {
+        std::thread::sleep(ALONE);
+        let now = pulse.busy().map(|busy| busy.turn);
+        if now.is_some() && now == at && std::os::unix::process::parent_id() != tool {
+            std::process::exit(1);
+        }
+        at = now;
+    }
 }
 
 #[cold]

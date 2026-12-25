@@ -348,7 +348,8 @@ pub(super) fn run(
     command.current_dir(cargo.directory);
     cargo.assets.apply(&mut command);
     command.args(ask);
-    let output = command.run_and_read()?;
+    let folder = probe.parent().ok_or("the probe has no folder")?;
+    let output = crate::starts::run(&mut command, cargo, folder)?;
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr)
             .trim_end()

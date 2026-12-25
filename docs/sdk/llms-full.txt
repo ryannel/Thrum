@@ -12241,7 +12241,7 @@ a `dbg!`. Each line of the source has one row, however often it spoke:
 ```
 
 `log` with `{"about":"c"}` searches all that is kept for what an entity said, and `log` with `{"about":"leak"}` for a
-rule or for words. [`trace_input`](why.md#trace-a-key-press-or-touch) lists what one tick said, under `log`.
+rule or for words. `matched` says which of the three it found. [`trace_input`](why.md#trace-a-key-press-or-touch) lists what one tick said, under `log`.
 
 A rule or a frame function that fails answers the call that ran it. `fault` holds its `rule` or
 `frame_function`, its `tick`, the line `at` which it failed and the `entities` in hand. The game then waits
@@ -12250,7 +12250,8 @@ correction and `reload`, and it goes on from that tick. `time` runs the same tic
 
 A rule that never comes back is told as `T0318` to whoever asks for anything, within two seconds. Correct
 the file and call `reload` as always: the game goes on at the tick before
-([what happens meanwhile](errors.md#when-a-rule-fails-hangs-or-crashes)).
+([what happens meanwhile](errors.md#when-a-rule-fails-hangs-or-crashes)). `start` and `check` are refused in the
+same way when the first tick or `game()` itself does not come back.
 
 ## Play as a player does
 
@@ -15707,8 +15708,17 @@ What happens next depends on what runs the game:
 | A test | `step` returns the error. | The test's program names the rule after a second and a half, and ends after a minute. | The program ends, and its last line names the rule. |
 | `thrum playtest` | That play broke, and the report says how. | The play is stopped after `--stuck-after`. | That play broke. |
 
-Saving a correction takes a waiting game on from its tick, with the world as it was. A tick that made the
-world, or the first two after it, may take a minute before it counts as one that hangs.
+Saving a correction takes a waiting game on from its tick, with the world as it was. In a game that already
+runs, a tick that made the world, or the first two after it, may take a minute before it counts as one that
+hangs.
+
+`game()` itself can fail and hang as a rule does, and is named in the same way. `thrum check` and every start
+run it and the first tick once by themselves. A check whose rule takes ten seconds ends there and says which
+one. An agent is answered after a second and a half, because it hears nothing before that. If the rule only
+has much to do, asking again without a change gives it 20 seconds.
+
+A program that keeps ending by itself is started again four times within a minute, and then the session
+ends and says so. A save, or a tick that somebody asked for, begins that count anew.
 
 In Chrome a loop is noticed by its rounds, which `thrum` counts in your game's own code. One that never
 ends inside the engine or another package is not, and the page then hangs as a page does.
@@ -36121,8 +36131,12 @@ A duration on the game's deterministic clock.
 use thrum::seconds;
 assert_eq!(seconds(0.5) + seconds(0.5), seconds(1));
 ```
+It prints as a number of seconds, with as many places as the format asks for.
+```rust
+assert_eq!(format!("{:.2}", thrum::Tick::test(100).seconds()), "1.67");
+```
 
-Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div`, `Eq`, `From<f64>`, `From<i32>`, `Mul<Num>`, `MulAssign<Num>`, `Ord`, `PartialEq`, `PartialOrd`, `StructuralPartialEq`, `Sub`, `SubAssign`, `TrivialClone`.
+Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Display`, `Div`, `Eq`, `From<f64>`, `From<i32>`, `Mul<Num>`, `MulAssign<Num>`, `Ord`, `PartialEq`, `PartialOrd`, `StructuralPartialEq`, `Sub`, `SubAssign`, `TrivialClone`.
 
 ### `Seconds::ZERO`
 

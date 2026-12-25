@@ -214,17 +214,7 @@ impl Bridge {
         let Ok(told) = serde_json::from_slice::<Value>(line) else {
             return;
         };
-        let fault = &told["result"]["fault"];
-        let draws = fault.get("frame_function").is_some();
-        let name = &fault[if draws { "frame_function" } else { "rule" }];
-        if let (Some(name), Some(tick)) = (name.as_str(), fault["tick"].as_u64()) {
-            let (name, turn) = (name.to_owned(), 0);
-            let busy = Busy {
-                turn,
-                name,
-                tick,
-                draws,
-            };
+        if let Some(busy) = Busy::told(&told["result"]["fault"]) {
             let taking = Duration::from_secs(1);
             if self.hanging().is_none() {
                 let _shown = writeln!(io::stderr().lock(), "{}", busy.hangs(taking));

@@ -151,7 +151,7 @@ pub extern "C" fn thrum_look() -> u32 {
             turn: call,
             name: at.name.to_owned(),
             tick: at.tick,
-            draws: at.draws,
+            kind: at.into(),
         };
         let told = busy.hangs(Duration::from_secs_f64(taking / 1000.0));
         let line = serde_json::json!({

@@ -23,21 +23,20 @@ pub(crate) fn told(error: &Error) -> Map<String, Value> {
     told.insert("error".to_owned(), error.to_string().into());
     told.insert("error_code".to_owned(), error.code().into());
     if let Some(fault) = error.fault() {
-        let kind = if fault.at.draws {
-            "frame_function"
-        } else {
-            "rule"
+        let busy = thrum_link::pulse::Busy {
+            turn: 0,
+            name: fault.at.name.to_owned(),
+            tick: fault.at.tick,
+            kind: fault.at.into(),
         };
-        let mut place = Map::new();
-        place.insert(kind.to_owned(), fault.at.name.into());
-        place.insert("tick".to_owned(), fault.at.tick.into());
+        let mut place = busy.fault();
         if let Some(line) = &fault.line {
-            place.insert("at".to_owned(), line.clone().into());
+            place["at"] = line.clone().into();
         }
         if !fault.hands.is_empty() {
-            place.insert("entities".to_owned(), json!(fault.hands));
+            place["entities"] = json!(fault.hands);
         }
-        told.insert("fault".to_owned(), place.into());
+        told.insert("fault".to_owned(), place);
     }
     told
 }
@@ -77,8 +76,13 @@ impl Stopped {
 impl TestGame {
     /// Whether the game waits at a failure of its own code.
     pub(in crate::game) fn is_stopped(&self) -> bool {
-        let stopped = self.screen.stopped.as_ref();
-        stopped.is_some_and(|stopped| stopped.waits)
+        self.stopped().is_some()
+    }
+
+    /// The failure that the game waits at. One that was tried again and has not come back is over.
+    pub(super) fn stopped(&self) -> Option<&Stopped> {
+        let stopped = self.screen.stopped.as_deref();
+        stopped.filter(|stopped| stopped.waits)
     }
 
     /// Stay at the last tick that worked, because of this error.
@@ -124,10 +128,47 @@ impl TestGame {
         })
     }
 
-    /// A tick of the game's rules worked, so what failed before is over.
+    /// A tick of the game's rules worked, so what failed before is over. A tool may have stepped it.
     pub(in crate::game) fn worked(&mut self) {
-        if self.screen.stopped.is_some() && !self.authority.state.paused() {
-            self.screen.stopped = None;
+        self.screen.stopped = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{Error, Game, Res, Resource, Result, Scene, Tick, seconds};
+
+    #[test]
+    fn a_failure_that_is_over_is_told_no_more_although_a_tool_stepped_past_it() -> Result {
+        #[expect(
+            clippy::needless_pass_by_value,
+            reason = "a rule takes its parameters by value"
+        )]
+        fn sink(tick: Tick, left: Res<'_, Left>) -> Result {
+            if tick.in_scene() > seconds(0.05) && left.0 > 0 {
+                return Err(Error::invalid("hero", "sank"));
+            }
+            Ok(())
         }
+        #[derive(Resource)]
+        struct Left(u32);
+        let mut game = Game::new("Marsh")
+            .scene(|scene: &mut Scene| {
+                scene.resource(Left(1));
+                scene.rules(sink);
+            })
+            .test()?;
+        game.dev_pause()?;
+        assert!(game.again(|game| game.dev_step(9)).is_err());
+        let told = game.dev_status_value();
+        assert_eq!(told["stopped"]["fault"]["tick"], 5, "{told}");
+        // It is tried again, and fails again.
+        assert!(game.again(|game| game.dev_step(1)).is_err());
+        assert!(game.is_stopped());
+        game.set_resource(Left(0))?;
+        game.again(|game| game.dev_step(1))?;
+        assert!(game.dev_status_value().get("stopped").is_none());
+        assert!(game.authority.state.paused());
+        Ok(())
     }
 }

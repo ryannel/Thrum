@@ -24,18 +24,18 @@ mod window;
 use super::Game;
 use crate::Result;
 
-/// Deliver a newly constructed [`Game`] from a dynamically loaded macOS development library.
+/// Make a [`Game`] with the function of a dynamically loaded macOS development library, and deliver it.
 ///
 /// ```
 /// # #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
-/// fn deliver(game: thrum::Game) {
+/// fn deliver(game: fn() -> thrum::Game) {
 ///     thrum::__dev_deliver_game(game);
 /// }
 /// ```
 #[cfg(all(feature = "dev", target_os = "macos"))]
 #[doc(hidden)]
-pub fn __dev_deliver_game(game: Game) {
-    mac::host_dylib::deliver_game(game);
+pub fn __dev_deliver_game(game: fn() -> Game) {
+    mac::host_dylib::deliver_game(crate::fault::made(game));
 }
 
 /// Entry point for the persistent macOS two-part development host.

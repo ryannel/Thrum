@@ -18,6 +18,21 @@ impl Game {
         Ok(())
     }
 
+    /// Keep what the game is at in this file, where the tool that started the program reads it.
+    ///
+    /// ```no_run
+    /// use thrum::{Game, Scene};
+    /// let sketch = Game::new("Sketch").scene(|_: &mut Scene| {});
+    /// let _watched = sketch.__watched_in(std::path::Path::new("pulse"));
+    /// ```
+    #[doc(hidden)]
+    pub fn __watched_in(self, file: &std::path::Path) -> Self {
+        #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+        crate::fault::beat(file);
+        let _ = file;
+        self
+    }
+
     /// Start the game as `thrum check` does, and say what nothing in its description uses. The
     /// entities are left to the game that runs next, which says it of its own.
     pub(super) fn checked_start(self) -> Result<super::TestGame> {

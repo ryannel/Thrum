@@ -88,6 +88,13 @@ impl Changes {
         Ok(())
     }
 
+    /// The files as they are, in one number.
+    pub(super) fn digest(&self) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        self.tried.hash(&mut hasher);
+        hasher.finish()
+    }
+
     pub(super) fn settling(&self) -> bool {
         self.pending.is_some()
     }

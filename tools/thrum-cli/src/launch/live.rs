@@ -92,7 +92,9 @@ impl Live {
         self.started = started;
         // It waits for a correction, which may be the code that it has.
         host.code_unconfirmed = true;
-        connected(&host.tools.bridge)?;
+        if let Some(program) = &host.program {
+            program.connected()?;
+        }
         if let Some(shaders) = &self.native_shaders {
             request(
                 &host.tools.bridge,
@@ -124,6 +126,7 @@ impl Live {
             assets: &self.assets,
             legacy: legacy.as_deref(),
             structured_findings: true,
+            agent: self.command.mcp,
             launch_jobs: None,
             web: self.web.clone(),
             compiler: self.compiler.clone(),
@@ -268,7 +271,10 @@ fn promote_code(
         // A program whose rule hangs hears nothing, and one may have begun to hang just now.
         program.free()?;
         let mut answer = ask();
-        if program.free()? {
+        // Nothing but the saved code calls `game`, so asking again would hang again.
+        let makes = |hang: Value| hang["fault"]["function"].is_string();
+        let makes = host.tools.bridge.hanging().is_some_and(makes);
+        if program.free()? && !makes {
             answer = ask();
             // The saved code itself hangs as it starts, so the game stays with what it had.
             program.free()?;
@@ -286,7 +292,7 @@ fn promote_code(
     } else {
         // A changed engine cannot be installed into this process. Validate
         // its entry before closing the current window or offscreen host.
-        mac_reload::preflight(cargo, &built.built, &built.pass)?;
+        mac_reload::preflight(cargo, &host.session, &built.built, &built.pass)?;
         built.accepted(cargo)?;
         host.code_unconfirmed = true;
         host.native = None;
@@ -306,8 +312,8 @@ fn promote_code(
         let keep = host.session.0.join("kept");
         // The run of the program before is not this one's.
         let _gone = crate::fs::remove_dir_all(&keep);
-        host.program = Some(Program::start(launch, &keep, true, &host.tools.bridge)?);
-        connected(&host.tools.bridge)?;
+        let program = Program::start(launch, &keep, true, &host.tools.bridge)?;
+        host.program.insert(program).connected()?;
         let why = if whole {
             "an example of the repository compiles the engine with itself"
         } else {
@@ -481,17 +487,6 @@ impl Promotion {
     }
 }
 
-pub(super) fn connected(bridge: &Bridge) -> Result<()> {
-    let start = Instant::now();
-    while !bridge.ready() {
-        if start.elapsed() > Duration::from_secs(30) {
-            return Err("no dev link after the host restarted".into());
-        }
-        thread::sleep(Duration::from_millis(12));
-    }
-    Ok(())
-}
-
 pub(super) fn request(bridge: &Bridge, query: Value) -> Result<Value> {
     let reply = bridge.reload_request(query, Duration::from_secs(20))?;
     if reply.get("error").is_some() {
@@ -611,7 +606,9 @@ impl AgentGame {
                 live.attempted = self.watch.published();
                 latest = self.reload();
                 revision += 1;
-                let _reported = writeln!(std::io::stderr().lock(), "THRUM_RELOAD={latest}");
+                // In one piece, because what the game prints is written beside it.
+                let line = format!("THRUM_RELOAD={latest}\n");
+                let _reported = std::io::stderr().lock().write_all(line.as_bytes());
                 // A second save might have arrived during the build.
                 continue;
             }

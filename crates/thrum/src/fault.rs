@@ -12,11 +12,8 @@ use crate::{Error, error::Diagnostic, made::Made};
 #[cfg(feature = "dev")]
 pub(crate) use dev::{Hand, hand, lend, missing, refused};
 
-#[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
-pub(crate) use dev::beat;
-
 #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
-pub(crate) use dev::tell_hangs;
+pub(crate) use dev::{beat, tell_hangs};
 
 #[cfg(feature = "dev")]
 mod dev;
@@ -25,35 +22,46 @@ pub(crate) mod said;
 #[cfg(all(test, feature = "dev"))]
 mod tests;
 
-/// The rule or the frame function that runs.
+/// What kind of the game's own code runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kind {
+    Rule,
+    /// It draws a picture and makes no tick.
+    Frame,
+    /// The function `game` itself.
+    #[cfg(feature = "dev")]
+    Game,
+}
+
+/// The game's own code that runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct At {
     pub(crate) name: &'static str,
     /// The tick a rule makes, or the last one before a picture.
     pub(crate) tick: u64,
-    /// Whether it draws a picture and makes no tick.
-    pub(crate) draws: bool,
+    pub(crate) kind: Kind,
 }
 
 impl At {
     pub(crate) const fn rule(name: &'static str, tick: u64) -> Self {
-        let draws = false;
-        Self { name, tick, draws }
+        let kind = Kind::Rule;
+        Self { name, tick, kind }
     }
 
     pub(crate) const fn picture(name: &'static str, tick: u64) -> Self {
-        let draws = true;
-        Self { name, tick, draws }
+        let kind = Kind::Frame;
+        Self { name, tick, kind }
     }
 }
 
 impl fmt::Display for At {
     fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Self { name, tick, .. } = self;
-        if self.draws {
-            write!(output, "frame function {name} after tick {tick}")
-        } else {
-            write!(output, "rule {name} at tick {tick}")
+        match self.kind {
+            Kind::Rule => write!(output, "rule {name} at tick {tick}"),
+            Kind::Frame => write!(output, "frame function {name} after tick {tick}"),
+            #[cfg(feature = "dev")]
+            Kind::Game => write!(output, "the game's own `{name}`"),
         }
     }
 }
@@ -94,6 +102,24 @@ pub(crate) fn run<O>(at: At, function: impl FnOnce() -> O) -> Result<O, Error> {
     #[cfg(feature = "dev")]
     let _scope = dev::Scope::enter(at);
     caught(function).map_err(|error| error.failed(at))
+}
+
+/// Make the game with its own function `game`, which can fail and hang as a rule does.
+///
+/// ```
+/// use thrum::{Game, Scene};
+/// let game = || Game::new("Sketch").scene(|_: &mut Scene| {});
+/// assert!(thrum::__derive::made(game).is_ok());
+/// ```
+#[cfg(feature = "dev")]
+#[doc(hidden)]
+pub fn made(game: impl FnOnce() -> crate::Game) -> Result<crate::Game, Error> {
+    let at = At {
+        name: thrum_link::pulse::GAME,
+        tick: 0,
+        kind: Kind::Game,
+    };
+    run(at, game)
 }
 
 /// Run rules again that ran before, so that nobody hears twice what they say.
@@ -139,7 +165,9 @@ fn panicked(payload: &(dyn Any + Send)) -> Error {
         return Error::refused("T0307", "", words, thrum_link::pulse::DEEP);
     }
     #[cfg(feature = "dev")]
-    if let Some(entity) = dev::missed().filter(|_| words.contains(NOTHING)) {
+    if words.contains(NOTHING)
+        && let Some(entity) = line.as_deref().and_then(dev::missed)
+    {
         cause.push_str(
             &format_args!(" (the query it asked last does not hold entity {entity})").to_string(),
         );

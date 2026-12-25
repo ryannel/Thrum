@@ -1,6 +1,6 @@
 //! The running program of a Mac game, and what becomes of the session when a rule ends or hangs it.
 //!
-//! The program notes in a file which rule it is at, and keeps its run beside it ([`thrum_link::pulse`]).
+//! The program notes in a file what it is at ([`thrum_link::pulse`]), and keeps its run beside it.
 //! A thread here reads the first. When a rule does not come back it tells every caller which one, and
 //! after a while it ends the program and starts it again, which goes on from the last tick that worked
 //! and waits there. A program that a rule ended starts again in the same way.
@@ -19,22 +19,21 @@ use std::{
 };
 
 use serde_json::{Value, json};
-use thrum_link::pulse::{self, Busy, HANGS};
+use thrum_link::pulse::{self, Busy, HANGS, Kind};
 
 use crate::{
     Result,
     fs::{self, Run as _},
+    starts::{self, TOLD},
     tools_page::Bridge,
 };
 
 const LOOK: Duration = Duration::from_millis(40);
-/// How long a rule takes before anybody hears of it.
-const TOLD: Duration = Duration::from_secs(1);
 /// How long a rule takes before the program is started again without it.
 const ENDS: Duration = Duration::from_secs(10);
 /// The same for the first ticks, which make the world.
 const MAKES: Duration = Duration::from_secs(60);
-/// The most times in a row that a program starts again within [`OFTEN`].
+/// The most times that a program which ends by itself starts again within [`OFTEN`].
 const AGAIN: usize = 4;
 const OFTEN: Duration = Duration::from_secs(60);
 /// The last lines of its standard error that a program's end is explained with.
@@ -76,7 +75,13 @@ struct Held {
     words: Arc<Mutex<VecDeque<String>>>,
     /// The rule it is at, and since when.
     at: Option<(Busy, Instant)>,
+    /// When it started again since it last had new code or made a tick.
     again: VecDeque<Instant>,
+    /// Whether it has stood at its last tick since it started. From then on its rules run only when
+    /// somebody asks for a tick.
+    stands: bool,
+    /// The tick at which it ended last.
+    ended_at: Option<u64>,
     /// How often it was started again.
     started: usize,
     /// It ended for good, and why.
@@ -107,6 +112,8 @@ impl Program {
             words,
             at: None,
             again: VecDeque::new(),
+            stands: false,
+            ended_at: None,
             started: 0,
             over: None,
         }));
@@ -148,17 +155,33 @@ impl Program {
             .env("THRUM_DEV_GAME_DYLIB", library);
     }
 
-    /// If a rule hangs it, start it again now, at the tick before that rule. A saved file needs a
-    /// program that listens.
+    /// Something was saved, which needs a program that listens. If a rule hangs it, start it again
+    /// now, at the tick before that rule. How often it ended before the save counts no more.
     pub(super) fn free(&self) -> Result<bool> {
         let mut held = lock(&self.held);
+        held.again.clear();
         let Some(fault) = self.bridge.hanging() else {
             return Ok(false);
         };
         held.end_and_go_on(&fault, &self.bridge)?;
         drop(held);
-        super::live::connected(&self.bridge)?;
+        self.connected()?;
         Ok(true)
+    }
+
+    /// Wait until it answers, or hear why it never will.
+    pub(super) fn connected(&self) -> Result<()> {
+        let start = Instant::now();
+        while !self.bridge.ready() {
+            if let Some(over) = self.over() {
+                return Err(over.to_string().into());
+            }
+            if start.elapsed() > Duration::from_secs(30) {
+                return Err("no dev link after the host restarted".into());
+            }
+            thread::sleep(Duration::from_millis(12));
+        }
+        Ok(())
     }
 }
 
@@ -236,7 +259,10 @@ impl Held {
             return;
         }
         match self.child.try_wait() {
-            Ok(None) => self.look_at_rule(bridge),
+            Ok(None) => {
+                self.stands |= bridge.ready();
+                self.look_at_rule(bridge);
+            }
             Ok(Some(status)) => self.ended(status, bridge),
             Err(_) => {}
         }
@@ -298,29 +324,21 @@ impl Held {
         // What it wrote last may still be on its way through the pipe.
         thread::sleep(Duration::from_millis(30));
         let words = self.words.lock().unwrap_or_else(PoisonError::into_inner);
-        let deep = words
-            .iter()
-            .any(|line| line.contains("overflowed its stack"));
-        let last = words
-            .iter()
-            .rev()
-            .find(|line| !line.trim().is_empty() && !line.starts_with("note:"));
-        let last = last.cloned().unwrap_or_default();
-        drop(words);
+        let said = words.iter().map(String::as_str);
         let fault = match self.busy() {
             Some(busy) => {
-                let error = if deep {
-                    busy.overflows()
-                } else {
-                    format!("T0307: {busy}: ended the program ({status}). It said last: {last}")
-                };
+                let error = starts::ended_in(&busy, status, said);
                 json!({"error": error, "error_code": "T0307", "fault": busy.fault()})
             }
             None => json!({
-                "error": format!("the game's program ended ({status}), and no rule was running. It said last: {last}"),
+                "error": format!(
+                    "the game's program ended ({status}), and no rule was running. It said last: {}",
+                    starts::last_said(said)
+                ),
                 "error_code": "no-answer",
             }),
         };
+        drop(words);
         if let Err(error) = self.go_on(status, &fault, bridge) {
             say(&format!("the game could not start again: {error}"));
             let why = fault["error"].as_str().map(str::to_owned);
@@ -332,12 +350,26 @@ impl Held {
     fn go_on(&mut self, status: ExitStatus, fault: &Value, bridge: &Bridge) -> Result<()> {
         let why = fault["error"].as_str().unwrap_or_default().to_owned();
         self.at = None;
+        let busy = self.busy();
+        let tick = busy.as_ref().map(|busy| busy.tick);
+        // It stood and waited, so somebody asked for the tick that ended it, or for one before the
+        // picture that did.
+        let asked = busy.is_some_and(|busy| busy.kind != Kind::Frame) || tick > self.ended_at;
+        if std::mem::take(&mut self.stands) && asked {
+            self.again.clear();
+        }
+        self.ended_at = tick;
         self.again.retain(|again| again.elapsed() < OFTEN);
         let run = self.keep.join("run.thrum-rec");
         let kept = self.goes_on && run.exists();
         if !kept || self.again.len() >= AGAIN {
-            bridge.failed(fault);
-            let why = Some(why);
+            let mut fault = fault.clone();
+            if kept {
+                let times = self.again.len() + 1;
+                fault["error"] = format!("{why} The program ended {times} times within a minute, so it was not started again. Correct this and start the game anew.").into();
+            }
+            bridge.failed(&fault);
+            let why = fault["error"].as_str().map(str::to_owned);
             self.over = Some(Ended { status, why });
             return Ok(());
         }
@@ -405,7 +437,7 @@ mod tests {
     fn a_rule_that_hangs_is_told_to_everybody_and_its_program_starts_again() {
         let (program, bridge, keep) = program("hangs", "echo hello");
         let pulse = Pulse::in_file(&keep.join(pulse::FILE)).unwrap();
-        pulse.begin("marsh::rules::fall_in", 30, false);
+        pulse.begin("marsh::rules::fall_in", 30, Kind::Rule);
         let start = Instant::now();
         until(|| bridge.hanging().is_some());
         assert!(start.elapsed() >= TOLD);
@@ -456,10 +488,41 @@ mod tests {
                 .contains("It said last: thread main has overflowed"),
             "{ended}"
         );
+        assert!(ended.to_string().contains("ended 5 times within a minute"));
+        // Nobody waits for a program that is over.
+        let why = program.connected().unwrap_err().to_string();
+        assert_eq!(why, ended.to_string());
         let log = json!({"client": "mcp", "requests": [{"id": 1, "request": "log"}]});
         let log = bridge.poll(&log).unwrap();
         let faults = log[0]["result"]["faults"].as_array().unwrap();
         assert_eq!(faults.len(), AGAIN + 1, "{faults:?}");
+        drop(program);
+        fs::remove_dir_all(keep).unwrap();
+    }
+
+    #[test]
+    fn a_program_that_somebody_asked_for_the_tick_that_ends_it_starts_again_as_often_as_it_takes() {
+        let (program, _, keep) = program("asked", "echo hello");
+        let ends = |kind: Kind, tick: u64, stands: bool| {
+            let mut held = lock(&program.held);
+            let pulse = Pulse::in_file(&keep.join(pulse::FILE)).unwrap();
+            pulse.begin("marsh::rules::fall_in", tick, kind);
+            held.stands = stands;
+            let fault = json!({"error": "T0318: it hangs", "error_code": HANGS});
+            held.end_and_go_on(&fault, &program.bridge).unwrap();
+            held.over.is_none()
+        };
+        // An agent steps into the same rule again and again, or draws after one tick more.
+        assert!((0..2 * AGAIN).all(|_| ends(Kind::Rule, 31, true)));
+        assert!((40..50).all(|tick| ends(Kind::Frame, tick, true)));
+        // Every save begins anew, although no program ever came up in between.
+        for _ in 0..2 * AGAIN {
+            assert!(ends(Kind::Rule, 31, false));
+            assert!(!program.free().unwrap());
+        }
+        // One that draws the same picture again ends by itself.
+        assert!((0..AGAIN).all(|_| ends(Kind::Frame, 31, true)));
+        assert!(!ends(Kind::Frame, 31, true));
         drop(program);
         fs::remove_dir_all(keep).unwrap();
     }

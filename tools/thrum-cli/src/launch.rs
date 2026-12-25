@@ -391,7 +391,7 @@ fn launch_game(
                     |parts, pass| {
                         live.verify_start()?;
                         stages::time("check_start_ms", || {
-                            mac_reload::preflight(cargo, parts, pass)
+                            mac_reload::preflight(cargo, &session, parts, pass)
                         })
                     },
                 )
@@ -569,6 +569,11 @@ fn native(
         launch.stdin(std::process::Stdio::null());
     }
     Ok(launch)
+}
+
+/// The state of the files that the game is built from.
+pub(crate) fn saved_files(cargo: &Cargo<'_>) -> Result<u64> {
+    changes::Changes::new(cargo).map(|changes| changes.digest())
 }
 
 struct Edits {

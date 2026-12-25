@@ -877,7 +877,7 @@ impl<'a> Session<'a> {
                 }
                 if requests == "status" {
                     return Err(Refusal::new("no-answer", format!(
-                        "the game did not answer status in {:.0} s, and none of its rules hangs. A Mac window draws, and so answers, only while its display is awake. One that draws off-screen may be compiling its shaders. Ask again.",
+                        "the game did not answer status in {:.0} s, and neither `game()` nor a rule of it hangs. A Mac window draws, and so answers, only while its display is awake. One that draws off-screen may be compiling its shaders. Ask again.",
                         deadline.as_secs_f64()
                     )).into());
                 }

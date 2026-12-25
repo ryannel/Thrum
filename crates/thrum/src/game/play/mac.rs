@@ -85,15 +85,13 @@ pub(super) fn measure(
 /// Play a checked game, once what its program was started with is something it takes.
 pub(super) fn launch(game: Game) -> Result {
     let options = LaunchOptions::read()?;
+    #[cfg(feature = "dev")]
+    options.keep();
     check_or_launch(game, options)
 }
 
 /// Check a game for the tool that built it, before it opens anything, or play it.
 fn check_or_launch(game: Game, options: LaunchOptions) -> Result {
-    #[cfg(feature = "dev")]
-    if let Some(folder) = &options.keep {
-        super::super::recording::kept::keep_in(folder)?;
-    }
     #[cfg(feature = "dev")]
     if let Some(pass) = &options.check_candidate {
         game.verify_dev_rules(pass)?;
@@ -608,6 +606,19 @@ impl LaunchOptions {
                 .map_err(|refused| wrong_value(flag, &shown, &refused))?;
         }
         Ok(options)
+    }
+
+    /// Keep what the program is at where the tool says. One that plays also keeps its run there, and
+    /// tells the tool what the game says.
+    #[cfg(feature = "dev")]
+    fn keep(&self) {
+        let Some(folder) = &self.keep else {
+            return;
+        };
+        crate::fault::beat(&folder.join(thrum_link::pulse::FILE));
+        if self.check_candidate.is_none() {
+            super::super::recording::kept::keep_in(folder);
+        }
     }
 
     /// Read one argument that the program was started with.

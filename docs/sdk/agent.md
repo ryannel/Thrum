@@ -128,7 +128,7 @@ a `dbg!`. Each line of the source has one row, however often it spoke:
 ```
 
 `log` with `{"about":"c"}` searches all that is kept for what an entity said, and `log` with `{"about":"leak"}` for a
-rule or for words. [`trace_input`](why.md#trace-a-key-press-or-touch) lists what one tick said, under `log`.
+rule or for words. `matched` says which of the three it found. [`trace_input`](why.md#trace-a-key-press-or-touch) lists what one tick said, under `log`.
 
 A rule or a frame function that fails answers the call that ran it. `fault` holds its `rule` or
 `frame_function`, its `tick`, the line `at` which it failed and the `entities` in hand. The game then waits
@@ -137,7 +137,8 @@ correction and `reload`, and it goes on from that tick. `time` runs the same tic
 
 A rule that never comes back is told as `T0318` to whoever asks for anything, within two seconds. Correct
 the file and call `reload` as always: the game goes on at the tick before
-([what happens meanwhile](errors.md#when-a-rule-fails-hangs-or-crashes)).
+([what happens meanwhile](errors.md#when-a-rule-fails-hangs-or-crashes)). `start` and `check` are refused in the
+same way when the first tick or `game()` itself does not come back.
 
 ## Play as a player does
 

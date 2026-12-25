@@ -4,24 +4,34 @@
 use std::{
     backtrace::{Backtrace, BacktraceStatus},
     cell::{Cell, RefCell},
-    panic::{self, PanicHookInfo},
+    panic::{self, Location, PanicHookInfo},
     sync::{
         Mutex, Once, PoisonError,
         atomic::{AtomicU64, Ordering},
     },
 };
 
-use super::{At, words};
+use thrum_link::pulse;
+
+use super::{At, Kind, words};
 use crate::{Entity, made};
 
 #[cfg(all(feature = "play", target_arch = "wasm32"))]
 pub(super) mod page;
 #[cfg(not(target_arch = "wasm32"))]
 mod watch;
-#[cfg(all(feature = "play", target_os = "macos"))]
-pub(crate) use watch::beat;
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) use watch::tell_hangs;
+pub(crate) use watch::{beat, tell_hangs};
+
+impl From<At> for pulse::Kind {
+    fn from(at: At) -> Self {
+        match at.kind {
+            Kind::Rule => Self::Rule,
+            Kind::Frame => Self::Frame,
+            Kind::Game => Self::Game,
+        }
+    }
+}
 
 /// The most entities a failure names, which are those of the loops it was in.
 const HANDS: usize = 3;
@@ -31,8 +41,8 @@ thread_local! {
     /// The number of this call of a rule or a frame function, or zero.
     static CALL: Cell<u64> = const { Cell::new(0) };
     static IN_HAND: Cell<[Option<Entity>; HANDS]> = const { Cell::new([None; HANDS]) };
-    /// The entity that a query was asked for last and does not hold.
-    static MISSED: Cell<Option<Entity>> = const { Cell::new(None) };
+    /// The entity that a query was asked for last and does not hold, and where it was asked.
+    static MISSED: Cell<Option<(Entity, &'static Location<'static>)>> = const { Cell::new(None) };
     /// Whether an error was made in this call, so that a loop which ends early ends because of it.
     static REFUSED: Cell<bool> = const { Cell::new(false) };
     static PANIC: RefCell<Option<Panic>> = const { RefCell::new(None) };
@@ -65,7 +75,7 @@ impl Scope {
         MISSED.set(None);
         REFUSED.set(false);
         #[cfg(not(target_arch = "wasm32"))]
-        watch::pulse().begin(at.name, at.tick, at.draws);
+        watch::pulse().begin(at.name, at.tick, at.into());
         let call = CALLS.fetch_add(1, Ordering::Relaxed);
         Self(AT.replace(Some(at)), CALL.replace(call))
     }
@@ -148,9 +158,12 @@ pub(super) fn hands() -> Vec<String> {
         .collect()
 }
 
-/// The entity that a query was asked for last and does not hold.
-pub(super) fn missed() -> Option<Entity> {
-    MISSED.take()
+/// The entity that this line of the game asked a query for, which does not hold it. What another line
+/// asked has nothing to do with a failure here.
+pub(super) fn missed(line: &str) -> Option<Entity> {
+    let (entity, asked) = MISSED.take()?;
+    let asked = format!("{}:{}:", asked.file(), asked.line());
+    line.starts_with(&asked).then_some(entity)
 }
 
 /// An error was made. A loop that ends now ends because of it.
@@ -160,8 +173,9 @@ pub(crate) fn refused() {
 
 /// A query does not hold this entity.
 #[cold]
+#[track_caller]
 pub(crate) fn missing(entity: Entity) {
-    MISSED.set(Some(entity));
+    MISSED.set(Some((entity, Location::caller())));
 }
 
 /// The entity that a loop over a query is at.
