@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 use thrum_playtest::protocol::SHORTEST_WAIT;
 
 use super::{
+    explore, found,
     run::{self, Found, Request},
     told, watch,
 };
@@ -50,6 +51,25 @@ const FLAGS: &[Flag] = &[
         "<tick>",
         "With --watch, where to start (default: four seconds around the end of the shorter play)",
     ),
+    Flag::new(
+        "--explore",
+        "Search the game with a player that needs no scenario, and say what is wrong and how far it gets",
+    ),
+    Flag::taking(
+        "--seed",
+        "<seed>",
+        "With --explore, the seed of the world and of the search (default 0)",
+    ),
+    Flag::taking(
+        "--ticks",
+        "<count>",
+        "With --explore, how many ticks to play in all (default 3000000)",
+    ),
+    Flag::taking(
+        "--goal",
+        "<word>[=<value>]",
+        "With --explore, what counts as the game's end, such as phase=Cleared",
+    ),
     FORMAT,
 ];
 
@@ -59,11 +79,15 @@ fn schema() -> Value {
         "properties": {
             "scenario": text("The scenario to play. Leave it out to play the only one, or to list them."),
             "seeds": whole("How many seeds to play. Default 1000.", 1, Some(1_000_000)),
-            "first_seed": whole("The first seed. Default 0.", 0, None),
+            "first_seed": whole("The first seed, or the one to explore. Default 0.", 0, None),
             "settings": {"type": "object", "additionalProperties": true,
                 "description": "Settings of the game for every play, by the keys in `catalog`."},
             "compare": {"type": "object", "additionalProperties": true,
                 "description": "Setting keys, each with the values to compare, such as {\"feel.jump_speed\": [14, 18]}. One value is compared with the game's own."},
+            "explore": {"type": "boolean",
+                "description": "Search the game with no scenario: what breaks, where a player is stuck, falls out or never gets, and what an edit changed."},
+            "ticks": whole("With explore, ticks in all. Default 3000000.", 10_000, Some(1_000_000_000)),
+            "goal": text("With explore, the game's end, such as `phase=Cleared` or `Run.key`."),
             "jobs": whole("Plays at once. Default: every core.", 1, Some(512)),
             "watch": whole("Play this one seed and keep four seconds as a take under each variant, for `takes`.", 0, None),
             "watch_from": whole("With watch, the tick to start from. Default: around the end of the shorter play.", 1, None),
@@ -83,6 +107,7 @@ pub(crate) fn entries() -> Vec<CommandEntry> {
             &[
                 "thrum playtest [<scenario>] [--seeds <count>|<first>..<last>] [--set <key>=<value>]...",
                 "    [--compare <key>=<value>[,<value>...]]... [--jobs <count>] [--stuck-after <seconds>] [--message-format text|json]",
+                "thrum playtest --explore [<scenario>] [--seed <seed>] [--ticks <count>] [--goal <word>[=<value>]] [--set <key>=<value>]... [--jobs <count>]",
                 "thrum playtest [<scenario>] --watch <seed> [--from <tick>] [--set <key>=<value>]... [--compare <key>=<value>[,<value>...]]...",
             ],
             run_cli,
@@ -93,7 +118,7 @@ pub(crate) fn entries() -> Vec<CommandEntry> {
 
 fn tool() -> McpEntry {
     McpEntry::new(
-        "Play a scenario over many seeds with no window. Gives each number's spread, which setting is better and how surely, every way a play broke, and recordings for `trace_input`.",
+        "Play a scenario over many seeds with no window. Gives each number's spread, which setting is better and how surely, every way a play broke, and recordings for `trace_input`. With `explore`, a player that needs no scenario searches the game for what is wrong.",
         schema(),
         run_mcp,
     )
@@ -109,6 +134,15 @@ fn answer(
 ) -> Result<(Value, String)> {
     crate::metadata::game_folder(directory)?;
     let request = Request::read(given)?;
+    if let Some(search) = explore::Search::read(given)? {
+        let started = Instant::now();
+        let explored = explore::search(directory, environment, &request, &search, json, told)?;
+        let took = started.elapsed().as_secs_f64();
+        let mut document = explore::document(&explored, directory)?;
+        document["seconds"] = took.into();
+        shorten(&mut document);
+        return Ok((document, found::report(&explored, directory, took)));
+    }
     let found = run::prepare(
         directory,
         environment,
@@ -207,6 +241,10 @@ fn asked(args: &[String]) -> std::result::Result<Value, String> {
             }
             continue;
         }
+        if flag == "--explore" {
+            given.insert("explore".into(), true.into());
+            continue;
+        }
         let (flag, value) = if let Some((flag, value)) = flag.split_once('=') {
             (flag, value.to_owned())
         } else {
@@ -237,6 +275,15 @@ fn asked(args: &[String]) -> std::result::Result<Value, String> {
             }
             "--jobs" => {
                 given.insert("jobs".into(), number()?.into());
+            }
+            "--seed" => {
+                given.insert("first_seed".into(), number()?.into());
+            }
+            "--ticks" => {
+                given.insert("ticks".into(), number()?.into());
+            }
+            "--goal" => {
+                given.insert("goal".into(), value.into());
             }
             "--watch" => {
                 given.insert("watch".into(), number()?.into());
@@ -369,6 +416,40 @@ mod tests {
         // A worker speaks four times a second, so a shorter wait would stop plays that go well.
         let hasty = given("--stuck-after 0.1").unwrap();
         assert!(arguments::check("playtest", &tool(), &hasty).is_err());
+    }
+
+    #[test]
+    fn a_search_is_asked_for_by_one_flag_and_keeps_to_what_is_its_own() {
+        let line =
+            "--explore --seed 3 --ticks 400000 --goal Climb.lit --set feel.gravity=40 --jobs 2";
+        let call = json!({
+            "explore": true,
+            "first_seed": 3,
+            "ticks": 400_000,
+            "goal": "Climb.lit",
+            "settings": {"feel.gravity": 40},
+            "jobs": 2,
+        });
+        assert_eq!(given(line).unwrap(), call);
+        arguments::check("playtest", &tool(), &call).unwrap();
+        let search = explore::Search::read(&call).unwrap().expect("a search");
+        assert_eq!((search.seed, search.ticks), (3, 400_000));
+        assert_eq!(search.goal.as_deref(), Some("Climb.lit"));
+        assert!(
+            explore::Search::read(&given("--seeds 5").unwrap())
+                .unwrap()
+                .is_none()
+        );
+        for (line, why) in [
+            (
+                "--explore --seeds 5",
+                "`seeds` is for the plays of a scenario",
+            ),
+            ("--goal phase=Cleared", "Ask for it with `explore`"),
+        ] {
+            let refused = explore::Search::read(&given(line).unwrap());
+            assert!(refused.err().unwrap().to_string().contains(why), "{line}");
+        }
     }
 
     #[test]
