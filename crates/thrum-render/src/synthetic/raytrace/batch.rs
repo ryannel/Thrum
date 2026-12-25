@@ -43,9 +43,11 @@ pub(crate) struct RayBatchResult {
     pub distance: f32,
     /// `0` = miss, `1` = front face, `2` = back face, `3` = the back of a mesh that closes no volume.
     pub hit_kind: u32,
-    pub padding0: u32,
-    pub padding1: u32,
-    pub padding2: u32,
+    /// The luminance of what lamps and glowing things give, and of what has bounced before.
+    pub lamps: f32,
+    pub bounced: f32,
+    /// What the sky gives level ground at this moment, the same for every ray.
+    pub sky: f32,
 }
 
 /// Traces batches of rays through `ray_hit_radiance_raw`.
@@ -190,8 +192,9 @@ mod layout_tests {
     fn ray_batch_wgsl_records_match_rust_layout() {
         let source = format!(
             "const RAY_HIT_INV_PI: f32 = 0.31830988618;\n\
-             struct RayHitRaw {{ hit: bool, front_face: bool, sheet: bool, distance: f32, radiance: vec3<f32> }}\n\
-             fn ray_hit_radiance_raw(_o: vec3<f32>, _d: vec3<f32>, _r: f32, _l: bool) -> RayHitRaw {{ return RayHitRaw(false, true, false, 1.0, vec3(0.0)); }}\n\
+             struct RayHitRaw {{ hit: bool, front_face: bool, sheet: bool, distance: f32, radiance: vec3<f32>, lamps: f32, bounced: f32 }}\n\
+             fn environment_diffuse(_n: vec3<f32>) -> vec3<f32> {{ return vec3(0.1); }}\n\
+             fn ray_hit_radiance_raw(_o: vec3<f32>, _d: vec3<f32>, _r: f32, _l: bool) -> RayHitRaw {{ return RayHitRaw(false, true, false, 1.0, vec3(0.0), 0.0, 0.0); }}\n\
              struct EnvironmentReflection {{ radiance: vec3<f32>, split_sum: vec2<f32>, light: vec3<f32> }}\n\
              fn environment_reflection(_d: vec3<f32>, _r: f32, _c: f32) -> EnvironmentReflection {{ return EnvironmentReflection(vec3(0.1), vec2(0.0), vec3(0.1)); }}\n{}\n{}",
             wgsl!("synthetic/raytrace/batch_records.wgsl"),
@@ -244,6 +247,9 @@ mod layout_tests {
                 ("radiance", offset_of!(RayBatchResult, radiance)),
                 ("distance", offset_of!(RayBatchResult, distance)),
                 ("hit_kind", offset_of!(RayBatchResult, hit_kind)),
+                ("lamps", offset_of!(RayBatchResult, lamps)),
+                ("bounced", offset_of!(RayBatchResult, bounced)),
+                ("sky", offset_of!(RayBatchResult, sky)),
             ],
         );
     }
