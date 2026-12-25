@@ -92,6 +92,13 @@ pub(super) fn replace(
     )))]
     let _ = assets;
     next.dev_link = current.dev_link.take();
+    {
+        let earlier = current.candidate.edit_pool.lock();
+        let makers = &earlier.expect("structural edit pool").makers;
+        let mut pool = next.candidate.edit_pool.lock();
+        let pool = pool.as_mut().expect("structural edit pool");
+        pool.makers.inherit(makers);
+    }
     next.screen.tool_hold = current.screen.tool_hold;
     next.screen.input.aims.carry_on(&current.screen.input.aims);
     next.carry_seats(current);

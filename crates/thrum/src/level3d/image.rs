@@ -52,7 +52,8 @@ impl Recipe {
             }
             last = id.0;
             let solid = Solid::read(&mut input)?;
-            pieces.push(Piece { id, solid });
+            let made = crate::made::Made::default();
+            pieces.push(Piece { id, solid, made });
         }
         let held = count::<(crate::Mark, crate::Vec3)>(&mut input, limit)?;
         let mut marks = Vec::with_capacity(held);
@@ -202,6 +203,7 @@ mod tests {
                 .map(|(id, solid)| Piece {
                     id: LevelPiece(id),
                     solid,
+                    made: crate::made::Made::default(),
                 })
                 .collect(),
             marks: vec![(Mark::new("start"), vec3(4, 0, 1))],
@@ -286,6 +288,7 @@ mod tests {
             pieces: vec![Piece {
                 id: LevelPiece(1),
                 solid: Solid::Terrain(hill, Layer::new("rock")),
+                made: crate::made::Made::default(),
             }],
             marks: Vec::new(),
         };

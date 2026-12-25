@@ -89,6 +89,17 @@ pub(super) struct Solids {
     reported_rate: Cell<Option<(Option<QualityState>, u32)>>,
 }
 
+/// What a row of the scene shows.
+#[cfg(feature = "dev")]
+pub(super) enum Owner {
+    /// The scene's level ground.
+    Ground,
+    /// The model of the entity in a world slot.
+    Slot(u32),
+    /// A piece of the level.
+    Piece(u64),
+}
+
 /// What the renderer holds of the world, kept between pictures.
 struct Retained {
     level: LevelModels,
@@ -454,6 +465,25 @@ impl Solids {
             cuts.get(handle.slot as usize).copied().unwrap_or(0),
             held,
         )
+    }
+
+    /// What a row of the scene shows.
+    #[cfg(feature = "dev")]
+    pub(super) fn owner(&self, row: u32) -> Option<Owner> {
+        let Some(place) = row.checked_sub(1) else {
+            return Some(Owner::Ground);
+        };
+        if place < self.capacity * POOLS {
+            return Some(Owner::Slot(place % self.capacity));
+        }
+        let retained = self.retained.borrow();
+        retained.level.piece_of(row).map(Owner::Piece)
+    }
+
+    /// The rows that show the model of the entity in a world slot.
+    #[cfg(feature = "dev")]
+    pub(super) fn rows_of(&self, slot: u32) -> impl Iterator<Item = u32> + '_ {
+        (0..POOLS).map(move |pool| self.slot(pool, slot))
     }
 
     /// The scene to prepare: row 0 is the ground, and every other row waits for an entity.
@@ -1262,6 +1292,7 @@ mod tests {
             body: [[0.1, 0.0, 0.0], [0.0, 0.1, 0.0], [0.0, 0.0, 0.1]],
             surface: std::f32::consts::PI * 0.04,
             glow: true,
+            made: crate::made::Made::default(),
         };
         let round = lamp(&bulb);
         assert!((round.candela[0] - 63.66).abs() < 0.1, "{round:?}");

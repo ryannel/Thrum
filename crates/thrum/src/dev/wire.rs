@@ -51,14 +51,11 @@ pub(crate) enum Request {
         #[serde(default)]
         minds: bool,
     },
-    /// Why one pixel of a 3D picture looks as it does.
-    Pixel {
-        x: u32,
-        y: u32,
-        /// Draw the game without one part of its picture at a time as well. True unless it says no.
-        #[serde(default)]
-        parts: Option<bool>,
-    },
+    /// What one pixel of the picture is, and why it looks as it does. With no place, what the
+    /// person points at.
+    Pixel(Pointed),
+    /// Have the person's pointer pick things until this subscription ends, and hear what it finds.
+    WatchPointing,
     FrameCosts {
         #[serde(default)]
         operation: CostOperation,
@@ -223,13 +220,40 @@ pub(crate) enum Request {
     },
 }
 
+/// Where a tool points.
+#[derive(Default, Deserialize)]
+#[cfg_attr(
+    not(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    )),
+    expect(dead_code, reason = "only a game with a picture answers")
+)]
+pub(crate) struct Pointed {
+    #[serde(default)]
+    pub(crate) x: Option<u32>,
+    #[serde(default)]
+    pub(crate) y: Option<u32>,
+    /// Name this entity, and not a pixel's.
+    #[serde(default)]
+    pub(crate) entity: Option<String>,
+    /// Mark it for the person at the screen. With no place and no entity, take the mark away.
+    #[serde(default)]
+    pub(crate) show: bool,
+    /// Draw the game without one part of its picture at a time as well.
+    #[serde(default)]
+    pub(crate) parts: bool,
+}
+
 /// A pixel an agent asked about, until the host has drawn the answer.
 #[cfg(all(feature = "play", target_os = "macos"))]
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct PixelAsk {
     pub(crate) id: u64,
     pub(crate) pixel: [u32; 2],
     pub(crate) parts: bool,
+    /// What the pixel is, which was asked first.
+    pub(crate) identity: Value,
 }
 
 #[derive(Clone, Copy, Default, Deserialize)]
@@ -291,6 +315,17 @@ pub(crate) struct Connection {
     pub(crate) viewport: Option<[f32; 2]>,
     #[cfg(all(feature = "play", target_os = "macos"))]
     pub(crate) pixel: Option<PixelAsk>,
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(crate) pointing: super::pointing::Pointing,
+    /// The tick of the last picture that was sent.
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(crate) pictured: Option<u64>,
     /// Frame costs of pictured submissions, while an agent asks for them.
     pub(crate) costs: super::costs::Recorder,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
@@ -359,6 +394,16 @@ impl Connection {
             settling: 0,
             #[cfg(all(feature = "play", target_os = "macos"))]
             pixel: None,
+            #[cfg(all(
+                feature = "play",
+                any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+            ))]
+            pointing: super::pointing::Pointing::default(),
+            #[cfg(all(
+                feature = "play",
+                any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+            ))]
+            pictured: None,
             costs: super::costs::Recorder::default(),
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             pending_content: None,

@@ -372,6 +372,54 @@ impl Retained {
     }
 }
 
+/// What has a slot of the scene's sprite table.
+#[cfg(feature = "dev")]
+pub(super) enum Owner<'a> {
+    /// The world slot of an entity's shape.
+    Shape(u32),
+    Sprite(Entity),
+    Tile {
+        piece: LevelPiece,
+        sheet: &'a str,
+        /// Its cell of the map, across and down.
+        cell: [i64; 2],
+    },
+}
+
+#[cfg(feature = "dev")]
+impl Retained {
+    /// The slots that the entity in a world slot may be drawn in: its shape's and its sprite's.
+    pub(super) fn slots_of(&self, slot: u32) -> Vec<u32> {
+        let sprite = self.sprites.get(slot as usize).copied().flatten();
+        let sprite = sprite.map(|_| self.sprite_slot_start + slot);
+        std::iter::once(slot).chain(sprite).collect()
+    }
+
+    pub(super) fn owner(&self, slot: u32, rows_of: impl Fn(u128) -> usize) -> Option<Owner<'_>> {
+        if slot < self.sprite_slot_start {
+            return Some(Owner::Shape(slot));
+        }
+        let index = (slot - self.sprite_slot_start) as usize;
+        if let Some(sprite) = self.sprites.get(index) {
+            return sprite.map(|sprite| Owner::Sprite(sprite.entity));
+        }
+        self.tiles.layers.iter().find_map(|(&piece, layer)| {
+            let (_, row) = layer.rows.iter().find(|(known, _)| *known == slot)?;
+            let origin = [layer.origin.x.float(), layer.origin.y.float()].map(f64::from);
+            let size = f64::from(row.scale[0]).max(f64::EPSILON);
+            #[expect(clippy::cast_possible_truncation, reason = "a cell of a map")]
+            let [across, up] =
+                [0, 1].map(|axis| ((row.position[axis] - origin[axis]) / size).floor() as i64);
+            let rows = i64::try_from(rows_of(layer.map)).unwrap_or(i64::MAX);
+            Some(Owner::Tile {
+                piece,
+                sheet: &layer.sheet,
+                cell: [across, rows - 1 - up],
+            })
+        })
+    }
+}
+
 /// The layer entity shapes are drawn on.
 const SHAPES: i32 = 0;
 

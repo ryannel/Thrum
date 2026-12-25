@@ -473,8 +473,12 @@ impl<S: SceneType> Scene<S> {
     /// let mut valley = thrum::Scene::<()>::default();
     /// valley.ground(Terrain::shaped(1_024, 1, height).material(SoilAsset::GRASS).on(GROUND));
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn ground(&mut self, ground: impl Into<crate::Ground>) {
-        self.definition.ground = Some(ground.into());
+        self.definition.ground = Some(crate::Ground {
+            made: crate::made::Made::here(),
+            ..ground.into()
+        });
     }
 
     /// Say what the place of this 3D scene does to its sounds. The screen's `Screen<Acoustics>`

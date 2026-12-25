@@ -202,6 +202,8 @@ impl Default for Sky {
 pub struct Ground {
     pub(crate) shape: GroundShape,
     pub(crate) layer: Option<Layer>,
+    /// The line that gave it to the scene.
+    pub(crate) made: crate::made::Made,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -221,6 +223,7 @@ impl Ground {
         Self {
             shape: GroundShape::Flat(Self::plain()),
             layer: None,
+            made: crate::made::Made::default(),
         }
     }
 
@@ -244,6 +247,7 @@ impl Ground {
                 GroundShape::Land(land) => GroundShape::Land(land.material(material)),
             },
             layer: self.layer,
+            made: self.made,
         }
     }
 
@@ -290,6 +294,7 @@ impl From<Terrain> for Ground {
         Self {
             shape: GroundShape::Land(land),
             layer: None,
+            made: crate::made::Made::default(),
         }
     }
 }

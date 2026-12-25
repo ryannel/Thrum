@@ -10,6 +10,7 @@ use crate::{
     Collider2d, Data, Error, Hit, Layer, Layers, Move2d, Num, Rect, Result, Swept, Vec2,
     content::Catalog,
     data::DataWriter,
+    made::Made,
     rule::params::{Context, Param, ParameterList, ReadContext, ReadOnly},
     runtime::Requests,
     space::{BodyPath, Filter, Geometry, planar},
@@ -42,6 +43,7 @@ struct Piece {
     id: LevelPiece,
     solid: SolidPiece,
     sheet: Option<Arc<str>>,
+    made: Made,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -51,6 +53,17 @@ pub(crate) struct Recipe {
 }
 
 impl Recipe {
+    /// The line that added a piece.
+    #[cfg(all(
+        feature = "dev",
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(crate) fn made(&self, id: LevelPiece) -> Made {
+        let piece = self.pieces.iter().find(|piece| piece.id == id);
+        piece.map_or_else(Made::default, |piece| piece.made)
+    }
+
     #[cfg(feature = "dev")]
     pub(crate) fn trace_pieces(&self) -> serde_json::Value {
         self.pieces
@@ -925,6 +938,7 @@ impl LevelMut2d<'_> {
             .get_or_insert(error);
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn add(&mut self, solid: SolidPiece, sheet: Option<Arc<str>>) -> LevelPiece {
         let limit = self.limit;
         let recipe = self.recipe();
@@ -943,7 +957,13 @@ impl LevelMut2d<'_> {
         };
         recipe.next = next;
         let id = LevelPiece(next);
-        recipe.pieces.push(Piece { id, solid, sheet });
+        let made = Made::here();
+        recipe.pieces.push(Piece {
+            id,
+            solid,
+            sheet,
+            made,
+        });
         id
     }
 
@@ -953,6 +973,7 @@ impl LevelMut2d<'_> {
     /// use thrum::prelude::*;
     /// fn start(mut level: LevelMut2d, map: &Tilemap) { level.load(map); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn load(&mut self, map: &Tilemap) -> TileLoad<'_> {
         self.clear();
         self.stage_map(map, Vec2::ZERO)
@@ -966,10 +987,12 @@ impl LevelMut2d<'_> {
     ///     level.add_tiles(map, vec2(16, 0)).piece()
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn add_tiles(&mut self, map: &Tilemap, origin: Vec2) -> TileLoad<'_> {
         self.stage_map(map, origin)
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn stage_map(&mut self, map: &Tilemap, origin: Vec2) -> TileLoad<'_> {
         let mut piece = LevelPiece(0);
         if let Some(key) = map.key.filter(|key| self.content.tiles.contains_key(key)) {

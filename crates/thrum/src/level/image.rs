@@ -96,7 +96,13 @@ impl Recipe {
                 _ if has_sheet => return Err(StateDecodeError::Invalid),
                 _ => None,
             };
-            pieces.push(Piece { id, solid, sheet });
+            let made = crate::made::Made::default();
+            pieces.push(Piece {
+                id,
+                solid,
+                sheet,
+                made,
+            });
         }
         Ok(Self { next, pieces })
     }
@@ -135,11 +141,13 @@ mod tests {
                         Layer::new("wall"),
                     ),
                     sheet: None,
+                    made: crate::made::Made::default(),
                 },
                 Piece {
                     id: LevelPiece(4),
                     solid: SolidPiece::Map(2, vec2(1, 0)),
                     sheet: Some(Arc::from("snow")),
+                    made: crate::made::Made::default(),
                 },
             ],
         }

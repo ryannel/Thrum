@@ -3,4 +3,5 @@ Sheet(
     unit: 16.0,
     origin: Center,
     frames: ["corners", "white", "dot"],
+    tiles: {"white": Tile(fill: 1)},
 )
