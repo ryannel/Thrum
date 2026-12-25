@@ -58,7 +58,7 @@ pub struct Figure {
     /// use thrum::prelude::*;
     /// const CROUCHED: Stance = Stance::new("person", "CROUCHED");
     /// #[derive(Actions)]
-    /// struct Walk { #[bind(KeyC)] crouch: Button }
+    /// struct Walk { #[bind(Key::C)] crouch: Button }
     /// fn sneak(mut people: Query<(&Player, &mut Figure)>, input: Inputs<Walk>) {
     ///     for (player, figure) in &mut people {
     ///         let low = input.of(*player).crouch.held;
@@ -235,7 +235,7 @@ impl Figure {
     /// use thrum::prelude::*;
     /// const WAVE: ModelClip = ModelClip::new("person", "Wave", 1.6);
     /// #[derive(Actions)]
-    /// struct Walk { #[bind(KeyG)] wave: Button }
+    /// struct Walk { #[bind(Key::G)] wave: Button }
     /// fn greet(mut people: Query<(&Player, &mut Figure)>, input: Inputs<Walk>, tick: Tick) {
     ///     for (player, figure) in &mut people {
     ///         if input.of(*player).wave.pressed { figure.play(WAVE, tick); }

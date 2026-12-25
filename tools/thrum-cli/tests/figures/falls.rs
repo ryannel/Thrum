@@ -7,6 +7,40 @@ use super::{
     with_people,
 };
 
+/// The limbs of the third-person template's person, as its catalog has them.
+pub(super) const LIMBS: &[[f32; 9]] = &[
+    [
+        0.0, 0.0, -0.054, 0.9115, 0.004, 0.054, 0.9115, 0.004, 0.1296,
+    ],
+    [1.0, 0.0, 0.0, 1.0315, 0.009, 0.0, 1.2015, 0.009, 0.1271],
+    [2.0, 1.0, 0.0, 1.2015, 0.009, 0.0, 1.4365, 0.0058, 0.1519],
+    [
+        3.0, 2.0, 0.0, 1.4365, 0.0058, 0.0004, 1.6557, -0.0223, 0.1102,
+    ],
+    [
+        4.0, 2.0, -0.175, 1.3566, 0.0086, -0.2104, 1.1044, 0.0219, 0.0504,
+    ],
+    [
+        5.0, 4.0, -0.2104, 1.1044, 0.0219, -0.2243, 0.8073, -0.0476, 0.0415,
+    ],
+    [
+        4.0, 2.0, 0.175, 1.3566, 0.0086, 0.2104, 1.1044, 0.0219, 0.0504,
+    ],
+    [
+        5.0, 6.0, 0.2104, 1.1044, 0.0219, 0.2243, 0.8073, -0.0476, 0.0415,
+    ],
+    [
+        6.0, 0.0, -0.09, 0.9115, 0.004, -0.0985, 0.4934, -0.0355, 0.126,
+    ],
+    [
+        7.0, 8.0, -0.0985, 0.4934, -0.0355, -0.095, 0.085, 0.0, 0.061,
+    ],
+    [
+        6.0, 0.0, 0.09, 0.9115, 0.004, 0.0985, 0.4934, -0.0355, 0.126,
+    ],
+    [7.0, 10.0, 0.0985, 0.4934, -0.0355, 0.095, 0.085, 0.0, 0.061],
+];
+
 const STILL: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 const HEAD: Socket = Socket::new("person", "HEAD", [0.0, 1.55, -0.06], STILL);
 const HAND: Socket = Socket::new("person", "RIGHT_HAND", [0.25, 0.75, -0.03], STILL);
@@ -223,4 +257,12 @@ fn a_fall_is_the_same_again_and_whatever_is_drawn_of_it() -> Result {
     };
     assert_eq!(fall(false)?, fall(true)?);
     Ok(())
+}
+
+#[test]
+fn the_limbs_are_those_of_the_template() {
+    let art = include_str!("../../templates/3d/src/art.rs");
+    let bare = |text: &str| text.replace(char::is_whitespace, "").replace(",]", "]");
+    let rows: Vec<String> = LIMBS.iter().map(|row| bare(&format!("{row:?}"))).collect();
+    assert!(bare(art).contains(&rows.join(",")), "{rows:?}");
 }

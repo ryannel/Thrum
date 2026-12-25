@@ -713,8 +713,9 @@ pub(crate) struct Part<'a> {
 }
 
 /// The stances of a model, the places on its body, the limbs that it falls with and its meshes that
-/// swing: the constant that names each in its module, and its name. Files have clips and meshes of one name, and names that differ
-/// only by a dot, so a taken constant gets a word or a number after it.
+/// swing: the constant that names each in its module, and its name. Files have clips and meshes of
+/// one name, and names that differ only by a dot, so a taken constant gets a word or a number after
+/// it.
 pub(crate) fn parts(record: &Value) -> impl Iterator<Item = Part<'_>> {
     let clips = record["clips"].as_array().into_iter().flatten();
     let clips = clips.filter_map(|clip| Some(constant(clip["name"].as_str()?)));
@@ -1189,7 +1190,16 @@ fn insert_model<'a>(root: &mut Module<'a>, record: &'a Value, model: &'a str) ->
             PartKind::Limbs => {
                 let limbs = record.as_array().ok_or("a model's limbs are no list")?;
                 let limbs: Result<Vec<_>, _> = limbs.iter().map(numbers).collect();
-                let limbs = limbs?.join(",\n    ");
+                // As rustfmt leaves a list of numbers, so that it finds nothing to do here.
+                let rows = limbs?.into_iter().map(|row| {
+                    let own = &row[1..row.len() - 1];
+                    if own.len() > 60 {
+                        format!("[\n        {own},\n    ]")
+                    } else {
+                        row
+                    }
+                });
+                let limbs = rows.collect::<Vec<_>>().join(",\n    ");
                 ("Limbs", format!("{model:?},\n&[\n    {limbs},\n]"))
             }
         };
@@ -1296,7 +1306,7 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
         if lines.len() > 1 {
             writeln!(output, "{name} ::thrum::{constructor}(")?;
             for line in lines.iter().flat_map(|line| line.split('\n')) {
-                let comma = if line.ends_with("&[") { "" } else { "," };
+                let comma = if line.ends_with('[') { "" } else { "," };
                 writeln!(output, "{indent}    {line}{comma}")?;
             }
             writeln!(output, "{indent});")?;

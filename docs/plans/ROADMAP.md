@@ -91,6 +91,7 @@ designer, and as a player's machine. Their findings set this order.
 | Made in code | Rings, tapers, shapes turned and swept, and brick, boards, tiles and paper on any shape, with no file | The second newcomer's house again, in fewer lines, looking papered and boarded |
 | Outdoors | Woods, rain that falls and wets, boats and crates that float ([design](next/world.md)) | A shed in a storm: dry floor, wet yard; a boat on a lake that climbs two metres |
 | Surfaces | A maker's own surface and picture shaders in 3D, textures on built-in shapes, and glass | A dissolve, an outline and a window at dusk, each in under thirty lines |
+| Faces | A mouth and eyes that move: the shapes of a face from its file, set by a frame function | A person says a line and blinks, near the camera, on the Mac and in Chrome |
 
 River Gun, which patches the engine today, then builds without its patches.
 

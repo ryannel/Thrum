@@ -54,7 +54,7 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 
 | Not built | What there is instead | Chapter |
 |---|---|---|
-| active ragdoll, keep balance after a push, stagger | `Ragdoll` falls limp and gets up again. A blow that fells nobody is `Shown::flinch` | [Have people act](acting.md#take-a-blow) |
+| active ragdoll, keep balance after a push, stagger | `Ragdoll` falls limp and gets up again. A blow that fells nobody is `ShownModel::flinch` | [Have people act](acting.md#take-a-blow) |
 | flag, curtain, sail, skirt, cloth on a line | `ClothPart`, for a cloak that a person wears | [Give somebody a cloak](cloth.md) |
 | rope, cable, soft body, jelly, squash physics, spring bones, hair physics | `Tether3d` holds a thing within a length, short links with `Ball3d` make a chain, and a cloak swings | [Doors, chains and cranes](joints.md) |
 | destruction, destructible mesh, fracture, breakable walls, shatter | Joints that break, or a rule that puts pieces in the place of the whole | [Doors, chains and cranes](joints.md) |

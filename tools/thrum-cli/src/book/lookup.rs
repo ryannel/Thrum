@@ -400,7 +400,7 @@ mod tests {
         assert!(told.contains("Weather::overcast"), "{told}");
         for (name, answer) in [
             ("blend shape", "Not built. Instead:"),
-            ("ragdoll", "In Thrum it is `Ragdoll`"),
+            ("knockout", "In Thrum it is `Ragdoll::fall(velocity)`"),
             ("clouds", "In Thrum it is `Weather`"),
             ("rigidbody", "In Thrum it is `Body3d`"),
         ] {

@@ -95,7 +95,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Kick the camera for a shot or a landing in 3D | `camera.kick(Kick::up(1.5))` on `Screen<Camera3d>` | [Make a 3D game feel good](feel.md) |
 | Make a person or an animal walk | A `Figure` beside its `Model` | [Make a person walk](figures.md) |
 | Have a person wave, reload, roll or crouch | `figure.play`, `figure.perform` and `figure.stance` | [Have people act](acting.md#wave-crouch-and-roll) |
-| Put a torch, a sword or a rifle in somebody's hand | `person::RIGHT_HAND` on a prefab's part, and `figure.right_arm` | [Have people act](acting.md#hold-a-torch) |
+| Put a torch, a sword or a rifle in somebody's hand | A prefab's part with the model's own `Socket`: `PrefabDef::new(hero).part(HAND, RIGHT_HAND)`, and `figure.right_arm` | [Have people act](acting.md#hold-a-torch) |
 | Turn a head to who passes, or aim | `figure.look_at`, `figure.aim_at` | [Have people act](acting.md#look-at-who-passes-and-aim) |
 | Show that somebody was hit | `shown.of(who).flinch(push)` | [Have people act](acting.md#take-a-blow) |
 | Sound a footstep and leave a print, by what is under it | `Footsteps` in a frame function | [Have people act](acting.md#hear-every-step) |
@@ -234,12 +234,12 @@ shows its section first.
 | ladder, climbing, climb a wall, climbing animation | `Figure`, whose `climbing` your rule sets | [Make a person walk](figures.md#jump-ride-and-climb) |
 | HDR display, extended dynamic range, EDR | `Look::standard()`: highlights go above white on a Mac screen that can, and nowhere else | [Light a 3D scene](light3d.md#the-look) |
 | locomotion, walk cycle, foot placement, foot ik, foot planting, feet on slopes, foot sliding, humanoid, animal, quadruped, horse, walking animation, run animation, idle animation | `Figure` | [Make a person walk](figures.md) |
-| animation layer, avatar mask, upper body animation, upper body mask, emote, montage, wave, reload, crouch, crouching, dodge, dodge roll | `Figure::play`, `Figure::perform`, `Figure::stance` | [Have people act](acting.md#wave-crouch-and-roll) |
-| bone attachment, bone socket, hand socket, socket on a model, attach to a bone, equip, weapon in hand, sword in the hand, hold an item, inverse kinematics, IK, two bone IK, hand IK | `person::RIGHT_HAND`, `Figure::right_arm` | [Have people act](acting.md#hold-a-torch) |
+| animation layer, avatar mask, upper body animation, upper body mask, emote, montage, reload, crouch, crouching, dodge, dodge roll | `Figure::play`, `Figure::perform`, `Figure::stance` | [Have people act](acting.md#wave-crouch-and-roll) |
+| bone attachment, bone socket, hand socket, socket on a model, attach to a bone, equip, weapon in hand, sword in the hand, hold an item, inverse kinematics, IK, two bone IK, hand IK | `PrefabDef::part(HAND, RIGHT_HAND)`, `Figure::right_arm` | [Have people act](acting.md#hold-a-torch) |
 | head tracking, head look, look at the player with the head, aim at a target with the arms, aim offset, aim constraint | `Figure::look_at`, `Figure::aim_at` | [Have people act](acting.md#look-at-who-passes-and-aim) |
-| hit reaction, flinch | `Shown::flinch` | [Have people act](acting.md#take-a-blow) |
+| hit reaction, flinch | `ShownModel::flinch(push)` | [Have people act](acting.md#take-a-blow) |
 | foot event, animation event, animation notify, footprint, sound of a step | `Footsteps` | [Have people act](acting.md#hear-every-step) |
-| ragdoll, limp body, death animation, knockout, fall over | `Ragdoll` | [Have people act](acting.md#fall-and-get-up-again) |
+| ragdoll, limp body, death animation, knockout, fall over | `Ragdoll::fall(velocity)`, `Ragdoll::rise()` | [Have people act](acting.md#fall-and-get-up-again) |
 | cloth, cloth simulation, cape, cloak | `ClothPart`, a mesh whose name begins with Cloak | [Give somebody a cloak](cloth.md) |
 | navmesh, navigation mesh, NavigationAgent3D, NavMeshAgent, nav agent, pathfinding, crowd, steering, path finding, follow a path, move to a point, follow the player, chase the player, companion, NavigationServer3D, obstacle avoidance, avoidance, navigation obstacle, crowd avoidance | `Walker3d::walk_to`, `Walkable3d::way` | [Characters with a mind of their own](minds.md) |
 | enemy AI, NPC, AI perception, line of sight, vision cone, stealth, patrol, guard, AI, enemy, enemies, monster, boss, hearing, game AI, intelligent enemies, AI partner | `Senses3d::sees` beside a `Walker3d` | [Characters with a mind of their own](minds.md#a-guard-who-looks-and-listens) |

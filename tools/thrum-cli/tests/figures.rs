@@ -159,7 +159,7 @@ pub(super) mod rules {
 
     fn faller(joined: Joined) -> impl Spawn {
         let (at, body, walker, model, figure) = person(joined);
-        let falls = Ragdoll::new(super::art::r#person::LIMBS);
+        let falls = Ragdoll::new(Limbs::new("person", super::falls::LIMBS));
         (at, body, walker, model, figure, falls, Trip::default())
     }
 
@@ -240,14 +240,6 @@ pub(super) mod rules {
         }
     }
 }
-
-#[path = "../templates/3d/src/art.rs"]
-#[expect(
-    dead_code,
-    unreachable_pub,
-    reason = "a catalog is a module of a game, and here it is one of a test"
-)]
-mod art;
 
 /// The person that the third-person template brings and those of `tests/fixtures/people`, cooked
 /// once for each test's process. Nothing drops a static, so the folder has an owner that outlives it.

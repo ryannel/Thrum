@@ -142,7 +142,9 @@ fn back(lies: &Lies, dt: f32) -> Lies {
 }
 
 #[cfg(test)]
-#[test]
-fn a_figure_gets_up_for_as_long_as_the_rules_say() {
-    assert!((crate::Ragdoll::RISE.num().float() - rise::SECONDS).abs() < 1e-6);
+mod tests {
+    #[test]
+    fn a_figure_gets_up_for_as_long_as_the_rules_say() {
+        assert!((crate::Ragdoll::RISE.num().float() - super::rise::SECONDS).abs() < 1e-6);
+    }
 }
