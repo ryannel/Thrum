@@ -286,6 +286,8 @@ pub fn fly(
     at.position = next;
 }
 
+/// The place on the ground there, under any trunk: `ground_height` would answer with the trunk's top.
 fn on_ground(level: Level3d<'_>, at: Vec3) -> Vec3 {
-    vec3(at.x, level.ground_height(at.x, at.z).unwrap_or(at.y), at.z)
+    let down = level.ray(vec3(at.x, 200, at.z), vec3(at.x, -200, at.z));
+    down.on(GROUND).first_hit().map_or(at, |hit| hit.point)
 }

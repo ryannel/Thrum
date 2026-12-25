@@ -1,7 +1,26 @@
 //! The wood as a rule finds it, with no window.
 
 use thrum::prelude::*;
-use woods::rules::{CABIN, CRATE, Kite, TREES, Woods};
+use woods::rules::{CABIN, CRATE, Kite, TREES, Walker, Woods};
+
+#[test]
+fn a_walker_goes_past_the_trunks_on_the_ground() -> Result {
+    // Round and round between the trees, short of the cabin.
+    let mut game = woods::game().test_in(Woods {
+        pace: 9,
+        turns: 17,
+        ..Woods::default()
+    })?;
+    let walker = game.find::<With<Walker>>()[0];
+    let mut last = game.get::<Transform3d>(walker)?.position;
+    for _ in 0..1_300 {
+        game.step()?;
+        let at = game.get::<Transform3d>(walker)?.position;
+        assert!((at.y - last.y).abs() < num(0.5), "from {last:?} to {at:?}");
+        last = at;
+    }
+    Ok(())
+}
 
 /// Whether a trunk stands within so many metres of a place.
 fn trunk_by(level: Level3d<'_>, (x, z): (i32, i32), metres: Num) -> bool {
@@ -24,8 +43,9 @@ fn no_tree_stands_in_the_river_or_the_cabin_and_a_gust_lifts_the_kite() -> Resul
     let mut trees = 0;
     for x in (-250..250).step_by(2) {
         for z in (-250..250).step_by(2) {
-            let foot = level.ground_height(x, z).unwrap_or_default();
-            if level.solid_at(vec3(x, foot + 1, z)) == Some(TREES) {
+            // The highest solid there, which is the top of a trunk where one stands.
+            let top = level.ground_height(x, z).unwrap_or_default();
+            if level.solid_at(vec3(x, top - 1, z)) == Some(TREES) {
                 trees += 1;
                 assert_eq!(level.water((x, z)), None);
             }
