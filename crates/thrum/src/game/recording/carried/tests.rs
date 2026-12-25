@@ -179,8 +179,13 @@ fn a_turn_goes_on_under_rules_that_were_edited_since() -> Result {
     // The first jump already takes the world elsewhere.
     assert_eq!(status["parted_from_recording"], 4);
     assert!(!game.is_carrying());
-    // The turn is over, and the world stands under the tool's own pause.
+    // The turn is over, and the world stands on its last tick. A tool that goes on holds the clock
+    // by a pause of its own.
+    assert!(game.stands_at_the_end() && !game.authority.state.paused());
+    let ended = game.committed_tick();
+    game.dev_step(1)?;
     assert!(game.authority.state.paused());
+    assert_eq!(game.committed_tick(), ended + 2);
     assert_eq!(climbed(&game).1, 15);
     Ok(())
 }

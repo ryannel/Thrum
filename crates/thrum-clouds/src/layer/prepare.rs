@@ -103,11 +103,10 @@ impl Layer {
         );
         let lighting =
             super::light::Lighting::new(surface, weather, &environment, ground.is_some())?;
-        let sparse_stops = weather.volume.local_volumes() && ground.is_none() && shapes.is_none();
         let ground_stops = ground.is_some();
         let stops = if ground_stops {
-            Stops::PerPixel
-        } else if sparse_stops {
+            Stops::SparseGround
+        } else if weather.volume.local_volumes() && shapes.is_none() {
             Stops::SparseSky
         } else {
             Stops::Centre
@@ -123,7 +122,7 @@ impl Layer {
             [texture.width(), texture.height()] == capacity.map(|side| side.div_ceil(2))
         });
         let textures = retained.map_or_else(
-            || transport_textures(device, capacity, stops != Stops::Centre),
+            || transport_textures(device, capacity, stops.per_pixel()),
             |layer| layer.textures.clone(),
         );
         let uniform_entry = binding::uniform(
@@ -182,7 +181,6 @@ impl Layer {
         ];
         let use_textures = weather.volume.use_textures();
         trace_entries.extend(crate::WeatherVolume::read_layout(20, 21, 22, use_textures));
-        trace_entries.push(binding::storage(23, wgpu::ShaderStages::COMPUTE, false, 0));
         let light_cache = {
             let (fine, coarse) = weather.volume.light_levels();
             super::light_cache::LightCache::new(
@@ -191,16 +189,39 @@ impl Layer {
                 &fine,
                 coarse
                     .map(|bricks| bricks.slots)
-                    .filter(|_| stops == Stops::SparseSky),
+                    .filter(|_| stops != Stops::Centre),
+                ground_stops,
             )
         };
+        // Ground skies have no local light cache, and need its storage slot for the list of land.
+        if !ground_stops {
+            trace_entries.push(binding::storage(23, wgpu::ShaderStages::COMPUTE, false, 0));
+        }
         if ground.is_some() {
             trace_entries.extend(GroundField::layout(FIRST));
             trace_entries.extend(LightTable::layout());
         }
+        if stops.per_pixel() {
+            trace_entries.push(super::temporal::rejected_entry());
+        }
         let trace_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some(TRACE),
             entries: &trace_entries,
+        });
+        let input = declaration(TRACE, AfterOpaqueKind::Compute, Vec::new()).input_layout(device);
+        // The pass that keeps or lists land marches nothing. With a layout of its own, the stops
+        // it reads take none of the textures that the trace may have on a portable device.
+        let surface_entries = trace_entries
+            .iter()
+            .filter(|entry| super::trace_group::SURFACE.contains(&entry.binding))
+            .copied()
+            .collect::<Vec<_>>();
+        let surface_shares = surface_entries.iter().map(|entry| entry.binding).collect();
+        let surface_layout = stops.per_pixel().then(|| {
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("cloud trace surface"),
+                entries: &[&surface_entries[..], &super::temporal::kept_entries()].concat(),
+            })
         });
         let views: Vec<_> = weather.textures()[..2]
             .iter()
@@ -210,7 +231,6 @@ impl Layer {
                     ..Default::default()
                 })
             })
-            .chain(textures.iter().map(super::stop_view))
             .chain(sun.products().iter().map(|t| {
                 t.create_view(&wgpu::TextureViewDescriptor {
                     dimension: Some(wgpu::TextureViewDimension::D2Array),
@@ -223,7 +243,7 @@ impl Layer {
             resource: params.as_entire_binding(),
         }];
         entries.extend(views.iter().enumerate().map(|(i, v)| wgpu::BindGroupEntry {
-            binding: [1, 2, 3, 4, 5, 6, 7][i],
+            binding: [1, 2, 5, 6, 7][i],
             resource: wgpu::BindingResource::TextureView(v),
         }));
         entries.push(wgpu::BindGroupEntry {
@@ -247,35 +267,38 @@ impl Layer {
             },
         ]);
         entries.extend(weather.volume.read_entries(20, 21, 22));
-        entries.push(wgpu::BindGroupEntry {
-            binding: 23,
-            resource: light_cache.buffer.as_entire_binding(),
-        });
+        if !ground_stops {
+            entries.push(wgpu::BindGroupEntry {
+                binding: 23,
+                resource: light_cache.buffer.as_entire_binding(),
+            });
+        }
         if let Some((field, phases, band, _)) = ground {
             entries.extend(field.entries(FIRST));
             entries.extend(phases.entries(band));
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        let trace_bindings = super::resize::TraceBindings::new(&trace_layout, &entries);
-        let trace_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some(TRACE),
-            layout: &trace_layout,
-            entries: &entries,
-        });
-        let input = declaration(TRACE, AfterOpaqueKind::Compute, Vec::new()).input_layout(device);
+        let trace_bindings = super::trace_group::TraceBindings::new(
+            &trace_layout,
+            surface_layout
+                .as_deref()
+                .map(|layout| (layout, surface_shares)),
+            &entries,
+        );
         let mut layouts = vec![Some(&environment.layout), Some(&input), Some(&trace_layout)];
-        // Sparse stops never draw placed shapes, so their trace takes the
-        // fourth group for the retained stops that land blocks keep.
-        let land_layout = (stops == Stops::SparseSky).then(|| super::temporal::land_layout(device));
         if let Some(shapes) = shapes {
             layouts.push(Some(&shapes.layout));
-        } else if let Some(land) = &land_layout {
-            layouts.push(Some(land));
         }
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some(TRACE),
             bind_group_layouts: &layouts,
             immediate_size: 0,
+        });
+        let surface_pipeline = surface_layout.as_ref().map(|layout| {
+            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("cloud trace surface"),
+                bind_group_layouts: &[Some(&environment.layout), Some(&input), Some(layout)],
+                immediate_size: 0,
+            })
         });
         let quality = accepted.map_or(
             super::Quality {
@@ -308,6 +331,7 @@ impl Layer {
         let recipe = super::programs::Recipe {
             device: device.clone(),
             layout: pipeline_layout,
+            surface: surface_pipeline,
             shader: super::programs::Shader {
                 environment: environment.shader_source.clone(),
                 shapes: shapes.is_some(),
@@ -354,8 +378,9 @@ impl Layer {
             &compose_layout,
             environment.exposure_buffers(),
             retained.map(|layer| &layer.temporal),
-            land_layout.as_ref(),
+            stops.per_pixel(),
         );
+        let trace_groups = trace_bindings.bind(device, &textures, &temporal.targets);
         #[cfg(not(target_arch = "wasm32"))]
         let resize_bindings = super::resize::Bindings {
             trace: trace_bindings,
@@ -392,7 +417,7 @@ impl Layer {
                 compose,
                 field_pipeline,
                 field_overlay: crate::FieldOverlay::Off,
-                trace_group,
+                trace_groups,
                 cost_arm: (crate::shade::CostArm::Production, false),
                 march_arm: crate::shade::MarchArm::Production,
                 billow_detail: super::BillowDetail::Enabled,

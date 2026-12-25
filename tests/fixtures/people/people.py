@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write people with the traits of two common free packs, for the tests of `Figure`.
+"""Write people with the traits of common free packs, for the tests of `Figure`.
 
 No file of either pack is here. The bones' names, their axes, the poses they rest in, the names of
 the clips and the way the files are split are those that the packs' pages and public projects that
@@ -10,7 +10,10 @@ what only the real files can still show.
   their own +y, resting with the arms out. The character has no clip. Two files of motion hold them,
   on the same skeleton without a shape.
 - `mannequin.glb`: like Quaternius's universal library. A tall person of 67 joints with fingers and
-  helper bones, resting with the arms halfway down, with captured-looking clips in one file.
+  helper bones, resting with the arms halfway down, with captured-looking clips in one file. It
+  crouches, goes wounded, and aims and loads a rifle.
+- `reacher.glb`: bones called as Mixamo calls them, with long arms on short legs, resting with the
+  arms out.
 
 Run `python3 tests/fixtures/people/people.py`. It needs Python 3 and nothing else.
 """
@@ -396,6 +399,27 @@ def low_pose(body, stood, low):
     return body.pose_of(turns, hips)
 
 
+# Both hands on a rifle: the right one at its grip by the chest, the left one under its barrel.
+AIM = {"left": (-0.17, -0.05, 0.41), "right": (-0.09, -0.11, 0.24),
+       "left_elbow": (0.3, -1, -0.2), "right_elbow": (0.8, -0.8, -0.4),
+       "left_hand": (10, 60), "right_hand": (0, 10), "lean": 4, "nod": 4}
+# The left hand goes down for what it loads, and back up with it.
+RELOAD = [(0.0, AIM), (0.3, {"left": (0.0, -0.40, 0.14), "nod": 18, "lean": 8}),
+          (0.5, {}), (0.75, {"left": (-0.12, -0.16, 0.33)}), (1.0, AIM)]
+# One hand on the belly.
+WOUNDED = {"left": (-0.13, -0.40, 0.18), "left_elbow": (1, -0.4, -0.4), "lean": 14, "nod": 6,
+           "low": 0.03}
+
+
+def limping(body, gait):
+    """A gait with a hand on the belly."""
+    def pose(share):
+        placed, turns = body.going(gait, share)
+        body.arms_to(turns, {**body.REST, **WOUNDED})
+        return placed, turns
+    return pose
+
+
 # ------------------------------------------------------------------------------ like Quaternius's
 def mannequin():
     thigh, shin, ankle, ball, heel = 0.44, 0.43, 0.09, 0.14, -0.05
@@ -404,6 +428,8 @@ def mannequin():
         "hips": (0, top + 0.005, 0), "spine": (0, 0.11, 0), "chest": (0, 0.20, 0),
         "neck": (0, 0.26, 0), "head": (0, 0.10, 0.01),
         "thigh_l": (0.095, 0, 0), "thigh_r": (-0.095, 0, 0),
+        "forearm_l": (0, -0.28, 0), "forearm_r": (0, -0.28, 0),
+        "hand_l": (0, -0.26, 0), "hand_r": (0, -0.26, 0),
     })
     body.STOOD = top - 0.006
     rig = Rig()
@@ -508,12 +534,102 @@ def mannequin():
         ("Jump_Loop", 1.2, body.falling),
         ("Jump_Land", 0.7, dropped(body, body.STOOD, 0.15)),
         ("Dance_Loop", 1.0, lambda share: body.falling(2 * share)),
+        ("Crouch_Idle_Loop", 2.0, body.doing(body.CROUCHED, breath=1)),
+        ("Crouch_Fwd_Loop", 1.1, lambda share: body.going(body.CROUCH, share)),
+        ("Wounded_Idle", 2.0, body.doing([(0.0, WOUNDED)], breath=1)),
+        ("Wounded_Walk", 1.3, limping(body, body.Gait(
+            seconds=1.3, stride=0.9, on_ground=0.68, lift=0.06, lean=14, arm_swing=8,
+            bounce=0.03, toe_off=30, heel=8))),
+        ("Rifle_Aim", 0.1, body.doing([(0.0, AIM)])),
+        ("Rifle_Reload", 1.6, body.doing(RELOAD)),
     ], "pelvis", hips)
+
+
+# ---------------------------------------------------------------------------------- like Mixamo's
+def reacher():
+    thigh, shin, ankle, ball, heel = 0.36, 0.34, 0.085, 0.13, -0.06
+    top = thigh + shin + ankle
+    upper, fore = 0.36, 0.34
+    body = anatomy("reacher", thigh, shin, ankle, heel, ball, {
+        "hips": (0, top + 0.005, 0), "spine": (0, 0.10, 0), "chest": (0, 0.22, 0),
+        "neck": (0, 0.25, 0), "head": (0, 0.09, 0.01),
+        "thigh_l": (0.10, 0, 0), "thigh_r": (-0.10, 0, 0),
+        "forearm_l": (0, -upper, 0), "forearm_r": (0, -upper, 0),
+        "hand_l": (0, -fore, 0), "hand_r": (0, -fore, 0),
+    })
+    body.STOOD = top - 0.006
+    rig = Rig()
+    hips = (0, top, 0)
+
+    def bone(name, parent, place, way, stands=None, moves=None):
+        rig.bone(f"mixamorig:{name}", parent and f"mixamorig:{parent}", place, way, stands, moves)
+
+    bone("Hips", None, hips, Y, Y, "hips")
+    bone("Spine", "Hips", add(hips, (0, 0.10, 0)), Y, Y, "spine")
+    bone("Spine1", "Spine", add(hips, (0, 0.21, 0)), Y, Y, "chest")
+    bone("Spine2", "Spine1", add(hips, (0, 0.32, 0)), Y, Y, "chest")
+    bone("Neck", "Spine2", add(hips, (0, 0.55, 0)), Y, Y, "neck")
+    bone("Head", "Neck", add(hips, (0, 0.64, 0.01)), Y, Y, "head")
+    bone("HeadTop_End", "Head", add(hips, (0, 0.85, 0.01)), Y)
+    for long, side, sign in (("Left", "l", 1), ("Right", "r", -1)):
+        neck = add(hips, (sign * 0.04, 0.50, 0))
+        bone(f"{long}Shoulder", "Spine2", neck, (sign, 0, 0), (sign, 0, 0), "chest")
+        shoulder = (f"mixamorig:{long}Shoulder", add(neck, (sign * 0.14, 0, 0)))
+        names = [f"mixamorig:{long}{part}" for part in ("Arm", "ForeArm", "Hand")]
+        _, palm = arm(rig, side, shoulder, names, (upper, fore, 0.10), (1, 0))
+        bone(f"{long}HandIndex1", f"{long}Hand", palm, (sign, 0, 0))
+        bone(f"{long}HandThumb1", f"{long}Hand", add(palm, (-sign * 0.06, 0, 0.03)), (sign, 0, 1))
+        place = (sign * 0.10, top, 0)
+        bone(f"{long}UpLeg", "Hips", place, (0, -1, 0), (0, -1, 0), f"thigh_{side}")
+        place = sub(place, (0, thigh, 0))
+        bone(f"{long}Leg", f"{long}UpLeg", place, (0, -1, 0), (0, -1, 0), f"shin_{side}")
+        place = sub(place, (0, shin, 0))
+        ahead = (0, 0.03 - ankle, ball)
+        bone(f"{long}Foot", f"{long}Leg", place, along(ahead, Y), None, f"foot_{side}")
+        toes = add(place, ahead)
+        bone(f"{long}ToeBase", f"{long}Foot", toes, along(Z, Y), None, f"toe_{side}")
+        bone(f"{long}Toe_End", f"{long}ToeBase", add(toes, (0, 0, 0.08)), along(Z, Y))
+    shape = Shape(rig)
+    own = "mixamorig:"
+    shape.limb(f"{own}Hips", (0, -0.09, 0), (0, 0.13, 0), 0.15, 0.11)
+    shape.limb(f"{own}Spine", (0, -0.05, 0), (0, 0.17, 0), 0.13, 0.10)
+    shape.limb(f"{own}Spine1", (0, -0.05, 0), (0, 0.18, 0), 0.15, 0.11)
+    shape.limb(f"{own}Spine2", (0, -0.06, 0), (0, 0.24, 0), 0.18, 0.12)
+    shape.limb(f"{own}Neck", (0, -0.04, 0), (0, 0.12, 0), 0.05)
+    shape.limb(f"{own}Head", (0, -0.02, 0.01), (0, 0.23, 0.01), 0.09, 0.105, around=12, rows=8)
+    shape.limb(f"{own}Head", (0, 0.09, 0.10), (0, 0.09, 0.135), 0.014)
+    for long in ("Left", "Right"):
+        shape.limb(f"{own}{long}Arm", (0, -0.04, 0), (0, upper + 0.02, 0), 0.05)
+        shape.limb(f"{own}{long}ForeArm", (0, -0.02, 0), (0, fore + 0.01, 0), 0.042)
+        shape.limb(f"{own}{long}Hand", (0, -0.01, 0), (0, 0.17, 0), 0.025, 0.05)
+        shape.limb(f"{own}{long}UpLeg", (0, -0.05, 0), (0, thigh + 0.02, 0), 0.08)
+        shape.limb(f"{own}{long}Leg", (0, -0.03, 0), (0, shin + 0.02, 0), 0.06)
+        shape.foot(f"{own}{long}Foot", f"{own}{long}ToeBase", heel - 0.02, ball, 0.215, 0.05, 0.10)
+    walk = body.Gait(seconds=1.05, stride=1.25, on_ground=0.62, lift=0.09, lean=5, arm_swing=24,
+                     bounce=0.024, toe_off=46, heel=16)
+    run = body.Gait(seconds=0.66, stride=2.2, on_ground=0.37, lift=0.2, lean=12, arm_swing=40,
+                    elbow=80, bounce=0.036, toe_off=46, heel=6)
+
+    def idle(share):
+        placed, turns = body.idling(share)
+        low = (placed[0], top - 0.010 + placed[1] - 0.9215, placed[2])
+        for side, sign in (("l", 1), ("r", -1)):
+            body.bend_leg(turns, low, side, (sign * 0.12, ankle, 0.0), 0, 0, sign * 10)
+        return low, turns
+
+    write(HERE / "reacher.glb", rig, "Armature", shape, (0.32, 0.48, 0.40), [
+        ("Idle", 2.4, idle),
+        ("Walking", walk.seconds, lambda share: body.going(walk, share)),
+        ("Running", run.seconds, lambda share: body.going(run, share)),
+        ("Waving", 1.7, body.doing(body.WAVE)),
+        ("Holding", 0.1, body.doing(body.CARRY)),
+    ], f"{own}Hips", hips)
 
 
 if __name__ == "__main__":
     brawler()
     mannequin()
+    reacher()
     (HERE / "brawler/Brawler.figure.ron").write_text(
         'Figure(motion: ["Rig_Medium_General.glb", "Rig_Medium_MovementBasic.glb"], '
         'clips: ["Interact"])\n')

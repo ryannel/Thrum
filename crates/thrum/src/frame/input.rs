@@ -153,7 +153,17 @@ keys!(
     F10,
     F11,
     F12,
-    Shift
+    Shift,
+    Digit1,
+    Digit2,
+    Digit3,
+    Digit4,
+    Digit5,
+    Digit6,
+    Digit7,
+    Digit8,
+    Digit9,
+    Digit0
 );
 
 #[expect(
@@ -1664,6 +1674,10 @@ impl<A: ScreenActions> FrameArgument for MyInput<'_, A> {
 impl FrameArgument for Pointer {
     type Scratch = ();
     type Item<'a> = Self;
+
+    fn needs(needs: &mut Vec<super::Need>) {
+        needs.push(super::Need::of::<Self>(super::NeedKind::Pointer));
+    }
 
     fn item<'a>(
         (): &'a mut (),

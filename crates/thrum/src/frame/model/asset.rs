@@ -318,7 +318,7 @@ impl Play {
     }
 
     /// Seconds into the clip where playing it starts.
-    fn start(&self) -> Num {
+    pub(crate) fn start(&self) -> Num {
         if let Some(begins) = self.begins {
             begins
         } else if self.speed < 0 && !self.looping {
@@ -451,6 +451,16 @@ pub(crate) struct PlayedPose {
     pub(crate) blend: f32,
 }
 
+/// A clip on a body at one tick.
+pub(crate) struct Acting {
+    pub(crate) clip: ModelClip,
+    pub(crate) seconds: f32,
+    pub(crate) speed: f32,
+    pub(crate) looping: bool,
+    /// How long it takes to come out of the one before it, in seconds.
+    pub(crate) blend: f32,
+}
+
 /// A model's clip on the game's clock.
 #[derive(Data, Copy)]
 pub(crate) struct Played {
@@ -488,6 +498,18 @@ impl Played {
                 playing,
                 since: tick.number.0,
             });
+        }
+    }
+
+    /// The clip at a tick, for a body that is posed with it.
+    pub(crate) fn acting(&self, tick: u64, rate: u32) -> Acting {
+        let to = &self.playing.to;
+        Acting {
+            clip: to.clip,
+            seconds: to.seconds(self.elapsed(tick, rate)),
+            speed: to.speed.float(),
+            looping: to.looping,
+            blend: self.playing.blend.float(),
         }
     }
 

@@ -24,6 +24,10 @@ list of nested field names.
 | `trace_range` | `tick`, `ticks` | Return the initial controls, changes and verified digests for 1 to 120 consecutive retained ticks when `recording.inspect` is true. |
 | `trace_recording` | `tick`, `offset`, `from?` | A UTF-8 recording fragment and `complete`. Start at byte zero, then advance by the fragment's byte length. With `from`, the recording also holds the world at that tick, which can be a reload's own tick. |
 | `trace_prepare` | `tick`, `input?`, `viewport`, `digests?` | On the private replay, reconstruct the submitted interface and stop one commit before the requested tick. A recording with no commit shows its root. With `digests`, return the digest computed at each tick reached. |
+| `moment` | `tick?`, `seconds?` | The world at least `seconds` (30) before `tick`, for a tool that keeps the play from there: `from`, `to`, `digest`, `seed`, `tick_rate` and `handoff` |
+| `go` | `tick` | Stand at a tick that was played: `tick`, `digest`, `first_tick`, `latest_tick` |
+| `take_over` | — | Forget what was played after this tick. The same fields as `go` |
+| `say` | `text` | Show the person a line over the game for five seconds |
 | `trace_commit` | — | On the prepared replay, observe one commit and return the input, rule and screen report. |
 | `catalog` | — | `scene`, `scenes`, `prefabs`, `unassigned`, `components`, `resources`, `actions`, `settings`, as [the tool](sdk/agent.md#find-your-way-around) returns them |
 | `world` | — | `digest`, `resources` by name, and `entities` by ID, each with its `prefab` and `components`. After 512 entities `unread` counts the rest. `experiment` compares two of them. |
@@ -32,6 +36,8 @@ list of nested field names.
 | `entity` | `entity`, `components?`, `field?` | Entity row with its `has`, or a requested field |
 | `resource` | `name`, `field?` | Resource fields, or a requested field |
 | `minds` | `entity?` | `minds`, each with `entity`, `name` and, as far as it has them, `order`, `going`, `knows`, `looks` and `before`, and `of`, how many there are |
+| `figure` | `entity?`, `worst?` | `figures`, each with `entity`, `name` and `picture`: `clip`, `act`, `speed`, `facing`, `in_air` and `feet`, or null while it is not drawn; `of`, how many there are; and with `worst` as many steps, the worst first, each with `foot`, `clip`, `act`, the ticks it was down `from` and `to`, and its `slide` and `gap` in metres with their `tick` |
+| `listen` | `seconds?`, `ticks?` | `wav`, what was heard as a WAV file in base64, with the report inside it. Without `seconds` it is of the last `ticks` stepped, or of ten seconds |
 | `watch_minds` | — | Acknowledgement. The game draws what everybody has in mind over its picture until this is stopped |
 | `watch_entity` | `entity`, `components?`, `field?` | Acknowledgement, then entity events |
 | `watch_profile` | — | Acknowledgement, then profile and frame events |

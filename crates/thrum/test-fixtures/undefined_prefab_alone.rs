@@ -1,7 +1,5 @@
 //! Checks a linked prefab declared with no prefab definitions in the game.
 
-extern crate thrum_engine as thrum;
-
 use thrum::prelude::*;
 
 prefabs! { const LOST: Prefab = "lost"; }
@@ -18,7 +16,7 @@ fn late_spawn(scene: &mut Scene) {
     clippy::print_stdout,
     reason = "the integration test reads the fixture output"
 )]
-fn main() {
+pub(crate) fn play() {
     let error = Game::new("missing prefab")
         .tick_rate(1)
         .scene(late_spawn)

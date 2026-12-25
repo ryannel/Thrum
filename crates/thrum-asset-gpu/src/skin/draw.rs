@@ -1118,7 +1118,7 @@ impl Instance {
             let clip = product
                 .clips()
                 .get(clip_index)
-                .unwrap_or_else(|| product.clip());
+                .map_or_else(|| product.clip(), |clip| &**clip);
             let duration = clip.duration();
             let t = if looping {
                 raw_seconds.rem_euclid(duration)

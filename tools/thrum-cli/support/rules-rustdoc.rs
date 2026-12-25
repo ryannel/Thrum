@@ -2,8 +2,7 @@
 //! use JSON output, without putting `RUSTC_BOOTSTRAP` in Cargo's environment.
 
 use std::{
-    env,
-    io,
+    env, io,
     process::{Command, ExitCode},
 };
 

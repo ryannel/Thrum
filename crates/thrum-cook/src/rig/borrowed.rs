@@ -173,6 +173,17 @@ pub(crate) fn borrow(
         let reason = format!("neither the model nor its motion files have a clip called {clip:?}");
         refuse(&clip, reason, &has)
     };
+    let bones: Vec<&str> = document.nodes().filter_map(|node| node.name()).collect();
+    for joint in figure.sockets.values() {
+        if !bones.iter().any(|bone| bone.trim() == joint) {
+            let reason = format!("the model has no joint called {joint:?}");
+            return Err(refuse(
+                joint,
+                reason,
+                "Name a joint as the model's file has it",
+            ));
+        }
+    }
     let mut wanted: Vec<usize> = uses(&names, Some(&figure))
         .map_err(nobody)?
         .into_iter()

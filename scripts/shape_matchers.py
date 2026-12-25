@@ -495,6 +495,8 @@ def test_edge_sites(manifest, workspace, registry):
     roles = {name: entry.get("test_role") for name, entry in registry.get("packages", {}).items()}
     consumer = manifest.get("package", {}).get("name")
     proving_ground = registry.get("boundaries", {}).get("proving_ground")
+    if registry.get("packages", {}).get(consumer, {}).get("features_only"):
+        return  # It holds no code, so nothing it names reaches a program.
 
     def visit(table):
         for kind, value in table.items():

@@ -29,6 +29,7 @@ thrum-water-model it::shore_blend release
 # ambient_gpu native early time: a displacement or slope error confined to one texel of a
 # production long-wave cache level can escape sampled checks.
 thrum-sea it release # forward_cache_gpu portable light and high wind: base-texel addressing, edge-block averaging and high/low carry faults in production-size filtered fields through the last mip, early and a day in
+walkers3d-sdk it release # the_guards_of_the_manor_walk_for_ten_minutes: guards who hold one another up at a door only when their rounds meet there in one of many ways, minutes in
 thrum-sim2d it release # piles::sleep::two_thousand_*: a pile of 2,000 poured circles that never sleeps as one island, keeps solving contacts once asleep, or steps differently after a rewind; only a pile that size shows it, and the 200- and 120-circle piles in ./dev check prove the behaviour
 
 # A feature line is
@@ -40,7 +41,8 @@ thrum-sim2d it release # piles::sleep::two_thousand_*: a pile of 2,000 poured ci
 # these tests and runs their CPU cases when the package changes, in one build with every line's
 # features on, and `./dev long-tests` runs their device cases. `cpu-later` leaves the CPU cases to
 # `./dev check-all`, for a line whose few cases are not worth its build in every check. A feature the
-# workspace's own build turns on needs no line.
+# workspace's own build turns on needs no line. `lines` in tools/dev-features/Cargo.toml turns every one on
+# for `./dev quick`, and the repository's check says when one is missing there.
 #
 thrum-render features=creation-counters cpu-later
 thrum-asset-gpu features=draw-probe,fault-probe it lib

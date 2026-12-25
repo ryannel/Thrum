@@ -201,20 +201,13 @@ fn build_level(
     clippy::needless_pass_by_value,
     reason = "SDK rule parameters are passed by value"
 )]
-fn relight(
-    input: Inputs<'_, Controls>,
-    level: Res<'_, Level>,
-    levels: Content<'_, LevelDef>,
-    mut tiles: LevelMut2d<'_>,
-    mut run: ResMut<'_, Run>,
-) {
+fn relight(input: Inputs<'_, Controls>, mut tiles: LevelMut2d<'_>, mut run: ResMut<'_, Run>) {
     if input.of(Player::FIRST).relight.pressed {
-        if let Some(piece) = run.piece {
-            tiles.remove(piece);
-        }
         run.dusk = !run.dusk;
         let sheet = if run.dusk { art::DUSK } else { art::ROOFS };
-        run.piece = Some(tiles.load(&levels.get(level.def).tiles).drawn_with(sheet));
+        if let Some(piece) = run.piece {
+            tiles.redraw(piece, sheet);
+        }
     }
 }
 
@@ -287,7 +280,8 @@ fn run_and_jump(
     if hero.on_floor {
         hero.coyote.start(tick, seconds(0.1));
     }
-    if jump.tiles.touching(at.position, body).on(SPIKES).any() {
+    let hurt = jump.tiles.touching(at.position, body).on(SPIKES).any();
+    if hurt || at.position.y < jump.tiles.bounds().min.y - 1 {
         hero.dying.start(tick, seconds(0.6));
     }
 }

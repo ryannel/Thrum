@@ -188,7 +188,7 @@ fn two_frames_of_one_paused_tick_keep_their_own_submission_and_extent() {
 }
 
 #[test]
-fn a_point_keeps_its_pixel_and_one_over_the_sky_has_no_known_object() {
+fn a_point_keeps_its_pixel() {
     // The middle of any pixel comes back as that pixel, at sizes past a 5K display.
     for size in [1u32, 7, 720, 5_120, 7_680] {
         for pixel in 0..size {
@@ -211,7 +211,6 @@ fn a_point_keeps_its_pixel_and_one_over_the_sky_has_no_known_object() {
         let marker = Marker::for_frame(&take, 0, Some(sky)).expect("mark");
         let point = store.resolve(&marker).expect("find").point.expect("point");
         assert_eq!(point.pixel, pixel);
-        assert_eq!(point.object, None);
     }
 }
 

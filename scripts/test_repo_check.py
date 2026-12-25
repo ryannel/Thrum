@@ -143,6 +143,41 @@ class DevLauncher(unittest.TestCase):
                     self.assertEqual(json.loads(result.stdout)["wrapper"], supplied or "")
 
 
+    @unittest.skipUnless(shutil.which("bash"), "the Unix dev launcher requires Bash")
+    def test_a_cargo_command_about_packages_has_the_features_of_the_quick_check(self):
+        shape = ["-p", "dev-features", "--features", "dev-features/lines"]
+        with tempfile.TemporaryDirectory() as directory:
+            tools = Path(directory)
+            body = f"#!{sys.executable}\nimport json, os, sys\n"
+            told = "print(json.dumps([sys.argv[1:], os.environ.get('CARGO_BUILD_INCREMENTAL')]))"
+            for name, does in {"rustup": f"print({str(tools / 'rustc')!r})", "cargo": told}.items():
+                (tools / name).symlink_to(Path(__file__).with_name("child_fixture_exec.sh").resolve())
+                (tools / f"{name}.body").write_text(body + does + "\n")
+            environment = dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"])
+            environment.pop("CARGO_BUILD_INCREMENTAL", None)
+
+            def given(command):
+                ran = subprocess.run(["bash", str(repo_check.ROOT / "dev"), "cargo", *command.split()],
+                                     env=environment, text=True, capture_output=True, check=True)
+                arguments, variable = json.loads(ran.stdout)
+                # Cargo hands --config to its own commands, and only a variable reaches the Cargo that nextest starts.
+                if command.startswith("nextest"):
+                    self.assertEqual(variable, "true")
+                    return arguments
+                self.assertEqual((arguments[:2], variable), (["--config", "build.incremental=true"], None))
+                return arguments[2:]
+
+            for before, after in (("test", "-p a --test it -- --release"), ("nextest run", "--profile x --package=a"),
+                                  ("clippy", "-pa --all-targets -- -D warnings"), ("build", "--package a")):
+                with self.subTest(command=f"{before} {after}"):
+                    self.assertEqual(given(f"{before} {after}"), before.split() + shape + after.split())
+            for own in ("test", "test --test it -- -p", "build -p a --release", "build -p a --profile game-dev",
+                        "nextest run -p a --cargo-profile long-tests", "test -p a --no-default-features",
+                        "clippy -p a --target wasm32-unknown-unknown", "run -p a -- -p b", "fetch --locked"):
+                with self.subTest(command=own):
+                    self.assertEqual(given(own), own.split())
+
+
 class PublishedManifests(unittest.TestCase):
     def test_outside_exact_version_requires_a_reason(self):
         declared = {"requirement": "=1.2.3"}

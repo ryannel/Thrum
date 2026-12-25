@@ -33,7 +33,7 @@ SETS = {"dev": "Making", "ship": "Shipping"}
 # Folders of a package that nothing a game uses is compiled from.
 BESIDE = {"tests", "test-fixtures", "benches", "examples", "named"}
 # Tables of a manifest for programs and packages that stay behind.
-DROPPED = re.compile(r"\[\[(test|bench|example)\]\]|\[(target\..*\.)?dev-dependencies\]|\[profile\.(test|long-tests|dev\.package\.thrum-).*\]")
+DROPPED = re.compile(r"\[\[(test|bench|example)\]\]|\[(target\..*\.)?dev-dependencies\]|\[profile\.(dev|test|long-tests)\b.*\]")
 
 
 def run(command, folder, env=None, **options):

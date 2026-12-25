@@ -1034,6 +1034,18 @@ impl<'t> Level3d<'t> {
             .map(|&(_, at)| at)
     }
 
+    /// The layers something here is solid on.
+    #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+    pub(crate) fn layers(&self) -> &'t [Layer] {
+        &self.built.layers
+    }
+
+    /// Every mark, with the name it was made with.
+    #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+    pub(crate) fn every_mark(&self) -> &'t [(Mark, Vec3)] {
+        &self.recipe.marks
+    }
+
     /// Bounds of the solid pieces a rule has added. The scene's own ground has none.
     ///
     /// ```

@@ -226,17 +226,17 @@ impl Props {
                 blend: played.blend,
             }))
         });
-        // A clip that something plays has the whole body.
+        // A figure's body has what its model plays in it, unless a frame function plays it.
         let walked = shown.figure.filter(|figure| !figure.joints.is_empty());
-        let pose = pose.or_else(|| {
+        let walked = walked.map(|walked| {
             let first = joints.len();
-            let walked = walked?;
             joints.extend_from_slice(walked.joints);
-            Some(match walked.reach {
+            match walked.reach {
                 Some(reach) => InstancePose::Worn { first, reach },
                 None => InstancePose::Joints(first),
-            })
+            }
         });
+        let pose = walked.or(pose);
         into.push(ModelInstance {
             model: index,
             key: shown.key,
@@ -352,7 +352,9 @@ impl Source {
                 && let Some(gaits) = props.list.gaits(index)
             {
                 let garments = props.list.garments(index);
-                game.screen.figures.take_gaits(model.id, gaits, garments);
+                let clips = props.list.clips(index);
+                let figures = &mut game.screen.figures;
+                figures.take_gaits(model.id, gaits, garments, &clips);
             }
         }
     }

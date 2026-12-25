@@ -143,8 +143,33 @@ fn record(root: &Path, name: &str, path: &Path) -> Result<(Value, Model), CookEr
         "high": size.high.map(short),
         "clips": clips,
     });
-    if let Some(reason) = gaits.and_then(|gaits| gaits.missing) {
-        record["no_figure"] = json!(reason);
+    if let Some(gaits) = gaits {
+        let set = &gaits.set;
+        let socket = |own: &thrum_asset::animation::SocketRecord| {
+            json!({
+                "name": own.name(),
+                "at": own.stands.map(short),
+                "turn": own.stands_turn.map(short),
+            })
+        };
+        if !set.sockets.is_empty() {
+            record["sockets"] = set.sockets.iter().map(socket).collect();
+        }
+        if !set.stances.is_empty() {
+            record["stances"] = set.stances.iter().map(|own| json!(own.name())).collect();
+        }
+        if !set.limbs.is_empty() {
+            let limb = |own: &thrum_asset::animation::LimbRecord| {
+                let (kind, above) = (f64::from(own.kind), f64::from(own.above));
+                let ends = own.from.into_iter().chain(own.to);
+                let sizes = ends.chain([own.radius]).map(short);
+                json!([kind, above].into_iter().chain(sizes).collect::<Vec<_>>())
+            };
+            record["limbs"] = set.limbs.iter().map(limb).collect();
+        }
+        if let Some(reason) = gaits.missing {
+            record["no_figure"] = json!(reason);
+        }
     }
     if !cloths.is_empty() {
         let cloth = |cloth: &crate::ClothFound| {

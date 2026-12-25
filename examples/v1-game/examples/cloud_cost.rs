@@ -576,6 +576,6 @@ fn ray_statistics(
         return Err("no traced rays in selected phase".into());
     }
     Ok(
-        serde_json::json!({"scope":"last completed capture-off frame, selected fresh texels, readback after timed interval","rays_traced":rays,"rays_beyond_refresh_phase":out_of_turn,"mean_samples":samples.iter().map(|&n|f64::from(n)).sum::<f64>()/f64::from(rays),"p95_samples":samples[(samples.len()*95/100).min(samples.len()-1)],"refresh_stride":refresh,"refresh_fraction":1.0/f64::from(refresh*refresh)}),
+        serde_json::json!({"scope":"last completed capture-off frame, selected fresh texels, without land blocks traced out of turn, readback after timed interval","rays_traced":rays,"rays_beyond_refresh_phase":out_of_turn,"mean_samples":samples.iter().map(|&n|f64::from(n)).sum::<f64>()/f64::from(rays),"p95_samples":samples[(samples.len()*95/100).min(samples.len()-1)],"refresh_stride":refresh,"refresh_fraction":1.0/f64::from(refresh*refresh)}),
     )
 }

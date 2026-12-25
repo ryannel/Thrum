@@ -1,10 +1,9 @@
 //! Put a rebuilt game into the running window: its rules, frame functions and looks take over
 //! between two pictures, on the device and surface that are open.
 
-use std::{cell::RefCell, num::NonZeroU32, time::Duration};
+use std::cell::RefCell;
 
 use thrum_app::GameError;
-use thrum_core::{ClockConfig, TickClock};
 use thrum_render::{
     runtime::{FrameError, FrameHost},
     solid::Solid,
@@ -90,23 +89,11 @@ pub(super) fn apply_pending(host: &mut FrameHost<World, Source>) -> Result<(), G
             for line in &clamp_lines {
                 eprintln!("{line}");
             }
-            let new_rate = new_test_game.authority.program.rate();
-            let new_paused = new_test_game.authority.state.paused();
             let new_tick = new_test_game.committed_tick();
             install_program(host, new_test_game, new_assets, outcome.kept_world)?;
             {
                 let world = host.world_mut();
-                let settings = ClockConfig {
-                    tick_hz: NonZeroU32::new(new_rate).expect("validated tick rate"),
-                    max_queued_ticks: NonZeroU32::new(32).expect("nonzero queue"),
-                    max_ticks_per_call: NonZeroU32::new(32).expect("nonzero callback limit"),
-                };
-                if let Ok(mut clock) = TickClock::new(settings, Duration::ZERO) {
-                    if new_paused {
-                        clock.pause();
-                    }
-                    world.clock = clock;
-                }
+                world.renew_clock()?;
                 if let Some(entry) = &mut world.scene_entry {
                     entry.publish(&world.game.borrow_mut());
                 }
@@ -165,13 +152,7 @@ pub(super) fn install_program(
     #[cfg(feature = "ui")]
     let new_interface_display =
         interface::Display::for_reload(Some(&new_test_game.theme), host.source().interface_output)?
-            .map(SceneState::new);
-    #[cfg(feature = "ui")]
-    let new_interface_config = new_interface_display
-        .as_ref()
-        .map(|_| interface::Display::config());
-    #[cfg(not(feature = "ui"))]
-    let new_interface_config = None;
+            .map(|display| SceneState::new(display.read_by(&host.source().reader)));
     let cooked: Option<thrum_asset_gpu::CookedSource> = new_assets.store.clone().map(Into::into);
     let soils = cooked.clone();
     let sprite_capacity = if new_assets.frames.is_empty() {
@@ -195,6 +176,12 @@ pub(super) fn install_program(
         .ok_or_else(|| rejected("too many world sprite slots"))?;
     let (reader, contribution) =
         AssetReader::prepare(new_assets, cooked, &mut scene, (&new_test_game, false))?;
+    #[cfg(feature = "ui")]
+    let new_interface_config = new_interface_display
+        .as_ref()
+        .map(|_| interface::Display::config(&reader));
+    #[cfg(not(feature = "ui"))]
+    let new_interface_config = None;
     let loading = reader.loading.clone();
     let stats = contribution
         .as_ref()

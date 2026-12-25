@@ -213,6 +213,13 @@ silently in phase as a **virtual voice** when crowded out.
 ### Listener
 The position and orientation from which the mix hears spatialised sounds (normally the active camera).
 
+### Stand-in (sound)
+A sound computed from a few numbers in a `.standin.ron` file, until a recording of its name takes its place.
+
+### Coming through
+The share of a sound that a listener can tell from everything else that sounds with it, estimated by `thrum-hearing`
+pitch by pitch and ear by ear. What takes the most of the rest **hides** it.
+
 ### Layer (music)
 One of up to four length-matched recordings in a music track played in lockstep with independent gain.
 
@@ -226,11 +233,21 @@ references.
 A short plain-text reference to a specific moment (and optional screen point) in a take, pasted into any agent chat
 and resolved directly by `thrum`.
 
+### Sent play
+One small file with a take's recording up to a marked tick, for another copy of the same game to open.
+
 ### Variant
 A named set of source edits, or of settings, paired with the takes or plays recorded under it for side-by-side comparison.
 
 ### Scenario
 A function in a game that says who plays, when a play is over and which numbers to read, for `thrum playtest`.
+
+### Search
+What `thrum playtest --explore` does: a player that needs no scenario tries the declared actions, goes back to every place
+it reached and says what is wrong.
+
+### Word
+One countable thing a game says of itself, such as `phase` or `Run.coins`, by which a search tells how far a play is.
 
 ### Trial
 One play of a scenario with no window, settled by the rules, a seed and the settings.

@@ -13,7 +13,7 @@ use std::{
 
 use glam::Vec3;
 use thrum_app::device_picture;
-use thrum_asset_gpu::{CookedSource, ProductLease};
+use thrum_asset_gpu::{CookedAssets, CookedSource, ProductLease};
 use thrum_core::sim::PublicationPage;
 use thrum_render::{
     abi::{InstanceRecord, MaterialRecord},
@@ -35,7 +35,11 @@ use thrum_render::{governor::QualityState, look::ResolvedLook};
 use crate::{
     Below, Entity, Ground, LightLook3d, Model, Pose3d, Sky, TestGame, Transform3d,
     data::Stored,
-    frame::model::{Material, Solid},
+    frame::{
+        look::Looks,
+        model::{Material, Solid},
+        standing::Showing,
+    },
 };
 
 use super::{
@@ -337,10 +341,10 @@ impl Solids {
         capacity: u32,
         device: &DeviceCapabilities,
         cooked: Option<CookedSource>,
-        lease: Option<ProductLease>,
+        assets: Option<&CookedAssets>,
     ) -> Self {
         let binding = device.limits().max_storage_buffer_binding_size;
-        let pictures = Shown::new(cooked.clone(), lease);
+        let pictures = Shown::new(cooked.clone(), assets.map(CookedAssets::lease));
         let reconstruction = game.look.drawn().sampling.reconstruction(device);
         let lands = Lands::of(game, cooked);
         Self::of(game, capacity, reconstruction, binding, (lands, pictures))
@@ -824,9 +828,8 @@ impl Solids {
         }
     }
 
-    /// Place what this picture shows elsewhere than the tick has it: the models a frame function
-    /// dressed, the player's predicted character, all that is attached to them, whatever swings on
-    /// a turning parent, the wheels of the cars, and the ground under a camera that has gone far.
+    /// Place what this picture shows elsewhere than the tick has it: all that is [`elsewhere`], the
+    /// wheels of the cars, and the ground under a camera that has gone far.
     pub(super) fn rows(
         &self,
         game: &TestGame,
@@ -895,18 +898,7 @@ impl Solids {
                 }
             }
         };
-        let mut moved: Vec<Entity> = looks
-            .models
-            .iter()
-            .filter(|(_, dressing)| dressing.moves() || dressing.hides())
-            .map(|(entity, _)| entity)
-            .chain(showing.standing.predicted())
-            .collect();
-        moved.extend(showing.standing.carried_by(moved.iter().copied()));
-        moved.extend(&retained.swinging);
-        moved.sort_unstable();
-        moved.dedup();
-        for entity in moved {
+        for entity in elsewhere(&looks, showing, &retained.swinging) {
             place(rows, entity);
         }
         let shelf = retained.level.shelf();
@@ -995,6 +987,26 @@ impl Solids {
             lighting: FrameLighting::Atmosphere(self.look.light(air)?),
         })
     }
+}
+
+/// The entities that a picture shows elsewhere than its tick has them: the models a frame function
+/// dressed, the player's predicted character, what a hand just let go of, all that is attached to
+/// one of these or to a figure's body, and whatever swings on a turning parent.
+fn elsewhere(looks: &Looks, showing: Showing<'_>, swinging: &[Entity]) -> Vec<Entity> {
+    let dressed = looks.models.iter();
+    let dressed = dressed.filter(|(_, dressing)| dressing.moves() || dressing.hides());
+    let mut moved: Vec<Entity> = dressed
+        .map(|(entity, _)| entity)
+        .chain(looks.eased.keys().copied())
+        .chain(showing.standing.predicted())
+        .collect();
+    let bodies = looks.sockets.keys().chain(looks.turning.keys());
+    let carriers = moved.iter().chain(bodies).copied();
+    moved.extend(showing.standing.carried_by(carriers));
+    moved.extend(swinging);
+    moved.sort_unstable();
+    moved.dedup();
+    moved
 }
 
 /// What draws the lens of a game that has one in some scene.
@@ -1404,6 +1416,65 @@ mod tests {
             );
             assert_eq!(solids.retained.borrow().swinging, [flag]);
         }
+        Ok(())
+    }
+
+    /// The rows of a tick have a thing where the rules have it, so each picture places what a drawn
+    /// hand holds, what is on its way out of one and what a figure that is still turning wears.
+    #[test]
+    fn a_picture_places_what_a_figure_holds() -> crate::Result {
+        use crate::{frame::standing::Carried, prelude::*};
+
+        let mut game = Game::new("Hand")
+            .scene(|scene: &mut Scene| {
+                scene.camera(Camera3d::default());
+            })
+            .test()?;
+        let mut cube = || game.spawn((Transform3d::ORIGIN, Model::cuboid(1, 1, 1)));
+        let [person, hand, torch, flame, hat, thrown, crate_] = [
+            cube()?,
+            cube()?,
+            cube()?,
+            cube()?,
+            cube()?,
+            cube()?,
+            cube()?,
+        ];
+        game.run(move |mut entities: Entities<'_>| {
+            let parts = [(hand, person), (hat, person), (torch, hand), (flame, torch)];
+            for (part, whole) in parts {
+                entities
+                    .attach(part)
+                    .to(whole)
+                    .keep_local(Transform3d::ORIGIN);
+            }
+        })?;
+        game.step()?;
+        let page = game.runtime.latest().unwrap();
+        let placed = |looks: &Looks| {
+            let showing = game.standing(&page).showing(0.5, Some(looks));
+            elsewhere(looks, showing, &[])
+        };
+        let sorted = |mut of: Vec<Entity>| {
+            of.sort_unstable();
+            of
+        };
+        let at = Carried {
+            at: glam::Vec3::Y,
+            turn: glam::Quat::IDENTITY,
+        };
+        let mut looks = Looks::default();
+        assert_eq!(placed(&looks), []);
+        looks.sockets.insert(hand, at);
+        assert_eq!(placed(&looks), sorted(vec![torch, flame]));
+        looks.eased.insert(thrown, at);
+        assert_eq!(placed(&looks), sorted(vec![torch, flame, thrown]));
+        looks.turning.insert(person, 0.3);
+        assert_eq!(
+            placed(&looks),
+            sorted(vec![hand, hat, torch, flame, thrown])
+        );
+        assert!(!placed(&looks).contains(&crate_));
         Ok(())
     }
 

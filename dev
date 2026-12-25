@@ -31,18 +31,41 @@ export PATH="$(dirname -- "$thrum_rustc"):$PATH"
 if [[ "${1:-}" == cargo ]]; then
   shift
   unset CARGO_INCREMENTAL
+  # Cargo compiles a crate again for each set of features that the packages it is given ask for. A command that
+  # names packages is given this one too, as `./dev quick` is, so both use the same builds
+  # (tools/dev-features/Cargo.toml). One that says how to build, such as with --release, gets what it says.
+  words=1
+  shape=(-p dev-features --features dev-features/lines)
+  named=
+  case "${1:-}" in
+    build|b|check|c|clippy|test|t) ;;
+    nextest) words=2 ;;
+    *) shape=() ;;
+  esac
+  for word in "$@"; do
+    case "$word" in
+      --) break ;;
+      -p*|--package|--package=*) named=1 ;;
+      -r|--release|--target|--target=*|--manifest-path*|--no-default-features|--all-features|--workspace|--all|\
+      --cargo-profile*) shape=() ;;
+      --profile|--profile=*) if [[ $words == 1 ]]; then shape=(); fi ;;
+    esac
+  done
+  if [[ -n "$named" && ${#shape[@]} -gt 0 && $# -ge $words ]]; then
+    set -- "${@:1:words}" "${shape[@]}" "${@:words+1}"
+  fi
+  # Cargo hands no --config to a command that is a program of its own, and that one's Cargo would build everything
+  # a second time without incremental state. The variable reaches it, as it does under `./dev quick`. Nothing else
+  # gets it: a game that `cargo run` starts would hand it to the engine's own build under THRUM_HOME.
+  if [[ "${1:-}" == nextest ]]; then
+    export CARGO_BUILD_INCREMENTAL=true
+    exec cargo "$@"
+  fi
   exec cargo --config build.incremental=true "$@"
 fi
 # Keep machine-wide Cargo wrappers opt-in for this reproducible launcher.
 # An explicitly supplied RUSTC_WRAPPER still takes precedence.
 export RUSTC_WRAPPER="${RUSTC_WRAPPER-}"
-# The checks that judge a commit must not reuse rustc's incremental query cache: the pinned compiler
-# can ICE with unstable trait-obligation fingerprints after a checkout changes revision. `quick` builds
-# incrementally, as `./dev cargo` does (tools/xtask/src/main.rs).
-case "${1:-}" in
-  check|check-all|gpu-tests|long-tests|pictures|slow) export CARGO_INCREMENTAL=0 ;;
-  quick) unset CARGO_INCREMENTAL ;;
-esac
 # A CPU command refuses a GPU, so a test that opens one without being listed fails.
 case "${1:-}" in
   quick|check|check-all)

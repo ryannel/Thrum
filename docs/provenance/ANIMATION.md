@@ -5,7 +5,7 @@
 | Files | Written by |
 |---|---|
 | `tools/thrum-cli/templates/3d/assets/person.glb` | `person.py` beside it |
-| `tests/fixtures/people/`: `mannequin.glb`, `brawler/*.glb` and `Brawler.figure.ron` | [people.py](../../tests/fixtures/people/people.py) |
+| `tests/fixtures/people/`: `mannequin.glb`, `reacher.glb`, `brawler/*.glb` and `Brawler.figure.ron` | [people.py](../../tests/fixtures/people/people.py) |
 
 The two people in `tests/fixtures/people` stand in for two common free packs. They have the traits that the packs' own pages and public projects
 that use them show: the bones' names, their axes, the pose they rest in, the clips' names and the way the files are split. Their shapes and their motion are the
@@ -15,6 +15,9 @@ script's.
 |---|---|
 | KayKit's characters | A short person with a large head and 24 joints. The character's file has no clip, and two files of motion on the same skeleton hold them. |
 | Quaternius's Universal Animation Library | A person of 67 joints with fingers and helper bones. Feet that creep and tremble by millimetres, a floor that is not at zero and legs that are not each other's mirror. |
+
+The third, `reacher.glb`, stands in for no pack. It has long arms, short legs and bones named as Mixamo names them, for whatever must work on a body
+of other proportions.
 
 ## What only the real files can show
 

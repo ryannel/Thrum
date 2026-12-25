@@ -443,24 +443,26 @@ fn live_buffer_starts_at_a_kept_image_and_reports_only_later_ticks() {
 }
 
 #[test]
-fn live_buffer_retains_the_last_segment_at_image_rollover() {
+fn live_buffer_forgets_its_beginning_and_exports_from_an_image() {
     let mut game = Game::start(true, Some(Path::new("--retain-inputs")));
     game.request(json!({"request":"pause"}));
-    for _ in 0..69 {
+    for _ in 0..155 {
         game.request(json!({"request":"step","ticks":120}));
     }
     let status = game.request(json!({"request":"status"}));
-    assert_eq!(status["result"]["recording"]["first_tick"], 4097);
-    assert_eq!(status["result"]["recording"]["latest_tick"], status["tick"]);
-    let prior = export(&mut game, 8192);
-    assert_eq!(prior["image"]["tick"], 4096);
+    let recording = &status["result"]["recording"];
+    assert_eq!(recording["latest_tick"], status["tick"]);
+    // Five minutes are remembered, from one image every ten seconds.
+    let first = recording["first_tick"].as_u64().unwrap();
+    assert_eq!(first % 600, 1);
+    let kept = status["tick"].as_u64().unwrap() - first;
+    assert!((17_400..=18_600).contains(&kept), "{kept}");
+    let prior = export(&mut game, first + 599);
+    assert_eq!(prior["image"]["tick"], first - 1);
     let prior_ticks = prior["ticks"].as_array().unwrap();
-    assert_eq!(prior_ticks.len(), 4096);
-    // The image at 8192 has no screen, so what was drawn before it comes with a later tick.
-    let next = export(&mut game, 8193);
+    assert_eq!(prior_ticks.len(), 600);
+    // The next image has no screen, so what was drawn before it comes with a later tick.
+    let next = export(&mut game, first + 600);
     assert_eq!(next["image"], prior["image"]);
-    let ticks = next["ticks"].as_array().unwrap();
-    assert!(ticks.starts_with(prior_ticks));
-    assert_eq!(ticks.last().unwrap()["tick"], status["tick"]);
-    assert_eq!(next, export(&mut game, 8281));
+    assert!(next["ticks"].as_array().unwrap().starts_with(prior_ticks));
 }

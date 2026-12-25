@@ -15,23 +15,25 @@ use thrum_asset::animation::{
 use crate::CookError;
 use crate::animation::AxisConversion;
 use crate::locomotion::{
-    Skeleton, Source, SourceBend, SourceClip, SourceFoot, SourceGait, Transform, assemble, at_rest,
-    globals,
+    Skeleton, Source, SourceBend, SourceClip, SourceFoot, SourceGait, SourceStance, Transform,
+    assemble, at_rest, globals,
 };
 
 mod air;
 mod climb;
 pub(crate) mod file;
 mod names;
+mod parts;
 pub(crate) mod report;
 mod sole;
 pub(crate) mod step;
 
-pub(crate) use names::{NotThere, Use, chosen, lacks, uses, words};
+use file::FigureFile;
+pub(crate) use names::{NotThere, Use, chosen, lacks, stances, uses, words};
 use step::{Points, Slide, Step, Way};
 
 /// Version of what this finds. It joins the product's key.
-pub(crate) const VERSION: u32 = 4;
+pub(crate) const VERSION: u32 = 5;
 /// How far a turn at full rate bends the spine, in radians over its joints together.
 const SPINE_BEND: f32 = 0.35;
 /// How far one joint of the spine bends into a turn, in radians.
@@ -58,6 +60,8 @@ pub(crate) struct Found {
 /// One clip that is used, on the way to a loop of the set.
 struct Used<'m, 'c> {
     index: usize,
+    /// The set it belongs to: 0 with no stance, and its stance's.
+    set: usize,
     kind: Use,
     clip: &'c Motion<'m>,
     frames: Vec<Vec<JointTransform>>,
@@ -87,8 +91,8 @@ impl Used<'_, '_> {
     }
 }
 
-/// The set of `clips` on `skeleton`, where `chosen` says what they are for and `skin` follows the
-/// joints as they rest.
+/// The set of `clips` on `skeleton`, where `chosen` says what they are for, in the stances of these
+/// names, and `skin` follows the joints as they rest. `file` names its maker's own sockets.
 ///
 /// # Errors
 /// The model has no legs to find, or a gait whose feet never stand: one sentence for its maker.
@@ -96,7 +100,8 @@ pub(crate) fn find(
     skeleton: &Skeleton,
     skin: &[SkinVertex],
     clips: &[Motion<'_>],
-    chosen: &[(usize, Use)],
+    (chosen, stances): (&[(usize, Use)], &[String]),
+    file: Option<&FigureFile>,
 ) -> Result<Found, CookError> {
     let rest = at_rest(&skeleton.joints);
     let mut used: Vec<Used<'_, '_>> = chosen
@@ -114,6 +119,9 @@ pub(crate) fn find(
     let mut front = Vec3::ZERO;
     for used in &mut used {
         match used.kind {
+            Use::Gait(_) if used.set > 0 => {
+                stand(skeleton, &rest, &legs, &mut used.frames);
+            }
             Use::Gait(_) => {
                 front += stand(skeleton, &rest, &legs, &mut used.frames);
                 front -= sweep(skeleton, &legs, &used.frames);
@@ -122,8 +130,8 @@ pub(crate) fn find(
                 stand(skeleton, &rest, &legs, &mut used.frames);
             }
             Use::TurnLeft | Use::TurnRight => face(skeleton, legs[0][0], &mut used.frames),
-            Use::Idle => front -= sweep(skeleton, &legs, &used.frames),
-            Use::Jump | Use::Fall | Use::Land | Use::Climb => {}
+            Use::Idle if used.set == 0 => front -= sweep(skeleton, &legs, &used.frames),
+            Use::Idle | Use::In(..) | Use::Jump | Use::Fall | Use::Land | Use::Climb => {}
         }
     }
     let front = straight(front);
@@ -133,14 +141,16 @@ pub(crate) fn find(
     };
     let length = legs.iter().map(length).fold(0.0, f32::max);
     let soles: Vec<_> = {
-        let idle = used.iter().find(|used| used.kind == Use::Idle);
+        let idle = used
+            .iter()
+            .find(|used| used.set == 0 && used.kind == Use::Idle);
         let stood = idle.map_or_else(
             || rest.clone(),
             |idle| globals(&skeleton.joints, &idle.frames[0]),
         );
         let goes: Vec<_> = used
             .iter()
-            .filter(|used| matches!(used.kind, Use::Gait(_)))
+            .filter(|used| used.set == 0 && matches!(used.kind, Use::Gait(_)))
             .flat_map(|used| &used.frames)
             .collect();
         let one = legs.len() > 2;
@@ -167,7 +177,7 @@ pub(crate) fn find(
     // sink into it or float.
     for mut used in used {
         let way = match used.kind {
-            Use::Idle | Use::Fall | Use::Climb => Way::Still,
+            Use::Idle | Use::Fall | Use::Climb | Use::In(..) => Way::Still,
             Use::Gait(_) => Way::Along(front),
             Use::Back(_) => Way::Along(-front),
             Use::TurnLeft | Use::TurnRight => Way::About,
@@ -191,7 +201,7 @@ pub(crate) fn find(
                         format!("clip '{name}' has foot '{foot}' that never lands")
                     },
                 );
-                if matches!(used.kind, Use::Gait(_)) {
+                if used.set == 0 && matches!(used.kind, Use::Gait(_)) {
                     return Err(CookError::Source(why));
                 }
                 notes.push(format!("{why}, so a figure goes without it"));
@@ -212,13 +222,43 @@ pub(crate) fn find(
         }
         kept.push(used);
     }
-    let idle = kept.iter().find(|used| used.kind == Use::Idle);
+    let whole = |set: usize| {
+        let has = |wanted: fn(&Use) -> bool| {
+            let mut own = kept.iter().filter(|used| used.set == set);
+            own.any(|used| wanted(&used.kind))
+        };
+        has(|kind| *kind == Use::Idle) && has(|kind| matches!(kind, Use::Gait(_)))
+    };
+    // A stance is left out whole, or a body in it would have no way to stand or to go.
+    let whole: Vec<bool> = (0..=stances.len())
+        .map(|set| set == 0 || whole(set))
+        .collect();
+    kept.retain(|used| whole[used.set]);
+    let idle = kept
+        .iter()
+        .find(|used| used.set == 0 && used.kind == Use::Idle);
     if let Some(idle) = idle.filter(|_| kept.iter().all(|used| used.kind != Use::Climb)) {
         let written = climb::written(skeleton, &legs, (front, length), &idle.frames[0]);
         kept.extend(written);
     }
     air::fit(skeleton, &legs, length, &points, &mut kept);
-    let set = assembled(skeleton, front, &legs, soles, &kept)?;
+    let mut set = assembled(skeleton, front, (&legs, stances), soles, &kept)?;
+    let idle = kept
+        .iter()
+        .find(|used| used.set == 0 && used.kind == Use::Idle);
+    let stood = idle.map_or_else(
+        || rest.clone(),
+        |idle| globals(&skeleton.joints, &idle.frames[0]),
+    );
+    let body = parts::Standing {
+        skeleton,
+        skin,
+        stood: &stood,
+        rest: &rest,
+        front,
+        legs: &legs,
+    };
+    parts::fit(&body, file, &mut set)?;
     Ok(Found { set, slides, notes })
 }
 
@@ -229,8 +269,10 @@ const LEAST_TURN: f32 = 0.02;
 fn used<'m, 'c>(clip: &'c Motion<'m>, index: usize, kind: Use, joints: usize) -> Used<'m, 'c> {
     let whole = clip.poses.len() / joints;
     let dt = clip.seconds / (whole.max(2) as f32 - 1.0);
+    let (set, kind) = kind.parted();
     let mut used = Used {
         index,
+        set,
         kind,
         clip,
         frames: Vec::new(),
@@ -249,7 +291,7 @@ fn used<'m, 'c>(clip: &'c Motion<'m>, index: usize, kind: Use, joints: usize) ->
 fn assembled(
     skeleton: &Skeleton,
     front: Vec3,
-    legs: &[[usize; 3]],
+    (legs, stances): (&[[usize; 3]], &[String]),
     soles: Vec<thrum_asset::animation::Sole>,
     used: &[Used<'_, '_>],
 ) -> Result<LocomotionParts, CookError> {
@@ -262,16 +304,27 @@ fn assembled(
     });
     let spine = spine(skeleton);
     let share = 1.0 / spine.len().max(1) as f32;
-    let named = |wanted: fn(&Use) -> bool| {
+    let named = |set: usize, wanted: fn(&Use) -> bool| {
         used.iter()
-            .filter(move |used| wanted(&used.kind))
+            .filter(move |used| used.set == set && wanted(&used.kind))
             .map(Used::name)
     };
-    let gaits = |wanted| {
-        named(wanted)
+    let gaits = |set, wanted| {
+        named(set, wanted)
             .map(|clip| SourceGait { clip, band: None })
             .collect()
     };
+    let ahead = |kind: &Use| matches!(kind, Use::Gait(_));
+    let back = |kind: &Use| matches!(kind, Use::Back(_));
+    let stances = stances.iter().enumerate().filter_map(|(index, name)| {
+        Some(SourceStance {
+            name: name.clone(),
+            idle: Some(named(index + 1, |kind| *kind == Use::Idle).next()?),
+            gaits: gaits(index + 1, ahead),
+            back: gaits(index + 1, back),
+            turns: Vec::new(),
+        })
+    });
     // The chest turns back where the hips turn, over the joints of the trunk that carry no leg.
     let carries = |joint: usize| {
         let mut up = above(skeleton, legs[0][0]);
@@ -293,10 +346,12 @@ fn assembled(
         .map(|joint| skeleton.names[*joint].clone())
         .collect();
     let source = Source {
-        idle: named(|kind| *kind == Use::Idle).next(),
-        gaits: gaits(|kind| matches!(kind, Use::Gait(_))),
-        back: gaits(|kind| matches!(kind, Use::Back(_))),
-        turns: named(|kind| matches!(kind, Use::TurnLeft | Use::TurnRight)).collect(),
+        idle: named(0, |kind| *kind == Use::Idle).next(),
+        gaits: gaits(0, ahead),
+        back: gaits(0, back),
+        turns: named(0, |kind| matches!(kind, Use::TurnLeft | Use::TurnRight)).collect(),
+        stances: stances.collect(),
+        look: parts::look(skeleton),
         activities: air::activities(used),
         feet: feet.collect(),
         bend: spine

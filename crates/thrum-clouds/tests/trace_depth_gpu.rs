@@ -99,16 +99,10 @@ fn check_elevated_cloud(remote_ridge: bool) {
             .ground_condensate_products()
             .expect("submitted medium");
         let products = input.sky_products().expect("submitted Sky products");
-        let depth = ground_support::read(&gpu, &products.fresh_front, Mip::layer(0, 0));
-        assert!((depth[72][3] * 1000.0 - 120.0).abs() < 1.0);
-        let min_transmittance = (0..4)
-            .flat_map(|slot| {
-                ground_support::read(&gpu, &products.fresh_transport, Mip::layer(0, slot))
-            })
-            .map(|value| value[3])
-            .fold(1.0_f32, f32::min);
-        assert_eq!(
-            min_transmittance, 1.0,
+        // Nothing of the trace lies before land at 120 m. Each block says so and marches no ray.
+        let front = ground_support::read(&gpu, &products.fresh_front, Mip::layer(0, 0));
+        assert!(
+            front.iter().all(|texel| texel[0] < 0.0),
             "near cloud belongs to the view volume"
         );
         // The first cell layer is wholly in front of the 120 m depth writer.
@@ -127,7 +121,7 @@ fn check_elevated_cloud(remote_ridge: bool) {
         }
         writeln!(
             std::io::stderr().lock(),
-            "remote ridge {remote_ridge}, coverage {coverage}, max medium extinction {max_extinction}, min far transmittance {min_transmittance}"
+            "remote ridge {remote_ridge}, coverage {coverage}, max medium extinction {max_extinction}"
         )
         .expect("near-volume trace witness");
     }
