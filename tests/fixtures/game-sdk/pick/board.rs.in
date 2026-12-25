@@ -1,0 +1,61 @@
+//! The board: a 2D scene with a sprite, a tile, shapes, an effect, a light and a line of text.
+use crate::art;
+use thrum::prelude::*;
+
+const FLOOR: Layer = Layer::new("floor");
+
+/// Goes round the middle.
+#[derive(Component)]
+pub struct Ship;
+
+#[derive(Content)]
+pub struct Floor {
+    pub tiles: Tilemap,
+}
+
+ids! {
+    const BLOCKS: Id<Floor> = "blocks";
+}
+
+prefabs! {
+    const SHIP: Prefab = "ship";
+}
+
+pub fn prefabs(game: Game) -> Game {
+    game.prefab(SHIP, PrefabDef::new((Sprite::new(art::ship::SHIP), Ship)))
+        .component::<Light2d>()
+        .content::<Floor>("floors")
+}
+
+pub fn enter(scene: &mut Scene) {
+    scene.background(Color::NIGHT);
+    scene.lighting(Lighting2d::ambient(Color::rgb(0.6, 0.6, 0.6)));
+    scene.camera(Camera2d::exactly(24.0, 18.0));
+    scene.tiles(Tileset::new(art::MARKS).tile_size(1).draws('#', art::marks::BLOCK).solid('#', FLOOR));
+    scene.on_enter(build);
+    scene.rules(circle);
+    scene.each_frame(show);
+}
+
+fn build(floors: Content<Floor>, mut entities: Entities, mut level: LevelMut2d) {
+    level.add_tiles(&floors.get(BLOCKS).tiles, vec2(-2, -7)); // @tiles
+    entities.spawn(SHIP.at(0, 0)); // @ship
+    entities.spawn((Transform2d::at(6, 4), Light2d::point(Color::rgb(1.0, 0.8, 0.5), 3))); // @lamp
+}
+
+fn circle(mut ships: Query<&mut Transform2d, With<Ship>>, tick: Tick) {
+    let way = Angle::degrees(tick.seconds().num() * 60);
+    for at in &mut ships {
+        at.position = vec2(way.cos(), way.sin()) * num(3.0);
+    }
+}
+
+fn show(ships: Query<&Pose2d, With<Ship>>, mut draw: Draw2d, mut ui: Ui) {
+    draw.circle(vec2(-7, 3), 1.5).color(Color::RED); // @card
+    draw.circle(vec2(-6, 3), 1.5).color(Color::rgba(0.0, 0.0, 1.0, 0.5)).layer(3); // @pane
+    draw.emit(art::effects::SPARKS, vec2(7, -3)); // @sparks
+    for ship in &ships {
+        draw.ring(vec2(ship.position[0], ship.position[1]), 1.6).width(0.3).color(Color::GREEN); // @ring
+    }
+    ui.top_left(|ui| ui.text("Board 1")); // @title
+}

@@ -392,19 +392,31 @@ impl super::SceneContext<'_> {
                 .ok_or(RenderError::GraphPassMismatch)?;
             contribution.draw_effect(index, &mut pass, &self.contribution_frame);
         } else {
-            if !contribution.effect_runs(index, &self.contribution_frame) {
+            // The first of a chain that runs opens the encoder and takes the rest along.
+            let mut steps = graph.chain(index);
+            if steps.find(|&step| contribution.effect_runs(step, &self.contribution_frame))
+                != Some(index)
+            {
                 return Ok(());
             }
             let mut pass = compiled
                 .begin_compute(self.encoder, self.generation, self.timings.as_deref_mut())?
                 .ok_or(RenderError::GraphPassMismatch)?;
-            contribution.encode_effect(index, &mut pass, &self.contribution_frame);
+            let mut encoded = vec![index];
+            encoded.extend(
+                steps.filter(|&step| contribution.effect_runs(step, &self.contribution_frame)),
+            );
+            for &step in &encoded {
+                contribution.encode_effect(step, &mut pass, &self.contribution_frame);
+            }
             drop(pass);
-            contribution.encode_effect_readback(index, self.encoder);
+            for step in encoded {
+                contribution.encode_effect_readback(step, self.encoder);
+                self.overlay_written |= graph.writes_overlay(step);
+            }
+            return Ok(());
         }
-        self.overlay_written |= declaration.accesses.iter().any(|access| {
-            access.kind == AccessKind::StorageWrite && graph.sky_overlays.contains(&access.resource)
-        });
+        self.overlay_written |= graph.writes_overlay(index);
         Ok(())
     }
 }

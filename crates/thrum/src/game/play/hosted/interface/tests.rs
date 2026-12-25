@@ -47,6 +47,7 @@ fn group(place: Place, elements: Vec<Element>) -> Group {
         menu: false,
         turns: None,
         lone: false,
+        made: Vec::new(),
     }
 }
 

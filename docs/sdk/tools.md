@@ -152,6 +152,26 @@ starting value in `populate` to keep it fixed next run. You can also
 edit a position. It is drawn between committed poses, just like a
 move made by a rule.
 
+## Point at a thing in the game
+
+Often you see the wrong thing before you know its name. Press **Point in the
+game** in the tools page and move the pointer over the running game, in its
+window or its Chrome tab. A frame goes round whatever is under the pointer, with
+its name and the line of your code that made it. The game goes on, and your
+pointer does not play while you point.
+
+Click a thing to choose it. **Entities** then opens on it, with every field open
+to change, and above them what it is: where it was made, the file and the mesh
+behind it, what lies behind it and which lamps light it. A model, a sprite, a
+tile, a shape, the ground, an effect and a line of the interface can all be
+chosen. What is no entity has no fields, and says where it was made.
+
+Press **Esc** in the game, or **Stop pointing** in the page, to play on.
+
+An [agent beside you](agent.md#ask-what-the-person-points-at) can read what you
+chose, so you can say "make this one taller". It can also point back: a frame
+with a different colour is the agent's.
+
 ## See what a character has in mind
 
 **Minds** shows when a 3D game has a `Walker3d` or a `Senses3d`. It lists what each one has in mind,

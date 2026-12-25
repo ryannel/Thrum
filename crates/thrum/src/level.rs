@@ -14,6 +14,7 @@ use crate::{
     Vec2,
     content::Catalog,
     data::DataWriter,
+    made::Made,
     rule::{
         looked::Looked,
         params::{Context, Param, ParameterList, ReadContext, ReadOnly},
@@ -54,6 +55,7 @@ struct Piece {
     id: LevelPiece,
     solid: SolidPiece,
     sheet: Option<Arc<str>>,
+    made: Made,
     feel: Feel,
 }
 
@@ -64,6 +66,17 @@ pub(crate) struct Recipe {
 }
 
 impl Recipe {
+    /// The line that added a piece.
+    #[cfg(all(
+        feature = "dev",
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(crate) fn made(&self, id: LevelPiece) -> Made {
+        let piece = self.pieces.iter().find(|piece| piece.id == id);
+        piece.map_or_else(Made::default, |piece| piece.made)
+    }
+
     #[cfg(feature = "dev")]
     pub(crate) fn trace_pieces(&self) -> serde_json::Value {
         self.pieces
@@ -983,6 +996,7 @@ impl LevelMut2d<'_> {
             .get_or_insert(error);
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn add(&mut self, solid: SolidPiece, sheet: Option<Arc<str>>, feel: Feel) -> LevelPiece {
         if let Some(why) = feel.fault() {
             self.refuse(Error::refused("T0609", "level piece", why, Feel::FIX));
@@ -1005,10 +1019,12 @@ impl LevelMut2d<'_> {
         };
         recipe.next = next;
         let id = LevelPiece(next);
+        let made = Made::here();
         recipe.pieces.push(Piece {
             id,
             solid,
             sheet,
+            made,
             feel,
         });
         id
@@ -1020,6 +1036,7 @@ impl LevelMut2d<'_> {
     /// use thrum::prelude::*;
     /// fn start(mut level: LevelMut2d, map: &Tilemap) { level.load(map); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn load(&mut self, map: &Tilemap) -> TileLoad<'_> {
         self.clear();
         self.stage_map(map, Vec2::ZERO)
@@ -1033,10 +1050,12 @@ impl LevelMut2d<'_> {
     ///     level.add_tiles(map, vec2(16, 0)).piece()
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn add_tiles(&mut self, map: &Tilemap, origin: Vec2) -> TileLoad<'_> {
         self.stage_map(map, origin)
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn stage_map(&mut self, map: &Tilemap, origin: Vec2) -> TileLoad<'_> {
         let mut piece = LevelPiece(0);
         if let Some(key) = map.key.filter(|key| self.content.tiles.contains_key(key)) {
@@ -1100,6 +1119,7 @@ impl LevelMut2d<'_> {
     ///     level.add_rect(Rect::centered(vec2(2, 2), 1, 2), Layer::new("walls"))
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn add_rect(&mut self, rect: Rect, layer: impl Into<SolidLayer>) -> LevelPiece {
         let SolidLayer { layer, feel } = layer.into();
         self.add(SolidPiece::Rect(rect, layer), None, feel)
@@ -1113,6 +1133,7 @@ impl LevelMut2d<'_> {
     ///     level.add_segment(vec2(0, 0), vec2(4, 2), Layer::new("ramps"))
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn add_segment(
         &mut self,
         from: Vec2,

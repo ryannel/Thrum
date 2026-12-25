@@ -1,4 +1,5 @@
 //! Scheduling and shader constants for the optional river wave field.
+use crate::sight::{Extent, Frustum, extent};
 use thrum_render::contribution::{
     ContributionFrame, QualityInvalidation, QualityKnob, QualitySettings,
 };
@@ -65,7 +66,7 @@ pub enum RiverInspection {
 
 pub(super) struct Flow {
     pub(super) quality: QualitySettings,
-    bounds: Vec<[glam::Vec3; 2]>,
+    bounds: Vec<Extent>,
     height: FlowCeiling,
     seen: bool,
     visible: bool,
@@ -76,10 +77,6 @@ pub(super) struct Flow {
 }
 
 impl Flow {
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "bounds use the renderer's f32 world coordinates"
-    )]
     pub(super) fn new(map: &Map) -> Self {
         let bounds = (0..crate::map_gpu::BODY_LIMIT)
             .filter_map(|id| {
@@ -93,10 +90,7 @@ impl Flow {
                     .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), &level| {
                         (low.min(level), high.max(level))
                     });
-                Some([
-                    glam::Vec3::new(lo[0] as f32, (bottom - 2.0) as f32, lo[1] as f32),
-                    glam::Vec3::new(hi[0] as f32, (top + 2.0) as f32, hi[1] as f32),
-                ])
+                Some(extent([lo, hi], bottom - 2.0, top + 2.0))
             })
             .collect();
         Self {
@@ -142,19 +136,8 @@ impl Flow {
             self.pending = FieldWrite::Held;
             return now - self.committed.unwrap_or(now);
         }
-        let matrix = glam::Mat4::from_cols_array_2d(&frame.view_proj);
-        let [x, y, z, w] = std::array::from_fn(|i| matrix.row(i));
-        let planes = [w + x, w - x, w + y, w - y, z, w - z];
-        self.visible = self.bounds.iter().any(|&[low, high]| {
-            !planes.iter().any(|plane| {
-                let axis = plane.truncate();
-                let maximum = (low * axis).max(high * axis).element_sum();
-                let guard = 16.0
-                    * f32::EPSILON
-                    * (low.abs().max(high.abs()).dot(axis.abs()) + plane.w.abs() + 1.0);
-                maximum + plane.w < -guard
-            })
-        });
+        let frustum = Frustum::of(frame.view_proj);
+        self.visible = self.bounds.iter().any(|&bounds| frustum.meets(bounds));
         let cadence = u64::from(self.quality.knobs()[0].value);
         self.pending = if frame.time.capture {
             FieldWrite::Capture

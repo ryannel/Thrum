@@ -207,10 +207,14 @@ Two things that touch share one friction and one bounce, whichever of them is a 
 
 **What stands on a kinematic body goes with it.** Friction takes a crate along. A ball would only be set rolling, and
 a real one is left behind with two sevenths of the speed that its deck gains. A player takes the deck for the ground, so
-here a ball rides: it moves on a deck as it would if the deck stood still, stays where it rests, goes round with a
-turntable, and is damped toward the deck's speed and not toward a standstill. A slippery deck slides away under it, a
-ball that jumps takes the deck's speed along, and a deck that turns about at once leaves a ball as far behind as a
-crate. `.rolls_free()` gives you the real ball.
+here a ball rides: it stays where it rests, goes round with a turntable, and rolls on a deck as it would if the deck
+stood still, damped toward the deck's speed and not toward a standstill. A slippery deck slides away under it, a ball that
+jumps takes the deck's speed along, and a deck that turns about at once leaves a ball as far behind as a crate. A wall or
+a rope that stays behind holds a ball back as it does a crate, and the deck takes it again when it can.
+`.rolls_free()` gives you the real ball.
+
+Only the kinematic body itself takes a ball along, so one on a crate on the deck rolls off when the deck starts. A
+turntable does not turn the way in which a ball rolls, so the ball's path over the table curves.
 
 ```rust
 use thrum::prelude::*;
@@ -258,7 +262,8 @@ fn the_ball_stays_on_the_ferry() -> Result {
 ```
 
 A rule that steers a ball reads how fast it goes over its floor as `ball.velocity() - ball.floor_velocity()`. The second
-is zero on a floor that stands still and in the air.
+is how fast the floor takes the ball along: zero on a floor that stands still, in the air, and for a ball that a wall
+holds. `set_velocity(Vec3::ZERO)` stops a ball, and a moving floor under it then takes it along anew.
 
 A character moved by `move_shape` has no friction and slides on nothing. Its own rule reads the layer it stands on.
 [How it rides a deck](levels3d.md#move-a-character) is in that rule too.

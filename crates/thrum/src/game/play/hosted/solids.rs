@@ -96,6 +96,19 @@ pub(super) struct Solids {
     reported_rate: Cell<Option<(Option<QualityState>, u32)>>,
 }
 
+/// What a row of the scene shows.
+#[cfg(feature = "dev")]
+pub(super) enum Owner {
+    /// The scene's level ground.
+    Ground,
+    /// The model of the entity in a world slot.
+    Slot(u32),
+    /// A piece of the level.
+    Piece(u64),
+    /// A wheel of a car.
+    Wheel(Entity),
+}
+
 /// What the renderer holds of the world, kept between pictures.
 struct Retained {
     level: LevelModels,
@@ -495,6 +508,26 @@ impl Solids {
         )
     }
 
+    /// What a row of the scene shows.
+    #[cfg(feature = "dev")]
+    pub(super) fn owner(&self, row: u32) -> Option<Owner> {
+        let Some(place) = row.checked_sub(1) else {
+            return Some(Owner::Ground);
+        };
+        if place < self.capacity * POOLS {
+            return Some(Owner::Slot(place % self.capacity));
+        }
+        let retained = self.retained.borrow();
+        let piece = retained.level.piece_of(row).map(Owner::Piece);
+        piece.or_else(|| retained.wheels.car_of(row).map(Owner::Wheel))
+    }
+
+    /// The rows that show the model of the entity in a world slot.
+    #[cfg(feature = "dev")]
+    pub(super) fn rows_of(&self, slot: u32) -> impl Iterator<Item = u32> + '_ {
+        (0..POOLS).map(move |pool| self.slot(pool, slot))
+    }
+
     /// The scene to prepare: row 0 is the ground, and every other row waits for an entity.
     #[cfg_attr(
         target_arch = "wasm32",
@@ -572,6 +605,7 @@ impl Solids {
             });
         if let Some(lands) = &mut retained.lands {
             lands.follow(&state.level3d);
+            lands.ask_who_stands(game.screen.view3d.map(|view| view.eye));
         }
         into.extract(source, [0.0; 3], |sink| {
             if level_ground(game).is_some() {
@@ -601,10 +635,8 @@ impl Solids {
                     retained.materials[slot] = model.material;
                     retained.changed.push(handle.slot);
                 }
-                if ends.from != ends.now
-                    && let Some(lands) = &mut retained.lands
-                {
-                    lands.moved(entity, &model);
+                if let Some(lands) = &mut retained.lands {
+                    lands.stands(entity, &model, ends.now, ends.from != ends.now);
                 }
                 if new_tick && jumped.has(entity) {
                     retained.cuts[slot] = retained.cuts[slot].wrapping_add(1);
@@ -1063,6 +1095,66 @@ mod tests {
         );
     }
 
+    /// The player is the first of hundreds who move. More of them than are followed go in the grass
+    /// farther off, and as many fly over it.
+    #[test]
+    fn grass_parts_round_whoever_is_nearest_however_many_move() -> crate::Result {
+        use crate::prelude::*;
+
+        #[derive(Component)]
+        struct Goes;
+
+        fn go(mut all: Query<'_, &mut Transform3d, With<Goes>>, tick: Tick) {
+            for at in &mut all {
+                at.position.z -= tick.dt() * 3;
+            }
+        }
+
+        let field = |scene: &mut Scene| {
+            scene.ground(Terrain::shaped(256, 1, |_, _| Num::ZERO).material(SoilAsset::GRASS));
+            scene.camera(Camera3d::looking_at([0.0, 2.0, 9.0], [0.0, 1.0, 0.0]));
+            scene.rules(go);
+        };
+        let mut game = Game::new("Drove").component::<Goes>().scene(field).test()?;
+        let man = Model::capsule(0.35, 1.8).standing();
+        game.spawn((Transform3d::ORIGIN, man, Goes))?;
+        for number in 0..90 {
+            let at = |up: i32, z: i32| Transform3d::at(number - 45, up, z);
+            game.spawn((at(0, -40), Model::cuboid(1, 1, 2).standing(), Goes))?;
+            game.spawn((at(6, 0), Model::cuboid(1, 1, 1), Goes))?;
+        }
+        // Somebody who waits, and has not moved since the scene began.
+        game.spawn((Transform3d::at(2, 0, 4), man))?;
+        let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
+        let lands = Lands::of(&game, None);
+        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27, lands);
+        let rows = (capacity * POOLS + 1) as usize;
+        let mut rows = RenderExtractor::new(rows, rows);
+        let mut parted = Vec::new();
+        for _ in 0..90 {
+            game.step()?;
+            solids.extract(&mut rows, &game.runtime.latest().unwrap(), &game);
+            game.screen().picture(true)?;
+            let mut retained = solids.retained.borrow_mut();
+            let source = retained.source.unwrap();
+            let lands = retained.lands.as_mut().unwrap();
+            parted = lands.parted(&game, source, 1.0);
+        }
+        // Four metres and a half of the player's own way, back to where the grass has risen again.
+        let own = parted.iter().filter(|walker| walker.to[0].abs() < 0.1);
+        let back = own.clone().map(|walker| walker.from[1]);
+        let (first, last) = back.fold((f32::MIN, f32::MAX), |(first, last), z| {
+            (first.max(z), last.min(z))
+        });
+        assert!(own.count() >= 7 && first - last > 3.5, "{first} to {last}");
+        assert!(parted.iter().all(|walker| walker.height < 1.0));
+        let waits =
+            |walker: &thrum_land_gpu::Walker| (walker.to[0] - 2.0).hypot(walker.to[1] - 4.0) < 0.01;
+        assert!(parted.iter().any(waits));
+        assert!(parted.len() > 40, "{} of the drove", parted.len());
+        Ok(())
+    }
+
     /// The row of an attached model stands where the rules have it, and jumps with its parent.
     #[test]
     fn a_part_has_its_row_on_its_parent() -> crate::Result {
@@ -1341,6 +1433,7 @@ mod tests {
             body: [[0.1, 0.0, 0.0], [0.0, 0.1, 0.0], [0.0, 0.0, 0.1]],
             surface: std::f32::consts::PI * 0.04,
             glow: true,
+            made: crate::made::Made::default(),
         };
         let round = lamp(&bulb);
         assert!((round.candela[0] - 63.66).abs() < 0.1, "{round:?}");

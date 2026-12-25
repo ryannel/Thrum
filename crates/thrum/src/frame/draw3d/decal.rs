@@ -3,7 +3,7 @@ use std::{cell::RefCell, collections::VecDeque, panic::Location};
 
 use glam::{Quat, Vec3 as Point};
 
-use crate::{Entity, Seconds, Spot3d, SpriteAsset};
+use crate::{Entity, Seconds, Spot3d, SpriteAsset, made::Made};
 
 use super::{
     Caller, Draw3d, Drawings, Frame3d, Lasting, Looks, Settling, drawings, finite, length, unit,
@@ -41,6 +41,15 @@ pub(crate) struct Shown {
     pub(crate) drawn: DrawnDecal,
     /// The way of its picture's right side, square to the normal.
     pub(crate) right: [f32; 3],
+    #[cfg_attr(
+        not(all(
+            feature = "dev",
+            feature = "play",
+            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+        )),
+        expect(dead_code, reason = "only a tool beside a drawn game asks")
+    )]
+    pub(crate) made: Made,
 }
 
 /// A decal of the last 3D picture, returned by [`crate::TestScreen::decals`].
@@ -252,6 +261,7 @@ impl Decal {
                 on: self.on,
             },
             right: lies.right.to_array(),
+            made: self.caller.into(),
         };
         if let Some(on) = self.on {
             // Hidden, it hides its decals too.

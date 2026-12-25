@@ -83,11 +83,10 @@ fn grass_out(row: GrassRow, world: vec4<f32>, was: vec3<f32>) -> GrassOutput {
     let curve = grass_curve(row.leans, row.size.x, 1.0);
     let middle = row.root + curve.at;
     let v = normalize(view.camera_xyz_time.xyz - middle);
-    let away = distance(view.camera_xyz_time.xyz, middle);
-    let small = row.size.y < 2.2 * ground.grass_pixel * away;
+    let small = (row.parts & 255u) == 1u;
     let petal = index / 6u;
     let corner = array<u32, 6>(0u, 1u, 2u, 0u, 2u, 3u)[index % 6u];
-    let up = normalize(mix(normalize(curve.along + vec3(0.0, 0.6, 0.0)), v, select(0.25, 1.0, small)));
+    let up = normalize(mix(normalize(curve.along + vec3(0.0, 0.6, 0.0)), v, select(0.25, 0.4, small)));
     let east = normalize(cross(up, vec3(row.faces.y, 0.0, -row.faces.x)) + vec3(1e-5, 0.0, 0.0));
     let south = cross(east, up);
     let turn = GRASS_TURN * f32(petal) / 6.0;
@@ -95,7 +94,8 @@ fn grass_out(row: GrassRow, world: vec4<f32>, was: vec3<f32>) -> GrassOutput {
     var lift = 0.0;
     if small {
         let place = vec2(f32((corner + 1u) & 2u), f32(corner & 2u)) - 1.0;
-        out = place * 0.8 * f32(petal == 0u);
+        // As much of it as there is of six petals.
+        out = place * 0.62;
     } else {
         let far = array<f32, 4>(0.12, 0.72, 1.0, 0.72)[corner];
         let aside = array<f32, 4>(0.0, -0.42, 0.0, 0.42)[corner];

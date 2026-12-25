@@ -150,6 +150,13 @@ pub enum RenderError {
     GraphPassMismatch,
     /// Readback is already pending or failed.
     Readback,
+    /// A question about a pixel that the picture does not have.
+    NoSuchPixel {
+        /// The pixel asked about.
+        pixel: [u32; 2],
+        /// The size of the picture.
+        extent: [u32; 2],
+    },
 }
 
 impl fmt::Display for RenderError {
@@ -311,6 +318,13 @@ impl fmt::Display for RenderError {
                 f.write_str("Compiled pass does not match its prepared recorder")
             }
             Self::Readback => f.write_str("Readback is already pending or failed"),
+            Self::NoSuchPixel {
+                pixel: [x, y],
+                extent: [width, height],
+            } => write!(
+                f,
+                "the picture is {width} pixels wide and {height} high, so it has no pixel {x}, {y}"
+            ),
         }
     }
 }
@@ -416,6 +430,9 @@ pub enum EffectGraphError {
     AsyncRequiresCompute(String),
     /// Time-sliced pass (named by the payload) cannot write history.
     TimeSlicedHistory(String),
+    /// A pass at this place goes on in an encoder that the one before it does not open, or the
+    /// places are out of order.
+    ChainedPass(usize),
     /// Retained effect owner is declared more than once.
     DuplicateEffectOwner,
     /// A named simulate pass references an undeclared resource.
@@ -506,6 +523,12 @@ impl fmt::Display for EffectGraphError {
                 f,
                 "Async effect pass {pass} declares an access it cannot encode"
             ),
+            Self::ChainedPass(index) => {
+                write!(
+                    f,
+                    "effect pass {index} can only go on from a compute pass before it, once"
+                )
+            }
             Self::TimeSlicedHistory(pass) => {
                 write!(f, "Time-sliced pass {pass} cannot write history")
             }

@@ -95,6 +95,8 @@ replace = ")"
   time.
 - A trial that doesn't compile ends the run with the compiler's message, which names the shader.
 - Give several `[[variant]]` tables to time them in one run. They share the copy, and each has its own report.
+- A development build of an SDK game takes the same edits with `--thrum-shader-edits FILE`, beside `--thrum-costs`,
+  `--thrum-paired` or `--thrum-shot`. The file holds each `find` and `replace` in turn with a zero byte between them.
 - `--first` and `--first-set` choose the checkout and its settings. `--variants` takes the place of the second version.
 
 ## Read the answer
@@ -182,6 +184,10 @@ the folders `2`, `3` and so on, and they share the copy's launches.
 A game made with the SDK is already such a program. Launch it with `--thrum-paired WALK --thrum-scene 'Town'` and it
 draws the first four seconds of that scene two pictures a tick, so one plan times two builds of any game, or one build at
 two sizes. `examples/town` and `examples/lamplight` are there to be timed this way.
+
+**To compare what two versions draw,** set `THRUM_PAIRED_PICTURE` to a file. The river and the walks then write each frame
+they draw to it as rows of RGBA bytes, before they reply. Draw each version against itself first: the clouds, the
+exposure and the ray-traced light settle a little differently each time, and that difference is the least that counts.
 
 The folder then holds `report.md`, `report.json`, every frame in `record.json`, and what each program printed on
 standard error.

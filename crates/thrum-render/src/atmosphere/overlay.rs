@@ -275,7 +275,17 @@ fn append_cloud_factor(source: &mut String, cloud: CloudVariant, observer: &str)
 pub(crate) enum ChartBindings {
     Uniform,
     Storage,
+    /// The first so many records of [`LENT`] are storage as well.
+    Lent(usize),
 }
+
+/// Small records of the light group whose buffers are storage too, in the order that a stage short of
+/// uniform slots reads them from there.
+pub(crate) const LENT: [u32; 3] = [
+    crate::light_group::SUN_PATH_MAPPING,
+    crate::light_group::REFLECTION_EXPOSURE,
+    crate::light_group::GROUND_BAND_MAPPING,
+];
 
 impl ChartBindings {
     /// Ground weather adds a band texture and mapping to the light group. Its readers
@@ -288,7 +298,7 @@ impl ChartBindings {
     pub(crate) fn layout(self, visibility: wgpu::ShaderStages) -> [wgpu::BindGroupLayoutEntry; 2] {
         let ty = match self {
             Self::Uniform => wgpu::BufferBindingType::Uniform,
-            Self::Storage => wgpu::BufferBindingType::Storage { read_only: true },
+            Self::Storage | Self::Lent(_) => wgpu::BufferBindingType::Storage { read_only: true },
         };
         [
             (CHART_LIGHTING_BINDING, CHART_LIGHTING_BYTES),
@@ -297,10 +307,34 @@ impl ChartBindings {
         .map(|(binding, bytes)| crate::binding::buffer(binding, visibility, ty, bytes))
     }
 
+    fn lends(self, binding: u32) -> bool {
+        matches!(self, Self::Lent(records) if LENT[..records].contains(&binding))
+    }
+
+    /// Moves the lent records of the light group's entries to storage.
+    pub(crate) fn lend(self, entries: &mut [wgpu::BindGroupLayoutEntry]) {
+        for entry in entries {
+            if self.lends(entry.binding)
+                && let wgpu::BindingType::Buffer { ty, .. } = &mut entry.ty
+            {
+                *ty = wgpu::BufferBindingType::Storage { read_only: true };
+            }
+        }
+    }
+
+    /// The address space that a light step declares a record of [`LENT`] in.
+    pub(crate) fn space(self, binding: u32) -> &'static str {
+        if self.lends(binding) {
+            "storage, read"
+        } else {
+            "uniform"
+        }
+    }
+
     pub(crate) fn source(self, source: &str, group: u32) -> String {
         let address = match self {
             Self::Uniform => "uniform",
-            Self::Storage => "storage, read",
+            Self::Storage | Self::Lent(_) => "storage, read",
         };
         with_reflection_gain(&format!(
             "{source}\n{}\n@group({group}) @binding({CHART_LIGHTING_BINDING}) var<{address}> chart_lighting: ChartLighting;\n@group({group}) @binding({REFLECTION_TAGS_BINDING}) var<{address}> reflection_tags: ReflectionTags;\n{}",

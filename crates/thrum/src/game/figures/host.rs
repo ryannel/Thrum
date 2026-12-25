@@ -136,6 +136,11 @@ pub(in crate::game) fn install() {
     let _first = HOST.set(|| Box::new(People::default()));
 }
 
+/// A host, in a program that walks its figures.
+pub(super) fn make() -> Option<Box<dyn Host>> {
+    HOST.get().map(|make| make())
+}
+
 /// Where a figure is at one tick and what bears it.
 #[derive(Clone, Copy)]
 struct Place {
@@ -1110,10 +1115,7 @@ impl TestGame {
             if found.is_empty() {
                 return;
             }
-            let Some(make) = HOST.get() else {
-                return;
-            };
-            figures.host = Some(make());
+            figures.host = make();
         }
         let Some(mut host) = figures.host.take() else {
             return;

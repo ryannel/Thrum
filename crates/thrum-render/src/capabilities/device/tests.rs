@@ -5,7 +5,9 @@ use crate::capabilities::{DeviceCapabilities, HardwareLaunchError};
 use wgpu::Features as F;
 
 /// Features every profile requests where offered.
-const BASE: F = DeviceCapabilities::TIMING_FEATURES.union(DeviceCapabilities::SUN_MAP_FEATURES);
+const BASE: F = DeviceCapabilities::TIMING_FEATURES
+    .union(DeviceCapabilities::SUN_MAP_FEATURES)
+    .union(DeviceCapabilities::EDGE_FEATURES);
 /// Features every offer carries: those, sliced 3D BC, ASTC HDR and an unrelated feature.
 const ALWAYS: F = BASE
     .union(F::TEXTURE_COMPRESSION_BC_SLICED_3D)

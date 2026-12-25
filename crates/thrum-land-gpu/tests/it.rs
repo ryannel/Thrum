@@ -4,3 +4,4 @@
 mod beside;
 mod drawn_gpu;
 mod grass_gpu;
+mod thick_grass_gpu;
