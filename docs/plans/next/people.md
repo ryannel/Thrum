@@ -21,7 +21,7 @@ fn act(mut people: Query<(&Player, &mut Figure)>, input: Inputs<Walk>, tick: Tic
 }
 ```
 `walk.crouch` and `walk.wave` are two more buttons, and the scene runs it with `scene.rules(act)`. In a match a player sees the answer to such a rule
-after the trip to the host and back. For a swing that must answer at once, say it in the control function, with `level` and `tick` in one
+at once, except [in a crowd](../../sdk/multiplayer.md#a-crowd-is-too-much-to-play-ahead). For a swing that must answer at once there too, say it in the control function, with `level` and `tick` in one
 [`Params`](../../sdk/rules.md#bundle-parameters-a-rule-needs) struct to make room for the figure.
 
 | Call | What the figure does |

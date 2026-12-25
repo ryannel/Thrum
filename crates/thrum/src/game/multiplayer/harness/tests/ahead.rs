@@ -427,6 +427,7 @@ fn count(
     ui.text(format!("shift {:?}", last.0));
 }
 
+#[expect(clippy::needless_pass_by_value, reason = "frame parameters")]
 fn after(last: Screen<'_, Last>, mut ui: Ui<'_>) {
     ui.text(format!("rest {:?}", last.0));
 }
