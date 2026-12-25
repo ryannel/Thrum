@@ -166,8 +166,11 @@ impl Plants {
         self.trunk.map(|(_, layer)| layer)
     }
 
-    /// Why these cannot be planted, naming the argument at fault.
-    fn fault(&self) -> Option<String> {
+    /// Why these cannot be planted, naming the argument at fault, and what to do.
+    fn fault(&self) -> Option<(String, &'static str)> {
+        const SIZE: &str =
+            "Use sizes over 0 m and places within 32,768 m of the origin on each axis.";
+        let sized = |fault: String| (fault, SIZE);
         let bound = Num::from(thrum_sim3d::DOMAIN_BOUND);
         let size = |name: &str, metres: Num| {
             (!metres.0.is_finite() || metres <= 0 || metres > bound)
@@ -177,25 +180,30 @@ impl Plants {
             .fault()
             .is_some()
         {
-            return Some("the model has no size".to_owned());
+            return Some(sized("the model has no size".to_owned()));
         }
         for (shape, at) in self.more.iter() {
             let file = |model: &Model| matches!(model.solid, model::Solid::Asset(_));
             if file(&self.model) || file(shape) {
-                return Some(
-                    "with: only a shape is added to a shape, and a model of a file is one".into(),
-                );
+                return Some((
+                    "with: only a shape is added to a shape, and a model of a file is whole".into(),
+                    "Put every part of the plant in its file, or make all of it of shapes.",
+                ));
             }
             if shapes::Placed::new(shape, *at).fault().is_some() {
-                return Some("with: the shape has no size or no place".to_owned());
+                return Some(sized("with: the shape has no size or no place".to_owned()));
             }
         }
         if self.more.len() > SHAPES {
-            return Some(format!("with: a plant has at most {SHAPES} more shapes"));
+            return Some((
+                format!("with: a plant has at most {SHAPES} more shapes"),
+                "Make it of fewer shapes, or as one model in a file.",
+            ));
         }
         if self.clear.len().max(self.off.len()) > CLEARINGS {
-            return Some(format!(
-                "they keep off more than {CLEARINGS} clearings or solid pieces"
+            return Some((
+                format!("they keep off more than {CLEARINGS} clearings or solid pieces"),
+                "Clear wider circles, or plant before the smallest pieces are added.",
             ));
         }
         size("apart", self.apart)
@@ -212,6 +220,7 @@ impl Plants {
                     .any(|(at, _)| !(known(at.x) && known(at.z)))
                     .then(|| "keep_clear: a place is not in the world".to_owned())
             })
+            .map(sized)
     }
 
     /// These, keeping off what stands in a level now.
@@ -224,13 +233,25 @@ impl Plants {
         self
     }
 
-    /// What the places come from, and not what they are of: another colour or another crown grows the
-    /// same wood.
+    /// What the places come from, and not what they look like: another colour, another crown or a file
+    /// that was drawn anew grows the same wood.
     fn salt(&self) -> u64 {
         let mut digest = thrum_core::profile::Digest::default();
         let writer = &mut DataWriter::new(&mut digest);
-        self.model.solid.write(writer);
-        self.model.size.write(writer);
+        match self.model.solid {
+            model::Solid::Asset(asset) => {
+                let name = asset.name.id;
+                name.write(writer);
+                // Its own size is the file's. One that the rule gives tells two plantings of it apart.
+                if self.model.size != asset.size() {
+                    (self.model.size.y * 100).round().write(writer);
+                }
+            }
+            solid => {
+                solid.write(writer);
+                self.model.size.write(writer);
+            }
+        }
         self.apart.write(writer);
         self.seed.write(writer);
         let hash = digest.finish();
@@ -641,11 +662,12 @@ impl Wood {
         report
     }
 
-    /// The trunks as collision, upright and as tall as the plants.
+    /// The trunks as collision, upright, as tall as the plants and closed at the top, for a low one may
+    /// be stood on. Nothing gets to one from below.
     pub(super) fn trunks(&self, layer: u8) -> std::result::Result<Piece, SourceError> {
         let radius = self.plants.trunk.map_or(Num::ONE, |(radius, _)| radius);
         let mut corners = Vec::with_capacity(self.places.len() * SIDES * 2);
-        let mut triangles = Vec::with_capacity(self.places.len() * SIDES * 2);
+        let mut triangles = Vec::with_capacity(self.places.len() * (SIDES * 3 - 2));
         for place in &self.places {
             let first = u32::try_from(corners.len()).map_err(|_| SourceError::Layout)?;
             let (radius, tall) = (radius * place.scale, self.plants.tall() * place.scale);
@@ -661,6 +683,8 @@ impl Wood {
                 triangles.push([here, here + 1, next]);
                 triangles.push([next, here + 1, next + 1]);
             }
+            let top = |side: u32| first + side * 2 + 1;
+            triangles.extend((1..sides - 1).map(|side| [top(0), top(side + 1), top(side)]));
         }
         let placement = MeshPlacement {
             origin: Vector3::ZERO,
@@ -853,8 +877,8 @@ impl Level3d<'_> {
     pub fn scatter(&self, plants: Plants) -> impl Iterator<Item = Transform3d> + use<> {
         let plants = plants.keeping_off(self.recipe);
         let places = || {
-            if let Some(fault) = plants.fault() {
-                return Err(super::refused("plants", fault));
+            if let Some((fault, fix)) = plants.fault() {
+                return Err(super::refused_with("plants", fault, fix));
             }
             let ground = self.built.ground(self.recipe).ok_or_else(no_ground)?;
             Wood::of(
@@ -892,8 +916,8 @@ impl LevelMut3d<'_> {
     pub fn plant(&mut self, plants: Plants) -> LevelPiece {
         let mut plants = plants.keeping_off(self.recipe());
         let feel = std::mem::take(&mut plants.feel);
-        if let Some(fault) = plants.fault() {
-            self.refuse(super::refused("plants", fault));
+        if let Some((fault, fix)) = plants.fault() {
+            self.refuse(super::refused_with("plants", fault, fix));
             return LevelPiece(0);
         }
         self.push(Solid::Plants(plants), feel)

@@ -208,8 +208,87 @@ fn a_walker_goes_round_a_trunk_and_a_ray_stops_at_it() -> Result {
 }
 
 #[test]
+fn a_low_plant_holds_what_lands_on_it_and_stops_a_ray_from_above() -> Result {
+    fn stones() -> Plants {
+        let stone = Model::cylinder(1.3, 1.2);
+        Plants::of(stone).apart(9).solid(1.3, TREES)
+    }
+    let mut game = opened(|level| {
+        level.load(&Terrain::flat(64), GROUND);
+    })?;
+    let stone = game.level3d().scatter(stones()).next().expect("a stone");
+    game.run(|mut level: LevelMut3d<'_>| level.plant(stones()))?;
+    game.step()?;
+    let level = game.level3d();
+    let (foot, top) = (stone.position, stone.position.y + stone.scale * num(1.2));
+    let shape = Collider3d::capsule(0.4, 1.8).standing();
+    // On its middle, and near its edge all round.
+    for (x, z) in [
+        (0.0, 0.0),
+        (0.8, 0.1),
+        (-0.7, 0.4),
+        (0.2, -0.8),
+        (-0.1, 0.8),
+    ] {
+        let over = foot + vec3(num(x), 3, num(z));
+        let hit = level.ray(over, over - Vec3::UP * 4).first_hit();
+        let hit = hit.expect("the stone");
+        assert!(
+            hit.layer == TREES && (hit.point.y - top).abs() < num(0.01),
+            "{hit:?}"
+        );
+        let mut at = over;
+        for _ in 0..90 {
+            let step = level.move_shape(at, &shape, vec3(0, num(-0.05), 0));
+            at = step.on((GROUND, TREES)).position;
+        }
+        assert!(
+            (at.y - top).abs() < num(0.02),
+            "{at:?} on a stone {top:?} high"
+        );
+        // And walks off it.
+        for _ in 0..60 {
+            let step = level.move_shape(at, &shape, vec3(num(0.05), 0, 0));
+            at = step.on((GROUND, TREES)).position;
+        }
+        assert!(
+            at.x - foot.x > 2,
+            "{at:?} is still on the stone at {foot:?}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_file_that_is_drawn_anew_grows_the_same_wood() -> Result {
+    let game = opened(|level| {
+        level.load(&Terrain::flat(128), GROUND);
+    })?;
+    let places = |model: Model| -> Vec<Vec3> {
+        let plants = Plants::of(model).apart(6);
+        let places = game.level3d().scatter(plants);
+        places.map(|place| place.position).collect()
+    };
+    let spruce = |tall: f32| {
+        Model::new(ModelAsset::new(
+            "spruce",
+            [-2.0, 0.0, -2.0],
+            [2.0, tall, 2.0],
+        ))
+    };
+    let wood = places(spruce(9.0));
+    assert!(wood.len() > 150);
+    assert_eq!(wood, places(spruce(9.01)));
+    // Made as high by the rule both times. Saplings of the same file stand elsewhere.
+    let small = |tall| places(spruce(tall).height(3));
+    assert_eq!(small(9.0), small(9.01));
+    assert!(small(9.0).iter().filter(|at| wood.contains(at)).count() < 3);
+    Ok(())
+}
+
+#[test]
 fn a_wood_that_cannot_stand_is_refused_with_what_would() -> Result {
-    let cases: [(&str, &str, Build); 7] = [
+    let cases: [(&str, &str, Build); 9] = [
         ("T0622", "no terrain for its plants", |level| {
             level.plant(pines());
         }),
@@ -237,6 +316,16 @@ fn a_wood_that_cannot_stand_is_refused_with_what_would() -> Result {
         ("T0609", "keep_clear", |level| {
             level.load(&Terrain::flat(64), GROUND);
             level.plant(pines().keep_clear((0, 1e30), 4));
+        }),
+        ("T0609", "as one model in a file", |level| {
+            level.load(&Terrain::flat(64), GROUND);
+            let shape = || Model::sphere(1);
+            level.plant((0..17).fold(pines(), |plant, up| plant.with(shape(), vec3(0, up, 0))));
+        }),
+        ("T0609", "every part of the plant in its file", |level| {
+            level.load(&Terrain::flat(64), GROUND);
+            let spruce = ModelAsset::new("spruce", [-2.0, 0.0, -2.0], [2.0, 9.0, 2.0]);
+            level.plant(pines().with(Model::new(spruce), vec3(0, 1, 0)));
         }),
     ];
     for (code, says, build) in cases {

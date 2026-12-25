@@ -169,18 +169,24 @@ model](models.md) of your own, foot at its origin, or shapes put together with `
 |---|---|---|
 | `.apart(metres)` | 6 | The least distance between two of them |
 | `.keep_clear(place, radius)` | nowhere | None here. Say it again for each clearing |
-| `.solid(radius, layer)` | not solid | An upright trunk that stops moves and rays |
+| `.solid(radius, layer)` | not solid | An upright trunk, as tall as the plant and flat on top, that stops moves and rays |
 | `.seed(number)` | 0 | Another scatter of the same wood |
 
 - **None stands** in water or on its bank, on a face over 30 degrees, or in anything solid that the level holds when you
-  plant. So plant after the river and the cabin. Nothing added or taken away later moves a tree. Water poured over some
-  takes them away, and they are back when it goes.
+  plant. So plant after the river and the cabin. Nothing added or taken away later moves a tree, and neither does a new
+  look: a model saved again, another colour or another crown stands where the last did. Water poured over some takes them
+  away, and they are back when it goes.
 - **The second sort** fills the gaps that the first left, and grows where that stood if it goes. Grass stays under both as
   the soil says.
 - **They lean in the wind** that `weather.wind_at` reads, so the gust that lifts a kite crosses the trees under it.
 - **Any detail will do.** The engine makes a picture of your model from every side as the game starts, and shows a tree far
   off by it. There is no simpler model to make, and none is ever left out: a wooded hill is wooded from the next one.
-  So what costs is the leaves close to you, not how far the wood goes on.
+  So what costs is the leaves close to you, not how far the wood goes on. The pictures of one sort take 25 MB of
+  graphics memory, so ten sorts take a quarter of a gigabyte.
+- **The Sun throws their shadows, and a lamp may not.** Where the hardware traces rays, as on a Mac, the light of a
+  lamp or a campfire goes through a planted tree. Elsewhere it is stopped, but not by a model of more than 24,000
+  triangles. [Light that bounces](light3d.md#light-that-bounces) goes through one everywhere. Where a tree's shadow by
+  firelight matters, spawn those round the fire as entities, as below.
 - **At most 20,000** stand in one planting. `plant` returns one `LevelPiece`, and `level.remove` takes the whole wood away.
 
 A planted tree is scenery: no rule can name it. For trees that can be felled, ask where they would stand and spawn them:

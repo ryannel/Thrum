@@ -167,10 +167,10 @@ For slice 6:
 
 `level3d/plants.rs` says where they stand, `outdoors/wood.rs` hands them on, and `thrum-asset-gpu/src/wood.rs` draws them ([VEGETATION](../VEGETATION/DESIGN.md#a-wood-of-any-model)). Where the code proved this design wrong:
 
-- **Places.** One candidate in each cell of a lattice, moved inside its cell by a hash of the cell, `.seed`, the model's kind and size, and `apart`. Colour, crown, trunk and clearings are left out of the hash, so an edit of one of them moves no tree. Of two that are nearer than `apart` the one with the lower hash stays. Slope, water, a metre of bank, a clearing, a solid piece or an earlier planting then drop it, and count what they dropped.
+- **Places.** One candidate in each cell of a lattice, moved inside its cell by a hash of the cell, `.seed`, what is planted, and `apart`: a shape's kind and size, or a file's name and the height the rule gives it. Colour, crown, trunk, clearings and how large the file's own model is are left out of the hash, so an edit of one of them moves no tree. Of two that are nearer than `apart` the one with the lower hash stays. Slope, water, a metre of bank, a clearing, a solid piece or an earlier planting then drop it, and count what they dropped.
 - **Solid pieces** are kept off by copying their turned footprints, 0.5 m wider, into the planting at the rule barrier. So a gate that goes later grows no tree in its place.
 - **Two plantings.** The later one gives way to the earlier within a quarter of both distances together, because a pine and an oak do not keep a pine's distance from each other.
-- **Trunks** of a planting are one mesh of eight-sided prisms without caps.
+- **Trunks** of a planting are one mesh of eight-sided prisms, closed at the top, so a planted stone can be stood on.
 - **None is dropped by size.** A wood that thinned out with distance showed the lawn under it from a hill. A plant of one pixel is a card, whole squares of 32 m are drawn from a buffer that never changes, and 10,000 of them cost little.
 - **Distant shapes** were left for later here, and a wood of detailed trees was then too dear to use. The device makes them from the model itself when the scene opens.
 
