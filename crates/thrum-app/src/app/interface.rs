@@ -153,7 +153,7 @@ impl<G: WindowGame + 'static> App<G> {
         /// How far one notch of a wheel goes, in points.
         const NOTCH: f64 = 40.0;
         let by = match delta {
-            MouseScrollDelta::LineDelta(x, y) => [x, y].map(|lines| f64::from(lines) * NOTCH),
+            MouseScrollDelta::LineDelta(x, y) => [x, y].map(|lines| whole(lines) * NOTCH),
             MouseScrollDelta::PixelDelta(pixels) => {
                 let density = self
                     .window
@@ -224,9 +224,21 @@ fn copy(text: &str) -> bool {
     board.setString_forType(&NSString::from_str(text), unsafe { NSPasteboardTypeString })
 }
 
+/// The lines a wheel went, with any part of one as a whole. A Mac makes a notch that is turned slowly a
+/// tenth of a line, and it is a notch all the same.
+fn whole(lines: f32) -> f64 {
+    f64::from(lines.abs().ceil().copysign(lines))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::map_picture_point;
+    use super::{map_picture_point, whole};
+
+    #[test]
+    fn a_notch_turned_slowly_is_a_whole_one() {
+        let said = [0.1, -0.1, 1.0, -1.0, 2.3, 0.0];
+        assert_eq!(said.map(whole), [1.0, -1.0, 1.0, -1.0, 3.0, 0.0]);
+    }
 
     #[test]
     fn picture_point_uses_the_picture_still_on_screen_in_both_directions() {

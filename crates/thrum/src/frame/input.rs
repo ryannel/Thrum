@@ -298,6 +298,17 @@ pub(crate) struct Friend {
     pub(crate) input: ScreenInput,
 }
 
+/// The buttons of one person with what went down or up since the last picture.
+pub(crate) struct Pressed {
+    keys: [KeyState; Key::COUNT],
+    pad_buttons: [KeyState; super::pad::BUTTONS.len()],
+    touch: (
+        Vec<super::touch::TouchButtonState>,
+        super::touch::TouchButtonState,
+    ),
+    let_go: bool,
+}
+
 impl Default for ScreenInput {
     fn default() -> Self {
         Self {
@@ -630,6 +641,38 @@ impl ScreenInput {
         for friend in &mut self.friends {
             friend.input.press_once = once;
         }
+    }
+
+    /// Put by what everybody pressed since the last picture, so that a function run now sees none of it.
+    /// The next picture is to have it back.
+    pub(crate) fn put_presses_by(&mut self) -> Vec<Pressed> {
+        let friends = self.friends.iter().map(|friend| &friend.input);
+        let pressed = std::iter::once(&*self).chain(friends).map(|one| Pressed {
+            keys: one.keys,
+            pad_buttons: one.pad_buttons,
+            touch: one.touch.pressed(),
+            let_go: one.let_go,
+        });
+        let pressed = pressed.collect();
+        self.finish_frame();
+        pressed
+    }
+
+    /// Have everybody's presses back as they were put by.
+    pub(crate) fn give_presses_back(&mut self, mut pressed: Vec<Pressed>) {
+        let friends = pressed.split_off(1);
+        let own = pressed.pop().expect("the screen's own player");
+        self.take_back(own);
+        for (friend, own) in self.friends.iter_mut().zip(friends) {
+            friend.input.take_back(own);
+        }
+    }
+
+    fn take_back(&mut self, pressed: Pressed) {
+        self.keys = pressed.keys;
+        self.pad_buttons = pressed.pad_buttons;
+        self.touch.take_back(pressed.touch);
+        self.let_go = pressed.let_go;
     }
 
     pub(crate) fn finish_frame(&mut self) {

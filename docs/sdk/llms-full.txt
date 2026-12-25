@@ -979,7 +979,13 @@ A frame function can read the same events to show or play them, and it reads eac
 stands between two ticks, on the way from one to the next, so what a tick did is told as the picture gets
 there: a blow sounds and sparks in the picture where the hammer lands. What a rule sends because of a button,
 a key or a command it read in that tick is told at once, in the first picture after it, so that a press is
-never answered late.
+never answered late. That holds for the rule that reads the button. What another rule sends when it reads that
+event, and what follows a trigger, a stick or an axis, is told at the end of the tick like the rest.
+
+When a scene ends, its frame functions still read what its ticks before the last one told, once and at the
+latest just before the next scene's first picture. What a rule sends in the tick that calls `go_to` belongs to a
+world that no picture shows, and no frame function reads it. So let the scene go on for a moment after the
+blow that ends it, in [a phase](#split-a-scene-into-phases) that lasts as long as the sound.
 
 ## See what nothing reads
 
@@ -1564,9 +1570,11 @@ Notice:
 - In 3D, divide the camera's distance by it: `Camera3d::looking_at(eye, target)` with an `eye` that is
   `away / view.zoom.times().f32()` metres off. For a scope, divide the field of view.
 - A list or a menu under the pointer that is too tall for the picture scrolls first, and then the game's zoom
-  stays. In Chrome, a wheel that no list, zoom or button of the game reads scrolls the page around it.
+  stays. In Chrome, a wheel that no list, zoom or button of the game reads scrolls the page around it, and a
+  pinch on a trackpad that no list or zoom reads makes that page larger.
 - Rules can read a `Zoom` too, from a map with `#[derive(Actions)]`: a scope that steadies the hand, say.
-  `game.steer(Walk::SCOPE, 2)` sets it in a test.
+  `game.steer(Walk::SCOPE, 2)` sets it in a test. Steering to 1 gives it back to the test's own wheel and keys,
+  because 1 is what a zoom that nobody steers says.
 - To change weapons with the wheel, bind two buttons to `Mouse::WHEEL_UP` and `Mouse::WHEEL_DOWN`. Each notch is
   one press, and it is never held.
 - The player can't rebind a zoom in the pause menu.
