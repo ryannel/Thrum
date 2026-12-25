@@ -6,9 +6,11 @@
 //! ```sh
 //! cd examples/meadow
 //! cargo play
-//! cargo play --scene 'Meadow(above: 20, pace: 14, sun: 9, bearing: 0)'
-//! cargo play --scene 'Meadow(behind: true, pace: 6, wind: 18, cloud: 0.7)'
+//! cargo play --scene 'Meadow(above: 20, pace: 14, wind: 4, sun: 9, bearing: 15)'
+//! cargo play --scene 'Meadow(behind: true, pace: 6, wind: 18, cloud: 0.7, sun: 50, bearing: 120)'
 //! ```
+//!
+//! A number that such a line leaves out is 0, so give it a Sun.
 
 pub mod rules;
 
