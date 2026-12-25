@@ -288,6 +288,7 @@ thrum-render	synthetic::secondary::tests::sun::view_sun_profiles_match_ordinary_
 thrum-render	synthetic::secondary::tests::visibility::secondary_visibility_is_its_own_frustum_even_when_main_uses_occlusion	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::shadow::tests::horizon::a_below_horizontal_sun_is_partially_hidden_by_distant_lower_terrain	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_behind_camera_caster_shadows_a_visible_receiver	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_casters_left_out_of_one_picture_come_back	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_far_penumbra_and_near_contact_use_different_maps	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_handover_keeps_wide_casters_and_fades_fine_only_casters	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_kept_maps_match_a_cold_frame	feature:thrum-render:creation-counters, workspace
