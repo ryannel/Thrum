@@ -343,6 +343,7 @@ Heard, the loudest first (LUFS):
   -17.3  music/night: calm all the time, in the middle: clear
   -25.4  sounds/heavy_2 x6 from 2.5 to 15.7 s, a little right: clear  [creature_sounds, src/view.rs:254]
   -35.2  sounds/breath for 4.7 s, in the middle (14 off, ahead) on thing: HIDDEN by music/night, 5 % comes through, 9 dB under it
+         its recording is -20.1 LUFS: its volume takes 6 dB, the way here takes 9 dB
 
 Played and not heard:
   sounds/bell: it was out of range. It was 40 off, ahead, and it carries 12  [bells, src/view.rs:31]
@@ -357,6 +358,10 @@ Nothing has asked for these since the game started: sounds/growl, sounds/key
 - **What comes through** is the share of a sound that an ear can still tell from the rest, pitch by pitch, each ear by
   itself. Under half is `mostly hidden`, and the sound that hides most of it is named. A sound may be under another and
   still be `clear`, if its pitch is one the other leaves free.
+- **What takes it** is told of a sound that comes through badly: how loud its recording is, and what its volume, the
+  player's own and the way to the listener take of that. Mend the part that takes the most.
+- **A loop that clicks** or falls still each time it goes round is told of, music and a thing's own sound alike, however
+  short the run was: the end of its recording doesn't lead to its beginning.
 - **Where** is what the ears got, and in brackets where the thing was for the camera. A sound that is played at a place
   with nothing near it says so: often that place was worked out wrong.
 - The line in brackets is the one that played it.
@@ -382,9 +387,11 @@ Somebody says that the steps are too quiet under the rain. Listen, change a numb
 ```text
   -24.6  sounds/rain all the time, in the middle: clear
   -41.0  sounds/step x8 from 0.5 to 9.1 s, in the middle: HIDDEN by sounds/rain, 9 % comes through, 14 dB under it
+         its recording is -31.2 LUFS: its volume takes 10 dB
 ```
 
-The step's own `.volume(..)` is the first number to try. Doubling it adds 6 dB. When the step is loud enough and still
+Its volume takes the most here, so the step's own `.volume(..)` is the number to try. A recording that is quiet by
+itself is made louder in its file. Doubling it adds 6 dB. When the step is loud enough and still
 hidden, both live at the same pitch, and the rain is what to turn down while someone walks: `shown.of(rain).volume(0.5)`,
 or `music.layer(..)` for a layer of the music.
 

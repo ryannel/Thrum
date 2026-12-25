@@ -237,7 +237,7 @@ pub fn cook_audio(path: &Path, bytes: &[u8], kind: AudioKind) -> Result<Vec<u8>,
         let source = source::read(bytes).map_err(error)?;
         let channels = source.channels;
         let again = match kind {
-            AudioKind::Sound => None,
+            AudioKind::Sound => source.goes_round().then_some(0.0),
             AudioKind::Music { loop_seconds } => loop_seconds,
         };
         (

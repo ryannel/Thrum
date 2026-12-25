@@ -67,32 +67,40 @@ fn decoded(bytes: &[u8], channels: u8) -> Vec<Vec<i16>> {
     output
 }
 
-#[test]
-fn a_track_that_plays_again_from_its_start_goes_round_without_a_click() {
-    // Whole turns of a tone that begins at its highest point: heard round and round, it is one tone.
-    let low = |rate: u32| -> Vec<f64> {
-        (0..rate)
-            .map(|frame| f64::from(frame) / f64::from(rate) * std::f64::consts::TAU * 440.0)
-            .map(|turned| 12_000.0 * turned.cos())
-            .collect()
+/// Whole turns of a tone that begins at its highest point: heard round and round, it is one tone.
+fn whole_turns(rate: u32) -> Vec<f64> {
+    (0..rate)
+        .map(|frame| f64::from(frame) / f64::from(rate) * std::f64::consts::TAU * 440.0)
+        .map(|turned| 12_000.0 * turned.cos())
+        .collect()
+}
+
+/// The sharpest bend of this recording where it goes round, for the sharpest inside it.
+fn seam(frames: &[i16]) -> f64 {
+    let bend = |at: usize| {
+        let frame = |step: usize| f64::from(frames[(at + step) % frames.len()]);
+        (frame(0) - 2.0 * frame(1) + frame(2)).abs()
     };
+    let sharpest = |frames: std::ops::Range<usize>| frames.map(bend).fold(0.0, f64::max);
+    sharpest(frames.len() - 40..frames.len() + 40) / sharpest(10_000..10_400)
+}
+
+#[test]
+fn a_recording_that_goes_round_does_so_without_a_click() {
     let round = AudioKind::Music {
         loop_seconds: Some(0.0),
     };
     for rate in [22_050, 24_000, 44_100, 48_000] {
-        let source = wav(&low(rate), 1, rate, 1, 16);
-        let decoded = &decoded(&product("round.wav", &source, round), 1)[0];
-        let bend = |at: usize| {
-            let frame = |step: usize| f64::from(decoded[(at + step) % decoded.len()]);
-            (frame(0) - 2.0 * frame(1) + frame(2)).abs()
-        };
-        let sharpest = |frames: std::ops::Range<usize>| frames.map(bend).fold(0.0, f64::max);
-        let inside = sharpest(10_000..10_400);
-        let seam = sharpest(decoded.len() - 40..decoded.len() + 40);
-        assert!(
-            seam < inside * 1.5,
-            "{rate} Hz: {seam} where it goes round, {inside} inside"
-        );
+        let source = wav(&whole_turns(rate), 1, rate, 1, 16);
+        let track = decoded(&product("round.wav", &source, round), 1).remove(0);
+        assert!(seam(&track) < 1.5, "a track at {rate} Hz: {}", seam(&track));
+        // Nothing says that a thing's own sound is played round and round but its two ends.
+        let bytes = product("hum.wav", &source, AudioKind::Sound);
+        let hum: Vec<_> = SoundProduct::open(&bytes)
+            .expect("a sound")
+            .samples()
+            .collect();
+        assert!(seam(&hum) < 1.5, "a hum at {rate} Hz: {}", seam(&hum));
     }
 }
 
