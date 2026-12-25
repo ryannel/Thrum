@@ -241,15 +241,12 @@ fn mcp_network_tool_sets_and_reads_conditions_and_figures() {
     assert!(init["error"].is_null(), "{init}");
 
     let tools = rpc(2, "tools/list", json!({}));
-    let tool_names: Vec<&str> = tools["result"]["tools"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter_map(|t| t["name"].as_str())
-        .collect();
+    let tools = tools["result"]["tools"].as_array().unwrap();
+    let more = tools.iter().find(|tool| tool["name"] == "more").unwrap();
+    let names = &more["inputSchema"]["properties"]["tool"]["enum"];
     assert!(
-        tool_names.contains(&"network"),
-        "expected network tool in MCP tools/list: {tool_names:?}"
+        names.as_array().unwrap().contains(&json!("network")),
+        "{names}"
     );
 
     let attached = rpc(

@@ -2,7 +2,7 @@
 """Keep the game maker's book in docs/sdk matched to the SDK and the tool as they are.
 
 Book: the book is the chapters its contents page lists and stands on its own.
-Coverage: every public name, command, flag, MCP tool and argument, template and feature is
+Coverage: every public name, command, flag, MCP tool, template and feature is
 taught in a chapter or on the reference-only list; each command line parses, each MCP call
 validates and no chapter names an engine crate. `--compile` compiles every Rust block, and
 `--programs` runs each one that has a main, as `./dev slow book` does.
@@ -31,7 +31,7 @@ INLINE = re.compile(r"(?<!`)`([^`\n]+)`(?!`)")
 ENTRY = "Making your own game? Start with [Make a game with Thrum]"
 # The engine's own guides beneath the SDK and the match service's operator guide.
 ENGINE_GUIDES = ("SPRITE-SHEETS.md", "SPRITE-SCENES.md", "GAME-INTERFACE.md", "SOUND.md", "SESSION.md",
-                 "SIM2D-RULES.md", "TRANSPORT.md", "MATCH-HOSTING.md")
+                 "SIM2D-RULES.md", "TRANSPORT.md", "MATCH-HOSTING.md", "WATER.md", "RAIN.md")
 REPOSITORY = re.compile(r"github\.com/ryannel/thrum(?:\.git)?/(?:blob|tree|raw)/", re.I)
 
 
@@ -67,12 +67,11 @@ def outside_links(page, text, chapters):
 
 
 def unplaced_pages(names, chapters):
-    """Files in the book's folder that are neither a chapter, an engine page nor a book file."""
-    return [f"docs/sdk/{name} is neither a chapter nor an engine page: list it in the contents of "
-            "docs/sdk/README.md or add it to ENGINE_PAGES in scripts/sdk_book.py"
+    """Files in the book's folder that are neither a chapter nor a book file."""
+    return [f"docs/sdk/{name} is no chapter: list it in the contents of docs/sdk/README.md, or "
+            "move a page about engine crates to docs/"
             for name in sorted(names)
-            if name not in chapters and name not in sdk_book.ENGINE_PAGES
-            and name not in sdk_book.BOOK_FILES]
+            if name not in chapters and name not in sdk_book.BOOK_FILES]
 
 
 class Book(unittest.TestCase):
@@ -86,21 +85,16 @@ class Book(unittest.TestCase):
         self.assertEqual(outside_links(BOOK / "README.md", (BOOK / "README.md").read_text(), chapters),
                          [], "the contents link outside the book")
         self.assertEqual(unplaced_pages([p.name for p in BOOK.iterdir()], chapters), [])
-        for engine in sdk_book.ENGINE_PAGES:
-            self.assertTrue((BOOK / engine).is_file(), f"engine page {engine} is gone: remove it from ENGINE_PAGES")
-            self.assertNotIn(engine, chapters)
-            for generated in ("llms.txt", "llms-full.txt"):
-                self.assertNotIn(f"({engine})", (BOOK / generated).read_text())
         # Planted controls: a link into the plans, into the designs, and to a repository path.
         page = BOOK / "planted.md"
         for link in ("../plans/GAME-SDK/PLAN.md", "../design/CONTRACTS.md",
-                     "../../crates/thrum/src/lib.rs", "water.md",
+                     "../../crates/thrum/src/lib.rs", "../WATER.md",
                      "https://github.com/ryannel/Thrum/blob/main/docs/plans/VISION.md"):
             self.assertEqual(outside_links(page, f"[planted]({link}#anchor)", chapters), [f"{link}#anchor"])
         self.assertEqual(outside_links(page, "[next](install.md#top) [web](https://llmstxt.org/)", chapters), [])
         self.assertEqual(unplaced_pages(["stray.md"], chapters), [
-            "docs/sdk/stray.md is neither a chapter nor an engine page: list it in the contents of "
-            "docs/sdk/README.md or add it to ENGINE_PAGES in scripts/sdk_book.py"])
+            "docs/sdk/stray.md is no chapter: list it in the contents of docs/sdk/README.md, or "
+            "move a page about engine crates to docs/"])
         # Each engine guide sends a game maker to the book, and the README sends one to it alone.
         for name in ENGINE_GUIDES:
             self.assertEqual((ROOT / "docs" / name).read_text().split("\n\n")[1],
@@ -166,10 +160,8 @@ def tool_terms(surface):
     commands = [f"thrum {name}" for name in surface["commands"]]
     flags = sorted({f"{name} {flag}" for name, flags in surface["commands"].items() for flag in flags
                     if flag != "--help"} | {f"thrum {flag}" for flag in surface["global"]})
-    mcp = sorted({tool["name"] for tool in surface["mcp"]}
-                 | {f"{tool['name']}.{argument}" for tool in surface["mcp"]
-                    for argument in tool["inputSchema"]["properties"]})
-    return commands, flags, mcp
+    # A tool says itself what each argument is for: `thrum docs tool:<name>` prints it.
+    return commands, flags, sorted({tool["name"] for tool in surface["mcp"]})
 
 
 def flag_taught(text, term):
@@ -179,8 +171,7 @@ def flag_taught(text, term):
 
 
 def mcp_taught(text, term):
-    tool, _, argument = term.partition(".")
-    return f"`{tool}`" in text and (not argument or re.search(rf"[`\"]{argument}\??[`\"]", text) is not None)
+    return f"`{term}`" in text
 
 
 def command_lines(name, text):

@@ -113,13 +113,13 @@ pub fn phase(input: TokenStream) -> TokenStream {
 }
 
 /// Declare a map of shared actions.
-#[proc_macro_derive(Actions, attributes(aim, bind, context, hold, label, sent))]
+#[proc_macro_derive(Actions, attributes(aim, bind, context, hold, label, sent, zoom))]
 pub fn actions(input: TokenStream) -> TokenStream {
     derive_actions(input, true)
 }
 
 /// Declare a map of actions read by the local screen.
-#[proc_macro_derive(LocalActions, attributes(aim, bind, context, hold, label, sent))]
+#[proc_macro_derive(LocalActions, attributes(aim, bind, context, hold, label, sent, zoom))]
 pub fn local_actions(input: TokenStream) -> TokenStream {
     derive_actions(input, false)
 }
@@ -227,7 +227,7 @@ fn slot(field: &syn::Field, sent: bool) -> Tokens {
 fn field_binding(
     field: &syn::Field,
     sources: &[String],
-    aim: &Tokens,
+    [aim, zoom]: [&Tokens; 2],
     (label, holds): (String, bool),
 ) -> Tokens {
     let (name, ty) = (&field.ident, &field.ty);
@@ -237,6 +237,7 @@ fn field_binding(
             offset: ::core::mem::offset_of!(Self, #name),
             bindings: &[#(#sources),*],
             aim: if <#ty as ::thrum::__derive::BoundField>::AIMS { Some(#aim) } else { None },
+            zoom: if <#ty as ::thrum::__derive::BoundField>::KIND == 64 { Some(#zoom) } else { None },
             kind: <#ty as ::thrum::__derive::BoundField>::KIND,
             label: #label,
             holds: #holds,
@@ -262,7 +263,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
     let mut mouse_look = false;
     let mut looks = looks::Looks::new(name);
     let mut look_fields = Vec::new();
-    let mut limits = Vec::new();
+    let (mut limits, mut zoom_limits) = (Vec::new(), Vec::new());
     let context = context(input, shared)?;
     for field in &fields.named {
         let field_name = field.ident.as_ref().expect("named field");
@@ -278,6 +279,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
             ));
         }
         let aim = looks::limits(name, field, sent)?;
+        let zoom = looks::zoom_limits(name, field, sent)?;
         if let Some(bindings) = binding.filter(|_| !sent) {
             let arguments = bindings.parse_args_with(
                 syn::punctuated::Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated,
@@ -300,19 +302,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
             dev_kinds.push(quote! {
                 (stringify!(#field_name), <#ty as ::thrum::__derive::ActionField>::DEV_KIND)
             });
-            dev_bindings.push(quote! {
-                stringify!(#field_name) => {
-                    let edit = ::thrum::__derive::ActionField::dev_control(&mut self.#field_name, edit)?;
-                    if let Some(input) = device {
-                        input.restore_field::<Self, _>(
-                            &mut self.#field_name,
-                            stringify!(#field_name),
-                            &[#(#sources),*],
-                        );
-                    }
-                    Ok(edit)
-                }
-            });
+            dev_bindings.push(dev_binding(field_name, &sources));
             field_bindings.push(quote! {
                 input.sample_field::<Self, _>(
                     &mut self.#field_name,
@@ -323,7 +313,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
             field_table.push(field_binding(
                 field,
                 &sources,
-                &aim,
+                [&aim, &zoom],
                 action_words(name, field)?,
             ));
         }
@@ -340,6 +330,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
             action_slots.push(slot(field, sent));
             action_fields.push(field_name);
             limits.push(aim);
+            zoom_limits.push(zoom);
         }
     }
     let (edit, device) = if dev_bindings.is_empty() {
@@ -386,6 +377,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 fn admit(&mut self, sample: &Self, last: &mut Self, admission: ::thrum::__derive::InputAdmission) {
                     #(::thrum::__derive::ActionField::admit(&mut self.#action_fields, &sample.#action_fields, &mut last.#action_fields, admission);)*
                     #(::thrum::__derive::ActionField::limit(&mut self.#action_fields, #limits);)*
+                    #(::thrum::__derive::ActionField::limit_zoom(&mut self.#action_fields, #zoom_limits);)*
                     if matches!(admission, ::thrum::__derive::InputAdmission::Sample | ::thrum::__derive::InputAdmission::Bot) {
                         #(::core::clone::Clone::clone_from(&mut self.#sent_fields, &sample.#sent_fields);)*
                     }
@@ -399,6 +391,9 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 }
                 fn combine_controls(&mut self, controls: &Self) {
                     #(::thrum::__derive::ActionField::combine_controls(&mut self.#action_fields, &controls.#action_fields);)*
+                }
+                fn changed_by_a_press(&self) -> bool {
+                    false #(|| ::thrum::__derive::ActionField::changed_by_a_press(&self.#action_fields))*
                 }
             }
         }
@@ -449,6 +444,23 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
     })
 }
 
+/// The arm that lets the agent set one action, and reads its device again where the edit leaves it to.
+fn dev_binding(field_name: &Ident, sources: &[String]) -> Tokens {
+    quote! {
+        stringify!(#field_name) => {
+            let edit = ::thrum::__derive::ActionField::dev_control(&mut self.#field_name, edit)?;
+            if let Some(input) = device {
+                input.restore_field::<Self, _>(
+                    &mut self.#field_name,
+                    stringify!(#field_name),
+                    &[#(#sources),*],
+                );
+            }
+            Ok(edit)
+        }
+    }
+}
+
 fn touch_binding_tokens(expr: &syn::Expr) -> Option<Tokens> {
     let syn::Expr::Call(call) = expr else {
         return None;
@@ -473,6 +485,7 @@ fn touch_binding_tokens(expr: &syn::Expr) -> Option<Tokens> {
         "stick_x" => Some(quote!(::thrum::__derive::TouchBinding::StickX)),
         "drag_x" => Some(quote!(::thrum::__derive::TouchBinding::DragX)),
         "tap" => Some(quote!(::thrum::__derive::TouchBinding::Tap)),
+        "pinch" => Some(quote!(::thrum::__derive::TouchBinding::Pinch)),
         "look_x" => Some(quote!(::thrum::__derive::TouchBinding::LookX)),
         "look" => Some(quote!(::thrum::__derive::TouchBinding::Look)),
         "button" => {
@@ -508,20 +521,25 @@ fn scene_authored(input: &DeriveInput) -> Option<Tokens> {
     let members = members(&shape.fields);
     let types = types(&shape.fields);
     let form = content::shape(&shape.fields);
-    let read = members
-        .iter()
-        .zip(types)
-        .enumerate()
-        .map(|(index, (member, ty))| {
-            let field = quote!((&&::thrum::__derive::SceneField::<#ty>::default()));
-            match member {
-                Member::Named(name) => {
-                    let name = name.unraw().to_string();
-                    quote!(#field.named(&fields, #name)?)
+    let owns: Vec<_> = (0..members.len())
+        .map(|index| format_ident!("own_{index}"))
+        .collect();
+    let read =
+        members
+            .iter()
+            .zip(&types)
+            .zip(&owns)
+            .enumerate()
+            .map(|(index, ((member, ty), own))| {
+                let field = quote!((&&::thrum::__derive::SceneField::<#ty>::default()));
+                match member {
+                    Member::Named(name) => {
+                        let name = name.unraw().to_string();
+                        quote!(#field.named(&fields, #name, #own)?)
+                    }
+                    Member::Unnamed(_) => quote!(#field.indexed(&fields, #index)?),
                 }
-                Member::Unnamed(_) => quote!(#field.indexed(&fields, #index)?),
-            }
-        });
+            });
     let value = construct(quote!(Self), &shape.fields, &members, read);
     let fields = shape.fields.iter().map(|field| {
         let ty = &field.ty;
@@ -529,15 +547,42 @@ fn scene_authored(input: &DeriveInput) -> Option<Tokens> {
         let written = quote!(#ty).to_string().replace(' ', "");
         quote!((&&::thrum::__derive::SceneField::<#ty>::default()).describe(#name, #written))
     });
+    // What the scene itself says a field is when nobody does, which a type's own default may not be.
+    let own = quote!((&::thrum::__derive::SceneField::<Self>::default()).own());
+    let taken =
+        matches!(&shape.fields, Fields::Named(fields) if !fields.named.is_empty()).then(|| {
+            let whole = construct(
+                quote!(Self),
+                &shape.fields,
+                &members,
+                owns.iter().map(|own| quote!(#own)),
+            );
+            quote! {
+                let (#(#owns,)*) = match own {
+                    ::core::option::Option::Some(#whole) => {
+                        (#(::core::option::Option::Some(#owns),)*)
+                    }
+                    ::core::option::Option::None => {
+                        (#(::core::option::Option::None::<#types>,)*)
+                    }
+                };
+            }
+        });
     Some(quote! {
         fn __fields() -> ::std::vec::Vec<::thrum::__derive::AuthoredField> {
-            use ::thrum::__derive::ReadSceneField as _;
-            ::std::vec![#(#fields),*]
+            use ::thrum::__derive::{OwnDefault as _, ReadSceneField as _};
+            let own = #own.is_some();
+            ::std::vec![#(#fields.or(own)),*]
         }
 
 
         fn __authored(text: &str) -> ::thrum::Result<Self> {
-            use ::thrum::__derive::ReadSceneField as _;
+            use ::thrum::__derive::{OwnDefault as _, ReadSceneField as _};
+            let own: ::core::option::Option<Self> = #own;
+            if own.is_some() && !text.contains('(') {
+                return Ok(own.expect("a value"));
+            }
+            #taken
             let fields = ::thrum::__derive::ContentInput::new(text).fields(stringify!(#type_name), #form)?;
             fields.check(#form)?;
             Ok(#value)

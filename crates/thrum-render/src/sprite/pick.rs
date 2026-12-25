@@ -50,11 +50,14 @@ impl PreparedSprites {
 }
 
 impl PreparedInterface {
-    /// Draw each painted row that may be on the pixel alone, the front one first.
-    pub(crate) fn pick(&self, probes: &mut Probes<'_>) -> bool {
+    /// Draw each painted row that may be on the pixel alone, the front one first, or each of the
+    /// `first` rows.
+    pub(crate) fn pick(&self, probes: &mut Probes<'_>, first: Option<u32>) -> bool {
         let (Some(rows), Some((extent, float))) = (self.paint_list.as_deref(), self.drawn) else {
             return false;
         };
+        let first = first.map_or(rows.len(), |first| rows.len().min(first as usize));
+        let rows = &rows[..first];
         let at = Self::placing(extent);
         let (rows, cut) = self
             .sprites

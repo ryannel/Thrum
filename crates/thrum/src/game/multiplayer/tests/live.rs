@@ -20,7 +20,7 @@ mod reconnecting {
     use crate::{
         TestSetup,
         game::{
-            multiplayer::{live::RunningGame, screen::Intent},
+            multiplayer::{SessionState, live::RunningGame, screen::Intent},
             save::profile::Intake,
         },
         input::frame::session::Wire,
@@ -147,6 +147,32 @@ mod reconnecting {
         assert!(game.screen().has_text("The host ended the match."));
         assert!(game.screen().has_text("Command closed"));
         assert!(game.screen.outbox.borrow().is_empty());
+    }
+
+    /// The link goes, and then the host does, so nobody tells the guest that the match is over.
+    #[test]
+    fn a_guest_nobody_answers_is_told_so_and_gives_up() {
+        let joining = |table: &Table| match &table.guest.session().world().game.screen.session.state
+        {
+            SessionState::Joining { progress } => *progress,
+            _ => "",
+        };
+        let mut table = Table::new(with_books(seconds(0.5)), with_books(seconds(0.5)));
+        table.pulses(60);
+        table.memory.cut(true);
+        table.pulses(60);
+        assert_eq!(
+            joining(&table),
+            "The connection was lost. Returning to the match"
+        );
+        table.pulses(10 * 60);
+        assert!(joining(&table).starts_with("The host does not answer."));
+        table.pulses(14 * 60);
+        let state = &table.guest.session().world().game.screen.session.state;
+        let SessionState::Closed { reason } = state else {
+            panic!("still asks after 25 seconds: {state:?}")
+        };
+        assert!(reason.starts_with("The host did not answer."), "{reason}");
     }
 
     #[derive(Save, Default)]

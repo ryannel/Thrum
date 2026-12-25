@@ -376,6 +376,8 @@ impl Changes {
             births: Vec::with_capacity(capacity),
             edits: Vec::with_capacity(capacity.saturating_mul(3)),
         });
+        #[cfg(feature = "dev")]
+        pool.makers.make_room(capacity);
         self.spawns = buffers.births;
         self.family_edits = buffers.edits;
         self.prefab_capacity = Some(capacity);

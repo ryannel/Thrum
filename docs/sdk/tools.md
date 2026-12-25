@@ -178,7 +178,7 @@ chosen. What is no entity has no fields, and says where it was made.
 
 Press **Esc** in the game, or **Stop pointing** in the page, to play on.
 
-An [agent beside you](agent.md#ask-what-the-person-points-at) can read what you
+An [agent beside you](why.md#ask-what-the-person-points-at) can read what you
 chose, so you can say "make this one taller". It can also point back: a frame
 with a different colour is the agent's.
 

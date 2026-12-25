@@ -122,7 +122,7 @@ fn hold(folder: &Path) -> Result<File> {
 }
 
 /// The program that draws sheets, built if it is not there.
-fn program(here: &Here<'_>) -> Result<PathBuf> {
+pub(super) fn program(here: &Here<'_>) -> Result<PathBuf> {
     let home = home(here)?;
     let _held = hold(&home)?;
     let folder = home.join(PACKAGE);

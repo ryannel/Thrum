@@ -199,6 +199,53 @@ fn a_host_that_quits_ends_the_match_for_its_guest() {
     assert_eq!(table.told(guest), "The host ended the match.");
 }
 
+#[derive(Command)]
+struct Break;
+
+fn breaks(mut commands: Commands<'_, Break>) -> Result {
+    if commands.read().next().is_some() {
+        return Err(Error::invalid("the rule", "it was asked to fail"));
+    }
+    Ok(())
+}
+
+fn breakable() -> Game {
+    Game::new("Breakable")
+        .multiplayer(Multiplayer::players(1..=2))
+        .scene(|scene: &mut Scene| {
+            scene.rules(breaks);
+            scene.each_frame(|mut ui: Ui<'_>, mut outbox: Outbox<'_>| {
+                if ui.button("Break").clicked() {
+                    let _sent = outbox.send(Break);
+                }
+            });
+        })
+}
+
+/// The host's window closes on the error, and its guests are told before it goes.
+#[test]
+fn a_rule_that_fails_in_a_host_with_a_window_is_no_ending_by_the_host() {
+    let mut table = Table::new(breakable, true);
+    let guest = table.join();
+    table.seated(guest);
+    let mut host = table.host.take().unwrap();
+    host.screen().click("Break").unwrap();
+    let clock = table.clock;
+    // The guest plays on another thread than the host's window, as on a machine of its own.
+    let told = std::thread::scope(|scope| {
+        scope.spawn(move || {
+            until("the rule fails", LONG, || {
+                host.advance_match(clock.elapsed()).err()
+            });
+        });
+        table.told(guest)
+    });
+    assert!(
+        told.starts_with("The host's game stopped with an error"),
+        "{told}"
+    );
+}
+
 #[test]
 fn a_guest_who_leaves_frees_the_seat_at_once() {
     let mut table = Table::new(two_seats, true);

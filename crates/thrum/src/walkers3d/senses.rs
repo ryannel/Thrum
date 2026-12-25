@@ -306,6 +306,8 @@ impl Senses3d {
 pub(super) struct Noise {
     pub(super) place: Vec3,
     pub(super) carries: Num,
+    /// Who made it, and does not hear it.
+    pub(super) by: Option<Entity>,
     /// Whom or what it tells of, where that was, and how long ago.
     pub(super) tells: Option<(Option<Entity>, Vec3, Seconds)>,
 }
@@ -333,8 +335,8 @@ pub struct Noises3d(pub(super) Vec<Noise>);
 impl crate::Resource for Noises3d {}
 
 impl Noises3d {
-    /// Make a noise that carries so many metres. Whoever stands where it is made does not hear it, as he
-    /// makes it himself.
+    /// Make a noise that carries so many metres. Everybody within them hears it. For the steps of one who
+    /// listens himself, use [`make_by`](Self::make_by).
     /// ```
     /// use thrum::prelude::*;
     /// #[derive(Component)] struct Runs(bool);
@@ -348,6 +350,26 @@ impl Noises3d {
         self.push(Noise {
             place,
             carries: carries.into().max(0),
+            by: None,
+            tells: None,
+        });
+    }
+
+    /// As [`make`](Self::make), for a noise that somebody makes himself and so does not hear.
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Component)] struct Guard;
+    /// fn boots(guards: Query<(Entity, &Transform3d), With<Guard>>, tick: Tick, mut noises: ResMut<Noises3d>) {
+    ///     for (guard, at) in &guards {
+    ///         if tick.every(seconds(0.5)) { noises.make_by(guard, at.position, 6); }
+    ///     }
+    /// }
+    /// ```
+    pub fn make_by(&mut self, who: Entity, place: Vec3, carries: impl Into<Num>) {
+        self.push(Noise {
+            place,
+            carries: carries.into().max(0),
+            by: Some(who),
             tells: None,
         });
     }
@@ -370,6 +392,7 @@ impl Noises3d {
         self.push(Noise {
             place,
             carries: carries.into().max(0),
+            by: None,
             tells: Some((what.who, what.place, ago)),
         });
     }
@@ -386,7 +409,7 @@ impl Data for Noises3d {
         Some(Self::default())
     }
 
-    const SCHEMA: &'static str = "thrum::walkers3d::Noises3d(place, carries, tells)";
+    const SCHEMA: &'static str = "thrum::walkers3d::Noises3d(place, carries, by, tells)";
 
     fn same_encoding(&self, other: &Self) -> bool {
         let mut pairs = self.0.iter().zip(&other.0);

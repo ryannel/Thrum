@@ -94,7 +94,9 @@ pub(crate) fn guard<O>(run: impl FnOnce() -> O) -> Result<O, Box<dyn Any + Send>
     AT.set(at);
     CALL.set(call);
     let panicked = PANIC.with_borrow(|panic| panic.as_ref().map(|panic| panic.words.clone()));
-    let stopped = WATCH.get().stopped;
+    let mut watch = WATCH.get();
+    let stopped = std::mem::take(&mut watch.stopped);
+    WATCH.set(watch);
     Err(Box::new(panicked.unwrap_or_else(|| {
         if stopped {
             super::super::HUNG.to_owned()

@@ -415,7 +415,7 @@ pub(crate) struct Condition {
 
 struct ConditionState {
     invocation: Invocation<bool>,
-    value: Option<(u64, bool)>,
+    value: Option<(u64, (bool, bool))>,
 }
 
 impl Condition {
@@ -455,11 +455,12 @@ impl Condition {
         invoke(&mut self.state.lock().expect("condition scratch").invocation)
     }
 
+    /// Whether it holds in this tick, and whether it read what a player did.
     pub(crate) fn evaluate(
         &self,
         attempt: u64,
-        invoke: impl FnOnce(&mut Invocation<bool>) -> Result<bool>,
-    ) -> Result<bool> {
+        invoke: impl FnOnce(&mut Invocation<bool>) -> Result<(bool, bool)>,
+    ) -> Result<(bool, bool)> {
         let mut state = self.state.lock().expect("condition scratch");
         if let Some((current, value)) = state.value
             && current == attempt

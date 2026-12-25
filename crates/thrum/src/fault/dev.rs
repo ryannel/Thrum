@@ -110,7 +110,7 @@ impl Panic {
         Self {
             words: words(info.payload()).to_owned(),
             line: info.location().map_or_else(String::new, |place| {
-                if made::is_the_games(place) {
+                if made::is_the_games(place.file()) {
                     place.to_string()
                 } else {
                     format!("in {place}")

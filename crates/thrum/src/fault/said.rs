@@ -90,7 +90,7 @@ pub fn said(of: Option<Entity>, text: fmt::Arguments<'_>) {
             return;
         }
     }
-    let line = made::is_the_games(place).then(|| place.to_string());
+    let line = made::is_the_games(place.file()).then(|| place.to_string());
     hear(
         &ear,
         Said {

@@ -38,7 +38,7 @@ fn observe(@builtin(global_invocation_id) id:vec3<u32>) {
     let angle = f32(i/64u) * 0.7854;
     let gradient = vec2(cos(angle),sin(angle)) * light.direction_to_light.z;
     let metrics = shadows.cascade_metrics[1];
-    let receiver = CascadeReceiver(at, 0.8, gradient, 0.0, 0.0, metrics.z, metrics.y, 0.0);
+    let receiver = CascadeReceiver(at, 0.8, gradient, 0.0, 0.0, metrics.z, metrics.y, 0.0, 1e30);
     let scale = SUN_TAN_RADIUS / receiver.texel_metres;
     let support = array(8.125,16.0,32.0,64.0)[(i/8u)%4u];
     let bound = distant_radius_bound(receiver, size, support, scale);

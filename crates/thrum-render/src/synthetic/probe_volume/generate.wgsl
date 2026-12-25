@@ -4,12 +4,16 @@
 const PROBE_STATE_NEW: u32 = 0u;
 // More samples than a fill gives any probe.
 const SETTLED_AGE: u32 = 8u;
+// A probe that no surface reads takes one of so many turns. That is still soon enough for whatever
+// comes near it, and most probes out of doors are such.
+const OPEN_AIR_TURNS: u32 = 4u;
 const GOLDEN_RATIO: f32 = 1.618034;
 const TAU: f32 = 6.28318530718;
 
 @group(0) @binding(0) var<uniform> probe_config: ProbeVolumeConfig;
 @group(0) @binding(1) var<storage, read_write> probe_states: array<ProbeState>;
-@group(0) @binding(2) var<storage, read_write> ray_requests: array<RayBatchRequest>;
+@group(0) @binding(2) var<storage, read_write> probe_places: array<u32>;
+@group(0) @binding(3) var<storage, read_write> ray_requests: array<RayBatchRequest>;
 
 fn rem_euclid_i32(a: i32, b: i32) -> i32 {
     let r = a % b;
@@ -55,8 +59,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     var st = probe_states[idx];
     if entered {
-        st = ProbeState(vec3<f32>(0.0), PROBE_STATE_NEW, vec4<f32>(0.0));
+        st = ProbeState(vec3<f32>(0.0), PROBE_STATE_NEW, vec4<f32>(0.0), 0.0, 0.0, vec2<f32>(0.0));
         probe_states[idx] = st;
+        probe_places[idx] = PROBE_STATE_NEW;
     }
 
     let stride = probe_config.schedule.y;
@@ -70,16 +75,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let settled = probe_config.filling != 0u
         && (st.state & 0xffu) != PROBE_STATE_NEW
         && ((st.state >> 8u) & 0xffu) >= SETTLED_AGE;
-    let reach = select(PROBE_REACH, 0.0, settled);
+    let turn = (idx + probe_config.schedule.x) / stride;
+    let waits = probe_config.filling == 0u
+        && (st.state & PROBE_OPEN_AIR) != 0u
+        && turn % OPEN_AIR_TURNS != 0u;
+    let reach = select(PROBE_REACH, 0.0, settled || waits);
     let rot = mat3x3<f32>(
         probe_config.ray_rot_x.xyz,
         probe_config.ray_rot_y.xyz,
         probe_config.ray_rot_z.xyz,
     );
 
+    // Which probe asks, and what it was before this step: its kind and how many samples its mean has.
+    let before = idx | ((st.state & 0xffffu) << 16u);
     let rays = probe_config.rays;
     for (var r = 0u; r < rays; r = r + 1u) {
         let dir = normalize(rot * fibonacci_direction(r, rays));
-        ray_requests[slot * rays + r] = RayBatchRequest(origin, reach, dir, idx);
+        ray_requests[slot * rays + r] = RayBatchRequest(origin, reach, dir, before);
     }
 }

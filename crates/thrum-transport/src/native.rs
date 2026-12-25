@@ -1,6 +1,7 @@
 //! Opt-in Quinn carrier. Public calls only touch bounded application queues.
 use crate::{
-    CloseReason, Controller, HELLO, HostCounters, Lane, Link, LinkError, Profile, Ticket,
+    CloseReason, Controller, HELLO, HostCounters, Lane, Link, LinkError, Profile, RULE_BROKEN,
+    Ticket,
     link::Change,
     wire::{Decoder, Frame, WireError},
 };
@@ -29,8 +30,6 @@ const PATH: &str = "/thrum/1";
 /// The most a reliable-stream read takes at once; with the decoder's one partial frame, what a link holds outside
 /// its capped queues.
 const READ_CHUNK: usize = 16_384;
-/// QUIC application code a host closes with when a connection breaks the link's rules before it opens.
-const RULE_BROKEN: u32 = 0x5452;
 /// TLS `no_application_protocol`, as a QUIC crypto error: a client asked for another link version.
 const NO_APPLICATION_PROTOCOL: u8 = 120;
 /// How long an ended thread keeps its socket, so that a peer that missed the close hears it again.
