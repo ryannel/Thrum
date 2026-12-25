@@ -4,7 +4,7 @@ use serde::Deserialize;
 
 use crate::{
     Car, ClipAsset, Error, Model, ModelAsset, ModelClip, Result, Sprite, SpriteAsset,
-    data::{Stored, schema_id},
+    data::{Stored, names, schema_id},
     frame::model::Solid,
     prefab::Prepared,
     rule::access::Column,
@@ -62,8 +62,12 @@ enum Record {
         layers: Vec<String>,
     },
     Model(ModelRecord),
-    /// The renderer finds a soil by its name, and a map is compiled into the game.
-    Ground,
+    /// The renderer finds a soil by its name.
+    Soil {
+        soil: String,
+    },
+    /// A map is compiled into the game.
+    Map,
 }
 
 #[derive(Deserialize)]
@@ -157,6 +161,11 @@ struct SoundRecord {
 }
 
 #[derive(Deserialize)]
+struct SoilRecord {
+    soil: String,
+}
+
+#[derive(Deserialize)]
 struct MusicRecord {
     music: String,
     layers: Vec<String>,
@@ -174,8 +183,11 @@ impl Record {
         } else if value.get("music").is_some() {
             let MusicRecord { music, layers } = serde_json::from_value(value)?;
             Ok(Self::Music { music, layers })
-        } else if value.get("soil").is_some() || value.get("map").is_some() {
-            Ok(Self::Ground)
+        } else if value.get("soil").is_some() {
+            let SoilRecord { soil } = serde_json::from_value(value)?;
+            Ok(Self::Soil { soil })
+        } else if value.get("map").is_some() {
+            Ok(Self::Map)
         } else if value.get("model").is_some() {
             serde_json::from_value(value).map(Self::Model)
         } else {
@@ -324,11 +336,18 @@ impl Assets {
                     continue;
                 }
                 Record::Effect(EffectRecord { effect, spec }) => {
-                    assets.effects.insert(schema_id(&effect, &[]), spec);
+                    let id = schema_id(&effect, &[]);
+                    names::keep(id, &effect);
+                    assets.effects.insert(id, spec);
                     continue;
                 }
-                Record::Ground => continue,
+                Record::Soil { soil } => {
+                    names::keep(schema_id(&soil, &[]), &soil);
+                    continue;
+                }
+                Record::Map => continue,
                 Record::Sound { sound } => {
+                    names::keep(schema_id(&sound, &[]), &sound);
                     assets.sounds.push(sound);
                     continue;
                 }
@@ -348,6 +367,10 @@ impl Assets {
                         .into_iter()
                         .filter(|cloth| cloth.left.is_none());
                     read.cloths = swing.map(|cloth| cloth.name).collect();
+                    names::keep(read.id, &read.name);
+                    for clip in &read.clips {
+                        names::keep(clip.id, &clip.name);
+                    }
                     assets.models.push(read);
                     continue;
                 }
@@ -401,7 +424,12 @@ impl Assets {
                     cooked_name,
                 }
             };
-            let id = |name: &str| schema_id(&format!("{sheet}/{name}"), &[]);
+            let id = |name: &str| {
+                let name = format!("{sheet}/{name}");
+                let id = schema_id(&name, &[]);
+                names::keep(id, &name);
+                id
+            };
             for name in description.frames {
                 assets.frames.insert(id(&name), frame(name));
             }

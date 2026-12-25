@@ -684,7 +684,7 @@ fn publish_window(api: &Object, page: &Rc<RefCell<PageGame<Hosted>>>) {
         let state = Rc::clone(page);
         let pinch = Closure::<dyn FnMut(f64, f64, f64) -> bool>::new(move |x, y, times| {
             let mut page = state.borrow_mut();
-            let takes = page.shell.host().world().takes_wheel([x, y]);
+            let takes = page.shell.host().world().takes_pinch([x, y]);
             let event = thrum_ui::Event::Pinch([x, y], times);
             drop(page.game.interface_input(event, std::time::Duration::ZERO));
             takes

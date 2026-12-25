@@ -145,8 +145,8 @@ struct Bang {
 }
 
 #[derive(Component)]
-struct Door {
-    open: bool,
+struct Engine {
+    covered: bool,
 }
 
 fn quarry(scene: &mut Scene) {
@@ -157,7 +157,7 @@ fn quarry(scene: &mut Scene) {
 fn noises(
     steps: Events<'_, Step>,
     bangs: Events<'_, Bang>,
-    doors: Query<'_, (Entity, &Door)>,
+    engines: Query<'_, (Entity, &Engine)>,
     mut shown: Shown<'_, Sound>,
     mut audio: Audio<'_>,
 ) {
@@ -168,9 +168,9 @@ fn noises(
     for bang in bangs.read() {
         audio.play(SHOT).at(bang.at).radius(900.0).travels();
     }
-    // Each door has the `Sound` of the machine behind it.
-    for (entity, door) in &doors {
-        shown.of(entity).muffled(if door.open { 0.0 } else { 0.7 });
+    // Each engine has a `Sound`, and sometimes a hood over it.
+    for (entity, engine) in &engines {
+        shown.of(entity).muffled(if engine.covered { 0.7 } else { 0.0 });
     }
 }
 ```
@@ -183,8 +183,9 @@ muffled while the level stands in between. The 48 loudest loops within reach sou
 scene has 16.
 
 - Every layer of the level muffles. `.walls(ROCK)` names the ones that do, so glass and hedges let sound through.
+  A shut [door](doors.md) takes 0.7 of what sounds behind it, and less as it opens.
 - `.muffled(0.7)`, on a play or a `Shown<Sound>`, takes the place of what the level says; 0 is clear. Use it for a
-  door, a crate or anything else that is an entity, which the level does not know.
+  crate or anything else that is an entity, which the level does not know.
 - `.travels()` makes a sound arrive late, as thunder does: 343 metres take a second. At most 128 wait at once, and
   they go with the scene. One played at more than twice its radius is out of range at once.
 - A scene that does not say `scene.acoustics` is open, with every layer a wall and no echo. `Screen<Acoustics>` changes

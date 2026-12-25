@@ -253,16 +253,7 @@ impl Worker {
                 }
             }
         });
-        let words = thread::spawn(move || {
-            let mut last = VecDeque::new();
-            for line in lines(errors) {
-                if last.len() == LAST_WORDS {
-                    last.pop_front();
-                }
-                last.push_back(line);
-            }
-            last
-        });
+        let words = thread::spawn(move || last_words(errors));
         let worker = Self {
             child,
             input,
@@ -317,8 +308,20 @@ impl Drop for Worker {
     }
 }
 
+/// The last lines of a stream.
+pub(crate) fn last_words(stream: impl Read) -> VecDeque<String> {
+    let mut last = VecDeque::new();
+    for line in lines(stream) {
+        if last.len() == LAST_WORDS {
+            last.pop_front();
+        }
+        last.push_back(line);
+    }
+    last
+}
+
 /// A stream's lines, whatever bytes the game printed.
-fn lines(stream: impl Read) -> impl Iterator<Item = String> {
+pub(crate) fn lines(stream: impl Read) -> impl Iterator<Item = String> {
     let mut reader = BufReader::new(stream);
     std::iter::from_fn(move || {
         let mut line = Vec::new();

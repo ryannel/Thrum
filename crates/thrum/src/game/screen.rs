@@ -1,6 +1,4 @@
-use crate::{
-    Frame, Key, PointerCapture, Result, Seconds, Tick, TickNumber, frame::events::EventRing,
-};
+use crate::{Frame, Key, PointerCapture, Result, Seconds, frame::events::EventRing};
 
 use crate::data::Stored;
 
@@ -643,12 +641,7 @@ impl TestGame {
         }
         screen.clocks_go_on(dt);
         let rate = self.authority.program.rate();
-        let tick = Tick {
-            number: TickNumber(state.tick_number(committed)),
-            rate,
-            scene_entered: TickNumber(state.scene_entered),
-            phase_time: state.phase_clock.time(rate),
-        };
+        let tick = state.shown_tick(committed, rate);
         let adjacent = !state.rules_wait() && page.previous_id().is_some();
         let alpha =
             sample_alpha.unwrap_or_else(|| (screen.since_tick / tick.dt().float()).clamp(0.0, 1.0));
@@ -721,23 +714,25 @@ impl TestGame {
             .clone_from(&self.inputs.settings);
         screen.draw(
             &mut self.frames[frame_scene],
-            state,
-            self.authority.program.names(),
-            self.frames_events.as_ref().unwrap_or(&empty),
-            crate::frame::events::reached(committed, behind),
-            frame,
-            &self.runtime,
-            &page,
-            alpha,
-            (
-                &self.storage,
-                &self.authority.program.content,
-                &self.authority.program.prefabs,
-            ),
-            crate::frame::menu::Offered {
-                local: &self.local_settings,
-                shared: &self.shared_settings,
-                world_is_theirs,
+            crate::frame::Picture {
+                world: state,
+                names: self.authority.program.names(),
+                events: self.frames_events.as_ref().unwrap_or(&empty),
+                reached: crate::frame::events::reached(committed, behind),
+                frame,
+                runtime: &self.runtime,
+                page: &page,
+                alpha,
+                saves: (
+                    &self.storage,
+                    &self.authority.program.content,
+                    &self.authority.program.prefabs,
+                ),
+                offered: crate::frame::menu::Offered {
+                    local: &self.local_settings,
+                    shared: &self.shared_settings,
+                    world_is_theirs,
+                },
             },
         )?;
         // What the menu changed about the world goes to its next tick.
@@ -2324,8 +2319,19 @@ fn settle_drawing(
     }
 }
 
+/// The doorways that a leaf stands in, and how much each muffles.
+fn shut_doors(page: &thrum_core::sim::PublicationPage) -> Vec<(crate::doors3d::Doorway, f32)> {
+    let mut doors = Vec::new();
+    page.visit2::<Stored<crate::Door3d>, Stored<crate::Transform3d>>(|_, _, door, _| {
+        let door = door.map(|door| &door.0);
+        let shut = door.and_then(|door| Some((*door.doorway()?, door.muffles())));
+        doors.extend(shut.filter(|(_, takes)| *takes > 0.0));
+    });
+    doors
+}
+
 /// Give the speaker what this picture's world and frame functions sound like.
-fn finish_sound(
+pub(super) fn finish_sound(
     screen: &mut crate::frame::ScreenState,
     state: &crate::runtime::State,
     runtime: &thrum_core::sim::GameRuntime<crate::runtime::Authority>,
@@ -2358,12 +2364,15 @@ fn finish_sound(
             .position;
         Some([x, y, 0.0])
     };
+    let doors = if deep { shut_doors(page) } else { Vec::new() };
     let place = match screen.heard3d {
         Some(view) => Place {
+            doors: &doors,
             ear: Ear::deep(view),
             level: Some((state.level3d.view(None, crate::Num::ZERO), &acoustics)),
         },
         None => Place {
+            doors: &doors,
             ear: Ear::flat(screen.value::<crate::Camera2d>().unwrap_or_default()),
             level: None,
         },

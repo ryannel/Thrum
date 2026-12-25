@@ -43,10 +43,11 @@ pub(crate) fn compile(cargo: &Cargo<'_>, command: &GameCommand, output: &Path) -
         return prebuild(cargo, command, output);
     }
     let digest = &crate::rules::check(cargo, output)?;
-    if command.mode != Mode::Ios {
-        build(cargo, digest, command.mode, dev)?;
+    if command.mode == Mode::Ios {
+        let session = Session::new(output)?;
+        return ios::build_app(cargo, digest, &session.0.join("ios-0"), dev).map(drop);
     }
-    Ok(())
+    build(cargo, digest, command.mode, dev).map(drop)
 }
 
 pub(crate) fn run(

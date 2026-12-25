@@ -272,8 +272,9 @@ canvas.addEventListener("wheel", (event) => {
     const box = canvas.getBoundingClientRect();
     const at = [(event.clientX - box.left) * devicePixelRatio, (event.clientY - box.top) * devicePixelRatio];
     // A browser tells of a pinch on a trackpad as a wheel with Ctrl held, a hundredth of its logarithm at a time.
+    // The notch of a mouse's wheel comes the same way and is a hundred of those, so no one event goes further than 25.
     // Where nothing in the game scrolls or zooms, the page that the game stands in does.
-    if (event.ctrlKey ? window.thrum.pinch(...at, Math.exp(-event.deltaY * notch / 100))
+    if (event.ctrlKey ? window.thrum.pinch(...at, Math.exp(Math.max(-25, Math.min(25, -event.deltaY * notch)) / 100))
         : window.thrum.wheel(...at, -event.deltaX * notch, -event.deltaY * notch)) event.preventDefault();
 }, {passive: false});
 // The right button is the game's, as a key is.

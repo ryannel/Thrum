@@ -123,6 +123,8 @@ nothing. Opening one changes no tile.
   locked, holds its lock number. The route brings the character to the **gate stop** and waits there until a game rule
   opens it.
 - **Opening makes no path stale.** Shutting does so only for a filter the gate now refuses.
+- **The SDK's walkers keep no nav state.** `Ground::walled` gives them the same ground with some gates walled up, for
+  whoever those doors are shut to, and `Ground::gate` says whose doorway a polygon is.
 
 ### Links are kept apart from tiles
 

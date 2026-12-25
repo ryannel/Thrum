@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::{Entity, Layers, Level3d, Num, vec3};
+use crate::{Entity, Layers, Level3d, Num, doors3d::Doorway, vec3};
 
 use super::{EntityVoice, place::Ear};
 
@@ -251,8 +251,8 @@ const SOFTENED: f32 = 0.15;
 
 #[derive(Clone, Copy)]
 struct Wall {
-    /// Whether the last line met the level.
-    blocked: bool,
+    /// How much the last line said is taken of it.
+    takes: f32,
     /// What is heard of it, on the way to that.
     muffle: f32,
     /// The picture of the last line.
@@ -273,6 +273,41 @@ pub(crate) struct Place<'a> {
     pub(crate) ear: Ear,
     /// The level and acoustics of a 3D scene.
     pub(crate) level: Option<(Level3d<'a>, &'a Acoustics)>,
+    /// The doorways whose leaves are not open, and how much each muffles.
+    pub(crate) doors: &'a [(Doorway, f32)],
+}
+
+impl Place<'_> {
+    /// How much of a sound is taken on its way to the ear: all by the level, and some by a door.
+    fn muffles(&self, place: [f32; 3]) -> f32 {
+        let Some((level, acoustics)) = self.level else {
+            return 0.0;
+        };
+        if acoustics.blocks(level, self.ear, place) {
+            return 1.0;
+        }
+        // A door's own creak is in its doorway, and is not behind it.
+        let away = self.ear.distance(place);
+        if self.doors.is_empty() || away <= f64::from(CLOSE) {
+            return 0.0;
+        }
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "the share of a line is between 0 and 1"
+        )]
+        let share = (1.0 - f64::from(CLOSE) / away) as f32;
+        let [x, y, z] = self.ear.at;
+        let ear = vec3(x, y, z);
+        let [x, y, z] = std::array::from_fn(|axis| {
+            self.ear.at[axis] + (place[axis] - self.ear.at[axis]) * share
+        });
+        let end = vec3(x, y, z);
+        let behind = self.doors.iter().filter(|(way, _)| {
+            way.crossed(ear, end, [Num::ZERO, crate::num(0.05)])
+                .is_some()
+        });
+        behind.map(|(_, takes)| *takes).fold(0.0, f32::max)
+    }
 }
 
 impl Walls {
@@ -284,14 +319,11 @@ impl Walls {
 
     /// The muffle of a sound that starts now. Past the picture's lines a sound starts clear.
     pub(super) fn play(&mut self, around: Place<'_>, place: [f32; 3]) -> f32 {
-        let Some((level, acoustics)) = around.level else {
-            return 0.0;
-        };
-        if self.plays == LINES {
+        if around.level.is_none() || self.plays == LINES {
             return 0.0;
         }
         self.plays += 1;
-        f32::from(acoustics.blocks(level, around.ear, place))
+        around.muffles(place)
     }
 
     /// Give each loop its muffle. The loops not yet judged and those judged longest ago have
@@ -303,10 +335,10 @@ impl Walls {
         loops: &mut BTreeMap<Entity, EntityVoice>,
         said: impl Fn(Entity) -> bool,
     ) {
-        let Some((level, acoustics)) = around.level else {
+        if around.level.is_none() {
             self.loops.clear();
             return;
-        };
+        }
         let mut due = Vec::new();
         for (&entity, voice) in &*loops {
             if let Some((place, radius)) = voice.place
@@ -325,19 +357,18 @@ impl Walls {
         self.loops.retain(|&entity, _| in_range(entity));
         due.sort_unstable_by_key(|&(judged, entity, _)| (judged, entity));
         for (_, entity, place) in due.into_iter().take(LINES) {
-            let blocked = acoustics.blocks(level, around.ear, place);
+            let takes = around.muffles(place);
             let wall = self.loops.entry(entity).or_insert(Wall {
-                blocked,
-                muffle: f32::from(blocked),
+                takes,
+                muffle: takes,
                 judged: 0,
             });
-            wall.blocked = blocked;
+            wall.takes = takes;
             wall.judged = self.pictures;
         }
         let step = (dt / SOFTENED).clamp(0.0, 1.0);
         for (entity, wall) in &mut self.loops {
-            let target = f32::from(wall.blocked);
-            wall.muffle += (target - wall.muffle).clamp(-step, step);
+            wall.muffle += (wall.takes - wall.muffle).clamp(-step, step);
             if let Some(voice) = loops.get_mut(entity) {
                 voice.muffle = wall.muffle;
             }
