@@ -698,9 +698,10 @@ fn metal_h4_filtered_decode_rejects_each_wrong_lookup_on_every_known_field_query
         }
         let blend = "let blend = clamp((distance - first_distance) / max(0.001, second_distance - first_distance), 0.0, 1.0);";
         let nearest=products.shader_source.replace(
-            "fn aerial_sample(distance_metres: f32, uv: vec2<f32>) -> AerialSample {",
-            "fn aerial_sample(distance_metres: f32, uv: vec2<f32>) -> AerialSample {\n    let nearest_uv=(floor(uv*vec2<f32>(textureDimensions(aerial_scatter)))+vec2(0.5))/vec2<f32>(textureDimensions(aerial_scatter));",
+            "fn aerial_within(distance_metres: f32, uv: vec2<f32>) -> AerialSample {",
+            "fn aerial_within(distance_metres: f32, uv: vec2<f32>) -> AerialSample {\n    let nearest_uv=(floor(uv*vec2<f32>(textureDimensions(aerial_scatter)))+vec2(0.5))/vec2<f32>(textureDimensions(aerial_scatter));",
         ).replace("uv, i32(low)","nearest_uv, i32(low)").replace("uv, i32(high)","nearest_uv, i32(high)");
+        assert_eq!(nearest.matches("let nearest_uv=").count(), 1);
         assert_eq!(nearest.matches("nearest_uv, i32(").count(), 4);
         let wrong = [
             variant(&products, blend, "let blend = 0.0;"),
