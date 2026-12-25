@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, fs, path::Path};
 type Requests = BTreeMap<String, Vec<String>>;
 
 #[test]
-fn book_requests_match_the_dev_link_in_both_directions() {
+fn page_requests_match_the_dev_link_in_both_directions() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let source =
         fs::read_to_string(root.join("crates/thrum/src/dev/wire.rs")).expect("read dev wire");
@@ -13,7 +13,7 @@ fn book_requests_match_the_dev_link_in_both_directions() {
     let seat = ["dev.rs", "dev/wire.rs", "game/dev/hands.rs"].map(|file| {
         fs::read_to_string(root.join("crates/thrum/src").join(file)).expect("read a declaration")
     });
-    let chapter = fs::read_to_string(root.join("docs/sdk/agent.md")).expect("read agent chapter");
+    let chapter = fs::read_to_string(root.join("docs/DEV-LINK.md")).expect("read the link's page");
     let expected = decoder(&source, &seat);
     let documented = book(&chapter);
     assert_eq!(documented, expected);

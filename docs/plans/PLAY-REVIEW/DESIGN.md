@@ -1,11 +1,12 @@
 # Takes, markers and headless trials
 
-A designer plays a game an agent is changing. When something is wrong they pause, copy one line of text and paste it
-into any chat. Any agent with the project turns that line into the exact frame, plays the game back to it, fixes the
-rule and shows the same moment before and after. For a question no single turn answers, such as whether a gentler rudder
+An agent keeps turns of the game it is changing, and a designer looks at them on the tools page. Where something is wrong
+they stop, copy one line of text and paste it into any chat. Any agent with the project turns that line into the exact
+frame, plays the game back to it, fixes the rule and shows the same moment before and after. A moment of the designer's
+own live play has no such line: only a recorded turn does. For a question no single turn answers, such as whether a gentler rudder
 makes more players miss the mark, the same rules run thousands of times with no window.
 
-[The agent guide](../../sdk/agent.md#record-a-turn-as-motion) teaches the commands. This page is for changing what is
+[The agent guide](../../sdk/compare.md#record-a-turn-as-motion) teaches the commands. This page is for changing what is
 behind them.
 
 ## Shape

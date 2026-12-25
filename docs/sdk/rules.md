@@ -363,8 +363,11 @@ fn add_points(scored: Events<'_, Scored>, mut score: ResMut<'_, Score>) {
 ```
 
 `Events` sees only what rules before it sent this tick, so the reader must come after the sender.
-A frame function can read the same events to show or play them. It reads each event once, in the
-first picture after the tick that sent it, so a picture between ticks reads none.
+A frame function can read the same events to show or play them, and it reads each event once. A picture
+stands between two ticks, on the way from one to the next, so what a tick did is told as the picture gets
+there: a blow sounds and sparks in the picture where the hammer lands. What a rule sends because of a button,
+a key or a command it read in that tick is told at once, in the first picture after it, so that a press is
+never answered late.
 
 ## See what nothing reads
 

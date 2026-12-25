@@ -149,6 +149,7 @@ fn build_ios_rlib(
             .arg("--release")
             .env("CARGO_ENCODED_RUSTFLAGS", remaps.join("\x1f"))
             .env("CARGO_PROFILE_RELEASE_STRIP", "debuginfo")
+            .env("CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_STRIP", "none")
             .env(
                 format!("CFLAGS_{}", variant.target.replace('-', "_")),
                 c_remaps(remaps),

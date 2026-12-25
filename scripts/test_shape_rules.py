@@ -77,6 +77,12 @@ pub fn open_device() {}
         self.write(shapes.LEASES, 'run(["/usr/bin/caffeinate", "-d"])\n')
         self.assertEqual(self.found("display-wake", shapes.LEASES), [])
 
+    def test_a_shader_brackets_a_shift_beside_another_operator(self):
+        path = "crates/engine/src/probe.wgsl"
+        self.pair("shader-brackets", "let a = kind | steps.x << 2u;\n", "let a = kind | (steps.x << 2u); // b | c << 2u\n", path)
+        self.pair("shader-brackets", "let a = f(b + c << 2u);\n", "let a = f((b + c) << 2u, d[(e >> 1u) & 1u] | g);\n", path)
+        self.pair("shader-brackets", "let a = b & c | d;\n", "let a = b < 1u && (c & 1u) == 0u || d * e + f > 2u;\n", path)
+
     def test_a_deleted_test_file_names_its_rows_in_a_quick_run(self):
         self.write("crates/engine/tests/pool_gpu.rs", "#[test]\nfn draws() {}\n")
         self.write("crates/engine/tests/it.rs", "#[test]\nfn draws() {}\n")

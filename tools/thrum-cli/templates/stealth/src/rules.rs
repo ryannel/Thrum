@@ -316,10 +316,7 @@ fn furnish(mut entities: Entities) {
 fn hang(entities: &mut Entities) {
     for ([x, y, z], turned) in DOORS {
         let doorway = Transform3d::at(x, y, z).turned_y(Angle::degrees(turned));
-        let leaves = [
-            (-1, Door3d::swings()),
-            (1, Door3d::swings().on_the_right()),
-        ];
+        let leaves = [(-1, Door3d::swings()), (1, Door3d::swings().on_the_right())];
         for (side, door) in leaves {
             let mut place = doorway;
             place.position += doorway.rotation.rotate(vec3(num(DOOR[0]) / 2 * side, 0, 0));
@@ -464,21 +461,21 @@ fn hand(
         let eyes = at.position + Vec3::UP * num(1.5);
         let door = doors.ahead(eyes, at.rotation.forward(), ARM);
         thief.reaches = door.as_ref().map(|(entity, _)| *entity);
-        if input.of(*player).hand.pressed && let Some((_, door)) = door {
+        if input.of(*player).hand.pressed
+            && let Some((_, door)) = door
+        {
             door.toggle(at.position);
         }
     }
 }
 
-/// A door that is beaten on or flies open is heard by everybody.
-fn hear_doors(
-    used: Events<DoorUsed3d>,
-    mut noises: ResMut<Noises3d>,
-    mut heard: Emit<Heard>,
-) {
+/// A door that is beaten on or flies open is heard by everybody but the one who does it.
+fn hear_doors(used: Events<DoorUsed3d>, mut noises: ResMut<Noises3d>, mut heard: Emit<Heard>) {
     for used in used.read() {
-        if matches!(used.how, DoorUse::Struck | DoorUse::Burst) {
-            noises.make(used.place, CLATTER);
+        if matches!(used.how, DoorUse::Struck | DoorUse::Burst)
+            && let Some(who) = used.by
+        {
+            noises.make_by(who, used.place, CLATTER);
         }
         heard.send(Heard::Door(used.place, used.how));
     }

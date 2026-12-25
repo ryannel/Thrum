@@ -576,6 +576,12 @@ impl Steering<(Angle, Angle)> for Aim {
     }
 }
 
+impl<V: Into<Num>> Steering<V> for crate::Zoom {
+    fn steering(value: V) -> Self {
+        Self::of(value)
+    }
+}
+
 impl Steering<Self> for Aim {
     fn steering(value: Self) -> Self {
         value

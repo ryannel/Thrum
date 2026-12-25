@@ -285,7 +285,7 @@ def check():
     errors = Surface(document(sdk_package_name()), True).check()
     # The trace entry points and their examples exist only in the dev build.
     errors.extend(TraceSurface(document(sdk_package_name(), features=("--features", "dev")), True).check())
-    for relative in ("docs/sdk/agent.md", "tools/thrum-cli/templates/AGENTS.md"):
+    for relative in ("docs/sdk/why.md", "tools/thrum-cli/templates/AGENTS.md"):
         text = (ROOT / relative).read_text()
         if ("trace_input" not in text or not re.search(r"thrum trace [^-\s]\S* --tick \d+", text)
                 or not re.search(r"thrum trace --live --tick \d+", text)):

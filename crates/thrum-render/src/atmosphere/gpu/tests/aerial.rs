@@ -10,7 +10,7 @@ use wgpu::BindingResource::{Sampler, TextureView};
 use wgpu::TextureFormat::{Rgba16Float, Rgba32Float};
 
 const SIDE: u32 = 32;
-const LAYERS: u32 = 33;
+const LAYERS: u32 = 34;
 const GAIN: f32 = 1024.0;
 const HALF_STEP: f32 = 1.0 / 16_777_216.0;
 
@@ -417,8 +417,12 @@ const view_aux=ViewAux(vec4(32.0,32.0,1.0/32.0,1.0/32.0));
         concat!(
             crate::shaders::wgsl!("atmosphere/storage.wgsl"),
             "\n",
-            crate::shaders::wgsl!("synthetic_aerial.wgsl"),
-            "\n",
+            crate::shaders::wgsl!(@bytes "synthetic_aerial.wgsl"),
+            crate::shaders::wgsl!(@bytes "synthetic_aerial_sample.wgsl"),
+            // Everything here is nearer than the volume's end.
+            "fn aerial_continued(edge: AerialSample, distance: f32, uv: vec2<f32>, source: i32) -> AerialSample { return edge; }\n",
+            crate::shaders::wgsl!(@bytes "synthetic_aerial_decode.wgsl"),
+            crate::shaders::wgsl!("records/observer.wgsl"),
             include_str!("../../../synthetic_aerial_clear.wgsl")
         ),
         r"

@@ -12,6 +12,10 @@ struct Walk {
     hand: Button,
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
 mod rules {
     use super::{GROUND, Walk};
     use thrum::prelude::*;

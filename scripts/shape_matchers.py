@@ -26,6 +26,7 @@ RULES = {
     "test-readback": (1, "tests", "read back with thrum_test_support::readback::{buffer, texture}, or append a Readback to the encoder under test and wait on its submission"),
     "test-deadline": (1, "tests", "wait with thrum_test_support::wait::until, which fails the test at its deadline"),
     "shader-text-edit": (1, "shader-source", "make the variant a separate entry point or a generated constant prepended to the shader, not a .replace( of WGSL text"),
+    "shader-brackets": (1, "shader-source", "put brackets round one of the two: Chrome refuses the shader, and naga, which every test uses, takes it"),
     "device-tests": (2, "logic-without-a-device", "list a test that needs a GPU in .config/device-tests.tsv with the command ./dev quick prints when it runs, and remove its line when the test moves or goes; a CPU test is listed nowhere"),
     "limit-exempt": (1, "the-smallest-world", "make the test fast, on the smallest world that shows its behaviour; no landing adds a test to the overrides of .config/nextest.toml that exempt it from the limit on one test, and an override that changes the limit names its tests one by one, as (binary_id(=<package>::<binary>) & test(=<test>))"),
     "test-flags": (1, "an-existing-test-binary", "write `test = false` under [lib] or [[bin]] when the target holds no unit test, `doctest = false` under [lib] when no doc comment holds an example, and take them out when it gets one"),
@@ -672,6 +673,34 @@ TEST_LIMIT_SECONDS = 30
 EXEMPT_TERM = re.compile(r'\(\s*binary_id\(=([\w-]+)::([\w-]+)\)\s*&\s*test\(=(\w+(?:::\w+)*)\)\s*\)')
 EXEMPT_FILTER = re.compile(r'\s*' + EXEMPT_TERM.pattern + r'(?:\s*\|\s*' + EXEMPT_TERM.pattern + r')*\s*')
 DURATION = re.compile(r'(\d+(?:\.\d+)?)\s*(ms|s|m|h)')
+
+
+SHADER_COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
+SHADER_GROUP = re.compile(r"\([^()\[\]]*\)|\[[^()\[\]]*\]")
+SHADER_SPLIT = re.compile(r"&&|\|\||[=!<>]=|[,;{}=]|(?<= )[<>](?= )|\breturn\b")
+SHADER_OPERATOR = re.compile(r"(?<= )(<<|>>|[&|^*/%+-])(?= )")
+
+
+def mixed_shader_operators(text):
+    """The places in WGSL where a shift, `&`, `|` or `^` stands beside another operator with no brackets
+    round either, which the language forbids."""
+    blank = lambda match: re.sub(r"[^\n]", "_", match[0])
+    kind = {"<<": "shift", ">>": "shift", "&": "&", "|": "|", "^": "^"}
+
+    def mixed(part, start):
+        at = 0
+        for piece in SHADER_SPLIT.split(part):
+            at = part.index(piece, at)
+            if len({kind.get(operator, "+") for operator in SHADER_OPERATOR.findall(piece)}) > 1:
+                yield start + at + len(piece) - len(piece.lstrip())
+            at += len(piece)
+
+    text = SHADER_COMMENT.sub(lambda match: re.sub(r"[^\n]", " ", match[0]), text)
+    found = []
+    while group := SHADER_GROUP.search(text):
+        found += mixed(group[0][1:-1], group.start() + 1)
+        text = text[:group.start()] + blank(group) + text[group.end():]
+    return sorted(found + list(mixed(text, 0)))
 
 
 def line_of(text, offset):

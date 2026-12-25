@@ -119,12 +119,13 @@ it is unlocked. If there is no other way, `going()` is `NoWay` and the terminal 
 ```rust
 use thrum::prelude::*;
 
-/// A door that is beaten on is heard by guards, and by the player as well.
+/// A door that is beaten on is heard by the other guards, and by the player as well.
 fn alarm(used: Events<DoorUsed3d>, mut noises: ResMut<Noises3d>) {
     for used in used.read() {
+        let Some(who) = used.by else { continue };
         match used.how {
-            DoorUse::Struck => noises.make(used.place, 15),
-            DoorUse::Burst => noises.make(used.place, 30),
+            DoorUse::Struck => noises.make_by(who, used.place, 15),
+            DoorUse::Burst => noises.make_by(who, used.place, 30),
             _ => {}
         }
     }

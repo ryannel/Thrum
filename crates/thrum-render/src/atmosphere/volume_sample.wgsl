@@ -2,7 +2,8 @@ fn volume_base_intervals(total_layers: u32) -> u32 {
     return total_layers - 2u - select(0u, VOLUME_RESOLVE_BANK_LAYERS, (total_layers & 1u) != 0u);
 }
 
-fn aerial_sample(distance_metres: f32, uv: vec2<f32>) -> AerialSample {
+// The air to a place no further than the volume's end.
+fn aerial_within(distance_metres: f32, uv: vec2<f32>) -> AerialSample {
     let distance = min(32000.0, distance_metres);
     let layers = volume_base_intervals(textureNumLayers(aerial_scatter));
     let coordinate = volume_grid_coordinate(distance, layers);
@@ -20,4 +21,13 @@ fn aerial_sample(distance_metres: f32, uv: vec2<f32>) -> AerialSample {
         textureSampleLevel(aerial_transmittance, aerial_sampler, uv, i32(high), 0.0),
         blend);
     return AerialSample(scatter, transmission.rgb, transmission.a / NIGHT_LUT_GAIN + scatter.a);
+}
+
+fn aerial_sample(distance_metres: f32, uv: vec2<f32>) -> AerialSample {
+    return aerial_beyond(aerial_within(distance_metres, uv), distance_metres, uv);
+}
+
+fn aerial_beyond(edge: AerialSample, distance: f32, uv: vec2<f32>) -> AerialSample {
+    if distance <= 32000.0 { return edge; }
+    return aerial_continued(edge, distance, uv, i32(volume_base_intervals(textureNumLayers(aerial_scatter)) + 1u));
 }

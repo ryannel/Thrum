@@ -517,8 +517,9 @@ impl Mind {
         for noise in noises {
             let off = noise.place - senses.at;
             let louder = noise.carries * senses.hears - off.length();
-            // Nobody hears himself.
-            let own = vec3(off.x, 0, off.z).length() < 0.5 && off.y.abs() < 2.5;
+            // Nobody hears himself. Whoever cries out stands where the cry is.
+            let here = || vec3(off.x, 0, off.z).length() < 0.5 && off.y.abs() < 2.5;
+            let own = noise.by == Some(self.watcher.who) || noise.tells.is_some() && here();
             if senses.hears == 0 || louder < 0 || own {
                 continue;
             }

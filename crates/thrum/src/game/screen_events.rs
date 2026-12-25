@@ -49,6 +49,8 @@ pub(super) enum ScreenEvent {
     Cancel(Contact),
     Hover([f64; 2]),
     Scroll([f64; 2], [f64; 2]),
+    /// Two fingers on a trackpad, with the pointer here, moved apart to so many times as far.
+    Pinch([f64; 2], f64),
     Motion([f32; 2]),
     Captured(bool),
     Interrupted,
@@ -235,6 +237,7 @@ impl ScreenEvent {
             E::Cancel(contact) => Self::Cancel(spatial(contact)?),
             E::Hover(at) => Self::Hover(*at),
             E::Scroll(at, by) => Self::Scroll(*at, *by),
+            E::Pinch(at, times) => Self::Pinch(*at, *times),
             E::Interrupted => Self::Interrupted,
             E::Text(..) | E::Repeat(_) | E::Press { .. } => return None,
         })

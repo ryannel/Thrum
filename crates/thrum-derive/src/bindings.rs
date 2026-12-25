@@ -46,6 +46,8 @@ pub(crate) const SOURCES: &[(&str, &[&str])] = &[
             "MouseLeft",
             "MouseRight",
             "MouseMiddle",
+            "WheelUp",
+            "WheelDown",
             "F1",
             "F2",
             "F3",
@@ -65,7 +67,19 @@ pub(crate) const SOURCES: &[(&str, &[&str])] = &[
         "Keys",
         &["WASD", "ARROWS", "A_D", "LEFT_RIGHT", "W_S", "UP_DOWN"],
     ),
-    ("Mouse", &["LEFT", "RIGHT", "MIDDLE", "look_x()", "look()"]),
+    (
+        "Mouse",
+        &[
+            "LEFT",
+            "RIGHT",
+            "MIDDLE",
+            "WHEEL_UP",
+            "WHEEL_DOWN",
+            "look_x()",
+            "look()",
+            "wheel()",
+        ],
+    ),
     (
         "Pad",
         &[
@@ -103,6 +117,7 @@ pub(crate) const SOURCES: &[(&str, &[&str])] = &[
             "look_x()",
             "look()",
             "tap()",
+            "pinch()",
             "button(\"Label\")",
         ],
     ),
@@ -172,20 +187,21 @@ pub(crate) fn fills(source: &str) -> (u8, &'static str) {
     const STICK: u8 = 4;
     const HEADING: u8 = 8;
     const PULL: u8 = 32;
+    const ZOOM: u8 = 64;
     let (family, name) = source.split_once("::").unwrap_or_default();
     match (family, name) {
         ("Mouse" | "Touch", "look()") => (0, "an Aim"),
+        ("Mouse", "wheel()") | ("Touch", "pinch()") => (ZOOM, "a Zoom"),
         ("Mouse" | "Touch", "look_x()") | ("Pointer", _) => (HEADING, "a Heading"),
         ("Keys", "WASD" | "ARROWS") | ("Pad", "DPAD") | ("Touch", "stick()") => (STICK, "a Stick"),
         ("Pad", "LEFT_STICK" | "RIGHT_STICK") => (STICK, "a Stick or an Aim"),
-        ("Keys", _) | ("Pad", "DPAD_X" | "DPAD_Y") | ("Touch", "stick_x()" | "drag_x()") => {
-            (AXIS, "an Axis")
-        }
+        ("Keys", _) | ("Pad", "DPAD_X" | "DPAD_Y") => (AXIS | ZOOM, "an Axis or a Zoom"),
+        ("Touch", "stick_x()" | "drag_x()") => (AXIS, "an Axis"),
         ("Pad", "LEFT_TRIGGER" | "RIGHT_TRIGGER") => {
             (AXIS | BUTTON | PULL, "an Axis, a Pull or a Button")
         }
         ("Pad", name) if name.ends_with("_X") || name.ends_with("_Y") => {
-            (AXIS | HEADING, "an Axis or a Heading")
+            (AXIS | HEADING | ZOOM, "an Axis, a Heading or a Zoom")
         }
         _ => (BUTTON | PULL, "a Button or a Pull"),
     }
@@ -309,6 +325,8 @@ mod tests {
             ("Pad::R2", "Pad::RIGHT_TRIGGER?"),
             ("Mouse::Left", "Mouse::LEFT?"),
             ("Mouse::lok()", "Mouse::look()?"),
+            ("Mouse::wheel", "Mouse::wheel()?"),
+            ("Touch::pich()", "Touch::pinch()?"),
             ("Touch::stik()", "Touch::stick()?"),
             ("Touch::stick", "Touch::stick()?"),
             ("Touch::button(JUMP)", "Touch::button(\"Label\")?"),

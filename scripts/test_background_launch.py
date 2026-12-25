@@ -32,6 +32,7 @@ import covered_window  # noqa: E402
 import display_host  # noqa: E402
 import pointer_guard  # noqa: E402
 import display_sleeper  # noqa: E402
+import side_by_side  # noqa: E402
 
 FAKE_ID = 4242
 KNOWN_UUID = "C3BD1722-E9CE-4CD4-9ACC-4115902043E2"
@@ -232,10 +233,14 @@ sys.exit(int(os.environ.get('TEST_EXIT', '0')))
 """
 
 _HELPER = {}
+# Where the workers of `side_by_side` find the helper that this suite compiled for all of them.
+COMPILED = "TEST_COMPILED_HELPER"
 
 
 def helper_binary():
     """The real helper, compiled once. It creates no display."""
+    if COMPILED in os.environ:
+        return Path(os.environ[COMPILED])
     if "binary" not in _HELPER:
         directory = tempfile.mkdtemp(prefix="wp10-helper-")
         atexit.register(shutil.rmtree, directory, True)
@@ -409,6 +414,14 @@ class Rig:
             except subprocess.TimeoutExpired:
                 pass
         shutil.rmtree(self.dir, ignore_errors=True)
+
+
+def load_tests(_loader, tests, _pattern):
+    """The drills wait on real processes for most of their time, so a dozen of them run at once."""
+    chosen = side_by_side.of(tests)
+    if chosen is not tests:
+        os.environ[COMPILED] = str(helper_binary())
+    return chosen
 
 
 class SharedDisplayTests(unittest.TestCase):

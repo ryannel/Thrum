@@ -173,8 +173,9 @@ fn footsteps(runners: Query<(&Transform3d, &Runner)>, tick: Tick, mut noises: Re
 }
 ```
 
-It is heard within 12 m, and twice as far by one with `.hearing(2)`. Behind shut [doors](doors.md) he hears half as far. Nobody hears a noise made where he stands, so a
-guard may shout. A cry says more: it carries what the caller noticed. Name this rule beside `guard`, and one who sees a
+It is heard within 12 m, and twice as far by one with `.hearing(2)`. Behind shut [doors](doors.md) he hears half as
+far. That is everybody, so name whoever listens and makes a noise himself: `noises.make_by(guard, at.position, 6)` is
+one that this guard does not hear. A cry says more: it carries what the caller noticed. Name this rule beside `guard`, and one who sees a
 thief brings the others within 30 m:
 
 ```rust
