@@ -1,4 +1,4 @@
-# Straight corrected run: {"commit": "36402d5a092fd7b3bb22dadc7da71d7952c486f5", "dirty": true, "load": [52.97705078125, 55.4873046875, 54.79345703125], "machine": "macOS-26.6.2-arm64-arm-64bit-Mach-O", "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)", "utc": "2026-12-25T13:33:13.726405+00:00"}
+# Straight corrected run: {"commit": "f5ea3643c48935c431eec9bbfcafd6c3071f6f26", "dirty": false, "load": [47.138671875, 42.56591796875, 39.84619140625], "machine": "macOS-26.6.2-arm64-arm-64bit-Mach-O", "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)", "utc": "2026-12-25T15:23:09.622316+00:00"}
 fold 1 108000 bb4858741ed5f659
 checkpoint 1 1 863e0b817b393d85
 checkpoint 1 120 b2eb1c2e50d9a7a8

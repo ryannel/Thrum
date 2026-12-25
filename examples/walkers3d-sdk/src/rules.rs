@@ -2,7 +2,7 @@
 
 mod manor;
 
-pub use manor::manor;
+pub(crate) use manor::manor;
 
 use thrum::{SceneType, prelude::*};
 

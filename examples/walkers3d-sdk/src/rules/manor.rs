@@ -70,7 +70,7 @@ const DOORS: [([i32; 2], Hangs); 14] = [
 ];
 
 /// The house and its guards, as they stand at nightfall.
-pub fn manor(scene: &mut Scene) {
+pub(crate) fn manor(scene: &mut Scene) {
     scene.sky(Sky::clear().sun(48.0, 215.0));
     scene.ground(Ground::flat().on(GROUND).material(Color::hex(0x8c_86_78)));
     scene.camera(Camera3d::looking_at([0.0, 17.0, 11.0], [0.0, 0.0, 0.6]));
