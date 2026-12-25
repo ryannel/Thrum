@@ -215,6 +215,7 @@ impl Server {
         let address = format!("http://{socket}");
         http.set_nonblocking(true)?;
         let bridge = Bridge::default();
+        bridge.0.lock().expect("tools broker").sources = Some(crate::pointed::Sources::new(game));
         let stop = Arc::new(AtomicBool::new(false));
         let marker = game.join(MARKER);
         let mut server = Self {

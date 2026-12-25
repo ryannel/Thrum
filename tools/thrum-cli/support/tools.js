@@ -63,6 +63,7 @@ function reset() {
     networkSynced = false;
     reading = false;
     entityWatch = profileWatch = null;
+    pointing(null);
     replies.clear();
     subscriptions.clear();
     networkReplies.clear();
@@ -355,7 +356,7 @@ function clearDetail() {
     $("history-tick").replaceChildren();
     $("entity-tick").textContent = "";
     $("entity-status").textContent = "";
-    $("entity-detail").textContent = "Pick a row to watch and edit its fields.";
+    $("entity-detail").textContent = "Pick a row, or point at a thing in the game, to watch and edit its fields.";
     $("entity-detail").classList.add("empty");
 }
 function rememberDetail(message) {
@@ -394,6 +395,52 @@ function watch(entity) {
     entityWatch = send("watch_entity", { entity }, undefined, message => {
         if (entity === selection) rememberDetail(message);
     });
+}
+// The person's pointer picks things in the game while this holds its subscription.
+let pointWatch = null;
+function pointing(id) {
+    pointWatch = id;
+    $("point").setAttribute("aria-pressed", String(id !== null));
+    $("point").textContent = id === null ? "Point in the game" : "Stop pointing";
+}
+$("point").onclick = () => {
+    if (pointWatch !== null) {
+        stop(pointWatch);
+        pointing(null);
+    } else if (connected) {
+        pointing(send("watch_pointing", {}, message => { if (message.error) pointing(null); }, message => {
+            if (message.event === "pointing") pointing(null);
+            if (message.event === "pointed") pointed(message);
+        }));
+    }
+};
+function words(thing) {
+    const name = thing.prefab ?? thing.asset ?? thing.text ?? thing.shape ?? thing.what ?? thing.system;
+    return [thing.kind, name && short(name), thing.soil && `of ${thing.soil}`].filter(Boolean).join(" ");
+}
+function pointed({ chosen, answer }) {
+    // A choice stays until the next one: only the name of what is passed over changes above it.
+    const card = $("pointed"), [front, ...behind] = answer.things;
+    card.hidden = false;
+    card.classList.toggle("chosen", chosen);
+    if (!front) { card.replaceChildren(el("strong", "Nothing is drawn there.")); return; }
+    const lines = [];
+    const say = (name, value) => { if (value) lines.push(el("dt", name), el("dd", value)); };
+    const made = thing => thing?.made && `${thing.made.file}:${thing.made.line}`;
+    say("Made at", made(front));
+    say("File", front.file);
+    say("Mesh", [front.mesh, front.material].filter(Boolean).join(" · "));
+    say("On", front.on && (words(front.on) || front.on.entity));
+    say("Behind it", behind.map(words).join(", "));
+    say("Lit by", (answer.lit_by ?? []).map(lamp => lamp.prefab ? short(lamp.prefab) : made(lamp) ?? "a lamp").join(", "));
+    const list = el("dl");
+    list.append(...lines);
+    card.replaceChildren(el("strong", words(front)), el("span", chosen ? "Chosen" : "Under the pointer"), list);
+    const entity = front.entity ?? front.on?.entity;
+    if (chosen && entity) {
+        if (view !== "entities") switchView("entities");
+        watch(entity);
+    }
 }
 function detail(message) {
     if (!message) return;

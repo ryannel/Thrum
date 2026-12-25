@@ -23,6 +23,8 @@ pub(super) struct Broker {
     outgoing: VecDeque<String>,
     next_id: u64,
     heard: Option<Instant>,
+    /// Where the files of the game's assets are, for what somebody points at.
+    pub(super) sources: Option<crate::pointed::Sources>,
 }
 
 struct Observer {
@@ -206,7 +208,7 @@ impl Broker {
             return;
         }
         let watch = match request {
-            Some("watch_entity" | "watch_profile") => true,
+            Some("watch_entity" | "watch_profile" | "watch_pointing") => true,
             Some(
                 "catalog" | "census" | "entities" | "entity" | "settings" | "set_setting"
                 | "set_component" | "status" | "resource" | "picture" | "trace_prepare"
@@ -332,6 +334,9 @@ impl Broker {
         let retire =
             message.get("error").is_some() || !route.watch && message.get("progress").is_none();
         message["id"] = route.id.into();
+        if let Some(sources) = &mut self.sources {
+            sources.fill(&mut message);
+        }
         if let Some(observer) = self.clients.get_mut(&route.client) {
             if observer.events.len() >= MAX_EVENTS {
                 observer.events.pop_front();

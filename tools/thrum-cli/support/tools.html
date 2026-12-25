@@ -26,6 +26,7 @@
       <label>Has component <select id="filter"></select></label>
       <label>Fields from <select id="projection" multiple size="1" aria-label="Components to show as columns"></select></label>
       <button id="refresh" type="button">Read table</button>
+      <button id="point" type="button" aria-pressed="false" title="Pick things with the pointer in the running game. Esc there stops it">Point in the game</button>
     </div>
     <div class="counts" id="census"></div>
     <div class="split">
@@ -42,7 +43,8 @@
           <select id="history-tick" aria-label="Committed tick history" hidden></select>
           <span id="entity-status" role="status"></span>
         </div>
-        <div id="entity-detail" class="empty">Pick a row to watch and edit its fields.</div>
+        <div id="pointed" role="status" hidden></div>
+        <div id="entity-detail" class="empty">Pick a row, or point at a thing in the game, to watch and edit its fields.</div>
       </aside>
     </div>
   </section>
