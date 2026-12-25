@@ -110,12 +110,13 @@ fn outstanding_render_holds_its_target_until_completion() {
         host.poll_completed().expect("poll");
         assert!(!host.has_free_slot());
         assert_eq!(host.admissible_slot(), None);
-        // Completion: the next poll admits a frame.
+        // Completion: the next poll admits a frame. Both complete before it, because a poll of its
+        // own for the second would sometimes find slot 0's report published and slot 1's storage free.
         outstanding.store(true, Ordering::Release);
-        host.poll_completed().expect("poll");
+        second.store(true, Ordering::Release);
+        assert!(host.poll_completed().expect("poll").is_none());
         assert!(host.has_free_slot());
         assert_eq!(host.admissible_slot(), Some(0));
-        second.store(true, Ordering::Release);
         let samples = drain(&mut host, 3);
         let published: Vec<u64> = samples.iter().map(|s| s.submission_order).collect();
         assert_eq!(published, vec![orders[0], orders[1], orders[1] + 1]);

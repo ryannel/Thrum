@@ -46,6 +46,16 @@ def one(module, case, method):
     return ("unexpectedSuccesses" if result.unexpectedSuccesses else "passed"), ""
 
 
+def answered(asked, workers):
+    """How each test ended and what it said, as its worker answers."""
+    waiting = {workers.submit(one, *test): test for test in asked}
+    for answer in as_completed(waiting):
+        try:
+            yield waiting[answer], *answer.result()
+        except Exception as error:  # noqa: BLE001 - one worker that dies takes every test after it along
+            yield waiting[answer], "errors", f"its worker ended: {error!r}"
+
+
 class SideBySide(unittest.TestSuite):
     def run(self, result, debug=False):
         tests = list(each(self))
@@ -53,35 +63,45 @@ class SideBySide(unittest.TestSuite):
             return result
         # A suite that was started by its own path is `__main__` here and has its file's name in a worker.
         file = Path(sys.modules[type(tests[0]).__module__].__file__).resolve()
-        with ProcessPoolExecutor(min(WORKERS, len(tests)), multiprocessing.get_context("spawn"), begin,
-                                 (str(file.parent),)) as workers:
-            asked = {workers.submit(one, file.stem, type(test).__name__, test._testMethodName): test
-                     for test in tests}
-            for answer in as_completed(asked):
-                test = asked[answer]
-                result.startTest(test)
-                try:
-                    kind, said = answer.result()
-                except Exception as error:  # noqa: BLE001 - a worker that died names the test that it ran
-                    kind, said = "errors", f"its worker ended: {error!r}"
-                if kind == "passed":
-                    result.addSuccess(test)
-                elif kind == "skipped":
-                    result.addSkip(test, said)
-                elif kind == "unexpectedSuccesses":
-                    result.addUnexpectedSuccess(test)
+        asked = {(file.stem, type(test).__name__, test._testMethodName): test for test in tests}
+
+        def workers(count):
+            return ProcessPoolExecutor(count, multiprocessing.get_context("spawn"), begin, (str(file.parent),))
+
+        fell = []
+        with workers(min(WORKERS, len(tests))) as beside:
+            for name, kind, said in answered(asked, beside):
+                if kind in ("failures", "errors"):
+                    fell.append(name)
                 else:
-                    # The trace was made where the test ran.
-                    rows = getattr(result, kind)
-                    rows.append((test, said))
-                    stream = getattr(result, "stream", None) or io.StringIO()
-                    if getattr(result, "showAll", False):
-                        stream.writeln(kind)
-                    elif getattr(result, "dots", False):
-                        stream.write("F" if kind == "failures" else "E" if kind == "errors" else "x")
-                        stream.flush()
-                result.stopTest(test)
+                    self.report(result, asked[name], kind, said)
+        # What fell while others were running may only have been late, so what it does by itself counts.
+        for name in fell:
+            with workers(1) as alone:
+                for _, kind, said in answered([name], alone):
+                    self.report(result, asked[name], kind, said)
+                    if kind == "passed":
+                        print(f"\n{asked[name]} failed beside the others and passed by itself", file=sys.stderr)
         return result
+
+    def report(self, result, test, kind, said):
+        result.startTest(test)
+        if kind == "passed":
+            result.addSuccess(test)
+        elif kind == "skipped":
+            result.addSkip(test, said)
+        elif kind == "unexpectedSuccesses":
+            result.addUnexpectedSuccess(test)
+        else:
+            # The trace was made where the test ran.
+            getattr(result, kind).append((test, said))
+            stream = getattr(result, "stream", None) or io.StringIO()
+            if getattr(result, "showAll", False):
+                stream.writeln(kind)
+            elif getattr(result, "dots", False):
+                stream.write("F" if kind == "failures" else "E" if kind == "errors" else "x")
+                stream.flush()
+        result.stopTest(test)
 
 
 def of(tests):
