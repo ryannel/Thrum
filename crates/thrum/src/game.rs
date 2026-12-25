@@ -18,7 +18,9 @@ use crate::{
     prefab::{Authored, Catalog, Fields},
     rule::{
         Invocation, ReadContextParts, RuleFunction, RuleNames, RuleOrigin, RuleShape,
-        access::Column, params::Context, query::matching,
+        access::{self, Column},
+        params::Context,
+        query::matching,
     },
     runtime::{
         Authority, Candidate, EventBuffers, Operation, State, Transition, ValueRef,
@@ -2341,6 +2343,10 @@ impl TestGame {
                 )
                 .map_err(|error| Error::invalid(format!("{entity:?}"), error.to_string()));
         }
+        if self.is_unread(column) {
+            let subject = format!("{entity:?} and {}", crate::scene::check::short(column.name));
+            return Err(access::never_kept("T0502", subject, column));
+        }
         Err(Error::refused(
             "T0502",
             format!("{entity:?} and {}", type_name::<T>()),
@@ -2397,6 +2403,12 @@ impl TestGame {
         u32::try_from(self.find::<F>().len()).unwrap_or(u32::MAX)
     }
 
+    /// Whether nothing in the game reads a component, so that the world leaves it out.
+    fn is_unread(&self, column: Column) -> bool {
+        let known = &self.authority.program.columns;
+        !known.iter().any(|known| known.key == column.key)
+    }
+
     #[doc = harness_example!("Find the sole entity that matches a filter.", "let entity = game.spawn((Health(3),)).unwrap();", "assert_eq!(game.single::<With<Health>>().unwrap(), entity);")]
     /// # Errors
     /// The filter matches zero entities or more than one.
@@ -2404,6 +2416,15 @@ impl TestGame {
         let entities = self.find::<F>();
         if let [entity] = entities.as_slice() {
             return Ok(*entity);
+        }
+        let mut asked = access::Projection::default();
+        F::describe(&mut asked);
+        if let Some(column) = asked.present.iter().find(|column| self.is_unread(**column)) {
+            return Err(access::never_kept(
+                "T0304",
+                type_name::<F>().to_owned(),
+                *column,
+            ));
         }
         Err(Error::refused(
             "T0304",

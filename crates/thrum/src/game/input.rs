@@ -157,11 +157,11 @@ impl TestGame {
     pub(super) fn poll_devices(&mut self) {
         let first = self.first_here();
         let input = &self.screen.input;
-        if input.physical {
+        if input.speaks() {
             self.sampler.poll_devices(first, input);
         }
         for friend in &input.friends {
-            if friend.input.physical {
+            if friend.input.speaks() {
                 self.sampler.poll_devices(friend.player, &friend.input);
             }
         }
@@ -226,7 +226,7 @@ impl TestGame {
         linked
             .or_else(|| self.sampler.steered(player, look))
             .or_else(|| {
-                (!self.screen.input.physical || self.is_playing_back())
+                (!self.screen.input.speaks() || self.is_playing_back())
                     .then(|| {
                         self.authority
                             .state

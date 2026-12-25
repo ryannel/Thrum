@@ -162,6 +162,7 @@ impl TestGame {
                 show,
                 fresh,
                 starts,
+                size,
             } = &request
                 && self.ask_picture(dev::PictureAsk {
                     id,
@@ -169,6 +170,7 @@ impl TestGame {
                     show: dev::Layers::of(show),
                     fresh: *fresh,
                     starts: *starts,
+                    size: *size,
                 })
             {
                 continue;
@@ -254,6 +256,28 @@ impl TestGame {
             link.send(&json!({"id": id, "progress": {"tick": tick, "part": part}}));
             link.flush();
         }
+    }
+
+    /// Take the size that the pictures have from now on. The host makes the target anew for it.
+    fn size_pictures(&mut self, size: Option<[u32; 2]>) -> Result {
+        const LONGEST: u32 = 4096;
+        let Some(size) = size else {
+            return Ok(());
+        };
+        if !size.iter().all(|pixels| (16..=LONGEST).contains(pixels)) {
+            return Err(Error::invalid(
+                "picture",
+                format!("size is [width, height], each from 16 to {LONGEST} pixels"),
+            ));
+        }
+        let link = self.dev_link.as_mut();
+        if link.is_some_and(|link| link.take_size(size)) {
+            return Ok(());
+        }
+        Err(Error::invalid(
+            "picture",
+            "this game has a window or a page, whose size its pictures have. Start it offscreen to choose one",
+        ))
     }
 
     #[cfg_attr(
@@ -545,11 +569,11 @@ impl TestGame {
             true
         });
         if poll {
-            if screen.physical {
+            if screen.speaks() {
                 self.sampler.poll_devices(first, screen);
             }
             for friend in &screen.friends {
-                if friend.input.physical {
+                if friend.input.speaks() {
                     self.sampler.poll_devices(friend.player, &friend.input);
                 }
             }
@@ -559,7 +583,7 @@ impl TestGame {
         }
         let sampled = |player| {
             let hands = screen.hands_of(first, player);
-            hands.filter(|hands| poll && hands.physical)
+            hands.filter(|hands| poll && hands.speaks())
         };
         for index in (0..link.actions.len()).rev() {
             if link.actions[index].action.ticks == Some(0) {

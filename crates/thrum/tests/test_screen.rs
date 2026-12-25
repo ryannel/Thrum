@@ -7,7 +7,6 @@ struct Chosen(u32);
 struct Choice(u32);
 
 #[derive(Params)]
-#[params(frame)]
 struct Controls<'a> {
     ui: Ui<'a>,
     outbox: Outbox<'a>,
