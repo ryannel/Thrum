@@ -208,8 +208,9 @@ In rough order, by what each does for the vision. Take one when the item before 
 1. May the demo pages go public, and where? Hosting and any cost need approval.
 2. On what terms? The cloud volumes copied from Broadsides carry an owner-only licence. An answer by 8 January keeps the date.
 3. Under what name and licence does the engine's package go out, from where, and who holds the keys? Publishing it is agreed.
-   A registry release can never be taken back, so this is asked before the first one
-   ([what is recommended](next/deliver.md#what-the-owner-decides)).
+   A registry release can never be taken back, so this is asked before the first one. Recommended: a clean public
+   repository `thrum` in an organisation of its own, and the name `thrum-dev` for this one, which is public already
+   ([why](next/deliver.md#what-the-owner-decides)).
 
 ## How work runs
 

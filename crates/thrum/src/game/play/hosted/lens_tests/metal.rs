@@ -48,7 +48,7 @@ impl Stage {
     fn new(opened: &OpenedDevice, scene: impl Fn(&mut Scene) + 'static) -> Outcome<Self> {
         let game = Game::new("Wall").look(Look::plain()).scene(scene).test()?;
         let mut host = Offscreen::new(
-            Hosted::new(game, Assets::default(), None)?,
+            Hosted::new(game, Assets::default(), None)?.offscreen(),
             &opened.device,
             &opened.capabilities,
             &opened.queue,
