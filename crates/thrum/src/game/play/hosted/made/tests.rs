@@ -31,6 +31,11 @@ fn shelf() -> Shelf {
     )
 }
 
+fn with_part_of_the_room(part: u32) -> Shelf {
+    let meshes = MeshRows::new(Mesh::ALL.map(Mesh::build).into());
+    Shelf::with_room(meshes, 1 << 27, ROOM.map(|most| most / part))
+}
+
 fn vase(number: u16) -> Made {
     let wide = 0.18 + 0.0001 * f32::from(number % 250);
     let foot = 0.1 + 0.0001 * f32::from(number / 250);
@@ -41,18 +46,20 @@ fn vase(number: u16) -> Made {
     )
 }
 
-/// A level of many shapes has each of them, and the tenth room looks like the first.
+/// A level of many shapes has each of them, and the next room looks like the first. In a quarter of the room
+/// there is place for one of them and not for two.
 #[test]
 fn a_scene_gives_its_room_to_the_next() {
-    let shelf = shelf();
-    for room in 0..2 {
+    const MANY: u16 = 60;
+    let shelf = with_part_of_the_room(4);
+    for room in 0..3 {
         shelf.begin(room);
         shelf.lay_level();
-        let first = u16::try_from(room).unwrap() * 250;
-        let own: HashSet<_> = (first..first + 250)
+        let first = u16::try_from(room).unwrap() * MANY;
+        let own: HashSet<_> = (first..first + MANY)
             .map(|number| shelf.mesh(vase(number), Near::LEVEL, For::Level))
             .collect();
-        assert_eq!(own.len(), 250, "room {room}");
+        assert_eq!(own.len(), usize::from(MANY), "room {room}");
         assert!(!own.contains(&(Mesh::Cuboid as u32)), "room {room}");
         assert_eq!(shelf.eased(), 0);
     }
@@ -103,15 +110,14 @@ fn a_scene_of_too_much_detail_is_drawn_plainer() {
         made(&Model::pipe(points(24), 0.6 + 0.0001 * thick).smooth())
     };
     for by in [For::Tick, For::Level] {
-        let meshes = MeshRows::new(Mesh::ALL.map(Mesh::build).into());
-        let shelf = Shelf::with_room(meshes, 1 << 27, ROOM.map(|most| most / 16));
+        let shelf = with_part_of_the_room(32);
         let mut last = 0;
         let corners = {
             let mut held = shelf.held.borrow_mut();
             let near = Shelf::light_enough(&mut held, coil(0), Near(6), by);
             held.corners(coil(0), Near(near))
         };
-        let many = ROOM[0] as usize / 16 / corners * 5 / 4;
+        let many = ROOM[0] as usize / 32 / corners * 5 / 4;
         for tick in 0..8 {
             shelf.begin(0);
             loop {

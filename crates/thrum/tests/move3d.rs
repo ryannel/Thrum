@@ -61,10 +61,6 @@ fn a_walk_rests_on_the_ground_climbs_a_stair_and_stays_down_on_it() -> Result {
 #[derive(Component)]
 struct Climber;
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "rule parameters are lent by value"
-)]
 fn climb(who: Single<'_, (Entity, &mut Transform3d, &Collider3d, &Climber)>, space: Space3d<'_>) {
     let (me, at, shape, _) = who.into_inner();
     let step = vec3(0, -2, -4) / 60;
