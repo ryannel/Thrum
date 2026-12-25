@@ -108,7 +108,8 @@ pub fn gather(place: Res<'_, Valley>, mut weather: ResMut<'_, Weather>) {
     }
 }
 
-/// Put fifty leaves on the river's first reach, and fifty more near its mouth.
+/// Put fifty leaves on the river's first reach, and fifty more near its mouth, so that a view of the
+/// lake has some at once.
 pub fn cast(mut entities: Entities<'_>) {
     const COLOURS: [u32; 4] = [0xc8_612c, 0xd9_a03a, 0x9c_3f22, 0xb8_862f];
     for (index, colour) in (0..100).zip(COLOURS.into_iter().cycle()) {

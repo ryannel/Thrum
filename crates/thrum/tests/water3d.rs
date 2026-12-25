@@ -326,7 +326,7 @@ fn fifty_leaves_ride_from_the_source_to_the_lake() -> Result {
     }
     assert!((60..300).contains(&last), "all arrived after {last} s");
     // The world is the same on every machine, and this is the number a page and a phone give too.
-    assert_eq!(game.digest(), 15_749_409_554_671_290_182);
+    assert_eq!(game.digest(), 8_576_032_583_808_635_239);
     Ok(())
 }
 
@@ -401,7 +401,7 @@ fn rivers_meet_leave_lakes_and_run_off_the_edge() -> Result {
 #[test]
 fn water_that_cannot_stand_is_refused_with_what_would() -> Result {
     let flat = || Terrain::flat(64);
-    let cases: [(&str, &str, Build); 14] = [
+    let cases: [(&str, &str, Build); 23] = [
         ("T0620", "no hollow to fill", |level| {
             level.load(&Terrain::flat(64), GROUND);
             level.pour(Water::lake((0, 0)));
@@ -432,6 +432,18 @@ fn water_that_cannot_stand_is_refused_with_what_would() -> Result {
         ("T0620", "dug, radius", |level| {
             level.load(&Terrain::flat(64), GROUND);
             level.pour(Water::lake((0, 0)).dug(0, 2));
+        }),
+        (
+            "T0620",
+            "its hollow is 0.20 m deep, and the water stands 0.3 m under",
+            |level| {
+                level.load(&Terrain::flat(64), GROUND);
+                level.pour(Water::lake((0, 0)).dug(20, 0.2));
+            },
+        ),
+        ("T0620", "Dig it deeper or wider", |level| {
+            level.load(&Terrain::flat(64), GROUND);
+            level.pour(Water::lake((0.5, 0.5)).dug(0.5, 3));
         }),
         ("T0621", "a river takes 4.0", |level| {
             level.load(&Terrain::flat(64), GROUND);
@@ -466,6 +478,44 @@ fn water_that_cannot_stand_is_refused_with_what_would() -> Result {
                 (0, 30),
                 (0, -60),
             ]));
+        }),
+        ("T0621", "point 1 is over 32,768 m", |level| {
+            level.load(&Terrain::flat(64), GROUND);
+            level.pour(Water::river([(0, -30.0), (0, 1e30)]));
+        }),
+        ("T0621", "is the most", |level| {
+            level.load(&Terrain::flat(64), GROUND);
+            let to_and_fro = (0..256).map(|index| (index, index % 2 * 60_000 - 30_000));
+            level.pour(Water::river(to_and_fro));
+        }),
+        ("T0621", "the terrain is 64 across", |level| {
+            level.load(&Terrain::flat(64), GROUND);
+            level.pour(Water::river([(0, -30), (0, 30)]).width(30_000));
+        }),
+        ("T0621", "into other water near (0, -1", |level| {
+            level.load(
+                &Terrain::shaped(256, 1, |_, z| (num(128.0) - z) / 50),
+                GROUND,
+            );
+            level.pour(Water::lake((0, 0)).dug(16, 3));
+            level.pour(Water::river([(0, -110), (0, 0), (0, 120)]));
+        }),
+        ("T0621", "pour a second river on from there", |level| {
+            level.load(
+                &Terrain::shaped(128, 1, |_, z| (num(64.0) - z) / 50),
+                GROUND,
+            );
+            level.pour(Water::river([(0, -60), (0, 60)]));
+            level.pour(Water::river([(-50, 0), (50, 20)]));
+        }),
+        ("T0621", "back onto it near", |level| {
+            level.load(&Terrain::flat(128), GROUND);
+            level.pour(Water::river([(-30, -40), (-30, 100), (30, 100), (30, 0)]));
+        }),
+        ("T0621", "already", |level| {
+            level.load(&Terrain::flat(64), GROUND);
+            level.pour(Water::lake((0, 0)).dug(20, 3));
+            level.pour(Water::river([(-6, 0), (6, 0)]));
         }),
         ("T0622", "no terrain", |level| {
             level.pour(Water::lake((0, 0)).dug(12, 2));

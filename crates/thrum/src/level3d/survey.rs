@@ -20,6 +20,8 @@ const MOST_FALL: f64 = 1.0 / 8.0;
 /// The most it may cut through a hill, and the most its bed may be raised over a dip at the end.
 const MOST_CUT: f64 = 6.0;
 const MOST_RAISED: f64 = 1.0;
+/// The most half cells a river's points may lead over, on the terrain and off it.
+const LONGEST: f64 = 2_097_152.0;
 /// How steeply banks rise from the water, over the distance.
 const BANK: f64 = 0.5;
 /// The fastest a river runs, in metres a second.
@@ -27,6 +29,12 @@ const MOST_SPEED: f64 = 4.0;
 /// The part of a river's speed with which its edges push towards the middle, so that nothing that
 /// floats is left on a bank.
 const GATHER: f64 = 0.12;
+/// How far a river runs on under what it meets, in its widths. In a lake with room for it the current
+/// fades over a longer way and spreads as it goes, so that what it brings is not left in one place.
+const RUN_ON: f64 = 2.5;
+const RUN_INTO_LAKE: f64 = 8.0;
+/// How much the current in a lake widens on either side, over the distance.
+const SPREAD: f64 = 0.15;
 
 /// What the survey found of one piece of water, in recipe order.
 #[derive(Clone, Debug)]
@@ -41,7 +49,7 @@ pub(super) enum Report {
         area: f64,
         deepest: f64,
     },
-    /// At each point the course was given with: level, slope and speed in the middle.
+    /// At each point it was given that lies on it: level, slope and speed in the middle.
     River {
         points: Vec<(GroundPoint, [f64; 3])>,
     },
@@ -289,6 +297,13 @@ impl Survey {
         if level <= bottom {
             return Err(if height.is_some() {
                 format!("the ground there is no lower than {bottom:.2} m, and the lake {level:.2}")
+            } else if let Some(rim) = rim {
+                format!(
+                    "at the heights of this terrain, {:.2} m apart, its hollow is {:.2} m deep, and \
+                     the water stands {FREEBOARD} m under the ground around it",
+                    self.cell,
+                    (rim - bottom).max(0.0)
+                )
             } else {
                 format!(
                     "the ground there has no hollow to fill: water would run off at {brim:.2} m, \
@@ -356,21 +371,21 @@ impl Survey {
                 4.0 * self.cell
             ));
         }
+        let across = (self.width.min(self.depth) - 1) as f64 * self.cell;
+        if width > across {
+            return Err(format!(
+                "it is {width:.0} m wide, and the terrain is {across:.0} across"
+            ));
+        }
         let course = self.course(along, width)?;
         let samples = self.profile(&course, width, depth)?;
+        // A point off the terrain, or deep in the lake that the river starts in, is not on it.
         let points = along
             .iter()
-            .map(|&place| {
-                let [x, z] = place.metres();
-                let far = |sample: &&Sample| {
-                    let (dx, dz) = (sample.at[0] - x, sample.at[1] - z);
-                    Metres(dx * dx + dz * dz)
-                };
-                let near = samples
-                    .iter()
-                    .min_by_key(far)
-                    .expect("a course has samples");
-                (place, [near.level, near.slope, near.speed])
+            .filter_map(|&place| {
+                let far = |sample: &&Sample| Metres(length(sample.at, place.metres()));
+                let near = samples.iter().min_by_key(far)?;
+                (far(&near).0 <= width).then_some((place, [near.level, near.slope, near.speed]))
             })
             .collect();
         self.cut(&samples, width, depth);
@@ -381,6 +396,17 @@ impl Survey {
     /// Follow a river's points from where its water starts to where it ends.
     fn course(&self, along: &[GroundPoint], width: f64) -> Result<Course, String> {
         let step = self.cell / 2.0;
+        let most = LONGEST * step;
+        let long: f64 = along
+            .windows(2)
+            .map(|pair| length(pair[0].metres(), pair[1].metres()))
+            .sum();
+        if long > most {
+            return Err(format!(
+                "it is {long:.0} m long, and over cells of {:.2} m {most:.0} is the most",
+                self.cell
+            ));
+        }
         let mut line = curve(along, step);
         if line.len() < 2 {
             return Err("its points are all in one place".to_owned());
@@ -426,8 +452,11 @@ impl Survey {
         let water = |at: [f64; 2]| self.nearest(at).and_then(|index| self.level[index]);
         // Where it starts in other water, its own surface begins where it leaves that, and what is
         // before the last of it is not the river's.
-        let run_on = whole(2.5 * width / step);
+        let run_on = whole(RUN_ON * width / step);
         let wet = line.iter().take_while(|at| water(**at).is_some()).count();
+        if wet == line.len() {
+            return Err("all of it lies in water that is there already".to_owned());
+        }
         line.drain(..wet.saturating_sub(run_on));
         let wet = wet.min(run_on);
         let source = match wet {
@@ -445,15 +474,40 @@ impl Survey {
         {
             return Err("it leaves water and meets it again within two of its widths".to_owned());
         }
+        let mut fades = RUN_ON * width;
         let end = if let Some(mouth) = mouth {
+            // The line may graze a shore on its way in. Where it comes out again it would be lost.
+            let shore = whole(width / step);
+            let wet = |index: &usize| line.get(*index).is_some_and(|at| water(*at).is_some());
+            let out = (mouth..line.len())
+                .find(|&index| !wet(&index) && !(index..index + shore).any(|ahead| wet(&ahead)));
+            if let Some(out) = out {
+                let [[x, z], [on_x, on_z]] = [line[mouth], line[out]];
+                return Err(format!(
+                    "it runs into other water near ({x:.0}, {z:.0}) and out of it near ({on_x:.0}, \
+                     {on_z:.0}): end it in that water, and pour a second river on from there"
+                ));
+            }
             // It runs on for a while under the surface of what it meets.
             let level = water(line[mouth]).expect("the sample is wet");
-            line.truncate(mouth + run_on + 1);
-            let on = [0, 1].map(|axis| line[line.len() - 1][axis] - line[line.len() - 2][axis]);
-            while line.len() < mouth + run_on + 1 {
-                let last = line[line.len() - 1];
-                line.push([last[0] + on[0], last[1] + on[1]]);
+            let last = line[line.len() - 1];
+            let on = [0, 1].map(|axis| last[axis] - line[line.len() - 2][axis]);
+            let most = mouth + whole(RUN_INTO_LAKE * width / step);
+            for count in 1..=(most + 1).saturating_sub(line.len()) {
+                line.push([0, 1].map(|axis| last[axis] + on[axis] * count as f64));
             }
+            let still = |at: [f64; 2]| {
+                self.nearest(at).is_some_and(|index| {
+                    self.level[index].is_some() && self.flow[index] == [0.0; 2]
+                })
+            };
+            // The far shore is well beyond where it ends.
+            let open = (mouth..most)
+                .take_while(|index| still(line[*index]))
+                .count();
+            let run_on = whole(0.6 * open as f64).max(run_on);
+            fades = run_on as f64 * step;
+            line.truncate(mouth + run_on + 1);
             End::Water { level, from: mouth }
         } else {
             let entered = line.iter().position(|at| inside(*at) >= 0.0).unwrap_or(0);
@@ -472,6 +526,12 @@ impl Survey {
                      poured before it, or to the terrain's edge"
                 ));
             };
+            if let Some([x, z]) = line[gone..].iter().find(|at| inside(**at) >= 0.0) {
+                return Err(format!(
+                    "it runs off the terrain and back onto it near ({x:.0}, {z:.0}): pour a second \
+                     river from there"
+                ));
+            }
             line.truncate(gone + 1);
             End::Edge
         };
@@ -493,6 +553,7 @@ impl Survey {
             step,
             source,
             end,
+            fades,
         })
     }
 
@@ -593,7 +654,7 @@ impl Survey {
                 _ => 1.0,
             };
             let ended = match course.end {
-                End::Water { .. } => 1.0 - eased(past / (2.5 * width)),
+                End::Water { .. } => 1.0 - eased(past / course.fades),
                 End::Edge => 1.0,
             };
             let bank = |side: u64| {
@@ -609,6 +670,12 @@ impl Survey {
                 banks: [bank(1), bank(2)],
                 deep: grown,
                 past,
+                spread: match course.end {
+                    End::Water { .. } if course.fades > RUN_ON * width => {
+                        1.0 + 2.0 * SPREAD * past / width
+                    }
+                    _ => 1.0,
+                },
                 fade: begun * ended,
             }
         });
@@ -652,7 +719,8 @@ impl Survey {
             let [a, b] = [pair[0].at, pair[1].at];
             let up = (highest - pair[0].level).max(0.0) / BANK;
             let down = (pair[0].level + FREEBOARD - lowest).max(0.0) * 3.0;
-            let reach = width / 2.0 + crest + up.max(down).min(2.0 * MOST_CUT / BANK);
+            let reach =
+                width / 2.0 * pair[0].spread + crest + up.max(down).min(2.0 * MOST_CUT / BANK);
             let along = [b[0] - a[0], b[1] - a[1]];
             let square = along[0] * along[0] + along[1] * along[1];
             for at in self.around(a, reach) {
@@ -679,7 +747,9 @@ impl Survey {
             let from = [place[0] - a.at[0], place[1] - a.at[1]];
             let right = towards[0] * from[1] - towards[1] * from[0];
             let side = usize::from(right > 0.0);
-            let bank = mix(a.banks[side], b.banks[side]);
+            let held = self.level[index].is_some();
+            let spread = if held { mix(a.spread, b.spread) } else { 1.0 };
+            let bank = mix(a.banks[side], b.banks[side]) * spread;
             let far = far.sqrt();
             let past = mix(a.past, b.past);
             let level = mix(a.level, b.level);
@@ -693,7 +763,6 @@ impl Survey {
             };
             // Beyond 1 this is negative, and is no longer the river.
             let full = 1.0 - off * off;
-            let held = self.level[index].is_some();
             let shaped = past < width;
             if held {
                 if full > 0.0 && shaped {
@@ -723,9 +792,20 @@ impl Survey {
             if (held && full <= 0.0) || far >= bank + 1.5 * self.cell {
                 continue;
             }
-            let speed = mix(a.speed, b.speed) * mix(a.fade, b.fade);
+            let speed = mix(a.speed, b.speed) * mix(a.fade, b.fade) / spread;
             let along = speed * full.max(0.0) * if held { 1.0 } else { mix(a.deep, b.deep) };
-            let gather = speed * GATHER * ((off.abs() - 0.5) * 2.0).clamp(0.0, 1.0);
+            // In the open lake there is no bank to be left on, and the current moves outward by what
+            // it spreads.
+            let open = held
+                && spread > 1.0
+                && !self
+                    .around_one(index)
+                    .any(|beside| self.level[beside].is_none());
+            let gather = if open {
+                -along * (b.spread - a.spread) / length(a.at, b.at) / spread * far
+            } else {
+                speed * GATHER * ((off.abs() - 0.5) * 2.0).clamp(0.0, 1.0)
+            };
             let inward = if right > 0.0 { -gather } else { gather };
             // Rightwards of a heading in x and z is a quarter turn of it.
             let flow = [
@@ -749,6 +829,8 @@ struct Course {
     step: f64,
     source: Source,
     end: End,
+    /// How far past the water it meets its current ends, in metres.
+    fades: f64,
 }
 
 #[derive(Clone, Copy)]
@@ -785,6 +867,8 @@ struct Sample {
     deep: f64,
     /// How far this is past where the river met other water.
     past: f64,
+    /// How much wider the current is there than the river.
+    spread: f64,
     /// The part of its current it has where it is under other water.
     fade: f64,
 }

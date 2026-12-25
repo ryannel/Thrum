@@ -182,11 +182,12 @@ Built in `thrum/src/weather.rs`. What the later slices need to know, and where t
 **Lake.** Search outward from the point, always through the lowest open cell, until the terrain's edge. The highest cell on that way is the brim. The level is the brim less 0.3 m, or `.height`; at or over the brim, or two lakes overlapping, is T0620. The brim is found before rivers cut the ground, so an outlet does not drain the lake. The level is fixed when it is poured. For `set_height`, keep on the cut ground, for each cell of the hollow, the lowest level at which it joins the lake (its sill). Rivers that end in the lake are open to this search and rivers that leave it are closed. A cell is wet when the present height is above its sill, so a moving lake is not surveyed again.
 
 **River.**
-1. A Catmull-Rom curve through the points, a sample every half cell.
+1. A Catmull-Rom curve through the points, a sample every half cell. It ends at the first water it meets. A course that goes on past that, or off the terrain and back, is T0621, because the rest would be lost.
 2. The surface is the lowest ground so far less a quarter of `depth`, falling at least 1 in 500, never below the lake it ends in, smoothed over two widths and kept falling. From a lake it starts at the lake's poured level.
 3. The bed is a parabola of `depth`. In a bend the deepest line moves outward by up to a quarter of the width. Banks rise 1 in 2 to the old ground, cut or built up, and nothing else changes.
 4. Speed is `25 × depth^(2/3) × √slope`, Manning's formula at roughness 0.04, held to 4 m/s, and falls to none at the bank as the depth does. The cube root is one call of eight Newton steps for a river.
 5. Near an edge the current turns inward, by up to 12 cm a second, so that what drifts never stops on a bank.
+6. In a lake the current runs on for up to eight widths, or 0.6 of the way to the far shore. It fades and widens on the way, so what it brings spreads out. In another river it runs on for two and a half.
 
 `level.water` reads the survey by the same two triangles as the ground, so depth is zero where the drawn shoreline is. The lake wins wherever it stands higher than the river, so a rising lake drowns the river's end.
 

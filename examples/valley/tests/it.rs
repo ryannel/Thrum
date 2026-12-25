@@ -32,12 +32,30 @@ fn somebody_wades_in_and_swims_while_the_river_brings_its_leaves() -> Result {
 }
 
 #[test]
-fn every_leaf_comes_to_the_lake_and_none_stops_on_a_bank() -> Result {
+fn every_leaf_comes_to_the_lake_and_they_lie_apart_there() -> Result {
     let mut game = valley::game().test()?;
     game.step_for(seconds(180))?;
-    let short = game.run(|leaves: Query<'_, &Transform3d, With<Leaf>>| {
-        leaves.iter().filter(|at| at.position.z < 21).count()
+    let leaves: Vec<Vec3> = game.run(|leaves: Query<'_, &Transform3d, With<Leaf>>| {
+        leaves.iter().map(|at| at.position).collect()
     })?;
-    assert_eq!(short, 0);
+    assert_eq!(leaves.iter().filter(|at| at.z < 21).count(), 0);
+    // A leaf is 16 cm long.
+    let lies_on_one = |index: usize| {
+        let mut before = leaves[..index].iter();
+        before.any(|at| at.distance(leaves[index]) < num(0.09))
+    };
+    let on_others = (0..leaves.len())
+        .filter(|&index| lies_on_one(index))
+        .count();
+    let reach = |axis: fn(&Vec3) -> Num| {
+        let all = || leaves.iter().map(axis);
+        all().fold(axis(&leaves[0]), Num::max) - all().fold(axis(&leaves[0]), Num::min)
+    };
+    let [wide, long] = [reach(|at| at.x), reach(|at| at.z)];
+    println!("{on_others} on others, over {wide:?} by {long:?} m");
+    assert!(
+        on_others < 30 && wide > 5,
+        "{on_others} on others, {wide:?}"
+    );
     Ok(())
 }
