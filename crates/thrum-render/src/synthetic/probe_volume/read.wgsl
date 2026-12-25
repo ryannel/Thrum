@@ -32,9 +32,11 @@ const PROBE_SEEN_SPREAD: f32 = 0.004;
 // place lights it.
 const PROBE_UNSEEN_SHARE: f32 = 0.001;
 const PROBE_HARDLY_SEEN: f32 = 0.004;
-// How many metres towards the eye a place is looked for. The eye is on the lit side of whatever it
-// sees, and so is a place a little nearer to it, however thin the wall behind.
-const PROBE_TOWARDS_EYE: f32 = 0.5;
+// How far towards the eye a place is looked for, to the spacing. The eye is on the lit side of whatever it
+// sees, and so is every place on the way to it, however thin the wall behind. A probe outside the corner of
+// a room sees past the edge of the building by a quarter of its distance, and by that much more in a
+// coarser grid.
+const PROBE_TOWARDS_EYE: f32 = 0.75;
 
 // A probe's number in its cascade.
 fn probe_number(storage: vec3<u32>) -> u32 {
@@ -142,7 +144,7 @@ fn probe_sample_cascade(
     }
     let to_eye = seen_from - world_position;
     let away = length(to_eye);
-    let seen_at = biased + to_eye * (min(PROBE_TOWARDS_EYE, 0.5 * away) / max(away, 1e-6));
+    let seen_at = biased + to_eye * (min(PROBE_TOWARDS_EYE * c.spacing, 0.5 * away) / max(away, 1e-6));
 
     var sum = probe_gather(cascade_idx, world_position, normal, biased, seen_at, 0.0);
     let hardly = PROBE_HARDLY_SEEN * c.spacing;

@@ -160,24 +160,28 @@ fn beside_a_change(cascade_idx: u32, storage: vec3<u32>) -> vec2<f32> {
 
 // How far the step's rays see in a direction. Nearness counts by its cube, so that a place in the
 // corner of two walls is as near as the nearer one, and a direction that skims the edge of a roof
-// counts as blocked: the sky past the edge does not light the room below.
+// counts as blocked: the sky past the edge does not light the room below. The half as many rays of a sweep
+// that only passes light on leave wider gaps, in which such an edge would be missed. So more of them count
+// for a direction there, and what is near counts for more.
 fn rays_see(direction: vec3<f32>, rays: u32, furthest: f32) -> f32 {
+    let few = rays < PROBE_RAYS;
     var nearness = 0.0;
     var weight = 0.0;
     for (var r = 0u; r < rays; r = r + 1u) {
         let d = max(min(shared_dist[r], furthest) * select(1.0, 0.2, shared_kind[r] == 2u), 1e-3);
-        // To the power of 64.
+        // To the power of 64, or of 32.
         var w = max(dot(direction, shared_dir[r]), 0.0);
         w *= w;
         w *= w;
         w *= w;
         w *= w;
         w *= w;
-        w *= w;
-        nearness += w / (d * d * d);
+        w = select(w * w, w, few);
+        let cube = d * d * d;
+        nearness += w / select(cube, cube * d * d, few);
         weight += w;
     }
-    return select(furthest, pow(weight / nearness, 1.0 / 3.0), weight > 1e-6);
+    return select(furthest, pow(weight / nearness, select(1.0 / 3.0, 0.2, few)), weight > 1e-6);
 }
 
 // What each neighbour gives, by how well the two see each other. One above or below is updated by the

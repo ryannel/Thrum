@@ -171,57 +171,89 @@ fn brightest(bytes: &[u8]) -> ([usize; 2], f32) {
     ([at % EXTENT as usize, at / EXTENT as usize], light)
 }
 
-/// Rooms of 15 cm walls that are shut, under a Sun that grazes each wall and corner in turn. Every
-/// ray to it ends in the roof or a wall, some of them a few centimetres from where they start. All
-/// the probes round the corner of the last room stand outside. The first picture of a room is as
-/// dark as the rest.
+/// A shut room with 15 cm walls on the ground, turned by so many degrees and moved along X, with half
+/// its size outside and a camera in one corner that looks at the other.
+fn shut_room([a, h, c]: [f32; 3], turned: f32, moved: f32) -> SyntheticScene {
+    const HALF_WALL: f32 = 0.075;
+    let turn = Mat3::from_rotation_y(turned.to_radians());
+    let place = |[x, y, z]: [f32; 3]| turn * Vec3::new(x, y, z) + Vec3::X * moved;
+    let mut scene = closed_white_room();
+    scene.instances = [
+        ([0.0, -0.5, 0.0], [60.0, 0.5, 60.0]),
+        ([0.0, 2.0 * h + HALF_WALL, 0.0], [a, HALF_WALL, c]),
+        ([0.0, h, -c + HALF_WALL], [a, h, HALF_WALL]),
+        ([0.0, h, c - HALF_WALL], [a, h, HALF_WALL]),
+        ([-a + HALF_WALL, h, 0.0], [HALF_WALL, h, c]),
+        ([a - HALF_WALL, h, 0.0], [HALF_WALL, h, c]),
+    ]
+    .into_iter()
+    .zip(0..)
+    .map(|((middle, half), slot)| {
+        let mut row = cube(slot, 0, place(middle), Vec3::from(half));
+        for axis in 0..3 {
+            for along in [&mut row.current[axis][..3], &mut row.normal[axis][..3]] {
+                along.copy_from_slice(&(turn * Vec3::from_slice(along)).to_array());
+            }
+        }
+        row.previous = row.current;
+        row
+    })
+    .collect();
+    let eye = place([0.75 * a, 1.2 * h, 0.75 * c]).to_array();
+    let target = place([-0.5 * a, h, -0.5 * c]).to_array();
+    scene.view = SyntheticView::perspective(eye, target, [0.0, 1.0, 0.0], 1.4, 1.0, 0.05, 80.0)
+        .unwrap()
+        .with_exposure(1.0 / 4_000.0)
+        .unwrap();
+    scene
+}
+
+/// Rooms that are shut, under a Sun that grazes each wall and corner in turn or shines nearly straight
+/// at one. Every ray to it ends in the roof or a wall, some of them a few centimetres from where they
+/// start, and the steps of a shadow map run along each joint at another angle. All the probes round
+/// the corner of the third room stand outside, and the walls of the largest are met by probes four
+/// metres apart. The first picture of a room is as dark as the rest.
 #[test]
 fn no_daylight_comes_through_the_joints_of_a_closed_room_gpu() {
+    const ROOM: [f32; 3] = [3.0, 1.35, 3.0];
     let Some(gpu) = portable_device("the joints of a closed room") else {
         return;
     };
-    for (turned, moved) in [(0.0_f32, 0.0), (37.0, 0.0), (45.0, -0.8)] {
-        let turn = Mat3::from_rotation_y(turned.to_radians());
-        let place = |[x, y, z]: [f32; 3]| (turn * Vec3::new(x, y, z) + Vec3::X * moved).to_array();
-        let mut scene = closed_white_room();
-        for row in &mut scene.instances {
-            for axis in 0..3 {
-                let [current, normal] = [row.current[axis], row.normal[axis]]
-                    .map(|[x, y, z, _]| turn * Vec3::new(x, y, z));
-                row.current[axis][..3].copy_from_slice(&current.to_array());
-                row.normal[axis][..3].copy_from_slice(&normal.to_array());
-            }
-            let [x, y, z, _] = row.current[3];
-            row.current[3][..3].copy_from_slice(&place([x, y, z]));
-            row.previous = row.current;
-        }
-        let [eye, target] = [[2.3, 1.6, 2.2], [-1.4, 1.35, -1.6]].map(place);
-        scene.view = SyntheticView::perspective(eye, target, [0.0, 1.0, 0.0], 1.4, 1.0, 0.05, 80.0)
-            .unwrap()
-            .with_exposure(1.0 / 4_000.0)
-            .unwrap();
+    for (half, turned, moved) in [
+        (ROOM, 0.0, 0.0),
+        (ROOM, 22.0, 0.0),
+        (ROOM, 45.0, -0.8),
+        ([5.0, 1.35, 4.0], 22.0, 0.0),
+        ([10.0, 2.5, 8.0], 22.0, 0.0),
+    ] {
+        let scene = shut_room(half, turned, moved);
+        let size = 2.0 * half[0];
         let mut room = Draw::new(&gpu, scene, sky_light(sun_at(35.0, 20.0), 1.6));
         let (at, first) = brightest(&room.frame(true));
-        println!("turned {turned}, first picture: brightest {first:.4} at {at:?}");
+        println!("{size} m turned {turned}, first picture: brightest {first:.4} at {at:?}");
         assert!(
             first < 0.02,
-            "daylight at {at:?} in the first picture of a closed room turned by {turned}: {first:.3}"
+            "daylight at {at:?} in the first picture of a shut room of {size} m turned by {turned}: {first:.3}"
         );
         for [bearing, height] in [
             [20.0, 35.0],
             [20.0, 60.0],
             [20.0, 12.0],
             [60.0, 20.0],
+            [100.0, 65.0],
             [110.0, 60.0],
+            [200.0, 50.0],
             [250.0, 70.0],
             [290.0, 45.0],
         ] {
             room.lighting = sky_light(sun_at(height, bearing), 1.6);
             let (place, light) = brightest(&room.settle(2));
-            println!("turned {turned}, Sun {bearing} {height}: brightest {light:.4} at {place:?}");
+            println!(
+                "{size} m turned {turned}, Sun {bearing} {height}: brightest {light:.4} at {place:?}"
+            );
             assert!(
                 light < 0.02,
-                "daylight at {place:?} in a closed room turned by {turned}, the Sun at {bearing} and {height} up: {light:.3}"
+                "daylight at {place:?} in a shut room of {size} m turned by {turned}, the Sun at {bearing} and {height} up: {light:.3}"
             );
         }
     }

@@ -126,8 +126,8 @@ Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocat
 
 - **One storage buffer and one image hold all that is read**, because a browser's pass reads no more than sixteen images
   and twelve uniform buffers. A probe's place takes four bytes there. What only its own updates need, 48 bytes, is in a
-  buffer that no drawing pass binds. The distances of four probes share a tile, one to a channel (`probe_volume/records.wgsl`). A step
-  updates the four together, so none is written without the others.
+  buffer that no drawing pass binds. The distances of four probes share a tile, one to a channel
+  (`probe_volume/records.wgsl`). A step updates the four together, so none is written without the others.
 - **Grids move by whole cells**, so a probe stays where it is in the world. Light that slid with the camera would swim.
   Probes that enter are skipped until their first update. Readers use their neighbours, or the next grid out.
 - **One rule weighs the eight probes round a place** (`probe_gather` in `probe_volume/read.wgsl`), and each part of it
@@ -135,7 +135,8 @@ Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocat
   - by how near it is;
   - by whether it stands in front of the surface, in full from 15% of the spacing outwards;
   - by whether the place lies within the distance it sees in that direction, or it would shine through a wall. The place
-    is looked for a little nearer to the eye, which is on the lit side of whatever it sees;
+    is looked for nearer to the eye by three quarters of the spacing, because the eye is on the lit side of whatever it
+    sees. A probe outside the corner of a room sees past the edge of the building by that much more in a coarser grid;
   - by how much open space it has on the side it speaks for. A probe close to a red box holds the light of the box, and
     painted a stain of it on the wall behind.
 - **What is behind or out of sight keeps a share of a thousandth**, so a tight corner that no probe sees takes the light
@@ -184,8 +185,9 @@ Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocat
 - **A new place is lit in its first picture, and settles in the next few.** A new volume, a cut, a live mesh or shader
   edit and a jump start a fill (`FILL` in `probe_volume/math.rs`): six sweeps of the probes, each carrying light one
   bounce further. The first picture takes four of them, three that only pass light on with half the rays and one that
-  starts the means, and comes within a quarter of the light that follows in a room as white as they get. Six more pictures take the rest. In Chrome on an
-  M3 Max the first picture's four take 7 ms and all six took 12, where a step takes 0.4. A resize keeps the light it has.
+  starts the means, and comes within a quarter of the light that follows in a room as white as they get. Six more
+  pictures take the rest. In Chrome on an M3 Max the first picture's four take 7 ms and all six took 12, where a step
+  takes 0.4. A resize keeps the light it has.
 - **A probe in the open air takes one turn in four.** A place on a surface reads the eight probes round it, so one with
   nothing near it is read by nobody, and out of doors most are such (`PROBE_OPEN_AIR`). It still finds what comes near it
   within half a second.
@@ -288,6 +290,9 @@ moving block. It names each feature itself on top of the reference look.
 - **Some contributions turn probes off for the whole scene**, the navigation overlay among them
   ([why](../RAY-TRACING/DESIGN.md#scene-preparation-and-fallback)). Read the resolved look when a scene suddenly looks
   flat.
+- **The first picture after a cut into a shut hall of 20 m can hold a few pixels of daylight** in a corner far from the
+  camera, where probes stand 4 m apart: at most 11 of a picture of 128², at 45 degrees to the grid, and none by the
+  ninth picture (December 2026). Rooms of 10 m have none.
 - **Indoors, with probes on and reflections off, contact occlusion is too weak.** The loss compares a dimmed sky
   reflection with one that was not dimmed (`raytrace/ambient_environment_result.wgsl`).
 - **A reflection shows only what is on screen**, and falls back to the sky. Rays give no surface its reflections.
