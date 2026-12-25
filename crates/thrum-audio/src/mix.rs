@@ -12,8 +12,9 @@ use std::sync::{Arc, atomic::Ordering};
 use rtrb::Consumer;
 
 use crate::{
-    Config, DEFAULT_FORWARD, Fate, Listener, Outcome, Play, PlayNumber, Record, SoundId,
-    SpatialMode, VoiceSettings, Volumes,
+    Config, DEFAULT_FORWARD, Ear, Fate, Listener, Outcome, Play, PlayNumber, Record, SoundId,
+    Source, SpatialMode, VoiceSettings, Volumes,
+    apart::Listening,
     record::Transport,
     samples::{Bank, Lease},
     spatial,
@@ -94,17 +95,19 @@ impl VoiceSlots {
             .map(|&index| self.slots[index].as_ref().expect("active slot is occupied"))
     }
 
-    fn render(
+    fn render<E: Ear>(
         &mut self,
         config: Config,
         frame: &mut crate::buses::Sums,
         mut headphones: Option<&mut headphones::Headphones>,
+        ear: &mut Listening<'_, E>,
     ) -> usize {
         let sounding = self.active.len();
         self.active.retain(|&index| {
             let slot = &mut self.slots[index];
             let voice = slot.as_mut().expect("active slot is occupied");
-            let live = voice.render(config, frame, headphones.as_deref_mut().map(|h| (h, index)));
+            let headphones = headphones.as_deref_mut().map(|h| (h, index));
+            let live = heard(voice, config, frame, headphones, ear);
             let still_sounding = live && voice.sounding();
             if !live {
                 *slot = None;
@@ -113,6 +116,30 @@ impl VoiceSlots {
         });
         sounding
     }
+}
+
+/// Render one voice, and tell an ear what it added.
+fn heard<E: Ear>(
+    voice: &mut Voice,
+    config: Config,
+    frame: &mut crate::buses::Sums,
+    headphones: Option<(&mut headphones::Headphones, usize)>,
+    ear: &mut Listening<'_, E>,
+) -> bool {
+    if !E::APART {
+        return voice.render(config, frame, headphones);
+    }
+    let before = frame.heard();
+    let live = voice.render(config, frame, headphones);
+    let after = frame.heard();
+    let source = voice
+        .number
+        .map(Source::Play)
+        .or(voice.emitter.map(Source::Emitter));
+    if let Some(source) = source {
+        ear.source(source, [after[0] - before[0], after[1] - before[1]]);
+    }
+    live
 }
 
 /// The pulling half of an audio connection. It may be handed to an independent thread.
@@ -260,12 +287,17 @@ impl Mix {
     /// Writes stereo frames, left then right. A trailing unpaired sample is set to zero.
     /// When stopped, writes silence without advancing the mix.
     pub fn pull(&mut self, samples: &mut [f32]) {
+        self.pull_apart(samples, &mut ());
+    }
+
+    /// Writes the same frames as [`Self::pull`], and tells `ear` what each source adds to them.
+    pub fn pull_apart(&mut self, samples: &mut [f32], ear: &mut impl Ear) {
         if !self.record.pulling || samples.len() < 2 {
             samples.fill(0.0);
             return;
         }
         self.apply_waiting();
-        self.render(samples);
+        self.render(samples, ear);
         self.publish();
     }
 
@@ -728,7 +760,7 @@ impl Mix {
             .map_or(0, headphones::Headphones::retained_bytes)
     }
 
-    pub(crate) fn render(&mut self, samples: &mut [f32]) {
+    pub(crate) fn render(&mut self, samples: &mut [f32], ear: &mut impl Ear) {
         let (frames, unpaired) = samples.as_chunks_mut::<2>();
         unpaired.fill(0.0);
         let Some((first, rest)) = frames.split_first_mut() else {
@@ -744,7 +776,7 @@ impl Mix {
                 self.started.push(outcome);
             }
         }
-        self.render_frame(first);
+        self.render_frame(first, ear);
         for index in 0..self.started.len() {
             self.finish(self.started[index], Fate::Started);
         }
@@ -763,12 +795,12 @@ impl Mix {
             self.started.clear();
         }
         for output in &mut *rest {
-            self.render_frame(output);
+            self.render_frame(output, ear);
         }
         self.record.frames += 1 + rest.len() as u64;
     }
 
-    fn render_frame(&mut self, output: &mut [f32; 2]) {
+    fn render_frame<E: Ear>(&mut self, output: &mut [f32; 2], ear: &mut E) {
         let mut frame = crate::buses::Sums {
             sent: self.echo.as_ref().filter(|echo| echo.on()).map(|_| 0.0),
             ..Default::default()
@@ -778,16 +810,31 @@ impl Mix {
         } else {
             None
         };
-        let sounding = self.shots.render(self.config, &mut frame, None)
-            + self.emitters.render(self.config, &mut frame, headphones)
+        let effects_scale = (self.current.effects * self.current.master) * self.resume.value;
+        let music_scale = (self.current.music * self.current.master) * self.resume.value;
+        let mut apart = Listening {
+            ear,
+            scale: effects_scale,
+        };
+        let sounding = self.shots.render(self.config, &mut frame, None, &mut apart)
+            + self
+                .emitters
+                .render(self.config, &mut frame, headphones, &mut apart)
             + self.tails.len();
         self.record.peak_voices = self.record.peak_voices.max(sounding);
-        self.tails
-            .retain_mut(|voice| voice.render(self.config, &mut frame, None) && !voice.tail_done());
+        self.tails.retain_mut(|voice| {
+            heard(voice, self.config, &mut frame, None, &mut apart) && !voice.tail_done()
+        });
         if let Some(echo) = &mut self.echo {
+            let before = frame.effects;
             echo.answer(frame.sent.unwrap_or_default(), &mut frame.effects);
+            if E::APART && frame.effects != before {
+                let answer = std::array::from_fn(|side| frame.effects[side] - before[side]);
+                apart.source(Source::Echo, answer);
+            }
         }
-        let music = self.music.render();
+        apart.scale = music_scale;
+        let music = self.music.render(&mut apart);
         let (frame, music) = if let Some(processor) = &mut self.buses {
             processor.process(
                 &frame,
@@ -798,14 +845,13 @@ impl Mix {
         } else {
             (frame.effects, music)
         };
-        let scale = (self.current.effects * self.current.master) * self.resume.value;
-        let mut scaled = frame.map(|sample| sample * scale);
+        let mut scaled = frame.map(|sample| sample * effects_scale);
         if let Some(music) = music {
-            let scale = (self.current.music * self.current.master) * self.resume.value;
             for (output, sample) in scaled.iter_mut().zip(music) {
-                *output += sample * scale;
+                *output += sample * music_scale;
             }
         }
+        ear.whole(scaled);
         self.record.clipped_frames += u64::from(scaled.iter().any(|s| s.abs() >= self.config.knee));
         *output = scaled.map(|sample| clip(sample, self.config.knee));
         self.glide_volumes();
