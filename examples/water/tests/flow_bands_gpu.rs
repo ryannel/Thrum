@@ -665,9 +665,7 @@ mod flow {
                         .map(|n| f64::from(n) * 0.125)
                         .min_by(|&a, &b| error(a).total_cmp(&error(b)))
                         .expect("speed fit");
-                    println!(
-                        "lane {arm}: fitted current {best:.3} m/s (declared {nominal:.3})"
-                    );
+                    println!("lane {arm}: fitted current {best:.3} m/s (declared {nominal:.3})");
                     assert!((best - nominal).abs() <= nominal.mul_add(0.2, 0.002));
                 }
             }

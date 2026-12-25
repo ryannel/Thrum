@@ -26,9 +26,9 @@ pub mod query;
 mod rain;
 pub use rain::{RainImpactReport, SpatialRain};
 mod records;
-mod sight;
 #[cfg(test)]
 mod sampling_tests;
+mod sight;
 mod surf;
 mod underwater;
 pub use underwater::history::LensTap;

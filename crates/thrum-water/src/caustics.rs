@@ -427,8 +427,8 @@ impl Caustics {
             span,
         );
         // The Sun draws a net only on ground under water that this view can see.
-        self.lit = sun[1] > 0.0
-            && map.is_none_or(|(map, _, sheets)| sheets.reach(map, origin, span));
+        self.lit =
+            sun[1] > 0.0 && map.is_none_or(|(map, _, sheets)| sheets.reach(map, origin, span));
         // Dawn, dusk and water coming into sight publish the whole group once, even off cadence.
         self.pending = self.pending
             || self.published != Some((quality, self.lit))
@@ -463,12 +463,7 @@ impl Caustics {
             )
         });
         let mapping = DrawFrame {
-            window: [
-                origin[0],
-                origin[1],
-                span,
-                f32::from(u8::from(self.lit)),
-            ],
+            window: [origin[0], origin[1], span, f32::from(u8::from(self.lit))],
             sun: [sun[0], sun[1], sun[2], tail_variance.sqrt() as f32],
             quality: [
                 quality.cell_scale,

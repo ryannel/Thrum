@@ -85,27 +85,36 @@ impl Sheets {
         }
         let frustum = Frustum::of(view_proj);
         self.seen.clear();
-        self.seen.extend(self.levels.iter().enumerate().map(|(id, levels)| {
-            let sheet = levels.zip(map.surface_bounds(id)).zip(map.body(id));
-            let Some((([low, high], bounds), body)) = sheet else {
-                return true;
-            };
-            let stage = body.stage.value;
-            frustum.meets(extent(bounds, low + stage - DEEPEST, high + stage + STANDS_OFF))
-        }));
+        self.seen
+            .extend(self.levels.iter().enumerate().map(|(id, levels)| {
+                let sheet = levels.zip(map.surface_bounds(id)).zip(map.body(id));
+                let Some((([low, high], bounds), body)) = sheet else {
+                    return true;
+                };
+                let stage = body.stage.value;
+                frustum.meets(extent(
+                    bounds,
+                    low + stage - DEEPEST,
+                    high + stage + STANDS_OFF,
+                ))
+            }));
     }
 
     /// Whether the view can see water that reaches into a square of the ground.
     pub(super) fn reach(&self, map: &Map, [x, z]: [f32; 2], side: f32) -> bool {
-        self.levels.iter().zip(&self.seen).enumerate().any(|(id, (levels, seen))| {
-            // The bounds of a sea are those of the ground under it, and the sea goes on beyond them.
-            let bounds = levels.and_then(|_| map.surface_bounds(id));
-            let near = bounds.is_none_or(|bounds| {
-                let [low, high] = extent(bounds, 0.0, 0.0);
-                low.x <= x + side && low.z <= z + side && high.x >= x && high.z >= z
-            });
-            near && *seen
-        })
+        self.levels
+            .iter()
+            .zip(&self.seen)
+            .enumerate()
+            .any(|(id, (levels, seen))| {
+                // The bounds of a sea are those of the ground under it, and the sea goes on beyond them.
+                let bounds = levels.and_then(|_| map.surface_bounds(id));
+                let near = bounds.is_none_or(|bounds| {
+                    let [low, high] = extent(bounds, 0.0, 0.0);
+                    low.x <= x + side && low.z <= z + side && high.x >= x && high.z >= z
+                });
+                near && *seen
+            })
     }
 }
 
