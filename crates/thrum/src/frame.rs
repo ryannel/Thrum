@@ -19,6 +19,8 @@ pub(crate) mod pad;
 pub(crate) mod particle;
 mod pose;
 pub(crate) mod rendering;
+#[cfg(feature = "multiplayer")]
+mod renumber;
 mod request;
 pub(crate) mod seats;
 pub(crate) mod shader;

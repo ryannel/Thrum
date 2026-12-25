@@ -16,12 +16,12 @@ use super::{
     ScreenParticles, art, burst_seed, factor, flown, nth_seed, sample_range, thrown, unit_f32,
 };
 use crate::{
-    Color, EffectAsset, Entity,
+    Color, EffectAsset,
     frame::{
         draw3d::roof::{Roofs, Sky},
         look::opacity,
         sight::{Shapes, Sight},
-        spot::{Spot, Spot3d, Spotted},
+        spot::{Spot3d, Spotted},
     },
     made::Made,
 };
@@ -185,6 +185,8 @@ impl Blown {
 /// Where a burst or stream is asked for in this picture, and which way its particles go.
 #[derive(Clone, Copy)]
 pub(crate) struct Aim {
+    /// What the screen calls the entity whose stream it is.
+    pub(crate) of: Option<u128>,
     pub(crate) spot: Spot3d,
     pub(crate) place: Spotted,
     pub(crate) toward: Option<[f32; 3]>,
@@ -200,13 +202,6 @@ impl Aim {
             .and_then(Point::try_normalize)
             .unwrap_or_else(|| self.place.turn.map_or(Point::Y, |turn| turn * Point::NEG_Z))
             .to_array()
-    }
-
-    pub(super) fn entity(&self) -> Option<Entity> {
-        match self.spot.0 {
-            Spot::At(_) => None,
-            Spot::On(entity, _) => Some(entity),
-        }
     }
 }
 
@@ -261,6 +256,17 @@ impl Group {
             scale: 1.0,
             middle: aim.place.at,
             sky: Sky::default(),
+        }
+    }
+
+    /// Stay with what it is on, or where that was when it did not come to be.
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn renumber(
+        &mut self,
+        renumbered: &crate::game::multiplayer::prediction::births::Renumbered,
+    ) {
+        if !self.spot.renumber(renumbered) {
+            self.spot = self.place.at.into();
         }
     }
 
@@ -470,6 +476,7 @@ impl ScreenParticles {
         }
         let spec = known.unwrap_or_else(|| mark());
         let aim = Aim {
+            of: None,
             spot: asked.spot,
             place,
             toward: asked.toward,

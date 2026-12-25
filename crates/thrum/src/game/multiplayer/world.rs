@@ -218,6 +218,9 @@ impl MatchWorld {
             },
         };
         world.game.screen.match_saves.role = role.screen_saves();
+        if !role.is_authority() {
+            world.game.candidate.newborns = Some(super::prediction::births::Newborns::default());
+        }
         if world.controller_rules.is_some() {
             world.game.candidate.control_emissions = Some(Vec::new());
             world.game.screen.predicted_events.early = true;
@@ -501,6 +504,7 @@ impl MatchWorld {
         game.candidate = Candidate {
             attempt: game.candidate.attempt,
             control_emissions: game.candidate.control_emissions.take(),
+            newborns: game.candidate.newborns.take(),
             seat_limit: game.candidate.seat_limit,
             ..Candidate::default()
         };

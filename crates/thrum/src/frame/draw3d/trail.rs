@@ -7,10 +7,7 @@ use std::{cell::RefCell, collections::VecDeque, panic::Location};
 
 use glam::Vec3 as Point;
 
-use crate::{
-    Color, Entity, Seconds, Spot3d,
-    frame::{particle::stream_id, spot::Spot},
-};
+use crate::{Color, Seconds, Spot3d, frame::particle::stream_id};
 
 use super::{
     Caller, Draw3d, Drawings, DrawnLineKind3d, Joint, Looks, Settling, drawings, finite, length,
@@ -276,11 +273,7 @@ impl Drawings {
                 self.lost("trail", asked.spot, asked.caller);
                 continue;
             };
-            let entity = match asked.spot.0 {
-                Spot::At(_) => None,
-                Spot::On(entity, _) => Some(entity),
-            };
-            let id = trail_id(&asked, entity);
+            let id = trail_id(&asked, asked.spot.of(picture.showing));
             let mut at = Point::from_array(place.at);
             // A car stands on four wheels and the ground between them is no plane, so its marks
             // take the ground itself.
@@ -334,8 +327,8 @@ impl Drawings {
 }
 
 /// The same trail in the next picture. Zero is for one that has ended.
-fn trail_id(asked: &Asked, entity: Option<Entity>) -> u64 {
-    stream_id(asked.caller, 0, asked.key, entity).max(1)
+fn trail_id(asked: &Asked, of: Option<u128>) -> u64 {
+    stream_id(asked.caller, 0, asked.key, of).max(1)
 }
 
 impl Trails {

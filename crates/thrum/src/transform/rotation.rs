@@ -40,7 +40,7 @@ impl Data for Rot3 {
     }
 
     fn write(&self, writer: &mut DataWriter<'_, '_>) {
-        if writer.no_measures {
+        if writer.who.is_some() {
             return;
         }
         match self.0 {

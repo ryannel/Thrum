@@ -1,7 +1,8 @@
+pub(crate) mod births;
 mod emissions;
 pub(crate) mod told;
 pub(crate) mod whole;
-pub(crate) use emissions::{Range as EmissionRange, ScreenEmissions};
+pub(crate) use emissions::{Happened, Range as EmissionRange, ScreenEmissions};
 pub(crate) mod presentation;
 pub(crate) use presentation::Presentation;
 

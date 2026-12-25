@@ -75,6 +75,25 @@ impl Figures {
         self.models = Models::new(assets);
     }
 
+    #[cfg(feature = "multiplayer")]
+    #[cfg_attr(
+        not(feature = "play"),
+        expect(
+            unused_variables,
+            clippy::unused_self,
+            reason = "only a drawn game has bodies"
+        )
+    )]
+    pub(crate) fn renumber(
+        &mut self,
+        renumbered: &crate::game::multiplayer::prediction::births::Renumbered,
+    ) {
+        #[cfg(feature = "play")]
+        if let Some(host) = &mut self.host {
+            host.renumber(renumbered);
+        }
+    }
+
     /// Take a model's gaits and cloths from the renderer, which holds them already.
     #[cfg(all(
         feature = "play",

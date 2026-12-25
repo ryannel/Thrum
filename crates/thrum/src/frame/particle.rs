@@ -335,7 +335,7 @@ pub(super) fn stream_id(
     caller: &'static Location<'static>,
     effect: u128,
     key: u64,
-    entity: Option<crate::Entity>,
+    of: Option<u128>,
 ) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     let mut feed = |bytes: &[u8]| {
@@ -349,8 +349,8 @@ pub(super) fn stream_id(
     feed(&caller.column().to_le_bytes());
     feed(&effect.to_le_bytes());
     feed(&key.to_le_bytes());
-    if let Some(entity) = entity {
-        feed(&entity.0.to_le_bytes());
+    if let Some(of) = of {
+        feed(&of.to_le_bytes());
     }
     mix64(h)
 }
@@ -467,6 +467,16 @@ fn art(sprite: Option<&EffectSprite>, seed: u64) -> ParticleArt {
 }
 
 impl ScreenParticles {
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn renumber(
+        &mut self,
+        renumbered: &crate::game::multiplayer::prediction::births::Renumbered,
+    ) {
+        for group in &mut self.groups {
+            group.renumber(renumbered);
+        }
+    }
+
     pub(crate) fn begin_picture(&mut self) {
         self.pending_emits.clear();
     }
@@ -631,8 +641,8 @@ impl ScreenParticles {
             if !self.fits(req.effect, spec, req.deep.is_some()) {
                 continue;
             }
-            let entity = req.deep.as_ref().and_then(deep::Aim::entity);
-            let id = stream_id(req.caller, req.effect.id, req.key, entity);
+            let of = req.deep.as_ref().and_then(|aim| aim.of);
+            let id = stream_id(req.caller, req.effect.id, req.key, of);
             let req_rate = factor(req.rate);
             let effective_rate = f64::from(spec.rate) * f64::from(req_rate) * f64::from(amount);
             let color_mul = req.color.0.map(crate::Num::float);

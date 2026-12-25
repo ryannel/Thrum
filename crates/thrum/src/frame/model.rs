@@ -625,6 +625,19 @@ impl ModelDressings {
         self.kicks = kicks;
     }
 
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn renumber(
+        &mut self,
+        renumbered: &crate::game::multiplayer::prediction::births::Renumbered,
+    ) {
+        renumbered.keys(&mut self.kicks);
+        renumbered.keys(&mut self.slots);
+        self.index.clear();
+        for (slot, (entity, _)) in (0..).zip(&self.slots) {
+            self.index.insert(*entity, slot);
+        }
+    }
+
     /// Forget every kick: the world went back to before them.
     pub(crate) fn still(&mut self) {
         self.kicks.clear();

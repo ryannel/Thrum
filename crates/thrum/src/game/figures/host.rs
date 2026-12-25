@@ -51,6 +51,8 @@ pub(super) trait Host: Send {
     /// [`sample`](Self::sample) at the same tick finds them there, and they go on from it.
     #[cfg(any(feature = "dev", debug_assertions))]
     fn copy(&self) -> Box<dyn Host>;
+    #[cfg(feature = "multiplayer")]
+    fn renumber(&mut self, renumbered: &crate::game::multiplayer::prediction::births::Renumbered);
     /// Note where the figures are at a tick just committed, and what there is to stand on.
     fn sample(
         &mut self,
@@ -842,17 +844,22 @@ impl Host for People {
         self.bodies.retain(|_, person| noted(person));
     }
 
+    #[cfg(feature = "multiplayer")]
+    fn renumber(&mut self, renumbered: &crate::game::multiplayer::prediction::births::Renumbered) {
+        renumbered.keys(&mut self.bodies);
+    }
+
     fn advance(&mut self, picture: Picture<'_>, turning: &mut HashMap<Entity, f32>) {
         turning.clear();
         let standing = picture.showing.standing;
         let tick = standing.tick();
         for (&entity, person) in &mut self.bodies {
             #[cfg(feature = "multiplayer")]
-            if let Some(run) = person
-                .samples
-                .back()
-                .and_then(|last| standing.runs(last.build.handle, entity, picture.showing.alpha))
-            {
+            if let Some(run) = person.samples.back().and_then(|last| {
+                // A tick that was played again can have put it in another row.
+                let handle = standing.handle(entity).unwrap_or(last.build.handle);
+                standing.runs(handle, entity, picture.showing.alpha)
+            }) {
                 person.run(entity, &self.gaits, &picture, run);
                 person.turn(entity, picture.showing, turning);
                 continue;
@@ -871,6 +878,7 @@ impl Host for People {
                 continue;
             };
             let handle = walker.build.handle;
+            let handle = showing.standing.handle(entity).unwrap_or(handle);
             let plays = person.samples.front().is_some_and(|sample| sample.plays);
             walker.pose(person.alpha, plays, || {
                 let stood = showing.shown::<Transform3d>(handle, entity)?;

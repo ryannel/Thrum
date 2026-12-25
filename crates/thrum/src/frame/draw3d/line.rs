@@ -157,6 +157,22 @@ pub(super) struct Lines {
     lines: Vec<Line3d>,
 }
 
+#[cfg(feature = "multiplayer")]
+impl Lines {
+    pub(super) fn renumber(
+        &mut self,
+        renumbered: &crate::game::multiplayer::prediction::births::Renumbered,
+    ) {
+        // One that no picture has found the ends of yet does not fly when one is gone.
+        self.tracers.retain_mut(|tracer| {
+            tracer.from.renumber(renumbered) & tracer.to.renumber(renumbered)
+                || tracer.ends.is_some()
+        });
+        self.lines
+            .retain_mut(|line| line.from.renumber(renumbered) & line.to.renumber(renumbered));
+    }
+}
+
 impl Draw3d<'_> {
     /// Draw a bright streak that flies once from one place to another, as a tracer round does.
     ///

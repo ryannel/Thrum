@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use glam::{EulerRot, Mat3, Quat, Vec2, Vec3};
 
+use super::births::{Births, Renumbered};
 use crate::{Entity, Pose2d, Pose3d, Rot3, Transform2d, Transform3d, vec3};
 
 /// How hard the spring pulls, in radians a second. A difference is a twentieth of itself after a third of a second.
@@ -125,6 +126,8 @@ pub(crate) struct Whole {
     before: Option<Before>,
     jumped: BTreeSet<Entity>,
     eased: BTreeMap<Entity, Eased>,
+    /// Which thing is which among those that the guesses made.
+    pub(crate) births: Births,
 }
 
 impl Whole {
@@ -148,8 +151,10 @@ impl Whole {
     }
 
     pub(crate) fn stop(&mut self) {
+        self.births.forget();
         *self = Self {
             retaken: self.retaken,
+            births: std::mem::take(&mut self.births),
             ..Self::default()
         };
     }
@@ -194,16 +199,52 @@ impl Whole {
         self.jumped.extend(entities);
     }
 
-    /// The world went back `steps` times from this tick, where everything stood so.
-    pub(crate) fn go_back(&mut self, tick: u64, scene_entry: u64, stood: Stood, steps: u64) {
+    /// The world went back to the end of the tick `after`, in `steps`, from this one, where everything stood so.
+    pub(crate) fn go_back(
+        &mut self,
+        [after, tick]: [u64; 2],
+        scene_entry: u64,
+        stood: Stood,
+        steps: u64,
+    ) {
         self.retaken += steps;
         self.guessed = 0;
+        // Two ways that part are at most twice as far from each other as the fastest thing goes on one.
+        #[expect(clippy::cast_precision_loss, reason = "a bounded number of guesses")]
+        let ticks = (tick - after) as f32;
+        let within = 2.0 * ticks * self.farthest_step(&stood);
+        self.births.play_again(after, within);
         self.before = Some(Before {
             tick,
             scene_entry,
             stood,
             jumped: std::mem::take(&mut self.jumped),
         });
+    }
+
+    /// How far the fastest thing went in the last tick.
+    fn farthest_step(&self, stood: &Stood) -> f32 {
+        let went = |entity: &Entity, last: Vec3, at: Vec3| {
+            let jumped = self.jumped.contains(entity);
+            if jumped { 0.0 } else { last.distance(at) }
+        };
+        let two = stood.two.iter().map(|(entity, [last, at])| {
+            went(entity, flat(*last).extend(0.0), flat(*at).extend(0.0))
+        });
+        let three = stood.three.iter();
+        let three = three.map(|(entity, [last, at])| went(entity, deep(*last), deep(*at)));
+        two.chain(three).fold(0.0, f32::max)
+    }
+
+    /// What a guess made has other numbers now.
+    pub(crate) fn renumber(&mut self, renumbered: &Renumbered) {
+        renumbered.keys(&mut self.eased);
+        if let Some(before) = &mut self.before {
+            renumbered.keys(&mut before.stood.two);
+            renumbered.keys(&mut before.stood.three);
+            let jumped = before.jumped.iter();
+            before.jumped = jumped.filter_map(|&jumped| renumbered.of(jumped)).collect();
+        }
     }
 
     /// One more branch of pages, for a guess that was undone.
@@ -236,13 +277,12 @@ impl Whole {
             if at == new && last == new_last {
                 continue;
             }
-            let place = |at: Transform2d| Vec2::new(at.position.x.float(), at.position.y.float());
             let turn = |from: Transform2d, to: Transform2d| {
                 let way = (to.turn - from.turn).direction();
                 way.y.float().atan2(way.x.float())
             };
             let eased = self.eased.entry(entity).or_default();
-            let (last_off, off) = (place(last) - place(new_last), place(at) - place(new));
+            let (last_off, off) = (flat(last) - flat(new_last), flat(at) - flat(new));
             eased.flat.add(last_off, off, self.rate);
             let (last_off, off) = (turn(new_last, last), turn(new, at));
             eased.turn.add(last_off, off, self.rate);
@@ -255,9 +295,8 @@ impl Whole {
             if at == new && last == new_last {
                 continue;
             }
-            let place = |at: Transform3d| Vec3::from_array(at.position.f32());
             let eased = self.eased.entry(entity).or_default();
-            let (last_off, off) = (place(last) - place(new_last), place(at) - place(new));
+            let (last_off, off) = (deep(last) - deep(new_last), deep(at) - deep(new));
             eased.place.add(last_off, off, self.rate);
             let [was, was_last, is, is_last] =
                 [at, last, new, new_last].map(|at| quaternion(at.rotation));
@@ -324,6 +363,14 @@ impl Whole {
     }
 }
 
+fn flat(at: Transform2d) -> Vec2 {
+    Vec2::new(at.position.x.float(), at.position.y.float())
+}
+
+fn deep(at: Transform3d) -> Vec3 {
+    Vec3::from_array(at.position.f32())
+}
+
 /// What stands in both, with where it stood in each.
 fn both<'a, T: Copy>(
     before: &'a [(Entity, [T; 2])],
@@ -372,7 +419,7 @@ mod tests {
             three: vec![(entity, [at(last), at(now)])],
             ..Stood::default()
         };
-        whole.go_back(20, 0, stood(2.9, 3.0), 1);
+        whole.go_back([10, 20], 0, stood(2.9, 3.0), 1);
         whole.arrive(0, &stood(2.1, 2.1));
         let world = Pose3d {
             position: [2.1, 0.0, 0.0],
