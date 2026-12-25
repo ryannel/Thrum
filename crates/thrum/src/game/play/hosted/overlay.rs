@@ -1,21 +1,30 @@
-//! What the tools draw over a 3D game: the ground its walkers know and everybody's way, and what
-//! holds and carries its bodies.
+//! What the tools draw over a 3D game: what its characters have in mind, and what holds and carries
+//! its bodies. In mind they have the ground they know, their ways, what each one sees of the scene and
+//! the places he remembers.
 //!
-//! The ways of walkers stand still between ticks, so they are worked out as a frame begins. What
+//! What they have in mind stands still between ticks, so it is worked out as a frame begins. What
 //! holds a body moves with it, so that is worked out for each picture, where the picture shows the
 //! body.
 mod physics;
 
 use std::sync::Arc;
 
-use thrum_nav_overlay::{NavOverlay, OverlayFeed, OverlayLayers, OverlayStyle};
+use thrum_core::profile::Number;
+use thrum_nav::OverlayPolygon;
+use thrum_nav_overlay::{NavOverlay, OverlayFeed, OverlayLayers, OverlaySolid, OverlayStyle};
 use thrum_render::{contribution::SceneContribution, extract::SourceTick};
 
 use super::{DevFrames, Source, World};
 use crate::{
-    Collider3d, TestGame, Transform3d, Walker3d, dev::Connection, dev::Layers,
-    walkers3d::WalkersGround3d,
+    TestGame,
+    dev::{Connection, Layers},
+    walkers3d::{WalkersGround3d, words::Around},
 };
+
+/// The colours of the minds: a cone is yellow, and red while he sees somebody.
+const CONE: u8 = 4;
+const LOST: [f32; 4] = [0.95, 0.3, 0.05, 1.0];
+const HEARD: [f32; 4] = [0.1, 0.6, 0.95, 1.0];
 
 #[derive(Clone)]
 pub(super) struct Overlay {
@@ -59,6 +68,7 @@ impl Overlay {
             mesh: wanted.minds,
             portals: wanted.minds,
             path: wanted.minds,
+            solids: wanted.minds,
             marks: wanted.physics,
             ..OverlayLayers::default()
         });
@@ -70,22 +80,53 @@ impl Overlay {
         Ok(self.show_minds(game))
     }
 
-    /// Show the walkers' ground and ways as they stand. Returns whether the next frame draws them so.
+    /// Show what everybody has in mind as the world stands. Returns whether the next frame draws it so.
     fn show_minds(&self, game: &TestGame) -> bool {
         let ground = game.authority.state.resource::<WalkersGround3d>();
         let (mut mesh, mut ways) = (thrum_nav::OverlayGeometry::default(), Vec::new());
+        let around = Around::new(game.dev_things(false), &game.authority.state.tree);
         if let Some(ground) = ground {
             mesh = ground.shown();
-            ways.extend(game.dev_lives().into_iter().filter_map(|entity| {
-                let walker = game.get::<Walker3d>(entity).ok()?;
-                let body = game.get::<Collider3d>(entity).ok()?;
-                walker.way(ground, &body, &game.get::<Transform3d>(entity).ok()?)
+            ways.extend(around.things.iter().filter_map(|thing| {
+                let walker = thing.walker.as_ref()?;
+                walker.way(ground, thing.collider.as_ref()?, &thing.at)
+            }));
+        }
+        let stage = game.dev_stage(&around);
+        let mut places = Vec::new();
+        for thing in &around.things {
+            let Some(looks) = stage.looks_at(thing) else {
+                continue;
+            };
+            mesh.polygons.push(OverlayPolygon {
+                poly: thrum_nav::PolyRef {
+                    tile: [0; 2],
+                    poly: 0,
+                },
+                corners: looks.cone,
+                area: CONE,
+                gate: looks.sees.then_some(0),
+            });
+            places.extend(looks.remembers.into_iter().map(|(base, somebody)| {
+                let (height, radius, colour) = if somebody {
+                    (1.8, 0.12, LOST)
+                } else {
+                    (0.6, 0.12, HEARD)
+                };
+                OverlaySolid::Capsule {
+                    base,
+                    height: Number::literal(height),
+                    radius: Number::literal(radius),
+                    colour,
+                }
             }));
         }
         self.feed.set_mesh(&mesh.polygons, &mesh.portals);
         self.feed.set_paths(&ways);
+        self.feed.set_solids(&places);
+        // The marks of the bodies are not known until the picture is.
         let (drawn, asked) = (self.feed.stats().drawn, self.feed.revisions());
-        drawn[..3] == asked[..3]
+        drawn[..4] == asked[..4]
     }
 
     /// Show what holds and carries the bodies, each where this picture has it.

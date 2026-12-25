@@ -9,6 +9,8 @@ fn at(position: [f32; 3], turn: f32) -> Followed {
         reach: [0.0; 3],
         middle: None,
         snap: false,
+        velocity: [0.0; 3],
+        moved: Some(0.0),
     }
 }
 
@@ -307,7 +309,11 @@ fn chased(
     let pictures = (seconds * rate) as u16;
     for picture in 0..=pictures {
         let (position, turn) = way(f32::from(picture) / rate);
-        camera.settle(Some(at(position, turn)), room, false, 1.0 / rate);
+        let followed = Followed {
+            moved: Some(1.0 / rate),
+            ..at(position, turn)
+        };
+        camera.settle(Some(followed), room, false, 1.0 / rate);
         camera.advance(1.0 / rate);
     }
     camera

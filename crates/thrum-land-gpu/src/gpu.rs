@@ -1,9 +1,9 @@
 //! What the device holds for a ground, and the programs that make and draw it.
 use thrum_land::{Page, Paint, TILE_SIDE};
 use thrum_render::{
-    contribution::{CasterTargets, SceneShadowSurface, SceneSurface},
+    contribution::{CasterTargets, SceneShadowSurface, SceneSurface, SecondarySceneSurface},
     memory::MemoryTally,
-    runtime::{ComputePipeline, DeviceSite, RenderPipeline},
+    runtime::{ComputePipeline, DeviceSite, PipelineInput, RenderPipeline},
 };
 
 use crate::{
@@ -231,6 +231,14 @@ pub(crate) struct Programs {
     pub(crate) forward: RenderPipeline,
     pub(crate) receiver: Option<RenderPipeline>,
     pub(crate) casters: CasterTargets<RenderPipeline>,
+    /// One for each view beside the picture, by its index.
+    pub(crate) mirrored: Vec<Mirrored>,
+}
+
+/// The programs that draw a view beside the picture, and the maps of the Sun that it alone reads.
+pub(crate) struct Mirrored {
+    pub(crate) forward: RenderPipeline,
+    pub(crate) caster: Option<RenderPipeline>,
 }
 
 /// The programs that paint, which no scene changes.
@@ -253,8 +261,8 @@ fn group(at: u32) -> String {
     )
 }
 
-/// The scene's own source with the ground's entries after it.
-pub(crate) fn forward_source(scene: &str) -> String {
+/// The scene's own source with the ground's shading after it, and the entries that end it.
+fn forward_source(scene: &str, entries: &str) -> String {
     // A scene whose Sun is traced by rays takes the triangle that each pixel lies on as well.
     let traced = scene.contains("fn shadow_tangent_surface(");
     [
@@ -268,8 +276,17 @@ pub(crate) fn forward_source(scene: &str) -> String {
             include_str!("mapped.wgsl")
         },
         include_str!("forward.wgsl"),
+        entries,
     ]
     .join("\n")
+}
+
+fn picture_source(scene: &str) -> String {
+    forward_source(scene, include_str!("picture.wgsl"))
+}
+
+fn mirrored_source(scene: &str) -> String {
+    forward_source(scene, include_str!("mirrored.wgsl"))
 }
 
 fn caster_source() -> String {
@@ -286,76 +303,106 @@ const SQUARES: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayout {
     attributes: &wgpu::vertex_attr_array![0 => Sint32x4, 1 => Uint32x4, 2 => Uint32x4],
 };
 
+/// What the programs that shade the ground of one view are compiled for.
+struct Shading<'a> {
+    device: &'a DeviceSite,
+    module: PipelineInput<wgpu::ShaderModule>,
+    layout: PipelineInput<wgpu::PipelineLayout>,
+}
+
+impl<'a> Shading<'a> {
+    fn new(
+        device: &'a DeviceSite,
+        source: String,
+        [view, light]: [&wgpu::BindGroupLayout; 2],
+        bindings: &Bindings,
+    ) -> Self {
+        let layouts = [Some(view), Some(light), Some(&bindings.whole)];
+        Self {
+            device,
+            module: device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("ground"),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
+            }),
+            layout: device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("ground"),
+                bind_group_layouts: &layouts,
+                immediate_size: 0,
+            }),
+        }
+    }
+
+    /// `again` draws over the depth that is there already, and leaves it as it is.
+    fn program(
+        &self,
+        label: &str,
+        entry: &str,
+        colours: &[wgpu::TextureFormat],
+        depth: wgpu::TextureFormat,
+        again: bool,
+    ) -> RenderPipeline {
+        let targets: Vec<_> = colours
+            .iter()
+            .map(|&format| {
+                Some(wgpu::ColorTargetState {
+                    format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })
+            })
+            .collect();
+        self.device.render(&wgpu::RenderPipelineDescriptor {
+            label: Some(label),
+            layout: Some(&self.layout),
+            vertex: wgpu::VertexState {
+                module: &self.module,
+                entry_point: Some("ground_vertex"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                buffers: &[Some(SQUARES)],
+            },
+            primitive: wgpu::PrimitiveState {
+                cull_mode: Some(wgpu::Face::Back),
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: depth,
+                depth_write_enabled: Some(!again),
+                depth_compare: Some(if again {
+                    wgpu::CompareFunction::Equal
+                } else {
+                    wgpu::CompareFunction::Greater
+                }),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &self.module,
+                entry_point: Some(entry),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                targets: &targets,
+            }),
+            multiview_mask: None,
+            cache: None,
+        })
+    }
+}
+
 impl Programs {
     pub(crate) fn new(surface: &SceneSurface<'_>, bindings: &Bindings) -> Self {
         let device = surface.device;
-        let source = forward_source(surface.shader_source);
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("ground"),
-            source: wgpu::ShaderSource::Wgsl(source.into()),
-        });
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("ground"),
-            bind_group_layouts: &[
-                Some(surface.view_layout),
-                Some(surface.light_layout),
-                Some(&bindings.whole),
-            ],
-            immediate_size: 0,
-        });
-        let pipeline =
-            |label, entry: &str, colours: &[wgpu::TextureFormat], format, again: bool| {
-                let targets: Vec<_> = colours
-                    .iter()
-                    .map(|&format| {
-                        Some(wgpu::ColorTargetState {
-                            format,
-                            blend: None,
-                            write_mask: wgpu::ColorWrites::ALL,
-                        })
-                    })
-                    .collect();
-                device.render(&wgpu::RenderPipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(&layout),
-                    vertex: wgpu::VertexState {
-                        module: &module,
-                        entry_point: Some("ground_vertex"),
-                        compilation_options: wgpu::PipelineCompilationOptions::default(),
-                        buffers: &[Some(SQUARES)],
-                    },
-                    primitive: wgpu::PrimitiveState {
-                        cull_mode: Some(wgpu::Face::Back),
-                        ..Default::default()
-                    },
-                    depth_stencil: Some(wgpu::DepthStencilState {
-                        format,
-                        depth_write_enabled: Some(!again),
-                        depth_compare: Some(if again {
-                            wgpu::CompareFunction::Equal
-                        } else {
-                            wgpu::CompareFunction::Greater
-                        }),
-                        stencil: wgpu::StencilState::default(),
-                        bias: wgpu::DepthBiasState::default(),
-                    }),
-                    multisample: wgpu::MultisampleState::default(),
-                    fragment: Some(wgpu::FragmentState {
-                        module: &module,
-                        entry_point: Some(entry),
-                        compilation_options: wgpu::PipelineCompilationOptions::default(),
-                        targets: &targets,
-                    }),
-                    multiview_mask: None,
-                    cache: None,
-                })
-            };
+        let shading = Shading::new(
+            device,
+            picture_source(surface.shader_source),
+            [surface.view_layout, surface.light_layout],
+            bindings,
+        );
         let entry = match surface.fragment_entry {
             "shadowed_fragment" => "ground_shadowed_fragment",
             _ => "ground_fragment",
         };
         Self {
-            forward: pipeline(
+            forward: shading.program(
                 "ground",
                 entry,
                 &surface.color_formats,
@@ -363,7 +410,7 @@ impl Programs {
                 false,
             ),
             receiver: surface.ambient_receiver.map(|receiver| {
-                pipeline(
+                shading.program(
                     "ground ambient receiver",
                     receiver.fragment_entry,
                     &[receiver.color_format],
@@ -374,6 +421,39 @@ impl Programs {
             casters: CasterTargets::without_lamps(surface, |shadow| {
                 caster(device, shadow, bindings)
             }),
+            mirrored: surface
+                .secondary_surfaces
+                .iter()
+                .map(|view| Mirrored::new(device, view, bindings))
+                .collect(),
+        }
+    }
+}
+
+impl Mirrored {
+    fn new(device: &DeviceSite, view: &SecondarySceneSurface<'_>, bindings: &Bindings) -> Self {
+        let shading = Shading::new(
+            device,
+            mirrored_source(view.shader_source),
+            [view.view_layout, view.light_layout],
+            bindings,
+        );
+        let entry = match view.fragment_entry {
+            "secondary_shadowed_fragment" => "ground_mirrored_shadowed_fragment",
+            _ => "ground_mirrored_fragment",
+        };
+        Self {
+            forward: shading.program(
+                "ground mirrored",
+                entry,
+                &[view.colour_format],
+                view.depth_format,
+                false,
+            ),
+            caster: view
+                .shadow
+                .as_ref()
+                .map(|shadow| caster(device, shadow, bindings)),
         }
     }
 }
@@ -1137,8 +1217,13 @@ mod tests {
         for wanted in [false, true] {
             let of_kind = scenes.iter().filter(|(_, scene)| traced(scene) == wanted);
             let (name, scene) = of_kind.max_by_key(|(_, scene)| scene.len()).expect("one");
-            compiles(name, &forward_source(scene));
+            compiles(name, &picture_source(scene));
         }
+        let beside = sources
+            .iter()
+            .filter(|(name, _)| name.starts_with("SecondaryScene"));
+        let (name, scene) = beside.max_by_key(|(_, scene)| scene.len()).expect("one");
+        compiles(name, &mirrored_source(scene));
         compiles("caster", &caster_source());
         compiles("paint", &paint_source());
         compiles("mips", include_str!("mips.wgsl"));

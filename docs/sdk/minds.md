@@ -1,8 +1,10 @@
-# Characters who find their own way
+# Characters with a mind of their own
 
-You say where a character goes. The engine finds the way over the level you built, keeps people off the walls and apart,
-and makes the far ones cheap. There is no map to make: every solid piece of the level is ground and wall to a walker.
-The words here are for 3D games.
+You say what a character wants and when. The engine finds his way over the level you built, keeps people off the walls
+and apart, looks and listens for him and remembers what he noticed, and makes the far ones cheap. There is no map to
+make: every solid piece of the level is ground and wall to a walker. The words here are for 3D games.
+
+`thrum new night --template stealth` starts a game with two guards.
 
 ## A guard who goes where he is told
 
@@ -52,13 +54,15 @@ fn yard(scene: &mut Scene) {
 | Order | What it does |
 |---|---|
 | `walk_to(x)`, `run_to(x)` | Goes there and stands. `x` is a place, or somebody, and then he stops a metre short |
+| `walk_round(MARK, rest)` | Goes from one of these marks to the next, in the order they were set, and looks about at each for as long as `rest` says. He begins at the nearest, and later where he left off |
+| `search(x, 8)` | Goes there and looks about, and then round the corners within 8 m, until another order. He begins anew when `x` is farther off than that |
 | `stop()` | Stands where he is |
 | `face(place)` | Looks there whatever he does, also when only the place he is sent to changes. `stop()` and a new order end it |
 | `push(velocity)` | Throws him. He lands and goes on with his order. Without some lift, as in `away * 3 + vec3(0, 3, 0)`, his feet stop him at once |
 
 - **An order stands until you give another.** The same word again is the same order, and only its goal moves. So a rule
   may give its orders every tick, and one who is sent to somebody follows him. `walker.running()` before an order makes
-  it one to run. A `Goal3d` holds a place or somebody, for a component that keeps where he is to go.
+  it one to run. A `Goal3d` holds a place, somebody or what was noticed, for a component that keeps where he is to go.
 - **He keeps his place.** Whoever is shouldered or moved more than a metre off where he stood walks back to it.
 - **`walker.going()` says how it goes,** as a `Going`: `Walking`, `Arrived`, `Waiting`, `NoWay` or `Falling`.
   `walker.stood()` is how long he has been where he was sent.
@@ -69,7 +73,110 @@ fn yard(scene: &mut Scene) {
 - **To choose what is ground and wall,** name the layers: `Walker3d::new().on((GROUND, GLASS))`. Without it every solid
   piece counts, unseen boxes too.
 - **He falls through the ground?** `Ground::flat()` is only drawn until it has a layer: `Ground::flat().on(GROUND)`.
-- `walker.velocity()` with `going()` tells what draws him whether he stands, walks or runs.
+- `walker.velocity()` with `going()` tells what draws him whether he stands, walks or runs. A
+  [`Figure`](figures.md) needs none of it.
+
+## A guard who looks and listens
+
+He walks a round, looks into noises, chases a thief round a corner, searches where he lost him and goes back. Run
+`thrum new cloister --template first-person`. In its `src/rules.rs` put `.on(PEOPLE)` after the `.standing()` in
+`walker`. In `cloister`, add `post_a_guard` after `furnish` and `guard, walkers3d::step` after `again`. Then add this,
+without its first line:
+
+```rust
+use thrum::prelude::*;
+
+const PEOPLE: Layer = Layer::new("people");
+const POST: Mark = Mark::new("post");
+
+#[derive(Component)]
+pub struct Guard;
+
+fn post_a_guard(mut level: LevelMut3d, mut entities: Entities) {
+    let posts = [
+        vec3(-5, 0, -9),
+        vec3(4, 0, -7),
+        vec3(10, 1.5, -1),
+        vec3(-5, 0, 8),
+    ];
+    for post in posts {
+        level.set_mark(POST, post);
+    }
+    entities.spawn((
+        Transform3d::at(-5, 0, -9),
+        Collider3d::capsule(0.35, 1.8).standing(),
+        Model::capsule(0.25, 1.8)
+            .standing()
+            .material(Color::hex(0x6d5078)),
+        Walker3d::new().walks(1.4).runs(4),
+        Senses3d::of(PEOPLE)
+            .sight(18, Angle::degrees(110))
+            .remembers(seconds(12)),
+        Guard,
+    ));
+}
+
+fn guard(mut guards: Query<(&mut Walker3d, &Senses3d), With<Guard>>) {
+    for (walker, senses) in &mut guards {
+        if let Some(thief) = senses.sees() {
+            walker.run_to(thief);
+        } else if let Some(thief) = senses.lost() {
+            walker.running().search(thief, 8);
+        } else if let Some(noise) = senses.heard() {
+            walker.search(noise, 3);
+        } else {
+            walker.walk_round(POST, seconds(2));
+        }
+    }
+}
+```
+
+- **The order of the questions is the guard's mind.** The first with an answer wins. All are asked again every tick, so
+  what must run to its end once begun, such as a sword stroke, needs an enum of your own.
+- **`Senses3d::of(PEOPLE)` looks for whoever has a collider on that layer,** and never for himself. He looks ten times a
+  second, from his eyes at nine tenths of his height to the other's eyes and middle. One clear line is enough. 110
+  degrees is the whole cone, but within 1.5 m he notices anybody.
+- **`sees()` is the nearest, `lost()` whom he saw and no longer sees, `heard()` the last noise.** Each is a `Noticed3d`
+  with `who`, `place`, `distance` and `since`: ask for `thief.since > seconds(0.4)` and he takes a moment to be sure. He
+  follows whoever he loses for half a second more, so a chase turns the corner. He keeps four people apart in his mind.
+- **Give an order the whole of what he noticed,** and he does not forget it on the way: his 12 seconds start when he
+  first gets there, can get no nearer or has gone for a minute. So a bell on a roof brings him under it, and then he
+  goes back to his round. Given only `noise.place`, he counts from the noise. `run_to(entity)` needs no senses.
+
+**What hides.** Every solid piece of the level that is drawn hides what is behind it, and so do a crate and a shut door,
+which are entities with a collider. An unseen box at a yard's edge stops a walk and no look. To choose, name the layers,
+of unseen boxes too: `Senses3d::of(PEOPLE).walls((GROUND, HEDGE))`, as in `Acoustics`. With
+`Walker3d::new().on((GROUND, GLASS))` glass then stops only a walk, and a hedge only a look. People hide nobody.
+
+**What he hears** is a noise that a rule makes, through walls too:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Runner {
+    fast: bool,
+}
+
+fn footsteps(runners: Query<(&Transform3d, &Runner)>, tick: Tick, mut noises: ResMut<Noises3d>) {
+    for (at, runner) in &runners {
+        if runner.fast && tick.every(seconds(0.3)) {
+            noises.make(at.position, 12);
+        }
+    }
+}
+```
+
+It is heard within 12 m, and twice as far by one with `.hearing(2)`. Nobody hears a noise made where he stands, so a
+guard may shout. A cry says more: `noises.tell(at.position, 30, thief)` carries what the caller noticed, and whoever hears
+it and looks for such people has then `lost()` that one there, unless he knows better.
+
+`Senses3d` needs no `Walker3d`. On an entity that stands still, such as a camera on a wall, it looks along the entity's
+own direction, up and down as well, from its `Transform3d`.
+
+**In a tick** your rules run first, every tick for everyone. Then `walkers3d::step` takes in what changed in the level,
+finds the ways, steers and moves everyone, and last looks and listens. So a rule before it reads what was noticed a tick
+ago, and a noise that a rule after it makes is heard in the next tick.
 
 ## A square with two hundred people
 
@@ -172,13 +279,46 @@ the game runs. Entering a scene again takes a quarter of the time.
 The 400 walkers nearest a player steer every tick, or as many as you say:
 `scene.walkers3d(Walkers3d::default().in_full(800))`. The rest steer 15 times a second and glide between.
 
-## See it, and test it
+- **Looking gives way too, and never your rules.** A tick has 64 looks, one for each watcher and body, and those who have
+  waited longest come first. Senses for everybody in a town of eighty houses add about 0.2 ms to a tick of 200 people
+  and 2 ms to one of 2,000. Those are the quickest of 600 ticks on the Mac, which was busy with other programs.
 
-Choose **Ground and ways** on the [tools page](tools.md#draw-over-the-game), or ask `thrum mcp`'s [`picture`](agent.md)
-with `show` of `["minds"]`, and the game is drawn with the ground its walkers know and
-everybody's way over it. The tile of ground that is missing, or the way that ends at a wall, shows at once.
+## See what they think, and test it
 
-A test steps the game until somebody has got there:
+Press F1 in the running game and choose [**Minds**](tools.md), or ask `thrum mcp`'s [`picture`](agent.md) with `show` of
+`["minds"]`. The game is then drawn with the ground its walkers know, everybody's way over it, what each one sees and
+the places he remembers. The tile of ground that is missing, the way that ends at a wall and the hedge that hides nobody
+show at once.
+
+The tool `minds` answers in words. For the guard who chased the player round a corner:
+
+```text
+"name":   "guard"
+"order":  "running search (4, 0, 9.5) within 8, for 3.2 s, last given at src/rules.rs:320"
+"going":  "Walking, 6.1 m to go in a line to (4, 0, 9.5)"
+"knows":  ["walker, lost 3.2 s ago at (4, 0, 9.5), forgets 12 s after getting there"]
+"looks":  "18 m far in 110 degrees, walker 9.4 m off is hidden"
+"before": "run_to walker at (3.1, 0, 8.8), src/rules.rs:318, until it lost walker and a rule gave another at tick 1204"
+```
+
+An order names the line of your rule that gave it last, and `looks` says why he does not see the nearest of those he looks
+for. When nothing in the scene is on the layers he looks for, it says that.
+
+In the tests of the cloister's `src/lib.rs`, with `Guard` added to what they use from `rules`:
+
+```text
+#[test]
+fn a_noise_brings_the_guard() -> Result {
+    let mut game = game().test()?;
+    game.step()?;
+    let guard = game.single::<With<Guard>>()?;
+    let bell = vec3(-10, 0, -4);
+    game.run(move |mut noises: ResMut<Noises3d>| noises.make(bell, 30))?;
+    game.step_until(seconds(12), |game| Ok((game.get::<Transform3d>(guard)?.position - bell).length() < 2))
+}
+```
+
+A game of its own, stepped until somebody has got there:
 
 ```rust
 use thrum::prelude::*;

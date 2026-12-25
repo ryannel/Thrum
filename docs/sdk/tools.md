@@ -152,6 +152,18 @@ starting value in `populate` to keep it fixed next run. You can also
 edit a position. It is drawn between committed poses, just like a
 move made by a rule.
 
+## See what a character has in mind
+
+**Minds** shows when a 3D game has a `Walker3d` or a `Senses3d`. It lists what each one has in mind,
+and refreshes four times a second: its order and the line of your rule that gave it, how that goes,
+whom it knows and for how long, why it does not see the others, and what it did before. While the view
+is open the game draws the same: the ground that walkers know, everybody's way, what each one sees,
+which is red while that is somebody, and the places it remembers.
+
+So a guard who stands there while the hero walks past shows why at once. His `looks` says that the hero
+is hidden, or outside his cone, or that nothing in the scene is on the layers he looks for.
+[Characters with a mind of their own](minds.md) teaches the words.
+
 ## Tune the controls already in your game
 
 Open **Settings** to see your game's controls and their ranges. A control
@@ -176,7 +188,8 @@ it in [the options menu](interface.md#offer-the-games-own-options).
 
 In a 3D game, **Settings** begins with what can be drawn over its picture:
 
-- **Ground and ways** shows where its [walkers](minds.md) can go, and the way each one means to take.
+- **Minds** shows where its [walkers](minds.md) can go, the way each one means to take, what each one sees and the places
+  they remember. The view of that name draws the same while it is open, and says it in words.
 - **Joints and wheels** shows what holds what, how near it is to breaking, what presses what and how each wheel of a
   [car](cars.md) grips. [The joints chapter](joints.md#see-what-holds-what) says what each mark means.
 

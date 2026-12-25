@@ -681,9 +681,26 @@ def cfg_spans(text):
     return [(m.start(), balanced(text, m.end()), m.end()) for m in CFG_START.finditer(text)]
 
 
+def every_test_build(arguments):
+    """Whether a `cfg` holds in every test build whatever its features: `any(..)` with a plain `test` in it."""
+    start = re.match(r"\s*any\s*\(", arguments)
+    if not start:
+        return False
+    depth, members = 0, [""]
+    for letter in arguments[start.end():balanced(arguments, start.end()) - 1]:
+        depth += {"(": 1, ")": -1}.get(letter, 0)
+        if letter == "," and not depth:
+            members.append("")
+        else:
+            members[-1] += letter
+    return "test" in (member.strip() for member in members)
+
+
 def gating_features(arguments):
     """The features a `cfg`'s arguments need on. A feature under `not(...)` only turns code off, and code
     that runs with a feature off already runs in `./dev check`, so it is left out."""
+    if every_test_build(arguments):
+        return []
     kept, last = [], 0
     for m in NOT_START.finditer(arguments):
         if m.start() < last:

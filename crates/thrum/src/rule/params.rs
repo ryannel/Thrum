@@ -500,6 +500,8 @@ impl<T: crate::Resource> std::ops::DerefMut for ResMut<'_, T> {
 pub(crate) fn provide_hint(kind: TypeId) -> &'static str {
     if kind == TypeId::of::<crate::Weather>() {
         "Give the scene weather: scene.weather(Weather::fair())."
+    } else if kind == TypeId::of::<crate::Noises3d>() {
+        "Name walkers3d::step in scene.rules, after the rules that make noises. It brings them and hears them."
     } else {
         "Register it with scene.resource(..) or Game::resource(..)."
     }
