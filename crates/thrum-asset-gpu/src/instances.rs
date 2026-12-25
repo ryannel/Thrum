@@ -440,6 +440,8 @@ pub(crate) trait BoundInstances: wgpu::WasmNotSend {
         pass: &mut wgpu::RenderPass<'_>,
     ) -> usize;
     fn shadow_bounds(&self) -> Option<ShadowBounds>;
+    /// Add the boxes of the copies that shade lamps and that no ray meets.
+    fn casters_beyond_rays(&self, boxes: &mut Vec<ShadowBounds>);
     /// Say which copies do not cast where the last submitted frame had them.
     fn caster_changes(&self, changes: &mut CasterChanges);
     fn ray_instances(&self, instances: &mut RayInstances<'_>);

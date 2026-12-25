@@ -715,10 +715,11 @@ shader_catalog! {
         wgsl!("synthetic/raytrace/view_reflection.wgsl"),
     );
     LampMaps => format!(
-        "{}\n{}\n{}\n{}",
+        "{}\n{}\n{}\n{}\n{}",
         crate::synthetic::HitRadianceProducts::SHADER_ENABLE,
         wgsl!("synthetic/lamp_shadows/body.wgsl"),
         wgsl!("synthetic/lamp_shadows/map.wgsl"),
+        wgsl!("synthetic/lamp_shadows/faces.wgsl"),
         wgsl!("synthetic/lamp_shadows/trace.wgsl"),
     );
     LampCasters => format!(
@@ -731,6 +732,7 @@ shader_catalog! {
     );
     LampFold => concat!(
         wgsl!("synthetic/lamp_shadows/map.wgsl"),
+        wgsl!("synthetic/lamp_shadows/faces.wgsl"),
         wgsl!("synthetic/lamp_shadows/fold.wgsl"),
     );
     SoftSun => crate::synthetic::soft_sun_shader();

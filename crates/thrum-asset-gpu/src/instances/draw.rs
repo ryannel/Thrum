@@ -369,6 +369,10 @@ struct Wear {
 }
 
 /// One copy that something in the frame can see.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "who sees a copy is four separate answers"
+)]
 struct Copied {
     key: u64,
     /// Its first row.
@@ -376,8 +380,17 @@ struct Copied {
     bounds: ShadowBounds,
     main: bool,
     casts: bool,
+    /// A lamp that makes its shadows in this frame reaches it.
+    by_lamp: bool,
     /// Other surfaces' rays meet it.
     traced: bool,
+}
+
+impl Shape {
+    /// Whether it is offered to the scene's rays, which know a model only as it stands at rest.
+    fn meets_rays(&self) -> bool {
+        matches!(&self.geometry, Geometry::Still(mesh) if mesh.ray_mesh.is_some())
+    }
 }
 
 impl Wear {
@@ -443,6 +456,8 @@ enum List {
     View(usize),
     Sun(SunLayerKey),
     Casters,
+    /// Those that lamps reach.
+    Lamps,
 }
 
 /// How a copy stood in one frame.
@@ -713,7 +728,9 @@ impl State {
                     Stood::Rest
                 },
             };
-            if in_view || casts {
+            // A lamp behind the camera throws the shadow of whoever stands before it into the picture.
+            let by_lamp = copy.casts_shadows && frame.lamps.reach(bounds);
+            if in_view || casts || by_lamp {
                 self.stats.in_view += usize::from(in_main);
                 if casts {
                     self.bounds = Some(self.bounds.map_or(bounds, |all| all.union(bounds)));
@@ -757,6 +774,7 @@ impl State {
                     bounds,
                     main: in_main,
                     casts,
+                    by_lamp,
                     traced: copy.casts_shadows,
                 });
                 self.data.extend(was.transform);
@@ -786,7 +804,7 @@ impl State {
     /// Write one list of rows for each pass.
     fn sort(&mut self, frame: &ContributionFrame, views: &[SecondaryViewFrame]) {
         self.entries.clear();
-        let mut ranges = Vec::with_capacity(2 + views.len() + frame.sun_layers.as_slice().len());
+        let mut ranges = Vec::with_capacity(3 + views.len() + frame.sun_layers.as_slice().len());
         let mut list = |entries: &mut Vec<u32>, name, admits: &dyn Fn(&Copied) -> bool| {
             let ranges_of: Vec<_> = self
                 .shapes
@@ -818,6 +836,7 @@ impl State {
             });
         }
         list(entries, List::Casters, &|copy| copy.casts);
+        list(entries, List::Lamps, &|copy| copy.by_lamp);
         self.ranges = ranges;
     }
 }
@@ -1037,6 +1056,57 @@ impl Bound {
     }
 }
 
+impl Bound {
+    /// Draw the copies that one face of the cube round a lamp may see. There are six faces to a
+    /// lamp, and most people stand on one of them.
+    fn draw_round_a_lamp(
+        &self,
+        face: &SecondaryShadowCascade,
+        pass: &mut wgpu::RenderPass<'_>,
+    ) -> usize {
+        let state = self.state.borrow();
+        let ranges = state.ranges.iter().find(|(name, _)| *name == List::Lamps);
+        let Some((_, ranges)) = ranges else { return 0 };
+        let mut draws = 0;
+        for ((shape, wear), range) in state.wears().zip(ranges) {
+            if range.is_empty() || (face.beyond_rays() && shape.meets_rays()) {
+                continue;
+            }
+            // A copy's place in the list is its place among those that lamps reach.
+            let seen: Vec<_> = (0_u32..)
+                .zip(wear.copies.iter().filter(|copy| copy.by_lamp))
+                .filter(|(_, copy)| {
+                    let row = copy.row as usize;
+                    let foot = [0, 1, 2].map(|axis| state.data[row + axis][3]);
+                    face.overlaps(copy.bounds) && !face.carried_by(foot)
+                })
+                .map(|(place, _)| place)
+                .collect();
+            if seen.is_empty() {
+                continue;
+            }
+            let kind = match &shape.geometry {
+                Geometry::Still(_) => &self.opened.still,
+                Geometry::Moving(_) | Geometry::Worn(_) => &self.opened.moving,
+            };
+            let Some(solid) = kind.shadow.get(Some(face)) else {
+                continue;
+            };
+            let view = kind.models.caster(None, Some(face), solid);
+            let rows = state.lists.slice(range.clone());
+            shape.geometry.bind(pass, view, !wear.painted, rows);
+            pass.set_bind_group(1, &state.group, &[]);
+            for run in seen.chunk_by(|one, next| one + 1 == *next) {
+                view.draw(&wear.parts, pass, |pass, piece| {
+                    pass.draw_indexed(piece.indices.clone(), 0, run[0]..run[run.len() - 1] + 1);
+                    draws += 1;
+                });
+            }
+        }
+        draws
+    }
+}
+
 impl BoundInstances for Bound {
     fn upload(&self, draw: &Pipelines, frame: &ContributionFrame, views: &[SecondaryViewFrame]) {
         let list = Arc::clone(
@@ -1151,6 +1221,9 @@ impl BoundInstances for Bound {
         cascade: Option<&SecondaryShadowCascade>,
         pass: &mut wgpu::RenderPass<'_>,
     ) -> usize {
+        if let Some(face) = cascade.filter(|cascade| cascade.round_a_lamp()) {
+            return self.draw_round_a_lamp(face, pass);
+        }
         let list = cascade.map_or(List::Casters, |cascade| List::Sun(cascade.key));
         self.run(list, pass, 1, |kind| {
             let solid = match index {
@@ -1163,6 +1236,14 @@ impl BoundInstances for Bound {
 
     fn shadow_bounds(&self) -> Option<ShadowBounds> {
         self.state.borrow().bounds
+    }
+
+    fn casters_beyond_rays(&self, boxes: &mut Vec<ShadowBounds>) {
+        let state = self.state.borrow();
+        for (_, wear) in state.wears().filter(|(shape, _)| !shape.meets_rays()) {
+            let copies = wear.copies.iter().filter(|copy| copy.by_lamp);
+            boxes.extend(copies.map(|copy| copy.bounds));
+        }
     }
 
     fn ray_instances(&self, instances: &mut RayInstances<'_>) {
@@ -1179,7 +1260,11 @@ impl BoundInstances for Bound {
                 // Where it stood in the last picture comes after where it stands.
                 let transforms = [row, row + 3]
                     .map(|row| std::array::from_fn(|at| state.data[row + at / 4][at % 4]));
-                let mask = if copy.casts { 0b11 } else { 0b10 } | RAY_MASK_REFLECTED;
+                let mask = if copy.casts || copy.by_lamp {
+                    0b11
+                } else {
+                    0b10
+                } | RAY_MASK_REFLECTED;
                 ray.offer(instances, transforms, mask, colour);
             }
         }

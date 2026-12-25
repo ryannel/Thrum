@@ -120,7 +120,7 @@ fn ray_hit_lamp_irradiance(hit_point: vec3<f32>, world_normal: vec3<f32>, patch_
         let widest = min(patch_radius, place.w * RAY_HIT_LAMP_SPREAD);
         let spread = widest * widest;
         sum += source.rgb * (beam * beam * fade * fade * sqrt(facing * facing + spread)
-            / (sqrt(distance_squared + spread) * max(distance_squared + spread, 0.01)));
+            / (sqrt(distance_squared + spread) * max(distance_squared + spread + source.w, 0.01)));
     }
     return sum;
 }

@@ -20,7 +20,9 @@ use thrum_render::{
     extract::{ExtractReport, RenderExtractor, SourceTick},
     pick::Thing,
     runtime::{FrameConfig, FrameError, FrameHost, SceneFrame, SceneSource},
-    synthetic::{FrameLighting, PhotometricEnvironment, SyntheticScene, SyntheticView},
+    synthetic::{
+        FrameLighting, PhotometricEnvironment, SyntheticPointLight, SyntheticScene, SyntheticView,
+    },
 };
 use thrum_test_support::{Opened, Scratch, target::SIZE};
 
@@ -32,7 +34,7 @@ pub(super) const SUN_LUX: f32 = 12_000.0;
 const SUN: [f64; 3] = [0.5, 0.5, 0.7];
 
 #[derive(Clone, Copy)]
-struct Shot(SyntheticView, FrameLighting);
+struct Shot(SyntheticView, FrameLighting, SyntheticPointLight);
 
 struct Lit(Arc<Mutex<Shot>>);
 
@@ -47,8 +49,11 @@ impl SceneSource<SourceTick> for Lit {
         _: [u32; 2],
         _: Option<FrameLighting>,
     ) -> Result<SceneFrame, FrameError> {
-        let Shot(view, lighting) = *self.0.lock().expect("shot");
+        let Shot(view, lighting, _) = *self.0.lock().expect("shot");
         Ok(SceneFrame { view, lighting })
+    }
+    fn sample_local_lights(&self, _: SourceTick, _: f32, lights: &mut [SyntheticPointLight]) {
+        lights.fill(self.0.lock().expect("shot").2);
     }
 }
 
@@ -217,17 +222,34 @@ impl Models {
     pub(super) fn open(
         queue: &wgpu::Queue,
         caps: &DeviceCapabilities,
+        light: [f32; 2],
+        config: CookedConfig,
+    ) -> Self {
+        Self::open_by_a_lamp(queue, caps, light, config, None)
+    }
+
+    /// The same beside a lamp whose light casts shadows, which each picture may move.
+    pub(super) fn open_by_a_lamp(
+        queue: &wgpu::Queue,
+        caps: &DeviceCapabilities,
         [exposure, sun_lux]: [f32; 2],
         config: CookedConfig,
+        lamp: Option<SyntheticPointLight>,
     ) -> Self {
         let view = camera([0.0, 0.0, 4.0], [0.0; 3])
             .with_sun_shadow_profile(1, 32.0)
             .expect("shadows");
-        let shot = Arc::new(Mutex::new(Shot(view, light(sun_lux.into()))));
+        let shot = Arc::new(Mutex::new(Shot(
+            view,
+            light(sun_lux.into()),
+            lamp.unwrap_or(SyntheticPointLight::DARK),
+        )));
         let mut scene = SyntheticScene::grid(1).expect("scene");
         scene.view = view;
         scene.sun_shadows = true;
         scene.instances[0].deactivate();
+        scene.lamp_shadows = lamp.is_some();
+        scene.local_lights.extend(lamp);
         let mut host = pollster::block_on(FrameHost::new(
             caps,
             queue,
@@ -260,6 +282,11 @@ impl Models {
             pixels = self.host.capture_pixels().expect("pixels");
         }
         Picture { view, pixels }
+    }
+
+    /// Light the next pictures with another lamp.
+    pub(super) fn light_with(&self, lamp: SyntheticPointLight) {
+        self.shot.lock().expect("shot").2 = lamp;
     }
 
     /// The box that a copy fills on the last picture.

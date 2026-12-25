@@ -69,7 +69,7 @@ pub use forward_observation::{
 pub(crate) mod frame_stats;
 mod history_gpu;
 mod lamp_shadows;
-pub(crate) use lamp_shadows::CASTER_BITS as LAMP_CASTER_BITS;
+pub(crate) use lamp_shadows::{CASTER_BITS as LAMP_CASTER_BITS, MAPS as LAMP_MAPS};
 mod lighting;
 use lighting::pack_frame_lighting;
 pub use lighting::{FrameLighting, PhotometricEnvironment, SyntheticLight};
@@ -136,7 +136,9 @@ pub(crate) use air_shadow::AIR_SHADOW_PASS;
 
 use air_shadow::AirShadowPrepared;
 use cluster::ClusterTable;
-pub use cluster::{LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS, SyntheticPointLight};
+pub use cluster::{
+    CarriedLight, Carrier, LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS, SyntheticPointLight,
+};
 use cluster_gpu::ClusterCompute;
 pub(crate) use contributed::CONTRIBUTION_COMPUTE;
 #[cfg(target_os = "macos")]

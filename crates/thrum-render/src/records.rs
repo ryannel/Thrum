@@ -129,7 +129,8 @@ records! {
         unjittered_view_proj: Matrix,
         mip_bias: f32,
         jitter_phase: u32,
-        padding: [u32; 2],
+        hand: f32,
+        padding: u32,
     }
     ViewAuxRecord {
         inverse_view_proj: Matrix,
@@ -143,6 +144,7 @@ records! {
         position_radius: [f32; 4],
         candela: [f32; 4],
         cone: [f32; 4],
+        hand: [f32; 4],
     }
     ClusterHead { offset: u32, count: u32 }
     Bounds { lo: [u32; 4], hi: [u32; 4] }
@@ -265,10 +267,11 @@ records! {
     // One lane for each local light: where its map was traced from, and the map, or -1 for none.
     LampMaps { lamps: [[f32; 4]; 256] }
     // The same with the maps behind them, each texel the distance to what the lamp meets there.
-    DrawnLampMaps { lamps: [[f32; 4]; 256], distances: [[f32; 65536]; 32] }
+    DrawnLampMaps { lamps: [[f32; 4]; 256], distances: [[f32; 262_144]; 32] }
     // `count.x` maps, each a place and reach, then the three axes of the lamp's own body, the first
-    // with the map's layer beside it.
-    LampMapRefresh { count: [u32; 4], maps: [[[f32; 4]; 4]; 32] }
+    // with the map's layer beside it, the second with the near plane of the faces round it, and the
+    // foot and radius of whoever carries it, whose height is beside the third axis.
+    LampMapRefresh { count: [u32; 4], maps: [[[f32; 4]; 5]; 32] }
     RayHitRecord { color: [f32; 3], normal_offset: u32, emission: [f32; 3], flags: u32 }
     // `flags.y` counts the lamps, each the three lanes of a `LocalSource` and the three axes of its
     // body.

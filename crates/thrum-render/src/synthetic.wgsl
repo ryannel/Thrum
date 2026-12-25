@@ -9,10 +9,14 @@ fn scene_storage_scale() -> f32 { return scene_exposure.x; }
 @group(1) @binding(18) var<uniform> environment_light: EnvironmentLight;
 struct LocalSource {
     position_radius: vec4<f32>,
+    // With how near its light goes on growing, squared.
     candela: vec4<f32>,
     // An axis scaled so that its product with the direction from the light, plus w, runs from zero
     // at the cone's edge to one inside it. All round is zero and one.
     cone: vec4<f32>,
+    // Where a lamp in the player's own hand is drawn, with the like of `candela.w` for what is in the hand
+    // too, or zero.
+    hand: vec4<f32>,
 }
 @group(1) @binding(1) var<storage, read> local_lights: array<LocalSource>;
 @group(1) @binding(2) var<storage, read> cluster_heads: array<ClusterHead>;
@@ -132,8 +136,10 @@ fn local_irradiance(source: LocalSource, displacement: vec3<f32>, distance_squar
     let radial = distance/radius;
     let fade = max(0.0,1.0-radial*radial*radial*radial);
     let beam = clamp(source.cone.w-dot(source.cone.xyz,l),0.0,1.0);
-    return source.candela.rgb*(beam*beam*fade*fade/max(distance_squared,0.0001));
+    return source.candela.rgb*(beam*beam*fade*fade/max(distance_squared+source.candela.w,0.0001));
 }
+// The part of its light that reaches what holds a lamp from every side.
+const HAND_FILL: f32 = 0.35;
 fn local_radiance(base: vec3<f32>, metalness: f32, roughness: f32,
                   n: vec3<f32>, v: vec3<f32>, world_position: vec3<f32>, screen_position: vec4<f32>) -> vec3<f32> {
     if light.direction_to_light.w == 0.0 { return vec3(0.0); }
@@ -151,9 +157,17 @@ fn local_radiance(base: vec3<f32>, metalness: f32, roughness: f32,
             u32(clamp(floor(log(depth/near)/log(far/near)*f32(CLUSTER_Z)),0.0,f32(CLUSTER_Z - 1u))));
     }
     let head = cluster_heads[(cluster.z*CLUSTER_Y+cluster.y)*CLUSTER_X+cluster.x];
+    let in_hand = distance(world_position,view.camera_xyz_time.xyz) < view.hand;
     var sum = vec3(0.0);
     for (var i = 0u; i < head.count; i++) {
-        let source = local_lights[cluster_indices[head.offset+i]];
+        let lamp = cluster_indices[head.offset+i];
+        var source = local_lights[lamp];
+        // The hand is drawn small and close to the eye, and lit by its own lamp as it is seen there.
+        let own = in_hand && source.hand.w > 0.0;
+        if own {
+            source.position_radius = vec4(source.hand.xyz,source.position_radius.w);
+            source.candela.w = source.hand.w;
+        }
         let displacement = source.position_radius.xyz-world_position;
         let distance_squared = dot(displacement,displacement);
         let radius = source.position_radius.w;
@@ -167,6 +181,11 @@ fn local_radiance(base: vec3<f32>, metalness: f32, roughness: f32,
         let fresnel_power = pow(clamp(1.0-dot(v,h),0.0,1.0),5.0);
         let irradiance = local_irradiance(source,displacement,distance_squared);
         sum += direct_brdf(base,metalness,roughness,n,l,v,irradiance,h,fresnel_power);
+        // A hand and a lantern are so close round the flame that they light each other.
+        if own {
+            let round = 0.5+0.5*dot(n,l);
+            sum += base*irradiance*(HAND_FILL*round*(1.0-0.7*metalness)/3.14159265359);
+        }
     }
     return sum;
 }

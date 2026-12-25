@@ -137,7 +137,10 @@ fn a_new_bound_struct_requires_a_host_record() {
 #[should_panic(expected = "ViewRecord.padding scalar kind")]
 fn a_same_size_type_change_fails() {
     let source = thrum_render::composed_source("Scene");
-    let changed = source.replace("padding: vec2<u32>", "padding: vec2<i32>");
+    let changed = source.replace(
+        "hand: f32,\n    padding: u32",
+        "hand: f32,\n    padding: i32",
+    );
     assert_ne!(source, changed, "mutated the bound view declaration");
     check(&changed, "mutated scene", &thrum_render::record_layouts());
 }
@@ -199,7 +202,8 @@ fn synthetic_view_record_matches_scene_wgsl_layout_and_offsets() {
             ("unjittered_view_proj", 160),
             ("mip_bias", 224),
             ("jitter_phase", 228),
-            ("padding", 232),
+            ("hand", 232),
+            ("padding", 236),
         ]
     );
 
@@ -226,13 +230,10 @@ fn synthetic_view_record_matches_scene_wgsl_layout_and_offsets() {
 }
 
 #[test]
-#[should_panic(expected = "ViewRecord.jitter_phase offset")]
+#[should_panic(expected = "ViewRecord size")]
 fn a_changed_view_record_field_offset_fails() {
     let source = thrum_render::composed_source("Scene");
-    let changed = source.replace(
-        "jitter_phase: u32,\n    padding: vec2<u32>,",
-        "@align(8) jitter_phase: u32,\n    padding: u32,",
-    );
+    let changed = source.replace("jitter_phase: u32,", "@align(8) jitter_phase: u32,");
     assert_ne!(source, changed, "mutated ViewRecord.jitter_phase offset");
     check(
         &changed,
