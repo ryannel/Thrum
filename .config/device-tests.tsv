@@ -249,6 +249,7 @@ thrum-render	runtime::tick::tests::tick_stage_lifecycle_and_tick_stage_world_cha
 thrum-render	runtime::tick::tests::tick_stage_lifecycle_outstanding_submissions_refuse_at_the_bound_and_retry	feature:thrum-render:creation-counters, workspace
 thrum-render	runtime::tick::tests::tick_stage_lifecycle_permission_capture_without_rendering_and_timing	feature:thrum-render:creation-counters, workspace
 thrum-render	runtime::tick::tests::tick_stage_world_change_rejects_old_epoch_and_timeline_state	feature:thrum-render:creation-counters, workspace
+thrum-render	shaders::covered_edges::tests::a_quad_in_one_draw_equals_it_in_two_at_every_pixel	feature:thrum-render:creation-counters, workspace
 thrum-render	sprite::graph::tests::two_sprite_passes_record_independent_targets_in_one_submission	feature:thrum-render:creation-counters, workspace
 thrum-render	sprite::pass::sheet::tests::edge_witness_has_four_uploaded_neighbours_at_every_mip	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::buckets::tests::members_follow_upload_activity_churn	feature:thrum-render:creation-counters, workspace

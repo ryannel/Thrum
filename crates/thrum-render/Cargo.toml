@@ -42,7 +42,7 @@ blake3 = { version = "1.8.7", default-features = false }
 objc2-metal = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "MTLDevice", "MTLResource", "MTLTexture", "MTLCommandBuffer", "MTLCommandEncoder", "MTLBlitCommandEncoder", "MTLComputeCommandEncoder", "MTLComputePipeline", "MTLCounters", "MTLEvent", "MTLLibrary", "MTLTypes"] }
 objc2 = { version = "0.6.5", default-features = false, features = ["std"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString", "NSError"] }
-wgpu = { version = "=30.0.1", default-features = false, features = ["metal"] }
+wgpu = { version = "=30.0.1", default-features = false, features = ["metal", "naga-ir"] }
 
 [target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "android"))'.dependencies]
 wgpu = { version = "=30.0.1", default-features = false, features = ["vulkan"] }

@@ -7,6 +7,9 @@ use crate::{
     synthetic::scene_source::SunShadows,
 };
 
+#[cfg(any(test, target_os = "macos", target_os = "ios"))]
+mod covered_edges;
+
 pub(crate) const CLUSTER_PROBE_WORKGROUP: u32 = 64;
 
 /// A source marker gives reflected declarations a file identity across compositions.
@@ -978,12 +981,48 @@ impl crate::runtime::DeviceSite {
             wgpu::ShaderSource::Wgsl(source) => Some(blake3::hash(source.as_bytes())),
             _ => None,
         });
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        let desc = self.without_masks(desc);
         let shader = wgpu::Device::create_shader_module(self, desc);
         #[cfg(native_pinned_metal)]
         if let (Some(preparation), Some(source)) = (preparation, source) {
             return preparation.shader(shader, source);
         }
         PipelineInput::raw(shader)
+    }
+
+    /// Create a shader module from the text as it is written, whose lines a refusal can name.
+    #[cfg(live_shaders)]
+    pub(crate) fn written_module(
+        &self,
+        desc: wgpu::ShaderModuleDescriptor<'_>,
+    ) -> wgpu::ShaderModule {
+        wgpu::Device::create_shader_module(self, desc)
+    }
+
+    /// On Metal, keep the edges of an opaque shader's triangles by its barycentric coordinates and
+    /// not by a sample mask, so that what lies behind it isn't shaded.
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    fn without_masks<'a>(
+        &self,
+        desc: wgpu::ShaderModuleDescriptor<'a>,
+    ) -> wgpu::ShaderModuleDescriptor<'a> {
+        if !self
+            .features()
+            .contains(wgpu::Features::SHADER_BARYCENTRICS)
+        {
+            return desc;
+        }
+        let wgpu::ShaderSource::Wgsl(source) = &desc.source else {
+            return desc;
+        };
+        let Some(module) = covered_edges::without_masks(source) else {
+            return desc;
+        };
+        wgpu::ShaderModuleDescriptor {
+            label: desc.label,
+            source: wgpu::ShaderSource::Naga(Cow::Owned(module)),
+        }
     }
 }
 

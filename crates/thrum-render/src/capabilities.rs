@@ -640,6 +640,9 @@ impl DeviceCapabilities {
     /// What every profile requests where offered so that the Sun's maps can store their depth in
     /// half the memory: a caster above a map's range is held at its near end instead of cut off.
     pub const SUN_MAP_FEATURES: wgpu::Features = wgpu::Features::DEPTH_CLIP_CONTROL;
+    /// What every profile requests where offered so that Metal can skip what an opaque surface hides
+    /// and still shade the edges of its triangles by their own slopes.
+    pub const EDGE_FEATURES: wgpu::Features = wgpu::Features::SHADER_BARYCENTRICS;
     /// Compressed-texture families a native request asks for where offered.
     pub const CONTENT_FEATURES: wgpu::Features = wgpu::Features::TEXTURE_COMPRESSION_ASTC
         .union(wgpu::Features::TEXTURE_COMPRESSION_BC)
