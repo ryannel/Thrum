@@ -12,6 +12,7 @@ use thrum_core::{
 use crate::{
     Component, Data, Entities, Entity, Error, Event, Filter, PhaseType, ResMut, Resource, Result,
     Scene, SceneType, Seconds, Spawn,
+    frame::events::{EventRing, Keep},
     names::type_name,
     player::{Roster, RosterChange, SEAT_COUNT, TickInputs},
     prefab::{Authored, Catalog, Fields},
@@ -704,7 +705,7 @@ impl Game {
             .any(|callback| {
                 callback.reads_events || callback.needs.iter().any(crate::frame::Need::draws3d)
             })
-            .then(crate::frame::EventRing::default);
+            .then(EventRing::default);
         let (mut program, mut registry, systems) = Program::compile(
             Names(names),
             scenes,
@@ -882,8 +883,9 @@ impl Game {
                     runtime.tick(),
                     rate as usize,
                     &candidate.events,
+                    &candidate.answered,
                     &candidate.departed,
-                    |_| 0,
+                    Keep::After(&|_| 0),
                 );
             }
             authority.events.collect(&mut candidate.events);
@@ -1452,7 +1454,7 @@ pub struct TestGame {
     /// The pads a test or a tool plugged in, beside those of the machine.
     pretended: Vec<(crate::PadId, crate::__derive::PadReading)>,
     pads_made: u64,
-    frames_events: Option<crate::frame::EventRing>,
+    frames_events: Option<EventRing>,
     hosted: bool,
     screen: crate::frame::ScreenState,
     local_settings: Vec<crate::settings::Local>,
@@ -2060,21 +2062,30 @@ impl TestGame {
             }
         };
         let capacity = self.authority.program.rate() as usize;
+        let sent = &self.candidate;
         #[cfg(feature = "multiplayer")]
-        if let Some(ranges) = &self.candidate.control_emissions {
-            let confirmed =
-                self.screen
-                    .predicted_events
-                    .confirmed(tick, &self.candidate.events, ranges, skip);
-            events.push(tick, capacity, &confirmed, &self.candidate.departed, |_| 0);
+        if let Some(ranges) = &sent.control_emissions {
+            let ahead = &self.screen.predicted_events;
+            let news =
+                |kind, index| index >= skip(kind) && ahead.is_news(tick, ranges, kind, index);
+            events.push(
+                tick,
+                capacity,
+                &sent.events,
+                &sent.answered,
+                &sent.departed,
+                Keep::News(&news),
+            );
+            self.screen.predicted_events.confirm(tick);
             return;
         }
         events.push(
             tick,
             capacity,
-            &self.candidate.events,
-            &self.candidate.departed,
-            skip,
+            &sent.events,
+            &sent.answered,
+            &sent.departed,
+            Keep::After(&skip),
         );
     }
 

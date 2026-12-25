@@ -434,6 +434,13 @@ pub trait Actions: Data + crate::frame::input::ScreenActions + Default {
     /// fn add<A: ::thrum::Actions>(sample: &mut A, controls: &A) { sample.combine_controls(controls); }
     /// ```
     fn combine_controls(&mut self, controls: &Self);
+    /// Whether one of its buttons went down or up this tick.
+    #[doc(hidden)]
+    ///
+    /// ```
+    /// fn pressed<A: ::thrum::Actions>(value: &A) -> bool { value.changed_by_a_press() }
+    /// ```
+    fn changed_by_a_press(&self) -> bool;
 }
 
 /// A map of actions available to the local screen.
@@ -523,6 +530,14 @@ pub trait ActionField: Clone + Default {
     /// fn add<A: ::thrum::__derive::ActionField>(sample: &mut A, controls: &A) { sample.combine_controls(controls); }
     /// ```
     fn combine_controls(&mut self, controls: &Self);
+    /// Whether this button went down or up this tick. What is steered never does.
+    ///
+    /// ```
+    /// fn pressed<A: ::thrum::__derive::ActionField>(value: &A) -> bool { value.changed_by_a_press() }
+    /// ```
+    fn changed_by_a_press(&self) -> bool {
+        false
+    }
 }
 
 impl ActionField for Button {
@@ -613,6 +628,10 @@ impl ActionField for Button {
         let controls_hold = controls.held && !controls.released;
         self.held |= controls.held;
         self.released = (self.released || controls.released) && !device_held && !controls_hold;
+    }
+
+    fn changed_by_a_press(&self) -> bool {
+        self.pressed || self.released
     }
 }
 
@@ -872,6 +891,9 @@ unsafe impl<A: Actions> Param for Inputs<'_, A> {
                 value.clone_from(&state.idle);
             } else if let Some(input) = context.candidate.state.input.read::<A>(seat) {
                 value.clone_from(input);
+                if input.changed_by_a_press() {
+                    context.candidate.hear_a_hand();
+                }
             }
         }
         Ok(())

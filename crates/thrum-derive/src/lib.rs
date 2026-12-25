@@ -400,6 +400,9 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 fn combine_controls(&mut self, controls: &Self) {
                     #(::thrum::__derive::ActionField::combine_controls(&mut self.#action_fields, &controls.#action_fields);)*
                 }
+                fn changed_by_a_press(&self) -> bool {
+                    false #(|| ::thrum::__derive::ActionField::changed_by_a_press(&self.#action_fields))*
+                }
             }
         }
     } else {

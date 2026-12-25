@@ -231,7 +231,7 @@ lasts until a frame function sets it again, and the scene's colour comes back wh
 again.
 
 A flash of lightning starts from an event a rule sends. A frame function reads each event once, in the
-first picture after the tick that sent it, even when several ticks pass before that picture. One
+[picture that shows its moment](rules.md#tell-later-rules-what-happened), even when several ticks pass before it. One
 picture is far too short to see, so the frame function keeps when the strike began in a `Screen`
 value, which lives on this screen between pictures, and sets the colour every picture for as long as
 the flash lasts: up to its height at once, then back down to the night over about a second. It keeps

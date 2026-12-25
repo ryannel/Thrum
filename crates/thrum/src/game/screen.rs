@@ -1,4 +1,6 @@
-use crate::{Frame, Key, PointerCapture, Result, Seconds, Tick, TickNumber, frame::EventRing};
+use crate::{
+    Frame, Key, PointerCapture, Result, Seconds, Tick, TickNumber, frame::events::EventRing,
+};
 
 use crate::data::Stored;
 
@@ -651,6 +653,9 @@ impl TestGame {
             sample_alpha.unwrap_or_else(|| (screen.since_tick / tick.dt().float()).clamp(0.0, 1.0));
         let alpha = state.way_through(alpha);
         let frame = Frame::sample(tick, alpha, adjacent, screen.seconds, dt);
+        // A test's picture stands for all of its tick, whatever time it is given, so it reads what the
+        // tick told. A host says how far on the way its picture is.
+        let behind = sample_alpha.map_or(0.0, |_| frame.behind.into());
         screen.shader_clocks = [frame.seconds(), frame.in_scene()];
         let empty = EventRing::default();
         let frame_scene = state.scene;
@@ -718,7 +723,7 @@ impl TestGame {
             state,
             self.authority.program.names(),
             self.frames_events.as_ref().unwrap_or(&empty),
-            committed,
+            crate::frame::events::reached(committed, behind),
             frame,
             &self.runtime,
             &page,
