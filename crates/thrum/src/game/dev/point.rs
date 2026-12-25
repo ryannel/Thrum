@@ -19,6 +19,12 @@ impl TestGame {
             return Err(Error::invalid("pixel", "this game draws no picture"));
         }
         if let Some(entity) = &pointed.entity {
+            if pointed.x.is_some() || pointed.y.is_some() {
+                return Err(Error::invalid(
+                    "pixel",
+                    "give either an entity, or the x and y of a pixel",
+                ));
+            }
             return self.show_entity(entity, pointed.show).map(Reply::Now);
         }
         let link = self.dev_link.as_mut().expect("attached tool");
@@ -96,6 +102,7 @@ impl TestGame {
             by: By::Agent,
             at: None,
             bounds: None,
+            placed: false,
         });
         if show {
             let link = self.dev_link.as_mut().expect("attached tool");
@@ -241,6 +248,9 @@ fn one(thing: &Value) -> String {
         thing["made"]["line"].as_u64(),
     ) {
         said = format!("{said}, made at {file}:{line}");
+        if thing["made"]["before_reload"] == true {
+            said.push_str(" before the last reload");
+        }
     }
     said
 }

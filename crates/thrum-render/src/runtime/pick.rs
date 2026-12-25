@@ -77,6 +77,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             .map(|bytes| taken.answer(&bytes))
             .map(|mut picked| {
                 self.box_solids(&mut picked, taken.view_proj);
+                picked.hold_pixel();
                 picked
             });
         if let Some(answer) = self.source.picked(taken.ask.id, answer) {
@@ -158,7 +159,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         {
             // The interface is painted at the size of the display, which may not be the scene's.
             probes.on(over, across(ask.pixel, extent, over));
-            cut |= interface.pick(&mut probes);
+            cut |= interface.pick(&mut probes, ask.interface);
         }
         let contribution: Option<&dyn SceneContribution> = self.contribution.as_deref();
         let (solids, view_proj, shaken) = match (&self.prepared, target) {
