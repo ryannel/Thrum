@@ -9,7 +9,10 @@ use std::{
 use serde_json::Value;
 
 use super::{Cargo, Result, has_kind, package, text, warm};
-use crate::engine::{self, Set, Stage};
+use crate::{
+    engine::{self, Set, Stage},
+    own::{self, Session, Turn},
+};
 
 const WRAPPER: &str = include_str!("../../support/rules-rustc.rs");
 const RUSTDOC: &str = include_str!("../../support/rules-rustdoc.rs");
@@ -49,6 +52,11 @@ fn probe_target(cargo: &Cargo<'_>) -> Result<PathBuf> {
     })
 }
 
+/// Wait for the folder that the probe's Cargo steps write into.
+fn turn(cargo: &Cargo<'_>) -> Result<Turn> {
+    Turn::wait(&probe_target(cargo)?.join("debug"))
+}
+
 /// Compile the actual game's rules and validate them on the host.
 fn host_command(cargo: &Cargo<'_>, subcommand: &str) -> Result<(Command, Option<Set>)> {
     let mut command = cargo.command(subcommand);
@@ -76,6 +84,7 @@ pub(super) fn check_root_name(
 ) -> Result<()> {
     let package = text(cargo.game, "name")?;
     let name = text(target, "name")?;
+    let _turn = turn(cargo)?;
     let rustdoc = compile(&cargo.compiler, work, "rules-rustdoc", RUSTDOC, |_| {})?;
     let real = Path::new(&cargo.compiler).with_file_name("rustdoc");
     let real = if real.is_absolute() && real.is_file() {
@@ -172,14 +181,19 @@ fn mark_documented(folder: &Path, document: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Make the program, in a folder of its own inside `output`.
 pub(crate) fn build(
     cargo: &Cargo<'_>,
     target: &Value,
-    work: &Path,
+    output: &Path,
     inputs: Option<&package::Inputs>,
     program: &Program<'_>,
-) -> Result<PathBuf> {
+) -> Result<own::Program> {
     let name = text(target, "name")?;
+    let session = Session::new(output)?;
+    let work = &session.0;
+    // Until the link below has read what Cargo makes.
+    let _turn = turn(cargo)?;
     // On Web a fresh launch has a second, host-side Cargo build. A
     // timestamp-preserving copy must refresh that probe as well as wasm.
     let inputs = inputs.filter(|_| cargo.web.is_some());
@@ -291,7 +305,7 @@ pub(crate) fn build(
         }
     }
     let library = library.ok_or("Cargo did not produce the game's library")?;
-    compile(
+    let made = compile(
         &cargo.compiler,
         work,
         program.name,
@@ -304,7 +318,8 @@ pub(crate) fn build(
                 command.args(["-L", &path]);
             }
         },
-    )
+    )?;
+    Ok(own::Program::new(made, session))
 }
 
 /// Whether the probe library was written by the last compile of the game binary it records.

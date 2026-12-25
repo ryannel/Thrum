@@ -19,6 +19,7 @@ pub(super) fn export(plan: &Plan<'_>, folder: &Path, face: &Value) -> Result<Val
     build
         .args(["-p", text(cargo.game, "name")?, "--bin", &binary])
         .env("THRUM_SDK_CONTENT_JSON", plan.content()?);
+    let _turn = plan.turn(ExportTarget::Web)?;
     let wasm = plan.built(&mut build, "bin", Some("wasm"))?;
     let version = source::wasm_bindgen_version(cargo.metadata, cargo.game)?;
     let status = cargo

@@ -4,7 +4,7 @@
 use crate::fs;
 use std::{
     io::{BufRead as _, BufReader},
-    path::{Path, PathBuf},
+    path::Path,
     time::{Duration, Instant},
 };
 
@@ -18,7 +18,7 @@ use super::{build, watch::Watched};
 use crate::{
     ProcessEnvironment, Result,
     args::{GameCommand, Mode},
-    prepared_game,
+    own, prepared_game,
     refusal::{Refusal, nearest},
     rules::Cargo,
 };
@@ -159,7 +159,7 @@ pub(super) fn bad(field: &'static str, why: impl std::fmt::Display) -> Box<dyn s
 /// A game ready to play trials.
 pub(super) struct Ready<'a> {
     pub(super) cargo: &'a Cargo<'a>,
-    pub(super) worker: PathBuf,
+    pub(super) worker: own::Program,
     pub(super) offered: Offered,
     pub(super) scenario: String,
     /// What to call each variant. Its settings are `offered`'s at the same place.
