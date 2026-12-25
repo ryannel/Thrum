@@ -160,5 +160,6 @@ to a level of its own (`examples/v1-game/src/navigation.rs`).
   river and tile layout. Layered ground does not draw it.
 - **There is no digging or overhang, and no more than 2,048 cells a side.** A `Terrain` has one height at a point, and
   every machine makes all of it. [Large worlds](../next/worlds.md) holds what comes next.
-- **Layered ground is not in secondary views.** A mirror and water show the sky over it, and light that comes back from it
-  has the first soil's colour.
+- **Light that comes back from layered ground has the first soil's colour.** So does a reflection of ground outside the
+  picture, but for a view that the scene draws again, such as a lake's mirror on a Mac: the ground is in those with all its
+  soils.
