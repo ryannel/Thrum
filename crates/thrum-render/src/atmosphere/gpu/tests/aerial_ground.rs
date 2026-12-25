@@ -184,32 +184,6 @@ impl Volume {
 }
 
 #[test]
-#[ignore = "one-time recording on the unchanged pass before M9; retained bytes are checked below"]
-fn above_ground_bytes_record() {
-    let Some(opened) = super::open("above_ground_bytes_record", Some(wgpu::Backend::Metal)) else {
-        return;
-    };
-    let fixture = Fixture::new(opened);
-    pollster::block_on(async {
-        let output = std::env::var_os("THRUM_AERIAL_GROUND_RECORD_DIR")
-            .map_or_else(|| Path::new(ROOT).to_path_buf(), std::path::PathBuf::from);
-        std::fs::create_dir_all(&output).expect("M9 fixture directory");
-        for h in [3, 245] {
-            for pitch in [0, -30] {
-                let v = fixture.volume(
-                    f64::from(h),
-                    f64::from(pitch).to_radians(),
-                    60.0,
-                    [5.0, 20.0],
-                );
-                std::fs::write(output.join(format!("h{h}-p{pitch}.bin")), v.bytes())
-                    .expect("save pre-change bytes");
-            }
-        }
-    });
-}
-
-#[test]
 fn above_ground_bytes_preserved() {
     let Some(opened) = super::open("above_ground_bytes_preserved", Some(wgpu::Backend::Metal))
     else {

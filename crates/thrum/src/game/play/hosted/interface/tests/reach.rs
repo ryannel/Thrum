@@ -48,6 +48,13 @@ impl Shown {
     }
 
     pub(super) fn of(game: Game, extent: [u32; 2], density: f64) -> Self {
+        let mut shown = Self::fresh(game, extent, density);
+        shown.pictures(2);
+        shown
+    }
+
+    /// One that has shown nothing yet.
+    pub(super) fn fresh(game: Game, extent: [u32; 2], density: f64) -> Self {
         let mut game = game.test().expect("test fixture");
         game.hosted = true;
         let mut display = Display::new(&game.theme).expect("interface");
@@ -56,26 +63,30 @@ impl Shown {
             density,
             insets: [0.0; 4],
         });
-        let mut shown = Self {
+        Self {
             game,
             display,
             extent,
             now: Duration::ZERO,
-        };
-        shown.pictures(2);
-        shown
+        }
     }
 
     pub(super) fn pictures(&mut self, count: u32) {
         for _ in 0..count {
-            self.now += Duration::from_millis(16);
-            self.display.hold_on(self.now, &mut self.game);
-            self.game.screen().picture(true).expect("a picture");
-            let interface = self.game.screen.interface.borrow();
-            self.display
-                .paint(self.extent, &interface.submitted, None, |_| {});
-            self.display.submitted(interface.focus, self.now);
+            self.picture(0.0);
         }
+    }
+
+    /// Draw and show one picture, so many seconds after the last for what moves and fades.
+    pub(super) fn picture(&mut self, seconds: f32) {
+        self.now += Duration::from_millis(16);
+        self.display.hold_on(self.now, &mut self.game);
+        self.game.draw(seconds).expect("a picture");
+        self.game.submit_screen_picture();
+        let mut interface = self.game.screen.interface.borrow_mut();
+        self.display
+            .paint(self.extent, &interface.submitted, None, |_| {});
+        self.display.submitted(&mut interface, self.now);
     }
 
     /// Let what scrolls come to rest.

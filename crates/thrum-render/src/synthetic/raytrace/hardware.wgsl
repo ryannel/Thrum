@@ -7,7 +7,7 @@ struct RayHitRecord {
     color: vec3<f32>,
     normal_offset: u32,
     emission: vec3<f32>,
-    // RAY_HIT_SHEET and RAY_HIT_LAMP.
+    // RAY_HIT_SHEET and RAY_HIT_LAMP, and from RAY_MOTION_SHIFT how it moves.
     flags: u32,
 }
 
@@ -63,13 +63,14 @@ fn ray_first(origin: vec3<f32>, direction: vec3<f32>, reach: f32) -> RayMet {
     while rayQueryProceed(&query) {}
     let hit = rayQueryGetCommittedIntersection(&query);
     if hit.kind == RAY_QUERY_INTERSECTION_NONE {
-        return RayMet(false, true, false, false, reach, vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0));
+        return RayMet(false, true, false, false, 0u, reach, vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0));
     }
     let record = ray_hit_records[hit.instance_index];
     let surface = ray_hit_surface(hit, record.normal_offset, direction);
     let sheet = (record.flags & RAY_HIT_SHEET) != 0u;
     let lamp = (record.flags & RAY_HIT_LAMP) != 0u;
-    return RayMet(true, surface.front_face, sheet, lamp, hit.t, surface.normal, record.color, record.emission);
+    return RayMet(true, surface.front_face, sheet, lamp, record.flags >> RAY_MOTION_SHIFT, hit.t, surface.normal,
+        record.color, record.emission);
 }
 
 // Metal cannot assign a ray query again, so each ray has a call of its own.
