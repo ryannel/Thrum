@@ -1314,10 +1314,6 @@ impl ScreenState {
     }
 
     /// The screen's own clocks go on by a picture's time.
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "screen clock exposed as f32"
-    )]
     pub(crate) fn clocks_go_on(&mut self, dt: f32) {
         self.since_tick += dt;
         self.set_clock(self.seconds_f64 + f64::from(dt));
