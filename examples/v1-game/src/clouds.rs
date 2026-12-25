@@ -1,8 +1,8 @@
 //! The V1 game's cloud look and weather defaults; the engine supplies mechanisms.
 pub(crate) mod ground;
 pub use ground::{GroundTargets, GroundWeather};
-use thrum_cloud_model::{Parameters, Profile, State, Type};
-use thrum_clouds::{ShadeConfig, SunLevel, SunProfile, WeatherProfile};
+use thrum_cloud_model::{Parameters, State, Type};
+use thrum_clouds::{OpenSky, ShadeConfig};
 
 /// Checks for the weather map produced at the game's authored scale.
 #[cfg(feature = "proving")]
@@ -10,9 +10,6 @@ pub mod qualification;
 
 mod library;
 pub use library::PlacedSky;
-pub(crate) use library::PlacementDemo;
-
-pub(crate) const GROUND_SIZE: u32 = 1024;
 
 /// The four weather presets authored for this game.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,7 +18,7 @@ pub enum WeatherPreset {
     Clear,
     /// Scattered heaped cloud.
     Fair,
-    /// A broken deck with heaped banks.
+    /// Banks of heaps with light between them.
     Broken,
     /// A closed layered deck.
     Overcast,
@@ -42,10 +39,10 @@ impl WeatherPreset {
     /// Initial controls for this sky, with the game's usual wind and time scale.
     pub fn parameters(self) -> Parameters {
         let (coverage, kind) = match self {
-            Self::Clear => (0.0, 1.0),
-            Self::Fair => (0.50, 1.0),
-            Self::Broken => (0.726, 0.42),
-            Self::Overcast => (1.0, 0.0),
+            Self::Clear => (0.0, OpenSky::HEAPS),
+            Self::Fair => (0.45, OpenSky::HEAPS),
+            Self::Broken => (0.5, OpenSky::BANKS),
+            Self::Overcast => (1.0, OpenSky::OVERCAST),
         };
         Parameters {
             coverage,
@@ -95,7 +92,7 @@ impl WeatherSequence {
                 let t = (1.0 - (seconds / 60.0 - 1.0).abs()).clamp(0.0, 1.0);
                 Parameters {
                     coverage: t * t * (3.0 - 2.0 * t),
-                    kind: 0.0,
+                    kind: OpenSky::OVERCAST,
                     ..initial
                 }
             }
@@ -160,8 +157,6 @@ pub enum CloudSelection {
     Sky,
     /// Weather, shade, visible clouds and world lighting through the sky overlay.
     WorldLight,
-    /// WorldLight with local density volumes for distant heaped clouds.
-    WorldLightLocalVolumes,
     /// A finite, wind-driven convective line crossing the valley.
     Front,
     /// Ground condensate with the valley surface, visible sky and world light.
@@ -169,16 +164,15 @@ pub enum CloudSelection {
 }
 
 impl CloudSelection {
-    pub(crate) const NAMES: &str = "off, shade, sky, world-light, world-light-local-volumes, front, ground-clear, ground-half, ground, ground-fog, ground-fog-edge, ground-fog-outside, ground-mist-bank, ground-mist-far, dawn-mist, forest-ground, sea-fog, ground-low-deck or ground-bank-<metres>";
+    pub(crate) const NAMES: &str = "off, shade, sky, world-light, front, ground-clear, ground-half, ground, ground-fog, ground-fog-edge, ground-fog-outside, ground-mist-bank, ground-mist-far, dawn-mist, forest-ground, sea-fog, ground-low-deck or ground-bank-<metres>";
 
     pub(crate) fn named(name: &str) -> Option<Self> {
         Some(match name {
             "off" => Self::Off,
             "shade" => Self::Shade,
             "sky" => Self::Sky,
-            "world-light" => Self::WorldLight,
+            "world-light" | "world-light-local-volumes" => Self::WorldLight,
             "front" => Self::Front,
-            "world-light-local-volumes" => Self::WorldLightLocalVolumes,
             "ground-clear" => Self::Ground(GroundWeather::Clear),
             "ground-half" => Self::Ground(GroundWeather::HalfMist),
             "ground" => Self::Ground(GroundWeather::Mist),
@@ -205,83 +199,20 @@ impl CloudSelection {
         if self == Self::Front {
             config.sun.ground_size = 256;
         }
-        if self.local_volumes() {
-            config.volume.size = 192;
-            // Distant banks read coarse levels out to the horizon, finer in
-            // height than across because the valley sees them edge-on.
-            config.volume.coarse = COARSE_LEVELS
-                .map(|(voxel, side)| thrum_clouds::CoarseLevel { voxel, side })
-                .to_vec();
-            config.volume.coarse_slots = COARSE_SLOTS;
-            // Authored weather windows can bound the number of hashed placement
-            // blocks, so apply the local-volume defaults only to the default sky.
-            if authored.is_none() {
-                config.weather.size = 128;
-                config.weather.texels = WEATHER_TEXELS.to_vec();
-                config.weather.maximum_age = 4.0;
-            }
-            config.sun.size = 96;
-            // Keep lobe-scale nodes along grazing Sun rays even in the
-            // far window. Wind drift updates every frame via mapping; row
-            // refreshes track slow cloud evolution (1800 s period).
-            for ((level, (texel, slices)), age) in config
-                .sun
-                .levels
-                .iter_mut()
-                .zip(SUN_WINDOWS)
-                .zip([1.5, 3.0, 6.0])
-            {
-                level.texel = texel;
-                level.slices = slices;
-                level.maximum_age = age;
-            }
-        }
-        if self == Self::Ground(GroundWeather::ForestMist) {
-            // Give the connected plume shoulders room to taper under
-            // the bank rather than joining them with a low sheet.
-            config.volume.size = 192;
-            config.weather.size = 64;
-            config.weather.texels = vec![64.0, 128.0, 208.0, 280.0];
-            config.sun.size = 96;
-            // The ground mist also uses this seed. Preserve the frozen valley.
-            config.seed = 39;
-            config.model.period = 160.0;
-            config.model.pitch = 2850.0;
-            config.model.puff_fade = 460.0;
-            config.model.puff_erosion = 0.62;
-            config.model.erosion = 0.67;
-            // Keep types[0] (kind = 0.0, selected by Overcast and Rain) as a real
-            // stratiform overcast deck that closes the sky and attenuates direct
-            // sunlight, while types[1..3] (kind = 0.66) preserve the broken fair
-            // and dusk plumes for Clear / LowMist / Fog.
-            config.types[0].base = 1150.0;
-            config.types[0].depth = [480.0, 780.0];
-            config.types[0].deck = 1.0;
-            config.types[0].profile = [0.65, 0.19];
-            for (ty, depth) in config.types[1..]
-                .iter_mut()
-                .zip([[620.0, 1020.0], [1600.0, 2900.0]])
-            {
-                ty.base = 1460.0;
-                ty.depth = depth;
-                ty.deck = 0.0;
-                ty.profile = [0.65, 0.35];
-                // Overlapping plumes contribute on the same sightline. Size
-                // extinction for the entire broken bank, not one plume.
-                ty.liquid_water *= 0.12;
-            }
-        }
         if self == Self::Ground(GroundWeather::LowDeck) {
             config.model.pitch = 250.0;
             config.model.puff_fade = 100.0;
             config.model.erosion = 0.64;
+            config.weather.texels = vec![20.0, 80.0, 320.0, 1600.0];
+            config.weather.size = 256;
+            config.weather.maximum_age = 0.5;
             let deck = Type {
                 base: 125.0,
                 depth: [108.0, 119.0],
                 liquid_water: 0.000_22,
                 droplet_radius: 5e-6,
+                deck: 1.0,
                 profile: [0.23, 0.22],
-                ..config.types[0]
             };
             config.types.fill(deck);
         }
@@ -322,46 +253,21 @@ impl CloudSelection {
     }
 
     pub(crate) fn world_light(self) -> bool {
-        matches!(
-            self,
-            Self::WorldLight | Self::WorldLightLocalVolumes | Self::Front | Self::Ground(_)
-        )
-    }
-
-    pub(crate) fn local_volumes(self) -> bool {
-        self == Self::WorldLightLocalVolumes
+        matches!(self, Self::WorldLight | Self::Front | Self::Ground(_))
     }
 
     pub(crate) fn sky_profile(self, extent: [u32; 2]) -> Option<thrum_clouds::SkyProfile> {
-        let forest = self == Self::Ground(GroundWeather::ForestMist);
-        (self == Self::Sky || self.world_light()).then_some(thrum_clouds::SkyProfile {
+        let sky = thrum_clouds::SkyProfile {
             extent,
-            // Match the local-volume march stride so fine cumulus erosion stays crisp.
-            step: if forest || self.local_volumes() {
-                42.0
-            } else {
-                15.0
-            },
-            light_samples: if self.local_volumes() { 0 } else { 3 },
-            refresh_stride: if self.local_volumes() { 2 } else { 1 },
-        })
+            ..OpenSky::sky()
+        };
+        match self {
+            Self::Ground(_) => Some(OpenSky::sky_over_ground(sky)),
+            _ => (self == Self::Sky || self.world_light()).then_some(sky),
+        }
     }
 }
 
-pub(crate) const HEAPED_FORM: thrum_cloud_model::HeapedForm = thrum_cloud_model::HeapedForm::Plumes;
-const WEATHER_TEXELS: [f64; 4] = [160.0, 480.0, 1200.0, 3200.0];
-// Sparse coarse levels from the fine levels' reach to the horizon. Each
-// doubles the last level's voxel and reach; the voxel stays near the larger of
-// a bank's baked profile cell and the sample's footprint.
-const COARSE_LEVELS: [([f64; 2], u32); 5] = [
-    ([100.0, 50.0], 60),
-    ([200.0, 100.0], 60),
-    ([400.0, 200.0], 60),
-    ([800.0, 400.0], 60),
-    ([1600.0, 800.0], 38),
-];
-const COARSE_SLOTS: u32 = 36_864;
-const SUN_WINDOWS: [(f64, u32); 3] = [(100.0, 96), (300.0, 112), (1200.0, 112)];
 pub(crate) const WORLD_LIGHT_AIR_SHADOW: bool = true;
 
 /// Distant heaped density reader, fill and sparse residency for a run record.
@@ -435,7 +341,7 @@ fn light_report(input: &thrum_clouds::WeatherInput) -> Option<serde_json::Value>
 pub(crate) fn form_digest() -> &'static str {
     static DIGEST: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     DIGEST.get_or_init(|| {
-        let selection = CloudSelection::WorldLightLocalVolumes;
+        let selection = CloudSelection::WorldLight;
         let config = selection.profile(None);
         let sky = selection.sky_profile([1; 2]).expect("WorldLight has a sky");
         let settings = config
@@ -480,18 +386,13 @@ pub(crate) fn prepare_shade(
     shapes: Option<&PlacedSky>,
     ground: Option<&thrum_clouds::GroundConfig>,
 ) -> Result<thrum_clouds::Shade, thrum_clouds::Error> {
-    let shade = thrum_clouds::Shade::new(selection.profile(shapes))?;
-    let follow_extent =
-        selection.local_volumes() || selection == CloudSelection::Ground(GroundWeather::ForestMist);
-    let shade = if follow_extent {
-        shade.with_heaped_form(HEAPED_FORM)
-    } else {
-        shade
-    };
+    let config = selection.profile(shapes);
     let shade = match sky {
-        Some(profile) if follow_extent => shade.with_sky_following_extent(profile)?,
-        Some(profile) => shade.with_sky(profile)?,
-        None => shade,
+        // The storm line has clouds of its own, and takes only the size of its maps from here.
+        Some(profile) if selection == CloudSelection::Front => {
+            thrum_clouds::Shade::new(config)?.with_sky(profile)?
+        }
+        sky => OpenSky::dressed(config, sky)?,
     };
     Ok(if let Some(ground) = ground {
         shade.with_ground(ground.clone())
@@ -558,81 +459,13 @@ pub(crate) fn with_shade(
     ))
 }
 
-/// Game-authored Weather and Shade configuration, with no visible cloud layer.
+/// The clouds of the valley: the sky that every game stands under, raised clear of the ridges.
 pub fn shade_config() -> ShadeConfig {
-    ShadeConfig {
-        seed: 39,
-        model: Profile {
-            pitch: 4600.0,
-            puff_fade: 300.0,
-            puff_erosion: 0.85,
-            period: 1800.0,
-            detail_mean: 0.5,
-            erosion: 0.61,
-        },
-        types: vec![
-            Type {
-                base: 1600.0,
-                depth: [465.0, 680.0],
-                liquid_water: 0.00035,
-                droplet_radius: 0.00001,
-                deck: 1.0,
-                // Let the billow field shape the underside over a deeper
-                // condensation ramp. Keep the upper layer optically thick.
-                profile: [0.65, 0.19],
-            },
-            Type {
-                // Broken banks keep enough depth for separate crowns and
-                // shaded undersides while the neighbouring gaps stay open.
-                base: 1600.0,
-                depth: [1550.0, 2900.0],
-                liquid_water: 0.000_335,
-                droplet_radius: 0.000_011,
-                deck: 0.5,
-                profile: [0.45, 0.33],
-            },
-            Type {
-                base: 1600.0,
-                depth: [1450.0, 3800.0],
-                liquid_water: 0.00032,
-                droplet_radius: 0.000_012,
-                deck: 0.0,
-                profile: [0.25, 0.47],
-            },
-        ],
-        volume: thrum_clouds::WeatherVolumeProfile::default(),
-        weather: WeatherProfile {
-            size: 256,
-            texels: vec![20.0, 80.0, 320.0, 1600.0],
-            maximum_age: 0.5,
-        },
-        sun: SunProfile {
-            size: 256,
-            // At a grazing angle, one height interval spans a long reach
-            // along the Sun path. Finer nodes resolve the lighting relief
-            // without increasing the height-independent ground texture size.
-            levels: [
-                SunLevel {
-                    texel: 80.0,
-                    slices: 96,
-                    maximum_age: 8.0 / 120.0,
-                },
-                SunLevel {
-                    texel: 320.0,
-                    slices: 128,
-                    maximum_age: 32.0 / 120.0,
-                },
-                SunLevel {
-                    texel: 1600.0,
-                    slices: 128,
-                    maximum_age: 128.0 / 120.0,
-                },
-            ],
-            ground_size: GROUND_SIZE,
-            lowest_elevation: 2.0_f64.to_radians(),
-            border_fraction: 0.1,
-        },
+    OpenSky {
+        raised: 300.0,
+        ..OpenSky::default()
     }
+    .config()
 }
 
 /// Initial fair weather. Travel and weather time start at the world's tick zero.

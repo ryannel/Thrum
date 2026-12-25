@@ -7,12 +7,9 @@ use thrum_app::sky::{
     Camera, ContentStatus, Controls, CookedMaterial, Look, MeshPlacement, SkyGame,
 };
 use thrum_cloud_model::{
-    Affinity, Fog, Ground, GroundProfile, GroundState, Parameters, Profile, State, Surface,
-    SurfacePoint, Type,
+    Affinity, Fog, Ground, GroundProfile, GroundState, Parameters, State, Surface, SurfacePoint,
 };
-use thrum_clouds::{
-    GroundConfig, Shade, ShadeConfig, SkyProfile, SunLevel, SunProfile, WeatherProfile,
-};
+use thrum_clouds::{GroundConfig, OpenSky};
 use thrum_render::atmosphere::Aerosol;
 use thrum_sea_model::{Cascade, Spectrum};
 use thrum_water::Water;
@@ -170,19 +167,12 @@ pub(crate) fn game(amount: f64) -> Result<SkyGame, String> {
     )
     .map_err(|e| e.to_string())?;
 
-    let shade = Shade::new(profile())
-        .map_err(|e| e.to_string())?
-        .with_sky_following_extent(SkyProfile {
-            extent: [64, 36],
-            step: 15.,
-            light_samples: 3,
-            refresh_stride: 1,
-        })
-        .map_err(|e| e.to_string())?
-        .with_ground(GroundConfig {
+    let shade = OpenSky::default()
+        .shade_over(GroundConfig {
             surface: Arc::new(surface),
             fog: Arc::new(fog),
-        });
+        })
+        .map_err(|e| e.to_string())?;
     let publication = shade.input().publisher();
     let mut state = State::new(
         Parameters {
@@ -249,72 +239,3 @@ trait Pipe: Sized {
     }
 }
 impl<T> Pipe for T {}
-
-fn profile() -> ShadeConfig {
-    ShadeConfig {
-        seed: 39,
-        model: Profile {
-            pitch: 4600.0,
-            puff_fade: 300.0,
-            puff_erosion: 0.85,
-            period: 1800.0,
-            detail_mean: 0.5,
-            erosion: 0.61,
-        },
-        types: vec![
-            Type {
-                base: 1600.0,
-                depth: [465.0, 680.0],
-                liquid_water: 0.000_350,
-                droplet_radius: 10e-6,
-                deck: 1.0,
-                profile: [0.65, 0.19],
-            },
-            Type {
-                base: 1600.0,
-                depth: [1550.0, 2900.0],
-                liquid_water: 0.000_335,
-                droplet_radius: 11e-6,
-                deck: 0.5,
-                profile: [0.45, 0.33],
-            },
-            Type {
-                base: 1600.0,
-                depth: [1450.0, 3800.0],
-                liquid_water: 0.000_320,
-                droplet_radius: 12e-6,
-                deck: 0.0,
-                profile: [0.25, 0.47],
-            },
-        ],
-        volume: thrum_clouds::WeatherVolumeProfile::default(),
-        weather: WeatherProfile {
-            size: 256,
-            texels: vec![20.0, 80.0, 320.0, 1600.0],
-            maximum_age: 0.5,
-        },
-        sun: SunProfile {
-            size: 256,
-            levels: [
-                SunLevel {
-                    texel: 80.0,
-                    slices: 96,
-                    maximum_age: 8.0 / 120.0,
-                },
-                SunLevel {
-                    texel: 320.0,
-                    slices: 128,
-                    maximum_age: 32.0 / 120.0,
-                },
-                SunLevel {
-                    texel: 1600.0,
-                    slices: 128,
-                    maximum_age: 128.0 / 120.0,
-                },
-            ],
-            ground_size: 1024,
-            lowest_elevation: 2.0_f64.to_radians(),
-            border_fraction: 0.1,
-        },
-    }
-}

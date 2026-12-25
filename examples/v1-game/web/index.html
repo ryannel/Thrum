@@ -57,7 +57,7 @@
     <script type="module">
       import init, { create_browser_game, fetch_cooked_valley } from "./v1_game.js";
       // @proving
-      import { create_placed_browser_game, create_field_game, create_interface_game, create_interface_text_game, create_sprite_game, create_sprite_probe, create_cooked_sprite_game } from "./v1_game.js";
+      import { create_field_game, create_interface_game, create_interface_text_game, create_sprite_game, create_sprite_probe, create_cooked_sprite_game } from "./v1_game.js";
       // @end
       import { bindControls } from "./thrum-controls.js";
       import { mountPage } from "./host-page.js";
@@ -78,7 +78,6 @@
         // @proving
         const interfaceScene = probe.get("scene") === "interface";
         const sprites = interfaceScene || probe.get("scene") === "sprites";
-        const placed = probe.get("placed-clouds");
         const spriteSweep = sprites && probe.get("sprite-probe")?.startsWith("sweep:");
         if (spriteSweep) {
           canvas.style.width = "64px";
@@ -90,7 +89,7 @@
         if (sprites) {
           for (const [key, feature] of [
             ["field", "the flythrough field"], ["meshes", "valley meshes"],
-            ["field-meshes", "field meshes"], ["placed-clouds", "placed clouds"],
+            ["field-meshes", "field meshes"],
             ["diagnostic-clouds", "diagnostic clouds"], ["material", "a cooked material hook"],
           ]) {
             if (probe.has(key)) throw new Error(`2D scene refuses ${feature} (?${key})`);
@@ -177,8 +176,6 @@
           ? await create_interface_text_game(canvas, spriteStore, interfaceScale, textCard, spriteRows ?? 10000)
           : spriteStore
           ? await create_cooked_sprite_game(canvas, spriteStore, spriteRows ?? 1000)
-          : placed
-          ? await create_placed_browser_game(canvas, placed)
           : interfaceScene
           ? await create_interface_game(canvas, interfaceScale, spriteRows ?? 10000, probe.has("paint-rows") ? Number(probe.get("paint-rows")) : undefined)
           : sprites
@@ -271,7 +268,7 @@
         let exitReported = false;
         let stopped = false;
         // @proving
-        const cloudCheck = (clouds || placed) && probe.has("cloud-check") ? globalThis.thrumCloudCheck : undefined;
+        const cloudCheck = clouds && probe.has("cloud-check") ? globalThis.thrumCloudCheck : undefined;
         // @end
         const pressed = new Set();
         // Sliders, the pause toggle and the Sun readout come from the game's typed controls.

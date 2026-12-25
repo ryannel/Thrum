@@ -1,7 +1,7 @@
 //! A pair of independently switchable weather layers for the valley comparison.
 use super::{
-    Affinity, Error, Fog, Ground, GroundConfig, GroundProfile, GroundState, Parameters, Selection,
-    SharedMap, SkyGame, State, Weather, WeatherInput, surface,
+    Affinity, Error, Fog, Ground, GroundConfig, GroundProfile, GroundState, OpenSky, Parameters,
+    Selection, SharedMap, SkyGame, State, Weather, WeatherInput, surface,
 };
 use std::sync::Arc;
 
@@ -18,7 +18,7 @@ impl Selection {
         if let Some(stride) = stride {
             sky.refresh_stride = stride;
         }
-        let coverage = match self.weather {
+        let (coverage, kind) = match self.weather {
             Weather::Front { .. } => {
                 let state = self.state(None)?;
                 return self
@@ -35,15 +35,15 @@ impl Selection {
                     )
                     .map(|(game, input, _)| (game, input));
             }
-            Weather::Fair => 0.50,
-            Weather::Broken => 0.726,
-            Weather::SeaFog => 0.,
+            Weather::Fair => (0.45, OpenSky::HEAPS),
+            Weather::Broken => (0.5, OpenSky::BANKS),
+            Weather::SeaFog => (0., OpenSky::HEAPS),
             Weather::DawnMist => return Err("dawn-mist needs the island cooling history".into()),
         };
         let mut state = State::new(
             Parameters {
                 coverage,
-                kind: 0.42,
+                kind,
                 wind: [-2.94, -0.59],
                 time_scale: if self.fast { 8. } else { 1. },
                 tower: None,

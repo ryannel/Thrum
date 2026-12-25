@@ -361,11 +361,11 @@ impl Field {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::{HeapedForm, Profile, Type};
 
-    fn weather() -> Field {
+    pub(in crate::field) fn weather() -> Field {
         let kind = Type {
             base: 1600.0,
             depth: [1450.0, 3800.0],
@@ -481,7 +481,7 @@ mod tests {
             plumes
         };
         let [few, half, full] = [0.3, 0.5, 1.0].map(count);
-        assert!(0 < few.len() && 2 * few.len() < half.len() && half.len() < full.len());
+        assert!(!few.is_empty() && 2 * few.len() < half.len() && half.len() < full.len());
         assert!(few.iter().all(|heap| half.contains(heap)));
         assert!(half.iter().all(|heap| full.contains(heap)));
     }

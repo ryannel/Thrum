@@ -38,7 +38,7 @@ impl Far {
         buffer: &wgpu::Buffer,
         field: &Field,
         model: Profile,
-        keys: Keys,
+        keys: &Keys,
         air: [f64; 2],
     ) -> Result<u64, Error> {
         let origin = air.map(|axis| {

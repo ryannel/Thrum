@@ -31,6 +31,5 @@ mechanism. There is no build dependency on Broadsides and it is never modified.
   copied host code would bring a second.
 
 "The owner's words of 14 November" are the quotations above. The provenance files are
-`docs/provenance/<MODULE>.md`. The only game content copied so far is the proving ground's cloud
-shapes, under `LicenseRef-Broadsides-Original` ([the list](../../provenance/CLOUDS.md)). The sea and the water
-copied nothing.
+`docs/provenance/<MODULE>.md`. No game content is left in the tree: the proving ground's copied cloud shapes were deleted
+when one sky took their place ([the record](../../provenance/CLOUDS.md)). The sea and the water copied nothing.

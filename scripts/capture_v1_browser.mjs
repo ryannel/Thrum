@@ -24,7 +24,6 @@ args['vegetation-store'] = '';
 args.governor = 'off';
 args.clouds = 'off';
 args['cloud-view'] = '';
-args['cloud-store'] = '';
 args['retain-raw'] = 'off';
 args.atmosphere = 'off';
 args['chart-cadence'] = 'off';
@@ -159,7 +158,6 @@ if ((args.scene === 'vegetation') !== Boolean(args['vegetation-store']) ||
     (args.scene === 'vegetation' && (!args['cloud-view'] || !args['route-file']))) {
   throw new Error('Vegetation capture requires --vegetation-store, --cloud-view and --route-file');
 }
-if (args['cloud-store'] && !args['cloud-view']) throw new Error('A cloud store requires --cloud-view');
 if (!['off','taau'].includes(args.reconstruction)) throw new Error('Invalid reconstruction option');
 if (!['off','pan','reveal','spawn','stars','scrub'].includes(args.witness) || (args.witness !== 'off' && args.mode !== 'realtime')) throw new Error('Invalid reconstruction witness/mode');
 if (!['off','slab','depth-only'].includes(args.effect)) throw new Error('Invalid effect diagnostic');
@@ -236,7 +234,7 @@ if (forest) {
     }
   }
 }
-const cloudStore = args['cloud-store'] || args['vegetation-store'];
+const cloudStore = args['vegetation-store'];
 const cloudFiles = cloudStore ? await pinnedStore(path.resolve(cloudStore)) : new Map();
 if (cloudView) files.set('/capture-view.json', { bytes: cloudView, type: 'application/json', sha256: sha(cloudView) });
 for (const [name, type] of [['capture.html', 'text/html'], ['capture.mjs', 'text/javascript'], ['capture_upload.mjs', 'text/javascript']]) {
@@ -313,7 +311,6 @@ try {
       return false;
     }));
   }
-  const cloudOrigin = args['cloud-store'] ? libraryOrigin : undefined;
   const requests = [];
   const serveCapture = (request, response) => {
     if (!spriteSheets || request.method !== 'POST' || request.url !== '/sprite-sheet-edit') {
@@ -456,7 +453,7 @@ try {
   const navigationQuery = forest && args.navigation === 'on' ? `&navigation=on&navigation-from=${args['navigation-from']}${navOrigin ? `&nav-store=${encodeURIComponent(navOrigin)}` : ''}` : '';
   const wildlifeQuery = forest && args.wildlife === 'on' ? `&wildlife=on&wildlife-from=${args['wildlife-from']}` : '';
   const solarQuery = solarWindow ? `&solar-window=${encodeURIComponent(JSON.stringify(solarWindow))}` : '';
-  await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&foliage=${args.foliage}&wind=${args.wind}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${cloudOrigin ? '&cloud-store=' + encodeURIComponent(cloudOrigin) : ''}${spriteQuery}${exitQuery}${sweepQuery}${costQuery}${cullingQuery}${spoolQuery}${solarQuery}&forest-day=${args['forest-day']}&forest-scale=${args['forest-scale']}${forestQuery}${faunaQuery}${navigationQuery}${wildlifeQuery}${args.gi ? `&gi=${args.gi}` : ''}${args.reflections ? `&reflections=${args.reflections}` : ''}${args.rain ? `&rain=${args.rain}` : ''}${args['wet-ground'] ? `&wet-ground=${args['wet-ground']}` : ''}` }, sessionId);
+  await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&foliage=${args.foliage}&wind=${args.wind}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${spriteQuery}${exitQuery}${sweepQuery}${costQuery}${cullingQuery}${spoolQuery}${solarQuery}&forest-day=${args['forest-day']}&forest-scale=${args['forest-scale']}${forestQuery}${faunaQuery}${navigationQuery}${wildlifeQuery}${args.gi ? `&gi=${args.gi}` : ''}${args.reflections ? `&reflections=${args.reflections}` : ''}${args.rain ? `&rain=${args.rain}` : ''}${args['wet-ground'] ? `&wet-ground=${args['wet-ground']}` : ''}` }, sessionId);
   let destroyed = false;
   const record = await waitFor(async () => {
     if (completionSignal && !captureDone) return undefined;

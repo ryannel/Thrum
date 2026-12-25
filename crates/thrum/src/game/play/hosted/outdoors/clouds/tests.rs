@@ -46,7 +46,7 @@ fn hidden_by(field: &Field, coverage: f64, kind: f64) -> f64 {
 }
 
 fn field() -> Field {
-    let config = config();
+    let config = OpenSky::default().config();
     Field::new(config.seed, config.model, config.types)
         .unwrap()
         .with_heaped_form(HeapedForm::Plumes)
@@ -79,13 +79,13 @@ fn heaps_show_at_a_low_cover_and_leave_the_sky_open_at_every_cover() {
 
 #[test]
 fn a_shade_of_other_clouds_than_the_field_is_refused() {
-    let shade = || Shade::new(config()).unwrap();
+    let shade = || Shade::new(OpenSky::default().config()).unwrap();
     let plumes = || shade().with_heaped_form(HeapedForm::Plumes);
     assert!(plumes().agreeing_with(&field()).is_ok());
     let refused = |shade: Shade| shade.agreeing_with(&field()).err().unwrap().to_string();
     let form = refused(shade());
     assert!(form.contains("different heaped form"), "{form}");
-    let mut other = config();
+    let mut other = OpenSky::default().config();
     other.seed += 1;
     let seed = refused(
         Shade::new(other)

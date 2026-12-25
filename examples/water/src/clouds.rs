@@ -42,13 +42,9 @@ use std::{
 };
 use thrum_app::sky::{Camera, ContentStatus, SkyGame};
 use thrum_cloud_model::{
-    Affinity, Fog, Ground, GroundProfile, GroundState, Parameters, Profile, State, Surface,
-    SurfacePoint, Type,
+    Affinity, Fog, Ground, GroundProfile, GroundState, Parameters, State, Surface, SurfacePoint,
 };
-use thrum_clouds::{
-    GroundConfig, Shade, ShadeConfig, SkyProfile, SunLevel, SunProfile, WeatherInput,
-    WeatherProfile,
-};
+use thrum_clouds::{GroundConfig, OpenSky, Shade, ShadeConfig, SkyProfile, WeatherInput};
 use thrum_render::{atmosphere::Aerosol, contribution::SceneContribution};
 use thrum_water_model::Map;
 
@@ -59,7 +55,7 @@ use crate::{SharedMap, SharedReport, island::Wind};
 pub enum Weather {
     /// Fair-weather cumulus over the open sea.
     Fair,
-    /// Broken cloud over the open sea.
+    /// Banks of cloud over the open sea.
     Broken,
     /// A line of growing storms crossing the trade wind.
     Front {
@@ -324,7 +320,7 @@ impl Selection {
         game: SkyGame,
         map: Option<&SharedMap>,
     ) -> Result<(SkyGame, WeatherInput, Option<GroundConfig>), Box<dyn Error>> {
-        self.install_sky(game, map, profile(), sky_profile())
+        self.install_sky(game, map, OpenSky::default().config(), OpenSky::sky())
     }
 
     fn install_sky(
@@ -367,10 +363,15 @@ impl Selection {
             ground,
             clock,
         } = layers;
-        let mut shade = Shade::new(config)?.with_sky_following_extent(sky)?;
-        if let Some(ground) = &ground {
-            shade = shade.with_ground(ground.clone());
-        }
+        let shade = if let Some(ground) = &ground {
+            OpenSky::dressed(config, Some(OpenSky::sky_over_ground(sky)))?
+                .with_ground(ground.clone())
+        } else if self.front() {
+            // The storm line has clouds of its own, and takes only the size of its maps from here.
+            Shade::new(config)?.with_sky_following_extent(sky)?
+        } else {
+            OpenSky::dressed(config, Some(sky))?
+        };
         let provider = shade.provider()?;
         let input = shade.input();
         let contribution: Box<dyn SceneContribution> = if self.front() {
@@ -467,8 +468,8 @@ impl Selection {
                 };
                 return State::new(params, 5.0, 0)?.with_initial_time(f64::from(start));
             }
-            Weather::Fair => (0.50, 1.0, [10.0, 1.0]),
-            Weather::Broken => (0.726, 0.42, [10.0, 1.0]),
+            Weather::Fair => (0.45, OpenSky::HEAPS, [10.0, 1.0]),
+            Weather::Broken => (0.5, OpenSky::BANKS, [10.0, 1.0]),
             Weather::SeaFog => (0.0, 1.0, [5.5, 0.0]),
             Weather::DawnMist => (0.0, 1.0, [0.3, 0.1]),
         };
@@ -603,111 +604,22 @@ fn surface(map: &Map) -> Result<Surface, thrum_cloud_model::Error> {
     Surface::new(origin, size, spacing, 3000.0, &nodes)
 }
 
-fn sky_profile() -> SkyProfile {
-    SkyProfile {
-        extent: [64, 36],
-        step: 15.0,
-        light_samples: 3,
-        refresh_stride: 1,
-    }
-}
-
-fn profile() -> ShadeConfig {
-    ShadeConfig {
-        seed: 39,
-        model: Profile {
-            pitch: 4600.0,
-            puff_fade: 300.0,
-            puff_erosion: 0.85,
-            period: 1800.0,
-            detail_mean: 0.5,
-            erosion: 0.61,
-        },
-        types: vec![
-            Type {
-                base: 1600.0,
-                depth: [465.0, 680.0],
-                liquid_water: 0.000_350,
-                droplet_radius: 10e-6,
-                deck: 1.0,
-                profile: [0.65, 0.19],
-            },
-            Type {
-                base: 1600.0,
-                depth: [1550.0, 2900.0],
-                liquid_water: 0.000_335,
-                droplet_radius: 11e-6,
-                deck: 0.5,
-                profile: [0.45, 0.33],
-            },
-            Type {
-                base: 1600.0,
-                depth: [1450.0, 3800.0],
-                liquid_water: 0.000_320,
-                droplet_radius: 12e-6,
-                deck: 0.0,
-                profile: [0.25, 0.47],
-            },
-        ],
-        volume: thrum_clouds::WeatherVolumeProfile::default(),
-        weather: WeatherProfile {
-            size: 256,
-            texels: vec![20.0, 80.0, 320.0, 1600.0],
-            maximum_age: 0.5,
-        },
-        sun: SunProfile {
-            size: 256,
-            levels: [
-                SunLevel {
-                    texel: 80.0,
-                    slices: 96,
-                    maximum_age: 8.0 / 120.0,
-                },
-                SunLevel {
-                    texel: 320.0,
-                    slices: 128,
-                    maximum_age: 32.0 / 120.0,
-                },
-                SunLevel {
-                    texel: 1600.0,
-                    slices: 128,
-                    maximum_age: 128.0 / 120.0,
-                },
-            ],
-            ground_size: 1024,
-            lowest_elevation: 2.0_f64.to_radians(),
-            border_fraction: 0.1,
-        },
-    }
-}
-
 impl Selection {
+    /// The sky as finely as the water's quality asks. The clouds keep their form at every step.
     fn walk_quality() -> (ShadeConfig, SkyProfile) {
         use thrum_water::quality::Preset;
-        let (divisor, refresh_stride, light_samples) =
-            match crate::quality::launch().preset().unwrap_or_default() {
-                Preset::Low => (4, 4, 1),
-                Preset::Medium => (2, 4, 2),
-                Preset::High => (2, 2, 3),
-                Preset::Ultra => (1, 1, 3),
-            };
-        let mut config = profile();
-        // Keep the angular domain, including the penumbra, at every rung.
-        // Preserve the weather map's physical reach as well as that of
-        // the sun. The same row age now refreshes fewer columns.
-        config.weather.size /= divisor;
-        for texel in &mut config.weather.texels {
-            *texel *= f64::from(divisor);
-        }
-        config.sun.size /= divisor;
+        let (divisor, refresh_stride) = match crate::quality::launch().preset().unwrap_or_default()
+        {
+            Preset::Low => (4, 4),
+            Preset::Medium => (2, 4),
+            Preset::High => (1, 2),
+            Preset::Ultra => (1, 1),
+        };
+        let mut config = OpenSky::default().config();
         config.sun.ground_size /= divisor;
-        for level in &mut config.sun.levels {
-            level.texel *= f64::from(divisor);
-        }
         let sky = SkyProfile {
             refresh_stride,
-            light_samples,
-            ..sky_profile()
+            ..OpenSky::sky()
         };
         (config, sky)
     }

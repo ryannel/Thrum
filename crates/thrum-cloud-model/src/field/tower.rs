@@ -100,7 +100,12 @@ impl Field {
                 tower.centre[0] + cos * x - sin * z,
                 tower.centre[1] + sin * x + cos * z,
             ];
-            if (0..2).any(|axis| (origin[axis] / self.profile.pitch).floor() != site[axis] as f64) {
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "a site is a whole number of pitches"
+            )]
+            let stands_on = origin.map(|across| (across / self.profile.pitch).floor() as i64);
+            if stands_on != site {
                 continue;
             }
             let grown = (tower.grown - tier.begins) / (1.0 - tier.begins).min(0.45);
@@ -109,7 +114,7 @@ impl Field {
             }
             let (turn_sin, turn_cos) = tier.turn.sin_cos();
             // A heap is at its full height at this age, and thins away after it.
-            let age = 0.10 + 0.52 * grown.min(1.0) + 0.38 * tower.faded;
+            let age = 0.10 + 0.52 * grown.min(1.0) + 0.19 * tower.faded;
             visit(HeapedPlume {
                 origin: [origin[0], kind.base + tier.foot * deepest, origin[1]],
                 half_width: tier.half_width.map(|across| {
@@ -121,9 +126,56 @@ impl Field {
                     sin * turn_cos + cos * turn_sin,
                 ],
                 profile: tier.profile,
-                strength: smooth(grown / 0.25) * share,
+                strength: smooth(grown / 0.25) * (1.0 - smooth((tower.faded - 0.2) / 0.8)) * share,
                 age,
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Density, Parameters, field::plume::tests::weather};
+
+    fn called(grown: f64, faded: f64) -> Parameters {
+        Parameters {
+            coverage: 0.0,
+            kind: 1.0,
+            wind: [0.0; 2],
+            time_scale: 1.0,
+            tower: Some(Tower {
+                centre: [7_000.0, -4_000.0],
+                grown,
+                faded,
+                heading: [1.0, 0.0],
+            }),
+        }
+    }
+
+    /// How much cloud is over a place of a clear sky that holds only the tower.
+    fn cloud_above(parameters: Parameters, [x, z]: [f64; 2]) -> f64 {
+        let field = weather();
+        let state = crate::State::at(0, parameters, [0.0; 2], [0.0; 2], 0.0).unwrap();
+        (0..160)
+            .map(|step| [x, 1000.0 + 40.0 * f64::from(step), z])
+            .map(|point| 40.0 * field.density(point, &state, Density::Full, |_| None, 1.0))
+            .sum()
+    }
+
+    #[test]
+    fn a_tower_climbs_spreads_and_thins_in_a_clear_sky() {
+        let middle = [7_300.0, -4_100.0];
+        let [seed, half, full] =
+            [0.1, 0.5, 1.0].map(|grown| cloud_above(called(grown, 0.0), middle));
+        assert!(
+            seed < half && half < full && full > 20.0,
+            "{seed} {half} {full}"
+        );
+        let left = [0.0, 0.25, 0.5, 0.75, 0.9].map(|faded| cloud_above(called(1.0, faded), middle));
+        assert!(left.windows(2).all(|pair| pair[1] < pair[0]), "{left:?}");
+        assert!(left[4] < 0.1 * full, "{left:?}");
+        assert_eq!(cloud_above(called(1.0, 1.0), middle), 0.0);
+        assert_eq!(cloud_above(called(1.0, 0.0), [20_000.0, -4_000.0]), 0.0);
     }
 }

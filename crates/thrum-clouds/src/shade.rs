@@ -409,6 +409,7 @@ impl Shade {
     }
     /// Draw a sheet of thin ice far above the heaps, with this optical depth where it is thickest.
     /// It is in the sky wherever there is cloud, and behind a closed deck there is none to see.
+    #[must_use]
     pub fn with_high_ice(mut self, depth: f64) -> Self {
         self.high_ice = depth;
         self

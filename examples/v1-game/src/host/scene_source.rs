@@ -125,15 +125,16 @@ fn atmosphere_lighting(
     };
     // The shared Sun path shades the air's direct solar source when the
     // visible world-light sky contributes cloud illumination.
-    let frame = if crate::clouds::WORLD_LIGHT_AIR_SHADOW && clouds.local_volumes() {
-        frame.with_view_volume()
-    } else if clouds == crate::CloudSelection::Front && haze.is_some() {
-        // Keep the front's display adaptation when spatial air shadows
-        // take over from the sky overlay's average haze factor.
-        frame.with_overlay_exposure_adaptation()
-    } else {
-        frame
-    };
+    let frame =
+        if crate::clouds::WORLD_LIGHT_AIR_SHADOW && clouds == crate::CloudSelection::WorldLight {
+            frame.with_view_volume()
+        } else if clouds == crate::CloudSelection::Front && haze.is_some() {
+            // Keep the front's display adaptation when spatial air shadows
+            // take over from the sky overlay's average haze factor.
+            frame.with_overlay_exposure_adaptation()
+        } else {
+            frame
+        };
     let frame = match medium {
         None => frame,
         Some(MediumSource::Ground) => frame
@@ -1063,7 +1064,7 @@ impl GameScene {
         scene.sky_overlay = setup.clouds.world_light();
         if setup.clouds != crate::CloudSelection::Off {
             scene.sun_optical_depth = Some(thrum_render::atmosphere::SunOpticalDepth::gpu_target(
-                [crate::clouds::GROUND_SIZE; 2],
+                [crate::clouds::shade_config().sun.ground_size; 2],
                 1,
             )?);
         }

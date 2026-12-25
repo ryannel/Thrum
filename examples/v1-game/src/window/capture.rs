@@ -80,8 +80,6 @@ pub(super) fn run(
             | "clouds-light-cycle"
             | "clouds-life"
             | "clouds-life-fast"
-            | "clouds-placed"
-            | "clouds-growth"
             | "clouds-dusk"
             | "clouds-still"
             | "checkpoint"
@@ -510,7 +508,7 @@ fn start_writer(
         encoding,
         if matches!(
             scenario,
-            "clouds-cycle" | "clouds-life" | "clouds-light-cycle" | "clouds-growth"
+            "clouds-cycle" | "clouds-life" | "clouds-light-cycle"
         ) {
             16_384
         } else if matches!(
@@ -519,7 +517,6 @@ fn start_writer(
                 | "clouds-inspect"
                 | "clouds-wind"
                 | "clouds-life-fast"
-                | "clouds-placed"
                 | "clouds-route"
                 | "exit-route"
                 | "forest-route"
@@ -696,8 +693,6 @@ fn world_moves(scenario: &str) -> bool {
                 | "reconstruction-pan"
                 | "content-edits"
                 | "clouds-drift"
-                | "clouds-placed"
-                | "clouds-growth"
                 | "exit-drift"
                 | "sun-motion"
                 | "sprites-field"
@@ -714,8 +709,6 @@ fn applies_yaw(scenario: &str, active_world: bool) -> bool {
             "reconstruction-stars"
                 | "reconstruction-scrub"
                 | "clouds-dusk"
-                | "clouds-placed"
-                | "clouds-growth"
                 | "exit-stop"
                 | "rain-shower"
                 | "rain-cost"
@@ -742,9 +735,7 @@ fn requested_yaw(scenario: &str, time: f64, recovery: super::NativeRecovery) -> 
 }
 
 fn capture_hz(scenario: &str, motion_capture: bool) -> u32 {
-    if (motion_capture && scenario != "clouds-wind")
-        || matches!(scenario, "clouds-dusk" | "clouds-placed" | "clouds-growth")
-    {
+    if (motion_capture && scenario != "clouds-wind") || scenario == "clouds-dusk" {
         60
     } else {
         120
@@ -787,10 +778,6 @@ fn prepare_parameters(
     if scenario == "sun-set" {
         crate::host::scrub_haze_sun(driver.host_mut(), SUNSET_START_HOURS / 24.0)?;
     }
-    let placement = crate::content::launch_value("THRUM_CLOUD_PLACEMENT");
-    let library_view = placement
-        .as_ref()
-        .is_ok_and(|name| name.starts_with("library-"));
     let cloud_take = cloud_take::Take::requested(scenario)?;
     if matches!(&cloud_take, Some(cloud_take::Take::VegetationOrbit)) {
         let (eye, pitch, yaw) = crate::vegetation::orbit(0.0);
@@ -875,7 +862,7 @@ fn prepare_parameters(
     );
     let settle_ground =
         crate::content::launch_value("THRUM_CAPTURE_SETTLE_GROUND").as_deref() == Ok("1");
-    if (weather_motion(scenario) && !day_take) || library_view || settle_ground {
+    if (weather_motion(scenario) && !day_take) || settle_ground {
         crate::host::hold_capture_sun(driver.host_mut());
     }
     let overlay_before = crate::content::launch_value("THRUM_CAPTURE_CLOUD_OVERLAY_BEFORE").ok();
@@ -921,10 +908,6 @@ fn prepare_parameters(
     }
     settle_vegetation_capture(driver)?;
     warmup_checkpoint(driver, parity_checkpoint)?;
-    let settle_weather = mode != "realtime"
-        || (scenario == "clouds-placed" && placement.as_deref() == Ok("library-mixed"));
-    let restore_parameters = parameters.filter(|_| !library_view);
-    settle_placed_capture(driver, settle_weather, restore_parameters)?;
     if overlay_before.is_some() {
         driver
             .parameters(r#"{"clouds.overlay": 0}"#)
@@ -1039,63 +1022,6 @@ fn rain_camera(host: &mut crate::host::Runtime, name: &str) -> Result<(), String
     host.set_scene_camera(camera.at(pose.eye)?)?;
     host.set_camera_pitch(pose.pitch)?;
     host.set_camera_yaw(pose.yaw)
-}
-
-fn settle_placed_capture(
-    driver: &mut Offscreen<HostedGame<WindowGame>>,
-    settle_weather: bool,
-    parameters: Option<&str>,
-) -> Result<(), String> {
-    if driver.host().cloud_placed_input().is_none() {
-        return Ok(());
-    }
-    driver
-        .parameters(r#"{"world.paused":true}"#)
-        .map_err(|error| error.to_string())?;
-    let residency_deadline = Instant::now() + Duration::from_secs(20);
-    while !driver
-        .host()
-        .cloud_resource_bytes()
-        .iter()
-        .any(|(name, _)| name.starts_with("cloud-growth "))
-    {
-        driver.step().map_err(|error| error.to_string())?;
-        while driver.completed()?.is_some() {}
-        if Instant::now() >= residency_deadline {
-            return Err("placed stack did not become resident before capture".to_owned());
-        }
-    }
-    // A full-share weather warm-up updates the moving lattice and its Sun
-    // path on each tick. Give that work its own window after lease staging.
-    let deadline = Instant::now() + Duration::from_secs(60);
-    if settle_weather {
-        driver
-            .parameters(r#"{"world.paused":false}"#)
-            .map_err(|error| error.to_string())?;
-        let start = driver.host().world().tick();
-        while driver.host().world().tick() < start + 300 {
-            driver.step().map_err(|error| error.to_string())?;
-            while driver.completed()?.is_some() {}
-            if Instant::now() >= deadline {
-                return Err("placed clouds did not form before the fixed checkpoint".to_owned());
-            }
-        }
-        if let Some(parameters) = parameters {
-            driver
-                .parameters(parameters)
-                .map_err(|error| error.to_string())?;
-        }
-        driver
-            .parameters(r#"{"world.paused":true}"#)
-            .map_err(|error| error.to_string())?;
-    }
-    while driver.pending_frames() != 0 {
-        while driver.completed()?.is_some() {}
-        if Instant::now() >= deadline {
-            return Err("placed capture did not drain its setup frames".to_owned());
-        }
-    }
-    Ok(())
 }
 
 fn capture_source() -> Result<CaptureSource, String> {
@@ -1884,7 +1810,6 @@ fn weather_motion(scenario: &str) -> bool {
             | "clouds-light-cycle"
             | "clouds-life"
             | "clouds-life-fast"
-            | "clouds-growth"
     )
 }
 
@@ -1959,7 +1884,7 @@ fn write_runtime_report(
     if setup.clouds != crate::CloudSelection::Off {
         if let Some(report) = driver
             .host()
-            .cloud_cost_input()
+            .cloud_input()
             .and_then(thrum_clouds::WeatherInput::front_report)
         {
             result["cloud_layer_extent"] = json!(report.extent);
@@ -1975,9 +1900,7 @@ fn write_runtime_report(
             "time_scale": setup.cloud_weather.time_scale,
             "wind": setup.cloud_weather.wind,
             "resource_bytes": driver.host().cloud_resource_bytes(),
-            "heaped": driver.host().cloud_cost_input().and_then(crate::clouds::heaped_report),
-            "placed": driver.host().cloud_placed_input()
-                .and_then(crate::clouds::qualification::placed_capture_report),
+            "heaped": driver.host().cloud_input().and_then(crate::clouds::heaped_report),
         });
     }
     if parity_checkpoint {
@@ -2275,8 +2198,6 @@ fn scenario_bounds(scenario: &str, recovery: super::NativeRecovery) -> (f64, f64
         "clouds-cycle" | "clouds-life" => (244.0, 243.0, 243.0),
         "clouds-light-cycle" => (126.0, 125.0, 125.0),
         "clouds-life-fast" => (48.0, 47.0, 47.0),
-        "clouds-growth" => (140.5, 140.0, 140.0),
-        "clouds-placed" => (31.1, 31.0, 31.0),
         "clouds-dusk" => (14.5, 14.0, f64::INFINITY),
         "clouds-route" => (34.5, 0.0, f64::INFINITY),
         "exit-route" | "forest-route" => (32.0, 0.0, f64::INFINITY),
@@ -2329,8 +2250,6 @@ fn capture_mode(scenario: &str) -> Result<String, String> {
                     | "content-edits"
                     | "route"
                     | "clouds-route"
-                    | "clouds-placed"
-                    | "clouds-growth"
                     | "clouds-drift"
                     | "clouds-dusk"
                     | "exit-route"

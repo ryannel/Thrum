@@ -604,7 +604,7 @@ impl WeatherVolume {
                 &self.view_data,
                 &self.field,
                 self.model,
-                *keys,
+                keys,
                 state.to_air(camera),
             )?;
         }

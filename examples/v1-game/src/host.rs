@@ -580,7 +580,6 @@ impl GameSetup {
             crate::CloudSelection::Sky
             | crate::CloudSelection::WorldLight
             | crate::CloudSelection::Front
-            | crate::CloudSelection::WorldLightLocalVolumes
             | crate::CloudSelection::Ground(_) => {
                 return Err(FrameError::InvalidState("2D scene refuses cloud sky"));
             }
@@ -805,7 +804,7 @@ impl GameSetup {
         if setup.content == GameContent::Exit {
             setup.sun_proof_geometry.prepare(&mut scene);
         }
-        let cloud_sky = cloud_sky_profile(setup, config.render_extent, capabilities);
+        let cloud_sky = setup.selected_cloud_sky(config.render_extent);
         let ground = ground_config(setup)?;
         let weather = clouded_weather(
             setup,
@@ -877,27 +876,6 @@ impl GameSetup {
         }
         Ok(inner)
     }
-}
-
-fn cloud_sky_profile(
-    setup: GameSetup,
-    extent: [u32; 2],
-    capabilities: &DeviceCapabilities,
-) -> Option<thrum_clouds::SkyProfile> {
-    let selection = setup.clouds;
-    let mut sky = setup.selected_cloud_sky(extent)?;
-    if !selection.local_volumes()
-        && matches!(
-            capabilities.recipe(),
-            Ok(thrum_render::capabilities::Recipe::AppleTile)
-        )
-    {
-        // Trace one member of each 2×2 block and reproject the other three
-        // with the cloud's world-space travel between submissions.
-        sky.refresh_stride = 2;
-        sky.step = sky.step.max(22.5);
-    }
-    Some(sky)
 }
 
 #[derive(Clone, Default)]
@@ -1258,7 +1236,7 @@ fn clouded_weather(
     drop(forest_rain);
     let state = shapes.map_or_else(
         || thrum_cloud_model::State::new(initial, 5.0, 0),
-        |placed| placed.state(initial),
+        |placed| Ok(placed.state()),
     );
     #[cfg(feature = "proving")]
     let state = state.and_then(|state| state.with_initial_time(setup.cloud_initial_time));
@@ -1267,8 +1245,7 @@ fn clouded_weather(
             if let crate::CloudSelection::Ground(preset) = setup.clouds {
                 state.set_ground(preset.targets().state()?);
             }
-            let weather =
-                crate::simulation::Weather::new(state, shapes.and_then(crate::PlacedSky::demo));
+            let weather = crate::simulation::Weather::new(state);
             let weather = if let Some(ground) = ground {
                 weather.with_ground(std::sync::Arc::clone(&ground.fog))
             } else {
@@ -1375,7 +1352,7 @@ pub trait GameHost {
     fn cloud_resource_bytes(&self) -> Vec<(String, u64)>;
     /// Input for the paired cloud work measurement.
     #[cfg(feature = "proving")]
-    fn cloud_cost_input(&self) -> Option<&thrum_clouds::WeatherInput>;
+    fn cloud_input(&self) -> Option<&thrum_clouds::WeatherInput>;
     /// Move the inline clock and rules onto the engine's world lane. The frame host then
     /// renders the lane's publications, and the returned controls drive the world.
     /// # Errors
@@ -1553,7 +1530,7 @@ impl GameHost for Runtime {
             .map_or_else(Vec::new, thrum_clouds::WeatherInput::resource_bytes)
     }
     #[cfg(feature = "proving")]
-    fn cloud_cost_input(&self) -> Option<&thrum_clouds::WeatherInput> {
+    fn cloud_input(&self) -> Option<&thrum_clouds::WeatherInput> {
         self.source().cloud_input.as_ref()
     }
     #[cfg(not(target_arch = "wasm32"))]

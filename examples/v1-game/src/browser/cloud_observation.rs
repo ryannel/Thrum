@@ -35,7 +35,7 @@ impl BrowserGame {
     pub fn inspect_cloud_submission(&self) -> Option<js_sys::Promise> {
         let frame = game::cloud_input(&self.page.shell)?.take_submission()?;
         let selection = game::cloud_selection(&self.page.shell);
-        let config = selection.profile(game::cloud_shapes(&self.page.shell));
+        let config = selection.profile(None);
         let previous = self.cloud_observation.as_ref().map(Rc::clone);
         Some(wasm_bindgen_futures::future_to_promise(async move {
             let record = inspect(frame, &config, previous.as_deref())

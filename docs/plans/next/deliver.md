@@ -346,11 +346,6 @@ Until 1.0 the middle number is the one that may break a game.
 
 ### 7. What stays out
 
-- **The owner-only cloud volumes.** They are the 50 files in `examples/v1-game/assets/clouds/`, under
-  `LicenseRef-Broadsides-Original`. Nothing under `crates/` holds or reads them: `plume-profiles.bin` in
-  `thrum-cloud-model` is Thrum's own. Without a library `thrum-clouds` draws its own field, and `PlacedLibrary` waits
-  for shapes a game brings. This repository is public and holds them, so anybody can read them today. Their note gives
-  nobody but the owner a right to use them. No release and no commit of the clean repository carries them.
 - **Games, examples, tests, evidence and captures.** The allowed list is `crates/` that the SDK and the tool reach,
   `vendor/wgpu-*`, `tools/thrum-cli`, `docs/sdk` and the lock file. `thrum-audio` compiles four sounds out of its own
   `tests/` folder into every game (`src/diagnostics.rs`). Move that behind a test feature.
