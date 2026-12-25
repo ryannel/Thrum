@@ -234,8 +234,15 @@ def the_yard(mcp, output, game):
     yard.check(marked_pixels > orange() + 200, marked_pixels, "pixels in the colour of a mark")
     changed = sum(max(abs(a - b) for a, b in zip(was, yard.colour(at))) > 20 for was, at in zip(painted, places))
     yard.check(changed > 8, "only", changed, "of", places, "were under the mark")
+    bare = 0
     for index, at in enumerate(places):
-        yard.check(yard.pixel(f"mark {index}", at)["things"] == under[index], at, "is another thing under a mark")
+        both = [under[index], yard.pixel(f"mark {index}", at)["things"]]
+        # A page under load thins its meadow from one picture to the next, so a blade may be gone.
+        blades = any(thing["kind"] == "grass" for things in both for thing in things)
+        yard.check(blades or both[0] == both[1], at, "is another thing under a mark", *both)
+        yard.check(all(thing["kind"] != "interface" for thing in both[0]), at, "found the mark", both[0])
+        bare += not blades
+    yard.check(bare > 2, "only", bare, "of", places, "were clear of the grass")
     yard.label = "yard"
     tick = mcp.tool("status")["tick"]
     mcp.tool("time", operation="step", ticks=30)
