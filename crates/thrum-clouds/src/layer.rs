@@ -24,6 +24,7 @@ pub(crate) mod refresh;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod resize;
 mod temporal;
+mod trace_group;
 
 pub(crate) const TRACE: &str = "cloud trace";
 pub(crate) const COMPOSE: &str = "cloud compose";
@@ -56,7 +57,8 @@ pub struct SkyProfile {
     /// Number of local full-density Sun samples, from zero to three.
     pub light_samples: u32,
     /// Trace one texel per square block; 1, 2 or 4. Resets and frames where
-    /// the sparse samples cannot carry the contour trace every texel.
+    /// the sparse samples cannot carry the contour trace every texel. It holds
+    /// with ground condensate too, where land that comes into sight is traced at once.
     /// One sparse refresh cycle is this stride squared, in submitted frames.
     pub refresh_stride: u32,
 }
@@ -76,7 +78,8 @@ pub struct SkyProducts {
     /// alpha holds the surface stop distance in kilometres or zero for sky.
     pub front: wgpu::Texture,
     /// Latest front distance, opacity and sample count. Alpha is the Ground stop distance
-    /// in kilometres (zero for sky), or the Sky trace flag.
+    /// in kilometres (zero for sky), or the Sky trace flag. A distance below zero marks a block of
+    /// land with nothing before it, whose transport is not written.
     pub fresh_front: wgpu::Texture,
     /// Prepared droplet phase tables, unchanged from the CPU model.
     pub phase_tables: wgpu::Buffer,
@@ -126,12 +129,15 @@ pub(crate) struct Uniform {
     light_samples: u32,
     sun_angular_radius: f32,
     render_extent: [u32; 2],
+    /// What the last frame is good for (nothing, all of it, no more than the fresh neighbours say,
+    /// or to follow clouds with and to carry nothing of), the frame's number, the stride, and
+    /// whether every texel is traced.
     temporal: [u32; 4],
     noise: [f32; 4],
     bank_noise: [f32; 4],
     density_profile: [f32; 2],
     per_pixel_stops: u32,
-    sparse_stops: u32,
+    ground_stops: u32,
     active_extent: [u32; 2],
     sample_cap: u32,
     field_overlay: u32,
@@ -166,11 +172,27 @@ struct LayerSample {
     active_extent: [u32; 2],
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+/// Where a trace texel's rays end, and whether a refresh can leave texels out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stops {
+    /// One stop for the texel, at the depth of its centre.
     Centre,
-    PerPixel,
+    /// One stop for each of the texel's four pixels. Off its turn a texel keeps the last ones.
     SparseSky,
+    /// [`Self::SparseSky`] with ground condensate in front of the land.
+    SparseGround,
+}
+
+impl Stops {
+    /// Whether each pixel of a texel has its own stop, which it keeps between refreshes.
+    fn per_pixel(self) -> bool {
+        self != Self::Centre
+    }
+
+    /// Whether the rays pass through ground condensate.
+    fn ground(self) -> bool {
+        self == Self::SparseGround
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -211,7 +233,7 @@ pub(crate) struct Layer {
     compose: thrum_render::runtime::RenderPipeline,
     field_pipeline: thrum_render::runtime::RenderPipeline,
     field_overlay: crate::FieldOverlay,
-    trace_group: wgpu::BindGroup,
+    trace_groups: trace_group::TraceGroups,
     /// The attribution arm, and whether land is traced every frame as before WP44.
     cost_arm: (crate::shade::CostArm, bool),
     /// The march attribution's arm (WP47.1); production otherwise.
@@ -387,7 +409,7 @@ impl Layer {
             first,
             buffer_access(params, self.params.size(), AccessKind::UniformRead),
         );
-        if self.stops == Stops::SparseSky {
+        if self.stops.per_pixel() {
             // Land blocks keep their retained stops between refreshes, so the
             // trace reads the previous history and its storage scale.
             let retained = (history..history + 2)
@@ -520,8 +542,7 @@ impl Layer {
         let anchor = std::array::from_fn::<_, 2, _>(|i| {
             ((f64::from(frame.camera[[0, 2][i]]) - travel[i]) / 200.0).floor() * 200.0
         });
-        let per_pixel_stops = self.stops != Stops::Centre;
-        let sparse_stops = self.stops == Stops::SparseSky;
+        let per_pixel_stops = self.stops.per_pixel();
         self.render_extent = frame.render_extent;
         let stride = self.quality.stride;
         let active_extent = self.active_extent();
@@ -551,19 +572,21 @@ impl Layer {
         // Continuous weather ramps and continuous Sun motion keep the selected
         // stride; discontinuities (such as a weather or time-of-day jump) force
         // a full trace without history.
-        let full_trace = self.stops == Stops::PerPixel
-            || reset
+        let full_trace = reset
             || frame.time.capture
             || active_extent.iter().any(|&side| side < stride)
             || weather_decision.full_trace
-            || (unreliable_sparse_trace && !sparse_stops);
+            || (unreliable_sparse_trace && !per_pixel_stops);
         self.trace_stride = if full_trace { 1 } else { stride };
-        let history_current = if sparse_stops {
+        let history_current = if per_pixel_stops {
             weather_decision.history_valid
         } else {
             !weather_decision.full_trace
         };
         let history_valid = !reset && history_current;
+        // A ground sky follows its clouds through a time-lapse too, where nothing of the last
+        // refresh cycle can be kept.
+        let followed = !reset && self.stops.ground() && !weather_decision.full_trace;
         let cleared_history = full_trace && !history_valid;
         let trace_phase = if self.trace_stride > 1 {
             self.ordinal % (self.trace_stride * self.trace_stride)
@@ -581,7 +604,7 @@ impl Layer {
             bound_history: history_valid && weather_decision.bound_history,
             trace_phase,
             environment: environment.epoch,
-            history_valid,
+            history_valid: history_valid || followed,
             raster: frame.view_proj,
             camera: frame.camera,
             trace_stride: self.trace_stride,
@@ -627,8 +650,10 @@ impl Layer {
             sun_angular_radius: environment.true_sun.angular_radius_radians,
             render_extent: frame.render_extent,
             temporal: [
-                if !history_valid || frame.time.capture {
+                if frame.time.capture || !(history_valid || followed) {
                     0
+                } else if !history_valid {
+                    3
                 } else if weather_decision.bound_history {
                     2
                 } else {
@@ -652,7 +677,7 @@ impl Layer {
                 if self.has_placed_map { 1.0 } else { 0.0 },
             ],
             per_pixel_stops: u32::from(per_pixel_stops),
-            sparse_stops: u32::from(sparse_stops),
+            ground_stops: u32::from(self.stops.ground()),
             active_extent,
             sample_cap: self.quality.cap,
             field_overlay: field_overlay as u32,
@@ -774,7 +799,7 @@ impl Layer {
             if overlay.ambient_due() {
                 self.lighting.encode(pass, &self.environment, 0);
             }
-            overlay.encode(pass, &self.environment, &self.trace_group, shapes);
+            overlay.encode(pass, &self.environment, &self.trace_groups.weather, shapes);
         }
     }
 
@@ -810,11 +835,9 @@ impl Layer {
             return;
         }
         pass.set_bind_group(0, self.environment.group(frame.exposure_side), &[]);
-        pass.set_bind_group(2, &self.trace_group, &[]);
+        pass.set_bind_group(2, &self.trace_groups.weather, &[]);
         if let Some(shapes) = shapes {
             pass.set_bind_group(3, &shapes.group, &[]);
-        } else if let Some(land) = self.temporal.land_group() {
-            pass.set_bind_group(3, land, &[]);
         }
         if let Some(fill) = &self.programs.fill_light {
             self.light_cache.encode(pass, fill);
@@ -833,12 +856,20 @@ impl Layer {
         let [columns, rows] = [width, height].map(|side| side.div_ceil(8 * self.trace_stride));
         if self.trace_stride > 1 {
             if self.cost_arm.0.traces_land() {
+                let side = self.temporal.clock.side(0, HistoryBinding::Previous);
+                let kept = self
+                    .trace_groups
+                    .surface
+                    .as_ref()
+                    .map(|groups| &groups[side]);
                 pass.set_pipeline(surface);
+                pass.set_bind_group(2, kept, &[]);
                 pass.dispatch_workgroups(width.div_ceil(8), height.div_ceil(8), 1);
             }
             listed_rows = (width * height).div_ceil(64 * columns);
         }
         pass.set_pipeline(&self.programs.trace);
+        pass.set_bind_group(2, &self.trace_groups.weather, &[]);
         pass.dispatch_workgroups(columns, rows + listed_rows, 1);
     }
 
@@ -936,7 +967,7 @@ impl Layer {
     }
 
     fn active_extent(&self) -> [u32; 2] {
-        if self.stops != Stops::Centre {
+        if self.stops.per_pixel() {
             return self.render_extent.map(|side| side.div_ceil(2));
         }
         let extent = if self.follows_extent {
@@ -974,10 +1005,7 @@ impl Layer {
 
     /// The local light cache's selection, fill, size and fallbacks so far.
     pub(crate) fn light_record(&self) -> Option<light_cache::LightRecord> {
-        self.programs
-            .fill_light
-            .is_some()
-            .then_some(self.light_record)
+        self.light_cache.applies().then_some(self.light_record)
     }
 
     fn look(&self, kind: Type, coverage: f64, mean_cosine: f64, sun_y: f64) -> [f32; 4] {

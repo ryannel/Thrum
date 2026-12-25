@@ -281,16 +281,22 @@ fn inside_upper_cloud_compose_interpolates_only_sky_stops() {
                     };
                     // The fixture writes zero depth to the left of the edge. Derive
                     // tap eligibility from that geometry, independent of the shader.
+                    // A block of sky alone has one whole ray, and no stops for its other pixels.
+                    let whole = channel(&metadata, 0, 3) < 0.0;
+                    // Nothing lies before the land of a marked block, and its transport is not written.
+                    let clear = channel(&metadata, 0, 0) < 0.0;
                     if tx * 2 < edge {
-                        assert!(channel(&metadata, 0, 3).abs() < f32::EPSILON);
+                        assert_eq!(whole, tx * 2 + 1 < edge);
+                        assert!(channel(&metadata, 0, 3) <= 0.0);
                         for (lane, value) in (0..4).zip(&mut total) {
                             *value += weight * channel(&transport, 0, lane);
                         }
                         weights += weight;
                     } else {
-                        assert!(channel(&metadata, 0, 3) > 0.0);
+                        assert!(clear || channel(&metadata, 0, 3) > 0.0);
                     }
-                    invalid += weight * channel(&transport, 3, 3);
+                    let last = channel(&transport, if whole { 0 } else { 3 }, 3);
+                    invalid += weight * if clear { 1.0 } else { last };
                 }
             }
             let expected = total.map(|value| value / weights);
@@ -345,8 +351,16 @@ impl ReactiveFrame {
         (2..REACTIVE_EXTENT[1] - 2).flat_map(|y| (2..REACTIVE_EXTENT[0] - 2).map(move |x| (x, y)))
     }
 
-    fn transmittance(&self, (x, y): (u32, u32)) -> f32 {
-        stop_channel(&self.stops, REACTIVE_EXTENT, x, y, 3)
+    fn transmittance(&self, pixel: (u32, u32)) -> f32 {
+        self.stop(&self.stops, pixel, 3)
+    }
+
+    /// One channel at a pixel's stop. A block of sky alone keeps one whole ray, in its first.
+    fn stop(&self, of: &[u8], (x, y): (u32, u32), channel: u32) -> f32 {
+        let first = (x / 2 * 2, y / 2 * 2);
+        let whole = stop_channel(&self.fronts, REACTIVE_EXTENT, first.0, first.1, 3) < 0.0;
+        let (x, y) = if whole { first } else { (x, y) };
+        stop_channel(of, REACTIVE_EXTENT, x, y, channel)
     }
 
     #[expect(
@@ -362,7 +376,7 @@ impl ReactiveFrame {
         let far = self.raster.inverse()
             * glam::Vec4::new(uv.x.mul_add(2.0, -1.0), uv.y.mul_add(-2.0, 1.0), 0.0, 1.0);
         let ray = (far.truncate() / far.w - eye).normalize();
-        let front = stop_channel(&self.fronts, REACTIVE_EXTENT, x, y, 0);
+        let front = self.stop(&self.fronts, (x, y), 0);
         let clip = prior.raster * (eye + ray * (1000.0 * front)).extend(1.0);
         let old_uv = clip.truncate().truncate() / clip.w * glam::Vec2::new(0.5, -0.5) + 0.5;
         let grid = old_uv * extent * 0.5 - 0.5;

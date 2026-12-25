@@ -218,9 +218,9 @@ A valley sample needs depth toward the Sun and the sky through the cloud close b
 nodes that share the volume's levels and pages. It stores depths and probe results, never the Sun's colour, the phase or
 anything that depends on the view, so turning the camera costs nothing. A brick's light is read only once it is filled
 for that brick. Until then a sample uses the next coarser level or the Sun path, **never** taps, because a frame that
-falls back to taps is slow exactly when the camera moves fast. Taps remain as a diagnostic knob, and run without a
-warning when the cache is larger than the device's storage binding limit, so check `LightRecord` after enlarging the
-volume. A deck's density is in no level, so clear air in the coarse levels covers nothing of it: its light fades out with
+falls back to taps is slow exactly when the camera moves fast. Taps remain as a diagnostic knob, and as the slow way of
+a sky with no cache: `LightRecord::without` says why, either that the cache is larger than the device's storage binding
+or that ground condensate has its binding, and the SDK tells a game's maker of the first. A deck's density is in no level, so clear air in the coarse levels covers nothing of it: its light fades out with
 the fine levels, and past them its sky access comes from the condensate above the sample.
 
 The steady refresh takes 512 columns and bricks a frame, whatever the picture's size.
@@ -243,11 +243,12 @@ view over as many more frames.
 - **Sparse refresh.** Stride 2 or 4 traces one texel a block and reprojects the rest along the cloud's motion.
 - **Land.** `Stops` (`layer/prepare.rs`) is fixed by what the scene declares, never by the amount of fog, or clouds
   would change as mist forms. *With ground*, each render pixel keeps a stop at its own depth, because blending a near
-  and a far stop cannot give the mist in front of a middle hill. The layer scale is then fixed at 100% and every texel
-  is traced every frame, so the stride saves nothing. *Plumes without ground or placed shapes* keep the same stops but
-  refresh sparsely. A carried stop must match its surface within 4%, or the block is traced again
-  (`layer/land_history.wgsl`). *Any other sky* keeps one stop a texel. So **adding ground to a plume sky changes the sky
-  too**: it loses the sparse refresh, the light cache and the valley light.
+  and a far stop cannot give the mist in front of a middle hill. The layer scale is then fixed at 100%. *Plumes without
+  placed shapes* have the same stops. Both refresh sparsely: a pass before the trace gives each block that is not due its
+  own stops again, and a stop that matches no surface within 4% has the block traced after all
+  (`layer/land_history.wgsl`). That pass has bindings of its own, because the trace behind ground condensate uses every
+  texture that WebGPU promises. *Any other sky* keeps one stop a texel. **Adding ground to a plume sky still changes the
+  sky**: it loses the light cache and the valley light.
 
 **Weather change under history** is judged over the whole refresh cycle, not against the last frame
 (`layer/refresh.rs`). Small changes keep history, moderate ones bound it to fresh neighbours, and a jump traces

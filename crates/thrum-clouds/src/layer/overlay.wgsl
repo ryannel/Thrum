@@ -45,7 +45,7 @@ fn trace_overlay(@builtin(global_invocation_id) id: vec3<u32>) {
                 distance = min(next_cloud, next_fog);
                 continue;
             }
-            if in_cloud && !in_fog && (cloud.per_pixel_stops == 0u || cloud.sparse_stops != 0u) && weather_volume.far_index.x != 0u && distance >= occupied_until {
+            if in_cloud && !in_fog && cloud.ground_stops == 0u && weather_volume.far_index.x != 0u && distance >= occupied_until {
                 let span = cloud_ray_interval(start + ray * distance, ray);
                 if span.x > 0.25 { distance = min(end, distance + span.x); }
                 occupied_until = min(end, distance + span.y - span.x);

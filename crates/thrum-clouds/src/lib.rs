@@ -12,7 +12,7 @@ mod weather_volume;
 
 pub use ground::{GroundConfig, GroundField, GroundProducts};
 pub use layer::front::{FrontReport, front_extinction};
-pub use layer::light_cache::{LightRecord, LocalLight};
+pub use layer::light_cache::{LightRecord, LocalLight, NoLightCache};
 pub use layer::{SkyProducts, SkyProfile};
 #[cfg(target_arch = "wasm32")]
 pub use shade::{CloudSubmission, HeapedRecord, VolumeSubmission};

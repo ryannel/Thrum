@@ -57,9 +57,23 @@ impl LocalLight {
     }
 }
 
+/// Why a sky lights its billows with taps at every sample, which costs more than the cache.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoLightCache {
+    /// The cache for these coarse levels needs a larger storage binding than the device has.
+    TooLarge {
+        /// Bytes the cache needs. [`LightRecord::binding_limit`] is what there is.
+        bytes: u64,
+    },
+    /// The sky has ground condensate, whose march uses the cache's binding.
+    Ground,
+}
+
 /// What the cache cost and held across submitted frames.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct LightRecord {
+    /// Why there is no cache, when a sky with coarse levels has none.
+    pub without: Option<NoLightCache>,
     /// Whether the latest submitted frame read the cache.
     pub cached: bool,
     /// Submitted frames lit from the cache.
@@ -130,6 +144,7 @@ pub(crate) struct LightCache {
     staging: wgpu::Buffer,
     readback: Arc<Mutex<Readback>>,
     enabled: bool,
+    without: Option<NoLightCache>,
     pub(super) requests: u32,
     refresh_visible: bool,
     selection: LocalLight,
@@ -175,12 +190,14 @@ pub(crate) struct Frame<'a> {
 
 impl LightCache {
     /// Size the cache for the volume's levels. Without coarse levels the
-    /// valley path is not taken and the cache holds only its header.
+    /// valley path is not taken and the cache holds only its header, as it
+    /// does behind ground condensate, which leaves it no binding.
     pub(crate) fn new(
         device: &DeviceSite,
         queue: &wgpu::Queue,
         fine: &[FineLight],
         slots: Option<u32>,
+        ground: bool,
     ) -> Self {
         let limit = device.limits().max_storage_buffer_binding_size;
         let jobs_words = 4 * u64::from(MAX_JOBS);
@@ -212,7 +229,15 @@ impl LightCache {
             4
         };
         let bytes = bytes + 4 * u64::from(requests);
-        let enabled = slots.is_some() && bytes <= limit && bytes <= device.limits().max_buffer_size;
+        let limit = limit.min(device.limits().max_buffer_size);
+        let without = slots.and_then(|_| {
+            if ground {
+                Some(NoLightCache::Ground)
+            } else {
+                (bytes > limit).then_some(NoLightCache::TooLarge { bytes })
+            }
+        });
+        let enabled = slots.is_some() && without.is_none();
         let size = if enabled { bytes } else { HEAD_WORDS * 4 + 32 };
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("cloud local light cache"),
@@ -236,6 +261,7 @@ impl LightCache {
             staging,
             readback: Arc::default(),
             enabled,
+            without,
             requests,
             refresh_visible: false,
             selection: LocalLight::Cache,
@@ -255,6 +281,11 @@ impl LightCache {
             bricks_waiting: 0,
             binding_limit: limit,
         }
+    }
+
+    /// Whether the sky has coarse levels, whose light a cache can hold.
+    pub(crate) fn applies(&self) -> bool {
+        self.enabled || self.without.is_some()
     }
 
     pub(crate) fn enabled(&self) -> bool {
@@ -332,6 +363,7 @@ impl LightCache {
     }
 
     pub(crate) fn record_into(&self, record: &mut LightRecord) {
+        record.without = self.without;
         record.cached = self.cached;
         if self.cached {
             record.cache_frames += 1;
