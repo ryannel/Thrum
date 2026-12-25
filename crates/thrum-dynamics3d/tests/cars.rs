@@ -144,7 +144,7 @@ impl World {
     /// The car of the book: 1.2 tonnes on four wheels.
     fn drive(&mut self, car: &Car, mass: f32, at: Vector3, turn: Turn, speed: f32) -> usize {
         let mut body = weighing(mass, cuboid(1.7, 0.7, 4.0), at, turn);
-        body.linear = turn.rotate(v(0.0, 0.0, -speed));
+        body.linear = turn.rotate(Vector3::new(N::ZERO, N::ZERO, -n(speed)));
         let id = self.add(body);
         let mut car = *car;
         car.roll(n(speed));
@@ -769,12 +769,13 @@ fn floor_with(ahead: f32, high: f32, deep: f32) -> FixedLevel {
     let mut pieces = PieceBuilder::default();
     let half = [v(400.0, 0.0, 0.0), v(0.0, 0.5, 0.0), v(0.0, 0.0, 400.0)];
     let ground = pieces.solid_box(0, v(0.0, -0.5, 0.0), half);
+    let (up, along) = (n(high) * n(0.5), n(deep) * n(0.5));
     let half = [
         v(20.0, 0.0, 0.0),
-        v(0.0, high / 2.0, 0.0),
-        v(0.0, 0.0, deep / 2.0),
+        Vector3::new(N::ZERO, up, N::ZERO),
+        Vector3::new(N::ZERO, N::ZERO, along),
     ];
-    let kerb = pieces.solid_box(0, v(0.0, high / 2.0, -ahead), half);
+    let kerb = pieces.solid_box(0, Vector3::new(N::ZERO, up, -n(ahead)), half);
     FixedLevel::assemble(&[ground.expect("ground"), kerb.expect("a kerb")])
 }
 
@@ -789,8 +790,8 @@ fn a_kerb_shakes_a_car_and_does_not_throw_it() {
         (60.0, 40, 4.5),
     ] {
         // Where in a tick a wheel comes to the kerb decides how it takes it.
-        for shift in [0.0, 0.05, 0.1] {
-            let mut world = World::new(floor_with(20.0 + shift, 0.12, 0.3));
+        for ahead in [20.0, 20.05, 20.1] {
+            let mut world = World::new(floor_with(ahead, 0.12, 0.3));
             let at = v(0.0, 0.55, 0.0);
             world.drive(&four_wheels(), 1200.0, at, Turn::IDENTITY, speed);
             let (mut peak, mut rose) = (N::ZERO, N::ZERO);
