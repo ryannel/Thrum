@@ -172,8 +172,8 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **Craft, ropes and falls** ([design](next/joints.md)): ropes, ragdolls and a hover craft that is good to fly, as steady
   in a replay as the bodies are. [Doors, chains and cranes](../sdk/joints.md) and [cars](../sdk/cars.md) are built. Nobody
   who did not build the car has driven it yet.
-- **Characters with a mind** ([design](next/minds.md)): a guard who looks and listens, a herd that weighs what it wants,
-  cover, doors and ladders, in 2D too. In 3D they already [find their own way](../sdk/minds.md), hundreds at once.
+- **Characters with a mind** ([design](next/minds.md)): a herd that weighs what it wants, cover, doors and ladders, in 2D
+  too. In 3D hundreds already [find their own way](../sdk/minds.md), and guards look, listen, remember and search.
 - **2D papercuts from three outside games:** plain numbers in frame functions, shared modules for rules, fades, parallax,
   styled text, enums in content, sheets packed in one order.
 - **Rules beside the picture** ([design](next/lane.md)), so a heavy tick, a save or a level load never drops a picture.

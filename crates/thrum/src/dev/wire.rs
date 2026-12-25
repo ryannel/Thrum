@@ -164,7 +164,14 @@ pub(crate) enum Request {
         #[serde(default)]
         field: Vec<String>,
     },
+    /// What one walker, or everybody who walks or has senses, has in mind, in words.
+    Minds {
+        #[serde(default)]
+        entity: Option<String>,
+    },
     WatchProfile,
+    /// Draw what they have in mind over the running game until this is stopped.
+    WatchMinds,
     Stop {
         subscription: u64,
     },
@@ -231,7 +238,7 @@ pub(crate) enum Request {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Layer {
-    /// The ground that walkers know, and their ways.
+    /// The ground that walkers know, their ways, what each one sees and the places he remembers.
     Minds,
     /// The joints between bodies, how hard things press each other, and the wheels of cars.
     Physics,
@@ -301,6 +308,8 @@ pub(crate) struct Connection {
     pub(crate) picture: Option<u64>,
     /// Ticks to step once the outstanding picture's capture is armed.
     pub(crate) picture_steps: u32,
+    /// Who watches the minds, which draws them for as long.
+    pub(crate) minds: BTreeSet<u64>,
     /// What the outstanding picture shows over the game.
     pub(crate) picture_shows: Layers,
     /// What every picture shows over it.
@@ -369,7 +378,7 @@ impl Connection {
     pub(crate) fn shows(&self) -> Layers {
         let asked = self.picture.map_or_default(|_| self.picture_shows);
         Layers {
-            minds: self.always_shows.minds || asked.minds,
+            minds: self.always_shows.minds || asked.minds || !self.minds.is_empty(),
             physics: self.always_shows.physics || asked.physics,
         }
     }
@@ -388,6 +397,7 @@ impl Connection {
             link,
             picture: None,
             picture_steps: 0,
+            minds: BTreeSet::new(),
             picture_shows: Layers::default(),
             always_shows: Layers::default(),
             #[cfg(all(feature = "play", target_os = "macos"))]

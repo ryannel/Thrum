@@ -81,10 +81,18 @@
   among the scene's rules moves it round walls and other walkers, and `Walkable3d` tells a rule where one can walk. The
   ground is made from the level's solid pieces and follows every edit. See
   [the chapter](../../docs/sdk/minds.md).
+- `Senses3d` lets a character see, hear and remember, with or without a `Walker3d`. `sees`, `lost` and `heard` answer a
+  rule, an order that is given the whole of what they say is kept in mind until he gets there, and `walk_round` and
+  `search` go from place to place by themselves. `Noises3d` carries a noise, or a cry that says where somebody is.
+- `Key::Shift` can be bound, and is either of the two.
+- `thrum new night --template stealth` starts a game with two guards to sneak past.
+- `thrum mcp` has a tool `minds`, and F1's page a view Minds: what every character has in mind, in words, with the line of
+  the rule that gave each order and why he does not see the others. Meanwhile the game draws the ground they know, their
+  ways, what they see and the places they remember.
 - A `Car` beside a 3D body puts four wheels under it, with an engine, brakes, steering that knows how far the tyres hold
   and as much help as you like. `Camera3d::chasing_my_character()` keeps up behind it, and a `Pull` in an action map says
   how far a trigger is down. See [the chapter](../../docs/sdk/cars.md).
-- The tools page draws over a running 3D game: its walkers' ground and ways, or its joints, contacts and wheels. An agent
+- The tools page draws over a running 3D game: what its characters have in mind, or its joints, contacts and wheels. An agent
   gets either from `thrum mcp`'s `picture` with `show`, which also lists the joints in sight. See
   [the joints chapter](../../docs/sdk/joints.md#see-what-holds-what).
 - `thrum mcp`'s `screen` tool pulls a pad's triggers part of the way.

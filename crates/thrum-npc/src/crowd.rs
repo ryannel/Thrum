@@ -335,11 +335,17 @@ impl Crowd {
             let [low, high] = [cell(obstacle.at - corner), cell(obstacle.at + corner)];
             let what = u32::try_from(what).unwrap_or(u32::MAX);
             let cells = i64::from(high[0] - low[0] + 1) * i64::from(high[1] - low[1] + 1);
+            // What hangs over somebody, or lies under his floor, is in nobody's way.
+            let mut near = |who: u32| {
+                let walker = &walkers[who as usize];
+                if level(walker.at.y, walker.height, obstacle.at.y, obstacle.height) {
+                    beside.push((who, what));
+                }
+            };
             if cells > i64::try_from(walkers.len()).unwrap_or(i64::MAX) {
-                beside
-                    .extend((0..u32::try_from(walkers.len()).unwrap_or(0)).map(|who| (who, what)));
+                (0..u32::try_from(walkers.len()).unwrap_or(0)).for_each(near);
             } else {
-                self.each_in(low, high, |who| beside.push((who, what)));
+                self.each_in(low, high, &mut near);
             }
         }
         beside.sort_unstable();
@@ -517,9 +523,6 @@ fn level(low: Number, height: Number, other: Number, tall: Number) -> bool {
 
 /// The nearest point of an obstacle's side to a walker, unless it is out of reach.
 fn meet(walker: &Walker, obstacle: &Obstacle) -> Option<Near> {
-    if !level(walker.at.y, walker.height, obstacle.at.y, obstacle.height) {
-        return None;
-    }
     let to = flat(walker.at - obstacle.at);
     let along = flat(obstacle.along);
     let side = along.left();
