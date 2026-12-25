@@ -204,3 +204,32 @@ fn two_labels_over_one_thing_have_a_button_each() {
     shown.click(0, "Trade 1");
     assert_eq!((shown.asked().0, shown.asked().1), ([0; 3], 1));
 }
+
+#[test]
+fn a_reader_finds_every_text_again_when_a_label_goes() {
+    fn names(mut ui: Ui<'_>, npcs: Query<'_, (Entity, &Npc)>, time: Frame) {
+        for (npc, it) in &npcs {
+            if it.0 > 0 || time.tick.number().0 == 0 {
+                ui.over(npc, |ui| ui.text(format!("Name {}", it.0)));
+                ui.over(npc, |ui| ui.text(format!("Trade {}", it.0)))
+                    .raised(1.0);
+            }
+        }
+        ui.top_left(|ui| ui.text("Gold"));
+    }
+    let mut shown = street(|scene| {
+        scene.each_frame(names);
+    });
+    let said = |shown: &Shown| {
+        let interface = shown.game.screen.interface.borrow();
+        let parts = shown.display.spoken(&interface, true).parts;
+        let said = parts.into_iter().map(|part| (part.id, part.words));
+        said.collect::<std::collections::BTreeMap<_, _>>()
+    };
+    let mut before = said(&shown);
+    assert_eq!(before.len(), 7, "each has a number of its own: {before:?}");
+    shown.game.step().expect("a tick, and the first is gone");
+    shown.pictures(2);
+    before.retain(|_, words| !words.ends_with('0'));
+    assert_eq!(said(&shown), before);
+}

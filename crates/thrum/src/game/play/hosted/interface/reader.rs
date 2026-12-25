@@ -1,9 +1,12 @@
 //! What stands on the screen, told to the shell in words: for the reader of a player who does not see
 //! it, and so that the system's own keyboard comes up for a field. What either asks comes back here.
 
-use std::sync::{
-    Arc, Mutex,
-    atomic::{AtomicBool, Ordering},
+use std::{
+    collections::HashMap,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 use thrum_app::KeyCode;
@@ -11,7 +14,11 @@ use thrum_ui::{Ask, Box2, Contact, Event, Spoken, SpokenPart, SpokenRole, TextSo
 
 use super::{Display, Duration, Identity, TestGame};
 use crate::{
-    frame::ui::{Control, END, Element, Group, Interface, START, Thing, Works, key_id},
+    Spot3d,
+    frame::{
+        spot::Spot,
+        ui::{Control, END, Element, Group, Interface, START, Thing, Works, key_id},
+    },
     game::screen_events::ScreenEvent as Raw,
 };
 
@@ -78,10 +85,11 @@ impl Display {
         }
     }
 
-    fn spoken(&self, interface: &Interface, whole: bool) -> Spoken {
+    pub(super) fn spoken(&self, interface: &Interface, whole: bool) -> Spoken {
         let writing = interface.writing();
         let modal = interface.modal();
         let mut parts = Vec::new();
+        let mut same = HashMap::new();
         let groups = interface.submitted.iter().enumerate();
         let groups = groups.filter(|(_, group)| !modal || group.exclusive());
         for (number, group) in groups {
@@ -95,7 +103,14 @@ impl Display {
                 parts.extend(field.and_then(|field| self.control(field)));
                 continue;
             }
-            self.speak_group(&mut parts, number, group);
+            // What is said keeps its number as names over heads come and go.
+            let over = group.over.and_then(|over| match over.thing {
+                Thing::Entity(entity) | Thing::Spot(Spot3d(Spot::On(entity, _))) => Some(entity),
+                _ => None,
+            });
+            let count = same.entry(over).or_insert(0_u64);
+            *count += 1;
+            self.speak_group(&mut parts, (number, key_id((over, *count))), group);
         }
         Spoken {
             parts,
@@ -105,18 +120,15 @@ impl Display {
         }
     }
 
-    fn speak_group(&self, parts: &mut Vec<SpokenPart>, number: usize, group: &Group) {
+    fn speak_group(
+        &self,
+        parts: &mut Vec<SpokenPart>,
+        (number, whose): (usize, u64),
+        group: &Group,
+    ) {
         // What stands on a tile is said with it, up to the close of its box.
         let mut tile: Option<(usize, usize)> = None;
         let mut deep = 0_usize;
-        // A name and a health bar over a head keep their numbers as heads come and go.
-        let whose = group
-            .over
-            .as_ref()
-            .map_or(number as u64, |over| match over.thing {
-                Thing::Entity(entity) => key_id(entity),
-                _ => number as u64,
-            });
         for (at, element) in group.elements.iter().enumerate() {
             match element {
                 Element::Open(_) => deep += 1,

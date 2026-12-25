@@ -123,12 +123,17 @@ function tell(element, part, scale) {
 export function say(text) {
     const spoken = JSON.parse(text);
     const scale = canvas.clientWidth / canvas.width;
-    const gone = new Set(parts.keys());
+    const here = new Set(spoken.parts.map((part) => part.id));
     let before = null;
     moving = true;
     try {
+        // What is gone goes first: an element that has to move for it would lose the focus.
+        for (const [id, element] of parts) {
+            if (here.has(id)) continue;
+            element.remove();
+            parts.delete(id);
+        }
         for (const part of spoken.parts) {
-            gone.delete(part.id);
             let element = parts.get(part.id);
             if (element?.dataset.role !== part.role) {
                 element?.remove();
@@ -139,10 +144,6 @@ export function say(text) {
             const next = before ? before.nextSibling : layer.firstChild;
             if (next !== element) layer.insertBefore(element, next);
             before = element;
-        }
-        for (const id of gone) {
-            parts.get(id).remove();
-            parts.delete(id);
         }
         set(layer, "role", spoken.menu === null ? "group" : "dialog");
         set(layer, "aria-label", spoken.menu ?? document.title);
