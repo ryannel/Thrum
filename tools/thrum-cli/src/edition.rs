@@ -8,7 +8,7 @@
 
 use std::{
     collections::BTreeMap,
-    fs::{self, File},
+    fs::File,
     path::{Component, Path, PathBuf},
     process::Command,
     sync::atomic::{AtomicU64, Ordering},
@@ -16,7 +16,11 @@ use std::{
 
 use toml_edit::{DocumentMut, Item, TableLike, value};
 
-use crate::{Result, catalog, rules, source};
+use crate::{
+    Result, catalog,
+    fs::{self, Run as _},
+    rules, source,
+};
 
 /// Files by their paths in the game's folder, with `/` between the names.
 pub(crate) type Files = BTreeMap<String, Vec<u8>>;
@@ -283,7 +287,7 @@ impl Copy {
                 .arg("-C")
                 .arg(now)
                 .args(arguments)
-                .output()
+                .run_and_read()
                 .map_err(|why| format!("cannot run git: {why}"))?;
             if !output.status.success() {
                 let why = String::from_utf8_lossy(&output.stderr);
@@ -298,7 +302,7 @@ impl Copy {
 
         let copy = Self::empty(now)?;
         let inside = now
-            .strip_prefix(top.canonicalize()?)
+            .strip_prefix(fs::canonicalize(&top)?)
             .map_err(|_| "Git keeps this game elsewhere")?;
         let workspace = workspace_of(now, &read_manifest(now)?);
         let archive = copy.folder.join("archive.tar");
@@ -315,7 +319,7 @@ impl Copy {
         });
         let above = workspace
             .as_deref()
-            .and_then(|workspace| name_in(&top.canonicalize().ok()?, workspace));
+            .and_then(|workspace| name_in(&fs::canonicalize(&top).ok()?, workspace));
         if let Some(above) = &above {
             pack.args(["Cargo.toml", "Cargo.lock"].map(|name| Path::new(above).join(name)));
         }
@@ -350,9 +354,9 @@ impl Copy {
         let made = MADE.fetch_add(1, Ordering::Relaxed);
         let folder = root.join(format!("{}-{made}", std::process::id()));
         fs::create_dir(&folder)?;
-        let held = File::create(folder.join("in-use"))?;
+        let held = fs::create(folder.join("in-use"))?;
         held.lock()?;
-        let folder = folder.canonicalize()?;
+        let folder = fs::canonicalize(folder)?;
         let game = folder.join("game");
         fs::create_dir(&game)?;
         Ok(Self {
@@ -421,8 +425,7 @@ impl Copy {
 /// Remove what a tool that was stopped left behind. A copy in use holds a lock.
 fn sweep(root: &Path) -> Result<()> {
     for entry in fs::read_dir(root)?.flatten() {
-        let free =
-            File::open(entry.path().join("in-use")).is_ok_and(|held| held.try_lock().is_ok());
+        let free = fs::open(entry.path().join("in-use")).is_ok_and(|held| held.try_lock().is_ok());
         if free {
             let _removed = fs::remove_dir_all(entry.path());
         }
@@ -432,7 +435,7 @@ fn sweep(root: &Path) -> Result<()> {
 
 fn finish(command: &mut Command, name: &str) -> Result<()> {
     let output = command
-        .output()
+        .run_and_read()
         .map_err(|why| format!("cannot run {name}: {why}"))?;
     if output.status.success() {
         return Ok(());

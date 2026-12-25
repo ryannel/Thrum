@@ -5,13 +5,14 @@
 
 use std::{
     collections::HashMap,
-    fs,
     path::{Path, PathBuf},
     time::SystemTime,
 };
 
 use serde_json::{Value, json};
 use thrum_cook::PartName;
+
+use crate::fs;
 
 /// A game's asset sources, and the parts of the models that were asked about.
 pub(crate) struct Sources {
@@ -72,25 +73,24 @@ impl Sources {
         if !asset.split('/').all(plain) {
             return None;
         }
-        let mut name = Some(Path::new(asset));
-        while let Some(at) = name.filter(|at| at.file_name().is_some()) {
-            let within = Path::new("assets").join(at.parent()?);
-            let mut found: Vec<PathBuf> = fs::read_dir(self.game.join(&within))
-                .into_iter()
-                .flatten()
-                .flatten()
-                .map(|entry| within.join(entry.file_name()))
-                .filter(|file| file.file_stem() == at.file_name())
-                .collect();
-            // A folder of frames gives way to a file, and a file to the one that sorts first.
-            found.sort_unstable();
-            found.sort_by_key(|file| self.game.join(file).is_dir());
-            if let Some(file) = found.into_iter().next() {
-                return Some(file);
-            }
-            name = at.parent();
-        }
-        None
+        // A part of a file, such as a frame of a sheet, is named after it.
+        Path::new(asset).ancestors().find_map(|at| {
+            let name = at.file_name()?.to_str()?;
+            let found = self.named(&Path::new("assets").join(at.parent()?), name)?;
+            // What a folder is named after has a file of the same name in it.
+            let folder = self.game.join(&found).is_dir();
+            let within = folder.then(|| self.named(&found, name));
+            within.flatten().or(Some(found))
+        })
+    }
+
+    /// What a folder of the game has under a name. A file comes before a folder of frames.
+    fn named(&self, folder: &Path, name: &str) -> Option<PathBuf> {
+        let entries = fs::read_dir(self.game.join(folder)).ok()?.flatten();
+        entries
+            .map(|entry| folder.join(entry.file_name()))
+            .filter(|file| plainly(file) == Some(name))
+            .min_by_key(|file| (self.game.join(file).is_dir(), file.clone()))
     }
 
     fn parts(&mut self, file: &Path) -> &[PartName] {
@@ -105,6 +105,11 @@ impl Sources {
     }
 }
 
+/// A file's name before its first dot: `smoke` of `smoke.effect.ron`.
+fn plainly(file: &Path) -> Option<&str> {
+    file.file_name()?.to_str()?.split('.').next()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -116,7 +121,9 @@ mod tests {
             fs::create_dir_all(root.join(folder)).unwrap();
         }
         fs::write(root.join("assets/hero/idle.png"), "").unwrap();
+        fs::write(root.join("assets/hero/dust.effect.ron"), "").unwrap();
         fs::write(root.join("assets/coins.png"), "").unwrap();
+        fs::write(root.join("assets/animals/animals.png"), "").unwrap();
         fs::write(
             root.join("assets/animals/fox.gltf"),
             r#"{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0,1]}],
@@ -137,6 +144,8 @@ mod tests {
             {"kind": "sprite", "asset": "coins/3"},
             {"kind": "sprite", "asset": "../secret"},
             {"kind": "sky"},
+            {"kind": "particles", "asset": "hero/dust"},
+            {"kind": "tile", "asset": "animals/hoof"},
         ]}}});
         sources.fill(&mut message);
         let things = &message["result"]["identity"]["things"];
@@ -146,5 +155,7 @@ mod tests {
         assert_eq!(things[1]["file"], "assets/hero/idle.png");
         assert_eq!(things[2]["file"], "assets/coins.png");
         assert!(things[3]["file"].is_null() && things[4]["file"].is_null());
+        assert_eq!(things[5]["file"], "assets/hero/dust.effect.ron");
+        assert_eq!(things[6]["file"], "assets/animals/animals.png");
     }
 }

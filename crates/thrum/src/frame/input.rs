@@ -1,6 +1,6 @@
 use std::ops::Deref;
 
-use crate::{Aim, Angle, Axis, Button, Heading, Num, Stick};
+use crate::{Aim, Angle, Axis, Button, Heading, Num, Pull, Stick};
 
 use super::{
     EventCursor, FrameArgument, FrameContext, MakeValue,
@@ -853,6 +853,19 @@ impl<'a> DeviceInput<'a> {
         self.everybody(|screen| screen.keys[key as usize])
     }
 
+    /// Whatever a binding names that is up or down: a key, a pad's button or one on the screen.
+    fn button(&self, binding: &str) -> KeyState {
+        if let Some(label) = super::touch::parse_button_label(binding) {
+            self.touch_button(label)
+        } else if super::touch::is_touch_call(binding, "tap") {
+            self.touch_tap()
+        } else if let Some(pad) = super::pad::Pad::parse(binding) {
+            self.pad_button(pad)
+        } else {
+            self.key(button_key(binding))
+        }
+    }
+
     fn pad_button(&self, pad: super::pad::Pad) -> KeyState {
         #[cfg(feature = "dev")]
         self.note_pad(pad);
@@ -1311,15 +1324,7 @@ impl BoundField for Button {
         let mut held = false;
         let mut released = false;
         for binding in field.bindings {
-            let state = if let Some(label) = super::touch::parse_button_label(binding) {
-                input.touch_button(label)
-            } else if super::touch::is_touch_call(binding, "tap") {
-                input.touch_tap()
-            } else if let Some(pad) = super::pad::Pad::parse(binding) {
-                input.pad_button(pad)
-            } else {
-                input.key(button_key(binding))
-            };
+            let state = input.button(binding);
             let presses = if input.at_tick {
                 state.ticks
             } else {
@@ -1345,6 +1350,23 @@ impl BoundField for Button {
         } else {
             count
         };
+    }
+}
+
+impl BoundField for Pull {
+    const KIND: u8 = 32;
+
+    fn sample(&mut self, field: &Field<'_>, input: &DeviceInput<'_>) {
+        let mut value = Num::ZERO;
+        for binding in field.bindings {
+            let pad = super::pad::Pad::parse(binding);
+            value = value.max(match pad {
+                Some(pad) if pad.axis().is_some() => input.pad_axis(pad),
+                _ if input.button(binding).held => Num::ONE,
+                _ => Num::ZERO,
+            });
+        }
+        *self = Self::of(value);
     }
 }
 

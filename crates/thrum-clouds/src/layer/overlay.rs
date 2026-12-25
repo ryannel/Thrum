@@ -9,12 +9,17 @@ use thrum_render::{
 
 pub(crate) const PASS: &str = "cloud sky overlay";
 pub(crate) const DEFAULT_OVERLAY_SLICES: u32 = 8;
-// A 0.1-degree step distinguishes normal solar motion from a fast scrub.
-const FAST_SUN_STEP: f32 = 0.1_f32.to_radians();
+// A step of this many degrees distinguishes normal solar motion from a fast scrub.
+const FAST_SUN_STEP: f32 = 0.1;
+/// A change of coverage or type that the overlay follows at once. A scene with no rays reads its light
+/// from here, and when a turning sky waited for the next interval the light fell in steps.
+const CLOUD_STEP: f64 = 0.003;
 
 #[derive(Clone, Copy, PartialEq)]
 struct OverlayInput {
     tick: u64,
+    /// The coverage and the type of the clouds.
+    clouds: [f64; 2],
     camera: [f32; 3],
     epoch: EnvironmentEpoch,
     sun: TrueSun,
@@ -28,7 +33,8 @@ impl OverlayInput {
     }
 
     fn steady_matches(self, other: Self) -> bool {
-        if self.tick != other.tick {
+        let turned = |i: usize| (self.clouds[i] - other.clouds[i]).abs() > CLOUD_STEP;
+        if self.tick != other.tick || turned(0) || turned(1) {
             return false;
         }
         let cam_d2 = (0..3)
@@ -37,15 +43,24 @@ impl OverlayInput {
         if cam_d2 > 4.0 {
             return false;
         }
-        let a = glam::Vec3::from_array(self.sun.toward_sun);
-        let b = glam::Vec3::from_array(other.sun.toward_sun);
-        a.distance_squared(b) <= (0.5_f32.to_radians()).powi(2)
+        // Half a degree takes a fifth of the light away at dusk, and almost none at noon.
+        let low = other.sun.toward_sun[1] < 0.2;
+        !self.sun_moved(other, if low { 0.05 } else { 0.5 })
     }
 
-    fn solar_step(self, next: Self) -> bool {
-        let direction = glam::Vec3::from_array(self.sun.toward_sun);
-        let next_direction = glam::Vec3::from_array(next.sun.toward_sun);
-        direction.distance_squared(next_direction) > FAST_SUN_STEP * FAST_SUN_STEP
+    fn sun_moved(self, other: Self, degrees: f32) -> bool {
+        let [from, to] = [self, other].map(|input| glam::Vec3::from_array(input.sun.toward_sun));
+        from.distance_squared(to) > degrees.to_radians().powi(2)
+    }
+
+    /// Whether the hemisphere's light is out of date before the cube is. The clouds are drawn with it
+    /// in every frame, and in larger steps a deck flickered at sunset.
+    fn light_moved(self, next: Self) -> bool {
+        let same_sun = TrueSun {
+            toward_sun: self.sun.toward_sun,
+            ..next.sun
+        };
+        self.epoch != next.epoch || self.sun != same_sun || self.sun_moved(next, 0.02)
     }
 }
 
@@ -61,7 +76,8 @@ pub(super) struct Overlay {
     slices: u32,
     remaining: u32,
     pending_remaining: u32,
-    ambient_due: bool,
+    /// What the hemisphere's light was last worked out for, and what it is about to be.
+    ambient: [Option<OverlayInput>; 2],
 }
 
 impl Overlay {
@@ -79,6 +95,7 @@ impl Overlay {
         local_volumes: bool,
         has_coarse: bool,
         use_textures: bool,
+        deck_light: super::DeckLight,
     ) -> Self {
         let device = surface.device;
         let visibility = wgpu::ShaderStages::COMPUTE;
@@ -135,6 +152,7 @@ impl Overlay {
                         shapes.is_some(),
                         ground,
                         use_textures,
+                        deck_light,
                     ),
                     local_volumes,
                     has_coarse,
@@ -162,7 +180,7 @@ impl Overlay {
             slices: DEFAULT_OVERLAY_SLICES,
             remaining: 0,
             pending_remaining: 0,
-            ambient_due: false,
+            ambient: [None; 2],
         }
     }
 
@@ -231,9 +249,11 @@ impl Overlay {
         queue: &wgpu::Queue,
         frame: &ContributionFrame,
         environment: EnvironmentFrame,
+        clouds: [f64; 2],
         reset: bool,
     ) {
         let input = OverlayInput {
+            clouds,
             tick: if frame.time.capture {
                 frame.time.tick
             } else {
@@ -255,12 +275,13 @@ impl Overlay {
         };
         self.pending = None;
         self.row_count = 0;
+        let ambient_due = self.ambient[0].is_none_or(|old| {
+            old.light_moved(input) || (remaining > 0 && !old.hemisphere_matches(input))
+        });
+        self.ambient[1] = ambient_due.then_some(input);
         if remaining == 0 {
             return;
         }
-        self.ambient_due = self
-            .committed
-            .is_none_or(|old| !old.hemisphere_matches(input));
         let height = self.texture.height();
         // The cube stores absolute in-scatter. Retaining strips lit by an
         // earlier Sun makes the diffuse light and haze meter lag behind the
@@ -268,7 +289,9 @@ impl Overlay {
         let full = reset
             || self.committed.is_none()
             || (changed && frame.time.capture)
-            || self.committed.is_some_and(|old| old.solar_step(input));
+            || self
+                .committed
+                .is_some_and(|old| old.sun_moved(input, FAST_SUN_STEP));
         let row = if full {
             0
         } else {
@@ -290,11 +313,11 @@ impl Overlay {
     }
 
     pub(super) fn runs(&self) -> bool {
-        self.pending.is_some()
+        self.pending.is_some() || self.ambient_due()
     }
 
     pub(super) fn ambient_due(&self) -> bool {
-        self.ambient_due
+        self.ambient[1].is_some()
     }
 
     pub(super) fn encode(
@@ -304,6 +327,9 @@ impl Overlay {
         trace: &wgpu::BindGroup,
         shapes: Option<&crate::shapes::Shapes>,
     ) {
+        if self.row_count == 0 {
+            return;
+        }
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, environment.group(0), &[]);
         pass.set_bind_group(1, &self.output, &[]);
@@ -319,6 +345,9 @@ impl Overlay {
     }
 
     pub(super) fn submitted(&mut self) {
+        if let Some(input) = self.ambient[1].take() {
+            self.ambient[0] = Some(input);
+        }
         if let Some(input) = self.pending.take() {
             self.committed = Some(input);
             self.remaining = self.pending_remaining;

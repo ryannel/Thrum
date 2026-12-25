@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, path::PathBuf};
 use serde::Deserialize;
 
 use crate::{
-    ClipAsset, Error, Model, ModelAsset, ModelClip, Result, Sprite, SpriteAsset,
+    Car, ClipAsset, Error, Model, ModelAsset, ModelClip, Result, Sprite, SpriteAsset,
     data::{Stored, schema_id},
     frame::model::Solid,
     prefab::Prepared,
@@ -482,10 +482,17 @@ impl Assets {
                 {
                     result = self.model(&model.0, &format!("entity {}", identity.0));
                 }
+                if result.is_ok()
+                    && let Some(wheel) = page
+                        .component::<Stored<Car>>(handle)
+                        .and_then(|car| car.0.wheel_model())
+                {
+                    result = self.model(&wheel, &format!("the wheels of entity {}", identity.0));
+                }
             });
             result?;
         }
-        for (_, drawn) in game.authority.state.level3d.recipe.drawn() {
+        for (_, drawn) in game.authority.state.level3d.drawn() {
             if let crate::level3d::Drawn::Model(model, _) = drawn {
                 self.model(model, "the level")?;
             }
@@ -544,6 +551,9 @@ impl Assets {
             .and_then(|field| field.read().downcast_ref::<Model>())
         {
             self.model(model, &format!("prefab {}", prefab.name()))?;
+        }
+        if let Some(wheel) = wheel_of(prefab) {
+            self.model(&wheel, &format!("the wheels of prefab {}", prefab.name()))?;
         }
         for child in &prefab.children {
             self.prefab(&child.value)?;
@@ -605,6 +615,12 @@ pub(super) fn missing_model_clip(owner: &str, asset: ModelAsset, clip: ModelClip
         format!("model {:?} has no clip {:?}", asset.name, clip.clip),
         "Play a clip from the model's own module of the generated asset catalog.",
     )
+}
+
+/// The model that a prefab's car draws its wheels as.
+pub(crate) fn wheel_of(prefab: &Prepared) -> Option<Model> {
+    let car = prefab.field(Column::of::<Car>())?;
+    car.read().downcast_ref::<Car>()?.wheel_model()
 }
 
 fn missing_store() -> Error {

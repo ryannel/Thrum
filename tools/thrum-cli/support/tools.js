@@ -9,6 +9,7 @@ const shown = value => value === undefined ? "—" : JSON.stringify(value);
 const tick = value => `Tick ${value}`;
 const ms = nanos => `${(nanos / 1e6).toFixed(3)} ms`;
 const buttons = [...document.querySelectorAll("nav button")];
+const layerBoxes = [...document.querySelectorAll("#layers input")];
 const client = crypto.randomUUID();
 const replies = new Map(), subscriptions = new Map(), networkReplies = new Set();
 let serial = 0, outbox = [], connected = false, view = "entities";
@@ -16,7 +17,7 @@ let catalog, rows = [], fields = [], ordered = [], sort, selection, entityWatch,
 const historyLimit = 120;
 let history = [], review, entityDirty = false;
 let entityShape, generation = 0, reading = false, refreshDue = 0, settingsNodes = new Map();
-let gameStatus = null, statusPending = false, networkHistory = [], networkSynced = false;
+let gameStatus = null, statusPending = false, layersPending = false, networkHistory = [], networkSynced = false;
 
 function error(message) {
     $("error").hidden = !message;
@@ -58,7 +59,7 @@ function reset() {
     connected = false;
     catalog = undefined;
     gameStatus = null;
-    statusPending = false;
+    statusPending = layersPending = false;
     networkHistory = [];
     networkSynced = false;
     reading = false;
@@ -153,7 +154,16 @@ function readStatus() {
             readSettings();
         }
         $("connection").lastElementChild.textContent = connectionLabel();
+        readLayers(gameStatus.shows || {});
     });
+}
+/** What the game can have drawn over it, and what is. */
+function readLayers(shows) {
+    $("layers").hidden = Object.keys(shows).length === 0;
+    for (const box of layerBoxes) {
+        box.closest("label").hidden = !(box.value in shows);
+        if (!layersPending) box.checked = Boolean(shows[box.value]);
+    }
 }
 function switchView(next) {
     if (next === view) return;
@@ -203,6 +213,14 @@ function activate() {
     }
 }
 for (const button of buttons) button.onclick = () => switchView(button.dataset.view);
+for (const box of layerBoxes) box.onchange = () => {
+    layersPending = true;
+    const show = layerBoxes.filter(box => box.checked && !box.closest("label").hidden).map(box => box.value);
+    send("show", { show }, () => {
+        layersPending = false;
+        readStatus();
+    });
+};
 
 function options(select, names, none) {
     select.replaceChildren();

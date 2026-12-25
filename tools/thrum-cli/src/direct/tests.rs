@@ -1,5 +1,5 @@
+use crate::fs::{self, Run as _};
 use std::{
-    fs,
     path::{Path, PathBuf},
     process::Command,
     time::SystemTime,
@@ -19,7 +19,7 @@ impl Folder {
             std::env::temp_dir().join(format!("thrum-direct-{name}-{}", std::process::id()));
         let _old = fs::remove_dir_all(&folder);
         fs::create_dir_all(folder.join("compiler-commands")).unwrap();
-        Self(folder.canonicalize().unwrap())
+        Self(fs::canonicalize(&folder).unwrap())
     }
 }
 
@@ -37,7 +37,7 @@ fn wrap(folder: &Path, variables: &[(&str, &str)], arguments: &[&str]) -> String
         .current_dir(folder)
         .env("THRUM_KEEP_COMMANDS", folder.join("compiler-commands"))
         .envs(variables.iter().copied())
-        .output()
+        .run_and_read()
         .unwrap();
     assert!(output.status.success());
     String::from_utf8(output.stdout).unwrap().trim().to_owned()
@@ -281,7 +281,7 @@ fn a_new_toolchain_behind_the_same_name_is_noticed() {
     let manager = root.0.join("manager");
     let answers = |version: &str| {
         fs::write(&manager, format!("#!/bin/sh\necho {version}\n")).unwrap();
-        let data = fs::File::options().write(true).open(&manager).unwrap();
+        let data = fs::open_as(&manager, fs::File::options().write(true)).unwrap();
         data.set_modified(SystemTime::UNIX_EPOCH).unwrap();
         fs::set_permissions(&manager, fs::Permissions::from_mode(0o755)).unwrap();
     };

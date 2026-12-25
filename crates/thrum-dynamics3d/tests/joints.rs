@@ -215,6 +215,7 @@ impl World {
         let world = Joined {
             bodies: &mut self.bodies,
             joints: &mut self.joints,
+            cars: &mut [],
         };
         let mut events = Vec::new();
         self.step
@@ -1118,6 +1119,7 @@ fn a_joint_that_cannot_be_is_refused() {
             Joined {
                 bodies: &mut world.bodies,
                 joints: &mut world.joints,
+                cars: &mut [],
             },
             None,
             &mut world.contacts,

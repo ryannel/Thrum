@@ -1,5 +1,6 @@
+use crate::fs;
 use std::{
-    fs::{self, File},
+    fs::File,
     path::{Path, PathBuf},
     time::{Duration, SystemTime},
 };
@@ -138,6 +139,14 @@ fn each_kind_of_build_has_an_engine_of_its_own() {
     let page = engine.set("wasm32-unknown-unknown", Stage::Shipping);
     let flat = engine.set("wasm32-unknown-unknown", Stage::ShippingFlat);
     assert_ne!(page.folder, flat.folder);
+    // Cargo is not told what leaves the 3D renderer out, so it must not find the crates of the other.
+    let own = page.folder.ancestors().nth(2).unwrap();
+    for work in ["cargo", "cargo-flat"] {
+        assert!(
+            own.join(work).join("wasm32-unknown-unknown").is_dir(),
+            "{work}"
+        );
+    }
 }
 
 #[test]
@@ -166,7 +175,7 @@ fn the_engine_of_a_compiler_that_nobody_uses_is_deleted() {
     assert!(first.is_dir() && second.is_dir());
     // It says of itself when a game last asked for it.
     let used = first.ancestors().nth(2).unwrap().join("source");
-    let used = File::options().append(true).open(used).unwrap();
+    let used = fs::open_as(used, File::options().append(true)).unwrap();
     let month = Duration::from_hours(30 * 24);
     used.set_modified(SystemTime::now() - month).unwrap();
     let third = mac("1.2.0");
@@ -262,7 +271,7 @@ impl Released {
             let tar = tar
                 .args(["-cf", "-", "0a"])
                 .current_dir(folder.0.join(name));
-            zstd::encode_all(&tar.output().unwrap().stdout[..], 1).unwrap()
+            zstd::encode_all(&fs::Run::run_and_read(tar).unwrap().stdout[..], 1).unwrap()
         };
         fs::write(folder.0.join("macros.tar.zst"), packed("macros")).unwrap();
         let archive = packed("engine");
@@ -297,6 +306,11 @@ impl Released {
     }
 
     fn arrive(&self, compiler: &str) -> Result<Set, String> {
+        self.arrive_or(false, compiler)
+    }
+
+    /// `here` is what `THRUM_BUILD=source` asks for.
+    fn arrive_or(&self, here: bool, compiler: &str) -> Result<Set, String> {
         let fit = Fit {
             target: "computer".to_owned(),
             stage: Stage::Making,
@@ -307,7 +321,7 @@ impl Released {
             wrapper: None,
             home: self.folder.0.join("home"),
             shows: false,
-            here: false,
+            here,
         };
         let checkout = Checkout::around(&self.folder.0.join("crate"), &fit.home)?;
         parts::arrive(&checkout, &fit).map_err(|why| why.to_string())?;
@@ -352,6 +366,8 @@ fn a_released_engine_arrives_whole_or_not_at_all() {
     // The next build needs no download.
     fs::remove_file(release.folder.0.join("engine.tar.zst")).unwrap();
     assert_eq!(release.arrive("a").unwrap(), set);
+    // Nor is it compiled for somebody who needs another one compiled.
+    assert_eq!(release.arrive_or(true, "a").unwrap(), set);
     // The same number from another maker is another compiler.
     let why = release.arrive("b").unwrap_err();
     assert!(why.contains("0.2.0 needs Rust 1.0.0"), "{why}");
@@ -386,7 +402,7 @@ fn only_the_last_builds_object_files_stay() {
     let out = "debug/build/game/0123/out";
     let object = |name: &str, made: u64| {
         root.write(&format!("{out}/{name}"), name);
-        let file = File::open(root.0.join(out).join(name)).unwrap();
+        let file = fs::open(root.0.join(out).join(name)).unwrap();
         let made = SystemTime::UNIX_EPOCH + Duration::from_secs(made);
         file.set_modified(made).unwrap();
     };

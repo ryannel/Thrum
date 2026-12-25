@@ -1,7 +1,7 @@
 use std::{
     env,
     fs::{self, File},
-    path::Path,
+    path::{Path, PathBuf},
     thread,
     time::{Duration, Instant},
 };
@@ -10,6 +10,7 @@ use crowd_2d_view::{Arm, CrowdView, proof};
 use serde_json::json;
 use thrum_app::{
     InlineWorld,
+    arguments::{Argument, Given, Stop},
     capture_writer::{ImageWriter, SpoolEncoding},
     offscreen::Offscreen,
 };
@@ -22,15 +23,117 @@ mod band;
 
 type Failure = Box<dyn std::error::Error>;
 
-pub(super) fn proof() -> Result<(), Failure> {
-    let [action, count, width, height, view, output]: [String; 6] = env::args()
-        .skip(1)
-        .collect::<Vec<_>>()
-        .try_into()
-        .map_err(|_| "expected ACTION COUNT WIDTH HEIGHT whole|close OUTPUT")?;
-    let count = count.parse()?;
-    let extent = [width.parse()?, height.parse()?];
-    let output = Path::new(&output);
+/// What the program takes to draw the replay with no window and write down what happened.
+pub(super) const ARGUMENTS: &[Argument] = &[
+    Argument {
+        name: "--record",
+        value: "<what>",
+        says: "Draw the replay with no window and keep a record of it: crowd, crowd-costs, band, fixed, \
+               realtime, essentials-plain, essentials-dressed or essentials-drawn.",
+    },
+    Argument {
+        name: "--output",
+        value: "<path>",
+        says: "Where the record goes: a file, or a folder for the films fixed and realtime.",
+    },
+    Argument {
+        name: "--count",
+        value: "<bodies>",
+        says: "How many are in the crowd: 10000 unless this says so.",
+    },
+    Argument {
+        name: "--size",
+        value: "<width>x<height>",
+        says: "The size of its pictures in pixels: 1920x1080 unless this says so.",
+    },
+    Argument {
+        name: "--view",
+        value: "<whole|close>",
+        says: "Where the camera is: over the whole crowd unless this says close.",
+    },
+];
+
+/// One replay with no window.
+pub(super) struct Record {
+    action: String,
+    count: u32,
+    extent: [u32; 2],
+    close: bool,
+    output: PathBuf,
+}
+
+impl Record {
+    pub(super) fn read(given: Vec<Given>) -> Result<Self, Stop> {
+        let mut record = Self {
+            action: String::new(),
+            count: 10_000,
+            extent: [1920, 1080],
+            close: false,
+            output: PathBuf::new(),
+        };
+        for (name, value) in given {
+            let text = value.to_string_lossy().into_owned();
+            let wrong = |right: &str| Stop::Refused {
+                argument: format!("{name} {text}"),
+                cause: format!("expected {right}"),
+            };
+            match name {
+                "--record" => record.action = text,
+                "--output" => record.output = value.into(),
+                "--count" => {
+                    record.count = text.parse().map_err(|_| wrong("a number of bodies"))?;
+                }
+                "--size" => {
+                    let size = || {
+                        let (width, height) = text.split_once('x')?;
+                        Some([width.parse().ok()?, height.parse().ok()?])
+                    };
+                    record.extent = size().ok_or_else(|| wrong("a size such as 1920x1080"))?;
+                }
+                _ => {
+                    record.close = match text.as_str() {
+                        "whole" => false,
+                        "close" => true,
+                        _ => return Err(wrong("whole or close")),
+                    };
+                }
+            }
+        }
+        let known = [
+            "crowd",
+            "crowd-costs",
+            "band",
+            "fixed",
+            "realtime",
+            "essentials-plain",
+            "essentials-dressed",
+            "essentials-drawn",
+        ];
+        if !known.contains(&record.action.as_str()) {
+            return Err(Stop::Refused {
+                argument: format!("--record {}", record.action),
+                cause: format!("expected one of {}", known.join(", ")),
+            });
+        }
+        if record.output.as_os_str().is_empty() {
+            return Err(Stop::Refused {
+                argument: "--output".into(),
+                cause: "a record needs a path to go to".into(),
+            });
+        }
+        Ok(record)
+    }
+}
+
+pub(super) fn proof(record: &Record) -> Result<(), Failure> {
+    let Record {
+        action,
+        count,
+        extent,
+        close,
+        output,
+    } = record;
+    let (count, extent) = (*count, *extent);
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = wgpu::Backends::METAL;
     let instance = wgpu::Instance::new(descriptor);
@@ -43,10 +146,10 @@ pub(super) fn proof() -> Result<(), Failure> {
     if capabilities.adapter().backend != wgpu::Backend::Metal {
         return Err("Crowd requires a Metal adapter".into());
     }
-    let game = CrowdView::new(count, view == "close")?;
+    let game = CrowdView::new(count, *close)?;
     if matches!(action.as_str(), "fixed" | "realtime") {
         let mut runtime = Offscreen::new(game, &device, &capabilities, &queue, extent)?;
-        return capture(&mut runtime, &action, output);
+        return capture(&mut runtime, action, output);
     }
     if action == "band" {
         return band::record(&device, &queue, &capabilities, output);
@@ -315,6 +418,14 @@ fn resources(runtime: &Offscreen<CrowdView>, device: &wgpu::Device) -> serde_jso
 
 /// Pipelines and live-object deltas the generation has counted in play, when
 /// the build counts them (`creation-counters`).
+#[cfg(not(feature = "creation-counters"))]
+fn creations(
+    _: &thrum_render::runtime::FrameHost<crowd_2d_view::CrowdWorld, crowd_2d_view::CrowdScene>,
+) -> serde_json::Value {
+    serde_json::Value::Null
+}
+
+#[cfg(feature = "creation-counters")]
 fn creations(
     host: &thrum_render::runtime::FrameHost<crowd_2d_view::CrowdWorld, crowd_2d_view::CrowdScene>,
 ) -> serde_json::Value {

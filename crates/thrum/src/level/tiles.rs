@@ -374,7 +374,7 @@ impl Tileset {
             any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
         )
     ))]
-    pub(super) fn drawn(&self, glyph: char) -> Option<&str> {
+    pub(crate) fn drawn(&self, glyph: char) -> Option<&str> {
         self.glyphs.get(&glyph)?.tile.as_deref()
     }
 

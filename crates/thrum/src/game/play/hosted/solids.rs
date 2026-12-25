@@ -41,12 +41,13 @@ use super::{
     lands::Lands,
     level_models::{LevelModels, Soils},
     meshes::Mesh,
+    wheels::Wheels,
 };
 
 /// Rows a world slot owns: one for each mesh, and a second dome for a capsule's other end.
 const POOLS: u32 = FAR_DOME + 1;
 const FAR_DOME: u32 = 5;
-const _: () = assert!(Mesh::ALL.len() == FAR_DOME as usize);
+const _: () = assert!(Mesh::Dome as u32 + 1 == FAR_DOME);
 /// The most rows one model draws.
 pub(super) const PARTS: u32 = 3;
 /// How much brighter than sunlit white a surface with a glow of one is. Much brighter and the
@@ -98,16 +99,20 @@ pub(super) enum Owner {
     Slot(u32),
     /// A piece of the level.
     Piece(u64),
+    /// A wheel of a car.
+    Wheel(Entity),
 }
 
 /// What the renderer holds of the world, kept between pictures.
 struct Retained {
     level: LevelModels,
+    wheels: Wheels,
     /// The hills the scenes stand on, for a game with some.
     lands: Option<Lands>,
-    /// Each world slot's own material as the last extraction read it, then each level place's.
+    /// Each world slot's own material as the last extraction read it, then each level place's and
+    /// each wheel's.
     materials: Vec<Material>,
-    /// World slots and level places whose row of the table must be written in the next picture.
+    /// World slots, level places and wheels whose row of the table must be written in the next picture.
     changed: Vec<u32>,
     /// World slots whose row holds this screen's colours instead of the world's.
     dressed: Vec<u32>,
@@ -268,9 +273,9 @@ pub(super) fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterato
     };
     let pieces: [Option<Part>; PARTS as usize] = match model.solid {
         Solid::Capsule => {
-            let across = size[0];
-            let straight = (size[1] - across).max(0.0);
-            let ball = [across; 3];
+            let [across, tall, depth] = size;
+            let straight = (tall - across).max(0.0);
+            let ball = [across, across, depth];
             // The far dome hangs upside down: turned half round its front-to-back axis.
             let under = piece(FAR_DOME, -straight / 2.0, ball).map(|part| {
                 let [x, y, z] = part.basis;
@@ -282,7 +287,7 @@ pub(super) fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterato
             [
                 piece(Mesh::Dome as u32, straight / 2.0, ball),
                 under,
-                piece(Mesh::Tube as u32, 0.0, [across, straight, across]),
+                piece(Mesh::Tube as u32, 0.0, [across, straight, depth]),
             ]
         }
         // The cooked models draw it.
@@ -331,10 +336,13 @@ impl Solids {
         }
     }
 
-    /// Whether these rows hold everything another build of the game can put in a level.
+    /// Whether these rows hold everything another build of the game can put in a level, and its
+    /// cars.
     #[cfg(all(feature = "dev", target_os = "macos"))]
     pub(super) fn holds_levels_of(&self, game: &TestGame) -> bool {
-        self.retained.borrow().level.places() == LevelModels::places_in(game)
+        let retained = self.retained.borrow();
+        retained.level.places() == LevelModels::places_in(game)
+            && retained.wheels.room() == Wheels::cars_in(game, self.capacity)
     }
 
     /// Whether these hills, or none, are what another build of the game needs.
@@ -398,7 +406,13 @@ impl Solids {
         let mut level = LevelModels::new(game, 1 + capacity * POOLS, capacity, binding, soils);
         let places = level.places() as usize;
         let mut materials = vec![Material::matte(crate::Color::WHITE); slots + places];
-        level.follow(&game.authority.state.level3d.recipe, &mut materials, |_| ());
+        let wheels = Wheels::new(
+            Wheels::cars_in(game, capacity),
+            1 + capacity * POOLS + level.rows(),
+            capacity + level.places(),
+        );
+        materials.extend(wheels.materials());
+        level.follow(&game.authority.state.level3d, &mut materials, |_| ());
         if let Some(page) = game.runtime.latest() {
             page.visit(|handle, _| {
                 if let Some(model) = page.component::<Stored<Model>>(handle)
@@ -424,6 +438,7 @@ impl Solids {
             reported_rate: Cell::new(None),
             retained: RefCell::new(Retained {
                 level,
+                wheels,
                 lands,
                 materials,
                 changed: Vec::new(),
@@ -448,9 +463,11 @@ impl Solids {
         (self.look, self.reconstruction)
     }
 
-    /// What the player should be told of a level that cannot be drawn whole.
+    /// What the player should be told of a level or of wheels that cannot all be drawn.
     pub(super) fn take_notice(&self) -> Option<String> {
-        self.retained.borrow_mut().level.take_notice()
+        let mut retained = self.retained.borrow_mut();
+        let level = retained.level.take_notice();
+        level.or_else(|| retained.wheels.take_notice())
     }
 
     fn slot(&self, pool: u32, slot: u32) -> u32 {
@@ -477,7 +494,8 @@ impl Solids {
             return Some(Owner::Slot(place % self.capacity));
         }
         let retained = self.retained.borrow();
-        retained.level.piece_of(row).map(Owner::Piece)
+        let piece = retained.level.piece_of(row).map(Owner::Piece);
+        piece.or_else(|| retained.wheels.car_of(row).map(Owner::Wheel))
     }
 
     /// The rows that show the model of the entity in a world slot.
@@ -497,7 +515,7 @@ impl Solids {
     pub(super) fn scene(&self) -> Result<SyntheticScene, thrum_render::error::RenderError> {
         let retained = self.retained.borrow();
         let entities = self.capacity * POOLS + 1;
-        let rows = entities + retained.level.rows();
+        let rows = entities + retained.level.rows() + retained.wheels.rows();
         let mut scene = SyntheticScene::grid(1)?;
         let lamps = self.asked.lamps as usize + self.drawn_lamps;
         scene.local_lights = vec![SyntheticPointLight::DARK; lamps];
@@ -523,7 +541,7 @@ impl Solids {
             slots: (0..rows)
                 .map(|slot| {
                     let pool = slot.saturating_sub(1) / self.capacity.max(1);
-                    // A level's row names its mesh when it is placed.
+                    // A level's row and a wheel's name their mesh when they are placed.
                     SyntheticMeshChoice::Mesh(if slot < entities { mesh_of(pool) } else { 0 })
                 })
                 .collect(),
@@ -557,7 +575,7 @@ impl Solids {
         let changed = &mut retained.changed;
         retained
             .level
-            .follow(&state.level3d.recipe, &mut retained.materials, |material| {
+            .follow(&state.level3d, &mut retained.materials, |material| {
                 changed.push(material);
             });
         if let Some(lands) = &mut retained.lands {
@@ -622,6 +640,14 @@ impl Solids {
                     sink.push_row(row.with_previous(position, Some(from.basis)));
                 }
             });
+            // After the entities, whose cuts are counted by now.
+            let (cuts, changed) = (&retained.cuts, &mut retained.changed);
+            retained.wheels.follow(
+                page,
+                |handle| life(handle.generation, cuts[handle.slot as usize], false),
+                &mut retained.materials,
+                |material| changed.push(material),
+            );
         })
     }
 
@@ -700,7 +726,7 @@ impl Solids {
 
     /// Place what this picture shows elsewhere than the tick has it: the models a frame function
     /// dressed, the player's predicted character, all that is attached to them, whatever swings on
-    /// a turning parent, and the ground under a camera that has gone far.
+    /// a turning parent, the wheels of the cars, and the ground under a camera that has gone far.
     pub(super) fn rows(
         &self,
         game: &TestGame,
@@ -779,6 +805,9 @@ impl Solids {
         for entity in moved {
             place(rows, entity);
         }
+        retained.wheels.place(game, &page, showing, |row| {
+            rows.place(row);
+        });
     }
 
     /// The view and light of the picture the game last drew, or those its scene starts with
@@ -846,7 +875,10 @@ impl Solids {
         }
         let mut air = air(sky, start.ground.as_ref(), eye.y)?;
         if game.has_weather() {
-            air = air.with_view_volume().with_overlay_exposure_adaptation();
+            air = air
+                .with_view_volume()
+                .with_overlay_exposure_adaptation()
+                .with_overlay_state(game.sky_cover());
             seen = seen.with_overcast_adaptation()?;
         }
         Ok(SceneFrame {
@@ -1005,6 +1037,11 @@ mod tests {
             };
             near(span(model), [0.5, 3.5]);
             near(span(model.standing()), [2.0, 5.0]);
+        }
+        // Every piece of a capsule is as deep as its size says.
+        let flat = Model::capsule(0.5, 3).size(1, 3, 0.2);
+        for part in parts(flat, pose(Transform3d::ORIGIN), [1.0; 3]) {
+            assert!((part.basis[2][2].abs() - 0.2).abs() < 1e-5, "{part:?}");
         }
         // Shorter than its own ends, a capsule is a ball.
         assert!((span(Model::capsule(1, 0.5))[1] - 3.0).abs() < 1e-5);

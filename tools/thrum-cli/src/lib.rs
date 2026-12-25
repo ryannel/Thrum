@@ -22,6 +22,7 @@ mod editor;
 mod engine;
 mod export;
 mod figure;
+mod fs;
 mod get;
 mod inspect;
 mod launch;
@@ -510,7 +511,7 @@ fn dispatch(
                 && command.json
             {
                 let shot = if file.is_dir() {
-                    let record = std::fs::read(file.join("frames.json"))?;
+                    let record = fs::read(file.join("frames.json"))?;
                     let record: Value = serde_json::from_slice(&record)?;
                     json!({
                         "success": true, "folder": file, "rate": record["rate"],
@@ -607,23 +608,15 @@ fn prepared_game<T>(
     ready(&cargo, &output)
 }
 
-/// The SDK's features as `thrum export` resolves them for the game in `directory` on `target`
-/// (`mac`, `web`, `ios` or `server`), with `extra` Cargo options such as the `--features` that
-/// `thrum run` adds. The checkout's tests resolve a game that names this checkout's SDK by path.
+/// The SDK's features as `thrum export` resolves them for the game in `directory`, for each of `builds`: a
+/// target (`mac`, `web`, `ios` or `server`) and Cargo options such as the `--features` that `thrum run`
+/// adds. The checkout's tests resolve a game that names this checkout's SDK by path.
 #[doc(hidden)]
 pub fn export_features(
     directory: &Path,
     checkout: &Path,
-    target: &str,
-    extra: &[String],
-) -> std::result::Result<Vec<String>, String> {
-    let target = match target {
-        "mac" => ExportTarget::Mac,
-        "web" => ExportTarget::Web,
-        "ios" => ExportTarget::Ios,
-        "server" => ExportTarget::Server,
-        other => return Err(format!("unknown export target {other}")),
-    };
+    builds: &[(&str, &[String])],
+) -> std::result::Result<Vec<Vec<String>>, String> {
     let metadata = metadata::matched(directory, Some(checkout)).map_err(|e| e.to_string())?;
     let game = metadata::package(&metadata, directory).map_err(|e| e.to_string())?;
     let assets = catalog::Assets::empty(directory);
@@ -642,12 +635,23 @@ pub fn export_features(
         path,
         engine: engine::Settings::default(),
     };
-    let resolved = export::resolved_features(&cargo, target, extra).map_err(|e| e.to_string())?;
-    resolved
-        .into_iter()
-        .find(|(package, _)| package.as_str() == env!("THRUM_SDK_PACKAGE"))
-        .map(|(_, features)| features)
-        .ok_or_else(|| "Cargo did not resolve the SDK".to_owned())
+    let features = |&(target, extra): &(&str, &[String])| {
+        let target = match target {
+            "mac" => ExportTarget::Mac,
+            "web" => ExportTarget::Web,
+            "ios" => ExportTarget::Ios,
+            "server" => ExportTarget::Server,
+            other => return Err(format!("unknown export target {other}")),
+        };
+        let resolved =
+            export::resolved_features(&cargo, target, extra).map_err(|e| e.to_string())?;
+        resolved
+            .into_iter()
+            .find(|(package, _)| package.as_str() == env!("THRUM_SDK_PACKAGE"))
+            .map(|(_, features)| features)
+            .ok_or_else(|| "Cargo did not resolve the SDK".to_owned())
+    };
+    builds.iter().map(features).collect()
 }
 
 /// Test the installed tool's syntax without running a command.

@@ -6,6 +6,9 @@ use super::{
 };
 use crate::runtime::FrameError;
 
+mod place;
+pub use place::ScenePlace;
+
 /// Contributions in game-selected order. Empty lists add no graph passes.
 #[derive(Default)]
 pub struct SceneContributions {
@@ -15,6 +18,8 @@ pub struct SceneContributions {
     after_counts: Vec<usize>,
     staged: Option<Vec<bool>>,
     refused: std::cell::Cell<Option<&'static str>>,
+    /// The places whose member changes while the scene runs, by their index.
+    places: Vec<(usize, ScenePlace)>,
 }
 
 impl SceneContributions {
@@ -27,7 +32,21 @@ impl SceneContributions {
             after_counts: Vec::new(),
             staged: None,
             refused: std::cell::Cell::new(None),
+            places: Vec::new(),
         }
+    }
+
+    /// Add a place whose member the host changes while the scene runs, after the members there are.
+    /// It starts with what has been put there, or empty.
+    pub fn push_place(&mut self, place: ScenePlace) {
+        let first = place.take().unwrap_or_else(|| Box::new(place::Vacant));
+        self.places.push((self.entries.len(), place));
+        self.entries.push(first);
+    }
+
+    /// Add a member after the others.
+    pub fn push(&mut self, member: Box<dyn SceneContribution>) {
+        self.entries.push(member);
     }
 
     fn rebuild_members(
@@ -497,8 +516,15 @@ impl SceneContribution for SceneContributions {
         let before = sun_path.as_deref().copied();
         let primary_only = self.secondary_view_slots().is_empty();
         let mut changed = Vec::with_capacity(self.entries.len());
-        for entry in &mut self.entries {
-            let pending = entry.wants_reprepare();
+        let mut posted = vec![false; self.entries.len()];
+        for (index, place) in &self.places {
+            if let Some(member) = place.take() {
+                self.entries[*index] = member;
+                posted[*index] = true;
+            }
+        }
+        for (entry, posted) in self.entries.iter_mut().zip(posted) {
+            let pending = posted || entry.wants_reprepare();
             changed.push(pending);
             if pending {
                 entry.stage_reprepare(sun_path.as_deref_mut());
@@ -514,7 +540,8 @@ impl SceneContribution for SceneContributions {
         self.entries.iter_mut().all(|entry| entry.reprepare_ready())
     }
     fn wants_reprepare(&self) -> bool {
-        self.entries.iter().any(|entry| entry.wants_reprepare())
+        self.places.iter().any(|(_, place)| place.waits())
+            || self.entries.iter().any(|entry| entry.wants_reprepare())
     }
     fn effect_graph(&self) -> super::EffectGraph {
         Self::combined_graph(self.entries.iter().map(|entry| entry.effect_graph()))

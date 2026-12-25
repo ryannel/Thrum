@@ -73,11 +73,10 @@ inside the container.
 | `THRUM_MATCH_ORIGINS` | Unset | Websites whose pages may ask, as a comma-separated list of origins with no trailing slash |
 | `THRUM_MATCH_PROXIES` | Unset | Addresses or ranges of the proxy whose header is believed |
 | `THRUM_MATCH_PROXY_HEADER` | Unset | The header in which that proxy writes the player's address |
-| `THRUM_MATCH_GOOGLE_CLOUD` | Unset | JSON settings for a launcher that only runs against a local stand-in |
 
-Counts and times must be above zero. Set both proxy settings or neither. The service also remembers at most 65,536
-addresses a minute for each of the two counts. When a table is full, an address it does not know gets `too_many_requests`,
-and a higher allowance does not help.
+Counts and times must be above zero. Set both proxy settings or neither. An address here is a whole
+IPv4 address, or an IPv6 network of 64 bits, which is what a home or a phone is given. The service remembers at most 65,536
+of them for each of the two counts, and forgets the oldest for a new one.
 
 ## Requests and refusals
 
@@ -90,12 +89,14 @@ identity, as 64 lower-case hexadecimal characters.
 | `POST /resolve` | `{"code":"…","rule_set":"…"}` | `{"ticket":"…"}` |
 | `GET /health` | None | `{"in_use":0,"allowed":8}` |
 
+`in_use` counts the matches, and the ports another process held when the service last looked for a free one.
+
 A refusal is JSON of the form `{"reason":"busy"}`. Go by the word, not the status.
 
 | Word | Meaning |
 |---|---|
 | `full` | The machine has no room for another match. It does not mean that a match is full |
-| `too_many_requests` | This address has used its allowance, or the table of addresses is full |
+| `too_many_requests` | This address has used its allowance |
 | `host_did_not_start` | The host gave no usable report in time |
 | `other_build` | The player's game and the host are different builds |
 | `no_such_match` | No live match has that code. Ended and never issued look the same |
@@ -128,7 +129,7 @@ Another proxy must do four things, or one slow client can fill the service:
 
 1. Write the connecting player's address into the header itself. Never pass on a value the client sent.
 2. Read the whole request head, within about three seconds, before it opens a connection to the service.
-3. Hold each address to the same number of unfinished requests, counted once across all its workers and streams.
+3. Hold each address, as defined above, to the same number of unfinished requests, counted once across all its workers and streams.
 4. Answer `503` with `{"reason":"busy"}` at that limit, readable by the allowed origins, and pass every answer of the
    service through unchanged.
 
@@ -138,7 +139,7 @@ Another proxy must do four things, or one slow client can fill the service:
 |---|---|
 | The service is stopped in order | The match was stopped |
 | The service dies on a bare machine | The same: its hosts notice and say goodbye. A host that hangs keeps its port until you kill it |
-| The container is killed | A lost connection |
+| The container is killed | A lost connection, and after half a minute or more that the host does not answer |
 | A host crashes | A lost connection, and its code stops working |
 | The service starts again | Old codes find no match |
 
@@ -162,7 +163,6 @@ The reasons are in the module's design, `docs/plans/MATCH-HOSTING/DESIGN.md`, in
 `python3 scripts/match_hosting_linux.py container-match --evidence <folder>` builds the package on an Apple Silicon Mac
 with Docker, runs it, and joins its hosts from the Mac and Chrome. Run `linux-conformance` with it before hosting on another
 kind of Linux machine. `python3 scripts/match_hosting_exported_game.py` does the same with a real exported game: `prepare`,
-then `exported-game` and `saves-apart`. `scripts/match_hosting_proxy.py proxy-admission` proves the HTTPS proxy, and
-`scripts/match_hosting_google_cloud.py surviving-match` the launcher against its stand-in.
+then `exported-game` and `saves-apart`. `scripts/match_hosting_proxy.py proxy-admission` proves the HTTPS proxy.
 
 Two tabs of one browser share a seat, so play a second player from a private window.

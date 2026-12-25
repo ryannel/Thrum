@@ -7,6 +7,7 @@
 //! partner-grouped events, and puts to sleep each group that has been still long enough. A tick
 //! in which nothing moves ends as soon as it has seen that nothing changed.
 
+mod cars;
 mod events;
 mod fast;
 mod islands;
@@ -26,6 +27,7 @@ use thrum_sim3d::{Collider, ColliderIndex, FixedLevel, PartSlot, PlacedPart, Vec
 
 pub use self::joints::JointBreak;
 use self::{
+    cars::Cars,
     events::{TouchingEntry, emit_partner_events, touching_entry},
     islands::End,
     joints::Joints,
@@ -34,10 +36,11 @@ use self::{
     touch::Given,
 };
 use crate::{
-    Body, BodyKind, JointEntry, JointId,
+    Body, BodyKind, CarEntry, JointEntry, JointId,
     body::{Stillness, vec_is_finite},
     contacts::{
-        ContactEntry, ContactEvent, ContactKey, Contacts, Pieces, SensorOverlap, Surroundings,
+        ContactEntry, ContactEvent, ContactKey, Contacts, Pieces, Press, SensorOverlap,
+        Surroundings,
     },
 };
 
@@ -134,12 +137,15 @@ pub struct BodyEntry {
     pub body: Body,
 }
 
-/// The bodies of a world and the joints between them, as [`BodyStep::step_joined`] moves them.
+/// The bodies of a world, the joints between them and the cars among them, as
+/// [`BodyStep::step_joined`] moves them.
 pub struct Joined<'a> {
     /// Every body, in any order.
     pub bodies: &'a mut [BodyEntry],
     /// Every joint, in any order.
     pub joints: &'a mut [JointEntry],
+    /// Every car, in any order. One whose body is not there or not dynamic does nothing.
+    pub cars: &'a mut [CarEntry],
 }
 
 /// A step refused before it changed anything.
@@ -152,6 +158,8 @@ pub enum StepError {
     /// Two joints share an identity, or a joint is one that cannot be: [`crate::Joint::check`]
     /// says why.
     Joint(JointId),
+    /// Two cars share an identity, or a car is one that cannot be: [`crate::Car::check`] says why.
+    Car(StableId),
     /// The tick, sub-steps, gravity, report threshold, sleep settings or level material is
     /// invalid, or the level's piece identities repeat or are not one for each piece.
     Settings,
@@ -184,6 +192,7 @@ impl fmt::Display for StepError {
             Self::Duplicate(id) => write!(f, "duplicate body identity {}", id.0),
             Self::Body(id) => write!(f, "invalid body {}", id.0),
             Self::Joint(id) => write!(f, "invalid joint {} of {}", id.slot, id.owner.0),
+            Self::Car(id) => write!(f, "invalid car {}", id.0),
             Self::Settings => f.write_str("invalid step settings"),
             Self::BodyCapacity { count, limit } => {
                 write!(f, "body count {count} exceeds capacity limit {limit}")
@@ -226,6 +235,8 @@ pub struct StepStats {
     pub solved: usize,
     /// Joints solved.
     pub joints: usize,
+    /// Cars driven.
+    pub cars: usize,
     /// Partner-level contact and sensor events emitted.
     pub events: usize,
     /// The deepest overlap of any solved contact at the end of the step, in metres.
@@ -286,6 +297,7 @@ pub struct BodyStep {
     constraints: Vec<Constraint>,
     motions: Vec<Motion>,
     joints: Joints,
+    cars: Cars,
     next_entries: Vec<ContactEntry>,
     next_sensors: Vec<SensorOverlap>,
     next_left: Vec<BodyEntry>,
@@ -316,6 +328,12 @@ impl BodyStep {
     /// What the last step did.
     pub fn stats(&self) -> StepStats {
         self.stats
+    }
+
+    /// Where the bodies that the last step moved pressed something, in a tick this long.
+    pub fn presses(&self, tick: N) -> impl Iterator<Item = Press> + '_ {
+        let contacts = self.constraints.iter();
+        contacts.flat_map(move |contact| contact.pressed(&self.motions, tick))
     }
 
     /// The joints that broke in the last step, in identity order.
@@ -481,17 +499,18 @@ impl BodyStep {
         let world = Joined {
             bodies,
             joints: &mut [],
+            cars: &mut [],
         };
         self.step_joined(tick, settings, world, level, contacts, events)
     }
 
-    /// Advance bodies and the joints between them one tick, as [`Self::step_with_level`] does
-    /// bodies alone. A joint whose body is gone breaks, and so does one that carries more than it
-    /// can: [`Self::breaks`] says which.
+    /// Advance bodies, the joints between them and the cars among them one tick, as
+    /// [`Self::step_with_level`] does bodies alone. A joint whose body is gone breaks, and so does
+    /// one that carries more than it can: [`Self::breaks`] says which. A car uses up its wish.
     ///
     /// # Errors
-    /// Same as [`Self::step_with_level`], and a joint that cannot be. Nothing is changed on
-    /// refusal.
+    /// Same as [`Self::step_with_level`], and a joint or a car that cannot be. Nothing is changed
+    /// on refusal.
     ///
     /// # Panics
     /// More than `u32::MAX` bodies or placed parts.
@@ -504,19 +523,29 @@ impl BodyStep {
         contacts: &mut Contacts,
         events: &mut Vec<ContactEvent>,
     ) -> Result<(), StepError> {
-        let Joined { bodies, joints } = world;
+        let Joined {
+            bodies,
+            joints,
+            cars,
+        } = world;
         Self::validate_inputs(settings, bodies, level)?;
         self.order_bodies(bodies)?;
         self.compare_with_last(bodies, contacts);
         self.refuse_invalid(bodies)?;
         self.order_joints(joints)?;
+        self.order_cars(cars)?;
         self.note_surroundings(settings, level)?;
         self.place(bodies)?;
         self.stats = StepStats {
             indexed_parts: self.placement.slots.len(),
             ..StepStats::default()
         };
-        if !self.wake(bodies, joints, level, contacts) {
+        let world = Joined {
+            bodies,
+            joints,
+            cars,
+        };
+        if !self.wake(&world, level, contacts) {
             self.stats.asleep = self.asleep.iter().filter(|&&asleep| asleep).count();
             self.keep_surroundings(contacts);
             return Ok(());
@@ -527,10 +556,11 @@ impl BodyStep {
         self.supports.clear();
         self.sensor_pairs.clear();
         self.find_pairs(bodies, 1);
-        self.wake_struck(bodies);
+        self.wake_struck(settings, bodies, cars);
         self.start_motions(bodies);
         let rates = Rates::new(settings);
         self.start_joints(bodies, joints);
+        self.start_cars(settings, bodies, cars, level);
         let given = Given {
             settings,
             rates: &rates,
@@ -550,9 +580,11 @@ impl BodyStep {
             &mut self.motions,
             &mut self.constraints,
             &mut self.joints,
+            &mut self.cars,
         );
         self.hold_hearts(&given);
         self.read_joints(settings, bodies, joints);
+        self.read_cars(settings);
         self.evaluate_sensors(bodies, contacts)?;
         self.collect(tick, settings, contacts);
 
@@ -568,6 +600,7 @@ impl BodyStep {
         // Commit all mutations atomically now that every refusal check has passed.
         self.commit(bodies, contacts);
         self.commit_joints(joints, contacts);
+        self.commit_cars(cars, contacts);
         events.extend_from_slice(&self.pending_events);
         Ok(())
     }

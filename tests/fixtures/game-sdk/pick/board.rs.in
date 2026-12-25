@@ -4,12 +4,18 @@ use thrum::prelude::*;
 
 const FLOOR: Layer = Layer::new("floor");
 
-#[derive(Scene)]
-pub struct Board;
-
 /// Goes round the middle.
 #[derive(Component)]
 pub struct Ship;
+
+#[derive(Content)]
+pub struct Floor {
+    pub tiles: Tilemap,
+}
+
+ids! {
+    const BLOCKS: Id<Floor> = "blocks";
+}
 
 prefabs! {
     const SHIP: Prefab = "ship";
@@ -17,10 +23,13 @@ prefabs! {
 
 pub fn prefabs(game: Game) -> Game {
     game.prefab(SHIP, PrefabDef::new((Sprite::new(art::ship::SHIP), Ship)))
+        .component::<Light2d>()
+        .content::<Floor>("floors")
 }
 
-pub fn board(scene: &mut Scene<Board>) {
+pub fn enter(scene: &mut Scene) {
     scene.background(Color::NIGHT);
+    scene.lighting(Lighting2d::ambient(Color::rgb(0.6, 0.6, 0.6)));
     scene.camera(Camera2d::exactly(24.0, 18.0));
     scene.tiles(Tileset::new(art::MARKS).tile_size(1).draws('#', art::marks::BLOCK).solid('#', FLOOR));
     scene.on_enter(build);
@@ -28,15 +37,17 @@ pub fn board(scene: &mut Scene<Board>) {
     scene.each_frame(show);
 }
 
-fn build(mut entities: Entities, mut level: LevelMut2d) {
-    level.add_tiles(&Tilemap::from_rows(["####", "...."]), vec2(-2, -7)); // @tiles
+fn build(floors: Content<Floor>, mut entities: Entities, mut level: LevelMut2d) {
+    level.add_tiles(&floors.get(BLOCKS).tiles, vec2(-2, -7)); // @tiles
     entities.spawn(SHIP.at(0, 0)); // @ship
     entities.spawn((Transform2d::at(6, 4), Light2d::point(Color::rgb(1.0, 0.8, 0.5), 3))); // @lamp
 }
 
-fn circle(at: &mut Transform2d, _: With<Ship>, tick: Tick) {
-    let way = Angle::degrees(tick.seconds() * 60);
-    at.position = vec2(way.cos(), way.sin()) * num(3);
+fn circle(mut ships: Query<&mut Transform2d, With<Ship>>, tick: Tick) {
+    let way = Angle::degrees(tick.seconds().num() * 60);
+    for at in &mut ships {
+        at.position = vec2(way.cos(), way.sin()) * num(3.0);
+    }
 }
 
 fn show(ships: Query<&Pose2d, With<Ship>>, mut draw: Draw2d, mut ui: Ui) {

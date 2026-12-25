@@ -4,6 +4,8 @@
 #[global_allocator]
 static ALLOCATOR: thrum_test_support::CountingAllocator = thrum_test_support::CountingAllocator;
 
+#[cfg(feature = "native")]
+mod link_life;
 mod link_script;
 
 #[cfg(feature = "native")]

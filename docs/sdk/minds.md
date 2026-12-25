@@ -174,7 +174,8 @@ The 400 walkers nearest a player steer every tick, or as many as you say:
 
 ## See it, and test it
 
-Ask `thrum mcp`'s [`picture`](agent.md) with `minds: true`, and the game is drawn with the ground its walkers know and
+Choose **Ground and ways** on the [tools page](tools.md#draw-over-the-game), or ask `thrum mcp`'s [`picture`](agent.md)
+with `show` of `["minds"]`, and the game is drawn with the ground its walkers know and
 everybody's way over it. The tile of ground that is missing, or the way that ends at a wall, shows at once.
 
 A test steps the game until somebody has got there:

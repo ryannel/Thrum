@@ -144,7 +144,9 @@ method is Majercik and others' dynamic diffuse probes, with the 2021 paper's pro
   together stayed far enough to one side of their means, it takes most of each new sample for some updates. One stray
   sample is never enough: a ray that chances on a small bright spot looks like a change to its own probe. A room
   brightens with the door that opens it. One with white walls, which pass light on many times, goes on filling for about
-  two seconds. When the Sun's direction or strength changes enough every probe keeps less for some frames.
+  two seconds. When the Sun's direction or strength changes enough, or the cloud in the sky
+  (`AtmosphereFrame::with_overlay_state`), every probe keeps less for some frames. Left to find a closing sky by
+  themselves, neighbours found it at different times and mottled the ground.
 - **A probe's ray stands for the patch its share of the sphere covers.** A lamp 10 cm from a wall lights a spot on it
   that one ray in hundreds meets, so the light in a still room jumped whenever one did. The lamp's light on a hit is
   spread over the patch, as if the lamp were further from the wall, and all the rays together bring nearly what they

@@ -38,21 +38,129 @@ fn a_setter_leaves_the_rest_of_a_turn_alone() {
 /// Cover and kind through a turn, at each hundredth.
 fn path(from: Weather, to: Weather) -> Vec<Conditions> {
     (0..=100)
-        .map(|at| from.to.turned(&to.to, Num::ratio(at, 100)))
+        .map(|at| from.to.turned(to.to, Num::ratio(at, 100)))
         .collect()
 }
 
 #[test]
-fn heaps_never_grow_in_a_deck_that_is_still_there() {
-    for deck in [Weather::overcast(), Weather::rainy(), Weather::storm()] {
-        for heaps in [Weather::fair(), Weather::cloudy()] {
-            let steps = path(deck, heaps);
-            assert_eq!((steps[0], steps[100]), (deck.to, heaps.to));
-            let hidden = |step: &&Conditions| step.kind > deck.to.kind && step.kind < heaps.to.kind;
-            assert!(steps.iter().filter(hidden).all(|step| step.cover < 0.001));
-            let gathered = path(heaps, deck);
-            assert_eq!((gathered[0], gathered[100]), (heaps.to, deck.to));
-            assert_eq!(gathered[80].cover, deck.to.cover);
+fn a_sky_closes_and_opens_at_an_even_pace() {
+    let skies = [
+        Weather::fair(),
+        Weather::cloudy(),
+        Weather::overcast(),
+        Weather::rainy(),
+        Weather::storm(),
+    ];
+    for (at, open) in skies.iter().enumerate() {
+        for shut in &skies[at + 1..] {
+            let closing = path(*open, *shut);
+            assert_eq!((closing[0], closing[100]), (open.to, shut.to));
+            assert!(
+                closing
+                    .windows(2)
+                    .all(|pair| { pair[1].kind <= pair[0].kind && pair[1].cover >= pair[0].cover })
+            );
+            // Banks close as far as each kind can, and heaps do not go before the banks are there.
+            for step in &closing {
+                let most = cover::most(step.kind);
+                assert!(step.cover >= most * 0.93 || step.kind > 0.5, "{step:?}");
+                assert!(step.cover <= most, "{step:?}");
+            }
+            let opening = path(*shut, *open);
+            for (at, step) in opening.iter().enumerate() {
+                let same = closing[100 - at];
+                assert!(
+                    (step.kind - same.kind).abs() < 0.001,
+                    "{at}: {step:?} {same:?}"
+                );
+                assert!(
+                    (step.cover - same.cover).abs() < 0.001,
+                    "{at}: {step:?} {same:?}"
+                );
+            }
+        }
+    }
+    // From the first bank to the last gap the sky needs a good part of the turn.
+    let storm = path(Weather::fair(), Weather::storm());
+    let broken = |step: &&Conditions| step.kind < 0.47 && step.kind > 0.38;
+    assert!(storm.iter().filter(broken).count() > 20);
+}
+
+#[test]
+fn a_cover_that_was_set_stays_through_a_turn() {
+    for share in [0.3, 0.7, 1.0] {
+        let mut weather = Weather::fair();
+        weather.turn_to(Weather::storm(), seconds(10));
+        run(&mut weather, 100);
+        weather.set_cover(num(share));
+        for _ in 0..500 {
+            assert!((weather.cover_now() - share).abs() < 0.0001);
+            run(&mut weather, 1);
+        }
+    }
+}
+
+#[test]
+fn banks_asked_for_more_than_they_can_cover_become_a_deck() {
+    let kinds = [0.3, 0.6, 0.7, 0.8, 0.9, 1.0].map(|share| {
+        let mut weather = Weather::cloudy().cover(num(share));
+        assert_eq!(weather.cover_now(), num(share));
+        let kind = weather.now().kind;
+        assert!(cover::most(kind) >= share - 0.0001, "{share} at {kind:?}");
+        // Less cover brings the banks back.
+        weather.set_cover(num(0.5));
+        assert_eq!(weather.now().kind, Weather::cloudy().to.kind);
+        kind
+    });
+    assert_eq!(kinds[0], kinds[1]);
+    assert!(kinds[1..].windows(2).all(|pair| pair[1] < pair[0]));
+    // Heaps and decks keep their kind at any cover.
+    for weather in [Weather::fair(), Weather::overcast(), Weather::storm()] {
+        assert_eq!(weather.cover(1).now().kind, weather.to.kind);
+    }
+}
+
+/// No tick of a turn takes the cover or the kind far, wherever the turn starts and whatever it replaces.
+#[test]
+fn a_turn_never_rushes() {
+    let custom = |cover: f32, kind: f32| {
+        let mut weather = Weather::fair().cover(num(cover));
+        weather.to.kind = num(kind);
+        weather.from.kind = num(kind);
+        weather
+    };
+    let opens = [
+        Weather::fair(),
+        Weather::fair().cover(1),
+        custom(0.1, 0.51),
+        custom(0.1, 0.49),
+        custom(0.8, 0.55),
+        Weather::cloudy().cover(0.2),
+        Weather::cloudy().cover(0.9),
+    ];
+    let shuts = [
+        Weather::cloudy(),
+        Weather::storm(),
+        Weather::storm().cover(0.4),
+        Weather::overcast().cover(0.43),
+    ];
+    for open in opens {
+        for shut in shuts {
+            for [from, to] in [[open, shut], [shut, open]] {
+                let mut weather = from;
+                let mut last = weather.now();
+                weather.turn_to(to, seconds(40));
+                for tick in 0..2400 {
+                    run(&mut weather, 1);
+                    let now = weather.now();
+                    let [cover, kind] = [now.cover - last.cover, now.kind - last.kind];
+                    assert!(
+                        cover.abs() < 0.004 && kind.abs() < 0.002,
+                        "tick {tick}: {last:?} {now:?}"
+                    );
+                    last = now;
+                }
+            }
         }
     }
 }

@@ -19,6 +19,8 @@ pub struct OverlayLayers {
     pub path: bool,
     /// The solid shapes.
     pub solids: bool,
+    /// The caller's own lines and dots.
+    pub marks: bool,
 }
 
 impl Default for OverlayLayers {
@@ -29,6 +31,7 @@ impl Default for OverlayLayers {
             tiles: true,
             path: true,
             solids: true,
+            marks: true,
         }
     }
 }

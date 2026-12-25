@@ -42,7 +42,7 @@ pub(super) mod loading;
 mod look;
 mod meshes;
 #[cfg(feature = "dev")]
-mod minds;
+mod overlay;
 // Only tools ask for it, and Cargo cannot tie a dependency to two features at once.
 #[cfg(not(feature = "dev"))]
 use thrum_nav_overlay as _;
@@ -61,6 +61,7 @@ mod shapes;
 mod solids;
 #[cfg(target_os = "macos")]
 mod watched;
+mod wheels;
 use flat::{camera_view, picture_lights, push_drawn_sprites, rectangle, scene_lighting};
 #[cfg(feature = "ui")]
 use keys::key_code;
@@ -124,9 +125,12 @@ impl DevFrames {
 #[cfg(all(feature = "dev", target_os = "macos"))]
 struct FocusOnOpen;
 
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "the window's last readings are independent of one another"
+#[cfg_attr(
+    any(feature = "ui", target_os = "macos"),
+    expect(
+        clippy::struct_excessive_bools,
+        reason = "the window's last readings are independent of one another"
+    )
 )]
 pub(super) struct Hosted {
     game: Option<RunningGame>,
@@ -1151,9 +1155,9 @@ pub(super) struct World {
     dev_frames: Option<Arc<DevFrames>>,
     #[cfg(feature = "dev")]
     next_dev_frame: Option<Instant>,
-    /// Draws what walkers have in mind, in a game that has any.
+    /// What the tools draw over a game that has something to show.
     #[cfg(feature = "dev")]
-    minds: Option<minds::Minds>,
+    overlay: Option<overlay::Overlay>,
     overload: Option<u64>,
     pad: Option<Box<dyn PadRoute>>,
     /// What the pictures wait for, shared with the scene source.
@@ -1305,7 +1309,7 @@ impl World {
         self.input.lock().expect("iOS platform input").push(event);
     }
 
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(all(feature = "ui", target_arch = "wasm32"))]
     pub(super) fn set_touch_visible(&self, visible: bool) {
         if visible {
             self.game.borrow_mut().screen.input.show_touch();
@@ -1659,16 +1663,11 @@ impl FrameWorld for World {
                 #[cfg(target_os = "macos")]
                 game.cut_after_unseen_ticks()
                     .map_err(|error| FrameError::World(error.to_string()))?;
-                let link = game.dev_link.as_ref().filter(|link| link.picture.is_some());
-                let wanted = link.is_some_and(|link| link.picture_minds);
-                #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
-                if wanted {
-                    game.step_for_minds()
-                        .map_err(|error| FrameError::World(error.to_string()))?;
-                }
-                // The picture is taken of the first frame that draws them.
-                let minds = self.minds.as_ref();
-                let drawn = minds.is_none_or(|minds| minds.show(game, wanted));
+                // The picture is taken of the first frame that draws what it should show.
+                let over = self.overlay.as_ref().map(|over| over.begin(game));
+                let drawn = over
+                    .unwrap_or(Ok(true))
+                    .map_err(|error| FrameError::World(error.to_string()))?;
                 let missing = self.loading.as_ref().map(SceneState::borrow_mut);
                 let missing = missing.filter(|loading| loading.waits());
                 let link = game.dev_link.as_ref().filter(|_| drawn);
@@ -1919,7 +1918,9 @@ pub(super) struct Source {
     /// Hands what `Draw3d` drew to the contribution that shows it, in a game that takes it.
     drawn3d: Option<Box<dyn drawn3d::Write>>,
     /// Where the weather of a 3D game's pictures is posted, when any of its scenes has some.
-    clouds: Option<outdoors::Clouds>,
+    outdoors: Option<outdoors::Outdoors>,
+    #[cfg(feature = "dev")]
+    overlay: Option<overlay::Overlay>,
     /// The screen's clock at the last picture.
     clock: Cell<Duration>,
     /// This host frame has drawn a picture.
@@ -2078,7 +2079,13 @@ impl SceneSource<Arc<PublicationPage>> for Source {
             .map_or_else(ExtractReport::default, |solids| {
                 let mut game = self.game.borrow_mut();
                 let report = solids.extract(into, page, &game);
-                game.storage.notices.extend(solids.take_notice());
+                let water = self
+                    .outdoors
+                    .as_ref()
+                    .and_then(outdoors::Outdoors::take_notice);
+                game.storage
+                    .notices
+                    .extend(solids.take_notice().into_iter().chain(water));
                 report
             })
     }

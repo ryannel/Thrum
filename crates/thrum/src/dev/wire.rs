@@ -47,9 +47,13 @@ pub(crate) enum Request {
         /// picture serves them.
         #[serde(default)]
         step: u32,
-        /// Draw what the walkers have in mind over the game: the ground they walk on and their ways.
+        /// What to draw over the game in this picture.
         #[serde(default)]
-        minds: bool,
+        show: Vec<Layer>,
+    },
+    /// Draw these over the running game from now on, for the player to see.
+    Show {
+        show: Vec<Layer>,
     },
     /// What one pixel of the picture is, and why it looks as it does. With no place, what the
     /// person points at.
@@ -240,9 +244,36 @@ pub(crate) struct Pointed {
     /// Mark it for the person at the screen. With no place and no entity, take the mark away.
     #[serde(default)]
     pub(crate) show: bool,
-    /// Draw the game without one part of its picture at a time as well.
+    /// Explain its light as well, and with true draw the game without one part of its picture at a
+    /// time.
     #[serde(default)]
-    pub(crate) parts: bool,
+    pub(crate) parts: Option<bool>,
+}
+
+/// Something that is drawn over a 3D game for whoever makes it.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Layer {
+    /// The ground that walkers know, and their ways.
+    Minds,
+    /// The joints between bodies, how hard things press each other, and the wheels of cars.
+    Physics,
+}
+
+/// Which layers are drawn.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct Layers {
+    pub(crate) minds: bool,
+    pub(crate) physics: bool,
+}
+
+impl Layers {
+    pub(crate) fn of(layers: &[Layer]) -> Self {
+        Self {
+            minds: layers.contains(&Layer::Minds),
+            physics: layers.contains(&Layer::Physics),
+        }
+    }
 }
 
 /// A pixel an agent asked about, until the host has drawn the answer.
@@ -295,8 +326,10 @@ pub(crate) struct Connection {
     pub(crate) picture: Option<u64>,
     /// Ticks to step once the outstanding picture's capture is armed.
     pub(crate) picture_steps: u32,
-    /// Whether the picture shows what the walkers have in mind.
-    pub(crate) picture_minds: bool,
+    /// What the outstanding picture shows over the game.
+    pub(crate) picture_shows: Layers,
+    /// What every picture shows over it.
+    pub(crate) always_shows: Layers,
     /// Solo sessions without a display sample the screen on each game tick.
     #[cfg(all(feature = "play", target_os = "macos"))]
     pub(crate) offscreen_extent: Option<[u32; 2]>,
@@ -367,6 +400,16 @@ impl Connection {
         false
     }
 
+    /// What the next picture shows over the game.
+    #[cfg(feature = "play")]
+    pub(crate) fn shows(&self) -> Layers {
+        let asked = self.picture.map_or_default(|_| self.picture_shows);
+        Layers {
+            minds: self.always_shows.minds || asked.minds,
+            physics: self.always_shows.physics || asked.physics,
+        }
+    }
+
     pub(crate) fn open(address: Address) -> std::io::Result<Self> {
         Ok(Self::new(Link::open(address.0)?))
     }
@@ -381,7 +424,8 @@ impl Connection {
             link,
             picture: None,
             picture_steps: 0,
-            picture_minds: false,
+            picture_shows: Layers::default(),
+            always_shows: Layers::default(),
             #[cfg(all(feature = "play", target_os = "macos"))]
             offscreen_extent: None,
             #[cfg(feature = "play")]

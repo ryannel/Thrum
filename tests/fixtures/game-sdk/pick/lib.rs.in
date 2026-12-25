@@ -1,19 +1,15 @@
 // One of everything a picture can hold, for a tool that asks what a pixel is. `scripts/sdk_pick.py`
-// asks, and finds the line that made a thing by the name in the comment at its end.
+// asks, and finds the line that made a thing by the name in the comment at its end. It writes the
+// name of the scene, `yard` in 3D or `board` in 2D, where this says SCENE.
 mod art;
 mod rules;
 
-use rules::{board, yard};
 use thrum::prelude::*;
 
 pub fn game() -> Game {
     Game::new("Pick")
         .tick_rate(60)
         .add(rules_module!(crate::rules))
-        .component::<Light3d>()
-        .component::<Light2d>()
-        .add(yard::prefabs)
-        .add(board::prefabs)
-        .scene(yard::yard)
-        .scene(board::board)
+        .scene(rules::SCENE::enter)
+        .add(rules::SCENE::prefabs)
 }

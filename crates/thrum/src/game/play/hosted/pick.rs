@@ -15,7 +15,7 @@ use thrum_render::{
     sprite::SpriteRow,
 };
 
-use super::{DeviceEvent, PointerEvent, Source, drawn3d, extraction, props, solids};
+use super::{DeviceEvent, PointerEvent, Source, drawn3d, extraction, props, solids, wheels};
 use crate::{
     Entity, Model, Shape2d, Sprite, TestGame, Vec3,
     data::Stored,
@@ -32,6 +32,8 @@ const LAMPS: usize = 6;
 #[derive(Clone, Debug)]
 struct Named {
     kind: &'static str,
+    /// Which shape, of those that a frame function draws in 2D.
+    shape: Option<&'static str>,
     asset: Option<String>,
     /// The entity it was drawn on.
     on: Option<Entity>,
@@ -42,6 +44,7 @@ impl Named {
     fn plain(kind: &'static str) -> Self {
         Self {
             kind,
+            shape: None,
             asset: None,
             on: None,
             made: Made::default(),
@@ -127,6 +130,7 @@ impl Source {
         let bursts = particles.map_or(&[][..], |particles| &particles.groups);
         let bursts = bursts.iter().map(|group| Named {
             kind: "particles",
+            shape: None,
             asset: called(group.effect.label),
             on: on(group.spot),
             made: group.made,
@@ -144,6 +148,7 @@ impl Source {
         let decals = drawn.map_or(&[][..], |drawn| &drawn.shown_decals);
         let decals = decals.iter().map(|decal| Named {
             kind: "decal",
+            shape: None,
             asset: called(decal.drawn.sprite.label),
             on: decal.drawn.on,
             made: decal.made,
@@ -219,6 +224,7 @@ impl Source {
             if row.is_some() {
                 let named = Named {
                     kind: "sprite",
+                    shape: None,
                     asset: called(sprite.asset.label),
                     on: None,
                     made: sprite.made,
@@ -229,6 +235,7 @@ impl Source {
         runs.extend(looks.bursts.iter().map(|burst| {
             let named = Named {
                 kind: "particles",
+                shape: None,
                 asset: called(burst.effect.label),
                 on: None,
                 made: burst.made,
@@ -241,16 +248,17 @@ impl Source {
             let mut rows: Vec<SpriteRow> = Vec::new();
             let one = std::slice::from_ref(shape);
             super::push_drawn_shapes(&mut rows, one, camera, [1.0; 2], view.pixels_per_unit);
-            let kind = match shape.kind {
-                crate::DrawnShapeKind::Rect => "rectangle",
+            let (kind, called) = match shape.kind {
+                crate::DrawnShapeKind::Rect => ("shape", Some("rect")),
                 crate::DrawnShapeKind::Line { .. } | crate::DrawnShapeKind::Polyline { .. } => {
-                    "line"
+                    ("line", None)
                 }
-                crate::DrawnShapeKind::Circle => "circle",
-                crate::DrawnShapeKind::Ring => "ring",
-                crate::DrawnShapeKind::Shape(_) => "shape",
+                crate::DrawnShapeKind::Circle => ("shape", Some("circle")),
+                crate::DrawnShapeKind::Ring => ("shape", Some("ring")),
+                crate::DrawnShapeKind::Shape(_) => ("shape", None),
             };
             let named = Named {
+                shape: called,
                 made,
                 ..Named::plain(kind)
             };
@@ -260,6 +268,7 @@ impl Source {
             for (particle, &made) in particles.settled.iter().zip(&particles.settled_made) {
                 let named = Named {
                     kind: "particles",
+                    shape: None,
                     asset: called(particle.effect.label),
                     on: None,
                     made,
@@ -377,8 +386,15 @@ impl Source {
                     Some(solids::Owner::Ground) => ground(game, of),
                     Some(solids::Owner::Slot(slot)) => slot_told(game, names, slot),
                     Some(solids::Owner::Piece(piece)) => piece_told(game, names, piece, of),
+                    Some(solids::Owner::Wheel(car)) => wheel(entity_told(game, car)),
                     None => json!({"kind": "model"}),
                 }
+            }
+            Thing::Piece { system, key, .. }
+                if *system == COPIES && wheels::slot_of(*key).is_some() =>
+            {
+                let slot = wheels::slot_of(*key).unwrap_or(u32::MAX);
+                wheel(slot_told(game, names, slot))
             }
             Thing::Piece { system, key, part } if *system == COPIES => {
                 let mut told = props::piece_of(*key).map_or_else(
@@ -397,8 +413,18 @@ impl Source {
                 drawn_told(game, list.get(index as usize))
             }
             Thing::Piece { system, .. } => json!({"kind": "scenery", "system": system}),
-            Thing::System(system) if system.contains("land") => ground(game, of),
-            Thing::System(system) => json!({"kind": "scenery", "system": &**system}),
+            Thing::System(system) if **system == *thrum_land_gpu::OWNER => ground(game, of),
+            Thing::System(system) => {
+                let mut told = json!({"kind": "scenery", "system": &**system});
+                let poured = of.at.filter(|_| **system == *"water");
+                if let Some((piece, called, line)) =
+                    poured.and_then(|[x, _, z]| names.level.water_at([x, z]))
+                {
+                    told = json!({"kind": "water", "water": called, "piece": piece.0});
+                    made(&mut told, line);
+                }
+                told
+            }
             Thing::Sprite(slot) => self.sprite_told(game, names, *slot),
             Thing::Listed(row) => drawn_told(game, at_row(&names.listed, *row)),
             Thing::Interface(row) => interface_told(names, *row),
@@ -423,9 +449,24 @@ impl Source {
                 }
                 told
             }
-            Some(extraction::Owner::Tile { piece, sheet, cell }) => {
+            Some(extraction::Owner::Tile {
+                piece,
+                map,
+                sheet,
+                cell,
+            }) => {
+                let (tileset, _) = (game.authority.program).level(game.authority.state.scene);
+                let tile = maps.get(&map).and_then(|map| {
+                    let [across, down] = cell.map(u32::try_from);
+                    tileset.drawn(map.glyph_at((across.ok()?, down.ok()?)))
+                });
+                let name = |tile: &str| tile.rsplit('/').next().unwrap_or(tile).to_owned();
+                let asset = tile.map_or_else(
+                    || sheet.to_owned(),
+                    |tile| format!("{sheet}/{}", name(tile)),
+                );
                 let mut told = json!({
-                    "kind": "tile", "cell": cell, "asset": sheet, "piece": piece.0,
+                    "kind": "tile", "cell": cell, "asset": asset, "piece": piece.0,
                 });
                 made(&mut told, names.tiles.made(piece));
                 told
@@ -669,6 +710,12 @@ fn piece_told(game: &TestGame, names: &Names, piece: u64, of: &Picked) -> Value 
     told
 }
 
+/// A wheel, by the car that it is under.
+fn wheel(mut car: Value) -> Value {
+    car["kind"] = "wheel".into();
+    car
+}
+
 /// The soil at the place that was picked.
 fn soil(told: &mut Value, game: &TestGame, of: &Picked) {
     let Some(at) = of.at else {
@@ -678,14 +725,18 @@ fn soil(told: &mut Value, game: &TestGame, of: &Picked) {
     #[expect(clippy::cast_possible_truncation, reason = "a place in the world")]
     let [x, y, z] = at.map(|axis| crate::num(axis as f32));
     if let Some(soil) = level.soil_at(Vec3 { x, y, z }) {
-        told["soil"] = format!("{soil:?}").into();
+        told["soil"] = soil.to_string().into();
     }
 }
 
 /// The ground of the scene, which its rules did not put there.
 fn ground(game: &TestGame, of: &Picked) -> Value {
     let view = &game.views[game.authority.state.scene];
-    let mut told = json!({"kind": "ground", "scene": view.label});
+    let mut told = json!({"kind": "ground"});
+    // A game with one scene need not name it.
+    if view.label != "()" {
+        told["scene"] = view.label.into();
+    }
     soil(&mut told, game, of);
     // A terrain that a rule loaded lies in place of the scene's own.
     let loaded = game.authority.state.level3d.recipe.terrain();
@@ -699,6 +750,9 @@ fn drawn_told(game: &TestGame, named: Option<&Named>) -> Value {
         return json!({"kind": "drawing"});
     };
     let mut told = json!({"kind": named.kind});
+    if let Some(shape) = named.shape {
+        told["shape"] = shape.into();
+    }
     if let Some(asset) = &named.asset {
         told["asset"] = asset.as_str().into();
     }

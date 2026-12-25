@@ -7,11 +7,11 @@
 //! with no rain bands every answer is the same to the bit.
 use crate::support;
 use std::sync::Arc;
-use support::{mm_h, pair, prepare};
-use thrum_rain_model::{Canopy, Profile, RainState, RingProfile, Shelter};
+use support::{mm_h, pair, prepare, rings as table};
+use thrum_rain_model::{Canopy, Profile, RainState, Shelter};
 use thrum_sea_model::LongWaves;
 use thrum_water_model::{
-    Bed, Body, BodyKind, Field, Map, RainBands, RainBandsProfile, RateHistory, RingTable, Stage,
+    Bed, Body, BodyKind, Field, Map, RainBands, RainBandsProfile, RateHistory, Stage,
 };
 
 const TICK: f64 = 1.0 / 60.0;
@@ -20,11 +20,6 @@ fn still() -> Field {
     Field {
         layers: std::array::from_fn(|_| LongWaves::new(Vec::new(), 0.0).expect("valid test case")),
     }
-}
-
-fn table() -> Arc<RingTable> {
-    static TABLE: std::sync::OnceLock<Arc<RingTable>> = std::sync::OnceLock::new();
-    Arc::clone(TABLE.get_or_init(|| Arc::new(RingProfile::default().table())))
 }
 
 /// The history committed at the tick a time falls in: 61 ticks, from a rate by tick.

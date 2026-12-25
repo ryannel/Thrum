@@ -19,10 +19,7 @@ use crate::{
         access::{Bindings, Column, Signature},
         params::Context,
     },
-    runtime::{
-        Authority, Candidate, Operation, SceneValue, State, Transition, collect_entities,
-        despawn_all,
-    },
+    runtime::{Authority, Candidate, Operation, SceneValue, State, Transition, despawn_all},
     time::PhaseTicks,
 };
 
@@ -622,7 +619,7 @@ impl Program {
         } else {
             crate::prefab::staging::Staging::new(&columns, capacity)
         };
-        let registry = Self::registry_for(&columns)?;
+        let registry = Self::registry_for(&columns, &scenes)?;
 
         Self::validate_command_budgets(&main)?;
         let mut command_readers = Vec::<crate::input::command::CommandReader>::new();
@@ -773,10 +770,20 @@ impl Program {
         Ok((slots, systems, rule_names))
     }
 
-    fn registry_for(columns: &[Column]) -> Result<ComponentRegistry> {
+    fn registry_for(columns: &[Column], scenes: &[ScenePlan]) -> Result<ComponentRegistry> {
         let mut registry = ComponentRegistry::default();
         for &column in columns {
             column.register(&mut registry)?;
+        }
+        if scenes.iter().any(|scene| scene.space_cell.is_some()) {
+            // The grid of each layer is corrected by what a tick writes.
+            for column in [
+                Column::of::<crate::Collider2d>(),
+                Column::of::<Transform2d>(),
+                Column::of::<Transform3d>(),
+            ] {
+                registry.follow(column.key);
+            }
         }
         Ok(registry)
     }
@@ -808,7 +815,7 @@ impl Program {
     pub(crate) fn match_runtime_parts(
         &self,
     ) -> Result<(ComponentRegistry, Vec<RegisteredSystem<Authority>>)> {
-        let registry = Self::registry_for(&self.columns)?;
+        let registry = Self::registry_for(&self.columns, &self.scenes)?;
         let systems = (0_u32..)
             .zip(&self.slots)
             .map(|(id, slot)| Self::registered_system(id, &slot.columns, slot.permit.is_some()))
@@ -937,14 +944,8 @@ impl Program {
         call: &mut Call<'_, '_, '_>,
     ) -> Result<O> {
         let world = call.world.read();
-        if invocation.signature.needs_entities() && !call.candidate.entities_valid {
-            collect_entities(
-                &world,
-                Arc::get_mut(&mut call.candidate.entities).expect("directory loans ended"),
-            );
-            call.candidate.entities_valid = true;
-        }
         if invocation.signature.needs_entities() {
+            call.candidate.list_entities(&world);
             call.candidate
                 .hierarchy_rows
                 .prepare(&call.candidate.entities, &call.candidate.state.tree);
@@ -1358,6 +1359,7 @@ impl Program {
                     .expect("directory loans ended")
                     .clear();
                 candidate.entities_valid = true;
+                candidate.entities_at = None;
                 candidate.hierarchy_rows.invalidate();
                 candidate.state.scene = *index;
                 candidate.state.offers.leave();
@@ -1437,13 +1439,7 @@ impl Program {
             return Ok(());
         }
         let world = call.world.read();
-        if !call.candidate.entities_valid {
-            collect_entities(
-                &world,
-                Arc::get_mut(&mut call.candidate.entities).expect("directory loans ended"),
-            );
-            call.candidate.entities_valid = true;
-        }
+        call.candidate.list_entities(&world);
         let entities = Arc::clone(&call.candidate.entities);
         let mut changes = call.slot.scratch.lock().expect("dev edit scratch");
         changes.reset();
@@ -1850,11 +1846,7 @@ impl Program {
         let space3d = call.candidate.state.space3d;
         if has_roster_edits || space3d || call.candidate.state.space_cell.is_some() {
             let world = call.world.read();
-            collect_entities(
-                &world,
-                Arc::get_mut(&mut call.candidate.entities).expect("directory loans ended"),
-            );
-            call.candidate.entities_valid = true;
+            call.candidate.list_entities(&world);
             if call.candidate.state.space_cell.is_some() {
                 call.candidate
                     .space
@@ -1863,8 +1855,8 @@ impl Program {
                     .begin(
                         &world,
                         &call.slot.bindings,
-                        &call.candidate.entities,
                         &call.candidate.state.tree,
+                        call.candidate.state.space_cell.unwrap_or_default(),
                         &call.candidate.state.level_built.0,
                     );
             }

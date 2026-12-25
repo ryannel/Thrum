@@ -76,8 +76,8 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
 | `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
-| `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. A picture waits up to eight seconds for the scene's models, and then lists the files it lacks under `loading`. `step` steps a paused solo game in the frame the picture captures. `minds` draws what the [walkers](minds.md) of a 3D game have in mind over it, their ground and their ways. `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
-| `pixel` | [What a pixel of the picture is](#ask-what-a-pixel-is): its entity, prefab, asset file and mesh, the line of your Rust that made it, what is behind it and which lamps reach it. Without a place, [what the person points at](#ask-what-the-person-points-at). `show` marks a thing in the window. In a paused 3D game off screen, also [why it looks as it does](#ask-why-it-looks-as-it-does). |
+| `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. A picture waits up to eight seconds for the scene's models, and then lists the files it lacks under `loading`. `step` steps a paused solo game in the frame the picture captures. `show` draws a list of things over a 3D game: `minds` is the ground and the ways of its [walkers](minds.md), `physics` its [joints, contacts and wheels](joints.md#see-what-holds-what), which the reply also lists. `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
+| `pixel` | [What a pixel of the picture is](#ask-what-a-pixel-is): its entity, prefab, asset file and mesh, the line of your Rust that made it, what is behind it and which lamps reach it. Without a place, [what the person points at](#ask-what-the-person-points-at). `show` marks a thing in the window. In a paused 3D game off screen, `parts` adds [why it looks as it does](#ask-why-it-looks-as-it-does). |
 | `frame_costs` | [Read what a frame cost](#read-what-a-frame-cost): rules, host steps, GPU passes, sprite work and sheet memory for one picture's session and submission. Start, stop or read with `operation`. |
 | `scenes` | List the engine's own example scenes, only in a checkout of the engine. `start` opens one by its `folder`, and `options` sets the launch options its README names. |
 | `reload` | Apply saved game code, content, shaders and art in a started solo game. |
@@ -103,7 +103,7 @@ Give it something to do and it answers with the screen that came of it:
 | Set a slider, a toggle or a choice by its words | `{"choose":"Music volume=40%"}`, `{"choose":"Subtitles=Off"}` |
 | Turn to a page of the options menu | `{"click":"Controls"}` |
 | Press a key, or hold it for a second at 60 ticks | `{"key":["Escape"]}`, `{"key":["W"],"ticks":60}` |
-| Press a pad's button, or push its stick | `{"pad":["START"]}`, `{"left_stick":[0,1],"ticks":30}` |
+| Press a pad's button, push its stick or pull a trigger | `{"pad":["START"]}`, `{"left_stick":[0,1],"triggers":[0,0.5],"ticks":30}` |
 | Play a second person's pad, where the game [seats several](together.md) | `{"with_pad":2,"pad":["START"]}`, then `{"with_pad":2,"pad":["SOUTH"]}` |
 | Click a place in the picture | `{"pointer":[480,270],"key":["MouseLeft"]}` |
 | See it as well | add `"picture":true` |
@@ -725,12 +725,12 @@ answer names what was drawn there, in 2D and in 3D:
 
 ```json
 {"pixel": [480, 400], "extent": [960, 540], "identity": {
-  "says": "model crates/barrel, made at src/rules.rs:41, in front of ground arena of Grass.",
+  "says": "model crates/barrel, made at src/rules.rs:41, in front of ground arena of thrum/grass.",
   "things": [
     {"kind": "model", "entity": "3f…", "prefab": "crates::BARREL", "asset": "crates/barrel",
      "file": "assets/crates/barrel.glb", "part": 1, "mesh": "Lid", "material": "Iron",
      "made": {"file": "src/rules.rs", "line": 41}, "covers": 0.5, "shows": 0.5, "box": [451, 366, 512, 455]},
-    {"kind": "ground", "scene": "arena", "soil": "Grass", "covers": 1.0, "shows": 0.5}],
+    {"kind": "ground", "scene": "arena", "soil": "thrum/grass", "covers": 1.0, "shows": 0.5}],
   "at": [1.2, 0.4, -3.1], "lit_by": [{"kind": "lamp", "prefab": "crates::LANTERN", "away": 2.6}],
   "tick": 118}}
 ```
@@ -743,10 +743,11 @@ answer names what was drawn there, in 2D and in 3D:
   `scene.ground`. A thing that somebody added through `edit` has none.
 - `asset` is the name in `src/art.rs`, `file` the source it was cooked from, and
   `mesh` and `material` what a model's file calls the part you hit.
-- `kind` is `model`, `shape`, `sprite`, `tile` with its `cell`, `ground` with its
-  `soil`, `level`, `particles`, `decal`, `line`, `trail`, `tracer`, `interface`
-  with its `text`, `background`, `sky`, or `scenery` with the `system` that draws
-  it, such as a cloth or the clouds.
+- `kind` is `model`, `shape`, `sprite`, `tile` with its `cell`, `wheel` of the car
+  it is under, `ground` with its `soil`, `water` that a rule poured, `level`,
+  `particles`, `decal`, `line`, `trail`, `tracer`, `interface` with its `text`,
+  `background`, `sky`, or `scenery` with the `system` that draws it, such as the
+  clouds.
 - `on` is the entity that an effect or a decal was drawn on, and `part_of` the
   parent of an entity. `box` is the frame of the thing on the picture.
 - `at` is the place in the world. `lit_by` has up to six lamps that reach it, the
@@ -778,21 +779,21 @@ been despawned since.
 
 ### Ask why it looks as it does
 
-In a 3D game started with `target` of `offscreen`, pause and ask. Beside
-`identity`, the answer then has the numbers behind the colour, and a `says` of
-its own that puts them in a sentence:
+In a 3D game started with `target` of `offscreen`, pause and ask with `"parts": false`.
+Beside `identity`, the answer then has the numbers behind the colour, and a `says`
+of its own that puts them in a sentence:
 
 - `displayed`: the colour on the screen.
 - `light`: the scene's light at the pixel, in cd/m², before exposure.
 - `exposure`: how the picture turned that light into a colour.
 - `surface`: the depth of the nearest opaque surface, how far away it is and its
   `world` position. Sky has none, and water and glass in front are not in it.
-- `parts`, if you ask with `"parts": true`: the pixel again with one part of the
-  look left out at a time. `effect` says whether the part `darkens`, `brightens`
-  or does `nothing`, which is any change of 2 percent or less. It is `uncertain`
-  when the change is larger and still too close to `drift`, how far the pixel
-  moves with nothing left out. A part the game does not draw has a `reason`.
-  Every part is drawn until it settles, which can take half a minute.
+- `parts`, if you ask with `"parts": true` instead: the pixel again with one part
+  of the look left out at a time. `effect` says whether the part `darkens`,
+  `brightens` or does `nothing`, which is any change of 2 percent or less. It is
+  `uncertain` when the change is larger and still too close to `drift`, how far
+  the pixel moves with nothing left out. A part the game does not draw has a
+  `reason`. Every part is drawn until it settles, which can take half a minute.
 
 ## Dev link messages
 
@@ -806,9 +807,10 @@ list of nested field names.
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
 | `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, `lamps`, with `shown`, `left_out` and `most`, and `rate`, with `governed` and, when it is, `screen_hertz`, `pictures_a_second`, `picture_may_take_ms`, `order`, `gave_way`, `all_given`, `limited_by` and `why`. A game that goes on from a take adds [`turn`](#play-two-versions-side-by-side) |
-| `picture` | `step?`, `minds?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
+| `picture` | `step?`, `show?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64), and `physics` if it is shown |
+| `show` | `show` | An empty reply, and every picture from then on has those layers over it. `status` lists under `shows` what the game has |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
-| `pixel` | `x?`, `y?`, `entity?`, `show?`, `parts?` | [What the pixel is](#ask-what-a-pixel-is), or without a place what the person points at. A long answer sends `progress` messages first. |
+| `pixel` | `x?`, `y?`, `entity?`, `show?`, `parts?` | [What the pixel is](#ask-what-a-pixel-is), or without a place what the person points at. `parts` adds [why it looks as it does](#ask-why-it-looks-as-it-does). A long answer sends `progress` messages first. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
 | `reload_shader` | `shaders` | Replace WGSL sources by asset name on the kept device. A refusal keeps the prior pipeline. |
 | `reload_engine_shaders` | — | On a Mac, reload the engine's own saved shader files. The reply gives `files` and `outcome`, or null when none changed. An error gives `place`: `file`, `line` and `column`. |
@@ -834,7 +836,7 @@ list of nested field names.
 | `settings` | — | Control declarations and values with `owner` on each control |
 | `set_setting` | `key`, `value` | Acknowledgement at the admitting tick for shared values, immediate for local values |
 | `input` | `seat`, `map`, `field`, `edit`, `ticks?` | Acknowledgement that the input was queued |
-| `screen` | `click?`, `choose?`, `key?`, `pad?`, `with_pad?`, `left_stick?`, `right_stick?`, `pointer?`, `ticks?` | What the screen says after the act, with what each press did |
+| `screen` | `click?`, `choose?`, `key?`, `pad?`, `with_pad?`, `left_stick?`, `right_stick?`, `triggers?`, `pointer?`, `ticks?` | What the screen says after the act, with what each press did |
 | `pause` | — | Acknowledgement of pause |
 | `resume` | — | Acknowledgement that resume was queued |
 | `step` | `ticks` | Acknowledgement after stepping |

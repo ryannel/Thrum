@@ -163,6 +163,7 @@ to be on the thing needs none: give each the entity.
 | `Camera3d::following_my_character()` | Stays at `.offset(x, y, z)` from your character. |
 | `Camera3d::following(entity)` | The same, for any entity. |
 | `Camera3d::orbiting_my_character()` | Stays behind your character, at `.distance(m)` and `.height(m)`. |
+| `Camera3d::chasing_my_character()` | Keeps up behind your [car](cars.md#show-it), at `.distance(m)` and `.height(m)`. |
 | `Camera3d::eyes_of_my_character()` | Sees from your character's eyes, at `.height(m)`. |
 
 `.look(Walk::LOOK)` turns the last two with the player's hand, in the picture that reads it. The rule

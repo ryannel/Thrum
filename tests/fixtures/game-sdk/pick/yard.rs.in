@@ -5,9 +5,6 @@ use thrum::prelude::*;
 
 const GROUND: Layer = Layer::new("ground");
 
-#[derive(Scene, Default)]
-pub struct Yard;
-
 /// Walks to and fro across the yard.
 #[derive(Component)]
 pub struct Walker;
@@ -44,7 +41,7 @@ pub fn prefabs(game: Game) -> Game {
         )
 }
 
-pub fn yard(scene: &mut Scene<Yard>) {
+pub fn enter(scene: &mut Scene) {
     scene.sky(Sky::clear().sun(40.0, 200.0));
     let land = Terrain::shaped(64, 1, |_, _| Num::ZERO).material(SoilAsset::GRASS);
     scene.ground(land.on(GROUND)); // @ground
@@ -57,13 +54,14 @@ pub fn yard(scene: &mut Scene<Yard>) {
 fn build(mut entities: Entities, mut level: LevelMut3d) {
     let wall = Model::cuboid(1.6, 2, 0.4).standing().material(Color::RED);
     level.add(wall, vec3(-3, 0, -1), GROUND); // @wall
+    level.pour(Water::lake((4.5, 2)).dug(2, 1)); // @pond
     entities.spawn((Transform3d::at(-3, 0, 0), Model::new(props::SHRUB))); // @shrub
     let mill = Model::new(props::MILL).playing(props::mill::TURN);
     entities.spawn((Transform3d::at(-1, 0, 0), mill)); // @mill
     let stack = Model::cuboid(1.2, 1, 1.2).standing().material(Color::BLUE);
     entities.spawn((Transform3d::at(1, 0, 0), stack, Chimney)); // @chimney
-    entities.spawn(LANTERN.at(3, 0, 0)); // @lantern
-    entities.spawn(WALKER.at(0, 0, 3)); // @walker
+    entities.spawn(LANTERN.at_point(vec3(3, 0, 0))); // @lantern
+    entities.spawn(WALKER.at_point(vec3(0, 0, 3))); // @walker
     for step in 0..5 {
         let place = Transform3d::at(0, 0, Num::from(step) * num(-1.2) - 3);
         let figure = Figure::new().on(GROUND);
@@ -82,21 +80,29 @@ fn late(mut entities: Entities, there: Query<&Late>) {
     }
 }
 
-fn walk(at: &mut Transform3d, _: With<Walker>, tick: Tick) {
-    let way = Angle::degrees(tick.seconds() * 40);
-    at.position.x = way.sin() * num(2.5);
+fn walk(mut walkers: Query<&mut Transform3d, With<Walker>>, tick: Tick) {
+    for at in &mut walkers {
+        to_and_fro(at, tick.seconds().num() * 40, num(2.5));
+    }
+}
+
+fn pass(mut passers: Query<(&mut Transform3d, &Passer)>, tick: Tick) {
+    for (at, passer) in &mut passers {
+        to_and_fro(at, tick.seconds().num() * 25 + Num::from(passer.0), num(5.0));
+    }
+}
+
+fn to_and_fro(at: &mut Transform3d, degrees: Num, reach: Num) {
+    let way = Angle::degrees(degrees);
+    at.position.x = way.sin() * reach;
     at.face(vec3(way.cos(), 0, 0));
 }
 
-fn pass(at: &mut Transform3d, passer: &Passer, tick: Tick) {
-    let way = Angle::degrees(tick.seconds() * 25 + Num::from(passer.0));
-    at.position.x = way.sin() * num(5);
-    at.face(vec3(way.cos(), 0, 0));
-}
-
-fn circle(at: &mut Transform3d, _: With<Ball>, tick: Tick) {
-    let way = Angle::degrees(tick.seconds() * 90);
-    at.position = vec3(way.sin() * num(0.8) + num(1.5), way.cos() * num(0.5) + num(2.9), 0);
+fn circle(mut balls: Query<&mut Transform3d, With<Ball>>, tick: Tick) {
+    let way = Angle::degrees(tick.seconds().num() * 90);
+    for at in &mut balls {
+        at.position = vec3(way.sin() * num(0.8) + num(1.5), way.cos() * num(0.5) + num(2.9), 0);
+    }
 }
 
 fn air(

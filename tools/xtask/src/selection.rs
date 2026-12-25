@@ -56,16 +56,6 @@ pub(crate) struct Edge {
 // Edges for dependency reach and the undeclared-read guard. A change here does not choose the CLI's tests.
 const SDK_FIXTURE_EDGES: &[Edge] = &[
     Edge {
-        path: "crates/sdk/",
-        package: "thrum-cli",
-        reader: "the tool compiles that crate's engine.rs, and the one_engine test builds games with it",
-    },
-    Edge {
-        path: "tools/thrum-start/",
-        package: "thrum-cli",
-        reader: "the tool compiles that program's fetch.rs, and the arrival test starts the program",
-    },
-    Edge {
         path: "crates/thrum/",
         package: "thrum-cli",
         reader: "the dev-link integration tests build and drive isolated SDK feature closures",
@@ -93,6 +83,16 @@ pub(crate) fn declared_edges() -> impl Iterator<Item = &'static Edge> {
 
 pub(crate) const DECLARED_EDGES: &[Edge] = &[
     Edge {
+        path: "crates/sdk/",
+        package: "thrum-cli",
+        reader: "the tool compiles that crate's engine.rs, and the one_engine test builds games with it",
+    },
+    Edge {
+        path: "tools/thrum-start/",
+        package: "thrum-cli",
+        reader: "the tool compiles that program's fetch.rs, and the arrival test starts the program",
+    },
+    Edge {
         path: "crates/thrum-asset-gpu/src/",
         package: "thrum-render",
         reader: "every_cooked_pipeline_goes_through_the_seam_and_escapes_nothing scans that folder",
@@ -106,6 +106,16 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         path: "docs/sdk/",
         package: "thrum-cli",
         reader: "the named-command and dev-link message tests read the SDK guides",
+    },
+    Edge {
+        path: "tests/fixtures/people/",
+        package: "thrum-cli",
+        reader: "the figure tests walk those people",
+    },
+    Edge {
+        path: "tests/fixtures/people/",
+        package: "thrum-cook",
+        reader: "the figure recipe's tests cook those people",
     },
     Edge {
         path: "tests/fixtures/game-ui/font-source/",
@@ -136,6 +146,16 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         path: "docs/MATCH-HOSTING.md",
         package: "thrum-matches",
         reader: "the guide tests verify the operator's guide tables and prose",
+    },
+    Edge {
+        path: "tests/fixtures/people/",
+        package: "thrum-cli",
+        reader: "the figures test cooks these people and walks them by their clips",
+    },
+    Edge {
+        path: "tests/fixtures/people/brawler/",
+        package: "thrum-cook",
+        reader: "the figure tests cook a person that keeps its motion in other files",
     },
     Edge {
         path: "tests/fixtures/fauna/strip.thanim",
@@ -1081,6 +1101,7 @@ mod tests {
             "scripts/repo_check.py",
             ".config/architecture.toml",
             "tests/fixtures/new-folder/data",
+            "crates/sdk/Cargo.toml",
         ] {
             assert!(matches!(rule(&graph, none), Rule::NoTest(_)), "{none}");
         }

@@ -16,6 +16,8 @@ pub(super) struct Pictures {
     /// What a picture taken now would lack, because it is still loading.
     missing: Option<Vec<String>>,
     asked: Option<Instant>,
+    /// What the picture shows over the game, by name.
+    named: Option<Value>,
 }
 
 /// A picture waits this long for what it should show, and is then taken as it is.
@@ -26,9 +28,17 @@ impl Pictures {
     pub(super) fn ask(&mut self, request: Option<u64>, missing: Option<Vec<String>>) {
         if self.request != request {
             self.asked = request.map(|_| Instant::now());
+            self.named = None;
         }
         self.request = request;
         self.missing = missing;
+    }
+
+    /// Keep what the frame that the picture is taken of shows over the game.
+    pub(super) fn name(&mut self, named: Value) {
+        if self.request.is_some() && (self.named.is_none() || self.too_early()) {
+            self.named = Some(named);
+        }
     }
 
     /// Whether the picture that was asked for should still wait.
@@ -105,8 +115,12 @@ pub(super) fn receive(
                 "extent": image.extent,
                 "png": thrum_link::picture::base64(&png),
             });
-            if let Some(missing) = &shared.lock().expect("dev pictures").missing {
+            let shared = shared.lock().expect("dev pictures");
+            if let Some(missing) = &shared.missing {
                 picture["loading"] = json!(missing);
+            }
+            if let Some(named) = &shared.named {
+                picture["physics"] = named.clone();
             }
             Ok(picture)
         });

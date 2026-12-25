@@ -3,6 +3,7 @@ use std::{ops::RangeInclusive, sync::Arc};
 use super::{Description, Game, NewGame};
 use crate::{Error, Result, Seconds, seconds};
 
+mod closing;
 #[cfg(any(feature = "play", test))]
 pub(super) mod courier;
 mod drive;
@@ -165,7 +166,6 @@ impl Multiplayer {
     fn settings(&self, rate: u32) -> Result<thrum_network::session::Settings> {
         let rate = rate.max(1);
         let settings = thrum_network::session::Settings {
-            tick_us: (1_000_000 + rate / 2) / rate,
             // SESSION releases an away seat on a commit, with one tick the
             // shortest possible reservation.
             grace: u16::try_from(self.grace.ticks(rate).max(1)).map_err(|_| {
@@ -177,7 +177,7 @@ impl Multiplayer {
                     ),
                 )
             })?,
-            ..thrum_network::session::Settings::default()
+            ..usual(rate)
         };
         if settings.valid() {
             Ok(settings)
@@ -200,6 +200,17 @@ impl Multiplayer {
         address("game page", &self.page, true)?;
         Ok(())
     }
+}
+
+/// SESSION's usual bounds at `rate` ticks a second.
+fn usual(rate: u32) -> thrum_network::session::Settings {
+    let rate = rate.max(1);
+    thrum_network::session::Settings::at((1_000_000 + rate / 2) / rate)
+}
+
+/// The longest a guest's screen runs ahead of the host, in ticks of a game at `rate`.
+pub(crate) fn prediction_ticks(rate: u32) -> u64 {
+    usual(rate).prediction_ticks() as u64
 }
 
 impl NewGame {
@@ -614,6 +625,9 @@ pub(super) mod tests {
     mod pause;
     mod saves;
     pub(super) mod seats;
+    // platform-only tests: only the Mac hosts from a window
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    mod together;
     use crate::prelude::*;
 
     pub(super) fn fixture_game(game: Game) -> Game {

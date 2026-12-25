@@ -42,7 +42,7 @@ use select::{Eye, RING, START};
 /// Texels a frame paints beside pages with nothing yet: four whole ones.
 const PAINTED: usize = 4 * 272 * 272;
 /// Who the ground's memory and time belong to.
-const OWNER: &str = "ground";
+pub const OWNER: &str = "ground";
 
 /// The ground of a scene, drawn from pages.
 pub struct Ground {

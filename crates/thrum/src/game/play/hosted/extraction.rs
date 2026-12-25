@@ -380,6 +380,7 @@ pub(super) enum Owner<'a> {
     Sprite(Entity),
     Tile {
         piece: LevelPiece,
+        map: u128,
         sheet: &'a str,
         /// Its cell of the map, across and down.
         cell: [i64; 2],
@@ -413,6 +414,7 @@ impl Retained {
             let rows = i64::try_from(rows_of(layer.map)).unwrap_or(i64::MAX);
             Some(Owner::Tile {
                 piece,
+                map: layer.map,
                 sheet: &layer.sheet,
                 cell: [across, rows - 1 - up],
             })

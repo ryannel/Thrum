@@ -15,7 +15,7 @@ use thrum_render::runtime::{FrameHost, SceneSource, SpriteSceneRequests};
 #[cfg(feature = "ui")]
 use super::interface;
 #[cfg(feature = "dev")]
-use super::minds;
+use super::overlay;
 #[cfg(target_os = "macos")]
 use super::watched;
 use super::{
@@ -105,7 +105,7 @@ impl Hosted {
             #[cfg(feature = "dev")]
             next_dev_frame: None,
             #[cfg(feature = "dev")]
-            minds: None,
+            overlay: None,
             overload: None,
             pad: self.pad.take(),
             loading: None,
@@ -164,9 +164,9 @@ impl Hosted {
         }
         let (drawn, drawer) = drawn3d::prepare(&game.borrow_mut(), contribution.as_ref()).unzip();
         #[cfg(feature = "dev")]
-        let minds = minds::over(&game.borrow_mut(), &mut world);
+        let over = overlay::over(&game.borrow_mut(), &mut world);
         #[cfg(not(feature = "dev"))]
-        let minds = None;
+        let over = None;
         let solids = {
             let game = game.borrow_mut();
             game.is_3d().then(|| {
@@ -182,7 +182,9 @@ impl Hosted {
             game,
             solids,
             drawn3d: drawn,
-            clouds: None,
+            outdoors: None,
+            #[cfg(feature = "dev")]
+            overlay: world.overlay.clone(),
             clock: Cell::new(Duration::ZERO),
             drawn: Cell::new(false),
             picture: None,
@@ -221,7 +223,7 @@ impl Hosted {
         #[cfg(not(target_os = "macos"))]
         let still = false;
         let hills = lands::ground(source.solids.as_deref(), still);
-        let (mut host, sky) = if source.solids.is_some() {
+        let (mut host, parts) = if source.solids.is_some() {
             #[cfg(thrum_flat)]
             return Err(FrameError::InvalidState("this program holds 2D scenes only").into());
             #[cfg(not(thrum_flat))]
@@ -239,7 +241,7 @@ impl Hosted {
             .await?;
             (host, None)
         };
-        outdoors::attach(&mut host, contribution, hills, sky, drawer, minds)?;
+        outdoors::attach(&mut host, contribution, hills, parts, drawer, over)?;
         host.finish_preparation();
         Ok(Prepared::inline(host))
     }

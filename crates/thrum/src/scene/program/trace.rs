@@ -2,12 +2,10 @@
 //! barrier, when present, supersedes that observation before the next slot.
 mod matches;
 
-use super::{
-    AccessMode, Bindings, Candidate, Column, Slot, Step, Transition, WorldRead, collect_entities,
-};
+use super::{AccessMode, Bindings, Candidate, Column, Slot, Step, Transition, WorldRead};
 use crate::{
     rule::access::{Kind, Parameter},
-    runtime::ValueRef,
+    runtime::{ValueRef, collect_entities},
 };
 use serde_json::{Value, json};
 use std::{
@@ -157,7 +155,7 @@ impl Observation {
             }
         }
         if let Some(before) = &self.level3d {
-            let after = c.state.level3d.recipe.trace_pieces();
+            let after = c.state.level3d.trace_pieces();
             if before != &after {
                 changes.push(json!({"kind":"level3d","before":before,"after":after}));
             }
@@ -257,7 +255,7 @@ impl RuleTrace {
             seats: Vec::new(),
             reads: BTreeSet::new(),
             level: crate::level::edits(sig).then(|| c.state.level.trace_pieces()),
-            level3d: crate::level3d::edits(sig).then(|| c.state.level3d.recipe.trace_pieces()),
+            level3d: crate::level3d::edits(sig).then(|| c.state.level3d.trace_pieces()),
             transition: transition(c),
             offers: c.state.offers.clone(),
             roster: c.state.roster.clone(),

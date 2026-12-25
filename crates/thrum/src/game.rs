@@ -74,6 +74,7 @@ mod screen;
 mod screen_events;
 pub(crate) mod seating;
 mod settings;
+mod work;
 pub use input::{Steering, TestPlayer};
 pub use rules_module::RulesModule;
 pub use screen::TestScreen;
@@ -893,6 +894,7 @@ impl Game {
             sampler.resume(&authority.state.input);
         }
         let mut game = TestGame {
+            #[cfg(any(feature = "ui", feature = "multiplayer"))]
             name,
             restart_warning: if installed_image {
                 None
@@ -1073,10 +1075,20 @@ fn register_picture_columns(
         Column::of::<crate::Sound>(),
         Column::of::<crate::Light2d>(),
     ];
-    let own = frame_columns.into_iter().chain(model_columns(deep));
+    // Only a game that steps bodies has a place for cars.
+    let cars = Some(Column::of::<crate::Car>()).filter(|cars| deep && registry.holds(cars.key));
+    let own = frame_columns
+        .into_iter()
+        .chain(model_columns(deep))
+        .chain(cars);
     for column in own.chain(flat) {
         if !selected.contains(&column.key) {
-            let temporal = column.key == Column::of::<crate::Transform3d>().key;
+            // A picture shows both between the last two ticks.
+            let temporal = [
+                Column::of::<crate::Transform3d>().key,
+                Column::of::<crate::Car>().key,
+            ]
+            .contains(&column.key);
             (column.publish)(registry, temporal)?;
             selected.push(column.key);
         }
@@ -1369,6 +1381,8 @@ impl TestSetup {
 
 #[doc = harness_example!("The headless game harness, stepped by a test without a window.", "let _: &mut thrum::TestGame = &mut game;", "game.step().unwrap();")]
 pub struct TestGame {
+    /// What a loading screen and a match's messages call the game.
+    #[cfg(any(feature = "ui", feature = "multiplayer"))]
     name: String,
     pub(crate) restart_warning: Option<String>,
     #[cfg(feature = "dev")]

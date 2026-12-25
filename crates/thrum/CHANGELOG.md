@@ -7,6 +7,8 @@
 
 ## Unreleased
 
+- A world's digest leaves out each of the engine's own components that no entity holds, so a later version of the
+  engine can add to them and a game's kept digests still match. Digests kept from before this version do not.
 - `Draw3d` draws smoke, dust, fire and sparks from `Effect3d` files, flashes of light, tracers, trails, skid marks,
   lines and bullet holes in a 3D scene, from a place or a point of a model. A 3D sound takes the same places. See
   [make a 3D game feel good](../../docs/sdk/feel.md#show-a-burst-a-stream-and-a-flash-of-light).
@@ -18,6 +20,9 @@
 - `scene.ground` takes a `Terrain`, and `Terrain::shaped` makes one from a function: hills up to 2,048 cells a side. `Soil`s
   lie on it by slope, height, patches or a painted map, six come with Thrum, and a game's own come from folders of
   pictures. `Level3d::soil_at` says what lies at a point. See [hills with soils](../../docs/sdk/worlds.md).
+- `level.pour` puts a lake or a river in a level that has a `Terrain`: `Water::lake((0, 60))`, and `Water::river([..])`, which
+  cuts its own bed. `level.water(point)` gives its height, depth and current, and `Terrain::shore` is the soil beside it. See
+  [weather, lakes and rivers](../../docs/sdk/outdoors.md#pour-a-lake).
 - A mesh called Cloak or Cape on a model that walks as a `Figure` is cloth: it swings, hangs, settles and stays
   outside the body, with nothing to write in the game. `thrum cloth` prints what was found, `TestScreen::cloth`
   reads how it hung, and the 3D template's hero wears one. See [the cloth chapter](../../docs/sdk/cloth.md).
@@ -76,7 +81,13 @@
   among the scene's rules moves it round walls and other walkers, and `Walkable3d` tells a rule where one can walk. The
   ground is made from the level's solid pieces and follows every edit. See
   [the chapter](../../docs/sdk/minds.md).
-- `thrum mcp`'s `picture` with `minds` draws the walkers' ground and ways over the game.
+- A `Car` beside a 3D body puts four wheels under it, with an engine, brakes, steering that knows how far the tyres hold
+  and as much help as you like. `Camera3d::chasing_my_character()` keeps up behind it, and a `Pull` in an action map says
+  how far a trigger is down. See [the chapter](../../docs/sdk/cars.md).
+- The tools page draws over a running 3D game: its walkers' ground and ways, or its joints, contacts and wheels. An agent
+  gets either from `thrum mcp`'s `picture` with `show`, which also lists the joints in sight. See
+  [the joints chapter](../../docs/sdk/joints.md#see-what-holds-what).
+- `thrum mcp`'s `screen` tool pulls a pad's triggers part of the way.
 - A tuple of up to eight components can be spawned.
 - What a rule adds to a `Level3d` is drawn with its material as well as solid, a `Terrain` included, whose
   `material` sets how it looks. It goes from the picture when it is taken out.

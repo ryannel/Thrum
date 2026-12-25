@@ -458,6 +458,26 @@ fn the_longest_time_stops_the_match_with_input_open_and_a_player_seated() {
 }
 
 #[test]
+fn ctrl_c_on_a_hand_run_host_tells_its_players_before_it_ends() {
+    let folder = Folder::new();
+    let mut probe = Host::contract(Contract::on_a_free_port(1, 60), &folder);
+    let rule_set = probe.rule_set.clone();
+    probe.stop();
+    let mut host = Host::by_hand(&folder, &rule_set);
+    let mut peer = Peer::join(&host, None);
+    peer.seated();
+    let asked = Command::new("kill")
+        .args(["-INT", &host.child.id().to_string()])
+        .status()
+        .expect("ask the host to end");
+    assert!(asked.success());
+    let end = peer.ended(STOP);
+    assert!(stopped(&end), "{end}");
+    let (status, _) = host.exit(STOP);
+    assert!(status.success(), "{status}");
+}
+
+#[test]
 fn contract_hosts_keep_saves_in_memory_beside_a_hand_run_folder() {
     let folder = Folder::new();
     // A hand-run host's identity is the one a contract host of the program reports.

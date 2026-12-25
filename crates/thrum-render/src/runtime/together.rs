@@ -8,8 +8,8 @@
 use crate::error::RenderError;
 
 /// While this is held, the pipelines its thread creates compile side by side. It takes the pinned
-/// Metal backend; with the released one, or where the backend compiles on its own as a browser
-/// does, it does nothing.
+/// Metal backend and does nothing with the released one. In a browser the page's host does the same
+/// for a whole start (`thrum_app::web`), because only it can wait for one.
 #[must_use = "pipelines compile side by side only while this is held"]
 #[derive(Debug)]
 pub struct CompileTogether {

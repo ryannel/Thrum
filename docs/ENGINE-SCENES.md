@@ -37,7 +37,7 @@ repository root. In a scene's own folder, `start` needs no `folder`.
 | `settings` `{}`, then `{"operation": "set", "key": "sun.elevation", "value": 12}` | Lists and moves the scene's own `Controls`, in the units its panel shows |
 | `time` `{"operation": "step", "ticks": 60}` | Moves the clock by whole ticks. `pause` and `resume` work too |
 | `picture` `{"step": 1, "costs": true}` | Takes the next tick's picture with what that frame cost. Without `step` it pictures the held moment |
-| `pixel` `{"x": 800, "y": 450}` | Says which part of the scene drew that pixel, what is behind it, and why it looks as it does |
+| `pixel` `{"x": 800, "y": 450}` | Says which part of the scene drew that pixel and what is behind it. `parts` adds why it looks as it does |
 | `log` `{}`, `stop` `{}` | Says which saves are refused and why, and ends the scene |
 
 A saved mesh, texture, `material.wgsl`, parameter file or engine shader shows in the next picture, which waits until the save
@@ -60,7 +60,7 @@ row of the scene's own table is an `object` with its `instance`. Everything else
 named as its passes are in a frame's costs, and a `piece` where that system numbers its things. A contribution numbers them by
 drawing each through [`PickPass::thing`](../crates/thrum-render/src/pick.rs) in `draw_picked`; one that does not is named whole.
 
-**Why a pixel looks as it does** comes back as `says`, one sentence, and the numbers behind it: the `displayed` colour, the
+**Why a pixel looks as it does** is asked for with `"parts": false`, and comes back as `says`, one sentence, and the numbers behind it: the `displayed` colour, the
 `light` in cd/m² before exposure, the `exposure`, and the `surface` with its depth, distance and `world` position. With
 `"parts": true`, `parts` then has the same pixel with the Sun's shadows, contact shading, bounced light, reflections, lamp shadows and bloom each left
 out in turn, and what that did to the light: the part `darkens` it, `brightens` it, or does `nothing`, which is any change of

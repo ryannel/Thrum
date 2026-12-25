@@ -205,11 +205,14 @@ pub(super) fn flat() -> Outcome {
     assert_eq!([&pane[0]["kind"], &pane[1]["kind"]], ["shape", "shape"]);
     assert_eq!(pane[0]["shows"], 0.5);
     let ring = shown.things(at(1.0, 0.0))?;
-    assert_eq!(ring[0]["kind"], "ring", "{ring:?}");
+    assert_eq!(ring[0]["shape"], "ring", "{ring:?}");
     assert!(made_at(&ring[0], RING), "{ring:?}");
     // The hole of the ring belongs to nothing but the background.
     let hole = shown.things(at(0.0, 0.0))?;
-    assert!(hole.iter().all(|thing| thing["kind"] != "ring"), "{hole:?}");
+    assert!(
+        hole.iter().all(|thing| thing["shape"] != "ring"),
+        "{hole:?}"
+    );
 
     // The sprite goes on, and is the one under the pixel where it was drawn.
     let mover = mover(&shown)?;
@@ -369,14 +372,14 @@ pub(super) fn solid() -> Outcome {
         let post = shown.things(seen(0.0, y, 0.5))?;
         assert_eq!(post[0]["asset"], "looks/post", "{post:?}");
         assert_eq!(post[0]["part"], part, "{post:?}");
-        assert!(made_at(&post[0], BALL + 3), "{post:?}");
+        assert!(made_at(&post[0], BALL + 6), "{post:?}");
     }
     let block = shown.things(seen(3.0, 1.0, 0.5))?;
     assert_eq!(block[0]["shape"], "cuboid", "{block:?}");
-    assert!(made_at(&block[0], BALL + 4), "{block:?}");
+    assert!(made_at(&block[0], BALL + 7), "{block:?}");
     let laid = shown.things(seen(5.0, 1.0, 0.5))?;
     assert_eq!(laid[0]["asset"], "looks/post", "{laid:?}");
-    assert!(made_at(&laid[0], BALL + 5), "{laid:?}");
+    assert!(made_at(&laid[0], BALL + 8), "{laid:?}");
     let line = shown.things(seen(1.0, 2.6, 0.5))?;
     assert_eq!(line[0]["kind"], "line", "{line:?}");
     assert!(made_at(&line[0], TRACE), "{line:?}");

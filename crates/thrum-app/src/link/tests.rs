@@ -171,7 +171,7 @@ fn a_scene_answers_its_tools() {
             assert_eq!(pixel["parts"][0]["part"], "Sun shadows");
             assert_eq!(pixel["parts"][0]["effect"], "nothing");
             assert_eq!(pixel["parts"][1]["reason"], "the scene does not ask for it");
-            let sky = tools.ask(json!({"request": "pixel", "x": 48, "y": 2}));
+            let sky = tools.ask(json!({"request": "pixel", "x": 48, "y": 2, "parts": false}));
             assert_eq!(sky["result"]["surface"]["opaque"], false);
             assert_eq!(sky["result"]["parts"], json!([]));
             let outside = tools.ask(json!({"request": "pixel", "x": 96, "y": 2}));

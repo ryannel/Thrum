@@ -24,7 +24,7 @@ const LIGHT_SECONDS: u32 = 16;
 
 /// A ray's step has doubled after this many samples. The few rays that pass many distant clouds
 /// set the time of all of them.
-const STEPS_TO_DOUBLE: u32 = 8;
+const STEPS_TO_DOUBLE: u32 = 12;
 
 /// The percentage of the usual sunlight that lit clouds return, so that a heap with the Sun behind
 /// the viewer is white beside sunlit ground.
@@ -50,7 +50,7 @@ fn kinds() -> Vec<Type> {
         kind(
             900.0,
             [2500.0, 3000.0],
-            0.000_35,
+            0.001_2,
             0.000_012,
             1.0,
             [0.65, 0.19],
@@ -131,11 +131,11 @@ fn config() -> ShadeConfig {
 }
 
 /// Where the host posts the weather that a picture shows.
-pub(in super::super) struct Clouds(WeatherPublisher);
+pub(super) struct Clouds(WeatherPublisher);
 
 /// Make the clouds of a game whose scenes have weather, and let its 3D scene be shaded by them.
 /// A scene of the same game that has none posts nothing, and its sky stays clear.
-pub(in super::super) fn prepare(
+pub(super) fn prepare(
     game: &TestGame,
     scene: &mut SyntheticScene,
 ) -> Result<Option<(Clouds, Shade)>, GameError> {
@@ -159,6 +159,7 @@ pub(in super::super) fn prepare(
         .and_then(|shade| shade.with_lengthening_steps(STEPS_TO_DOUBLE))
         .and_then(|shade| shade.with_sunlight(SUNLIGHT))
         .and_then(Shade::with_governed_refresh)
+        .map(Shade::with_shared_light)
         .map_err(refuse)?;
     scene.sky_overlay = true;
     scene.sun_optical_depth = Some(shade.provider().map_err(FrameError::Render)?);
@@ -167,7 +168,7 @@ pub(in super::super) fn prepare(
 
 impl Clouds {
     /// Post the weather of the tick that a picture shows, if its scene has any.
-    pub(in super::super) fn show(&self, game: &TestGame, tick: u64) -> Result<(), FrameError> {
+    pub(super) fn show(&self, game: &TestGame, tick: u64) -> Result<(), FrameError> {
         let state = &game.authority.state;
         let Some(weather) = state.resources.get::<Weather>() else {
             return Ok(());
@@ -176,7 +177,7 @@ impl Clouds {
         let state = State::at(
             tick,
             Parameters {
-                coverage: step(shown.cover),
+                coverage: step(shown.coverage),
                 kind: step(shown.kind),
                 wind: shown.wind,
                 time_scale: 1.0,
@@ -190,3 +191,6 @@ impl Clouds {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

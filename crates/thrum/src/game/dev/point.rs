@@ -21,7 +21,6 @@ impl TestGame {
         if let Some(entity) = &pointed.entity {
             return self.show_entity(entity, pointed.show).map(Reply::Now);
         }
-        let light = self.explains_light(pointed.parts);
         let link = self.dev_link.as_mut().expect("attached tool");
         let pixel = match [pointed.x, pointed.y] {
             [Some(x), Some(y)] => [x, y],
@@ -35,7 +34,7 @@ impl TestGame {
         let asker = Asker::Tool {
             id,
             show: pointed.show,
-            light: light.ok(),
+            light: pointed.parts,
         };
         if link.pointing.ask(pixel, asker) {
             Ok(Reply::Defer)
@@ -47,9 +46,8 @@ impl TestGame {
         }
     }
 
-    /// Whether a pixel's light can be explained now, with each part of the picture left out or
-    /// not, or why it cannot.
-    fn explains_light(&self, parts: bool) -> core::result::Result<bool, &'static str> {
+    /// Whether a pixel's light can be explained now, or why it cannot.
+    fn explains_light(&self) -> core::result::Result<(), &'static str> {
         #[cfg(target_os = "macos")]
         {
             let offscreen = self.dev_link.as_ref();
@@ -61,12 +59,12 @@ impl TestGame {
             } else if !self.authority.state.paused() {
                 Err("pause the game first: light is explained while its clock is held")
             } else {
-                Ok(parts)
+                Ok(())
             }
         }
         #[cfg(not(target_os = "macos"))]
         {
-            let _ = (self, parts);
+            let _ = self;
             Err("only a solo game started with target offscreen on a Mac explains a pixel's light")
         }
     }
@@ -179,9 +177,13 @@ impl TestGame {
         }
         told["says"] = says(&told).into();
         let extent = told.as_object_mut().and_then(|told| told.remove("extent"));
+        let explains = light.map(|parts| self.explains_light().map(|()| parts));
         #[cfg(target_os = "macos")]
-        if let Some(parts) = light.filter(|_| link.pixel.is_none() && link.picture.is_none()) {
-            let link = self.dev_link.as_mut().expect("attached tool");
+        if let Some(Ok(parts)) = explains
+            && let Some(link) = &mut self.dev_link
+            && link.pixel.is_none()
+            && link.picture.is_none()
+        {
             link.pixel = Some(dev::PixelAsk {
                 id,
                 pixel,
@@ -190,10 +192,8 @@ impl TestGame {
             });
             return;
         }
-        #[cfg(not(target_os = "macos"))]
-        let _ = light;
         let mut answer = json!({"pixel": pixel, "extent": extent, "identity": told});
-        if let Err(reason) = self.explains_light(true) {
+        if let Some(Err(reason)) = explains {
             answer["light"] = json!({"known": false, "reason": reason});
         }
         self.dev_answer(id, Ok(answer));

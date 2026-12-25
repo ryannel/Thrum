@@ -23,7 +23,7 @@ fn hemispheres(@builtin(workgroup_id) group:vec3<u32>,@builtin(local_invocation_
         let phi=(f32(i%32u)+0.5)*(2.0*PI/32.0);
         let radial=sqrt(1.0-mu*mu);
         let direction=vec3(radial*cos(phi),select(mu,-mu,group.x==1u),radial*sin(phi));
-        sum+=environment_sky_radiance(direction)*mu/512.0;
+        sum+=environment_clear_sky_light(direction)*mu/512.0;
     }
     hemisphere_sum[lane]=sum;workgroupBarrier();
     for(var stride=32u;stride>0u;stride/=2u) {

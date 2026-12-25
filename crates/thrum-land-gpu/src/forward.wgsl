@@ -15,6 +15,9 @@ struct GroundOutput {
     @location(11) @interpolate(flat) picture: vec4<u32>,
     // The plane a vertex lies on, for a Sun that is traced by rays.
     @location(12) surface: vec4<f32>,
+    // The side of a cell of the page's level, in metres. A fragment has no room for the frame's own
+    // uniform: a page in Chrome gives it twelve, and a scene with water and clouds has eleven others.
+    @location(13) @interpolate(flat) stride: f32,
 }
 
 @group(2) @binding(6) var ground_near: texture_2d_array<u32>;
@@ -37,6 +40,7 @@ struct GroundOutput {
     output.slid = point.slid;
     output.corner = square.corners.zw;
     output.picture = vec4(square.shape.x, square.picture.xyz);
+    output.stride = f32(1u << square.shape.x) * ground.cell;
     // From the land's own corner, so that small triangles far from the middle keep their gap.
     let from_corner = vec3(point.local.x, point.world.y, point.local.y) * vec3(ground.cell, 1.0, ground.cell);
     output.surface = vec4(from_corner, dot(from_corner, point.normal));
@@ -140,7 +144,7 @@ fn ground_surface(input: GroundOutput) -> GroundSurface {
     let dx = place.dx.xz;
     let dy = place.dy.xz;
     let level = input.picture.x;
-    let stride = f32(1u << level) * ground.cell;
+    let stride = input.stride;
     let blur = vec2<f32>(vec2(input.picture.w & 255u, (input.picture.w >> 8u) & 255u)) / 32.0;
     var surface: GroundSurface;
     if level == 0u {

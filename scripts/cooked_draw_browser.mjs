@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawn,execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {Cdp,serve,hardware,waitFor,cleanup} from './check_v1_browser.mjs';
+import {Cdp,addSnippets,serve,hardware,waitFor,cleanup} from './check_v1_browser.mjs';
 const [output,store]=process.argv.slice(2);
 const sha=raw=>createHash('sha256').update(raw).digest('hex');
 const files=new Map();
@@ -12,6 +12,7 @@ for(const arm of ['base','claim']) for(const name of ['v1_game.js','v1_game_bg.w
  const bytes=await fs.readFile(path.join(output,`${arm}-target/v1-game-web`,name));
  files.set(`/${arm}/${name}`,{bytes,type:name.endsWith('.wasm')?'application/wasm':'text/javascript'});
 }
+for(const arm of ['base','claim']) await addSnippets(files,path.join(output,`${arm}-target/v1-game-web`),`/${arm}`);
 files.set('/probe.html',{bytes:Buffer.from('<!doctype html><canvas></canvas><script type="module" src="/probe.mjs"></script>'),type:'text/html'});
 files.set('/probe.mjs',{bytes:await fs.readFile('scripts/cooked_draw_browser_page.mjs'),type:'text/javascript'});
 files.set('/head',{bytes:await fs.readFile(path.join(store,'HEAD')),type:'application/octet-stream'});

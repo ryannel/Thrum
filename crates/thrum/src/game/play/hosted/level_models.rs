@@ -19,7 +19,7 @@ use thrum_render::{
 use crate::{
     Pose3d, Terrain, TestGame,
     frame::model::Material,
-    level3d::{Drawn, Recipe},
+    level3d::{Drawn, Held, Recipe},
 };
 
 use super::{
@@ -84,7 +84,7 @@ impl LevelModels {
             recipe: None,
             rows: Vec::new(),
             waits: false,
-            ground: Ground::new(&game.authority.state.level3d.recipe, binding, soils),
+            ground: Ground::new(&game.authority.state.level3d, binding, soils),
         }
     }
 
@@ -137,7 +137,7 @@ impl LevelModels {
     /// `materials`, and named to `changed`.
     pub(super) fn follow(
         &mut self,
-        level: &Arc<Recipe>,
+        level: &Held,
         materials: &mut [Material],
         mut changed: impl FnMut(u32),
     ) {
@@ -145,11 +145,11 @@ impl LevelModels {
             && self
                 .recipe
                 .as_ref()
-                .is_some_and(|known| Arc::ptr_eq(known, level));
+                .is_some_and(|known| Arc::ptr_eq(known, &level.recipe));
         if same {
             return;
         }
-        self.recipe = Some(Arc::clone(level));
+        self.recipe = Some(Arc::clone(&level.recipe));
         self.waits = false;
         let before = std::mem::take(&mut self.held);
         self.places.fill(false);
@@ -234,7 +234,7 @@ struct Ground {
 }
 
 impl Ground {
-    fn new(level: &Recipe, binding: u64, soils: Soils) -> Self {
+    fn new(level: &Held, binding: u64, soils: Soils) -> Self {
         let mut prepared: Vec<_> = Mesh::ALL.map(Mesh::build).into();
         let mut held = BTreeMap::new();
         for (_, drawn) in level.drawn() {
@@ -500,7 +500,7 @@ mod tests {
         })?;
         let mut follow = |game: &TestGame, models: &mut LevelModels| {
             let mut changed = Vec::new();
-            let level = &game.authority.state.level3d.recipe;
+            let level = &game.authority.state.level3d;
             models.follow(level, &mut materials, |material| changed.push(material));
             let rows: Vec<_> = models
                 .standing()
@@ -542,7 +542,7 @@ mod tests {
             game.run(move |mut level: LevelMut3d<'_>| {
                 level.load(&hill(height).material(Color::GREEN), SOLID);
             })?;
-            models.follow(&game.authority.state.level3d.recipe, &mut materials, |_| ());
+            models.follow(&game.authority.state.level3d, &mut materials, |_| ());
             assert_eq!(materials[0], Material::matte(Color::GREEN));
             let drawn = models.standing().first().and_then(|row| row.mesh);
             // Nothing has reached a device here, so the ninth has nothing to take the place of.
@@ -574,7 +574,7 @@ mod tests {
         for (soils, rows) in [(Soils::Drawn, 0), (Soils::OneColour, 1)] {
             let mut models = LevelModels::new(&game, 1, 0, 1 << 27, soils);
             models.ground.held.clear();
-            models.follow(&game.authority.state.level3d.recipe, &mut materials, |_| ());
+            models.follow(&game.authority.state.level3d, &mut materials, |_| ());
             assert_eq!(models.standing().len(), rows);
             assert_eq!(models.take_notice().is_some(), rows == 1);
         }

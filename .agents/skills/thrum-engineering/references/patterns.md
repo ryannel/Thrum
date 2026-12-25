@@ -178,12 +178,15 @@ isn't about the platform beside `ClockState` in `thrum-core`.
 
 ## Scripts and benches
 
-Rules: `script-caller` counts files under `scripts/` that nothing names, and `bench-runner` counts `[[bench]]` targets
-that nothing runs.
+Rules: `script-caller` counts files under `scripts/` that nothing names, `bench-runner` counts `[[bench]]` targets
+that nothing runs, and `display-wake` counts the scripts' own calls of `caffeinate`.
 
 A script is named by what runs it: `./dev` or `tools/xtask`, a CI workflow, Rust source, a suite, another script in use,
 or a document outside `docs/plans/`. `./dev check` runs every `scripts/test_*` by itself. A bench is named by a script, a
 command, a workflow or a document. When you remove a last caller, delete what it leaves behind.
+
+A Chrome without a window draws while the display sleeps, so its script leaves the display alone. A run that tests a
+window takes its lease from `scripts/background_launch.py`, which wakes the display if it has to.
 
 ## Names
 
