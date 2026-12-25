@@ -62,7 +62,7 @@ class SideBySide(unittest.TestSuite):
                 result.startTest(test)
                 try:
                     kind, said = answer.result()
-                except Exception as error:  # noqa: BLE001 - a worker that died names the test that it ran
+                except Exception as error:  # noqa: BLE001 - one worker that dies takes every test after it along
                     kind, said = "errors", f"its worker ended: {error!r}"
                 if kind == "passed":
                     result.addSuccess(test)
