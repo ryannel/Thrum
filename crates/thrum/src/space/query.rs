@@ -2,13 +2,16 @@ use std::cmp::Ordering;
 
 use smallvec::SmallVec;
 use thrum_sim2d::{
-    Circle, CircleContact, CircleMotion, QueryError, Shape, sweep_circle_shape, sweep_circles,
+    CONTACT_TOLERANCE, Circle, CircleContact, CircleMotion, QueryError, Shape, sweep_circle_shape,
+    sweep_circles,
 };
 
 use crate::{Data, Entity, Error, Num, Vec2, vec2};
 
 use super::path::{Path, times};
-use super::{Body, Geometry, Layer, Move2d, Rect, Space2d, from_planar, planar, spatial_error};
+use super::{
+    Body, Geometry, Layer, Move2d, Rect, Space2d, Standing, from_planar, planar, spatial_error,
+};
 
 /// A set of named collision layers.
 #[derive(Clone, Debug)]
@@ -107,7 +110,7 @@ pub(crate) struct Filter {
 }
 
 impl Filter {
-    fn includes(&self, body: Body) -> bool {
+    fn includes(&self, body: &Body) -> bool {
         self.except != Some(body.entity) && self.includes_layer(body.collider.layer)
     }
 
@@ -205,12 +208,69 @@ impl Found<'_> {
     /// ```
     pub fn first(&self) -> Option<Near> {
         let mut result = None;
-        self.visit(|candidate| {
-            if result.is_none_or(|old| self.order(candidate, old).is_lt()) {
-                result = Some(candidate);
+        let mut nearer = |candidate: &Body| {
+            if result.is_none_or(|old| self.order(candidate, &old).is_lt()) {
+                result = Some(*candidate);
             }
-        });
-        result.map(|body| self.near(body))
+        };
+        if matches!(self.area, Some(Area::Centres)) && self.radius.is_none() {
+            self.visit_nearest(&mut nearer);
+        } else {
+            self.visit(nearer);
+        }
+        result.map(|body| self.near(&body))
+    }
+
+    /// Visit enough of every centre that the nearest is among them, in circles that grow.
+    fn visit_nearest(&self, visitor: &mut impl FnMut(&Body)) {
+        // The nearest so far, squared.
+        let mut nearest: Option<Num> = None;
+        let standing = self.space.standing();
+        let looked = &self.space.view.looked;
+        for (&layer, rows) in &standing.layers {
+            if !self.filter.includes_layer(layer) {
+                continue;
+            }
+            let mut reach = Num::ONE;
+            loop {
+                let mut seen = 0;
+                let visited = rows.near(
+                    looked,
+                    Shape::Circle {
+                        centre: planar(self.centre),
+                        radius: reach.0,
+                    },
+                    |circle| {
+                        seen += 1;
+                        let body = standing.at(circle.slot).expect("a grid's body");
+                        if self.wants(body) {
+                            let squared = (body.centre - self.centre).length_squared();
+                            nearest = Some(nearest.map_or(squared, |old| old.min(squared)));
+                            visitor(body);
+                        }
+                    },
+                );
+                if visited.is_err() {
+                    // The circle has outgrown what a grid answers.
+                    rows.each(looked, |circle| {
+                        let body = standing.at(circle.slot).expect("a grid's body");
+                        if self.wants(body) {
+                            visitor(body);
+                        }
+                    });
+                    break;
+                }
+                // Every centre that was not visited is further away than the circle reaches.
+                if seen == rows.len() || nearest.is_some_and(|found| found < reach * reach) {
+                    break;
+                }
+                reach *= 4;
+            }
+        }
+    }
+
+    fn wants(&self, body: &Body) -> bool {
+        self.subject != Some(body.entity) && self.filter.includes(body)
     }
 
     /// Whether there is any result.
@@ -248,15 +308,15 @@ impl Found<'_> {
             })
     }
 
-    fn order(&self, a: Body, b: Body) -> Ordering {
-        let squared = |body: Body| (body.centre - self.centre).length_squared();
+    fn order(&self, a: &Body, b: &Body) -> Ordering {
+        let squared = |body: &Body| (body.centre - self.centre).length_squared();
         squared(a)
             .partial_cmp(&squared(b))
             .unwrap_or(Ordering::Equal)
             .then_with(|| a.entity.cmp(&b.entity))
     }
 
-    fn near(&self, body: Body) -> Near {
+    fn near(&self, body: &Body) -> Near {
         Near {
             entity: body.entity,
             position: body.centre,
@@ -282,10 +342,10 @@ impl Found<'_> {
         rows
     }
 
-    fn visit(&self, mut visitor: impl FnMut(Body)) {
+    fn visit(&self, mut visitor: impl FnMut(&Body)) {
         let Some(area) = &self.area else { return };
-        let mut consider = |body: Body| {
-            if self.subject == Some(body.entity) || !self.filter.includes(body) {
+        let mut consider = |body: &Body| {
+            if !self.wants(body) {
                 return;
             }
             if let Area::Exact(shape) = area
@@ -308,13 +368,6 @@ impl Found<'_> {
             }
             visitor(body);
         };
-        if self.space.at_start {
-            self.space
-                .start_candidates(&self.filter)
-                .copied()
-                .for_each(consider);
-            return;
-        }
         let broad = match area {
             Area::Exact(shape) => Some(*shape),
             Area::Centres => self.radius.map(|radius| Shape::Circle {
@@ -322,24 +375,26 @@ impl Found<'_> {
                 radius: radius.0,
             }),
         };
-        for (&layer, rows) in &self.space.view.current.layers {
+        let standing = self.space.standing();
+        let looked = &self.space.view.looked;
+        for (&layer, rows) in &standing.layers {
             if !self.filter.includes_layer(layer) {
                 continue;
             }
+            let mut visit = |candidate: &Circle| {
+                consider(standing.at(candidate.slot).expect("a grid's body"));
+            };
             if let Some(shape) = broad {
-                let mut visit = |candidate: &Circle| consider(rows.bodies[candidate.slot as usize]);
-                let result = if rows.has_non_circles {
-                    rows.grid.query_candidates(shape, &mut visit)
+                let result = if self.space.at_start || rows.has_non_circles() {
+                    rows.near(looked, shape, &mut visit)
                 } else {
-                    rows.grid.query(shape, &mut visit)
+                    rows.touching(looked, shape, &mut visit)
                 };
                 if let Err(error) = result {
                     self.space.refuse(spatial_error(error));
                 }
             } else {
-                for &body in &rows.bodies {
-                    consider(body);
-                }
+                rows.each(looked, visit);
             }
         }
     }
@@ -384,28 +439,13 @@ impl super::Collider2d {
     }
 }
 
-fn find_body(rows: &[Body], entity: Entity) -> Option<Body> {
-    rows.binary_search_by_key(&entity, |row| row.entity)
-        .ok()
-        .map(|index| rows[index])
-}
-
 impl<'t> Space2d<'t> {
-    fn bodies(&self) -> &[Body] {
+    pub(super) fn standing(&self) -> &'t Standing {
         if self.at_start {
             &self.view.motion.start
         } else {
-            &self.view.current.bodies
+            &self.view.current
         }
-    }
-
-    fn start_candidates<'a>(&'a self, filter: &'a Filter) -> impl Iterator<Item = &'a Body> {
-        self.view
-            .motion
-            .start_layers
-            .iter()
-            .filter(|&(layer, _)| filter.includes_layer(*layer))
-            .flat_map(|(_, rows)| rows.iter().map(|&index| &self.view.motion.start[index]))
     }
 
     fn refuse(&self, error: Error) {
@@ -435,7 +475,7 @@ impl<'t> Space2d<'t> {
     /// fn touching(space: Space2d, coin: Entity) -> bool { space.touching(coin).any() }
     /// ```
     pub fn touching(&self, entity: Entity) -> Found<'t> {
-        if let Some(body) = find_body(self.bodies(), entity) {
+        if let Some(body) = self.standing().body(entity) {
             let mut found = self.found(body.centre, Some(Area::Exact(body.shape())));
             found.subject = Some(entity);
             found
@@ -578,8 +618,23 @@ impl<'t> Space2d<'t> {
     }
 
     fn start_of(&self, entity: Entity) -> Option<Body> {
-        find_body(&self.view.motion.start, entity)
-            .or_else(|| find_body(&self.view.motion.births, entity))
+        self.view.motion.start_of(entity)
+    }
+
+    /// How far any path that this tick recorded goes from where its collider now stands.
+    fn excursion(&self) -> Num {
+        *self.view.excursion.get_or_init(|| {
+            let paths = self.view.paths.keys();
+            paths
+                .filter_map(|&entity| {
+                    let body = self.view.current.body(entity)?;
+                    let from = self.start_of(entity).unwrap_or(body);
+                    let (low, high) = self.path_for(from, body).bounds();
+                    let corner = |at: Vec2| (at.x.abs().max(at.y.abs())) * 2;
+                    Some(corner(body.centre - low).max(corner(high - body.centre)))
+                })
+                .fold(Num::ZERO, Num::max)
+        })
     }
 }
 
@@ -595,7 +650,7 @@ pub struct Motion<'t> {
 
 impl<'t> Motion<'t> {
     fn endpoints(&self) -> Option<(Body, Body)> {
-        let end = find_body(self.space.bodies(), self.entity)?;
+        let end = self.space.standing().body(self.entity)?;
         Some((self.space.start_of(self.entity).unwrap_or(end), end))
     }
 
@@ -831,20 +886,19 @@ impl Space2d<'_> {
         filter: &'q Filter,
         mover: Option<Entity>,
     ) -> impl Iterator<Item = Hit> + 'q {
-        let current = self
-            .view
-            .current
-            .layers
-            .iter()
-            .filter(move |&(layer, _)| !self.at_start && filter.includes_layer(*layer))
-            .flat_map(|(_, rows)| &rows.bodies);
-        let start = self
-            .at_start
-            .then(|| self.start_candidates(filter))
-            .into_iter()
-            .flatten();
-        current.chain(start).copied().filter_map(move |body| {
-            if !filter.includes(body) || mover == Some(body.entity) {
+        let moving = mover.is_some() && !self.at_start;
+        self.meet(self.near_path(path, filter, moving), path, filter, mover)
+    }
+
+    fn meet<'q>(
+        &'q self,
+        bodies: SmallVec<[Body; 8]>,
+        path: &'q BodyPath,
+        filter: &'q Filter,
+        mover: Option<Entity>,
+    ) -> impl Iterator<Item = Hit> + 'q {
+        bodies.into_iter().filter_map(move |body| {
+            if !filter.includes(&body) || mover == Some(body.entity) {
                 return None;
             }
             let other = if mover.is_some() && !self.at_start {
@@ -854,6 +908,41 @@ impl Space2d<'_> {
             };
             self.make_hit(path.contact(&other), Some(body.entity), body.collider.layer)
         })
+    }
+
+    /// Every collider that a path may meet, by layer and then in spawn order.
+    fn near_path(&self, path: &BodyPath, filter: &Filter, moving: bool) -> SmallVec<[Body; 8]> {
+        let (low, high) = path.bounds();
+        let far = low.x.abs().max(low.y.abs());
+        let far = far.max(high.x.abs()).max(high.y.abs());
+        let standing = self.standing();
+        let mut found = SmallVec::<[Body; 8]>::new();
+        for (&layer, rows) in &standing.layers {
+            if !filter.includes_layer(layer) {
+                continue;
+            }
+            let travel = if moving {
+                rows.travel.max(self.excursion())
+            } else {
+                Num::ZERO
+            };
+            // With room for the rounding of a sweep and for what it counts as touching.
+            let reach = travel + (far + travel + rows.largest() + 1) * Num(CONTACT_TOLERANCE) * 16;
+            let first = found.len();
+            let mut visit = |circle: &Circle| {
+                found.push(*standing.at(circle.slot).expect("a grid's body"));
+            };
+            let area = Shape::Box {
+                minimum: planar(low - vec2(reach, reach)),
+                maximum: planar(high + vec2(reach, reach)),
+            };
+            if rows.near(&self.view.looked, area, &mut visit).is_err() {
+                // The path leaves what a grid answers for, and the sweep says so.
+                rows.each(&self.view.looked, visit);
+            }
+            found[first..].sort_unstable_by_key(|body| body.entity);
+        }
+        found
     }
 
     pub(super) fn make_hit(
@@ -1153,23 +1242,47 @@ mod tests {
 
     use super::*;
 
+    impl Swept<'_> {
+        /// Hold the hits against a sweep that looks at every collider.
+        pub(in crate::space) fn assert_meets_all(&self) {
+            let (Some(path), Source::Space(space)) = (&self.path, &self.source) else {
+                return;
+            };
+            let moving = self.mover.is_some() && !space.at_start;
+            let standing = space.standing();
+            let mut all = SmallVec::<[Body; 8]>::new();
+            for rows in standing.layers.values() {
+                let first = all.len();
+                rows.each(&space.view.looked, |circle| {
+                    all.push(*standing.at(circle.slot).expect("a grid's body"));
+                });
+                all[first..].sort_unstable_by_key(|body| body.entity);
+            }
+            let near = space.near_path(path, &self.filter, moving);
+            let hits = |bodies| {
+                let hits = space.meet(bodies, path, &self.filter, self.mover);
+                hits.collect::<Vec<_>>()
+            };
+            assert_eq!(hits(near), hits(all));
+        }
+    }
+
     #[test]
     fn tick_start_nearest_and_sweep_share_layer_selected_candidates() {
         let heroes = Layer::new("heroes");
         let enemies = Layer::new("enemies");
-        let mut motion = MotionRows::default();
-        for index in 0_i32..16 {
-            let layer = if index < 4 { heroes } else { enemies };
-            motion.start.push(Body {
-                entity: Entity(u128::try_from(index).unwrap()),
-                centre: vec2(index, 0),
-                position: vec2(index, 0),
-                parent_turn: crate::Angle::ZERO,
-                parent_scale: Num::ONE,
-                collider: Collider2d::circle(1).on(layer),
-            });
-        }
-        motion.index_start();
+        let bodies = (0_i32..16).map(|index| Body {
+            entity: Entity(u128::try_from(index).unwrap()),
+            centre: vec2(index, 0),
+            position: vec2(index, 0),
+            parent_turn: crate::Angle::ZERO,
+            parent_scale: Num::ONE,
+            collider: Collider2d::circle(1).on(if index < 4 { heroes } else { enemies }),
+        });
+        let motion = MotionRows {
+            start: Arc::new(Standing::of(bodies)),
+            ..MotionRows::default()
+        };
         let view = SpaceLoan {
             motion: Arc::new(motion),
             tick_dt: Num::ONE,
@@ -1181,8 +1294,8 @@ mod tests {
         };
         let nearest = space.nearest(Vec2::ZERO).on(heroes);
         let swept = space.ray(vec2(-2, 0), vec2(3, 0)).on(heroes);
-        assert_eq!(space.start_candidates(&nearest.filter).count(), 4);
-        assert_eq!(space.start_candidates(&swept.filter).count(), 4);
+        let path = swept.path.as_ref().expect("a ray's path");
+        assert_eq!(space.near_path(path, &swept.filter, false).len(), 4);
         assert_eq!(nearest.count(), 4);
         assert_eq!(swept.hits().count(), 4);
     }

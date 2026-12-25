@@ -37,6 +37,8 @@ SHIPPING_RUNTIME_TARGETS = (
     ("v1-game", "wasm32-unknown-unknown"),
     ("v1-game-ios", "aarch64-apple-ios"),
     ("v1-game-ios", "aarch64-apple-ios-sim"),
+    ("thrum-starter", "aarch64-apple-darwin"),
+    ("skylark", "aarch64-apple-darwin"),
 )
 SDK_HEADLESS_FORBIDDEN_PACKAGES = {
     "metal", "raw-window-handle", "thrum-app", "thrum-asset-gpu", "thrum-matches",

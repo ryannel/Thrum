@@ -2,7 +2,6 @@
 
 mod bounds;
 mod fixture;
-mod google_cloud;
 mod guide;
 mod launcher;
 mod service;

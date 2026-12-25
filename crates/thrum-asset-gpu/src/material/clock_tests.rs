@@ -1,9 +1,10 @@
 //! WP5.1 / WP13: the documented scroll and the legacy hook compile in every hooked variant,
 //! and the unhooked source never sees the clock.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use thrum_render::contribution::{HookPointError, material_hook_point};
+use thrum_test_support::composed::Pieces;
 use wgpu::naga;
 
 use super::{combine, combine_foliage, cooked_scene};
@@ -298,8 +299,22 @@ fn scene_seam_key(secondary: bool, source: &str) -> SceneSeamKey {
     }
 }
 
-fn assert_no_cooked_collisions(name: &str, source: &str) {
-    // Every cooked, detail, model and hook identifier holds one of these fragments, so a scene
+/// Whether any line of this piece of a scene is one that [`scene_seam_key`] reads.
+fn in_a_seam_key(piece: &str) -> bool {
+    let read = ["fn shadow_tangent_surface(", "@group(2)", "enable "];
+    let named = SEAM_STRUCTS
+        .iter()
+        .chain(SEAM_GLOBALS)
+        .chain(SEAM_FUNCTIONS);
+    material_hook_point(piece) != Err(HookPointError::Missing)
+        || read
+            .iter()
+            .chain(named)
+            .any(|header| piece.contains(header))
+}
+
+fn assert_no_cooked_collisions(source: &str) {
+    // Every cooked, detail, model and hook identifier holds one of these fragments, so a piece
     // without them needs only its `@group(2)` bindings compared.
     let maybe_ident = ["ooked", "COOKED_GLUE_", "lant", "model_", "ModelSurface"]
         .iter()
@@ -314,7 +329,7 @@ fn assert_no_cooked_collisions(name: &str, source: &str) {
     for symbol in COOKED_DECLARATIONS {
         assert!(
             !taken(symbol),
-            "unhooked composed scene `{name}` already contains `{symbol}`"
+            "an unhooked composed scene already contains `{symbol}` in:\n{source}"
         );
     }
 }
@@ -331,53 +346,36 @@ struct SeamClass<'a> {
 /// Threads the scene and validation work is spread over; `.config/nextest.toml` reserves them.
 const WORKERS: usize = 4;
 
-/// Check one scene source at the seam and return its key.
-///
-/// Every scene is combined once for each path. The detail text only adds to the plain text and
-/// each hook is appended whole, so the class loop's other combinations repeat this count.
-fn check_scene(
-    (secondary, name, scene): &(bool, &'static str, String),
-    hook: &str,
-) -> SceneSeamKey {
-    assert_no_cooked_collisions(name, scene);
-    let composed = cooked_scene(scene, true, *secondary, false);
-    for (path, combined) in [
-        ("rigid", combine(&composed, hook)),
-        ("foliage", combine_foliage(scene, hook)),
-    ] {
-        assert_eq!(
-            clock_bindings(&combined.expect("one hook point").text),
-            1,
-            "{path} scene `{name}` secondary {secondary}"
-        );
-    }
-    scene_seam_key(*secondary, scene)
-}
-
 /// Verify every hook-bearing composed scene source at the seam and group them into
 /// compiler-equivalent representatives for `naga` validation.
+///
+/// The scenes are composed of the same few hundred pieces, so each piece is searched for a collision
+/// once, and a key is read once for each different run of the pieces that it is made of.
 fn seam_representatives<'a>(
     scenes: &'a [(bool, &'static str, String)],
-    hook: &str,
 ) -> BTreeMap<SceneSeamKey, SeamClass<'a>> {
-    let keys: Vec<SceneSeamKey> = std::thread::scope(|scope| {
-        let workers: Vec<_> = scenes
-            .chunks(scenes.len().div_ceil(WORKERS).max(1))
-            .map(|chunk| {
-                scope.spawn(move || {
-                    chunk
-                        .iter()
-                        .map(|scene| check_scene(scene, hook))
-                        .collect::<Vec<_>>()
-                })
-            })
-            .collect();
-        workers.into_iter().flat_map(joined).collect()
-    });
+    let mut pieces = Pieces::default();
+    let split: Vec<_> = scenes
+        .iter()
+        .map(|(.., scene)| pieces.split(scene))
+        .collect();
+    let at_the_seam: Vec<bool> = pieces
+        .texts
+        .iter()
+        .map(|piece| {
+            assert_no_cooked_collisions(piece);
+            in_a_seam_key(piece)
+        })
+        .collect();
+    let mut keys = HashMap::new();
     let mut classes: BTreeMap<SceneSeamKey, SeamClass<'a>> = BTreeMap::new();
-    for (key, entry) in keys.into_iter().zip(scenes) {
+    for (mut run, entry) in split.into_iter().zip(scenes) {
+        let (secondary, _, scene) = entry;
+        run.retain(|piece| at_the_seam[*piece]);
+        let key = keys.entry((*secondary, run));
+        let key = key.or_insert_with(|| scene_seam_key(*secondary, scene));
         classes
-            .entry(key)
+            .entry(key.clone())
             .and_modify(|class| class.members += 1)
             .or_insert(SeamClass {
                 representative: entry,
@@ -414,8 +412,22 @@ fn validate_class(
         validate(label, text);
         validated += 1;
     };
+    // The scene itself has none of the clock's names. Nor has what is put after it without a hook.
+    let unhooked = |text: &str| {
+        for name in [
+            "cooked_clock",
+            "cooked_simulation_seconds",
+            "@group(2) @binding(12)",
+        ] {
+            assert!(!text.contains(name), "{}: {name}", label("unhooked"));
+        }
+    };
+    let foliage = crate::draw::cooked_vertex_source(scene);
+    unhooked(&crate::draw::foliage::forward_source(scene, &foliage));
     for detail in [false, true] {
         let composed = cooked_scene(scene, detail, *secondary, false);
+        unhooked(&composed);
+        unhooked(&crate::draw::cooked_vertex_source(&composed));
         for (hook_name, source) in hooks {
             let combined = combine(&composed, source).expect("one hook point");
             check(
@@ -442,7 +454,7 @@ fn the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant() {
     assert!(scenes.iter().any(|(secondary, _, _)| *secondary));
     assert!(scenes.iter().any(|(secondary, _, _)| !secondary));
 
-    let classes = seam_representatives(&scenes, &scroll);
+    let classes = seam_representatives(&scenes);
     let mapped: usize = classes.values().map(|class| class.members).sum();
     assert_eq!(mapped, scenes.len());
     assert!(classes.keys().any(|key| key.secondary));
@@ -471,27 +483,4 @@ fn the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant() {
         classes.len(),
         scenes.len()
     );
-}
-
-#[test]
-fn the_unhooked_source_never_declares_or_reads_the_clock() {
-    for (secondary, _, scene) in scenes() {
-        for detail in [false, true] {
-            let composed = cooked_scene(&scene, detail, secondary, false);
-            let unhooked = format!(
-                "{composed}\n{}",
-                crate::draw::cooked_vertex_source(&composed)
-            );
-            assert!(!unhooked.contains("cooked_clock"));
-            assert!(!unhooked.contains("cooked_simulation_seconds"));
-            assert!(!unhooked.contains("@group(2) @binding(12)"));
-        }
-        let unhooked_foliage = crate::draw::foliage::forward_source(
-            &scene,
-            &crate::draw::cooked_vertex_source(&scene),
-        );
-        assert!(!unhooked_foliage.contains("cooked_clock"));
-        assert!(!unhooked_foliage.contains("cooked_simulation_seconds"));
-        assert!(!unhooked_foliage.contains("@group(2) @binding(12)"));
-    }
 }

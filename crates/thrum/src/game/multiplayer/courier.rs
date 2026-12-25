@@ -17,6 +17,10 @@ pub(in crate::game) struct Courier {
 #[cfg(not(target_arch = "wasm32"))]
 const WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 
+/// How often a waiting request asks whether anybody still wants its answer.
+#[cfg(not(target_arch = "wasm32"))]
+const LOOK_UP: std::time::Duration = std::time::Duration::from_millis(100);
+
 /// The most of an answer the game reads; the service's answers are far smaller.
 #[cfg(not(target_arch = "wasm32"))]
 const ANSWER_BYTES: u64 = 64 * 1024;
@@ -31,7 +35,8 @@ impl Courier {
             let spawned = std::thread::Builder::new()
                 .name("thrum-match-service".into())
                 .spawn(move || {
-                    let answer = post(&url, &body);
+                    // The courier holds the other handle, until its player asks for something else.
+                    let answer = post(&url, &body, || Arc::strong_count(&slot) > 1);
                     *slot.lock().expect("service reply") = Some(answer);
                 });
             if spawned.is_err() {
@@ -56,8 +61,8 @@ impl Courier {
 /// through TLS to an `https` one, whose certificate the system's trust settings
 /// must accept (the operator's proxy in front of the service holds it).
 #[cfg(not(target_arch = "wasm32"))]
-pub(in crate::game) fn post(url: &str, body: &str) -> Reply {
-    exchange(url, body, platform_trust)
+fn post(url: &str, body: &str, wanted: impl Fn() -> bool) -> Reply {
+    exchange(url, body, platform_trust, wanted)
 }
 
 /// The system's certificate checks, built once per process.
@@ -86,6 +91,7 @@ fn exchange(
     url: &str,
     body: &str,
     trust: impl FnOnce() -> Option<Arc<rustls::ClientConfig>>,
+    wanted: impl Fn() -> bool,
 ) -> Reply {
     use std::io::Write as _;
     let (secure, rest) = if let Some(rest) = url.strip_prefix("https://") {
@@ -121,6 +127,7 @@ fn exchange(
         })
         .ok_or(Unanswered::Unreachable)?;
     socket.set_write_timeout(Some(WAIT)).map_err(unreachable)?;
+    socket.set_read_timeout(Some(WAIT)).map_err(unreachable)?;
     let request = format!(
         "POST {path} HTTP/1.1\r\nHost: {authority}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
@@ -135,15 +142,21 @@ fn exchange(
         stream
             .write_all(request.as_bytes())
             .map_err(|error| failure(&error))?;
-        read_all(&mut stream, deadline, |stream, left| {
-            stream.sock.set_read_timeout(Some(left))
-        })?
+        read_all(
+            &mut stream,
+            deadline,
+            |stream, left| stream.sock.set_read_timeout(Some(left)),
+            wanted,
+        )?
     } else {
         let mut stream = socket;
         stream.write_all(request.as_bytes()).map_err(unreachable)?;
-        read_all(&mut stream, deadline, |stream, left| {
-            stream.set_read_timeout(Some(left))
-        })?
+        read_all(
+            &mut stream,
+            deadline,
+            |stream, left| stream.set_read_timeout(Some(left)),
+            wanted,
+        )?
     };
     let split = bytes
         .windows(4)
@@ -182,13 +195,16 @@ fn read_all<S: std::io::Read>(
     stream: &mut S,
     deadline: std::time::Instant,
     timeout: impl Fn(&mut S, std::time::Duration) -> std::io::Result<()>,
+    wanted: impl Fn() -> bool,
 ) -> Result<Vec<u8>, Unanswered> {
     let mut bytes = Vec::new();
     let mut chunk = [0; 4096];
     loop {
         let left = deadline
             .checked_duration_since(std::time::Instant::now())
-            .ok_or(Unanswered::Unreachable)?;
+            .filter(|_| wanted())
+            .ok_or(Unanswered::Unreachable)?
+            .min(LOOK_UP);
         timeout(stream, left).map_err(|_| Unanswered::Unreachable)?;
         match stream.read(&mut chunk) {
             Ok(0) => return Ok(bytes),
@@ -198,7 +214,13 @@ fn read_all<S: std::io::Read>(
                     return Err(Unanswered::Unreachable);
                 }
             }
-            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::Interrupted
+                        | std::io::ErrorKind::WouldBlock
+                        | std::io::ErrorKind::TimedOut
+                ) => {}
             // A proxy that closes without TLS's closing notice; the length check
             // still refuses an answer cut short.
             Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(bytes),
@@ -275,11 +297,28 @@ mod tests {
     }
 
     #[test]
+    fn a_request_nobody_waits_for_ends_before_the_service_answers() {
+        // It accepts, as a listener's queue does, and never says a word.
+        let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/create", silent.local_addr().unwrap());
+        let started = std::time::Instant::now();
+        assert_eq!(
+            super::post(&url, "{}", || false),
+            Err(Unanswered::Unreachable)
+        );
+        assert!(started.elapsed() < super::WAIT / 2);
+    }
+
+    #[test]
     fn a_post_reads_the_status_and_body_and_a_closed_port_reads_nothing() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let server = std::thread::spawn(move || answer(listener.accept().unwrap().0));
-        let reply = super::post(&format!("http://{address}/create"), "{\"rule_set\":\"x\"}");
+        let reply = super::post(
+            &format!("http://{address}/create"),
+            "{\"rule_set\":\"x\"}",
+            || true,
+        );
         assert_eq!(reply, Ok((503, ANSWER.as_bytes().to_vec())));
         let request = server.join().unwrap();
         assert!(
@@ -288,7 +327,7 @@ mod tests {
         );
         assert!(request.ends_with("{\"rule_set\":\"x\"}"), "{request}");
         assert_eq!(
-            super::post(&format!("http://{address}/create"), "{}"),
+            super::post(&format!("http://{address}/create"), "{}", || true),
             Err(Unanswered::Unreachable)
         );
     }
@@ -373,6 +412,7 @@ mod tests {
             &format!("https://localhost:{port}/create"),
             "{\"rule_set\":\"x\"}",
             || Some(Arc::new(trust)),
+            || true,
         );
         assert_eq!(reply, Ok((503, ANSWER.as_bytes().to_vec())));
         let request = server.join().unwrap().expect("the service read a request");
@@ -389,7 +429,7 @@ mod tests {
     #[test]
     fn an_https_service_this_device_does_not_trust_reads_as_untrusted() {
         let (port, server) = https_service(None);
-        let reply = super::post(&format!("https://localhost:{port}/create"), "{}");
+        let reply = super::post(&format!("https://localhost:{port}/create"), "{}", || true);
         assert_eq!(reply, Err(Unanswered::Untrusted));
         assert_eq!(server.join().unwrap(), None);
     }

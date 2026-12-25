@@ -10,7 +10,8 @@
 //! A body is world state, registered by the game as a component. A touching pair's
 //! contact points and impulses are world state too, held in [`Contacts`], which the game
 //! keeps in its authority resources so that the digest, the undo journal and a baseline
-//! cover it. The index the step builds is derived and is rebuilt every tick.
+//! cover it. The index the step builds is derived and is rebuilt every tick. [`FixedBodies`] keeps
+//! a level's static bodies, so that a step pays only for those near a body that moves.
 //!
 //! The constants assume units near a metre: a contact is allowed 0.005 units of overlap,
 //! and the solver pushes an overlap apart at no more than 3 units a second.
@@ -23,10 +24,12 @@ use thrum_core::{
 
 mod collide;
 mod contacts;
+mod fixed;
 mod math;
 mod shape;
 mod solver;
 pub use contacts::{ContactEvent, ContactEventKind, Contacts};
+pub use fixed::FixedBodies;
 pub use shape::{BodyShape, MAX_POLYGON_POINTS, Polygon, ShapeError};
 pub use solver::{BodyStep, StepError, StepStats};
 

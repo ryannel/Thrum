@@ -52,7 +52,7 @@ check-all --replay <filterset> Run just the workspace tests a nextest filterset 
         line: "The slower tiers that check leaves out, in one table",
         detail: "\
 slow                        check-all, gpu-tests, long-tests, pictures, cross-target,
-                            audio-module and page-sound
+                            audio-module, pages, book, starter and tripwires
 slow <tier>...              Only these
 slow --continue [<tier>...] What did not pass the last time",
     },
@@ -82,12 +82,13 @@ Options: --paths (read changed paths on standard input) or --path <p>..., and --
 The cases are in .config/device-tests.tsv, and --short's in .config/shared-gpu-checks.tsv.",
     },
     Entry {
-        usage: "long-tests",
+        usage: "long-tests [<package>...]",
         line: "Run the long tests and the device tests behind a Cargo feature",
         detail: "\
-long-tests
+long-tests                 Every line of .config/long-tests.txt
+long-tests <package>...    Only the lines of these packages
 
-Runs .config/long-tests.txt and needs a GPU.",
+Needs a GPU, and minutes to build. ./dev check-all names the packages that a branch changed.",
     },
     Entry {
         usage: "pictures",

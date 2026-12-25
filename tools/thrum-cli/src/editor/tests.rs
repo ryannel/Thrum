@@ -1,8 +1,6 @@
-use std::fs;
-
 use serde_json::{Value, json};
 
-use super::{Crates, Known, Path, Set, described, game_beside};
+use super::{Crates, Known, Path, Set, described, fs, game_beside};
 
 /// A folder that goes with the test.
 struct Folder(std::path::PathBuf);

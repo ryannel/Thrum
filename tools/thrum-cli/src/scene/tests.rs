@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use super::{Assets, chosen, launch_options, scenes};
 
 fn package(root: &Path, folder: &str, dependencies: &[&str], programs: &[&str]) -> Value {
-    std::fs::create_dir_all(root.join(folder)).unwrap();
+    crate::fs::create_dir_all(root.join(folder)).unwrap();
     json!({
         "name": folder.replace('/', "-"),
         "manifest_path": root.join(folder).join("Cargo.toml"),
@@ -35,13 +35,13 @@ fn a_scene_uses_the_shell_without_the_sdk_and_has_one_program_and_assets() {
         package(&root, "other", &["serde"], &["other"]),
     ];
     for folder in ["sea", "game", "two", "other", "window"] {
-        std::fs::create_dir_all(root.join(folder).join("assets")).unwrap();
+        crate::fs::create_dir_all(root.join(folder).join("assets")).unwrap();
     }
     let metadata = json!({
         "workspace_root": root, "target_directory": root.join("target"), "packages": packages,
     });
     let found = scenes(&metadata).unwrap();
-    std::fs::remove_dir_all(&root).unwrap();
+    crate::fs::remove_dir_all(&root).unwrap();
     let names: Vec<_> = found.iter().map(|scene| scene.name.as_str()).collect();
     assert_eq!(names, ["sea", "window"]);
     assert_eq!(found[0].path(), "sea");
@@ -58,26 +58,26 @@ fn a_scene_uses_the_shell_without_the_sdk_and_has_one_program_and_assets() {
 #[test]
 fn a_workspace_opens_the_scene_of_a_folder_and_names_the_nearest() {
     let root = std::env::temp_dir().join(format!("thrum-scene-choice-{}", std::process::id()));
-    std::fs::create_dir_all(&root).unwrap();
-    std::fs::write(root.join("Cargo.toml"), "[workspace]\nmembers = [\"*\"]\n").unwrap();
+    crate::fs::create_dir_all(&root).unwrap();
+    crate::fs::write(root.join("Cargo.toml"), "[workspace]\nmembers = [\"*\"]\n").unwrap();
     for (folder, dependency) in [
         ("tide", "thrum-app"),
         ("hills", "thrum-app"),
         ("duel", "thrum-engine"),
     ] {
         let folder_path = root.join(folder);
-        std::fs::create_dir_all(folder_path.join("src")).unwrap();
-        std::fs::create_dir_all(folder_path.join("assets")).unwrap();
-        std::fs::write(folder_path.join("src/main.rs"), "fn main() {}\n").unwrap();
+        crate::fs::create_dir_all(folder_path.join("src")).unwrap();
+        crate::fs::create_dir_all(folder_path.join("assets")).unwrap();
+        crate::fs::write(folder_path.join("src/main.rs"), "fn main() {}\n").unwrap();
         let manifest =
             format!("[package]\nname = \"{folder}-scene\"\n[dependencies]\n{dependency} = \"1\"\n");
-        std::fs::write(folder_path.join("Cargo.toml"), manifest).unwrap();
+        crate::fs::write(folder_path.join("Cargo.toml"), manifest).unwrap();
     }
     let named = chosen(&root, Some("tide")).unwrap().unwrap();
     let here = chosen(&root.join("hills"), None).unwrap().unwrap();
     let game = chosen(&root.join("duel"), None).unwrap();
     let wrong = chosen(&root, Some("tied")).unwrap_err();
-    std::fs::remove_dir_all(&root).unwrap();
+    crate::fs::remove_dir_all(&root).unwrap();
     assert_eq!(named.name, "tide-scene");
     assert_eq!(here.path(), "hills");
     assert!(game.is_none(), "a game made with the SDK is not a scene");
@@ -114,34 +114,34 @@ fn launch_options_are_the_scenes_own_variables() {
 fn saves_are_cooked_when_asked_for_and_two_tools_share_a_store() {
     let root = std::env::temp_dir().join(format!("thrum-scene-store-{}", std::process::id()));
     let (scene, output) = (root.join("scene"), root.join("output"));
-    std::fs::create_dir_all(scene.join("assets")).unwrap();
+    crate::fs::create_dir_all(scene.join("assets")).unwrap();
     let mesh = scene.join("assets/pot.gltf");
     let starter =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/starter/assets/meshes");
     for buffer in ["rock.bin", "lamp-glass.bin"] {
-        std::fs::copy(starter.join(buffer), scene.join("assets").join(buffer)).unwrap();
+        crate::fs::copy(starter.join(buffer), scene.join("assets").join(buffer)).unwrap();
     }
-    let good = std::fs::read(starter.join("rock.gltf")).unwrap();
-    std::fs::write(&mesh, &good).unwrap();
+    let good = crate::fs::read(starter.join("rock.gltf")).unwrap();
+    crate::fs::write(&mesh, &good).unwrap();
 
     let mut one = Assets::cook(&scene, &output).unwrap();
     let mut two = Assets::cook(&scene, &output).unwrap();
     let first = one.generation().unwrap();
     assert_eq!(two.generation(), Some(first), "the same sources");
 
-    std::fs::copy(starter.join("lamp-glass.gltf"), &mesh).unwrap();
+    crate::fs::copy(starter.join("lamp-glass.gltf"), &mesh).unwrap();
     assert_eq!(one.take_saves().unwrap(), [""; 0]);
     let second = one.generation().unwrap();
     assert!(second > first, "cooked before the picture is asked for");
     assert_eq!(two.take_saves().unwrap(), [""; 0]);
     assert_eq!(two.generation(), Some(second));
 
-    std::fs::write(&mesh, "{").unwrap();
+    crate::fs::write(&mesh, "{").unwrap();
     let refused = one.take_saves().unwrap();
     assert!(refused[0].contains("pot"), "{refused:?}");
     assert_eq!(one.take_saves().unwrap(), refused, "it stands");
     assert_eq!(one.generation(), Some(second), "the last good mesh stays");
-    std::fs::write(&mesh, &good).unwrap();
+    crate::fs::write(&mesh, &good).unwrap();
     assert_eq!(one.take_saves().unwrap(), [""; 0]);
-    std::fs::remove_dir_all(&root).unwrap();
+    crate::fs::remove_dir_all(&root).unwrap();
 }

@@ -1,7 +1,6 @@
 //! The match directory and launcher. Players connect to hosts directly.
 
 mod config;
-mod google_cloud;
 mod http;
 mod invite;
 mod launcher;
@@ -9,7 +8,6 @@ mod log;
 mod rates;
 
 pub use config::{Config, ConfigError, ProxyNetwork};
-pub use google_cloud::CloudConfig;
 
 use std::{
     collections::HashMap,
@@ -17,7 +15,7 @@ use std::{
     net::{IpAddr, Shutdown, SocketAddr, TcpListener, TcpStream, UdpSocket},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     thread,
     time::Duration,
@@ -42,40 +40,12 @@ struct Matches {
     by_code: HashMap<[u8; 8], u16>,
 }
 
-impl Matches {
-    fn usage(&self, cfg: &Config) -> (usize, Option<u16>) {
-        let mut count = self.by_port.len();
-        let mut first = None;
-        for port in cfg.ports.clone() {
-            if self.by_port.contains_key(&port) {
-                continue;
-            }
-            if UdpSocket::bind(SocketAddr::new(cfg.bind_ip, port)).is_ok() {
-                first.get_or_insert(port);
-            } else {
-                count += 1;
-            }
-        }
-        (count, first)
-    }
-
-    fn reserve(&mut self, config: &Config, rule_set: String) -> Result<(u16, [u8; 8]), Refusal> {
-        let (used, first) = self.usage(config);
-        let port = first
-            .filter(|_| used < config.matches)
-            .ok_or(Refusal::Full)?;
-        let code = invite::unique(|code| self.by_code.contains_key(code))
-            .map_err(|_| Refusal::HostDidNotStart)?;
-        self.by_port.insert(
-            port,
-            Match {
-                rule_set,
-                code,
-                ticket: None,
-            },
-        );
-        self.by_code.insert(code, port);
-        Ok((port, code))
+/// Who a limit counts: an IPv4 address, or the network a home or a phone is given, whose machines may take any of
+/// 2^64 addresses in it.
+fn client(address: IpAddr) -> IpAddr {
+    match address {
+        IpAddr::V4(_) => address,
+        IpAddr::V6(address) => IpAddr::V6((u128::from(address) & (u128::MAX << 64)).into()),
     }
 }
 
@@ -124,7 +94,10 @@ struct Service {
     stop: AtomicBool,
     admission: Mutex<Admission>,
     matches: Mutex<Matches>,
-    cloud: Option<google_cloud::Cloud>,
+    /// Held by the one create that tries the ports, which nobody else waits for.
+    probe: Mutex<()>,
+    /// Ports in the range that another program held when they were last tried.
+    foreign: AtomicUsize,
     creates: Mutex<Rates>,
     misses: Mutex<Rates>,
     clock: Arc<dyn Fn() -> Duration + Send + Sync>,
@@ -138,6 +111,53 @@ impl Service {
 
     fn stopping(&self) -> bool {
         self.stop.load(Ordering::Relaxed)
+    }
+
+    /// Try each port no match of ours holds: how many another program does, and the first free one.
+    fn try_ports(&self) -> Option<u16> {
+        let ours: Vec<_> = {
+            let matches = self.matches.lock().expect("matches");
+            matches.by_port.keys().copied().collect()
+        };
+        let (mut foreign, mut first) = (0, None);
+        for port in self.config.ports.clone() {
+            if ours.contains(&port) {
+                continue;
+            }
+            if UdpSocket::bind(SocketAddr::new(self.config.bind_ip, port)).is_ok() {
+                first.get_or_insert(port);
+            } else {
+                foreign += 1;
+            }
+        }
+        self.foreign.store(foreign, Ordering::Relaxed);
+        first
+    }
+
+    fn in_use(&self) -> usize {
+        self.matches.lock().expect("matches").by_port.len() + self.foreign.load(Ordering::Relaxed)
+    }
+
+    fn reserve(&self, rule_set: String) -> Result<(u16, [u8; 8]), Refusal> {
+        // One create at a time, so that two never find the same port.
+        let _probe = self.probe.lock().expect("port probe");
+        let port = self.try_ports();
+        let port = port
+            .filter(|_| self.in_use() < self.config.matches)
+            .ok_or(Refusal::Full)?;
+        let mut matches = self.matches.lock().expect("matches");
+        let code = invite::unique(|code| matches.by_code.contains_key(code))
+            .map_err(|_| Refusal::HostDidNotStart)?;
+        matches.by_port.insert(
+            port,
+            Match {
+                rule_set,
+                code,
+                ticket: None,
+            },
+        );
+        matches.by_code.insert(code, port);
+        Ok((port, code))
     }
 
     fn ready(&self, port: u16, ticket: &Ticket) {
@@ -222,16 +242,8 @@ impl Service {
             }
             rates.count(address, now);
         }
-        let (code, ticket) = if let Some(cloud) = &self.cloud {
-            cloud.create(self, address, rule_set)?
-        } else {
-            let (port, code) = self
-                .matches
-                .lock()
-                .expect("matches")
-                .reserve(&self.config, rule_set.clone())?;
-            (code, launcher::launch(self, port, rule_set)?)
-        };
+        let (port, code) = self.reserve(rule_set.clone())?;
+        let ticket = launcher::launch(self, port, rule_set)?;
         let code = std::str::from_utf8(&code).expect("ASCII invite code");
         Ok(Reply::json(
             &json!({"code": code, "ticket": ticket.to_string()}),
@@ -247,13 +259,9 @@ impl Service {
             }
         }
         let found = invite::normalize(&request.code).and_then(|code| {
-            if let Some(cloud) = &self.cloud {
-                cloud.resolve(code)
-            } else {
-                let matches = self.matches.lock().expect("matches");
-                let host = matches.by_port.get(matches.by_code.get(&code)?)?;
-                Some((host.rule_set.clone(), host.ticket.clone()?))
-            }
+            let matches = self.matches.lock().expect("matches");
+            let host = matches.by_port.get(matches.by_code.get(&code)?)?;
+            Some((host.rule_set.clone(), host.ticket.clone()?))
         });
         if let Some((rule_set, ticket)) = found {
             return if request.rule_set == rule_set {
@@ -307,15 +315,9 @@ impl Service {
                 body.rule_set = rule_set(body.rule_set)?;
                 self.resolve(address, &body)
             }
-            ("GET", "/health") if body.is_empty() => {
-                let used = self.cloud.as_ref().map_or_else(
-                    || self.matches.lock().expect("matches").usage(&self.config).0,
-                    google_cloud::Cloud::usage,
-                );
-                Ok(Reply::json(
-                    &json!({"in_use": used, "allowed": self.config.matches}),
-                ))
-            }
+            ("GET", "/health") if body.is_empty() => Ok(Reply::json(
+                &json!({"in_use": self.in_use(), "allowed": self.config.matches}),
+            )),
             _ => Err(Refusal::NotUnderstood),
         }
     }
@@ -343,10 +345,10 @@ impl Service {
                     .find(|allowed| *allowed == origin)
                     .map(String::as_str)
             });
-            let address = if lease.client.is_some() {
-                peer
+            let address = if let Some(client) = lease.client {
+                client
             } else {
-                let address = self.forwarded(peer, &head)?;
+                let address = client(self.forwarded(peer, &head)?);
                 lease.attribute(address)?;
                 address
             };
@@ -406,11 +408,6 @@ pub fn serve(
 ) -> io::Result<()> {
     config.validate().map_err(io::Error::other)?;
     listener.set_nonblocking(true)?;
-    let cloud = config
-        .google_cloud
-        .clone()
-        .map(google_cloud::Cloud::open)
-        .transpose()?;
     let (log, logs) = Log::open();
     let service = Arc::new(Service {
         config,
@@ -419,15 +416,14 @@ pub fn serve(
         stop: AtomicBool::new(false),
         admission: Mutex::default(),
         matches: Mutex::default(),
-        cloud,
+        probe: Mutex::default(),
+        foreign: AtomicUsize::new(0),
         creates: Mutex::default(),
         misses: Mutex::default(),
     });
+    service.try_ports();
     service.log(format!("listening {}", listener.local_addr()?));
     let result = thread::scope(|scope| {
-        if let Some(cloud) = &service.cloud {
-            scope.spawn(|| cloud.run(&service));
-        }
         let result = loop {
             if stop() {
                 break Ok(());
@@ -441,7 +437,7 @@ pub fn serve(
                     }
                     let accepted = (service.clock)();
                     let peer = peer.ip().to_canonical();
-                    let direct = (!service.trusted(peer)).then_some(peer);
+                    let direct = (!service.trusted(peer)).then(|| client(peer));
                     match service.admit(&socket, direct) {
                         Ok(lease) => {
                             let service = &service;

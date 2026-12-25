@@ -181,6 +181,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0802 | The match runs another build of the rules. | Join with the same build as the host. |
 | T0803 | The match speaks another protocol. | Update the tool and SDK together. |
 | T0804 | The match service refused a request; the lobby shows its line. | Press the lobby's button to ask again ([invites](invites.md)). |
+| T0805 | The match has ended. | Host a new match, or join another. |
 
 ### Traces: T09
 

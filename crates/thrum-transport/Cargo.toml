@@ -41,6 +41,10 @@ js-sys = { version = "0.3.106", optional = true }
 name = "host_and_client"
 required-features = ["native"]
 
+[[example]]
+name = "idle"
+required-features = ["native"]
+
 # The package's one test program. Each file of `tests/` is a module of `it.rs`.
 [[test]]
 name = "it"

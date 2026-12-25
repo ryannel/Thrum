@@ -132,13 +132,13 @@ mod tests {
     fn the_template_s_cloak_is_found_and_said() {
         let game = Scratch::new("cloth-command");
         let assets = game.join("assets");
-        std::fs::create_dir_all(&assets).expect("an asset folder");
-        std::fs::write(game.join("Cargo.toml"), "").expect("a manifest");
+        crate::fs::create_dir_all(&assets).expect("an asset folder");
+        crate::fs::write(game.join("Cargo.toml"), "").expect("a manifest");
         let person = concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/templates/3d/assets/person.glb"
         );
-        std::fs::copy(person, assets.join("person.glb")).expect("the person");
+        crate::fs::copy(person, assets.join("person.glb")).expect("the person");
         let ask = |words: &[&str], json| {
             let words: Vec<_> = words.iter().map(|&word| word.to_owned()).collect();
             let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
@@ -173,11 +173,11 @@ mod tests {
 
         // The same file whose idle has another name of as many letters: nobody walks by it.
         let person = assets.join("person.glb");
-        let mut bytes = std::fs::read(&person).expect("the person");
+        let mut bytes = crate::fs::read(&person).expect("the person");
         let idle = b"\"Idle\"";
         let at = bytes.windows(idle.len()).position(|word| word == idle);
         bytes[at.expect("an idle")..][..idle.len()].copy_from_slice(b"\"Wave\"");
-        std::fs::write(&person, bytes).expect("a changed person");
+        crate::fs::write(&person, bytes).expect("a changed person");
         let (code, table, _) = ask(&["person"], false);
         assert_eq!(code, ExitCode::SUCCESS);
         assert!(table.starts_with("Left to the bones: Cloak. Only a model that walks as a Figure"));

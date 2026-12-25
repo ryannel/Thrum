@@ -4,9 +4,9 @@
 //! A scene runs off-screen from the build `./dev scene` makes, with its assets cooked into the same
 //! store, and answers over the link that the `dev-link` feature of `thrum-app` adds.
 
+use crate::fs::{self, Run as _};
 use std::{
     collections::VecDeque,
-    fs,
     io::{self, BufRead as _, BufReader, Write as _},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
@@ -73,7 +73,7 @@ pub(crate) fn all(directory: &Path) -> Result<Vec<Package>> {
         ])
         .arg("--manifest-path")
         .arg(&manifest)
-        .output()?;
+        .run_and_read()?;
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr)
             .trim()
@@ -140,19 +140,18 @@ pub(crate) fn chosen(directory: &Path, folder: Option<&str>) -> Result<Option<Pa
         if !manifest.contains(SHELL) {
             return Ok(None);
         }
-        let here = directory.canonicalize()?;
-        return Ok(all(directory)?.into_iter().find(|scene| {
-            scene
-                .folder
-                .canonicalize()
-                .is_ok_and(|folder| folder == here)
-        }));
+        let here = fs::canonicalize(directory)?;
+        return Ok(all(directory)?
+            .into_iter()
+            .find(|scene| fs::canonicalize(&scene.folder).is_ok_and(|folder| folder == here)));
     };
     let scenes = all(directory)?;
-    let named = directory.join(folder).canonicalize().ok();
+    let named = fs::canonicalize(directory.join(folder)).ok();
     let known: Vec<String> = scenes.iter().map(Package::path).collect();
     if let Some(scene) = scenes.into_iter().find(|scene| {
-        scene.name == folder || scene.path() == folder || named == scene.folder.canonicalize().ok()
+        scene.name == folder
+            || scene.path() == folder
+            || named == fs::canonicalize(&scene.folder).ok()
     }) {
         return Ok(Some(scene));
     }
@@ -303,7 +302,7 @@ impl Package {
             .as_ref()
             .ok_or("the tools have no link to offer")?
             .attach(&mut launch)?;
-        let child = launch.spawn()?;
+        let child = launch.start()?;
         let mut scene = Scene {
             program: Program::watched(child)?,
             tools,
