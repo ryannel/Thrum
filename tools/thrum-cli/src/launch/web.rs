@@ -184,6 +184,7 @@ fn initial(
                 true,
                 browser,
             )
+            .map(|tools| tools.of(cargo.directory))
         })
         .transpose()?;
     let tools_url =

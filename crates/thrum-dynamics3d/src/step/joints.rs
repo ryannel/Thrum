@@ -336,6 +336,18 @@ impl Joints {
         any
     }
 
+    /// How many joints hold something this tick.
+    pub(super) fn count(&self) -> usize {
+        self.live.len()
+    }
+
+    /// The bodies of a joint, and what it pushed the second with over the tick, and the first the
+    /// other way.
+    pub(super) fn pull(&self, at: usize) -> ((usize, usize), Vector3) {
+        let live = &self.live[at];
+        (live.ranks, live.pulled())
+    }
+
     /// End a sub-step: add what each joint gave in it to what it gave in the tick, and let the
     /// tethers out.
     pub(super) fn add_up(&mut self, rates: &Rates) {

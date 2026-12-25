@@ -34,6 +34,11 @@ impl Clearance {
 use thrum_render::contribution::{
     CasterChanges, CasterTargets, SceneContribution, SceneSurface, ShadowBounds,
 };
+use thrum_render::{
+    memory::{MemoryHeld, MemoryTally},
+    pick::{PickPass, Thing},
+    timing::{ContributedPass, PassOwners},
+};
 use thrum_water_model::Bed;
 use wgpu::util::DeviceExt;
 
@@ -45,6 +50,9 @@ pub(super) struct ShorePose {
     words: [u32; 32],
     valid: u32, // bit 0 history, 1 long valley, 2 plant, 3 moving, 4 pine
 }
+
+/// The bit of [`ShorePose::valid`] that every plant has.
+const PLANT: u32 = 4;
 
 struct Prepared {
     pipeline: thrum_render::runtime::RenderPipeline,
@@ -157,7 +165,45 @@ impl Landscape {
     }
 }
 
+/// What a group of the shore is, to whoever points at it.
+fn kind(records: &[ShorePose], group: &groups::Group) -> &'static str {
+    let first = records.get(group.instances.start as usize);
+    match first.map_or(0, |record| record.valid) {
+        valid if valid & PLANT == 0 => "shore and stones",
+        // The far pines stand still, and of what moves only the near ones are marked.
+        valid if valid & foliage::PINE == 0 && valid & foliage::MOVING != 0 => "sedge",
+        _ => "pines",
+    }
+}
+
 impl SceneContribution for Landscape {
+    fn pass_owners(&self, _: ContributedPass) -> PassOwners {
+        PassOwners::system("landscape")
+    }
+
+    fn memory(&self) -> Vec<MemoryHeld> {
+        let mut held = MemoryTally::default();
+        if let Some(p) = &self.prepared {
+            held.buffer("vertices", &p.vertices);
+            held.buffer("triangles", &p.indices);
+            held.buffer("places of the plants", &p.poses);
+        }
+        vec![held.finish("landscape", None)]
+    }
+
+    fn draw_picked(&self, picked: &mut PickPass<'_, '_>) {
+        let Some(p) = &self.prepared else { return };
+        for group in &p.groups {
+            if picked.view().reaches(group.bounds) {
+                let thing = Thing::System(kind(&p.records, group).into());
+                picked.thing(thing, |pass| {
+                    pass.set_pipeline(&p.pipeline);
+                    Self::solid(p, pass, |other| std::ptr::eq(other, group));
+                });
+            }
+        }
+    }
+
     fn passes(&self) -> thrum_render::contribution::ContributionPasses {
         thrum_render::contribution::ContributionPasses {
             upload: true,

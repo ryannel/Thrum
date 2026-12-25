@@ -516,6 +516,11 @@ impl Live {
         self.driven = self.driven + joint.pushes.drive;
     }
 
+    /// The push on the second body in the tick so far.
+    pub(super) fn pulled(&self) -> Vector3 {
+        self.sums[0]
+    }
+
     /// Whether what it leaves free may still be on its way: its friction gives all it has, or it has
     /// none, or a spring pulls it from somewhere else. At rest a pin holds with less.
     pub(super) fn slides(&self, joint: &Joint) -> bool {

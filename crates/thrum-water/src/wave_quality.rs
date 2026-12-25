@@ -1,4 +1,5 @@
 use thrum_render::contribution::{QualityInvalidation, QualityKnob, QualitySettings};
+use thrum_water_model::Map;
 
 pub(super) fn settings() -> QualitySettings {
     QualitySettings::new(vec![
@@ -42,6 +43,37 @@ fn cadence(name: &str, effect: &'static str) -> QualityKnob {
         range: 1..=2,
         invalidation: QualityInvalidation::EffectHistory,
         governor_steps: Some([1, 2, 2]),
+    }
+}
+
+/// Which wave fields some water of the map raises: the swell and the three bands of wind waves. A
+/// field that all of it holds flat is not evaluated.
+#[derive(Default)]
+pub(super) struct Raised([bool; 4]);
+
+impl Raised {
+    /// Take this view's gains, or every field for water without a map. Says whether a field that
+    /// was flat is raised, and so has to be evaluated for this view whatever its cadence.
+    pub(super) fn record(&mut self, map: Option<&Map>) -> bool {
+        let before = self.0;
+        self.0 = map.map_or([true; 4], |map| {
+            let bodies = (0..).map_while(|index| map.body(index));
+            bodies.fold([false; 4], |raised, body| {
+                std::array::from_fn(|field| raised[field] || body.gains[field] > 0.0)
+            })
+        });
+        self.0
+            .iter()
+            .zip(before)
+            .any(|(now, before)| *now && !before)
+    }
+
+    pub(super) fn swell(&self) -> bool {
+        self.0[0]
+    }
+
+    pub(super) fn wind(&self, evaluated: [bool; 3]) -> [bool; 3] {
+        std::array::from_fn(|band| evaluated[band] && self.0[band + 1])
     }
 }
 

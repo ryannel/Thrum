@@ -83,6 +83,12 @@ enum Identity {
 #[cfg(feature = "dev")]
 pub(in crate::game::play) mod hands;
 mod layout;
+#[cfg(feature = "dev")]
+mod marks;
+#[cfg(feature = "dev")]
+mod pick;
+#[cfg(feature = "dev")]
+pub(in crate::game::play::hosted) use pick::Painted;
 mod reach;
 #[cfg(feature = "dev")]
 pub(in crate::game) mod trace;

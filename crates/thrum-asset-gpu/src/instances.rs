@@ -391,6 +391,10 @@ pub(crate) enum Camera {
     Secondary(usize),
 }
 
+/// The system of a [`Thing::Piece`](thrum_render::pick::Thing::Piece) that is a model copy. Its key
+/// is the copy's own, and its part is the model's.
+pub const COPIES: &str = "model copies";
+
 /// A list bound to the models of one resident set.
 pub(crate) trait BoundInstances: wgpu::WasmNotSend {
     /// Take the list as it stands and stage what this frame reads of it.
@@ -401,6 +405,10 @@ pub(crate) trait BoundInstances: wgpu::WasmNotSend {
         views: &[SecondaryViewFrame],
     );
     fn draw(&self, camera: Camera, pass: &mut wgpu::RenderPass<'_>);
+    /// Draw each part of each copy that the main camera sees and that may be on the pixel.
+    fn draw_picked(&self, dry: bool, picked: &mut thrum_render::pick::PickPass<'_, '_>);
+    /// The box that a copy fills in the last frame.
+    fn copy_bounds(&self, key: u64) -> Option<ShadowBounds>;
     /// Draw the casters of the main scene or of secondary view `index`, and count the draws.
     fn draw_shadow(
         &self,

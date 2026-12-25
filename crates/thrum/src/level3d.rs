@@ -13,6 +13,7 @@ use crate::{
     Collider3d, Data, Error, Layer, Layers, LevelPiece, Mark, Model, Move3d, Num, Result,
     SolidLayer, Swept3d, Transform3d, Vec3,
     data::DataWriter,
+    made::Made,
     rule::params::{Context, Param, ParameterList, ReadContext, ReadOnly},
     runtime::Requests,
     solid_layer::Feel,
@@ -134,6 +135,7 @@ impl Solid {
 struct Piece {
     id: LevelPiece,
     solid: Solid,
+    made: Made,
     feel: Feel,
 }
 
@@ -216,6 +218,7 @@ impl Recipe {
             pieces[at] = became(index).map(|became| Piece {
                 id: self.pieces[at].id,
                 solid: became.solid.clone(),
+                made: became.made,
                 feel: became.feel,
             });
         }
@@ -236,6 +239,7 @@ impl Recipe {
             level.pieces.push(Piece {
                 id: LevelPiece(level.next),
                 solid: piece.solid.clone(),
+                made: piece.made,
                 feel: piece.feel,
             });
         }
@@ -243,6 +247,37 @@ impl Recipe {
             level.marks.clone_from(&after.marks);
         }
         Some(level)
+    }
+
+    /// The line that loaded the terrain that lies in place of the scene's ground.
+    #[cfg(all(feature = "dev", feature = "play"))]
+    pub(crate) fn terrain(&self) -> Option<Made> {
+        let mut pieces = self.pieces.iter().rev();
+        pieces.find_map(|piece| matches!(piece.solid, Solid::Terrain(..)).then_some(piece.made))
+    }
+
+    /// The line that added a piece, and what the piece is.
+    #[cfg(all(feature = "dev", feature = "play"))]
+    pub(crate) fn piece(&self, id: u64) -> Option<(Made, Option<Drawn<'_>>)> {
+        let piece = self.pieces.iter().find(|piece| piece.id.0 == id)?;
+        let drawn = match &piece.solid {
+            Solid::Terrain(terrain, _) => Some(Drawn::Terrain(terrain)),
+            Solid::Model(model, pose, _) => Some(Drawn::Model(model, *pose)),
+            Solid::Box(..) | Solid::Water(_) => None,
+        };
+        Some((piece.made, drawn))
+    }
+
+    /// The lake or the river at a place of its surface, and the line that poured it.
+    #[cfg(all(feature = "dev", feature = "play"))]
+    pub(crate) fn water_at(&self, place: [f64; 2]) -> Option<(LevelPiece, &'static str, Made)> {
+        let waters = self.pieces.iter().filter_map(|piece| match &piece.solid {
+            Solid::Water(water) => Some((water.away(place), piece, water.called())),
+            _ => None,
+        });
+        waters
+            .min_by(|(a, ..), (b, ..)| a.total_cmp(b))
+            .map(|(_, piece, called)| (piece.id, called, piece.made))
     }
 
     #[cfg(feature = "dev")]
@@ -1519,6 +1554,7 @@ impl LevelMut3d<'_> {
         self.refuse(full(self.limit, what));
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn push(&mut self, solid: Solid, feel: Feel) -> LevelPiece {
         if let Some(why) = feel.fault() {
             self.refuse(refused_with("piece", why, Feel::FIX));
@@ -1536,7 +1572,13 @@ impl LevelMut3d<'_> {
         };
         recipe.next = next;
         let id = LevelPiece(next);
-        recipe.pieces.push(Piece { id, solid, feel });
+        let made = Made::here();
+        recipe.pieces.push(Piece {
+            id,
+            solid,
+            made,
+            feel,
+        });
         id
     }
 
@@ -1551,6 +1593,7 @@ impl LevelMut3d<'_> {
     ///     level.add(Model::cuboid(3, 0.2, 8).material(Color::GREY), slope, SOLID)
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn add(
         &mut self,
         model: Model,
@@ -1569,6 +1612,7 @@ impl LevelMut3d<'_> {
     ///     level.place(Model::sphere(0.6).material(Color::hex(0x4f7a3a)), vec3(4, 0.4, 2))
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn place(&mut self, model: Model, pose: impl Into<Transform3d>) -> LevelPiece {
         let pose = pose.into();
         if let Some(fault) = Placed::new(&model, pose).fault() {
@@ -1587,6 +1631,7 @@ impl LevelMut3d<'_> {
     ///     level.add_box(vec3(0, 5, -20), vec3(40, 10, 1), EDGE)
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn add_box(
         &mut self,
         center: Vec3,
@@ -1606,6 +1651,7 @@ impl LevelMut3d<'_> {
     ///     level.load(&Terrain::from_heights([[0, 0, 0], [0, 2, 0], [0, 0, 0]], 8), GROUND);
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn load(&mut self, terrain: &Terrain, layer: impl Into<SolidLayer>) -> LevelPiece {
         let prior = self.prior.next;
         let poured = |piece: &Piece| piece.id.0 > prior && matches!(piece.solid, Solid::Water(_));

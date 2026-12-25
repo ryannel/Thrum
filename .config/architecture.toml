@@ -990,6 +990,15 @@ sha256 = "14c018fce9b6270aa203c2fdd56f3cce996713534bd757e4ea58c8560b121f14"
 license = "MIT OR Apache-2.0"
 purpose = "Validate Metal pipeline cache headers through the public wgpu cache API"
 
+[registry_patches.wgpu]
+version = "=30.0.1"
+manifest = "vendor/wgpu-30.0.1/Cargo.toml"
+patches = "vendor/wgpu-patches"
+release = "vendor/releases/wgpu-30.0.1.crate"
+sha256 = "527ccdf43dd5b2e8676eed9984ce00e2bbb0a1b85b70c1969dcb6cd2eb55ab9e"
+license = "MIT OR Apache-2.0"
+purpose = "Give a render pass its occlusion queries on the web, where the release leaves them out"
+
 [registry_patches.raw-window-metal]
 version = "=1.1.0"
 manifest = "vendor/raw-window-metal-1.1.0/Cargo.toml"

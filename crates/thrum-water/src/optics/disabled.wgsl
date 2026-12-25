@@ -1,5 +1,6 @@
 fn inside_hull(_world: vec3<f32>) -> bool {return false;}
 const OPTICS_ENABLED: bool = false;
+fn gather_depth(_pixel: vec2<u32>) -> f32 { return 0.0; }
 struct OpticalPaths {
     reflected: vec3<f32>,
     behind: vec3<f32>,
