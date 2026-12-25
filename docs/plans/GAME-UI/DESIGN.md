@@ -72,7 +72,8 @@ each took 0.16 ms of the main thread for each picture, and 0.56 ms with the rays
 ### A box is set in two steps, and the focus follows what is seen
 
 A row, a column, a grid, a list, a tile and a map are measured first and set second (`hosted/interface/layout/nest.rs`).
-What is too wide gives up a like part of what it can spare before a row breaks into even lines. Then
+What is too wide gives up a like part of what it can spare before a row breaks into lines, with as many in each where
+all of those fit. Then
 `layout/ways.rs` works out where the four ways lead from each control, from where they stand and with what is scrolled
 away put back in its place. The router is told these ways (`Button::settled`) and does not guess its own. A test without a window
 asks the same layout (`TestGame::menu_key`), so that it, the `screen` tool and a pad in a player's hands go the same way. What is off the picture, or has faded away, is not there to

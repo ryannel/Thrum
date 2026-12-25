@@ -326,7 +326,16 @@ impl<'a> Column<'a> {
             taken += step;
         }
         if lines.len() > 1 {
-            even(&mut lines);
+            // Unlike things as many to a line may be wider than the box, and then each line keeps
+            // what fitted in it.
+            let fits = |line: &Vec<(&Row<'_>, f64, f64)>| {
+                let solid = line.iter().filter(|one| !matches!(one.0, Row::Space));
+                solid.map(|one| one.2 + gap).sum::<f64>() - gap <= width
+            };
+            let evened = even(&lines);
+            if evened.iter().all(fits) {
+                lines = evened;
+            }
         }
         let mut whole = Block::default();
         let mut y = 0.0;
@@ -464,13 +473,9 @@ impl<'a> Column<'a> {
     }
 }
 
-/// Lines of like things hold as many each, so that ten slots break into five and five.
-fn even<T>(lines: &mut Vec<Vec<T>>) {
-    let count = lines.len();
-    let all: Vec<T> = lines.drain(..).flatten().collect();
-    let each = all.len().div_ceil(count);
-    let mut all = all.into_iter().peekable();
-    while all.peek().is_some() {
-        lines.push(all.by_ref().take(each).collect());
-    }
+/// The same things in as many lines with as many in each, so that ten slots break into five and five.
+fn even<T: Copy>(lines: &[Vec<T>]) -> Vec<Vec<T>> {
+    let all: Vec<T> = lines.iter().flatten().copied().collect();
+    let each = all.len().div_ceil(lines.len());
+    all.chunks(each).map(<[T]>::to_vec).collect()
 }
