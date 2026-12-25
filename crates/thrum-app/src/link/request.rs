@@ -43,7 +43,7 @@ pub(super) enum Request {
         x: u32,
         y: u32,
         /// Draw the scene without one part at a time as well.
-        #[serde(default = "yes")]
+        #[serde(default)]
         parts: bool,
         #[serde(default)]
         published: Option<u64>,

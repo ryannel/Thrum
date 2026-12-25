@@ -14,7 +14,9 @@ use std::{
 
 use serde_json::{Value, json};
 use thrum_render::{
+    error::RenderError,
     look::Look,
+    pick::{PickAsk, Picked, Thing},
     runtime::{
         CaptureLimits, FrameError, FrameSample, PicturePart, SceneKind, SubmittedExposure,
         SubmittedImage,
@@ -151,7 +153,8 @@ pub struct ExplainedPixel {
     /// The same measurement after every part was put back, which the parts are compared with.
     again: Option<Reading>,
     parts: Vec<Part>,
-    identity: &'static str,
+    /// What drew it, the front thing first.
+    identity: Value,
 }
 
 /// How one light compares with another, as a tool reports it.
@@ -334,7 +337,7 @@ impl ExplainedPixel {
                            with sky behind",
             }),
         };
-        document["identity"] = json!({"known": false, "reason": self.identity});
+        document["identity"] = self.identity.clone();
         document["says"] = self.sentence().into();
         document["parts"] = self
             .parts
@@ -378,7 +381,67 @@ fn scaled(pixel: [u32; 2], from: [u32; 2], to: [u32; 2]) -> [u32; 2] {
     })
 }
 
+/// What drew a pixel of an engine scene, as the tools show it: which row of the scene, or which of
+/// the systems that add to it.
+#[must_use]
+pub fn identity(picked: &Picked) -> Value {
+    let share = |value: f32| (f64::from(value) * 100.0).round() / 100.0;
+    let things: Vec<_> = picked
+        .things
+        .iter()
+        .map(|thing| {
+            let mut row = match &thing.thing {
+                Thing::Sky => json!({"kind": "sky"}),
+                Thing::Instance(slot) => json!({"kind": "object", "instance": slot}),
+                Thing::Piece { system, key, part } => {
+                    json!({"kind": "scenery", "system": system, "piece": key, "part": part})
+                }
+                Thing::System(system) => json!({"kind": "scenery", "system": &**system}),
+                Thing::Sprite(slot) => json!({"kind": "sprite", "slot": slot}),
+                Thing::Listed(row) => json!({"kind": "sprite", "row": row}),
+                Thing::Interface(row) => json!({"kind": "interface", "row": row}),
+            };
+            row["covers"] = json!(share(thing.covers));
+            row["shows"] = json!(share(thing.shows));
+            if let Some(bounds) = thing.bounds {
+                row["box"] = json!(bounds.map(f32::round));
+            }
+            row
+        })
+        .collect();
+    let mut told = json!({"known": !things.is_empty(), "things": things});
+    if let Some(at) = picked.at {
+        told["at"] = json!(at);
+    }
+    told
+}
+
 impl<G: Game> Offscreen<G> {
+    /// Say what drew the output's pixel `pixel`, on one more picture at `now`.
+    ///
+    /// # Errors
+    /// Refuses a pixel outside the picture, and returns the failure to draw.
+    pub fn pick_pixel(&mut self, pixel: [u32; 2], now: Duration) -> Result<Picked, PixelError> {
+        let started = Instant::now();
+        self.host.ask_pick(PickAsk { id: SESSION, pixel });
+        loop {
+            self.draw_at(now)?;
+            if let Some(answer) = self.host.take_pick() {
+                return answer.map_err(|error| match error {
+                    RenderError::NoSuchPixel { pixel, extent } => {
+                        PixelError::Outside { pixel, extent }
+                    }
+                    error => PixelError::Unreadable(FrameError::Render(error)),
+                });
+            }
+            if started.elapsed() > FRAME_WAIT {
+                return Err(PixelError::Unreadable(FrameError::InvalidState(
+                    "the pixel's things were not read back",
+                )));
+            }
+        }
+    }
+
     /// Submit one frame at `now`, wait until the GPU has finished it and return the samples that
     /// came back, whose timestamps may be a frame behind.
     ///
@@ -437,6 +500,7 @@ impl<G: Game> Offscreen<G> {
         if self.host.scene_kind() == SceneKind::TwoD {
             return Err(PixelError::TwoD);
         }
+        let identity = identity(&self.pick_pixel(pixel, now)?);
         let whole = self.read_pixel(pixel, now, settle)?;
         let mut explained = ExplainedPixel {
             pixel,
@@ -444,7 +508,7 @@ impl<G: Game> Offscreen<G> {
             whole,
             again: None,
             parts: Vec::new(),
-            identity: self.host.identity_refusal(),
+            identity,
         };
         if !parts {
             return Ok(explained);

@@ -161,7 +161,7 @@ fn a_scene_answers_its_tools() {
             assert!(costs["culling"]["reason"].is_string());
 
             // The bottom of the picture is ground, lit by the low Sun, and the top is sky.
-            let pixel = tools.ask(json!({"request": "pixel", "x": 48, "y": 60}));
+            let pixel = tools.ask(json!({"request": "pixel", "x": 48, "y": 60, "parts": true}));
             let pixel = &pixel["result"];
             assert!(
                 pixel["surface"]["world"][1].as_f64().unwrap().abs() < 0.05,
@@ -171,7 +171,7 @@ fn a_scene_answers_its_tools() {
             assert_eq!(pixel["parts"][0]["part"], "Sun shadows");
             assert_eq!(pixel["parts"][0]["effect"], "nothing");
             assert_eq!(pixel["parts"][1]["reason"], "the scene does not ask for it");
-            let sky = tools.ask(json!({"request": "pixel", "x": 48, "y": 2, "parts": false}));
+            let sky = tools.ask(json!({"request": "pixel", "x": 48, "y": 2}));
             assert_eq!(sky["result"]["surface"]["opaque"], false);
             assert_eq!(sky["result"]["parts"], json!([]));
             let outside = tools.ask(json!({"request": "pixel", "x": 96, "y": 2}));
@@ -272,7 +272,7 @@ fn a_part_is_read_once_the_scenes_materials_are_back() {
 
             let before = (prepared.load(Relaxed), plain.load(Relaxed));
             assert!(before.1 > 0, "the first frames had no material to wait for");
-            let pixel = tools.ask(json!({"request": "pixel", "x": 48, "y": 60}));
+            let pixel = tools.ask(json!({"request": "pixel", "x": 48, "y": 60, "parts": true}));
             assert_eq!(pixel["result"]["parts"][0]["effect"], "nothing", "{pixel}");
             // The Sun's shadows are the one part this look draws: it is left out and put back.
             assert_eq!(prepared.load(Relaxed) - before.0, 2);

@@ -37,7 +37,7 @@ repository root. In a scene's own folder, `start` needs no `folder`.
 | `settings` `{}`, then `{"operation": "set", "key": "sun.elevation", "value": 12}` | Lists and moves the scene's own `Controls`, in the units its panel shows |
 | `time` `{"operation": "step", "ticks": 60}` | Moves the clock by whole ticks. `pause` and `resume` work too |
 | `picture` `{"step": 1, "costs": true}` | Takes the next tick's picture with what that frame cost. Without `step` it pictures the held moment |
-| `pixel` `{"x": 800, "y": 450}` | Says why that pixel looks as it does |
+| `pixel` `{"x": 800, "y": 450}` | Says which part of the scene drew that pixel, what is behind it, and why it looks as it does |
 | `log` `{}`, `stop` `{}` | Says which saves are refused and why, and ends the scene |
 
 A saved mesh, texture, `material.wgsl`, parameter file or engine shader shows in the next picture, which waits until the save
@@ -55,16 +55,20 @@ GPU time by `systems`, what `culling` kept, `choices` with their reasons, and `m
 `gpu.passes` by `ns`; for the system that holds most, read the first of `memory.owners`. A number nobody has is missing with
 a `reason`, never zero. Give your own contribution `pass_owners` and `memory`, or its time and bytes count as unowned.
 
+**What a pixel is** comes back as `identity`: the `things` there, the front one first, down to the first one that is solid. A
+row of the scene's own table is an `object` with its `instance`. Everything else is `scenery` with the `system` that drew it,
+named as its passes are in a frame's costs, and a `piece` where that system numbers its things. A contribution numbers them by
+drawing each through [`PickPass::thing`](../crates/thrum-render/src/pick.rs) in `draw_picked`; one that does not is named whole.
+
 **Why a pixel looks as it does** comes back as `says`, one sentence, and the numbers behind it: the `displayed` colour, the
-`light` in cd/m² before exposure, the `exposure`, and the `surface` with its depth, distance and `world` position. `parts`
-then has the same pixel with the Sun's shadows, contact shading, bounced light, reflections, lamp shadows and bloom each left
+`light` in cd/m² before exposure, the `exposure`, and the `surface` with its depth, distance and `world` position. With
+`"parts": true`, `parts` then has the same pixel with the Sun's shadows, contact shading, bounced light, reflections, lamp shadows and bloom each left
 out in turn, and what that did to the light: the part `darkens` it, `brightens` it, or does `nothing`, which is any change of
 2 percent or less. `uncertain` is a larger change that is still too close to `drift`, how far the pixel moves with nothing left
-out. It draws the scene again for each part until it settles, which takes half a minute or more with the whole look on a busy Mac; `"parts": false` skips
-that. Three limits:
+out. It draws the scene again for each part until it settles, which takes half a minute or more with the whole look on a
+busy Mac. Two limits:
 
 - Depth is the nearest opaque surface. Water, cloud and glass in front of it are not in it, and sky has none.
-- It names no object, because no scene draws one into its frame yet. `identity` says so.
 - Water, clouds, air and the lights cannot be left out on their own. Leaving another part out prepares the scene again,
   so foam and other effects that build up start over.
 
