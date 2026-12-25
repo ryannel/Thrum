@@ -258,7 +258,7 @@ def editor(release):
         raise SystemExit(f"rust-analyzer is not here: rustup component add rust-analyzer --toolchain {CHANNEL}")
     with person(release) as (account, _, version):
         account.type("cargo install thrum-cli")
-        templates = ["2d", "platformer", "top-down", "3d", "3d-empty", "first-person", "multiplayer"]
+        templates = ["2d", "platformer", "top-down", "3d", "3d-empty", "first-person", "stealth", "multiplayer"]
         with drawing():
             for template in templates:
                 account.type(f"thrum new game-{template} --template {template}")

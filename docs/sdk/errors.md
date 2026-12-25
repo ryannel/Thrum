@@ -167,9 +167,10 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0623 | A 3D scene has weather or water, and the program compiles the engine's own crate without the part that draws it. | Depend on the one crate `thrum`, which has every part ([the manifest](manifest.md)), or turn on the `outdoors` feature of `thrum-engine`. |
 | T0624 | An entity has a `Figure` and a model that cannot walk. The model stands still. | Give it a rigged glTF with legs, a clip named `Idle` and one named `Walk` or `Run` ([figures](figures.md)). |
 | T0625 | A `.figure.ron` says something that cannot be followed: a field it does not have, a clip that no file has, a file of motion for another skeleton, or the model's own file as one of motion. | Correct the line it names. `thrum figure` lists the clips, and [borrowed motion](figures.md#borrow-motion-from-another-file) needs the same bones in the same pose. |
-| T0627 | A scene has a `Walker3d` and its rules do not name the walkers' step. | Add `walkers3d::step` after the rules that give orders ([characters who find their way](minds.md)). |
-| T0628 | A `Walker3d` has no upright capsule to say how big it is, a body that only forces move, or more than four layers. | Give it `Collider3d::capsule(radius, height).standing()`, and a body that is `Body3d::kinematic()` or none. |
+| T0627 | A scene has a `Walker3d` or a `Senses3d` and its rules do not name the walkers' step. | Add `walkers3d::step` after the rules that give orders ([characters with a mind](minds.md)). |
+| T0628 | A `Walker3d` has no upright capsule to say how big it is, or a body that only forces move, or it or a `Senses3d` names more than four layers. | Give it `Collider3d::capsule(radius, height).standing()`, and a body that is `Body3d::kinematic()` or none. |
 | T0629 | A scene has a fifth sort of walker. | Give walkers one of four sizes and sets of layers. Sizes within a tenth of each other are one, and a size asked of `Walkable3d` counts too. |
+| T0630 | An order to `walk_round` names a mark that the level does not have. | Set it with `level.set_mark` in an `on_enter` rule, once for each place, or spell it as it is there ([characters with a mind](minds.md)). |
 | T0631 | A `Terrain::shaped` has a size it cannot have. | Make it the size the message names, or change the size of its cells ([worlds](worlds.md)). |
 | T0632 | The height function of a `Terrain` gave two heights at one point. | Use its arguments and constants alone: no counter, clock or other value that changes ([worlds](worlds.md)). |
 

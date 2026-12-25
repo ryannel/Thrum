@@ -127,6 +127,16 @@ class DeviceLock(unittest.TestCase):
                 self.assertEqual(command.wait(), 0)
                 command.stderr.close()
 
+    def test_a_look_at_a_lock_is_not_taken_for_a_hold(self):
+        with tempfile.NamedTemporaryFile() as named, open(named.name) as mine, open(named.name) as other:
+            self.assertTrue(device_lock.lock(other, device_lock.fcntl.LOCK_EX))
+            looked = threading.Timer(0.005, device_lock.fcntl.flock, (other, device_lock.fcntl.LOCK_UN))
+            looked.start()
+            self.assertFalse(device_lock.taken(mine), "the other run only looked")
+            looked.join()
+            self.assertTrue(device_lock.lock(other, device_lock.fcntl.LOCK_SH))
+            self.assertTrue(device_lock.taken(mine))
+
     def test_waits_read_as_seconds_minutes_or_hours(self):
         self.assertEqual([device_lock.seconds(text) for text in ("90", "10s", "5m", "1h")], [90, 10, 300, 3600])
 

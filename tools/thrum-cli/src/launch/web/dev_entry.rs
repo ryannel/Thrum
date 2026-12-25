@@ -40,7 +40,12 @@ pub(in crate::launch) fn library<'a>(cargo: &Cargo<'a>, bin: &Value) -> Option<&
 
 fn forwarder(source: &str, lib: &str) -> bool {
     let tokens = |text: &str| text.parse::<TokenStream>().map(|stream| stream.to_string());
-    let Ok(actual) = tokens(source) else {
+    // What the file says about itself is no work.
+    let code: Vec<_> = source
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//!"))
+        .collect();
+    let Ok(actual) = tokens(&code.join("\n")) else {
         return false;
     };
     let expected = format!("fn main() -> thrum::Result {{ {lib}::game().run() }}");
@@ -55,7 +60,7 @@ mod tests {
         let source = "fn main() -> thrum::Result { starboard::game().run() }";
         assert!(forwarder(source, "starboard"));
         assert!(forwarder(
-            "// game\nfn main()->thrum::Result{starboard::game( ).run()}",
+            "//! A game.\n\n// game\nfn main()->thrum::Result{starboard::game( ).run()}",
             "starboard"
         ));
         assert!(!forwarder(source, "other"));

@@ -27,7 +27,7 @@ use crate::visibility::casters::{CasterCulling, CasterInputs};
 use crate::visibility::{VisibilityPrepared, VisibilityTarget};
 pub use camera_culling::{CountedFrame, CullMode, CullingCounts, CullingReason, CullingSelection};
 use glam::Vec3;
-pub use raytrace::{HitRadianceProducts, RayNormals};
+pub use raytrace::{HitRadianceProducts, RayNormals, RayShape};
 use std::sync::Arc;
 use wgpu::util::DeviceExt;
 
@@ -81,6 +81,7 @@ mod preparation;
 use preparation::material_group;
 pub(crate) mod probe_volume;
 pub(crate) use probe_volume::Stage as ProbeVolumeStage;
+mod quality;
 pub(crate) mod raytrace;
 pub(crate) use raytrace::RetainedRayMeshes;
 pub(crate) use raytrace::ambient::{
@@ -560,6 +561,8 @@ pub struct PreparedSynthetic {
     queue: wgpu::Queue,
     live_materials: Box<live_materials::LiveMaterials>,
     ray_structure: Option<raytrace::SceneStructure>,
+    /// What a shader traces instead, where the probes' rays have no hardware.
+    ray_tree: Option<raytrace::SceneTree>,
     hit_radiance: Option<raytrace::HitRadianceState>,
     hit_radiance_selection: HitRadianceSelection,
     traced_view: Option<Box<raytrace::TracedView>>,
@@ -568,7 +571,7 @@ pub struct PreparedSynthetic {
     shadow_selection: ShadowSelection,
     lamp_shadows: Option<lamp_shadows::LampShadows>,
     /// The forward light groups of a scene that adds nothing to them but drawn lamp maps.
-    lamp_light_groups: std::sync::OnceLock<[wgpu::BindGroup; 2]>,
+    still_light_groups: std::sync::OnceLock<[wgpu::BindGroup; 2]>,
     soft_sun: Option<raytrace::soft::SoftSun>,
     ambient: Option<raytrace::ambient::Ambient>,
     ambient_selection: crate::capabilities::AmbientOcclusionSelection,
@@ -1004,8 +1007,7 @@ impl PreparedSynthetic {
         selection: RayStructureSelection,
     ) -> Result<Self, RenderError> {
         capabilities.recipe().map_err(RenderError::Recipe)?;
-        // Boxed, because every preparation holds this future and a browser page's stack is small.
-        Box::pin(Self::prepare_candidate(
+        Box::pin(Self::prepare_admitted(
             capabilities,
             queue,
             scene,
@@ -1221,75 +1223,6 @@ impl PreparedSynthetic {
             .map_or(0, ShadowPrepared::outline_count)
     }
 
-    pub(crate) fn lamp_quality(&self) -> &[crate::contribution::QualityKnob] {
-        self.lamp_shadows
-            .as_ref()
-            .map_or(&[], |lamps| lamps.settings.knobs())
-    }
-
-    pub(crate) fn set_lamp_quality(
-        &mut self,
-        name: &str,
-        value: u32,
-    ) -> Option<Result<(), crate::contribution::QualityError>> {
-        self.lamp_shadows
-            .as_mut()
-            .filter(|_| name == lamp_shadows::LampShadows::KNOB)
-            .map(|lamps| lamps.settings.set(name, value))
-    }
-
-    pub(crate) fn commit_lamp_quality(&mut self) {
-        if let Some(lamps) = self.lamp_shadows.as_mut() {
-            let _ = lamps.commit();
-        }
-    }
-
-    pub(crate) fn reflection_quality(&self) -> &[crate::contribution::QualityKnob] {
-        self.screen_reflection
-            .as_ref()
-            .map_or(&[], |reflection| reflection.settings.knobs())
-    }
-
-    pub(crate) fn set_reflection_quality(
-        &mut self,
-        name: &str,
-        value: u32,
-    ) -> Option<Result<(), crate::contribution::QualityError>> {
-        self.screen_reflection
-            .as_mut()
-            .filter(|_| name == screen_reflection::ScreenReflection::KNOB)
-            .map(|reflection| reflection.settings.set(name, value))
-    }
-
-    pub(crate) fn commit_reflection_quality(&mut self) {
-        if let Some(reflection) = self.screen_reflection.as_mut() {
-            let _ = reflection.settings.commit();
-        }
-    }
-
-    pub(crate) fn hit_radiance_quality(&self) -> &[crate::contribution::QualityKnob] {
-        self.hit_radiance
-            .as_ref()
-            .map_or(&[], |hr| hr.settings.knobs())
-    }
-
-    pub(crate) fn set_hit_radiance_quality(
-        &mut self,
-        name: &str,
-        value: u32,
-    ) -> Option<Result<(), crate::contribution::QualityError>> {
-        self.hit_radiance
-            .as_mut()
-            .filter(|_| name == raytrace::HitRadianceState::KNOB)
-            .map(|hr| hr.settings.set(name, value))
-    }
-
-    pub(crate) fn commit_hit_radiance_quality(&mut self) {
-        if let Some(hr) = self.hit_radiance.as_mut() {
-            let _ = hr.commit();
-        }
-    }
-
     /// Report whether the last submitted frame retained view, soft-Sun and ambient histories.
     #[cfg(feature = "creation-counters")]
     #[must_use]
@@ -1456,6 +1389,11 @@ impl PreparedSynthetic {
         let drawn = scene.view.render_scale().extent(output);
         if drawn != output && !self.supports_render_scale() {
             return Err(RenderError::UnsupportedRenderScale);
+        }
+        // Nothing drawn before a cut is seen after it, not even in where the samples lie, so a view
+        // that is cut to twice is the same picture twice.
+        if scene.view.history_reset() {
+            self.jitter_phase = 0;
         }
         let view = if scene.view.jitter_enabled() || scene.view.reconstruction() {
             scene.view.at_jitter_phase(self.jitter_phase, drawn)

@@ -31,6 +31,7 @@ pub(crate) struct SyntheticTargetInputs {
     pub(super) mesh_buffers: mesh_arena::ArenaBuffers,
     pub(super) ray_demand: bool,
     pub(super) ray_structure: bool,
+    pub(super) ray_tree: bool,
     pub(super) ray_hit_radiance: bool,
     pub(super) probe_volume: bool,
     pub(super) traced_view: bool,
@@ -104,6 +105,7 @@ impl PreparedSynthetic {
             mesh_buffers: self.mesh_arena.buffers().expect("prepared arena").clone(),
             ray_demand: self.mesh_arena.ray_demand(),
             ray_structure: self.ray_structure.is_some(),
+            ray_tree: self.ray_tree.is_some(),
             ray_hit_radiance: self.hit_radiance.is_some(),
             probe_volume: self.probe_volume.is_some(),
             traced_view: self.traced_view.is_some(),
@@ -236,12 +238,14 @@ impl PreparedSynthetic {
                 queue,
                 Vec3::from(view.camera_position()),
                 view.camera_cut(),
-                Vec3::from_slice(&light_data.direction_to_light[..3]),
-                Vec3::from_slice(&light_data.irradiance[..3]),
-                self.atmosphere
-                    .as_ref()
-                    .map_or([0.0; 2], AtmospherePrepared::overlay_state)
-                    .into(),
+                (
+                    Vec3::from_slice(&light_data.direction_to_light[..3]),
+                    Vec3::from_slice(&light_data.irradiance[..3]),
+                    self.atmosphere
+                        .as_ref()
+                        .map_or([0.0; 2], AtmospherePrepared::overlay_state)
+                        .into(),
+                ),
             );
         }
     }

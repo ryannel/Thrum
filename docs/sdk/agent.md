@@ -68,15 +68,16 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `catalog` | [The game's own names](#find-your-way-around): scenes, prefabs, components, resources, actions and settings, or one `section` or `name` of them. |
 | `docs`, `describe` | [Look something up](#find-your-way-around) in this book, or list what Thrum offers. |
 | `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. A read's `has` names every component the entity has. |
+| `minds` | [What a 3D game's characters have in mind](minds.md#see-what-they-think-and-test-it), in words: each one's order and the line of your rule that gave it, how it goes, whom it knows, why it does not see the others, and what it did before. Name one `entity`, or leave it out for everybody. |
 | `watch_entity`, `events`, `unsubscribe` | Subscribe for committed reads by entity ID, drain the recent events, and retire the subscription. Use the ID of the subscription response to stop it. |
 | `settings` | List values, ranges and owners. Set by key with `operation` of `set`. A value outside the range is moved to its end, and the reply gives the `value` it stored. Local values affect one screen. Shared values enter the world at the reply's committed tick. |
 | `screen` | [Play as a player does](#play-as-a-player-does): read the texts and controls on the screen, or click, press keys and a pad, and read the screen that came of it. |
 | `input` | Hold, press, release or steer a registered action on a seat. In a paused game, supply `ticks` and then step the ticks that consume it. A press takes 1. Without `ticks` a paused game refuses the action, and a running one holds it until release. |
 | `time` | Pause, resume or step by 1 through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
-| `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
+| `experiment` | [See what a save changed](#see-what-a-save-changed): the picture before and after, and the fields that differ. It can [play a turn](#repeat-a-turn-from-the-same-tick) first, with the same timed controls each time. |
 | `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
-| `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. A picture waits up to eight seconds for the scene's models, and then lists the files it lacks under `loading`. `step` steps a paused solo game in the frame the picture captures. `show` draws a list of things over a 3D game: `minds` is the ground and the ways of its [walkers](minds.md), `physics` its [joints, contacts and wheels](joints.md#see-what-holds-what), which the reply also lists. `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
+| `picture` | Read the next ordinary submitted image as a PNG, with its capture `session` and `submission` and the `newer_tick` it shows. A running frame can be between two reads, and then also gives its `older_tick` and `fraction`. `small` halves its width and height, for a quarter of what it costs a model to read. A picture waits up to eight seconds for the scene's models, and then lists the files it lacks under `loading`. `step` steps a paused solo game in the frame the picture captures. `show` draws a list of things over a 3D game: `minds` is what its [characters](minds.md) have in mind, which is their ground, their ways, what each one sees and the places it remembers, `physics` its [joints, contacts and wheels](joints.md#see-what-holds-what), which the reply also lists. `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
 | `pixel` | [Why one pixel of a 3D picture looks as it does](#ask-why-a-pixel-looks-as-it-does): its colour, light, exposure, depth and world position, and what each part of the look does to it. |
 | `frame_costs` | [Read what a frame cost](#read-what-a-frame-cost): rules, host steps, GPU passes, sprite work and sheet memory for one picture's session and submission. Start, stop or read with `operation`. |
 | `scenes` | List the engine's own example scenes, only in a checkout of the engine. `start` opens one by its `folder`, and `options` sets the launch options its README names. |
@@ -169,11 +170,10 @@ last confirmed files. A confirmed rejection keeps the previous game. Use
 the display sleeps.
 
 For an MCP session that owns its game, call `start` with
-`{"target":"offscreen"}` and step to a useful moment. Send `experiment`
-with `{"frames":[0]}` for a still or [give it a turn](#repeat-a-turn-from-the-same-tick).
-After each save, send `experiment` with `{}` to check the save and see
-the new submission from the same start. To manage the steps separately,
-call `reload` with `{}`, then ask for `picture`.
+`{"target":"offscreen"}` and step to a useful moment. After each save, send
+`experiment` with `{}` to [see what it changed](#see-what-a-save-changed), or
+[give it a turn](#repeat-a-turn-from-the-same-tick) to play first. To manage
+the steps separately, call `reload` with `{}`, then ask for `picture`.
 The same calls work with `mac-metal` and `chrome-webgpu`.
 Set `"auto_reload":true` on `start` to check for saves before each step,
 screen and picture. A failed save returns an error. Fix it and call `reload` again.
@@ -186,9 +186,9 @@ A successful reply lists `reloaded`, `world`, `tick`, `digest`, `compiled_units`
 
 On the Mac, `compiled_by` is `rustc` when a save changed only the game's own Rust and went straight to
 the compiler, or `cargo` when something else changed too. When the rules changed, `rules_checked_by` is
-`clippy` or `cargo` in the same way. `handoff.loaded_by.way` is `memory` for a library the game placed in
-memory itself, or `dlopen` with the `reason` it needed the system's loader. Both ways run the same game,
-but macOS scans a library before `dlopen` returns, which takes seconds beside other builds. A
+`clippy` or `cargo` in the same way. The game places its library in memory itself. If it could not,
+`handoff.loaded_by` says `dlopen` with the `reason` it needed the system's loader. Both ways run the same
+game, but macOS scans a library before `dlopen` returns, which takes seconds beside other builds. A
 `thread_local!` anywhere in the game causes that on every save, so leave it out of a game you are editing.
 `start` also reports `step_ms`. Its parts can overlap.
 
@@ -210,6 +210,52 @@ saves automatically and prints a `THRUM_RELOAD=` JSON line on standard error.
 A live match, an attached tools client, an explicit recording or a replay
 cannot initiate a code swap through MCP.
 
+## See what a save changed
+
+Save an edit and send `experiment` with `{}`. It pictures the paused tick as it
+was, brings the save in, pictures the same tick again and says what differs:
+
+```json
+{
+  "samples": [{
+    "offset": 0,
+    "picture": {"changed": 0.0412, "box": [416, 208, 112, 160]},
+    "world": [],
+    "previous_image": 0,
+    "image": 1
+  }],
+  "comparison": {"label": "before this save", "same_actions": true},
+  "reload": {"reloaded": ["code"], "world": "kept"}
+}
+```
+
+- `picture.changed` is the share of the picture that looks different, and `box`
+  is where, as left, top, width and height in pixels.
+- `previous_image` and `image` count the pictures that come with the answer.
+  The earlier one is only the part inside `box`. Send `"pairs":true` for all
+  of it, or `"pairs":false` for none. A picture you were given before that has
+  not changed is not sent again.
+- `world` lists the resource and component fields that differ, with the value
+  `before` and `after`. When a field changed on several entities of a prefab, one
+  row names the first and counts the `entities`. Past 512 entities the rest are
+  not compared.
+
+A look, a shader or a colour shows at the paused tick. A rule shows after it has
+run, so give the ticks to play: `{"frames":[30]}`, or
+[a turn with its controls](#repeat-a-turn-from-the-same-tick). The game is back at
+the paused tick afterwards. The next `experiment` `{}` plays the same turn and
+compares with this one. If you have stepped on since, it begins again from
+where the game is.
+
+Nothing but the save makes the two differ: played again with nothing saved, the
+same turn gives the same picture, and `changed` is 0.
+
+A picture costs a model about its area: some 690 tokens at 960 by 540, and a
+quarter of that with `"small":true`. Offscreen, the first 3D picture after a
+reload or a jump is drawn over eight frames, which leaves a little noise in soft
+light. The game goes on building it while it waits, so ask again a few seconds later
+for a finished one to judge or to keep.
+
 ## Repeat a turn from the same tick
 
 Create a game with `thrum new berth --template 2d`. In `berth`, start `thrum mcp`
@@ -230,8 +276,9 @@ the same six-tick steering input. Call `experiment` with this plan.
 
 Change `Num::from(9)` to `Num::from(12)` in `src/rules.rs` and save.
 Call `experiment` with `{"pairs":true}`. Each pair shows stock, then the
-candidate, at the same tick. The game is back at the start of the turn.
-Save another speed and send `experiment` with `{}` to see only the new pictures. Keep the
+candidate, whole, at the same tick. The game is back at the start of the turn.
+Save another speed and send `experiment` with `{}` to see the new pictures, and of the old ones only
+[what changed](#see-what-a-save-changed). Keep the
 chosen value in source. A pin keeps one comparison in this connection
 and never rewrites a file. Verify the winner with `stop`, `start` and the
 same step and plan.
@@ -378,9 +425,9 @@ play broke and `look_at`: recordings to open with `trace_input`, each with the t
 
 ### Watch without a comparison
 
-For a UI, shader or art adjustment, send `experiment` `{"frames":[0]}` once
-and `experiment` `{}` after each save. With a watched `thrum run`, attach from the game folder, pause
-with `time`, then use the same calls. The watcher still controls promotion.
+For a UI, shader or art adjustment, send `experiment` `{}` after each save. With a watched `thrum run`, attach from the game folder, pause
+with `time`, then send it once before the first save too: the watcher brings a save in by itself, so
+only an earlier answer shows how the game was.
 The tool waits up to 120 seconds for its scan and asset publication.
 An owned game checks saves directly. A save during a turn takes effect
 after the turn and rewind. The watcher releases its receipt if the client
@@ -409,17 +456,17 @@ stack frames and the project's normal compiler settings.
 - Add `"read":{"resource":"Helm"}` in a game with a Helm resource, or use
   `"read":{"entity":"7","components":["Health"],"field":["points"]}`
   with a current stable entity ID and a registered component. Every
-  `samples` entry names its tick offset, submitted frame, zero-based
-  image index, optional state and elapsed `observed_ms` when the server
-  received the picture. The client receives the sequence in one result.
+  `samples` entry then has the `state` it read, and the `previous_state`
+  if that differs. The client receives the sequence in one result.
   Narrow the read or use fewer pictures if it exceeds 8 MiB.
-- The previous result supplies hashes and matching readings. Use `pin:true`
+- Each result is compared with the one before. Use `pin:true`
   to replace the reference and hold it, or `pin:false` to resume comparing
   consecutive results. Check `comparison.same_actions` if you varied input.
-  A change to the starting tick or digest requires an explicit new plan.
+  From another starting tick or digest a new comparison begins.
 - Movement uses live solo development input and the same committed-world
   rewind as game tests. Pause and finish other input first. Use one
-  controller at a time. Local UI state, sound, physical input and external
+  controller at a time. The screen's clock goes back too, so what moves by it
+  looks the same each time. Local UI state, sound, physical input and external
   effects remain live. Matches, file recordings, replay, save callbacks
   and live persistent storage cannot run a rewind trial. The trial's
   speculative ticks leave the live trace when it rewinds. Use an ordinary
@@ -677,8 +724,8 @@ later, while the game keeps it (its last eight pictured submissions), call
 An unknown or expired session is refused. `frame_costs` with `operation` of
 `start` keeps costs for every later picture, `gpu: false` leaves GPU timing
 off, and `stop` ends it. Until you ask, the game reads no clock and keeps no
-table for it: `status` reports `frame_cost_work` and `profile_work`, and both
-stay at zero.
+table for it: `status` reports `frame_cost_work` and `profile_work` once either
+is above zero.
 
 A report has `schema` `thrum.frame_costs/1`, `state` of `ready` or `pending`
 (the frame has not finished on the GPU yet; read again), the drawn `tick`,
@@ -751,7 +798,7 @@ list of nested field names.
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
 | `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, `lamps`, with `shown`, `left_out` and `most`, and `rate`, with `governed` and, when it is, `screen_hertz`, `pictures_a_second`, `picture_may_take_ms`, `order`, `gave_way`, `all_given`, `limited_by` and `why`. A game that goes on from a take adds [`turn`](#play-two-versions-side-by-side) |
-| `picture` | `step?`, `show?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64), and `physics` if it is shown |
+| `picture` | `step?`, `show?`, `fresh?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64), and `physics` if it is shown |
 | `show` | `show` | An empty reply, and every picture from then on has those layers over it. `status` lists under `shows` what the game has |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `pixel` | `x`, `y`, `parts?` | [Why the pixel looks as it does](#ask-why-a-pixel-looks-as-it-does). A long answer sends `progress` messages first. |
@@ -765,10 +812,13 @@ list of nested field names.
 | `trace_prepare` | `tick`, `input?`, `viewport`, `digests?` | On the private replay, reconstruct the submitted interface and stop one commit before the requested tick. A recording with no commit shows its root. With `digests`, return the digest computed at each tick reached. |
 | `trace_commit` | — | On the prepared replay, observe one commit and return the input, rule and screen report. |
 | `catalog` | — | `scene`, `scenes`, `prefabs`, `unassigned`, `components`, `resources`, `actions`, `settings`, as [the tool](#find-your-way-around) returns them |
+| `world` | — | `digest`, `resources` by name, and `entities` by ID, each with its `prefab` and `components`. After 512 entities `unread` counts the rest. `experiment` compares two of them. |
 | `census` | — | `prefabs` (counts), `unassigned` |
 | `entities` | `group`, `has?`, `components?`, `limit` | List of rows with `entity`, `has` and `components` |
 | `entity` | `entity`, `components?`, `field?` | Entity row with its `has`, or a requested field |
 | `resource` | `name`, `field?` | Resource fields, or a requested field |
+| `minds` | `entity?` | `minds`, each with `entity`, `name` and, as far as it has them, `order`, `going`, `knows`, `looks` and `before`, and `of`, how many there are |
+| `watch_minds` | — | Acknowledgement. The game draws what everybody has in mind over its picture until this is stopped |
 | `watch_entity` | `entity`, `components?`, `field?` | Acknowledgement, then entity events |
 | `watch_profile` | — | Acknowledgement, then profile and frame events |
 | `stop` | `subscription` | Acknowledgement of the retired watch |

@@ -953,6 +953,7 @@ fn lamp_record(material: Material, look: &LightLook3d, light: f32) -> MaterialRe
     let shine = (look.candela() / face.max(1e-4)).min(MOST_SHINE.max(GLOW * light));
     MaterialRecord {
         emissive_cutoff: [r * shine, g * shine, b * shine, 0.0],
+        flags: [MaterialRecord::LAMP, 0, 0, 0],
         ..record(
             Material {
                 glow: crate::Num::ZERO,

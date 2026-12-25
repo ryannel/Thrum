@@ -9,6 +9,7 @@ check.
 | Two versions, two settings or a shader edit against each other | This page |
 | One picture of a 2D game, part by part | `thrum mcp`'s `frame_costs` ([what a frame cost](sdk/agent.md#read-what-a-frame-cost)) |
 | How long a new game or a saved change takes to show | `python3 scripts/iteration_bench.py` ([what it times](plans/PLAY-REVIEW/DESIGN.md#the-wait-for-a-change)) |
+| How long an agent waits for each call while it makes a 3D game, and what it reads | `python3 scripts/agent_bench.py`, whose `--compare` sets two results side by side |
 | Weather, at play speed on the Mac and in Chrome | [Weather in play](CAPTURE.md#weather-in-play) |
 
 [The performance policy](design/AI-PERFORMANCE.md#proving-a-gain) says when a gain is worth keeping.

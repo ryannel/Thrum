@@ -1275,6 +1275,18 @@ pub(crate) struct ScreenState {
 }
 
 impl ScreenState {
+    /// Show the next picture at this many seconds of the screen's clock.
+    pub(crate) fn set_clock(&mut self, seconds: f64) {
+        self.seconds_f64 = seconds;
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "screen clock exposed as f32"
+        )]
+        {
+            self.seconds = seconds as f32;
+        }
+    }
+
     /// Where the world's entities stand on this screen.
     pub(crate) fn standing<'a>(
         &'a self,
@@ -1310,14 +1322,9 @@ impl ScreenState {
     }
 
     /// The screen's own clocks go on by a picture's time.
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "screen clock exposed as f32"
-    )]
     pub(crate) fn clocks_go_on(&mut self, dt: f32) {
         self.since_tick += dt;
-        self.seconds_f64 += f64::from(dt);
-        self.seconds = self.seconds_f64 as f32;
+        self.set_clock(self.seconds_f64 + f64::from(dt));
     }
 
     /// How many seconds the world went on from the last picture to this one, which is none while it

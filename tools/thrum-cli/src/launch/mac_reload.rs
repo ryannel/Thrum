@@ -33,7 +33,7 @@ use crate::{
 
 use serde_json::Value;
 
-use super::{Session, changes::Edition};
+use super::{PARTS, Session, changes::Edition};
 
 pub(super) struct MacParts {
     /// The program to start.
@@ -325,7 +325,9 @@ impl Engine {
         let output = session.0.join(format!("gen{generation}"));
         fs::create_dir_all(&output)?;
         let entry = output.join("entry.o");
-        let mut compile = self.game.command(&output, &["-Cdebuginfo=0".as_ref()]);
+        let mut compile = self
+            .game
+            .command(&output, &["-Cdebuginfo=0".as_ref(), PARTS.as_ref()]);
         cargo.assets.apply(&mut compile);
         crate::rules::warm::dev_inputs(cargo, &mut compile, Some(&edition.inputs.game));
         let started = Instant::now();

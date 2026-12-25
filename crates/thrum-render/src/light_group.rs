@@ -47,11 +47,9 @@ bindings! {
     SUN_PATH_MAPPING = 32, "WATERS Sun-path mapping";
     BOUNCE_FRAME = 33, "LIGHTING screen-space bounce frame";
     BOUNCE_HISTORY = 34, "LIGHTING screen-space bounce history";
-    PROBE_CONFIG = 35, "LIGHTING probe volume config";
-    PROBE_STATES = 36, "LIGHTING probe volume states";
-    PROBE_IRRADIANCE_ATLAS = 37, "LIGHTING probe volume irradiance";
-    PROBE_DISTANCE_ATLAS = 38, "LIGHTING probe volume distance";
-    PROBE_SAMPLER = 39, "LIGHTING probe volume sampler";
+    PROBE_VOLUME = 35, "LIGHTING probe volume";
+    PROBE_ATLAS = 36, "LIGHTING probe volume atlas";
+    PROBE_SAMPLER = 37, "LIGHTING probe volume sampler";
     REFLECTION_FRAME = 40, "LIGHTING screen-space reflection frame";
     REFLECTION_IMAGE = 41, "LIGHTING screen-space reflection image";
     REFLECTION_EXPOSURE = 42, "LIGHTING screen-space reflection exposure";

@@ -124,6 +124,7 @@ fn render_at<S: crate::SceneType>(
         &device.queue,
         EXTENT,
     )?;
+    super::super::mac::settle(&mut host, Duration::ZERO)?;
     for &t in &steps_ms[..steps_ms.len() - 1] {
         host.step_at(Duration::from_millis(t))?;
         super::super::mac::wait_frames(&mut host)?;
@@ -373,7 +374,6 @@ fn check_lit(
 
 #[cfg(target_os = "macos")]
 #[test]
-#[ignore = "device: cooks a sheet and reads submitted Metal pixels for particle effects"]
 fn particle_effects_on_metal() -> Outcome {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = wgpu::Backends::METAL;

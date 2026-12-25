@@ -38,8 +38,24 @@ pub(super) struct SceneView {
 }
 
 /// The ticks between two pictures of a display that shows fifteen a second.
-#[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
-const MOST_UNSEEN: u32 = 4;
+#[cfg(all(
+    feature = "dev",
+    feature = "play",
+    any(target_os = "macos", target_arch = "wasm32")
+))]
+pub(super) const MOST_UNSEEN: u32 = 4;
+
+/// The pictures that build one up after a jump, for an agent that waits for it. Of the pixels of the
+/// `3d` and `first-person` templates and of `examples/dale`, 1.1%, 0.9% and 0.1% are then more than 12
+/// display codes from the same view after 300 pictures; 80 pictures leave 0.2%, 0.1% and none, and
+/// take ten times as long (M3 Max, 24 December 2026). A paused game goes on building meanwhile, so
+/// asking again later shows it finished.
+#[cfg(all(
+    feature = "dev",
+    feature = "play",
+    any(target_os = "macos", target_arch = "wasm32")
+))]
+const BUILT_UP: u32 = 8;
 
 impl SceneView {
     /// How high level ground lies, or none where there are hills or nothing.
@@ -279,36 +295,51 @@ impl TestGame {
         Ok(())
     }
 
-    /// A 3D picture is built up from the ones before it. After more ticks than a slow display skips,
-    /// what the last picture showed says nothing about this one, so start the build again, and
-    /// keep a waiting picture until it is whole.
-    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+    /// A 3D picture is built up from the ones before it. With no display, and after more ticks than a
+    /// slow one skips, what the last picture showed says nothing about this one, so start the build
+    /// again, and keep a waiting picture until it is whole. A picture a few ticks on is drawn tick by
+    /// tick instead, as a player sees it. A `fresh` one starts again on every device.
+    #[cfg(all(
+        feature = "dev",
+        feature = "play",
+        any(target_os = "macos", target_arch = "wasm32")
+    ))]
     pub(super) fn cut_after_unseen_ticks(&mut self) -> Result {
-        if !self.jumps_restart_pictures() {
+        let solid = self.is_3d();
+        // A picture whose costs were asked for is the one its ticks were run for, so it does not wait.
+        let link = self
+            .dev_link
+            .as_mut()
+            .filter(|link| solid && !link.costs.armed());
+        let Some(link) = link else {
+            return Ok(());
+        };
+        let alone = link.has_no_display();
+        let fresh = link.picture.is_some() && std::mem::take(&mut link.fresh);
+        if !alone && !fresh {
             return Ok(());
         }
-        let link = self.dev_link.as_mut().expect("attached tool");
-        if link.picture.is_some() && link.picture_steps >= MOST_UNSEEN {
-            let steps = std::mem::take(&mut link.picture_steps);
-            self.dev_step(steps)?;
+        let builds_up = self.look.drawn().builds_up_over_frames();
+        let far = link.picture_steps >= MOST_UNSEEN;
+        if link.picture.is_some() && (far || fresh) && !link.walking {
+            // The walkers' ways are drawn as the last of the ticks leaves them, so they are run first.
+            link.walking = builds_up
+                && !fresh
+                && !link.shows().minds
+                && link.picture_steps <= BUILT_UP
+                && link.unseen_ticks == 0;
+            if !link.walking {
+                let steps = std::mem::take(&mut link.picture_steps);
+                self.dev_step(steps)?;
+            }
         }
-        let frames = thrum_app::offscreen::pixel::settle_frames(&self.look.drawn());
         let link = self.dev_link.as_mut().expect("attached tool");
-        if link.unseen_ticks >= MOST_UNSEEN {
+        if fresh || link.unseen_ticks >= MOST_UNSEEN {
             self.screen.view3d_cuts += 1;
-            link.settling = frames;
+            link.settling = if builds_up { BUILT_UP } else { 0 };
         }
         link.unseen_ticks = 0;
         Ok(())
-    }
-
-    /// Whether a picture is whole again after a jump. A picture whose costs were asked for is the
-    /// one its ticks were run for, so it does not wait.
-    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
-    fn jumps_restart_pictures(&self) -> bool {
-        let link = self.dev_link.as_ref();
-        self.is_3d()
-            && link.is_some_and(|link| link.offscreen_extent.is_some() && !link.costs.armed())
     }
 
     fn submit_screen_picture(&mut self) {
@@ -660,7 +691,7 @@ impl TestGame {
             dt,
             viewport: effective_viewport,
             ground: view.floor(),
-            entering,
+            cut: alone,
             snap: alone || (dt <= 0.0 && !screen.keep_camera),
             went: went.filter(|_| !alone),
         });
