@@ -800,7 +800,7 @@ fn write_picture(file: &Path, png: &[u8]) -> std::result::Result<(), String> {
 }
 
 /// Draw the same moment again until what it should show has loaded.
-fn settle(
+pub(super) fn settle(
     offscreen: &mut Offscreen<Hosted>,
     now: Duration,
 ) -> std::result::Result<(), Box<dyn std::error::Error>> {

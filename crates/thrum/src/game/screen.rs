@@ -638,7 +638,7 @@ impl TestGame {
             dt,
             viewport: effective_viewport,
             ground: view.floor(),
-            entering,
+            cut: alone,
             snap: alone || (dt <= 0.0 && !screen.keep_camera),
             went: went.filter(|_| !alone),
         });

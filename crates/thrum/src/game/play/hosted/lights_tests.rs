@@ -160,6 +160,7 @@ fn pictures(
         &device.queue,
         EXTENT,
     )?;
+    super::super::mac::settle(&mut host, Duration::ZERO)?;
     for frame in 0..10 {
         host.step_at(Duration::from_millis(100 * frame))?;
         super::super::mac::wait_frames(&mut host)?;
@@ -368,7 +369,6 @@ fn read_motion(picture: &Shown, log: &mut String) -> Outcome {
 
 #[cfg(target_os = "macos")]
 #[test]
-#[ignore = "device: cooks a sheet and reads submitted Metal pixels"]
 fn lights_on_metal() -> Outcome {
     let output = std::env::var_os("THRUM_LIGHTS_OUTPUT").map_or_else(
         || std::env::temp_dir().join(format!("thrum-lights-{}", std::process::id())),

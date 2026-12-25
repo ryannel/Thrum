@@ -1453,6 +1453,10 @@ impl PreparedSynthetic {
             return Err(RenderError::UnsupportedRenderScale);
         }
         let view = if scene.view.jitter_enabled() || scene.view.reconstruction() {
+            // Nothing drawn before a cut is seen after it, not even in where the samples lie.
+            if scene.view.history_reset() {
+                self.jitter_phase = 0;
+            }
             scene.view.at_jitter_phase(self.jitter_phase, drawn)
         } else {
             scene.view

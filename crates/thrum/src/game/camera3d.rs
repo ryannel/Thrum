@@ -31,8 +31,8 @@ pub(super) struct Picture<'a> {
     pub(super) viewport: Option<[f32; 2]>,
     /// The height of the scene's level ground.
     pub(super) ground: Option<f32>,
-    /// The scene is new to this screen.
-    pub(super) entering: bool,
+    /// Nothing drawn before belongs in this one: the scene is new to this screen, or a shot begins.
+    pub(super) cut: bool,
     /// The picture stands alone, with nothing before it to ease from.
     pub(super) snap: bool,
     /// How many seconds the world went on since the last picture, if that leads up to this one.
@@ -150,7 +150,7 @@ pub(super) fn settle_before_frame(
         camera.observe_viewport(viewport);
     }
     let before = camera;
-    let cut = picture.settle(&mut camera, screen, picture.dt) || picture.entering;
+    let cut = picture.settle(&mut camera, screen, picture.dt) || picture.cut;
     screen.set_value(camera);
     Some(Settled {
         before,
