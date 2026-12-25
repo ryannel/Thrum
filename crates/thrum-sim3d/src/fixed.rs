@@ -3,7 +3,7 @@ mod piece;
 mod source;
 
 pub use heightfield::{HeightTiles, Heightfield, TILE_CELLS};
-pub use piece::{MeshPlacement, Piece, PieceBuilder};
+pub use piece::{MeshPlacement, MeshShape, Piece, PieceBuilder};
 pub use source::{MeshSource, SourceError};
 
 use thrum_core::profile::Number;
@@ -15,7 +15,7 @@ use crate::{
     query::{Hits, center, order},
     ray::{ray_validated, validate_ray},
     sweep::{approach, sweep_validated, validate_motions},
-    tree::{Bounds, Tree, compare},
+    tree::{Bounds, Reach, Tree, compare},
 };
 
 /// Identifies a primitive in one level recipe.
@@ -153,11 +153,11 @@ impl FixedLevel {
     ) -> Result<QueryCounts, QueryError> {
         shape.validate()?;
         validate_motions(shape, motion, None, gap)?;
-        let bounds = Bounds::shape(shape).union(Bounds::shape(shape.translated(motion)));
+        let way = Reach::along(Bounds::shape(shape), motion);
         let mut hits = Hits::new(out, mode, |entry: FixedHit<SweepHit>| {
             (entry.hit.fraction, entry.id)
         });
-        let counts = self.visit(bounds, layers, |id, struck| {
+        let counts = self.visit(way, layers, |id, struck| {
             if let Some(hit) = sweep_validated(shape, motion, struck, Vector3::ZERO, gap) {
                 hits.push(FixedHit { id, hit });
             }
@@ -216,8 +216,8 @@ impl FixedLevel {
         let gap = SweepGap::Tolerance;
         shape.validate()?;
         validate_motions(shape, motion, None, gap)?;
-        let bounds = Bounds::shape(shape).union(Bounds::shape(shape.translated(motion)));
-        self.visit(bounds, layers, |id, struck| {
+        let way = Reach::along(Bounds::shape(shape), motion);
+        self.visit(way, layers, |id, struck| {
             if let Some(found) = sweep_validated(shape, motion, struck, Vector3::ZERO, gap) {
                 hit(FixedHit { id, hit: found });
             }
@@ -243,8 +243,8 @@ impl FixedLevel {
         let gap = SweepGap::Tolerance;
         shape.validate()?;
         validate_motions(shape, motion, None, gap)?;
-        let bounds = Bounds::shape(shape).union(Bounds::shape(shape.translated(motion)));
-        self.visit(bounds, layers, |id, struck| {
+        let way = Reach::along(Bounds::shape(shape), motion);
+        self.visit(way, layers, |id, struck| {
             if let Some(found) = approach(shape, motion, struck, gap) {
                 hit(FixedHit { id, hit: found });
             }
@@ -282,8 +282,8 @@ impl FixedLevel {
         layers: u64,
         mut hit: impl FnMut(FixedHit<RayHit>),
     ) -> QueryCounts {
-        let bounds = Bounds::point(start).union(Bounds::point(start + motion));
-        self.visit(bounds, layers, |id, struck| {
+        let way = Reach::along(Bounds::point(start), motion);
+        self.visit(way, layers, |id, struck| {
             if let Some(contact) = ray_validated(start, motion, struck) {
                 hit(FixedHit { id, hit: contact });
             }
@@ -300,7 +300,8 @@ impl FixedLevel {
     /// closed box from `min` to `max`, once each, in the index's fixed order.
     ///
     /// A primitive's bounds are tested as they are, on all three axes and with
-    /// no tolerance. A terrain cell's identity is its first triangle's ID.
+    /// no tolerance. A copy of a shared mesh may leave out a triangle that has no part in the box.
+    /// A terrain cell's identity is its first triangle's ID.
     pub fn visit_primitives(
         &self,
         min: Vector3,
@@ -324,16 +325,17 @@ impl FixedLevel {
 
     pub(crate) fn visit(
         &self,
-        bounds: Bounds,
+        reach: impl Into<Reach>,
         layers: u64,
         mut test: impl FnMut(PrimitiveId, Shape),
     ) -> QueryCounts {
+        let reach = reach.into();
         let mut counts = QueryCounts::default();
         if layers != 0 {
-            let examined = self.tree.visit(bounds, |piece| {
+            let examined = self.tree.visit_reach(&reach, |piece| {
                 let candidate = &self.pieces[piece];
                 if candidate.selected(layers) {
-                    counts.boxes_examined += candidate.visit(bounds, |triangle, shape| {
+                    counts.boxes_examined += candidate.visit(&reach, |triangle, shape| {
                         counts.pair_tests += 1;
                         test(PrimitiveId { piece, triangle }, shape);
                     });

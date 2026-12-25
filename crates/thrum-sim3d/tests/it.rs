@@ -28,6 +28,7 @@ mod narrow;
 mod oracle;
 mod order;
 mod overlap;
+mod placed_mesh;
 mod ray;
 mod rebuild;
 mod sweep;

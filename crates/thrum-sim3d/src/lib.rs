@@ -22,7 +22,7 @@ pub use compound::{
 };
 pub use fixed::{
     FixedHit, FixedLevel, FixedNeighbor, FixedPrimitive, HeightTiles, Heightfield, MeshPlacement,
-    MeshSource, Piece, PieceBuilder, PrimitiveId, SourceError, TILE_CELLS,
+    MeshShape, MeshSource, Piece, PieceBuilder, PrimitiveId, SourceError, TILE_CELLS,
 };
 pub use index::{
     BuildError, Collider, ColliderIndex, IndexedHit, Neighbor, QueryCounts, RayMode, SweepMode,
