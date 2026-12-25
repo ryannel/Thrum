@@ -289,7 +289,9 @@ impl Source {
     /// The question for the picture that was just drawn.
     pub(super) fn next_pick(&mut self) -> Option<PickAsk> {
         let mut game = self.game.borrow_mut();
-        let ask = game.dev_link.as_mut()?.pointing.next()?;
+        let pointing = &mut game.dev_link.as_mut()?.pointing;
+        let loading = self.assets.loading.as_ref();
+        let ask = pointing.next(loading.is_none_or(|loading| !loading.borrow_mut().waits()))?;
         self.asked = self.names(&game);
         Some(ask)
     }

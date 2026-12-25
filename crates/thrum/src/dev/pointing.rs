@@ -71,6 +71,8 @@ pub(crate) struct Pointing {
     /// Pictures since the person's pointer was last asked about.
     waited: u32,
     waiting: VecDeque<Question>,
+    /// Pictures for which a tool's question has waited for what they lacked.
+    held: u32,
     /// The one that the renderer has.
     asked: Option<Question>,
     /// Pictures since that one was asked.
@@ -133,16 +135,25 @@ impl Pointing {
     }
 
     /// The question for the picture that was just drawn, if there is one and no other is out.
-    pub(crate) fn next(&mut self) -> Option<PickAsk> {
+    ///
+    /// A tool's waits for a picture that is `whole`, as a picture that it takes does: it cannot see
+    /// that a model is still on its way. The person can.
+    pub(crate) fn next(&mut self, whole: bool) -> Option<PickAsk> {
         self.waited = self.waited.saturating_add(1);
         self.out = self.out.saturating_add(1);
         if self.asked.is_some() && self.out < LOST {
             return None;
         }
+        self.held = if whole || self.waiting.is_empty() {
+            0
+        } else {
+            self.held.saturating_add(1)
+        };
+        let whole = whole || self.held > LOST;
         let question = if let Some(pixel) = self.pointer.filter(|_| self.pressed) {
             self.pressed = false;
             Some(self.question(pixel, Asker::Person { pressed: true }))
-        } else if let Some(waiting) = self.waiting.pop_front() {
+        } else if whole && let Some(waiting) = self.waiting.pop_front() {
             Some(waiting)
         } else {
             let pointer = self.pointer.filter(|_| self.waited > LOOK_AGAIN);
@@ -221,12 +232,12 @@ mod tests {
     #[test]
     fn a_pointer_asks_only_while_it_picks_and_one_question_is_out_at_a_time() {
         let mut pointing = Pointing::default();
-        assert!(pointing.next().is_none());
+        assert!(pointing.next(true).is_none());
         pointing.turn(Some(1));
         pointing.moved([4, 5]);
-        let first = pointing.next().expect("the pointer moved");
+        let first = pointing.next(true).expect("the pointer moved");
         assert_eq!(first.pixel, [4, 5]);
-        assert!(pointing.next().is_none(), "one is out");
+        assert!(pointing.next(true).is_none(), "one is out");
         pointing.pressed();
         let asked = pointing.answered(first.id).expect("the same question");
         assert!(matches!(asked.by, Asker::Person { pressed: false }));
@@ -239,13 +250,14 @@ mod tests {
             light: None,
         };
         assert!(pointing.ask([1, 1], tool));
-        let press = pointing.next().expect("the press");
+        let press = pointing.next(true).expect("the press");
         assert_eq!(press.pixel, [4, 5]);
         pointing.answered(press.id);
-        let tool = pointing.next().expect("the tool");
+        assert!(pointing.next(false).is_none(), "its picture lacks a model");
+        let tool = pointing.next(true).expect("the tool");
         assert_eq!(tool.pixel, [1, 1]);
         pointing.answered(tool.id);
-        let looks = (0..=LOOK_AGAIN).filter_map(|_| pointing.next()).count();
+        let looks = (0..=LOOK_AGAIN).filter_map(|_| pointing.next(true)).count();
         assert_eq!(looks, 1, "what is under a still pointer may move");
     }
 

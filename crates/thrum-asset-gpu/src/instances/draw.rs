@@ -520,6 +520,33 @@ fn rows(matrix: Mat4) -> [Row; 3] {
     [0, 1, 2].map(|row| matrix.row(row).to_array())
 }
 
+/// The box round a posed copy as it stands, from some of its vertices. It reads all the rows of a
+/// frame, and is for whoever asks about one copy: drawing takes the box that holds every pose.
+fn posed_box(data: &[Row], copy: usize, vertices: &[SkinVertex]) -> Option<ShadowBounds> {
+    const LOOKED_AT: usize = 4096;
+    let matrix = |first: usize| {
+        let rows = data.get(first..first + 3)?;
+        Some([0, 1, 2].map(|row| Vec4::from_array(rows[row])))
+    };
+    let turn = |[x, y, z]: [Vec4; 3], at: Vec4| Vec3::new(x.dot(at), y.dot(at), z.dot(at));
+    let place = matrix(copy)?;
+    let pose = data.get(copy + COPY_ROWS - 1)?[2].to_bits() as usize;
+    let mut low = Vec3::INFINITY;
+    let mut high = Vec3::NEG_INFINITY;
+    for vertex in vertices.iter().step_by(vertices.len() / LOOKED_AT + 1) {
+        let at = Vec3::from_array(vertex.position).extend(1.0);
+        let mut posed = Vec3::ZERO;
+        for (joint, weight) in vertex.joints.into_iter().zip(vertex.weights) {
+            if weight > 0.0 {
+                posed += turn(matrix(pose + joint as usize * JOINT_ROWS)?, at) * weight;
+            }
+        }
+        let there = turn(place, posed.extend(1.0));
+        (low, high) = (low.min(there), high.max(there));
+    }
+    ShadowBounds::new(low.to_array(), high.to_array())
+}
+
 /// The planes of a camera or view, kept for a whole list.
 struct Frustum([Vec4; 6]);
 
@@ -1095,8 +1122,17 @@ impl BoundInstances for Bound {
 
     fn copy_bounds(&self, key: u64) -> Option<ShadowBounds> {
         let state = self.state.borrow();
-        let mut copies = state.wears().flat_map(|(_, wear)| &wear.copies);
-        copies.find(|copy| copy.key == key).map(|copy| copy.bounds)
+        let (shape, copy) = state.wears().find_map(|(shape, wear)| {
+            let copy = wear.copies.iter().find(|copy| copy.key == key)?;
+            Some((shape, copy))
+        })?;
+        match &shape.geometry {
+            Geometry::Still(_) => Some(copy.bounds),
+            Geometry::Moving(skin) | Geometry::Worn(skin) => {
+                let vertices = skin.product.skin().vertices();
+                posed_box(&state.data, copy.row as usize, vertices).or(Some(copy.bounds))
+            }
+        }
     }
 
     fn draw_shadow(

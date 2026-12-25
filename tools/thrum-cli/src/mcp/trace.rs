@@ -183,6 +183,10 @@ impl Session<'_> {
                 ..super::Purpose::default()
             },
         )?;
+        if target == "chrome-webgpu" {
+            // A page fetches its models, and only then can the people of the replay walk.
+            let _start = replay.wire("picture", json!({}))?;
+        }
         let prepared = replay.wire("trace_prepare", request)?;
         if prepared.get("error").is_some() {
             return Ok(prepared);

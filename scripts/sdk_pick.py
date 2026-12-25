@@ -117,9 +117,14 @@ def the_yard(mcp, output):
     walker, (x, _, z) = position(mcp, "Walker", "Transform3d")
     person = {"kind": "model", "entity": walker, "prefab": "walker", "file": "assets/person.glb"}
     cloak = yard.expect("cloak", seen((x, 1.0, z), extent), "walker", **person)
-    yard.check("loak" in cloak["things"][0]["mesh"], cloak)
+    yard.check("loak" in cloak["things"][0].get("mesh", ""), cloak)
     head = yard.expect("head", seen((x, 1.6, z), extent), "walker", **person)
-    yard.check(head["things"][0]["mesh"] != cloak["things"][0]["mesh"], head)
+    yard.check(head["things"][0].get("mesh") != cloak["things"][0].get("mesh"), head)
+
+    # The box round somebody who walks is as they stand, for whoever points to see.
+    left, top, right, bottom = head["things"][0]["box"]
+    tall = seen((x, 0, z), extent)[1] - seen((x, 1.8, z), extent)[1]
+    yard.check(right - left < bottom - top < tall * 1.3, tall, head)
 
     # A card of leaves is only there where its picture is green, and the wall shows through the rest.
     left, top = seen((-3.45, 1.25, 0), extent)
@@ -152,16 +157,15 @@ def the_yard(mcp, output):
     glow = yard.pixel("glow", seen((2.4, 0, 0.6), extent))
     yard.check(glow["lit_by"][0]["prefab"] == "lantern", glow)
     yard.expect("lantern", seen((3, 1.65, 0), extent), "lantern", kind="model", prefab="lantern")
-    decal = yard.pixel("decal", seen((-3, 1.6, -0.8), extent))
-    ring, = [thing for thing in decal["things"] if thing["kind"] == "decal"]
-    yard.check(ring["made"] in marked("decal") and decal["things"][-1]["made"] in marked("wall"), decal)
+    # A mark on the wall, and the wall in the hole of it.
+    yard.expect("decal", seen((-2.81, 1.6, -0.8), extent), "decal", kind="decal")
+    yard.expect("hole", seen((-3, 1.6, -0.8), extent), "wall", kind="shape")
     _, at = position(mcp, "Ball", "Transform3d")
     yard.expect("ball", seen(at, extent), "ball", kind="shape", shape="sphere")
     yard.expect("line", seen((-2.5, 2.9, 0), extent), "line", kind="line")
     yard.expect("late", seen((-1, 3, 0.2), extent), "late", kind="shape")
-    title = next(row for row in mcp.tool("screen")["result"]["texts"] if "Yard" in json.dumps(row))
-    yard.record["screen"] = title
-    left, top, width, height = title["area"]
+    title, = [row for row in mcp.tool("screen")["result"]["rows"] if row.get("text") == "Yard 1"]
+    left, top, width, height = title["at"]
     words = yard.pixel("title", [int(left + width / 2), int(top + height / 2)])
     yard.check(words["things"][0]["kind"] == "interface" and words["things"][0]["made"] in marked("title"), words)
 
@@ -175,7 +179,7 @@ def the_yard(mcp, output):
     then = mcp.tool("trace_input", tick=tick, x=seen((x, 1.0, z), (960, 540))[0], y=seen((x, 1.0, z), (960, 540))[1])
     (output / "trace.json").write_text(json.dumps(then, indent=1) + "\n")
     past = then["result"]["pixel"]["identity"]["things"][0]
-    yard.check(past["entity"] == walker and past["mesh"] == cloak["things"][0]["mesh"], past)
+    yard.check(past["entity"] == walker and past.get("mesh") == cloak["things"][0].get("mesh"), past)
     return yard
 
 

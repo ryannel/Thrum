@@ -209,6 +209,13 @@ pub(super) struct Server {
 }
 
 impl Server {
+    /// Name the files of a game whose tools keep their marker elsewhere, such as a replay's.
+    pub(super) fn of(self, game: &Path) -> Self {
+        self.bridge.0.lock().expect("tools broker").sources =
+            Some(crate::pointed::Sources::new(game));
+        self
+    }
+
     pub(super) fn start(game: &Path, web: bool, browser: &Browser) -> Result<Self> {
         let http = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
         let socket = http.local_addr()?;
