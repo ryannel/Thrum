@@ -31,13 +31,13 @@ const OVERDRAW_THRESHOLD: f32 = 1.05;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
-struct Vertex {
-    position: [f32; 3],
-    normal: [f32; 3],
+pub(crate) struct Vertex {
+    pub(crate) position: [f32; 3],
+    pub(crate) normal: [f32; 3],
     /// The first set, for the textures a caller names.
     uv: [f32; 2],
     /// The set the primitive's own material asks for.
-    material_uv: [f32; 2],
+    pub(crate) material_uv: [f32; 2],
 }
 
 /// One triangle primitive as the file has it, with every attribute the cook needs.
@@ -110,24 +110,36 @@ impl Part {
 }
 
 /// One triangle primitive in the scene's frame, and the table index of the material it wears.
-struct Primitive {
-    vertices: Vec<Vertex>,
-    indices: Vec<u32>,
-    material: u32,
+pub(crate) struct Primitive {
+    pub(crate) vertices: Vec<Vertex>,
+    pub(crate) indices: Vec<u32>,
+    pub(crate) material: u32,
+    /// The node that draws it.
+    pub(crate) node: usize,
+    /// Whether the file has its normals, which are worked out from the triangles otherwise.
+    pub(crate) own_normals: bool,
+}
+
+/// Every triangle primitive of the default scene, as the model stands at rest.
+pub(crate) fn primitives(
+    document: &gltf::Gltf,
+    buffers: &[gltf::buffer::Data],
+    model: &Model,
+) -> Result<Vec<Primitive>, CookError> {
+    let scene = document
+        .default_scene()
+        .or_else(|| document.scenes().next());
+    let mut primitives = Vec::new();
+    for node in scene.iter().flat_map(gltf::Scene::nodes) {
+        gather(document, &node, IDENTITY, buffers, model, &mut primitives)?;
+    }
+    Ok(primitives)
 }
 
 /// Cook a glTF or GLB file into a meshlet mesh container.
 pub(crate) fn cook(path: &Path, model: &Model) -> Result<Vec<u8>, CookError> {
     let (document, buffers) = open(path)?;
-    let scene = document
-        .default_scene()
-        .or_else(|| document.scenes().next());
-    let mut primitives = Vec::new();
-    if let Some(scene) = scene {
-        for node in scene.nodes() {
-            gather(&document, &node, IDENTITY, &buffers, model, &mut primitives)?;
-        }
-    }
+    let primitives = primitives(&document, &buffers, model)?;
     if primitives.is_empty() {
         return Err(CookError::Source(format!(
             "{}: no triangle primitives",
@@ -146,15 +158,7 @@ pub(crate) struct Measure {
 
 pub(crate) fn measure(path: &Path, model: &Model) -> Result<Measure, CookError> {
     let (document, buffers) = open(path)?;
-    let mut primitives = Vec::new();
-    for node in document
-        .default_scene()
-        .or_else(|| document.scenes().next())
-        .iter()
-        .flat_map(gltf::Scene::nodes)
-    {
-        gather(&document, &node, IDENTITY, &buffers, model, &mut primitives)?;
-    }
+    let primitives = primitives(&document, &buffers, model)?;
     let corners = primitives.iter().flat_map(|part| {
         part.indices
             .iter()
@@ -257,26 +261,13 @@ pub(crate) fn inspect(
     let scene = document
         .default_scene()
         .or_else(|| document.scenes().next());
-    let mut primitives = Vec::new();
     let mut node_count = 0usize;
     let mut mesh_count = 0usize;
-    if let Some(scene) = scene {
-        for node in scene.nodes() {
-            count_nodes(&node, &mut node_count, &mut mesh_count);
-            gather(
-                &document,
-                &node,
-                IDENTITY,
-                &buffers,
-                &model,
-                &mut primitives,
-            )
-            .map_err(|error| InspectError::InvalidSource {
-                path: path.to_path_buf(),
-                reason: error.to_string(),
-            })?;
-        }
+    for node in scene.iter().flat_map(gltf::Scene::nodes) {
+        count_nodes(&node, &mut node_count, &mut mesh_count);
     }
+    let primitives =
+        primitives(&document, &buffers, &model).map_err(|error| invalid(error.to_string()))?;
 
     if primitives.is_empty() {
         return Err(InspectError::InvalidSource {
@@ -349,6 +340,7 @@ pub(crate) fn inspect(
         material_count: materials.len(),
         materials,
         notes: model.notes,
+        model: crate::appraise(Path::new(""), path).map_err(|error| invalid(error.to_string()))?,
     })
 }
 
@@ -457,6 +449,8 @@ fn gather(
                 vertices,
                 indices,
                 material: part.material,
+                node: node.index(),
+                own_normals: primitive.get(&gltf::Semantic::Normals).is_some(),
             });
         }
     }

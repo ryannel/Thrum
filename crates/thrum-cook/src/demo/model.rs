@@ -115,6 +115,29 @@ impl Part {
         part
     }
 
+    /// The same surface facing the other way, as a mirrored part with its scale left on it does.
+    #[must_use]
+    pub fn inside_out(mut self) -> Self {
+        for triangle in self.indices.as_chunks_mut::<3>().0 {
+            triangle.swap(1, 2);
+        }
+        for normal in self.normals.as_flattened_mut() {
+            *normal = -*normal;
+        }
+        self
+    }
+
+    /// An upright box without one of its sides, by its place in the order of its axes: `+z`, `-z`,
+    /// `+x`, `-x`, `+y` and `-y`.
+    #[must_use]
+    pub fn without_side(mut self, side: usize) -> Self {
+        let first = side * 6;
+        if first + 6 <= self.indices.len() {
+            self.indices.drain(first..first + 6);
+        }
+        self
+    }
+
     /// Repeat the texture `times` across each side.
     #[must_use]
     pub fn tiled(mut self, times: f32) -> Self {
