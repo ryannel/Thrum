@@ -139,7 +139,11 @@ Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocat
   - by how much open space it has on the side it speaks for. A probe close to a red box holds the light of the box, and
     painted a stain of it on the wall behind.
 - **What is behind or out of sight keeps a share of a thousandth**, so a tight corner that no probe sees takes the light
-  of the one that comes nearest to seeing it. There is no second look anywhere else: that found daylight past the wall.
+  of the one that comes nearest to seeing it.
+- **A place that is all but out of the sight of its eight is looked for once more, up to one spacing nearer to the eye.**
+  In the corner of a room that stands at 45 degrees to the grid all eight may be outside, in the daylight. Nothing
+  stands between a place and the eye, so that step stays in the room. One straight out from the surface did not: it
+  found daylight past the next wall.
 - **Neighbours share what each has more or less than the other** (`share_with` in `probe_volume/blend.wgsl`). 64 rays
   seldom meet a small patch of Sun by a door, so every probe had an error of its own, and the ceiling showed each. A new
   sample takes in the difference between the probe and up to six beside it that it sees and that see it. All probes of a

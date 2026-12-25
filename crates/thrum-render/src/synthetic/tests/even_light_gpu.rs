@@ -156,15 +156,33 @@ fn a_lawn_darkens_evenly_as_the_sun_sets_gpu() {
     }
 }
 
+/// The brightest pixel of a picture, and its light.
+fn brightest(bytes: &[u8]) -> ([usize; 2], f32) {
+    let (at, light) = bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&[r, g, b, _]| linear_lum([r, g, b]))
+        .enumerate()
+        .fold(
+            (0, 0.0),
+            |best, now| if now.1 > best.1 { now } else { best },
+        );
+    ([at % EXTENT as usize, at / EXTENT as usize], light)
+}
+
 /// Rooms of 15 cm walls that are shut, under a Sun that grazes each wall and corner in turn. Every
-/// ray to it ends in the roof or a wall, some of them a few centimetres from where they start.
+/// ray to it ends in the roof or a wall, some of them a few centimetres from where they start. All
+/// the probes round the corner of the last room stand outside. The first picture of a room is as
+/// dark as the rest.
 #[test]
 fn no_daylight_comes_through_the_joints_of_a_closed_room_gpu() {
     let Some(gpu) = portable_device("the joints of a closed room") else {
         return;
     };
-    for turned in [0.0_f32, 37.0] {
+    for (turned, moved) in [(0.0_f32, 0.0), (37.0, 0.0), (45.0, -0.8)] {
         let turn = Mat3::from_rotation_y(turned.to_radians());
+        let place = |[x, y, z]: [f32; 3]| (turn * Vec3::new(x, y, z) + Vec3::X * moved).to_array();
         let mut scene = closed_white_room();
         for row in &mut scene.instances {
             for axis in 0..3 {
@@ -174,16 +192,21 @@ fn no_daylight_comes_through_the_joints_of_a_closed_room_gpu() {
                 row.normal[axis][..3].copy_from_slice(&normal.to_array());
             }
             let [x, y, z, _] = row.current[3];
-            row.current[3][..3].copy_from_slice(&(turn * Vec3::new(x, y, z)).to_array());
+            row.current[3][..3].copy_from_slice(&place([x, y, z]));
             row.previous = row.current;
         }
-        let [eye, target] = [[2.3, 1.6, 2.2], [-1.4, 1.35, -1.6]]
-            .map(|place| (turn * Vec3::from_array(place)).to_array());
+        let [eye, target] = [[2.3, 1.6, 2.2], [-1.4, 1.35, -1.6]].map(place);
         scene.view = SyntheticView::perspective(eye, target, [0.0, 1.0, 0.0], 1.4, 1.0, 0.05, 80.0)
             .unwrap()
             .with_exposure(1.0 / 4_000.0)
             .unwrap();
         let mut room = Draw::new(&gpu, scene, sky_light(sun_at(35.0, 20.0), 1.6));
+        let (at, first) = brightest(&room.frame(true));
+        println!("turned {turned}, first picture: brightest {first:.4} at {at:?}");
+        assert!(
+            first < 0.02,
+            "daylight at {at:?} in the first picture of a closed room turned by {turned}: {first:.3}"
+        );
         for [bearing, height] in [
             [20.0, 35.0],
             [20.0, 60.0],
@@ -194,18 +217,7 @@ fn no_daylight_comes_through_the_joints_of_a_closed_room_gpu() {
             [290.0, 45.0],
         ] {
             room.lighting = sky_light(sun_at(height, bearing), 1.6);
-            let bytes = room.settle(2);
-            let (at, light) = bytes
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .map(|&[r, g, b, _]| linear_lum([r, g, b]))
-                .enumerate()
-                .fold(
-                    (0, 0.0),
-                    |best, now| if now.1 > best.1 { now } else { best },
-                );
-            let place = [at % EXTENT as usize, at / EXTENT as usize];
+            let (place, light) = brightest(&room.settle(2));
             println!("turned {turned}, Sun {bearing} {height}: brightest {light:.4} at {place:?}");
             assert!(
                 light < 0.02,

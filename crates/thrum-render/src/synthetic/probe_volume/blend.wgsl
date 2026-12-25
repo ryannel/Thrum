@@ -492,6 +492,10 @@ fn main(
         let texel = vec2<u32>(t % PROBE_DISTANCE_SIDE, t / PROBE_DISTANCE_SIDE);
         let oct = ((vec2<f32>(texel) + vec2<f32>(0.5)) / f32(PROBE_DISTANCE_SIDE)) * 2.0 - vec2<f32>(1.0);
         let distance = rays_see(oct_decode(oct), rays, FURTHEST * spacing);
-        staged_dist[slot * DISTANCE_TEXELS + t] = mix(distance, held_distance(probe_idx, texel), base_hysteresis);
+        // The mean over time is that of the rays too, so that one update whose rays all miss an edge does
+        // not let a probe see past it for a while.
+        let held = max(held_distance(probe_idx, texel), 1e-3);
+        staged_dist[slot * DISTANCE_TEXELS + t] = pow(
+            mix(1.0 / (distance * distance * distance), 1.0 / (held * held * held), base_hysteresis), -1.0 / 3.0);
     }
 }

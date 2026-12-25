@@ -29,6 +29,9 @@ const PROBE_SEEN_SPREAD: f32 = 0.004;
 // other, and still a weight. In a tight corner a place may be out of every probe's sight. The one that
 // comes nearest to seeing it then lights it.
 const PROBE_UNSEEN_SHARE: f32 = 0.001;
+// A place whose probes weigh less than this together, to the spacing, is all but out of their sight. In
+// the corner of a room turned to the grid all eight may stand outside, in the daylight.
+const PROBE_HARDLY_SEEN: f32 = 0.004;
 // How many metres towards the eye a place is looked for. The eye is on the lit side of whatever it
 // sees, and so is a place a little nearer to it, however thin the wall behind.
 const PROBE_TOWARDS_EYE: f32 = 0.5;
@@ -131,9 +134,16 @@ fn probe_sample_cascade(
     }
     let to_eye = seen_from - world_position;
     let away = length(to_eye);
-    let towards = to_eye * (min(PROBE_TOWARDS_EYE, 0.5 * away) / max(away, 1e-6));
+    let seen_at = biased + to_eye * (min(PROBE_TOWARDS_EYE, 0.5 * away) / max(away, 1e-6));
 
-    let sum = probe_gather(cascade_idx, world_position, normal, biased, biased + towards);
+    var sum = probe_gather(cascade_idx, world_position, normal, biased, seen_at);
+    let hardly = PROBE_HARDLY_SEEN * c.spacing;
+    if sum.w >= 0.0 && sum.w < hardly {
+        // Nothing stands between a place and the eye, so the probes a step nearer to it are on the lit side.
+        let nearer = biased + to_eye * (min(c.spacing, 0.5 * away) / max(away, 1e-6));
+        let found = probe_gather(cascade_idx, world_position, normal, nearer, nearer);
+        sum += max(found, vec4<f32>(0.0)) * (1.0 - sum.w / hardly);
+    }
     let outer_blend = clamp(1.0 - min_margin, 0.0, 1.0);
     if sum.w < 1e-30 {
         // The next grid has the light where every probe is inside a thing. In a volume that is new as a
