@@ -82,6 +82,13 @@ impl AssetReader {
             scene.set_shaders(shaders);
         }
         #[cfg(feature = "ui")]
+        #[cfg_attr(
+            target_arch = "wasm32",
+            expect(
+                clippy::arc_with_non_send_sync,
+                reason = "the renderer shares its sheets the same way on every device, and a page has one thread"
+            )
+        )]
         let lease = assets.as_ref().map(
             |assets| -> std::sync::Arc<dyn thrum_render::sprite::SpriteSheetSource> {
                 std::sync::Arc::new(assets.lease())
