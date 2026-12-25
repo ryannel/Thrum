@@ -376,10 +376,16 @@ def arms_to(turns, now):
         elbow = tuple(way * part for way, part in zip((sign, 1, 1), now[f"{name}_elbow"]))
         bend_two(turns, (upper, fore), lengths, (0, 0, 0), (sign * out, up, ahead), elbow)
         for bone in (upper, fore):
-            turns[bone] = times(turns["chest"], turns[bone])
+            # A knee is ahead of its leg, and an elbow behind its arm.
+            turns[bone] = times(turns["chest"], times(turns[bone], turn(Y, 180)))
         bent, thumb = now[f"{name}_hand"]
-        palm = palm_of(turns[fore], turns["chest"], sign)
-        turns[f"hand_{side}"] = times(palm, times(turn(Y, -sign * thumb), turn(X, -bent)))
+        palm = times(palm_of(turns[fore], turns["chest"], sign), turn(Y, -sign * thumb))
+        # The forearm turns half of the way with the hand, or its skin would be wrung at the wrist.
+        x, y, z, w = times(back(turns[fore]), palm)
+        rolls = math.degrees(2 * math.atan2(y, w))
+        rolls = (rolls + 180) % 360 - 180
+        turns[fore] = times(turns[fore], turn(Y, rolls / 2))
+        turns[f"hand_{side}"] = times(palm, turn(X, -bent))
 
 
 def palm_of(fore, chest, sign):
