@@ -41,6 +41,9 @@ fn adapt_world_light_ev(raw_ev: f32, caught: f32) -> vec2<f32> {
         desired_ev = camera_ev(seen_light(eye), limits.y, low_light).y + darker + broad_diffuse;
     }
     desired_ev = clamp(desired_ev, limits.z, limits.w);
+    // What a game asks for shows at once. Only the light is eased.
+    let brighter = limits.y - eye.asked;
+    eye.asked = limits.y;
     let previous = vec2(serials.previous_lo, serials.previous_hi);
     let was_adapting = (previous_exposure.metadata.x & WORLD_LIGHT_ADAPTING) != 0u;
     if all(previous == vec2(0u)) ||
@@ -48,7 +51,7 @@ fn adapt_world_light_ev(raw_ev: f32, caught: f32) -> vec2<f32> {
         (previous_exposure.metadata.x & NOT_METERED) != 0u {
         return vec2(desired_ev, select(0.0, 1.0, !clear_sky));
     }
-    let change = desired_ev - previous_exposure.values.z;
+    let change = desired_ev + brighter - previous_exposure.values.z;
     // A transparent overlay can finish a weather handover already in progress.
     // Changes in clear-sky lighting alone always use the ordinary meter.
     if clear_sky && (!was_adapting || abs(change) <= 0.0005) {
