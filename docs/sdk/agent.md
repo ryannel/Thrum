@@ -63,7 +63,8 @@ Each tool describes its own arguments, and `docs` with `{"name":"tool:picture"}`
 | Hear it | [`listen`](sound.md#listen-to-the-game): how loud, what clips, what was heard and what hid it, in words, a picture and a WAV file. `ticks` steps a paused game and tells of those |
 | Read and press what is on the screen | [`screen`](#play-as-a-player-does) |
 | Drive an action by its name, on any seat | `input` |
-| Pause, step, or go back to a marked tick | `time` |
+| Pause, step, or [stand at any tick](compare.md#go-to-any-tick-of-the-play) that was played | `time` |
+| Stand at the moment that [a marker](compare.md#point-at-a-moment) names | `start` with `marker` |
 | Read the world | `status`, `entities`, `entity`, `resource` |
 | Change the running world, not the source | `edit`, `settings` |
 | Read the game's errors | `log` |
@@ -96,7 +97,7 @@ A client reads the list of tools into every conversation, so that list leaves so
 | Tool | What it is for |
 |---|---|
 | `inspect` | Look a model file over, with `picture` for [a sheet of it](view.md) |
-| `takes` | [Keep, compare, mark and restore turns](compare.md#record-a-turn-as-motion) |
+| `takes` | [Keep, compare, mark and restore turns](compare.md#record-a-turn-as-motion), and [keep what was just played](compare.md#keep-what-was-just-played) |
 | `minds` | [What characters have in mind](minds.md#see-what-they-think-and-test-it), in words |
 | `figure` | What the last picture had each `Figure` doing: its clip, and how far each planted foot slid or hung in the air. `worst` adds [the worst steps of the last eight seconds](figures.md#when-a-step-looks-wrong), each with its tick |
 | `frame_costs` | [A picture's cost again](why.md#read-what-a-frame-cost), or costs for every later picture |

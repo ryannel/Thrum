@@ -256,9 +256,10 @@ it came down and the `gap` between it and the ground, in metres.
 ## When a step looks wrong
 
 `thrum mcp` finds the bad one. Its `figure` tool with `worst: 5` gives the five worst steps of the last eight seconds of
-play: whose foot, the clip, how far it slid and how far it was off the ground, each with its tick. To see one again, give
-`time` the operation `mark` before you play a turn of up to 120 ticks. Then `rewind`, step to that tick and take a
-`picture`: the figure stands there with the same foot in the same place. Without `worst` the tool tells how the last picture had every figure.
+play: whose foot, the clip, how far it slid and how far it was off the ground, each with its tick. To see one again,
+[go back](compare.md#go-to-any-tick-of-the-play) to a second before it with `time` and
+`{"operation":"go","tick":1140}`, step 60 ticks and take a `picture`. The figure needs that second to walk into the step
+as it did. Without `worst` the tool tells how the last picture had every figure.
 
 | What you see | Usual cause |
 |---|---|

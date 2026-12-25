@@ -111,6 +111,25 @@ pub(crate) enum Request {
         tick: u64,
         ticks: u64,
     },
+    /// The world some seconds before a tick, to keep what was played from there.
+    Moment {
+        /// The tick it ends at. The last, if absent.
+        #[serde(default)]
+        tick: Option<u64>,
+        /// How long before it, 30 if absent.
+        #[serde(default)]
+        seconds: Option<u32>,
+    },
+    /// Stand at a tick that was played already, before or after this one.
+    Go {
+        tick: u64,
+    },
+    /// Forget what was played after the tick the game was sent to.
+    TakeOver,
+    /// Tell the person at the screen something, over the picture for a few seconds.
+    Say {
+        text: String,
+    },
     #[cfg(feature = "dev")]
     TraceRecording {
         tick: u64,
@@ -403,6 +422,9 @@ pub(crate) struct Connection {
     pub(crate) costs: super::costs::Recorder,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) pending_content: Option<u64>,
+    /// The request to stand at another tick, and the tick.
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) pending_go: Option<(u64, u64)>,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) pending_shader: Option<(u64, BTreeMap<String, String>)>,
     /// The request that waits for the engine's shaders, and where a helper thread reports them.
@@ -497,6 +519,8 @@ impl Connection {
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             pending_content: None,
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+            pending_go: None,
+            #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             pending_shader: None,
             #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
             pending_engine_shaders: None,
@@ -572,6 +596,7 @@ impl Connection {
             || self.hands.is_some()
             || self.pixel.is_some()
             || self.pending_content.is_some()
+            || self.pending_go.is_some()
             || self.pending_shader.is_some()
             || self.pending_code_reload.is_some()
     }

@@ -121,7 +121,8 @@ renderer                 ModelInstance { pose: joints }        skinned draw, sha
 - **Replay and tests.** A body advances by samples, never by pictures. A figure that stays near and in view has the same pose at 60 and 120 pictures a
   second at one tick and fraction. One that comes into view is seeded then, so its feet depend on when it was first seen.
 - **Rewind.** The dev link goes back to a `mark` at most 120 ticks old (`game/recording/live.rs`), and the host's bodies go back with it: their feet
-  stand where they stood. The `figure` tool names the worst steps of 480 ticks, which is further than anyone can go back.
+  stand where they stood. It also goes to any tick that was played, which seeds the bodies there, so whoever wants a step as it was goes to a second
+  before it. The `figure` tool names the worst steps of 480 ticks.
 - **Late joiners and restores** seed from the world. A running person arrives running, not always on the foot another screen shows. A body
   that is teleported (`state.cuts`) goes on there in the stride it was in, as its [cloak](../../sdk/cloth.md) does in its folds.
 - **Live reload.** The host should be handed over with the world. A `.figure.ron` cooks beside the running one. If `src/art.rs` changed, because a
@@ -163,8 +164,8 @@ the processor. Mac, iPhone and Chrome run the same code and clips. The windowles
    and Quaternius's own mannequin walk the same course and pass the same test.
 3. **Jump, land, ride and climb.** Built.
 4. **Do and hold.** Built, with falling and getting up.
-5. **Find the bad step.** Built: the `figure` tool with `worst`. Left: going back to any tick the history holds, and an agent that has not seen the
-   code finding a planted fault with `thrum mcp` alone.
+5. **Find the bad step.** Built: the `figure` tool with `worst`, and going back to the tick it names. Left: an agent that has not seen the code
+   finding a planted fault with `thrum mcp` alone.
 6. **A creature.** *Proof:* a deer in a glTF written by a script trots beside the person as an SDK `Figure` and carries a rider.
 
 **Later, each with its own proof:** port the clearing and the valley, then delete `Animator`'s closures, `SkinnedPlacement::moved_by` and `driven_by`,

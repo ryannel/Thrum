@@ -91,7 +91,7 @@ impl Heard {
     /// Write it as a WAV file, which every player opens and `thrum listen` draws with the sounds'
     /// names on it.
     ///
-    /// ```no_run
+    /// ```
     /// fn keep(heard: &thrum::Heard) -> thrum::Result { heard.save("tmp/night.wav") }
     /// ```
     ///

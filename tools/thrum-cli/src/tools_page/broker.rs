@@ -25,6 +25,8 @@ pub(super) struct Broker {
     heard: Option<Instant>,
     /// Where the files of the game's assets are, for what somebody points at.
     pub(super) sources: Option<crate::pointed::Sources>,
+    /// Whether the person pressed the key that keeps what they just played.
+    pub(super) keep: bool,
 }
 
 struct Observer {
@@ -214,8 +216,9 @@ impl Broker {
                 | "set_setting" | "set_component" | "status" | "resource" | "picture"
                 | "trace_prepare" | "trace_commit" | "trace_inspect" | "trace_range"
                 | "trace_recording" | "input" | "pause" | "resume" | "step" | "mark" | "rewind"
-                | "set_resource" | "spawn" | "despawn" | "network" | "set_network" | "frame_costs"
-                | "pixel" | "saves" | "screen" | "show" | "world" | "listen",
+                | "moment" | "go" | "take_over" | "say" | "set_resource" | "spawn" | "despawn"
+                | "network" | "set_network" | "frame_costs" | "pixel" | "saves" | "screen" | "show"
+                | "world" | "listen",
             ) => false,
             // An experiment keeps the world its turn starts from. Reading it changes nothing.
             Some("take_reload_handoff")
@@ -325,6 +328,7 @@ impl Broker {
 
     pub(super) fn deliver(&mut self, mut message: Value) {
         let Some(id) = message["id"].as_u64() else {
+            self.keep |= super::keep::asks(&message);
             return;
         };
         let Some(route) = self.routes.get(&id) else {
@@ -600,14 +604,34 @@ mod tests {
     }
 
     #[test]
+    fn the_key_that_keeps_a_play_reaches_the_tool_and_no_client() {
+        let mut broker = Broker::default();
+        broker.heard();
+        let hello = json!({"client":"page","requests":[]});
+        broker.poll(&hello, false).unwrap();
+        broker.deliver(json!({"event":"entity","tick":4}));
+        assert!(!broker.keep);
+        broker.deliver(json!({"event":"keep_moment","tick":4}));
+        assert!(std::mem::take(&mut broker.keep));
+        assert!(broker.poll(&hello, false).unwrap().is_empty());
+    }
+
+    #[test]
     fn whatever_the_page_asks_is_let_through() {
-        let page = include_str!("../../support/tools.js");
+        let page = concat!(
+            include_str!("../../support/tools.js"),
+            include_str!("../../support/time.js")
+        );
         let asked: Vec<_> = page
             .split("send(\"")
             .skip(1)
             .filter_map(|rest| rest.split_once('"').map(|(request, _)| request))
             .collect();
-        assert!(asked.contains(&"show") && asked.contains(&"watch_minds"));
+        assert!(
+            asked.contains(&"show")
+                && asked.contains(&"take_over")
+                && asked.contains(&"watch_minds")
+        );
         for request in asked {
             let mut broker = Broker::default();
             broker.heard();

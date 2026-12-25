@@ -15,6 +15,9 @@ const LOST: u32 = 600;
 /// The most questions that wait. An agent asks one at a time, and a person's pointer keeps one.
 const MOST_WAITING: usize = 16;
 
+/// How long a tool's words stay on the picture.
+const WORDS: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// Who asks, and what for.
 #[derive(Clone, Debug)]
 pub(crate) enum Asker {
@@ -62,12 +65,16 @@ pub(crate) enum By {
     Person,
     /// What an agent shows the person.
     Agent,
+    /// Words of a tool, which go by themselves.
+    Notice,
 }
 
 #[derive(Default)]
 pub(crate) struct Pointing {
     /// The subscription for which the person's pointer picks things and does not play.
     on: Option<u64>,
+    /// When the words of a tool came up.
+    said: Option<super::Instant>,
     pointer: Option<[u32; 2]>,
     pressed: bool,
     /// Pictures since the person's pointer was last asked about.
@@ -197,6 +204,30 @@ impl Pointing {
             if !self.marks.iter().any(known) {
                 self.marks.extend(mark);
             }
+        }
+    }
+
+    /// Show words over the picture for a few seconds, in the place of any before them.
+    pub(crate) fn say(&mut self, text: String) {
+        self.marks.retain(|old| old.by != By::Notice);
+        self.marks.push(Mark {
+            things: Vec::new(),
+            entity: None,
+            label: text,
+            by: By::Notice,
+            at: Some([0, 0]),
+            bounds: None,
+            // Words have no thing to wait for.
+            placed: true,
+        });
+        self.said = Some(super::Instant::now());
+    }
+
+    /// Take away words that have been read by now.
+    pub(crate) fn forget_words(&mut self) {
+        if self.said.is_some_and(|said| said.elapsed() > WORDS) {
+            self.said = None;
+            self.marks.retain(|old| old.by != By::Notice);
         }
     }
 

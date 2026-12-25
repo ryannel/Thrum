@@ -13,11 +13,10 @@ impl TestGame {
     ///
     /// The recordings are the game's own, as `thrum check --cook` or any run last cooked them.
     ///
-    /// ```no_run
+    /// ```
     /// use thrum::prelude::*;
     /// const VOICE: SoundAsset = SoundAsset::new("sounds/voice");
     /// # fn game() -> Game { Game::new("Night").scene(|_: &mut Scene| {}) }
-    /// #[test]
     /// fn the_voice_is_heard_through_the_music() -> thrum::Result {
     ///     let mut game = game().test()?;
     ///     game.listen()?;
@@ -86,7 +85,7 @@ impl TestGame {
 
     /// What a player would have heard since [`TestGame::listen`], of the last two minutes at most.
     ///
-    /// ```no_run
+    /// ```
     /// use thrum::prelude::*;
     /// fn loud_enough(game: &thrum::TestGame) -> bool { game.heard().loudness() > -30.0 }
     /// ```
