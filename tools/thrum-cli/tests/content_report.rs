@@ -719,6 +719,8 @@ fn a_pose_is_written_as_numbers_that_its_header_explains() {
             ask(json!({"path": "person.glb", "clip": "Walk", "time": 9})),
             ask(json!({"path": "person.glb", "time": 1})),
             ask(json!({"clip": "Walk"})),
+            ask(json!({"path": "person.glb", "out": "both", "picture": true})),
+            ask(json!({"path": "person.glb", "out": ""})),
         ],
     );
     let told = |index: usize| &answers[index]["result"]["structuredContent"];
@@ -726,7 +728,7 @@ fn a_pose_is_written_as_numbers_that_its_header_explains() {
     let own = fs::read(scratch.join("person.pose/vertices.f32")).expect("a folder of its own");
     assert_eq!(own, read("vertices.f32"));
     assert_eq!(
-        (&told(1)["moment"], &told(1)["joints"]),
+        (&told(1)["moment"], &told(1)["joint_count"]),
         (&Value::Null, &json!(19))
     );
     assert!(scratch.join("rest/pose.json").is_file());
@@ -739,7 +741,15 @@ fn a_pose_is_written_as_numbers_that_its_header_explains() {
             (&json!("invalid-arguments"), &json!("time"))
         );
     }
-    assert_eq!(told(5)["error_code"], "invalid-arguments");
+    // A picture has no moment to show, so asking for both is no request for either.
+    for (index, field) in [(5, "path"), (6, "picture"), (7, "out")] {
+        let told = told(index);
+        assert_eq!(
+            (&told["error_code"], &told["field"]),
+            (&json!("invalid-arguments"), &json!(field))
+        );
+    }
+    assert!(!scratch.join("both").exists() && !scratch.join("pose.json").exists());
 
     // The same refusals on the command line, and a file that is no model.
     fs::write(scratch.join("bad.glb"), b"no model").expect("a bad file");
@@ -752,6 +762,7 @@ fn a_pose_is_written_as_numbers_that_its_header_explains() {
         ),
         (&["bad.glb", "--clip", "Walk"], 1, "invalid-source"),
         (&["pose/pose.json", "--out", "x"], 1, "unsupported-format"),
+        (&["person.glb", "--out", ""], 2, "invalid-command"),
     ] {
         let args = [&["inspect"], args, &["--message-format", "json"]].concat();
         let refused = run(&args);
@@ -761,6 +772,9 @@ fn a_pose_is_written_as_numbers_that_its_header_explains() {
             (&told["error_code"], &told["success"]),
             (&json!(code), &json!(false))
         );
+        if code == "unsupported-format" {
+            assert_eq!(told["supported_formats"], json!(["*.gltf", "*.glb"]));
+        }
         if code == "invalid-source" {
             assert_eq!(
                 told["cook"]["failed"].as_array().map(Vec::len),

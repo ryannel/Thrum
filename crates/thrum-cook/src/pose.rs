@@ -4,13 +4,18 @@
 //! The answer is read out of the cooked products and posed by the runtime's own sampler, and
 //! each vertex of the file is looked up in what it became. So a fault of the cook shows in it.
 
-use std::{collections::BTreeSet, fmt, path::Path};
+use std::{
+    collections::BTreeSet,
+    fmt,
+    path::{Path, PathBuf},
+};
 
 use glam::{Mat3, Mat4, Vec3};
 use serde::Serialize;
 use thrum_asset::{MeshProduct, ProductBytes, animation::SkinVertex};
 
 use crate::{
+    cooker::{classify_source, supported_sources},
     document::guarded,
     inspect::{Bounds3, InspectError},
     mesh::{Read, normal_matrix, unpacked},
@@ -60,7 +65,8 @@ pub struct Moment {
     pub along: f32,
     /// How many samples the clip was cooked into, spread evenly over its length.
     pub samples: usize,
-    /// How far the farthest joint is, in metres, from where the file's own keys put it.
+    /// How far sampling alone puts the farthest joint, in metres, from where the file's own keys
+    /// would put it if they were cooked at this very moment.
     pub joints_off: f32,
     /// The same for the farthest vertex.
     pub vertices_off: f32,
@@ -127,12 +133,25 @@ pub struct CookWords {
 pub enum PoseError {
     /// The file cannot be read, or not as a model.
     File(InspectError),
-    /// The model has no clip by that name.
+    /// The file is of another kind than a model.
+    NoModel {
+        /// The file.
+        path: PathBuf,
+        /// What it is instead, by its name.
+        is: &'static str,
+        /// The patterns of the files that have a pose.
+        supported: &'static [&'static str],
+    },
+    /// The model plays no clip by that name.
     NoClip {
         /// The name that was asked for.
         asked: String,
-        /// The clips that it has.
+        /// The clips that it plays.
         clips: Vec<String>,
+        /// The clips that its file has and that the cook leaves out.
+        left_out: Vec<String>,
+        /// Why the cook leaves them out, where that is what stands in the way.
+        why: Vec<String>,
     },
     /// The moment is no moment of the clip.
     NoMoment {
@@ -149,16 +168,47 @@ impl fmt::Display for PoseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::File(error) => error.fmt(f),
-            Self::NoClip { asked, clips } if clips.is_empty() => write!(
+            Self::NoModel {
+                path,
+                is,
+                supported,
+            } => write!(
                 f,
-                "there is no clip '{asked}': the file has none that moves a node. Leave the clip \
-                 out for the model as it rests"
+                "{} is {is}, and a pose needs a model: {}",
+                path.display(),
+                supported.join(" or ")
             ),
-            Self::NoClip { asked, clips } => write!(
-                f,
-                "there is no clip '{asked}'. The model has {}",
-                clips.join(", ")
-            ),
+            Self::NoClip {
+                asked,
+                clips,
+                left_out,
+                why,
+            } => {
+                if left_out.contains(asked) {
+                    write!(
+                        f,
+                        "the file has a clip '{asked}', and Thrum does not play it"
+                    )?;
+                } else {
+                    write!(f, "there is no clip '{asked}'")?;
+                }
+                if !why.is_empty() {
+                    write!(f, ": {}", why.join("; "))?;
+                }
+                match &clips[..] {
+                    [] if left_out.is_empty() => f.write_str(". The file has none")?,
+                    [] if !left_out.contains(asked) => {
+                        write!(
+                            f,
+                            ". Thrum plays none of the file's: {}",
+                            left_out.join(", ")
+                        )?;
+                    }
+                    [] => {}
+                    clips => return write!(f, ". The model has {}", clips.join(", ")),
+                }
+                f.write_str(". Leave the clip out for the model as it rests")
+            }
             Self::NoMoment {
                 clip,
                 asked,
@@ -218,7 +268,7 @@ impl Posable {
     /// # Errors
     /// Reports a file that is no model, or that cannot be read as one.
     pub fn open(path: &Path) -> Result<Self, PoseError> {
-        crate::inspect::is_a_model(path)?;
+        is_a_model(path)?;
         let opened = guarded(|| Ok(Self::cook(path)));
         opened.unwrap_or_else(|stopped| Err(invalid(path, &stopped).into()))
     }
@@ -305,13 +355,9 @@ impl Posable {
             model,
             ..
         } = &self.read;
-        let owned = |name: &str| name.to_owned();
         let index = model.clips.iter().position(|clip| clip.name == name.trim());
         let (Some(index), Some(rig)) = (index, &self.rig) else {
-            return Err(PoseError::NoClip {
-                asked: owned(name),
-                clips: self.clips().into_iter().map(owned).collect(),
-            });
+            return Err(self.no_clip(name.trim()));
         };
         let rig = rig.as_ref().map_err(|why| invalid(path, why))?;
         let bent = rig::pose::in_clip((document, buffers), model, rig, (index, at))
@@ -336,6 +382,33 @@ impl Posable {
         Ok((bent.joints, Some(bent.moment), vertices))
     }
 
+    /// The refusal of a clip that it does not play, with the cook's reason if the file has it.
+    fn no_clip(&self, asked: &str) -> PoseError {
+        let model = &self.read.model;
+        let left_out = rig::clips_left_out(&self.read.document, &model.clips);
+        let there = left_out.iter().any(|name| name == asked);
+        let mut why = Vec::new();
+        if there || model.clips.is_empty() {
+            let notes = model.clip_notes.iter();
+            let its = notes.filter(|note| note.clip.as_deref().is_none_or(|clip| clip == asked));
+            why.extend(its.map(|note| note.why.clone()));
+        }
+        if there && !rig::draws_anything(&self.read.document) {
+            let nothing = "it draws nothing, so its clips have no vertices to move. Ask for a \
+                           model that borrows them";
+            return invalid(&self.read.path, &nothing).into();
+        }
+        if there && why.is_empty() {
+            why.push("it moves nothing".to_owned());
+        }
+        PoseError::NoClip {
+            asked: asked.to_owned(),
+            clips: self.clips().into_iter().map(str::to_owned).collect(),
+            left_out,
+            why,
+        }
+    }
+
     fn in_file_order(
         &self,
         joints: Vec<PosedJoint>,
@@ -346,6 +419,14 @@ impl Posable {
         let mut words = self.words.clone();
         let runs = vertices.in_file_order();
         words.refused = left_out(document, &vertices.runs);
+        let nowhere = |(at, _): &&(Vec3, Vec3)| !at.is_finite();
+        let nowhere = vertices.posed.iter().filter(nowhere).count();
+        if nowhere > 0 {
+            words.notes.push(format!(
+                "{nowhere} of its vertices lie at no number (NaN or infinite), and the box leaves \
+                 them out; export the mesh again"
+            ));
+        }
         let used = vertices.posed[..vertices.cooked].iter();
         let bounds = Bounds3::from_points(used.map(|(at, _)| at.to_array()))
             .ok_or_else(|| invalid(path, &"no triangle primitives"))?;
@@ -392,6 +473,32 @@ impl Posable {
         }
         Ok(answer)
     }
+}
+
+/// Refuse what is no file, or no model by its name.
+fn is_a_model(path: &Path) -> Result<(), PoseError> {
+    crate::inspect::file(path)?;
+    let kind = classify_source(path).map(|spec| spec.kind);
+    let is = match kind {
+        Some("mesh") => return Ok(()),
+        Some("texture" | "soil") => "a picture",
+        Some("animation_rig") => "a rig",
+        Some("ragdoll_rig") => "a ragdoll",
+        Some("locomotion_set") => "a set of walks",
+        Some("face") => "a face head by its name (*.face.*), which stands by its shapes",
+        Some("sprite_sheet") => "a sprite sheet",
+        Some("volume") => "a volume",
+        Some("font") => "a font",
+        Some("sound" | "music") => "a sound",
+        _ => "of another kind",
+    };
+    let models = supported_sources().into_iter();
+    let models = models.filter(|spec| spec.kind == "mesh");
+    Err(PoseError::NoModel {
+        path: path.to_path_buf(),
+        is,
+        supported: models.map(|spec| spec.patterns).next().unwrap_or(&[]),
+    })
 }
 
 fn invalid(path: &Path, reason: &dyn fmt::Display) -> InspectError {

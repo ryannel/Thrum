@@ -216,7 +216,11 @@ fn inspect() -> (&'static str, McpEntry) {
         "Report on a model, rig or instance list. Default: the kinds of file. With clip or out, write where a model's joints and vertices are at a moment, as numbers.",
         vec![
             ("path", text("A file of the game."), false),
-            ("picture", flag("Show it too."), false),
+            (
+                "picture",
+                flag("Show it too. Not with clip, time or out."),
+                false,
+            ),
             (
                 "clip",
                 text(

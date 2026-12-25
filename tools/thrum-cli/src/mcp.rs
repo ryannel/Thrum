@@ -524,7 +524,14 @@ impl<'a> Session<'a> {
                     input["name"].as_str(),
                 )?);
             }
-            "inspect" if input["picture"] == true => {
+            "listen" => return self.listen(&input),
+            "inspect" => {
+                if let Some(ask) = crate::inspect::pose::Ask::told(&input)? {
+                    return crate::inspect::mcp_pose(self.game, &input, &ask);
+                }
+                if input["picture"] != true {
+                    return Ok(crate::inspect::run_mcp(self.game, &input));
+                }
                 let here = crate::view::Here {
                     directory: self.game,
                     environment: self.environment,
@@ -534,13 +541,6 @@ impl<'a> Session<'a> {
                     Refusal::new("invalid-argument", "a picture needs the path of a model")
                 })?;
                 return crate::view::document(here, file);
-            }
-            "listen" => return self.listen(&input),
-            "inspect" => {
-                return match crate::inspect::pose::Ask::told(&input)? {
-                    Some(ask) => crate::inspect::mcp_pose(self.game, &input, &ask),
-                    None => Ok(crate::inspect::run_mcp(self.game, &input)),
-                };
             }
             "log" => {
                 if let Some(Connection::Scene(_)) = &self.running {

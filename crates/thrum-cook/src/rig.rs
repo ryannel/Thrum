@@ -70,6 +70,14 @@ pub(crate) struct ClipName {
     from: Option<usize>,
 }
 
+/// Why the cook leaves something of a file's clips out.
+#[derive(Clone, Debug)]
+pub(crate) struct ClipNote {
+    /// The clip, or `None` where it is about them all.
+    pub(crate) clip: Option<String>,
+    pub(crate) why: String,
+}
+
 /// A joint: a node that moves, or one that a joint hangs from.
 struct Bone {
     node: usize,
@@ -219,6 +227,11 @@ fn draws(node: &gltf::Node<'_>) -> bool {
     })
 }
 
+/// Whether the scene of `document` has a triangle mesh.
+pub(crate) fn draws_anything(document: &gltf::Gltf) -> bool {
+    !Layout::read(document, &[]).meshes.is_empty()
+}
+
 /// Which nodes have to be joints.
 struct Marks {
     animated: Vec<bool>,
@@ -245,24 +258,67 @@ impl Marks {
     }
 }
 
+/// The author's name for `animation`, or `clip <index>` for one without.
+fn clip_name(animation: &gltf::Animation<'_>) -> String {
+    let name = animation.name().map(str::trim);
+    name.filter(|name| !name.is_empty())
+        .map_or_else(|| format!("clip {}", animation.index()), str::to_owned)
+}
+
+/// The names of the clips of `document` that are not among `clips`.
+pub(crate) fn clips_left_out(document: &gltf::Gltf, clips: &[ClipName]) -> Vec<String> {
+    let kept = |index: usize| {
+        let mut own = clips.iter().filter(|clip| clip.from.is_none());
+        own.any(|clip| clip.animation == index)
+    };
+    let animations = document.animations();
+    let left = animations.filter(|animation| !kept(animation.index()));
+    left.map(|animation| clip_name(&animation)).collect()
+}
+
+/// What `document` rests in that Thrum leaves out: a shape with a weight.
+pub(crate) fn resting_shapes(document: &gltf::Gltf) -> Vec<String> {
+    let mut nodes: Vec<_> = scene_nodes(document).collect();
+    let mut notes = Vec::new();
+    while let Some(node) = nodes.pop() {
+        nodes.extend(node.children());
+        let Some(mesh) = node.mesh().filter(|_| draws(&node)) else {
+            continue;
+        };
+        // A node's own weights stand in for those of its mesh.
+        let weights = node.weights().or_else(|| mesh.weights()).unwrap_or(&[]);
+        let shaped = mesh.primitives().any(|part| part.morph_targets().len() > 0);
+        if shaped && weights.iter().any(|weight| *weight != 0.0) {
+            let label = node.name().or_else(|| mesh.name()).map_or_else(
+                || format!("node {}", node.index()),
+                |name| format!("'{name}'"),
+            );
+            notes.push(format!(
+                "the mesh of {label} rests with a shape applied (a morph target with a weight), \
+                 and Thrum draws it without; apply the shape to the mesh and export again"
+            ));
+        }
+    }
+    notes
+}
+
 /// The clips of `document` that move something Thrum can move, and what is left out.
-pub(crate) fn clips(document: &gltf::Gltf, notes: &mut Vec<String>) -> Vec<ClipName> {
+pub(crate) fn clips(document: &gltf::Gltf, notes: &mut Vec<ClipNote>) -> Vec<ClipName> {
     let mut clips = Vec::<ClipName>::new();
     for animation in document.animations() {
         let index = animation.index();
-        let mut name = animation
-            .name()
-            .map(str::trim)
-            .filter(|name| !name.is_empty())
-            .map_or_else(|| format!("clip {index}"), str::to_owned);
+        let mut name = clip_name(&animation);
         let morphs = |channel: &gltf::animation::Channel<'_>| {
             channel.target().property() == gltf::animation::Property::MorphTargetWeights
         };
         if animation.channels().any(|channel| morphs(&channel)) {
-            notes.push(format!(
-                "clip '{name}' changes a mesh's shape by morph targets, which Thrum does not \
-                 play; animate it with bones or moving parts instead"
-            ));
+            notes.push(ClipNote {
+                clip: Some(name.clone()),
+                why: format!(
+                    "clip '{name}' changes a mesh's shape by morph targets, which Thrum does not \
+                     play; animate it with bones or moving parts instead"
+                ),
+            });
         }
         if animation.channels().all(|channel| morphs(&channel)) {
             continue;
@@ -286,12 +342,15 @@ pub(crate) fn clips(document: &gltf::Gltf, notes: &mut Vec<String>) -> Vec<ClipN
     }
     let layout = Layout::read(document, &clips);
     if layout.bones.len() >= MAX_JOINTS {
-        notes.push(format!(
-            "its clips move {} joints and Thrum plays at most {}, so it stands still; remove \
-             helper bones and export again",
-            layout.bones.len(),
-            MAX_JOINTS - 1
-        ));
+        notes.push(ClipNote {
+            clip: None,
+            why: format!(
+                "its clips move {} joints and Thrum plays at most {}, so it stands still; remove \
+                 helper bones and export again",
+                layout.bones.len(),
+                MAX_JOINTS - 1
+            ),
+        });
         clips.clear();
     } else if layout.meshes.is_empty() {
         clips.clear();

@@ -34,7 +34,14 @@ impl Ask {
                 "a pose needs a model, such as thrum inspect person.glb --clip Walk".into(),
             );
         }
-        self.moment().err().map(str::to_owned)
+        let why = self.moment().err().or_else(|| self.nowhere());
+        why.map(str::to_owned)
+    }
+
+    /// Why its folder is none.
+    fn nowhere(&self) -> Option<&'static str> {
+        let empty = self.out.as_deref() == Some(Path::new(""));
+        empty.then_some("the folder needs a name. For this one, write .")
     }
 
     /// What the arguments of an MCP call ask for, or `None` when they ask for no pose.
@@ -57,7 +64,18 @@ impl Ask {
             time,
             out: text("out")?.map(PathBuf::from),
         };
-        Ok((ask != Self::default()).then_some(ask))
+        if ask == Self::default() {
+            return Ok(None);
+        }
+        if input["picture"] == true {
+            let why = "a picture shows every clip and no one moment. Ask for the numbers without \
+                       picture, and for the picture without clip, time and out";
+            return Err(Refusal::new("invalid-arguments", why).with("field", "picture"));
+        }
+        if let Some(why) = ask.nowhere() {
+            return Err(Refusal::new("invalid-arguments", why).with("field", "out"));
+        }
+        Ok(Some(ask))
     }
 }
 
@@ -85,9 +103,10 @@ pub(crate) fn write(directory: &Path, file: &Path, ask: &Ask) -> Result<Written>
     fs::write(folder.join("normals.f32"), numbers(&pose.normals))?;
     fs::write(folder.join("pose.json"), lines(&header(&name, &pose)?))?;
     let mut document = told(&pose)?;
-    for whole in ["joints", "meshes"] {
-        let list = document[whole].as_array().map_or(0, Vec::len);
-        document[whole] = list.into();
+    document["joint_count"] = pose.joints.len().into();
+    document["primitive_count"] = pose.meshes.len().into();
+    if let Value::Object(fields) = &mut document {
+        fields.retain(|field, _| !matches!(&**field, "joints" | "meshes"));
     }
     document["model"] = json!(name);
     document["files"] = json!({
@@ -112,24 +131,40 @@ fn of_its_own(directory: &Path, model: &Path) -> PathBuf {
     }
 }
 
+/// The cook's words of a file that has no such pose.
+fn cook(failed: &[String], notes: &[String]) -> Value {
+    json!({"failed": failed, "refused": [], "notes": notes})
+}
+
 fn refusal(error: &PoseError) -> Refusal {
     let refusal = |code: &'static str| Refusal::new(code, error.to_string());
     match error {
         PoseError::File(file) => {
             let refusal = super::refusal(file);
             match file {
-                thrum_cook::inspect::InspectError::InvalidSource { reason, .. } => refusal.with(
-                    "cook",
-                    json!({"failed": [reason], "refused": [], "notes": []}),
-                ),
+                thrum_cook::inspect::InspectError::InvalidSource { reason, .. } => {
+                    refusal.with("cook", cook(std::slice::from_ref(reason), &[]))
+                }
                 _ => refusal,
             }
         }
-        PoseError::NoClip { asked, clips } => {
+        PoseError::NoModel {
+            path, supported, ..
+        } => refusal("unsupported-format")
+            .with("path", path.display().to_string())
+            .with("supported_formats", json!(supported)),
+        PoseError::NoClip {
+            asked,
+            clips,
+            left_out,
+            why,
+        } => {
             let known = clips.iter().map(String::as_str);
             refusal("unknown-name")
                 .with("nearest", crate::refusal::nearest(asked, known, 3))
                 .with("clips", clips.clone())
+                .with("left_out", left_out.clone())
+                .with("cook", cook(&[], why))
         }
         PoseError::NoMoment { length, .. } => refusal("invalid-arguments")
             .with("field", "time")

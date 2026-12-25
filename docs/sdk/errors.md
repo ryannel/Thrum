@@ -233,7 +233,7 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `unknown-tool` | There is no MCP tool by that name. `nearest` lists the closest. |
 | `invalid-request` | The game could not read a dev link request. |
 | `unknown-request` | The tools server passes on no request by that name. |
-| `unknown-name` | `docs`, `describe` or `catalog` has nothing by that name, or the model no such clip. `nearest` lists the closest. |
+| `unknown-name` | `docs`, `describe` or `catalog` has nothing by that name, or the model plays no such clip. `nearest` lists the closest, and `left_out` the clips that the file has and Thrum does not play. |
 | `no-game` | This folder holds no Thrum game, or its SDK does not match this tool. |
 | `no-running-game` | No game is running here. Start one with `thrum run` or the `start` tool. |
 | `already-running` | Stop the current game before starting another. |
@@ -248,7 +248,7 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `rewind-failed` | The game could not return to the marked tick. Check `status` before continuing. |
 | `no-subscription` | No subscription of yours has that ID. |
 | `watch-unavailable` | The watcher's receipt expired, or this game has no watcher. |
-| `unsupported-format` | The cooker does not read that kind of file. The reply lists the kinds it reads. |
+| `unsupported-format` | The cooker does not read that kind of file, or a pose was asked of one that is no model. The reply lists the kinds that fit. |
 | `missing-inputs` | The file names others that are not there. `missing_inputs` lists them. |
 | `invalid-source` | The file is damaged or incomplete. `reason` says how. |
 | `io-error` | A file could not be read or written. |

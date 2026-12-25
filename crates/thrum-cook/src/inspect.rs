@@ -325,7 +325,7 @@ pub fn is_instance_list(path: &Path) -> bool {
 }
 
 /// What the disk says of the file at `path`.
-fn file(path: &Path) -> Result<fs::Metadata, InspectError> {
+pub(crate) fn file(path: &Path) -> Result<fs::Metadata, InspectError> {
     let metadata = fs::metadata(path).map_err(|source| InspectError::Io {
         path: path.to_path_buf(),
         source,
@@ -337,15 +337,6 @@ fn file(path: &Path) -> Result<fs::Metadata, InspectError> {
         path: path.to_path_buf(),
         reason: "path is not a file".into(),
     })
-}
-
-/// Refuse what is no file, or no model by its name.
-pub(crate) fn is_a_model(path: &Path) -> Result<(), InspectError> {
-    file(path)?;
-    match classify_source(path) {
-        Some(spec) if spec.kind == "mesh" => Ok(()),
-        _ => Err(unsupported(path)),
-    }
 }
 
 fn unsupported(path: &Path) -> InspectError {

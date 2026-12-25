@@ -113,17 +113,20 @@ for mesh in pose["meshes"]:
   column.
 - **`moment`** says where the moment lies. A clip is cooked into samples, some 30 a second, and a game goes straight from one
   to the next. `between` names the two samples, and `along` how far the moment is from the first to the second.
-  `joints_off` and `vertices_off` say how many metres that is from the file's own keys at worst. What differs by more
-  has another cause.
+  `joints_off` and `vertices_off` say how many metres that alone moves the farthest joint and vertex from the file's own
+  keys. What differs by more has another cause.
 - **`cook`** has `failed`, `refused` and `notes`: what a game goes without, what of the file has no vertices here, and what is
   drawn another way.
 
-Two things differ from other programs by themselves. A clip begins at its first key, so where that lies at 0.5 seconds,
-`--time 0.4` is at 0.9 in Three.js: `time_in_file` has that number. And a key that jumps, as a step does, becomes a quick
-slide over one sample.
+**Shapes (morph targets) are not in the numbers yet**, because Thrum leaves them out. Where a mesh rests with one applied, or
+a clip moves one, `notes` says so.
+
+Three things differ from other programs by themselves. A clip begins at its first key, so where that lies at 0.5 seconds,
+`--time 0.4` is at 0.9 in Three.js: `time_in_file` has that number. A key that jumps, as a step does, becomes a quick
+slide over one sample. And a clip that turns a scale from positive to negative shrinks the part to nothing instead.
 
 A model with a [`Figure`](figures.md) is moved further by the game, which plants its feet and lets its cloth swing. The
-numbers are the clip alone. In `thrum mcp` the tool `inspect` takes `clip`, `time` and `out`.
+numbers are the clip alone. In `thrum mcp` the tool `inspect` takes `clip`, `time` and `out`, without `picture`.
 
 ## Turn it in a window
 

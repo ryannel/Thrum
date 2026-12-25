@@ -690,8 +690,146 @@ fn a_model_without_a_skin_or_a_clip_stands_in_the_order_of_its_file() {
     assert!(refused.to_string().contains("no clip 'Walk'"), "{refused}");
 }
 
+/// A clip that the cook leaves out is refused with the cook's reason, and the file is not said to
+/// lack it.
+#[test]
+fn a_clip_that_is_left_out_is_refused_with_the_reason() {
+    let root = Scratch::new("pose-left-out");
+    let path = root.join("many.glb");
+    let clip = |name: &str, node: usize, path: &str, sampler: [usize; 2]| {
+        json!({"name": name, "samplers": [{"input": sampler[0], "output": sampler[1]}],
+            "channels": [{"sampler": 0, "target": {"node": node, "path": path}}]})
+    };
+    // The mesh is node 0 and bends by the joints behind it.
+    let write = |joints: usize, names: &[&str]| {
+        let mut file = Maker::default();
+        let mut part = file.ribbon([0.0; 3], None, Some([0, 1, 0, 0]));
+        let lifts = [[0.0; 3]; 9];
+        part["targets"] = json!([{"POSITION": file.floats("VEC3", &lifts)}]);
+        let times = file.floats("SCALAR", &[[0.0], [1.0]]);
+        let moves = file.floats("VEC3", &[[0.0; 3], [0.0, 1.0, 0.0]]);
+        let shares = file.floats("SCALAR", &[[0.0], [1.0]]);
+        let clips = names.iter().map(|name| match *name {
+            "smile" => clip(name, 0, "weights", [times, shares]),
+            _ => clip(name, 1, "translation", [times, moves]),
+        });
+        let animations: Vec<_> = clips.collect();
+        let mut nodes = vec![json!({"mesh": 0, "skin": 0})];
+        nodes.extend((1..=joints).map(|joint| json!({"name": format!("joint {joint}")})));
+        let document = json!({
+            "scenes": [{"nodes": (0..nodes.len()).collect::<Vec<_>>()}],
+            "meshes": [{"primitives": [part]}],
+            "skins": [{"joints": (1..=joints).collect::<Vec<_>>()}],
+            "nodes": nodes,
+            "animations": animations,
+        });
+        file.write(document, &path);
+    };
+    let refused = |asked: &str| pose(&path, Some((asked, 0.0))).unwrap_err().to_string();
+
+    write(300, &["lift", "smile"]);
+    let notes = pose(&path, None).unwrap().cook.notes;
+    let limit = notes.iter().find(|note| note.contains("move 300 joints"));
+    let limit = limit.expect("the cook says why it stands still");
+    let told = refused("lift");
+    assert!(told.contains("the file has a clip 'lift'"), "{told}");
+    assert!(told.contains(&**limit) && !told.contains("smile"), "{told}");
+    let told = refused("lfit");
+    assert!(told.contains("no clip 'lfit'"), "{told}");
+    assert!(
+        told.contains(&**limit) && told.contains("lift, smile"),
+        "{told}"
+    );
+
+    write(2, &["lift", "smile"]);
+    let told = refused("smile");
+    assert!(told.contains("the file has a clip 'smile'"), "{told}");
+    assert!(
+        told.contains("morph targets") && told.contains("The model has lift"),
+        "{told}"
+    );
+    let told = refused("lfit");
+    assert_eq!(told, "there is no clip 'lfit'. The model has lift");
+
+    write(2, &["smile"]);
+    let told = refused("smile");
+    assert!(told.contains("the file has a clip 'smile'") && told.contains("morph targets"));
+    // A file of clips for others to borrow draws nothing itself.
+    let mut file = Maker::default();
+    let times = file.floats("SCALAR", &[[0.0], [1.0]]);
+    let moves = file.floats("VEC3", &[[0.0; 3], [0.0, 1.0, 0.0]]);
+    let document = json!({
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"name": "hips"}],
+        "animations": [clip("lift", 0, "translation", [times, moves])],
+    });
+    file.write(document, &path);
+    assert!(refused("lift").contains("it draws nothing"));
+    write(2, &[]);
+    let told = refused("lift");
+    assert!(
+        told.contains("no clip 'lift'. The file has none."),
+        "{told}"
+    );
+}
+
+/// What the numbers leave out of a file at rest is said beside them.
+#[test]
+fn a_shape_at_rest_and_a_vertex_at_no_number_are_noted() {
+    let root = Scratch::new("pose-shape");
+    let path = root.join("face.glb");
+    let notes = |of_mesh: f32, of_node: Option<f32>, hole: bool| {
+        let mut file = Maker::default();
+        let mut part = file.ribbon([0.0; 3], None, None);
+        part["targets"] = json!([{"POSITION": file.floats("VEC3", &[[0.0, 0.0, 1.0]; 9])}]);
+        if hole {
+            let mut places = [[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]].repeat(3);
+            places[1][1] = f32::NAN;
+            part["attributes"]["POSITION"] = file.floats("VEC3", &places).into();
+        }
+        let mut node = json!({"mesh": 0, "name": "head"});
+        if let Some(weight) = of_node {
+            node["weights"] = json!([weight]);
+        }
+        let document = json!({
+            "scenes": [{"nodes": [0]}],
+            "meshes": [{"primitives": [part], "weights": [of_mesh]}],
+            "nodes": [node],
+        });
+        file.write(document, &path);
+        pose(&path, None).unwrap().cook.notes
+    };
+    for (mesh, node) in [(1.0, None), (0.0, Some(0.5))] {
+        let told = notes(mesh, node, false).join("\n");
+        assert!(told.contains("'head'") && told.contains("shape"), "{told}");
+    }
+    // A node's own weights stand in for those of the mesh.
+    assert!(notes(0.0, None, false).is_empty() && notes(1.0, Some(0.0), false).is_empty());
+    let told = notes(0.0, None, true).join("\n");
+    assert!(told.contains("1 of its vertices"), "{told}");
+}
+
 #[test]
 fn what_cannot_be_posed_is_refused_in_words() {
+    let root = Scratch::new("pose-no-model");
+    for (name, is) in [
+        ("pic.png", "a picture"),
+        ("walk.thanim", "a rig"),
+        ("fall.thragdoll", "a ragdoll"),
+        ("host.face.glb", "a face head"),
+        ("notes.json", "of another kind"),
+    ] {
+        let path = root.join(name);
+        std::fs::write(&path, b"whatever").unwrap();
+        let refused = pose(&path, None).unwrap_err();
+        let told = refused.to_string();
+        assert!(
+            told.contains(&format!("{name} is {is}")) && told.ends_with("*.gltf or *.glb"),
+            "{told}"
+        );
+        assert!(!told.contains("*.png"), "{told}");
+    }
+
     let person = repository("tools/thrum-cli/templates/3d/assets/person.glb");
     let refused = pose(&person, Some(("Wlak", 0.0))).unwrap_err();
     assert!(matches!(&refused, PoseError::NoClip { clips, .. } if clips.contains(&"Walk".into())));
