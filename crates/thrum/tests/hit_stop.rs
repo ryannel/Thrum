@@ -146,6 +146,44 @@ fn a_hold_ends_by_itself_and_never_lasts_more_than_half_a_second() -> Result {
     Ok(())
 }
 
+/// The last blow of a fight may leave the scene. The next one owes it nothing, and holds only for
+/// a blow of its own.
+#[test]
+fn a_hold_ends_with_the_scene_that_asked_for_it() -> Result {
+    #[derive(Scene)]
+    struct Won {
+        thud: bool,
+    }
+    for (thud, waits) in [(false, 0), (true, HELD)] {
+        let mut game = Game::new("Last blow")
+            .resource(Swing::default())
+            .scene(move |scene: &mut Scene| {
+                scene.rules(
+                    move |tick: Tick, mut stop: HitStop<'_>, mut scenes: Scenes<'_>| {
+                        if tick.number() == Tick::test(5).number() {
+                            stop.hold(seconds(0.3));
+                            scenes.go_to(Won { thud });
+                        }
+                    },
+                );
+            })
+            .scene(|scene: &mut Scene<Won>| {
+                scene.on_enter(|won: Res<'_, Won>, mut stop: HitStop<'_>| {
+                    if won.thud {
+                        stop.hold(seconds(0.1));
+                    }
+                });
+                scene.rules(|mut swing: ResMut<'_, Swing>| swing.ticks += 1);
+            })
+            .test()?;
+        game.step_ticks(5 + waits)?;
+        assert_eq!(game.resource::<Swing>()?.ticks, 0);
+        game.step_ticks(3)?;
+        assert_eq!(game.resource::<Swing>()?.ticks, 3, "thud: {thud}");
+    }
+    Ok(())
+}
+
 /// The scene's time holds in every picture of a stop at a rate the ticks do not share, and goes on
 /// from there. The screen's own time never stops.
 #[test]
