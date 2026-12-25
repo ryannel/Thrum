@@ -100,16 +100,17 @@ impl Want {
         })
     }
 
-    /// The answer for a person. A row that is only near says what it is about and answers nothing.
-    fn text(&self, said: Said) -> String {
+    /// The answer for a person, under one of its names. A row that is only near says what it is
+    /// about and answers nothing.
+    fn text(&self, said: Said, name: &str) -> String {
         if !self.built() {
             let opening = match said {
                 Said::Nearest => "Near, not built",
                 _ => "No. Not built",
             };
             return format!(
-                "{opening}: {}.\nInstead: {}\nRead: thrum docs {}",
-                self.asked, self.told, self.read
+                "{opening}: {name}.\nInstead: {}\nRead: thrum docs {}",
+                self.told, self.read
             );
         }
         let example = self.example().map_or_else(String::new, |lines| {
@@ -121,8 +122,8 @@ impl Want {
             Said::Nearest => "Near:",
         };
         format!(
-            "{opening} {}\nUse: {}{example}\nRead: thrum docs {}",
-            self.asked, self.told, self.read
+            "{opening} {name}\nUse: {}{example}\nRead: thrum docs {}",
+            self.told, self.read
         )
     }
 }
@@ -432,7 +433,10 @@ const APART: &str =
 /// The same for a person.
 pub(crate) fn asked_text(words: &str) -> String {
     let Answers { rows, said, left } = answers(words);
-    let rows: Vec<_> = rows.iter().map(|(want, _)| want.text(said)).collect();
+    let rows: Vec<_> = rows
+        .iter()
+        .map(|(want, name)| want.text(said, name))
+        .collect();
     let rows = rows.join("\n\n");
     if said == Said::Nearest {
         return format!(
