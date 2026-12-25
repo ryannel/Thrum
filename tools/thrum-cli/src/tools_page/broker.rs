@@ -140,6 +140,7 @@ impl Broker {
     }
 
     pub(super) fn heard(&mut self) {
+        self.lost = None;
         self.heard = Some(Instant::now());
     }
 
@@ -561,7 +562,10 @@ mod tests {
             (&json!(7), &fault["error"])
         );
 
+        // The program that starts next is not the one that was lost.
+        broker.lose();
         broker.heard();
+        assert!(broker.lost.is_none());
         broker.poll(&ask, true).unwrap();
         assert_eq!(broker.outgoing().len(), 1);
         broker.lose();

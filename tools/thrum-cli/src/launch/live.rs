@@ -270,6 +270,8 @@ fn promote_code(
         let mut answer = ask();
         if program.free()? {
             answer = ask();
+            // The saved code itself hangs as it starts, so the game stays with what it had.
+            program.free()?;
         }
         if let Ok(refused) = &answer
             && refused.get("error").is_some()

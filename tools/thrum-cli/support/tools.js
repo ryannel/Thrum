@@ -179,7 +179,7 @@ function readLog() {
             const row = el("tr");
             const last = el("td");
             for (const said of place.last.toReversed()) {
-                const who = said.entity ? `${said.entity}: ` : "";
+                const who = said.entity ? `entity ${said.entity}: ` : "";
                 const words = said.text ?? `and ${said.more} more in this tick`;
                 last.append(el("div", `${said.tick === undefined ? "" : `${tick(said.tick)}, `}${who}${words}`));
             }
