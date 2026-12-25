@@ -1333,7 +1333,8 @@ impl<W: World, Codec: ActionWire<W::Action>> Replica<W, Codec> {
         for ((axes, hand), frame) in hands.zip(&stored.set.frames) {
             // A player whose frame did not come goes on. One who does nothing, or who is away, does not.
             let goes_on = frame.actions.iter().find(|action| W::goes_on(action));
-            if goes_on.is_some() || *axes != frame.axes {
+            let moved = axes.map(f32::to_bits) != frame.axes.map(f32::to_bits);
+            if goes_on.is_some() || moved {
                 hand.clone_from(&goes_on.cloned());
             }
             *axes = frame.axes;
