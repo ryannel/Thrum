@@ -12,15 +12,16 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 - **2D games are in good shape.** The public crate `thrum` covers rules, levels, bodies, lights, sound, saves, online play,
   replay and live reload, and four outside games use it. A save the game cannot read is kept beside the new one, and a match
   that fails gives the host's own world back.
-- **A 3D game can be written with the public crate.** `thrum new --template 3d` and `--template first-person` each start a
-  small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, built-in shapes and
-  materials, [glTF models](../sdk/models.md) with their materials and clips, [people who walk](../sdk/figures.md) with planted
-  feet as a rule moves them, [cloaks that swing](../sdk/cloth.md), a look that turns with the mouse, a stick or a
-  finger, levels, [hills with soils](../sdk/worlds.md), characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are
-  knocked over as in 2D. A first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick.
-  Bursts, streams, flashes of light, tracers, trails and decals are calls a 2D maker knows, and effect files need no art.
-  It is drawn with the standard look and a sky that can be hazy, dusk or night ([light a 3D scene](../sdk/light3d.md)). On
-  every device, Chrome too, lamps stop at walls and light bounces: a wall lights who stands before it, and a closed room is
+- **A 3D game can be written with the public crate.** `thrum new --template 3d`, `first-person` or `stealth` starts a
+  small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, built-in
+  shapes and materials, [glTF models](../sdk/models.md) with their materials and clips, [people who
+  walk](../sdk/figures.md) with planted feet as a rule moves them, [cloaks that swing](../sdk/cloth.md), a look that
+  turns with the mouse, a stick or a finger, levels, [hills with soils](../sdk/worlds.md) where grass stands by itself,
+  characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are knocked over as in 2D. A
+  first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick. Bursts, streams,
+  flashes of light, tracers, trails and decals are calls a 2D maker knows, and effect files need no art. It is drawn
+  with the standard look and a sky that can be hazy, dusk or night ([light a 3D scene](../sdk/light3d.md)). On every
+  device, Chrome too, lamps stop at walls and light bounces: a wall lights who stands before it, and a closed room is
   dark. It holds an even rate by itself, and says which part of the picture gave way.
 - **A 3D game can have a lake and a river.** Two calls pour them. The river cuts its own bed in the scene's hills, and a rule asks
   how high and deep the water is and where it runs ([weather, lakes and rivers](../sdk/outdoors.md)).
@@ -38,6 +39,8 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   scene holds 780 MB of graphics memory where it held 1,236, and is drawn in a millisecond less.
 - **An agent can ask what Thrum has.** `thrum describe` lists every capability, command, tool and error, `thrum docs` answers a
   name or a question, and a wrong request is refused with the field at fault and what it may be.
+- **A model is seen before it is used.** `thrum view fox.glb` draws it as a game will, at four hours of the day, from every
+  side and in every clip, and says in words what is wrong with it ([look at a model](../sdk/view.md)).
 - **An agent plays as a player does.** The `screen` tool reads the texts and buttons on the screen and presses them, and keys and
   a pad, with no window, no sound and none of the player's own saves.
 - **A game can be played a thousand times in seconds.** `thrum playtest` compares two values of a setting over seeds with no
@@ -196,7 +199,7 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **Hosted matches** ([design](MATCH-HOSTING/DESIGN.md)): a match service that keeps itself running, proved on this Mac. A rented
   server is a cost to approve first.
 - **Streamed worlds** ([design](next/worlds.md)) for places larger than one valley: kilometres, roads, places that wake and
-  far shapes. One valley with layered soils [is built](../sdk/worlds.md).
+  far shapes. One valley with layered soils and grass [is built](../sdk/worlds.md).
 - **Motion matching and a free motion library** for people.
 - **Drawing beyond Apple:** a run on a discrete GPU on Windows and Linux.
 

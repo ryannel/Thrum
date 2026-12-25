@@ -20,14 +20,23 @@ struct GroundPaint {
     let leans = vec2<f32>(across) / 32767.0;
     let ground = vec3(leans.x, sqrt(max(1.0 - dot(leans, leans), 0.0025)), leans.y);
     let falls = paint.metres * leans / ground.y;
-    let place = GroundPlace(vec3(at.x, texel.height, at.y), ground,
-        vec3(paint.metres, -falls.x, 0.0), vec3(0.0, -falls.y, paint.metres));
+    // A texel is long down a steep slope and no wider across it. It takes in as much both ways, or
+    // whatever lies there would be drawn out into streaks.
+    var east = vec3(paint.metres, -falls.x, 0.0);
+    var south = vec3(0.0, -falls.y, paint.metres);
+    let longest = max(length(east), length(south));
+    east *= longest / length(east);
+    south *= longest / length(south);
+    let place = GroundPlace(vec3(at.x, texel.height, at.y), ground, east, south);
     let look = ground_meet(vec3(texel.soils & 255u, (texel.soils >> 8u) & 255u, 0u),
         vec3(1.0 - share, share, 0.0), place);
-    let normal = normalize(ground - look.bends);
-    let colour = clamp(look.colour, vec3(0.0), vec3(1.0));
+    let normal = normalize(ground - look.bends * (1.0 - look.grown));
+    // From far off only the grass shows of ground that it hides.
+    let colour = clamp(look.colour * (1.0 - look.grown) + look.leaf, vec3(0.0), vec3(1.0));
     // Hardly any ground is metal, so how it varies and how much is metal share the last number.
     let kept = select(look.varies, 1.0, look.metal > 0.5);
-    textureStore(painted, id.xy, 0, vec4(sqrt(colour), look.occlusion));
+    // Grass has no hollows of its own to be dark, so how much of it there is shares their number.
+    let open = mix(0.75 * look.occlusion, 1.0, look.grown);
+    textureStore(painted, id.xy, 0, vec4(sqrt(colour), open));
     textureStore(painted, id.xy, 1, vec4(normal.xz * 0.5 + 0.5, look.roughness, kept));
 }

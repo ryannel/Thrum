@@ -24,6 +24,9 @@ error[E0425]: cannot find value `CRAET` in module `art::props`
   |                                                                 ^^^^^ help: a constant with a similar name exists: `CRATE`
 ```
 
+Look at a file before anything names it: `thrum view fox.glb` draws it beside a person, by day, at dusk and by a lamp, and
+says [what is wrong with it](view.md).
+
 ## Place and size
 
 A model stands on its entity's `Transform3d` by the origin of its own file. Ahead is `-z`, for an entity and
@@ -135,6 +138,7 @@ fn move_foxes(mut foxes: Query<(&Fox, &mut Model)>, tick: Tick) {
 | `.once()` | Plays once and holds its end. `model.finished(tick)` then turns true. |
 | `.speed(1.5)` | Plays faster. Under zero, it plays backwards. |
 | `.restart()` | Plays from the start even if it plays already or holds its end. |
+| `.starting_at(seconds(0.3))` | Starts that far into the clip, so a crowd that plays one clip is out of step. With `.speed(0)` it holds that pose. |
 | `.blend(seconds(0.5))` | Takes that long to blend out of the clip before it. `Seconds::ZERO` cuts. |
 
 A clip with any of these calls on it is a `thrum::Play`, and a `ModelClip` alone turns into one.

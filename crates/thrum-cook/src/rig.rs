@@ -492,8 +492,25 @@ pub(crate) fn gaits(path: &Path, model: &Model) -> Result<Option<Gaits>, CookErr
     if crate::figure::lacks(&model.clip_names(), model.figure.as_ref()).is_some() {
         return Ok(None);
     }
+    Ok(posed(path, model)?.and_then(|posed| posed.gaits))
+}
+
+/// A model on its skeleton, and every pose of its clips.
+pub(crate) struct Posed {
+    pub(crate) skeleton: crate::locomotion::Skeleton,
+    pub(crate) vertices: Vec<SkinVertex>,
+    /// The length of each clip of the model and its poses, one skeleton after another.
+    pub(crate) clips: Vec<(f32, Vec<JointTransform>)>,
+    pub(crate) gaits: Option<Gaits>,
+}
+
+/// The model at `path` with its poses, or `None` when nothing in it moves by a joint.
+pub(crate) fn posed(path: &Path, model: &Model) -> Result<Option<Posed>, CookError> {
     let (document, buffers) = crate::mesh::open(path)?;
     let layout = Layout::read(&document, &model.clips);
+    if layout.meshes.is_empty() || !(1..MAX_JOINTS).contains(&layout.bones.len()) {
+        return Ok(None);
+    }
     let mut notes = Vec::new();
     let (joints, bound) = joints(&document, &buffers, &layout, &mut notes)?;
     let skeleton = Skeleton::open(ProductBytes::copy_from(&Skeleton::encode(&joints)))?;
@@ -503,9 +520,15 @@ pub(crate) fn gaits(path: &Path, model: &Model) -> Result<Option<Gaits>, CookErr
     )?;
     let skin = Skin::open(ProductBytes::copy_from(&skin))?;
     let lenders = borrowed::lenders(model, &document, &layout)?;
-    let sampled = sampled(&document, &buffers, &layout, &lenders, &model.clips);
+    let clips = sampled(&document, &buffers, &layout, &lenders, &model.clips);
     let names = names(&document, &layout);
-    Ok(figure(&names, &joints, skin.vertices(), model, &sampled))
+    let gaits = figure(&names, &joints, skin.vertices(), model, &clips);
+    Ok(Some(Posed {
+        skeleton: crate::locomotion::Skeleton { names, joints },
+        vertices: skin.vertices().to_vec(),
+        clips,
+        gaits,
+    }))
 }
 
 /// Each joint's name in the file, or one of its own where the file has none that can be kept.

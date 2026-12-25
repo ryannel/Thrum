@@ -22,6 +22,7 @@ use crate::{
 };
 
 mod flooded;
+mod grass;
 mod image;
 mod shapes;
 mod shown;
@@ -31,6 +32,8 @@ mod terrain;
 mod water;
 
 pub(crate) use flooded::Flooded;
+#[cfg(feature = "play")]
+pub(crate) use grass::Grown;
 pub use soil::{MapAsset, Noise, Soil, SoilAsset};
 pub use terrain::Terrain;
 pub use water::{GroundPoint, Water, WaterAt};

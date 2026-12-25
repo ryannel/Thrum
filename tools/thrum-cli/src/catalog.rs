@@ -618,6 +618,26 @@ fn inventory(root: &Path, json_mode: bool) -> crate::Result<Value> {
     Ok(document)
 }
 
+/// Cook the files under `root` into `output`, with the catalog that a program beside it reads, for one
+/// that is run on this computer. `src/art.rs` belongs to a game, and this writes none.
+pub(crate) fn cook_apart(root: &Path, output: &Path, json_mode: bool) -> crate::Result<()> {
+    let models = Value::Array(models(root, json_mode)?);
+    fs::create_dir_all(output)?;
+    let mut cooker = Cooker::open(CookConfig {
+        source: root.to_owned(),
+        store: output.join("store"),
+        profiles: vec![Profile::Portable, Profile::DesktopBc],
+        quality: Quality::Fast,
+        durability: Durability::Process,
+    })?;
+    let report = cooker.cook_all()?;
+    if !report.failed.is_empty() {
+        return Err(format!("asset cook refused: {:?}", report.failed).into());
+    }
+    fs::write(output.join("catalog.json"), models.to_string())?;
+    Ok(())
+}
+
 /// What a cook left out of a picture or sound, once for each file it cooked.
 fn tell_notes(report: &thrum_cook::CookReport) -> io::Result<()> {
     let mut told = io::stderr().lock();

@@ -178,6 +178,8 @@ pub struct MeshInspection {
     pub materials: Vec<MaterialSummary>,
     /// What the file asks for that the cooker leaves out or Thrum draws another way.
     pub notes: Vec<String>,
+    /// What the model is and what is wrong with it.
+    pub model: crate::Appraisal,
 }
 
 /// Summary of one animation clip in a rig source.
@@ -246,7 +248,7 @@ pub struct SourceSummary {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum InspectDetails {
     /// Static glTF/GLB model summary.
-    Mesh(MeshInspection),
+    Mesh(Box<MeshInspection>),
     /// `.thanim` rig and clip summary.
     AnimationRig(RigInspection),
     /// `*.instances.json` instance patch summary.
@@ -376,7 +378,7 @@ pub fn inspect_path(path: &Path) -> Result<InspectReport, InspectError> {
     };
 
     let details = match spec.kind {
-        "mesh" => InspectDetails::Mesh(crate::mesh::inspect(path)?),
+        "mesh" => InspectDetails::Mesh(Box::new(crate::mesh::inspect(path)?)),
         "animation_rig" => InspectDetails::AnimationRig(crate::animation::inspect(path)?),
         _ => InspectDetails::Source(SourceSummary {
             byte_len: metadata.len(),
