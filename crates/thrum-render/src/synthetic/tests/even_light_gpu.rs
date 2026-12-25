@@ -360,6 +360,7 @@ fn no_daylight_comes_through_the_joints_of_a_closed_room_gpu() {
         (ROOM, 22.0, 0.0),
         (ROOM, 45.0, -0.8),
         ([5.0, 1.35, 4.0], 22.0, 0.0),
+        ([5.0, 1.35, 4.0], 45.0, 0.0),
         ([10.0, 2.5, 8.0], 22.0, 0.0),
     ] {
         let scene = shut_room(half, turned, moved);

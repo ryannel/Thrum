@@ -136,8 +136,7 @@ probes, with the 2021 paper's probe relocation and scrolling grids.
   - by how near it is;
   - by whether it stands in front of the surface, in full from 15% of the spacing outwards;
   - by whether the place lies within the distance it sees in that direction, or it would shine through a wall. The place
-    is looked for nearer to the eye by three quarters of the spacing, because the eye is on the lit side of whatever it
-    sees. A probe outside the corner of a room sees past the edge of the building by that much more in a coarser grid;
+    is looked for half a metre nearer to the eye, because the eye is on the lit side of whatever it sees;
   - by how much open space it has on the side it speaks for. A probe close to a red box holds the light of the box, and
     painted a stain of it on the wall behind.
 - **What is behind or out of sight keeps a share of a thousandth**, so a tight corner that no probe sees takes the light
@@ -146,6 +145,11 @@ probes, with the 2021 paper's probe relocation and scrolling grids.
   In the corner of a room that stands at 45 degrees to the grid all eight may be outside, in the daylight. Nothing
   stands between a place and the eye, so that step stays in the room. One straight out from the surface did not: it
   found daylight past the next wall.
+- **Beyond the finest grid a place is looked for twice**, the second time three quarters of the spacing nearer to the
+  eye. A probe 2 or 4 m outside the corner of a hall sees metres past the edge of the building, and shone into the
+  corner. It does not see the further place. But that place alone will not do either: whatever stands beside the way to
+  the eye then draws a hard edge on the wall behind. So the further place decides only where the first one's light is
+  several times as bright, as daylight is in a room (`PROBE_LEAKS`).
 - **Neighbours share what each has more or less than the other** (`share_with` in `probe_volume/blend.wgsl`). 64 rays
   seldom meet a small patch of Sun by a door, so every probe had an error of its own, and the ceiling showed each. A new
   sample takes in the difference between the probe and up to six beside it that it sees and that see it. All probes of a
