@@ -444,6 +444,10 @@ fn run(
     let last = test.lasts.ticks(game.description.rate).max(1);
     let (started, mut hands) = game.start_play(&mut test, &play.settings)?;
     let world = world.insert(started);
+    #[cfg(feature = "sound")]
+    if test.listens {
+        world.listen()?;
+    }
     let mut chances = Random::for_bot(play.seed);
     let mut end = End::TimeUp;
     for tick in 1..=last {

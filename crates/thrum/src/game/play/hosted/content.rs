@@ -68,6 +68,7 @@ fn keep_sound(
             &assets.tracks,
             assets.store.as_deref(),
             deep,
+            true,
         );
     }
     if let Some(output) = &mut speaker.output {

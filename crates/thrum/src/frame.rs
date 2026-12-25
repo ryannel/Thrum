@@ -1543,6 +1543,7 @@ impl ScreenState {
                 looks: &self.looks,
                 speaker: &self.speaker,
             };
+            context.speaker.borrow_mut().speaking = callback.name;
             (callback.call)(&context, &mut callback.cursor)?;
             if let Some(fault) = self.interface.get_mut().fault.take() {
                 return Err(fault);

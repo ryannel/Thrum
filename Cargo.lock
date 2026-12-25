@@ -3776,6 +3776,7 @@ dependencies = [
  "thrum-build-id",
  "thrum-cook",
  "thrum-engine",
+ "thrum-hearing",
  "thrum-land",
  "thrum-playtest",
  "thrum-render",
@@ -3933,6 +3934,7 @@ dependencies = [
  "thrum-core",
  "thrum-derive",
  "thrum-dynamics3d",
+ "thrum-hearing",
  "thrum-land",
  "thrum-land-gpu",
  "thrum-link",
@@ -3961,6 +3963,14 @@ dependencies = [
 [[package]]
 name = "thrum-fixtures"
 version = "0.1.0"
+
+[[package]]
+name = "thrum-hearing"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "thrum-land"

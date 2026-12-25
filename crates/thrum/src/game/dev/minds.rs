@@ -87,6 +87,12 @@ impl TestGame {
         things
     }
 
+    /// The names that everybody has now.
+    #[cfg(feature = "sound")]
+    pub(in crate::game) fn dev_names_now(&self) -> HashMap<Entity, String> {
+        self.dev_names(&self.runtime.read())
+    }
+
     /// A short name for everybody: his prefab's, or else that of the component of the game's own that
     /// fewest others have, first of all one without fields, which says what he is. Where several share
     /// it they have numbers.

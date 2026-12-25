@@ -64,6 +64,9 @@ pub struct Playtest {
     lasts: Seconds,
     bot: Option<Bot>,
     recording: Option<PathBuf>,
+    /// Pictures are made between the ticks, so that the numbers can ask what was heard.
+    #[cfg(feature = "sound")]
+    listens: bool,
     ends: Vec<Condition>,
     numbers: Vec<PlaytestNumber>,
 }
@@ -245,6 +248,22 @@ impl Playtest {
     /// ```
     pub fn recording(&mut self, file: impl Into<PathBuf>) {
         self.recording = Some(file.into());
+    }
+
+    /// Hear this play, so that a number can ask what a player would have heard. It takes longer: a
+    /// picture's frame functions run after every tick. See [`TestGame::listen`].
+    ///
+    /// ```
+    /// use thrum::{Playtest, prelude::*};
+    /// const VOICE: SoundAsset = SoundAsset::new("sounds/voice");
+    /// fn night(test: &mut Playtest) {
+    ///     test.listens();
+    ///     test.number("voice", |game| Ok(game.heard().of(VOICE).came_through())).more_is_better();
+    /// }
+    /// ```
+    #[cfg(feature = "sound")]
+    pub const fn listens(&mut self) {
+        self.listens = true;
     }
 
     /// End the play once this holds after a tick.
@@ -436,6 +455,8 @@ impl Scenario {
             lasts: crate::seconds(60),
             bot: None,
             recording: None,
+            #[cfg(feature = "sound")]
+            listens: false,
             ends: Vec::new(),
             numbers: Vec::new(),
         };

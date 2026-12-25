@@ -170,7 +170,7 @@ fn letter(letter: char) -> usize {
         .unwrap_or(31)
 }
 
-fn length(words: &str) -> u32 {
+pub(crate) fn length(words: &str) -> u32 {
     words
         .chars()
         .map(|own| u32::from(ADVANCE[letter(own)]))
@@ -178,7 +178,13 @@ fn length(words: &str) -> u32 {
 }
 
 /// Write on one line from `left` and `top`, as far as `most`.
-fn write(on: &mut RgbImage, words: &str, [left, top]: [u32; 2], most: u32, ink: Rgb<u8>) {
+pub(crate) fn write(
+    on: &mut RgbImage,
+    words: &str,
+    [left, top]: [u32; 2],
+    most: u32,
+    ink: Rgb<u8>,
+) {
     let mut pen = left;
     for own in words.chars() {
         let place = letter(own);

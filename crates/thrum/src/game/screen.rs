@@ -342,7 +342,7 @@ impl TestGame {
         Ok(())
     }
 
-    fn submit_screen_picture(&mut self) {
+    pub(super) fn submit_screen_picture(&mut self) {
         self.commit_camera();
         self.screen.looks.get_mut().submitted(self.screen.seconds);
         self.observe_input(|| Raw::Submit);
@@ -1191,27 +1191,12 @@ impl TestScreen<'_> {
     #[doc(hidden)]
     #[cfg(feature = "sound")]
     pub fn __mix(&mut self, products: Vec<(String, Vec<u8>)>) {
-        use crate::sound::output::{Given, Mixer, Output, Product};
-        let products = products
-            .into_iter()
-            .map(|(name, bytes)| match name.strip_suffix(".music") {
-                Some(track) => Product {
-                    name: track.to_owned(),
-                    music: true,
-                    bytes: bytes.into(),
-                },
-                None => Product {
-                    name,
-                    music: false,
-                    bytes: bytes.into(),
-                },
-            })
-            .collect();
+        use crate::sound::output::{Given, Mixer, Output};
         let mixer = Mixer::buffer().expect("a mix with default limits");
         let deep = self.0.is_3d();
         self.0.screen.speaker.get_mut().output = Some(Output::new(
             Box::new(mixer),
-            Box::new(Given(products)),
+            Box::new(Given::named(products)),
             &[],
             &[],
             deep,
@@ -1229,25 +1214,8 @@ impl TestScreen<'_> {
     #[doc(hidden)]
     #[cfg(feature = "sound")]
     pub fn __save_products(&mut self, products: Vec<(String, Vec<u8>)>) {
-        use crate::sound::output::Product;
         if let Some(output) = &mut self.0.screen.speaker.get_mut().output {
-            output.give(
-                products
-                    .into_iter()
-                    .map(|(name, bytes)| match name.strip_suffix(".music") {
-                        Some(track) => Product {
-                            name: track.to_owned(),
-                            music: true,
-                            bytes: bytes.into(),
-                        },
-                        None => Product {
-                            name,
-                            music: false,
-                            bytes: bytes.into(),
-                        },
-                    })
-                    .collect(),
-            );
+            output.give(crate::sound::output::Given::named(products).0);
         }
     }
 

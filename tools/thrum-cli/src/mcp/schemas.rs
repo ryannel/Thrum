@@ -157,8 +157,9 @@ pub(crate) fn builtin_tools() -> Vec<(&'static str, McpEntry)> {
 }
 
 /// The tools that look at, or change, one of two versions of a game.
-const ONE_SIDED: [&str; 9] = [
-    "status", "entities", "entity", "resource", "settings", "edit", "picture", "pixel", "log",
+const ONE_SIDED: [&str; 10] = [
+    "status", "entities", "entity", "resource", "settings", "edit", "picture", "pixel", "listen",
+    "log",
 ];
 
 fn beside() -> Value {
@@ -743,6 +744,17 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
                 ("small", flag(SMALL), false),
                 ("costs", flag("Add this frame's costs."), false),
                 ("gpu", flag(GPU), false),
+            ],
+            &[],
+        ),
+        tool(
+            "listen",
+            "What a player hears, in words, a picture and a WAV file: loudness, clipping, each sound with its line, side and what hid it, and what was not heard.",
+            vec![
+                ("ticks", whole("First step a paused solo game this many ticks, and tell of those.", 0, Some(7200)), false),
+                ("seconds", json!({"type": "number", "minimum": 0.1, "maximum": 120, "description": "Tell of the last ones. Default 10."}), false),
+                ("all", flag("Tell of every play and every sound."), false),
+                ("path", text("A recording to tell of instead."), false),
             ],
             &[],
         ),

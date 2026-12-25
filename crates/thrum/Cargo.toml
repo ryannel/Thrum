@@ -22,7 +22,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 [features]
 pinned-metal = ["play", "thrum-app/pinned-metal", "thrum-render/pinned-metal"]
 default = ["play", "ui", "sound"]
-sound = ["dep:thrum-audio", "thrum-asset?/audio-products"]
+sound = ["dep:thrum-audio", "dep:thrum-hearing", "thrum-asset?/audio-products"]
 multiplayer = ["dep:thrum-network", "dep:thrum-transport", "dep:sha2", "dep:getrandom", "dep:rustls", "dep:rustls-platform-verifier"]
 # Count pipelines and live GPU objects in `--thrum-costs` records (RENDER-2D's cost account).
 creation-counters = ["play", "thrum-render/creation-counters"]
@@ -50,6 +50,7 @@ thrum-sim2d = { version = "=0.1.0", path = "../thrum-sim2d" }
 thrum-land = { version = "=0.1.0", path = "../thrum-land" }
 thrum-sim3d = { version = "=0.1.0", path = "../thrum-sim3d" }
 thrum-audio = { version = "=0.1.0", path = "../thrum-audio", optional = true }
+thrum-hearing = { version = "=0.1.0", path = "../thrum-hearing", optional = true }
 glam = { version = "0.33.12", default-features = false, features = ["std"] }
 bytemuck = { version = "1.25.2", features = ["derive"], optional = true }
 log = "0.4.34"

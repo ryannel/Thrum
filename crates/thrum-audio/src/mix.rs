@@ -828,7 +828,7 @@ impl Mix {
         if let Some(echo) = &mut self.echo {
             let before = frame.effects;
             echo.answer(frame.sent.unwrap_or_default(), &mut frame.effects);
-            if E::APART && frame.effects != before {
+            if E::APART && frame.effects.map(f32::to_bits) != before.map(f32::to_bits) {
                 let answer = std::array::from_fn(|side| frame.effects[side] - before[side]);
                 apart.source(Source::Echo, answer);
             }
