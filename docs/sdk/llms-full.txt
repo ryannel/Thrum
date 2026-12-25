@@ -6744,9 +6744,18 @@ thrum run --offscreen --scene Results
 
 It refuses `--replay`, `--host` and `--join`: it is always a fresh solo session. It starts paused at its
 first tick and stays there until an agent steps or resumes it with `thrum mcp`'s `time` tool, so
-`thrum trace --live --tick 42` finds only the ticks it has played. It keeps the game's cooked content open while it
-runs, so stop it before `thrum shot frame.png` or another `thrum run` in the same folder, or that command
-is refused with "store is locked by another cooker".
+`thrum trace --live --tick 42` finds only the ticks it has played.
+
+## Work beside an open game
+
+Leave your game open. Any other command works in the same folder meanwhile: `thrum shot frame.png`,
+`thrum takes --record fixed`, `thrum playtest`, `thrum view`, a second `thrum run`, and every agent's own
+`thrum mcp`, with a game of its own or two [side by side](compare.md#play-two-versions-side-by-side). They share what is
+already compiled and cooked, so a file you save is cooked once however many of them are running. None of
+them stops your game or moves it.
+
+`thrum tools`, `thrum trace --live --tick 42` and an agent's `start` with `target` of `attach` mean the game in your window. They
+mean an agent's own game only while you have none open.
 
 ## Take a picture of the game
 
@@ -6837,6 +6846,32 @@ thrum run --mac --record roof.run
 thrum run --web --replay roof.run
 thrum run --replay roof.run --replay-start 1800
 ```
+
+## Send a play to somebody
+
+A take can go to another copy of the game as one small file: a colleague's Mac, or the page you published.
+Pack it from its [marker](tools.md#go-back-and-keep-what-just-happened):
+
+```sh
+thrum takes --pack "thrum1:..."
+```
+
+It prints the file, `target/sent/roof-t1870.thrum-play` for a game called `roof`, or the one you name with `--out`.
+The file holds the world where the take begins, every input up to the marked tick and what was pointed at. It holds
+no picture and none of your source. Whoever gets it opens it in one of these ways:
+
+- `thrum run --replay roof-t1870.thrum-play` plays it in a window of their copy.
+- On an [exported page](ship.md#the-web-folder), they drop the file on the page. Or put it beside the page and send the
+  address with `?play=roof-t1870.thrum-play` behind it.
+- `./roof --thrum-replay roof-t1870.thrum-play` plays it in an exported Mac app's program.
+- `thrum takes --unpack roof-t1870.thrum-play` adds it to their takes and prints a marker of their own for the same
+  tick, for an agent to stand on.
+
+The play stops at the marked tick. Any key, button or tap goes on from there with whoever watched. It changes
+none of their saves.
+
+If their copy has other rules, they are told so before anything is shown, because the same input can then go another
+way. A play of another game is refused by name.
 
 [Save progress and replays](saves.md) explains what a recording holds and how a test replays one.
 
@@ -11369,6 +11404,8 @@ You can also open the same page from another terminal in the game's folder.
 thrum tools
 ```
 
+The strip under the page's title [holds the play so far](#go-back-and-keep-what-just-happened).
+
 The page connects to this local development run. It is not part of an exported
 game. To keep F1 available for your game, choose a different key in the game
 description. Pass `None` if you want to open the tools only by command.
@@ -11382,6 +11419,30 @@ pub fn game() -> Game {
         .dev_key(Some(Key::F2))
 }
 ```
+
+## Go back, and keep what just happened
+
+Something odd happened, and it is over. Press **F2** in the game, or **Keep the last 30 s** on the tools page.
+The last half minute is kept as a [take](compare.md#point-at-a-moment) and the game goes on. What you get is one line,
+a **marker** of that very tick:
+
+```text
+thrum1:7a7a16af…:07e1253a…:f0:t1870:0.4
+```
+
+F2 puts it on your clipboard. Paste it to your agent beside your own words, and the agent stands at that tick in a
+game of its own, in the same world, with everything you did before it. If you
+[pointed at a thing](#point-at-a-thing-in-the-game) on the way, the marker names that too.
+
+You can also go back yourself. **Pause** the game on the page and drag the strip: the game stands at any tick of the
+last five minutes, as it was. **Play** shows what you did from there again and then hands the game back. **Play on
+from here** forgets what came after and lets you try something else. A match can't go back, because its ticks are made
+by every machine in it.
+
+Your own agent, or `thrum takes --keep` in the game's folder, keeps the same thing. `--seconds` takes up to 300. To
+give a play to somebody else, [send it](run.md#send-a-play-to-somebody).
+
+F2 is yours when an action of the game is bound to it.
 
 ## Find out what is slow
 
@@ -11635,7 +11696,8 @@ Each tool describes its own arguments, and `docs` with `{"name":"tool:picture"}`
 | Hear it | [`listen`](sound.md#listen-to-the-game): how loud, what clips, what was heard and what hid it, in words, a picture and a WAV file. `ticks` steps a paused game and tells of those |
 | Read and press what is on the screen | [`screen`](#play-as-a-player-does) |
 | Drive an action by its name, on any seat | `input` |
-| Pause, step, or go back to a marked tick | `time` |
+| Pause, step, or [stand at any tick](compare.md#go-to-any-tick-of-the-play) that was played | `time` |
+| Stand at the moment that [a marker](compare.md#point-at-a-moment) names | `start` with `marker` |
 | Read the world | `status`, `entities`, `entity`, `resource` |
 | Change the running world, not the source | `edit`, `settings` |
 | Read the game's errors | `log` |
@@ -11668,7 +11730,7 @@ A client reads the list of tools into every conversation, so that list leaves so
 | Tool | What it is for |
 |---|---|
 | `inspect` | Look a model file over, with `picture` for [a sheet of it](view.md) |
-| `takes` | [Keep, compare, mark and restore turns](compare.md#record-a-turn-as-motion) |
+| `takes` | [Keep, compare, mark and restore turns](compare.md#record-a-turn-as-motion), and [keep what was just played](compare.md#keep-what-was-just-played) |
 | `minds` | [What characters have in mind](minds.md#see-what-they-think-and-test-it), in words |
 | `frame_costs` | [A picture's cost again](why.md#read-what-a-frame-cost), or costs for every later picture |
 | `profile`, `watch_entity`, `events`, `unsubscribe` | Follow every rule's time, or one entity, tick by tick. `events` drains the rows. Stop with the `id` that began it |
@@ -11779,6 +11841,7 @@ showing, and plays two versions at once.
 | What the last save changed | [`experiment` with `{}`](#see-what-a-save-changed) |
 | How the same turn plays under another number | [`experiment` with a turn](#repeat-a-turn-from-the-same-tick) |
 | The frame somebody pointed at | [A marker](#point-at-a-moment) |
+| What was just played | [Keep it](#keep-what-was-just-played), or [go back in it](#go-to-any-tick-of-the-play) |
 | Movement | [`takes`](#record-a-turn-as-motion) |
 | Where two versions part | [`start` with `beside`](#play-two-versions-side-by-side) |
 | Which number is better over a thousand plays | [`playtest`](testing.md#play-it-a-thousand-times) |
@@ -11885,16 +11948,24 @@ thrum takes --replay stock --target offscreen --message-format json
 ### Point at a moment
 
 A **marker** is one line of text that names one frame of a kept take, and
-optionally a point in it. A designer copies it from the **Review** tab of
-the tools page (`thrum tools`), clicking the picture first if they mean a
-spot, and pastes it beside their own words. It looks like this:
+optionally a point in it. A designer gets one by pressing F2 in the game or
+**Keep the last 30 s** on the tools page (`thrum tools`), or copies one from
+its **Review** tab, clicking the picture first if they mean a spot. They paste
+it beside their own words. It looks like this:
 
 ```text
 thrum1:<project>:<take>:f3:t13:1:0.25,0.5
 ```
 
-When you see one, resolve it before anything else. You need the project's
-folder and no running game:
+When you see one, stand there. `start` with `{"marker":"thrum1:..."}` opens a
+game of your own, paused at that tick, and never touches the one the designer
+plays. `stands` in the reply says whether its `digest` is the recorded one
+and what the person had `pointed` at. If the rules were edited since, `stands.says`
+tells you so, and `status` gives the tick where the two worlds parted. Look about with
+the ordinary tools, `go` back a few ticks to see how it came about, and `trace_input`
+any tick on the way.
+
+To read what a marker names without a game, resolve it:
 
 ```sh
 thrum takes --resolve "thrum1:..." --message-format json
@@ -11904,7 +11975,9 @@ or `takes` `{"operation":"resolve","marker":"thrum1:..."}`. The reply gives
 the take, and under `frame` the capture session, submission, tick pair,
 fraction, drawn publication, view and extent, with the path of the picture
 while it is kept. `point` has the share of the frame and the pixel. Its
-`object` is `null` when nothing is known to be there. A marker
+`object` is what the person clicked there in the game, with its entity and
+the line that made it, and `null` when they clicked nothing. `pointed` is the
+last thing they pointed at in the turn, wherever it was. A marker
 that can't be resolved exactly is refused with the reason, such as a take
 that is no longer kept or another project's marker. No other frame is
 offered in its place. Pin a take whose marker has to last.
@@ -11919,7 +11992,28 @@ thrum takes --mark stock --frame 3 --point 0.25,0.5
 
 or `takes` `{"operation":"mark","label":"stock","frame":3,"point":[0.25,0.5]}`.
 Commit `.thrum/project-id`, so that every clone of the project is known as
-the same one. The takes themselves stay on the machine that made them.
+the same one. The takes themselves stay on the machine that made them, until
+you [send one](run.md#send-a-play-to-somebody).
+
+### Keep what was just played
+
+`takes` `{"operation":"keep"}` keeps the last 30 seconds of your game, or of the one you attached to, and
+answers with a `marker` of the tick it pictured. `seconds` takes up to 300, and `label` and `pin` are as in
+`experiment`. The game doesn't stop for it. In a shell, `thrum takes --keep` keeps the open game's and prints
+the marker alone.
+
+### Go to any tick of the play
+
+`time` `{"operation":"go","tick":1200}` stands at a tick from `recording.first_tick` to `recording.latest_tick`
+of `status`, back or forward. The world is the one that was there, with the same digest, whatever you did
+since. From there `step` and `resume` play what happened then, and `status` tells under `turn` how much of
+it is left. An input or an edit of yours parts from it. `take_over` forgets what came after, so that the next step is a
+new one. A solo game remembers its last five minutes, or less when its world is very large. A match, a replay and a game
+started with `--record` can't go.
+
+Remembering costs a copy of the world every ten seconds, less often where the copy takes longer than 4 ms. On an M3 Max a
+small 3D game grew by 57 MB in its first nine minutes of play. Going to a tick took under 0.1 s there, and about a
+second in a world of 5,000 moving things.
 
 ### Record a turn as motion
 
@@ -11944,8 +12038,7 @@ thrum takes --record realtime --frames 60 --label live --action '{"map":"Pilot",
 or `takes` `{"operation":"record","mode":"fixed","ticks":12}`, with
 `settings`, `actions`, `read`, `label` and `pin` as in `experiment`. Repeat
 `--set`, `--action` and `--read` for more. A recording starts its own game from
-the saved source, so you don't need `start`, and a game you have started must be
-stopped first. `target` is `offscreen` or
+the saved source, so you don't need `start`, and no open game is touched. `target` is `offscreen` or
 `chrome-webgpu`. For `fixed` it can also be `attach`, which records a paused
 `thrum run` from where it is and then puts it back. A realtime capture stops at
 `frames` (`--frames`, up to 600) or `duration_ms` (`--duration-ms`, up to
@@ -12406,12 +12499,7 @@ is refused, the lobby explains why and offers **Back**, and **Try again** when t
 open the game with the ticket using the command below. Once the players are seated, the host
 presses **Start**.
 
-When testing two development windows from the same project, give the second one a separate
-Cargo target directory so each tool can cook its own asset store. Both use the same game sources.
-
-```sh
-CARGO_TARGET_DIR=target/peer thrum run --mac
-```
+To test a match alone, run `thrum run --mac` in two terminals of the same project.
 
 You can also open a Mac lobby already hosting.
 
@@ -13994,6 +14082,10 @@ require.
 While the page fetches the game it shows the game's name, from `Game::new`, and a bar, in the panel, ink
 and accent colours of its [theme](interface.md). When it cannot go on it says why in the same place: the
 browser has no WebGPU, the address is not HTTPS, or a file of the folder is missing.
+
+The page also opens [a play that somebody sent](run.md#send-a-play-to-somebody): drop the file on it, or name one that
+lies in the folder with `?play=<file>`. A play that was made with other rules than the page has is announced in words
+first, and one that `thrum run`'s tools stepped or edited along the way is refused at that tick.
 
 Chrome on a Mac is the browser that Thrum's pages are checked in. Edge and Chrome on other computers share its engine and
 should play them. Nobody has tried Safari or Firefox, and a phone's browser neither, so try yours before you promise it.
@@ -22836,6 +22928,9 @@ pub fn dev_key(self, key: Option<Key>) -> Self
 Choose the key that opens the tools page in a game started by the tool.
 
 The default is F1. Choose `None` to leave the page accessible only through the tool.
+
+F2, or F1 when the tools are on F2, keeps what was just played and gives its marker. A game
+with an action on that key has it for itself, and `None` leaves both keys to the game.
 
 ```rust
 use thrum::prelude::*;
@@ -38889,7 +38984,6 @@ The recordings are the game's own, as `thrum check --cook` or any run last cooke
 ```rust
 use thrum::prelude::*;
 const VOICE: SoundAsset = SoundAsset::new("sounds/voice");
-#[test]
 fn the_voice_is_heard_through_the_music() -> thrum::Result {
     let mut game = game().test()?;
     game.listen()?;

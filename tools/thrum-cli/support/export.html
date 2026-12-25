@@ -27,10 +27,18 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 #loading-bar { width: min(22rem, 70vw); height: .55rem; border-radius: 1rem; overflow: hidden; background: color-mix(in srgb, __THRUM_INK__ 16%, transparent); }
 #loading-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: __THRUM_ACCENT__; }
 #loading.failed #loading-bar { display: none; }
+#loading form { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: center; }
+#loading button { font: inherit; color: __THRUM_PANEL__; background: __THRUM_ACCENT__; border: 0; border-radius: .5rem; padding: .55rem 1.1rem; cursor: pointer; }
+#sent-play {
+  position: fixed; left: 50%; top: calc(1.25rem + var(--thrum-safe-top)); translate: -50%; max-width: 80vw; padding: .5rem 1rem;
+  border-radius: 1rem; background: color-mix(in srgb, __THRUM_PANEL__ 82%, transparent); color: __THRUM_INK__; font: 15px/1.4 system-ui, sans-serif;
+  text-align: center; pointer-events: none;
+}
 output { color: white; position: absolute; top: 1rem; left: 1rem; }
 </style>
 <div id="safe-area-probe" aria-hidden="true"></div>
 <canvas id="game" aria-label="Game"></canvas><output id="error"></output>
+<div id="sent-play" role="status" hidden></div>
 <main id="loading">
 <h1>__THRUM_TITLE__</h1>
 <div id="loading-bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i></i></div>
@@ -115,6 +123,68 @@ addEventListener("error", (event) => { if (loading.isConnected) fail(event.error
 addEventListener("unhandledrejection", (event) => { if (loading.isConnected) fail(event.reason); });
 const refused = await refusal();
 if (refused) { fail(refused); throw new Error(refused); }
+// A play that somebody sent, opened with `?play=<file beside this page>` or dropped on the page.
+const droppedPlay = "thrumDroppedPlay";
+async function sentPlay() {
+    const dropped = sessionStorage.getItem(droppedPlay);
+    if (dropped) {
+        // A page that is opened again after this one is the ordinary game.
+        sessionStorage.removeItem(droppedPlay);
+        return Uint8Array.from(atob(dropped), (letter) => letter.charCodeAt(0));
+    }
+    const named = new URLSearchParams(location.search).get("play");
+    if (named === null) return null;
+    const address = new URL(named, document.baseURI);
+    if (address.origin !== location.origin) throw new Error("A play opens from this page's own site. Drop the file on the page instead.");
+    const reply = await fetch(address);
+    if (!reply.ok || reply.headers.get("content-type")?.startsWith("text/html")) throw new Error(`There is no play at ${address.pathname}.`);
+    return new Uint8Array(await reply.arrayBuffer());
+}
+addEventListener("dragover", (event) => event.preventDefault());
+addEventListener("drop", async (event) => {
+    event.preventDefault();
+    const file = event.dataTransfer?.files[0];
+    if (!file) return;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let letters = "";
+    for (let at = 0; at < bytes.length; at += 32768) letters += String.fromCharCode(...bytes.subarray(at, at + 32768));
+    try { sessionStorage.setItem(droppedPlay, btoa(letters)); } catch {
+        return tellPlay("This play is too large to open here. Open it on a Mac with thrum run --replay.");
+    }
+    location.href = location.pathname;
+});
+const play = document.querySelector("#sent-play");
+function tellPlay(words) {
+    play.hidden = !words;
+    if (play.textContent !== words) play.textContent = words;
+}
+let watched;
+function followPlay() {
+    const stands = window.thrum?.sentPlay?.();
+    if (stands === watched) return;
+    watched = stands;
+    tellPlay({
+        shown: "Somebody sent you this play",
+        ended: "The play that was sent ends here. Press any key or tap to play on from it",
+    }[stands] ?? "");
+}
+// What the game doubts about a play, read before any of it is shown.
+window.thrumDoubt = (words) => new Promise((read) => {
+    document.querySelector("#loading-bar").hidden = true;
+    const form = document.createElement("form");
+    const button = (label, then) => {
+        const made = document.createElement("button");
+        made.type = "button";
+        made.textContent = label;
+        made.onclick = then;
+        form.append(made);
+    };
+    button("Show it anyway", () => { form.remove(); read(); });
+    button("Play the game", () => { location.href = location.pathname; });
+    document.querySelector("#loading-note").textContent = words;
+    loading.append(form);
+});
+window.thrumReplay = await sentPlay().catch((error) => { fail(error); throw error; });
 // Both come at once, and a failure of either is told where it is waited for.
 const program = take("game_bg.wasm"), bindings = import("./game.js");
 program.catch(() => {});
@@ -182,6 +252,7 @@ function frame(now) {
         // This page's cover stays until the game has drawn its scene.
         if (window.thrumManual ? window.thrum : drew && !window.thrum.opens()) loading.remove();
         followFullScreen();
+        followPlay();
         if (document.pointerLockElement === canvas && !window.thrum?.wantsPointer()) {
             document.exitPointerLock();
         }

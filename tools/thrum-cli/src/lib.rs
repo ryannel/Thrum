@@ -567,19 +567,11 @@ fn prepared_game<T>(
     let output = Path::new(rules::text(&metadata, "target_directory")?)
         .join("sdk")
         .join(rules::text(game, "name")?);
-    // A check may run while the development game still owns its cook store.
-    // Validate the authored assets independently instead of taking its lease.
-    let output = if command.trace_size.is_some() {
-        // A replay needs its own store lease and process directory while the owner is running.
-        output.join("mcp-trace")
-    } else if command.mcp && command.mode == Mode::Check && command.cook != Cook::All {
-        output.join("mcp-check")
-    } else if let Some(folder) = command.apart {
-        // Two versions of one game run at once, each with a cooked store and saves of its own.
-        output.join(folder)
-    } else {
-        output
-    };
+    // Two versions of one game have files of their own, so each has a cooked store and saves too.
+    // Everything else that runs in this folder shares one store, and a save is cooked once.
+    let output = command
+        .apart
+        .map_or(output.clone(), |folder| output.join(folder));
     let assets = stages::time("cook_ms", || {
         if command.cook == Cook::Names {
             return catalog::Assets::name_again(directory, output.clone(), command.json);
@@ -590,10 +582,16 @@ fn prepared_game<T>(
             command.mode == Mode::Check && command.cook == Cook::Refuse,
             command.json,
             legacy.and(environment.fixture.clone()),
-            // A trace's replay has a store of its own, which a second trace waits for.
-            command.trace_size.is_some(),
         )
     })?;
+    // A session starts replays and checks beside its game, in the same process.
+    let output = if command.trace_size.is_some() {
+        output.join("mcp-trace")
+    } else if command.mcp && command.mode == Mode::Check && command.cook != Cook::All {
+        output.join("mcp-check")
+    } else {
+        output
+    };
     let mut cargo = rules::Cargo {
         directory,
         game,

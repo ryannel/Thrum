@@ -27,7 +27,7 @@ mod beside;
 mod brief;
 mod experiment;
 use experiment::small;
-pub(crate) use experiment::{motion, retain};
+pub(crate) use experiment::{moment, motion, retain};
 pub(crate) mod schemas;
 pub(super) mod trace;
 pub(crate) use beside::Stage;
@@ -47,6 +47,8 @@ const TRACE_SILENCE: Duration = Duration::from_secs(15);
 const FIRST_ANSWER: Duration = Duration::from_secs(120);
 /// How long the light at a pixel may take: many pictures are drawn until it has settled.
 const SETTLED: Duration = Duration::from_secs(120);
+/// How long a game may take to go to another tick: it plays up to a minute of a large world again.
+const GONE: Duration = Duration::from_secs(120);
 /// How long a started scene may take to answer: its first content draws before it does.
 const SCENE_START: Duration = Duration::from_secs(60);
 const WATCH_WAIT: Duration = Duration::from_secs(120);
@@ -360,6 +362,14 @@ impl<'a> Session<'a> {
         }
         arguments::settle(&tool.input_schema, &mut arguments);
         arguments::check(name, tool, &arguments)?;
+        let game = matches!(
+            self.running,
+            Some(Connection::Owned(_) | Connection::Attached { .. })
+        );
+        if game && name == "takes" && arguments["operation"] == "keep" {
+            // The game that this session has, and not the one a person plays in the same folder.
+            return self.keep_moment(&moment::Moment::of(&arguments));
+        }
         if name == "more" {
             let name = arguments["tool"].take();
             let name = name.as_str().unwrap_or_default();
@@ -567,6 +577,8 @@ impl<'a> Session<'a> {
             ("time", "step") => "step",
             ("time", "mark") => "mark",
             ("time", "rewind") => "rewind",
+            ("time", "go") => "go",
+            ("time", "take_over") => "take_over",
             ("profile", "start") => "watch_profile",
             ("profile", "stop") | ("unsubscribe", _) => "stop",
             ("edit", "component") => "set_component",
@@ -742,6 +754,8 @@ impl<'a> Session<'a> {
             WATCH_WAIT
         } else if pending.len() == 1 && pending[0]["request"] == "trace_prepare" {
             self.environment.trace_silence.unwrap_or(TRACE_SILENCE)
+        } else if pending.iter().any(|request| request["request"] == "go") {
+            GONE
         } else if pending.iter().any(|request| request["parts"].is_boolean()) {
             SETTLED
         } else {
@@ -1257,6 +1271,8 @@ impl<'a> Session<'a> {
 
     /// Watch the game a `thrum run` already holds.
     fn attach(&mut self, input: &Value) -> Result<Value> {
+        // One process can have several: a person's key, the page's button and an agent.
+        static JOINED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         let (address, timeout) = attachment(self.game, input)?;
         let socket: std::net::SocketAddr = address
             .trim_end_matches('/')
@@ -1265,7 +1281,8 @@ impl<'a> Session<'a> {
             .filter(|socket: &std::net::SocketAddr| socket.ip().is_loopback())
             .ok_or("tools_url must be a loopback http:// address")?;
         self.generation += 1;
-        let client = format!("mcp-attach-{}-{}", std::process::id(), self.generation);
+        let nth = JOINED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let client = format!("mcp-attach-{}-{nth}", std::process::id());
         self.running = Some(Connection::Attached { socket, client });
         match self.first_status(timeout) {
             Ok(status) => {

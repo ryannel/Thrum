@@ -24,6 +24,10 @@ list of nested field names.
 | `trace_range` | `tick`, `ticks` | Return the initial controls, changes and verified digests for 1 to 120 consecutive retained ticks when `recording.inspect` is true. |
 | `trace_recording` | `tick`, `offset`, `from?` | A UTF-8 recording fragment and `complete`. Start at byte zero, then advance by the fragment's byte length. With `from`, the recording also holds the world at that tick, which can be a reload's own tick. |
 | `trace_prepare` | `tick`, `input?`, `viewport`, `digests?` | On the private replay, reconstruct the submitted interface and stop one commit before the requested tick. A recording with no commit shows its root. With `digests`, return the digest computed at each tick reached. |
+| `moment` | `tick?`, `seconds?` | The world at least `seconds` (30) before `tick`, for a tool that keeps the play from there: `from`, `to`, `digest`, `seed`, `tick_rate` and `handoff` |
+| `go` | `tick` | Stand at a tick that was played: `tick`, `digest`, `first_tick`, `latest_tick` |
+| `take_over` | — | Forget what was played after this tick. The same fields as `go` |
+| `say` | `text` | Show the person a line over the game for five seconds |
 | `trace_commit` | — | On the prepared replay, observe one commit and return the input, rule and screen report. |
 | `catalog` | — | `scene`, `scenes`, `prefabs`, `unassigned`, `components`, `resources`, `actions`, `settings`, as [the tool](sdk/agent.md#find-your-way-around) returns them |
 | `world` | — | `digest`, `resources` by name, and `entities` by ID, each with its `prefab` and `components`. After 512 entities `unread` counts the rest. `experiment` compares two of them. |

@@ -1,4 +1,4 @@
-//! Single-writer content-addressed product store and atomic `HEAD` publication.
+//! Content-addressed product store and atomic `HEAD` publication, for one writer at a time of many.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -24,15 +24,19 @@ pub enum Durability {
     Power,
 }
 
-/// Writer side of an [`AssetStore`]. One cooker owns a store at a time.
+/// Writer side of an [`AssetStore`]. Any number of processes may have one open. What one of them
+/// reads and then replaces, it reads and replaces within a [`Turn`].
 #[derive(Debug)]
 pub struct Cas {
     store: AssetStore,
     durability: Durability,
     epoch: u32,
-    /// Exclusive writer lock on the store, held for this writer's lifetime.
-    _lock: fs::File,
 }
+
+/// The right to publish into a store, which nobody else has until this is dropped. The operating
+/// system takes it back from a process that ends.
+#[derive(Debug)]
+pub struct Turn(#[expect(dead_code, reason = "the open file holds the lock")] fs::File);
 
 static TEMPORARY: AtomicU64 = AtomicU64::new(0);
 
@@ -40,29 +44,33 @@ impl Cas {
     /// Open (creating directories as needed) a store root for writing.
     ///
     /// # Errors
-    /// I/O failure creating the store layout, or another writer already holds the store.
+    /// I/O failure creating the store layout.
     pub fn open(root: impl Into<PathBuf>, durability: Durability) -> std::io::Result<Self> {
-        let store = AssetStore::new(root);
-        fs::create_dir_all(store.root().join("cas").join("tmp"))?;
-        // One writer per store: two publishers would both claim the next generation.
+        let mut cas = Self {
+            store: AssetStore::new(root),
+            durability,
+            epoch: 0,
+        };
+        let turn = cas.turn()?;
+        cas.epoch = Self::epoch_of(&cas.store)?;
+        drop(turn);
+        Ok(cas)
+    }
+
+    /// Wait until no other writer publishes, and keep them from it. Two that published at once would
+    /// both claim the next generation, and cook the same save twice.
+    ///
+    /// # Errors
+    /// I/O failure making or locking the store's lock file.
+    pub fn turn(&self) -> std::io::Result<Turn> {
+        // A store can be deleted under a cooker that watches its sources.
+        fs::create_dir_all(self.store.root().join("cas").join("tmp"))?;
         let lock = fs::open_as(
-            store.root().join("LOCK"),
+            self.store.root().join("LOCK"),
             fs::File::options().create(true).truncate(false).write(true),
         )?;
-        lock.try_lock().map_err(|error| match error {
-            std::fs::TryLockError::WouldBlock => std::io::Error::new(
-                std::io::ErrorKind::WouldBlock,
-                "store is locked by another cooker",
-            ),
-            std::fs::TryLockError::Error(error) => error,
-        })?;
-        let epoch = Self::epoch_of(&store)?;
-        Ok(Self {
-            store,
-            durability,
-            epoch,
-            _lock: lock,
-        })
+        lock.lock()?;
+        Ok(Turn(lock))
     }
 
     /// The store instance's epoch, created with the store and written into every `HEAD`.
@@ -92,6 +100,11 @@ impl Cas {
     /// Epoch to record in this store's publications.
     pub fn epoch(&self) -> u32 {
         self.epoch
+    }
+
+    /// Go on in the epoch of a publication that another writer made in this store.
+    pub(crate) fn follow(&mut self, head: &Head) {
+        self.epoch = head.epoch;
     }
 
     /// Reader view of the same store.
