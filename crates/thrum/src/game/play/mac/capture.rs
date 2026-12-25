@@ -231,7 +231,12 @@ pub(super) fn record(hosted: Hosted, film: Film<'_>) -> Result<(), Failure> {
         ..
     } = pollster::block_on(open_device(&hosted))?;
     let arm = hosted.input();
-    let mut offscreen = Offscreen::new(hosted.offscreen(), &device, &capabilities, &queue, extent)?;
+    let hosted = if plan.every > 1 {
+        hosted.still()
+    } else {
+        hosted.offscreen()
+    };
+    let mut offscreen = Offscreen::new(hosted, &device, &capabilities, &queue, extent)?;
     #[cfg(feature = "ui")]
     if let Some(density) = film.density {
         offscreen.interface_output(thrum_app::OutputMetrics {
@@ -255,7 +260,7 @@ pub(super) fn record(hosted: Hosted, film: Film<'_>) -> Result<(), Failure> {
     )?;
     let interval = plan.interval;
     let start = Instant::now();
-    let mut kept = Pictures::new(film.keep);
+    let mut kept = Pictures::new(film.keep, usize::try_from(plan.every)?);
     let mut states = Vec::new();
     let mut inputs = Vec::new();
     let mut discarded = Vec::new();
@@ -314,17 +319,16 @@ pub(super) fn record(hosted: Hosted, film: Film<'_>) -> Result<(), Failure> {
     wait_frames(&mut offscreen)?;
     let deadline = Instant::now() + Duration::from_secs(8);
     let submitted = offscreen.last_submission().map_or(0, |index| index + 1) - first;
-    while kept.rows.len() < usize::try_from(submitted)? && Instant::now() < deadline {
+    while kept.seen < usize::try_from(submitted)? && Instant::now() < deadline {
         offscreen.completed()?;
         kept.drain(&mut offscreen)?;
         std::thread::sleep(Duration::from_millis(1));
     }
     let omissions = offscreen.omissions();
-    if omissions > u64::try_from(discarded.len())? || kept.rows.len() != usize::try_from(submitted)?
-    {
+    if omissions > u64::try_from(discarded.len())? || kept.seen != usize::try_from(submitted)? {
         return Err(format!(
             "incomplete submitted-output capture: {} / {submitted}, {omissions} omissions",
-            kept.rows.len()
+            kept.seen
         )
         .into());
     }
@@ -352,15 +356,21 @@ pub(super) fn record(hosted: Hosted, film: Film<'_>) -> Result<(), Failure> {
 /// The pictures of a film as they come back from the GPU.
 struct Pictures<'a> {
     keep: Keep<'a>,
+    /// The last of this many is kept.
+    every: usize,
+    /// How many have come back.
+    seen: usize,
     writer: Writer,
     rows: Vec<serde_json::Value>,
     last: Option<([u32; 2], Vec<u8>)>,
 }
 
 impl<'a> Pictures<'a> {
-    fn new(keep: Keep<'a>) -> Self {
+    fn new(keep: Keep<'a>, every: usize) -> Self {
         Self {
             keep,
+            every,
+            seen: 0,
             writer: Writer::new(),
             rows: Vec::with_capacity(128),
             last: None,
@@ -369,6 +379,11 @@ impl<'a> Pictures<'a> {
 
     fn drain(&mut self, offscreen: &mut Offscreen<Hosted>) -> Result<(), Failure> {
         while let Some(image) = offscreen.image()? {
+            self.seen += 1;
+            if !self.seen.is_multiple_of(self.every) && matches!(self.keep, Keep::Film(_)) {
+                offscreen.recycle(image);
+                continue;
+            }
             let file = picture(self.rows.len());
             let output = match self.keep {
                 Keep::Film(output) => output,

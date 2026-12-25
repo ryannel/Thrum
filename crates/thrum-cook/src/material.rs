@@ -38,7 +38,7 @@ pub(crate) enum Role {
 }
 
 impl Role {
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Colour { .. } => "colour",
             Self::Normal => "normal",
@@ -127,6 +127,26 @@ impl Map {
                 Encoded::File(path) => Some(path),
                 _ => None,
             })
+    }
+
+    /// Whether it says how rough and how much metal the surface is.
+    pub(crate) fn has_metal(&self) -> bool {
+        matches!(self.role, Role::Surface { .. }) && self.images[1].is_some()
+    }
+
+    /// Its image as the file has it, of the model at `path` under the source root `root`: for a
+    /// surface the roughness and metalness, or else the occlusion.
+    pub(crate) fn image(&self, root: &Path, path: &Path) -> Result<image::RgbaImage, CookError> {
+        let missing = || CookError::Source("a model map has no image".into());
+        let image = self
+            .images
+            .iter()
+            .flatten()
+            .next_back()
+            .ok_or_else(missing)?;
+        image::load_from_memory(&image.read(root, path)?)
+            .map(|image| image.to_rgba8())
+            .map_err(CookError::ImageImport)
     }
 
     /// Decode and filter this map of the model at `path`, under the source root `root`. Only the
@@ -388,6 +408,11 @@ impl Model {
             .get(&material.index())
             .copied()
             .unwrap_or_default()
+    }
+
+    /// What its triangles wear, in table order.
+    pub(crate) fn materials(&self) -> &[ModelMaterial] {
+        &self.materials
     }
 
     /// Whether the back of a triangle wearing table entry `material` is visible.

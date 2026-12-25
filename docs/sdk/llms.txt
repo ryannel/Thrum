@@ -15,6 +15,7 @@
 - [Rigid bodies](bodies.md): Bodies that fall, collide, rest and push, the step among a scene's rules, and contacts.
 - [Make a 3D scene](scenes3d.md): Shapes, materials, cameras and the Sun's light in a 3D game.
 - [Show models from files](models.md): glTF models with their materials and clips, by checked names.
+- [Look at a model before a game has it](view.md): `thrum view`: one file as a sheet of pictures and in words, with what is wrong with it, or in a window that follows its saves.
 - [Levels and character moves in 3D](levels3d.md): Solid ground, terrain, colliders and characters that walk, climb and jump.
 - [Hills with soils](worlds.md): Ground shaped by a function or a painted map, with grass, rock, mud and snow where you say.
 - [Make a person walk](figures.md): A model with legs that walks, runs, turns and stops as a rule moves it.

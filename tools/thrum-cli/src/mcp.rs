@@ -161,7 +161,7 @@ fn tool_result(name: &str, mut result: Value) -> Value {
     .and_then(|picture| picture.remove("png"));
     let mut pictures = Vec::new();
     pictures.extend(png);
-    if name == "experiment"
+    if matches!(name, "experiment" | "inspect")
         && !failed
         && let Some(Value::Array(images)) =
             result.as_object_mut().and_then(|row| row.remove("images"))
@@ -486,6 +486,17 @@ impl<'a> Session<'a> {
                     input["section"].as_str(),
                     input["name"].as_str(),
                 )?);
+            }
+            "inspect" if input["picture"] == true => {
+                let here = crate::view::Here {
+                    directory: self.game,
+                    environment: self.environment,
+                    json: true,
+                };
+                let file = input["path"].as_str().ok_or_else(|| {
+                    Refusal::new("invalid-argument", "a picture needs the path of a model")
+                })?;
+                return crate::view::document(here, file);
             }
             "inspect" => return Ok(crate::inspect::run_mcp(self.game, &input)),
             "log" => {

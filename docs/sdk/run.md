@@ -150,6 +150,9 @@ thrum shot throw --plan throw.json --size 1280x720
   `Mouse::look()` has the pointer, as in a window the player has clicked; 100 counts turn it 15 degrees unless
   the player's look settings say otherwise.
 - `point` puts the pointer at a pixel of the picture, for a button on the screen or an aim in 2D.
+- `every` keeps the last picture of every so many and leaves the others out: `"every": 40` for one after each
+  40 pictures. A folder of those takes a game through many moments in one run, each drawn as well as a single
+  picture is.
 - The film ends at `seconds` or after `frames` pictures, or half a second after the script does. A minute is the
   most.
 
