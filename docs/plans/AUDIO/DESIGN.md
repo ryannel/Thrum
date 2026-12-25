@@ -218,8 +218,10 @@ It follows the tab from the start of setup, or a tab hidden during setup would p
 - **A wall is one ray** from the eye to 0.3 m short of the sound, against the level's `.walls` layers
   (`sound/acoustics.rs`). A ray that is stopped is cast once more to 5 cm above its end, or a foot that sinks into the
   ground would go dull with distance. A piece that contains the sound is passed by. New plays get eight rays a picture and are clear
-  after that; loops share eight more in turn and move to the answer over 0.15 s. `rooms.rs` is not used here: it needs a
-  game to list its openings.
+  after that; loops share eight more in turn and move to the answer over 0.15 s.
+- **The echo is said, never traced.** `Acoustics` holds six numbers for the place, with a preset for a room, a hall, a
+  cave and a valley. The speaker hands them to the output when they change. `size` moves the first answer and stretches
+  the tail with it.
 - **A sound that travels** waits on the screen's clock and is judged when it arrives. It goes with the scene or a rewind.
   One played at more than twice its radius is judged at once, so it takes no place from one that will be heard.
 - **Every play is answered.** `Speaker` keeps a play until the mix says it started or why not, says the first of each
@@ -245,9 +247,11 @@ Each is off by default, and off keeps the arithmetic and the digest. [The sound 
 
 - **Buses** (`buses.rs`): speech, effects and music each have a gain and a low-pass. Speech lowers the music once,
   however many lines overlap, by an envelope that a second line does not restart. Speech follows the effects volume.
-- **Rooms** (`rooms.rs`, `mix/rooms.rs`): the game answers whether a segment is clear and lists the openings. The engine
-  tries the direct line, then the shortest clear route through one opening, then the wall. Missing coverage is
-  `Unknown`, never clear, and plays by distance alone. No scene enters the mix.
+- **Echo** (`echo.rs`, `mix/echo.rs`): one for every placed voice, whose send falls as the square root of its own level,
+  so a far sound is mostly echo. A line of 2.7 seconds gives six answers, spread by all-passes as a wooded slope spreads
+  them. They have fixed bearings in the world, so they stay put when the listener turns. Eight delays that feed one
+  another make the tail. Their lengths never change, only their gains, so one place can become another without a click.
+  It costs nothing without an echo and nothing once the tail has died. Its arithmetic is the same on a page and a Mac.
 - **Headphones and Doppler** (`spatial.rs`, `mix/headphones.rs`): stereo pan can't tell front from back, so a filter of
   four taps for each ear adds a delay, a head shadow and a notch that moves with direction. Doppler needs
   `update_with_dt` and one selected listener. Report a jump as a teleport, or it is heard as a swoop.
@@ -276,13 +280,11 @@ would pass an output that ignored them. Set `THRUM_SOUND_TAP` for `thrum run` or
 
 - **Nobody has judged it by ear.** The maturity ledger still waits for the owner's listening. Question the glide, ramp,
   knee, distance curve and QOA's noise in quiet music first.
-- **The SDK reaches only the small form.** Buses, rooms, headphones, crowds and progressive music need `thrum-audio`
+- **The SDK reaches only the small form.** Buses, headphones, crowds and progressive music need `thrum-audio`
   directly. It can't stop a one-shot.
-- **A play is muffled as it starts and stays so**, since only loops ask the level again. Rooms, headphones and Doppler
-  apply to emitters.
-- **There is no echo outdoors.** Settled for when it is built: one echo for the place, described by the game
-  (`Acoustics`) and never traced, whose send falls more slowly than the direct sound, and no change to the digest
-  with it off.
+- **A play is muffled as it starts and stays so**, since only loops ask the level again. Headphones and Doppler apply
+  to emitters.
+- **There is one place at a time.** A shot heard through a cave's mouth echoes as where the listener stands.
 - **A track in Chrome is downloaded whole** and held several times: by the page, its module and the worklet.
 - **No physical iPhone has been run.** The shell tells the output when the app leaves the screen
   (`MobileControls::on_screen`), which only the tests' stand-in device has shown.

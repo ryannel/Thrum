@@ -24,11 +24,13 @@ pub(super) struct Voice {
     targets: [f32; 2],
     // Each stereo output combines its dry channel with the downmix. Mono needs only gains.
     dry: [f32; 2],
+    // What goes to the echo of the place, and where that gain is going.
+    send: f32,
+    send_target: f32,
     tone: Tone,
     envelope: Envelope,
     held: bool,
     outgoing: bool,
-    released_sample: Option<f32>,
     released_stereo: Option<[f32; 2]>,
 }
 
@@ -56,6 +58,7 @@ impl Voice {
     ) -> Self {
         let targets = target_gains(settings, listener, mode, emitter.is_some());
         let gains = if emitter.is_some() { [0.0; 2] } else { targets };
+        let send = spatial::send(settings, listener);
         let position = start_phase.map_or(0.0, |phase| {
             let length = f64::from(samples.get().frames);
             if length > 0.0 && phase.is_finite() && phase >= 0.0 {
@@ -90,11 +93,12 @@ impl Voice {
             } else {
                 [0.0; 2]
             },
+            send: if emitter.is_some() { 0.0 } else { send },
+            send_target: send,
             tone: Tone::new(spatial::tone(settings, listener)),
             envelope: Envelope::default(),
             held: false,
             outgoing: false,
-            released_sample: None,
             released_stereo: None,
         }
     }
@@ -109,6 +113,7 @@ impl Voice {
 
     pub(super) fn retarget(&mut self, listener: Listener, mode: SpatialMode) {
         self.targets = target_gains(self.settings, listener, mode, self.emitter.is_some());
+        self.send_target = spatial::send(self.settings, listener);
         self.tone.target = spatial::tone(self.settings, listener);
     }
 
@@ -141,6 +146,7 @@ impl Voice {
 
     fn settle_settings(&mut self) {
         self.gains = self.targets;
+        self.send = self.send_target;
         self.tone.share = self.tone.target;
         self.dry = if self.settings.place.is_none() {
             self.gains
@@ -177,9 +183,9 @@ impl Voice {
         &mut self,
         config: Config,
         sums: &mut crate::buses::Sums,
-        room: Option<(&mut super::rooms::Rooms, usize)>,
         headphones: Option<(&mut super::headphones::Headphones, usize)>,
     ) -> bool {
+        let mut sent = sums.sent;
         let frame = if matches!(self.route, Route::Speech) {
             sums.speaking |= self.audible();
             &mut sums.speech
@@ -201,25 +207,13 @@ impl Voice {
             } else {
                 f32::midpoint(left, right)
             };
-            // Keep the last filtered value for the short release ramp when
-            // another emitter takes this slot and its history immediately.
-            if let Some((rooms, index)) = room {
-                self.released_sample = self.settings.place.map(|_| {
-                    rooms.process(
-                        index,
-                        f32::midpoint(left, right),
-                        self.gains,
-                        self.envelope.value,
-                        config.ramp_frames,
-                    )
-                });
+            if let Some(sent) = &mut sent {
+                *sent += f32::midpoint(left, right) * self.send * self.envelope.value;
             }
             if let Some((hp, index)) = headphones
                 && self.settings.place.is_some()
             {
-                let input = self
-                    .released_sample
-                    .unwrap_or_else(|| f32::midpoint(left, right));
+                let input = f32::midpoint(left, right);
                 let stereo = hp.process(index, input, self.gains[0], 1.0, config.ramp_frames);
                 self.released_stereo = Some(stereo);
                 frame[0] += stereo[0] * self.envelope.value;
@@ -235,9 +229,7 @@ impl Voice {
                 for (channel, output) in frame.iter_mut().enumerate() {
                     let gain = self.gains[channel];
                     let dry = self.dry[channel];
-                    let sample = if let Some(filtered) = self.released_sample {
-                        filtered * gain
-                    } else if clip.channels == 1 || dry == gain {
+                    let sample = if clip.channels == 1 || dry == gain {
                         samples[channel] * gain
                     } else if dry == 0.0 {
                         mono * gain
@@ -248,6 +240,8 @@ impl Voice {
                 }
             }
         }
+
+        sums.sent = sent;
 
         // A hold freezes the position immediately. Its current sample fades out and is also
         // the first sample of the release ramp.
@@ -276,6 +270,7 @@ impl Voice {
             let step = config.glide_step;
             self.pitch = spatial::glide(self.pitch, self.settings.pitch, step);
             self.tone.share = spatial::glide(self.tone.share, self.tone.target, step);
+            self.send = spatial::glide(self.send, self.send_target, step);
             let unplaced = self.settings.place.is_none();
             for ((gain, dry), target) in self.gains.iter_mut().zip(&mut self.dry).zip(self.targets)
             {

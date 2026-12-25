@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use js_sys::{Array, BigInt, Function, Object, Reflect, Uint8Array};
 use wasm_bindgen::{JsCast, JsValue};
 
-use super::{Answer, Backend, Ear, Heard, Product, Products, Unheard, Voice};
+use super::{Answer, Backend, Ear, Echo, Heard, Product, Products, Unheard, Voice};
 
 /// AUDIO's handle in the page.
 pub(crate) struct WebMixer {
@@ -195,6 +195,24 @@ impl Backend for WebMixer {
         set(&options, "near", &ear.near.into());
         set(&options, "air", &ear.air.into());
         drop(self.call("setListener", &[&options.into()]));
+    }
+
+    fn echo(&mut self, echo: Option<Echo>) {
+        let said = echo.map_or(JsValue::NULL, |echo| {
+            let options = Object::new();
+            for (key, value) in [
+                ("size", echo.size),
+                ("answers", echo.answers),
+                ("wash", echo.wash),
+                ("tail", echo.tail),
+                ("treble", echo.treble),
+                ("ragged", echo.ragged),
+            ] {
+                set(&options, key, &value.into());
+            }
+            options.into()
+        });
+        drop(self.call("setEcho", &[&said]));
     }
 
     fn music(&mut self, track: Option<usize>, gains: &[f32], fade: f32) -> Result<(), String> {
