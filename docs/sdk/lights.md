@@ -1,6 +1,9 @@
-# Light a scene at night
+# Light a 2D scene at night
 
-A lit scene is dark where no light falls: a night street, a cave, a ship with its power out. The scene
+This chapter is about a 2D scene. For a night in 3D, with a Moon, a torch and a lens, read
+[Light a 3D scene](light3d.md): `Sky::night` and `Light3d` stand there where this one has `Lighting2d` and `Light2d`.
+
+A lit 2D scene is dark where no light falls: a night street, a cave, a ship with its power out. The scene
 says how dark it is with one line, and each lamp is one component on an entity. A rule owns the lamps,
 as it owns the world: it lights them, moves them and puts them out, the same on every screen. A frame
 function only dresses what this screen shows, for a flicker, a flash or a light that belongs to no
@@ -42,11 +45,6 @@ pub fn lamps(mut entities: Entities<'_>) {
 Register it with `scene.on_enter(lamps)`, as [Write your first rule](rules.md) shows. The lamp needs no
 sprite; give it one to show the lamp itself.
 
-`Light2d` is a component like any other, so the game must know it before a rule spawns or inserts one.
-A prefab that holds a `Light2d` or a rule that names it in its signature registers it. When neither
-does, register it with `Game::component::<Light2d>()`, or the first spawn is refused with T0301, as
-[prefabs](prefabs.md) explains.
-
 ```rust
 use thrum::prelude::*;
 
@@ -56,9 +54,9 @@ pub fn lamps(mut entities: Entities<'_>) {
 
 pub fn game() -> Game {
     Game::new("Street")
-        .component::<Light2d>()
         .scene(|scene: &mut Scene| {
             scene.lighting(Lighting2d::ambient(Color::NIGHT));
+            scene.camera(Camera2d::exactly(16.0, 9.0));
             scene.on_enter(lamps);
         })
 }
@@ -372,7 +370,6 @@ pub fn lamps(mut entities: Entities<'_>) {
 #[test]
 fn the_street_is_dark_but_for_its_lamp() -> Result {
     let mut game = Game::new("Street")
-        .component::<Light2d>()
         .scene(|scene: &mut Scene| {
             scene.lighting(Lighting2d::ambient(Color::NIGHT));
             scene.camera(Camera2d::exactly(16.0, 9.0));

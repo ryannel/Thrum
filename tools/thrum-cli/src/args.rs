@@ -22,7 +22,8 @@ pub(crate) enum Action {
     Trace(Vec<String>),
     New {
         folder: PathBuf,
-        template: String,
+        /// The template that was asked for, if one was.
+        template: Option<String>,
     },
     Game(GameCommand),
     Export(ExportCommand),
@@ -66,17 +67,19 @@ pub(crate) struct ExportCommand {
 fn new(mut input: impl Iterator<Item = String>) -> Result<Action, String> {
     let folder = argument(&mut input, "new")?.into();
     let template = match input.next().as_deref() {
-        None => "2d".to_owned(),
-        Some("--template") => argument(&mut input, "--template")?,
+        None => None,
+        Some("--template") => Some(argument(&mut input, "--template")?),
         Some(other) => return Err(format!("unexpected argument {other}")),
     };
     if let Some(other) = input.next() {
         return Err(format!("unexpected argument {other}"));
     }
-    if !crate::template::NAMES.contains(&template.as_str()) {
+    if let Some(template) = &template
+        && !crate::template::NAMES.contains(&template.as_str())
+    {
         return Err(format!(
-            "unknown template {template}. Templates: {}",
-            crate::template::NAMES.join(", ")
+            "unknown template {template}. The templates are:\n{}",
+            crate::template::list()
         ));
     }
     Ok(Action::New { folder, template })
