@@ -9,7 +9,7 @@ what only the real files can still show.
 - `brawler/`: like KayKit's adventurers. A short person with a large head whose bones lie along
   their own +y, resting with the arms out. The character has no clip. Two files of motion hold them,
   on the same skeleton without a shape.
-- `mannequin.glb`: like Quaternius's universal library. A tall person of 65 joints with fingers and
+- `mannequin.glb`: like Quaternius's universal library. A tall person of 67 joints with fingers and
   helper bones, resting with the arms halfway down, with captured-looking clips in one file.
 
 Run `python3 tests/fixtures/people/people.py`. It needs Python 3 and nothing else.
