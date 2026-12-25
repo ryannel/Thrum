@@ -51,7 +51,11 @@ fn draw(host: &mut FrameHost<Ticking, StaticScene>) {
 }
 
 fn ask(host: &mut FrameHost<Ticking, StaticScene>, pixel: [u32; 2]) -> Picked {
-    host.ask_pick(PickAsk { id: 4, pixel });
+    host.ask_pick(PickAsk {
+        id: 4,
+        pixel,
+        interface: None,
+    });
     for _ in 0..8 {
         draw(host);
         host.device
@@ -127,6 +131,7 @@ fn a_pixel_names_the_row_that_drew_it_and_an_unasked_picture_makes_nothing() {
         host.ask_pick(PickAsk {
             id: 5,
             pixel: [160, 0],
+            interface: None,
         });
         draw(&mut host);
         assert!(host.take_pick().expect("a refusal").is_err());

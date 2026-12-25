@@ -73,6 +73,8 @@ const NO_WORLD: &str = "an engine scene has no entities, components or resources
 const NO_HISTORY: &str = "an engine scene keeps no past to go back to. Stop it and start it again, \
                           then step to the tick you want";
 const NO_PLAYER: &str = "an engine scene has no player to press anything. Change its settings";
+const NO_POINTER: &str = "an engine scene has no person's pointer, no entities and no marks in its \
+                          window. Give the x and y of a pixel";
 const NO_MATCH: &str = "an engine scene is not a match";
 
 /// Why a scene has no answer to a request that a game does.
@@ -92,11 +94,17 @@ fn unanswered(request: &str) -> Option<&'static str> {
 
 impl Request {
     pub(super) fn read(fields: Map<String, Value>) -> Result<Self, Refused> {
-        if let Some(reason) = fields
-            .get("request")
-            .and_then(Value::as_str)
-            .and_then(unanswered)
-        {
+        let request = fields.get("request").and_then(Value::as_str);
+        let points = request == Some("pixel")
+            && (!(fields.contains_key("x") && fields.contains_key("y"))
+                || fields.contains_key("entity")
+                || fields.get("show") == Some(&Value::Bool(true)));
+        let reason = if points {
+            Some(NO_POINTER)
+        } else {
+            request.and_then(unanswered)
+        };
+        if let Some(reason) = reason {
             return Err(Refused::new("not-in-a-scene", reason));
         }
         Self::deserialize(Value::Object(fields)).map_err(|error| {
@@ -167,6 +175,17 @@ mod tests {
             let (code, message) = read(json!({"request": request})).unwrap_err();
             assert_eq!(code, "not-in-a-scene", "{request}");
             assert!(message.contains(reason), "{request}: {message}");
+        }
+        // It has nobody who points, and takes no mark for a person to see.
+        for pixel in [
+            json!({"request": "pixel"}),
+            json!({"request": "pixel", "x": 3}),
+            json!({"request": "pixel", "entity": "1f"}),
+            json!({"request": "pixel", "x": 3, "y": 4, "show": true}),
+        ] {
+            let (code, message) = read(pixel).unwrap_err();
+            assert_eq!(code, "not-in-a-scene");
+            assert!(message.contains("Give the x and y"), "{message}");
         }
         let (code, message) = read(json!({"request": "step"})).unwrap_err();
         assert_eq!(code, "invalid-request");
