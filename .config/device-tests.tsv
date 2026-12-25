@@ -44,6 +44,9 @@ thrum-asset-gpu::it	skin_binding::skin_binding_rejects_reordered_clip_and_out_of
 thrum-asset-gpu::it	skin_binding::skin_detail_is_bound_and_refused_updates_keep_the_drawn_generation	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	skinned_motion::skinned_motion_skinning_paths_match_position_motion_and_reentry	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	texture_profiles::texture_profiles_select_recover_and_refuse_on_metal	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
+thrum-asset-gpu::it	wood_gpu::a_card_looks_like_the_tree_that_it_stands_for	workspace
+thrum-asset-gpu::it	wood_gpu::a_far_wood_covers_what_its_trees_would	workspace
+thrum-asset-gpu::it	wood_gpu::a_wood_shades_the_ground_and_a_gale_moves_it	workspace
 thrum-clouds	layer::tests::history::cloud_history_keeps_uniform_radiance_across_storage_changes	workspace
 thrum-clouds	layer::tests::sun::cumulative_depth_stays_monotone_without_ringing_or_negative_extinction	workspace
 thrum-clouds	noise::tests::heaped_material_is_invariant_to_sampling_origin_on_metal	workspace

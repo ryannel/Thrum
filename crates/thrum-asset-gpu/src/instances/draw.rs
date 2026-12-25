@@ -302,12 +302,20 @@ impl Stage for Arc<Opened> {
             };
             kind.models.prepare(&shape.wears[0].parts);
         }
-        let lent = shapes.iter().map(|[_, moving, _]| {
+        let lent = shapes.iter().map(|[still, moving, _]| {
+            let still = still.as_ref().and_then(|shape| match &shape.geometry {
+                Geometry::Still(mesh) => Some((Arc::clone(mesh), shape.model.clone())),
+                Geometry::Moving(_) | Geometry::Worn(_) => None,
+            });
             let Some(Geometry::Moving(resident)) = moving.as_ref().map(|shape| &shape.geometry)
             else {
-                return Lent::default();
+                return Lent {
+                    still,
+                    ..Lent::default()
+                };
             };
             Lent {
+                still,
                 gaits: resident.locomotion.clone(),
                 garments: resident.garments.clone(),
             }
