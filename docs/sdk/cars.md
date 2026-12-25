@@ -62,6 +62,9 @@ The wheels stand 1.5 metres apart and 2.6 from front to back, and have a radius 
 | `.clearance(0.2)` | The gap under the body |
 | `.driven(Axle::REAR)`, `.gears(6)` | Which wheels pull. What `gear()` and `revs()` count |
 
+A road that is slippery itself, as `ROAD.friction(0.02)` where the level takes its layer, takes grip from every car on it:
+of all it had at 0.6, that leaves a fifth.
+
 Start with `grip` and `to_hundred`, then `steady`: a player on keys wants 1, and one who likes a slide wants 0.5. A rule
 may change a setting as the car goes. This one lets it slip on the grass and slows it there:
 

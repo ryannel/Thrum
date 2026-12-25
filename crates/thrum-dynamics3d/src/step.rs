@@ -10,6 +10,7 @@
 mod cars;
 mod events;
 mod fast;
+mod floor;
 mod islands;
 mod joints;
 mod pairs;
@@ -29,6 +30,7 @@ pub use self::joints::JointBreak;
 use self::{
     cars::Cars,
     events::{TouchingEntry, emit_partner_events, touching_entry},
+    floor::{Floor, Loads},
     islands::End,
     joints::Joints,
     seams::Surface,
@@ -96,6 +98,15 @@ impl Settings {
     }
 }
 
+/// What a surface is to what touches it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Material {
+    /// Friction coefficient, finite and non-negative.
+    pub friction: N,
+    /// Restitution coefficient, finite and in `[0, 1]`.
+    pub restitution: N,
+}
+
 /// Fixed-level collision geometry and surface material supplied to [`BodyStep::step_with_level`].
 #[derive(Clone, Copy)]
 pub struct LevelInput<'a> {
@@ -119,12 +130,25 @@ pub struct LevelInput<'a> {
     /// their number is not noticed: a body asleep on one stays where it is, in mid-air if its
     /// floor has gone. Give identities to any level that changes while bodies stand on it.
     pub piece_ids: Option<&'a [u64]>,
+    /// The material of each piece, one per `level.pieces()` entry. Every piece has the level's own
+    /// `friction` and `restitution` when `None`. A piece whose material changes must take a new
+    /// identity, as one whose shape does.
+    pub materials: Option<&'a [Material]>,
 }
 
 impl LevelInput<'_> {
     /// Identity of the piece at a place in the level.
     fn piece_id(&self, piece: usize) -> u64 {
         self.piece_ids.map_or(piece as u64, |ids| ids[piece])
+    }
+
+    /// Material of the piece at a place in the level.
+    fn material(&self, piece: usize) -> Material {
+        let own = Material {
+            friction: self.friction,
+            restitution: self.restitution,
+        };
+        self.materials.map_or(own, |materials| materials[piece])
     }
 }
 
@@ -296,6 +320,9 @@ pub struct BodyStep {
     near: Vec<Surface>,
     constraints: Vec<Constraint>,
     motions: Vec<Motion>,
+    /// The moving floor under each body, by rank, and what presses it down.
+    floors: Vec<Option<Floor>>,
+    loads: Vec<Loads>,
     joints: Joints,
     cars: Cars,
     next_entries: Vec<ContactEntry>,
@@ -568,6 +595,7 @@ impl BodyStep {
             level,
         };
         self.find_contacts(&given, contacts)?;
+        self.ride(settings, bodies);
         let (order, waves) = (&self.order, &self.waves);
         let movers = (0..order.len())
             .filter(|&rank| waves[rank] != 0)
@@ -642,6 +670,7 @@ impl BodyStep {
             if dynamic {
                 self.stats.awake += 1;
                 body.wake();
+                body.rides = self.rides(rank);
                 body.set_stillness(self.still[rank]);
                 if self.asleep[rank] {
                     body.fall_asleep();
@@ -713,11 +742,21 @@ impl BodyStep {
             return Err(StepError::Settings);
         }
         if let Some(lv) = level {
-            let lv_valid = lv.friction.is_finite()
-                && lv.friction >= N::ZERO
-                && lv.restitution.is_finite()
-                && lv.restitution >= N::ZERO
-                && lv.restitution <= N::ONE
+            let own = Material {
+                friction: lv.friction,
+                restitution: lv.restitution,
+            };
+            let sound = |made: &Material| {
+                made.friction.is_finite()
+                    && made.friction >= N::ZERO
+                    && made.restitution.is_finite()
+                    && made.restitution >= N::ZERO
+                    && made.restitution <= N::ONE
+            };
+            let lv_valid = sound(&own)
+                && lv.materials.is_none_or(|made| {
+                    made.len() == lv.level.pieces().len() && made.iter().all(sound)
+                })
                 && lv
                     .piece_ids
                     .is_none_or(|ids| ids.len() == lv.level.pieces().len());

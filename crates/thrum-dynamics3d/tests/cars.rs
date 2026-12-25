@@ -179,6 +179,7 @@ impl World {
             friction: n(0.6),
             restitution: N::ZERO,
             piece_ids: Some(&self.pieces),
+            materials: None,
         };
         let world = Joined {
             bodies: &mut self.bodies,

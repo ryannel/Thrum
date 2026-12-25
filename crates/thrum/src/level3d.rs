@@ -10,11 +10,12 @@ use thrum_sim3d::{
 };
 
 use crate::{
-    Collider3d, Data, Error, Layer, Layers, LevelPiece, Mark, Model, Move3d, Num, Result, Swept3d,
-    Transform3d, Vec3,
+    Collider3d, Data, Error, Layer, Layers, LevelPiece, Mark, Model, Move3d, Num, Result,
+    SolidLayer, Swept3d, Transform3d, Vec3,
     data::DataWriter,
     rule::params::{Context, Param, ParameterList, ReadContext, ReadOnly},
     runtime::Requests,
+    solid_layer::Feel,
     space::Filter,
     space3d::{Contact, finite, point, skin},
     vec3,
@@ -43,6 +44,8 @@ const MADE_TERRAIN: u8 = 3;
 /// A terrain with soils.
 const SOIL_TERRAIN: u8 = 4;
 const WATER: u8 = 5;
+/// What a piece is to a body, written before the piece where it is not what every piece is.
+const FEEL: u8 = 6;
 
 #[expect(
     clippy::large_enum_variant,
@@ -127,6 +130,18 @@ impl Solid {
 struct Piece {
     id: LevelPiece,
     solid: Solid,
+    feel: Feel,
+}
+
+impl Piece {
+    fn write(&self, writer: &mut DataWriter<'_, '_>) {
+        self.id.write(writer);
+        if !self.feel.is_plain() {
+            FEEL.write(writer);
+            self.feel.write(writer);
+        }
+        self.solid.write(writer);
+    }
 }
 
 /// What a scene's 3D level is made of, in the order it was added. It is part of the world.
@@ -159,7 +174,7 @@ impl Recipe {
     /// a rule has since put another level in its place.
     #[cfg(feature = "dev")]
     pub(crate) fn brought_up(&self, before: &Self, after: &Self) -> Option<Self> {
-        let same = |a: &Piece, b: &Piece| a.solid == b.solid;
+        let same = |a: &Piece, b: &Piece| a.solid == b.solid && a.feel == b.feel;
         let (old, new) = (&before.pieces, &after.pieces);
         let shorter = old.len().min(new.len());
         let head = old.iter().zip(new).take_while(|(a, b)| same(a, b)).count();
@@ -197,6 +212,7 @@ impl Recipe {
             pieces[at] = became(index).map(|became| Piece {
                 id: self.pieces[at].id,
                 solid: became.solid.clone(),
+                feel: became.feel,
             });
         }
         let another = !old.is_empty() && !matched.is_empty() && !matched.contains(&true);
@@ -216,6 +232,7 @@ impl Recipe {
             level.pieces.push(Piece {
                 id: LevelPiece(level.next),
                 solid: piece.solid.clone(),
+                feel: piece.feel,
             });
         }
         if self.marks == before.marks {
@@ -243,8 +260,7 @@ impl Recipe {
         self.next.write(writer);
         (self.pieces.len() as u64).write(writer);
         for piece in &self.pieces {
-            piece.id.write(writer);
-            piece.solid.write(writer);
+            piece.write(writer);
         }
         self.write_marks(writer);
     }
@@ -282,7 +298,7 @@ pub(crate) struct Floor {
     /// Hills, or none where it is level to the horizon with its top at height zero.
     land: Option<Terrain>,
     /// The layer it is solid on.
-    layer: Option<Layer>,
+    layer: Option<SolidLayer>,
 }
 
 impl Floor {
@@ -293,12 +309,15 @@ impl Floor {
             land.check()?;
         }
         let layer = ground.and_then(|ground| ground.layer);
+        if let Some(why) = layer.and_then(|layer| layer.feel.fault()) {
+            return Err(refused_with("the scene's ground", why, Feel::FIX));
+        }
         Ok(Self { land, layer })
     }
 
     /// Its collision, and what that is made from.
     fn solid(&self) -> Option<Solid> {
-        let layer = self.layer?;
+        let layer = self.layer?.layer;
         Some(match &self.land {
             Some(land) => Solid::Terrain(land.clone(), layer),
             None => Solid::Box(vec3(0, -FLOOR_DEPTH, 0), vec3(0, 0, 0), layer),
@@ -319,6 +338,7 @@ impl crate::Ground {
 /// What built a piece of collision, so that a changed level builds only what changed.
 struct Source {
     solid: Solid,
+    feel: Feel,
     bit: u8,
     fixed: Fixed,
     /// The recipe entry, or none for the scene's own ground.
@@ -358,7 +378,7 @@ impl Built {
         let mut bounds: Option<Bounds3d> = None;
         let mut next = 0;
         if let (Some(layer), Some(solid)) = (layer, solid) {
-            let bit = out.bit(layer)?;
+            let bit = out.bit(layer.layer)?;
             let fixed = match (earlier.kept(&solid, bit, &mut next), &solid) {
                 (Some(fixed), _) => Ok(fixed),
                 (None, Solid::Terrain(land, _)) => {
@@ -375,6 +395,7 @@ impl Built {
             };
             out.sources.push(Source {
                 solid,
+                feel: layer.feel,
                 bit,
                 fixed: fixed.map_err(|error| refused("the scene's ground", error.to_string()))?,
                 entry: None,
@@ -412,6 +433,7 @@ impl Built {
             bounds = Some(bounds.map_or(reach, |bounds| bounds.joined(reach)));
             out.sources.push(Source {
                 solid,
+                feel: piece.feel,
                 bit,
                 fixed,
                 entry: Some(entry),
@@ -1071,6 +1093,12 @@ impl<'t> Level3d<'t> {
         (&self.built.index, self.built.sources.iter().map(name))
     }
 
+    /// What each piece of the level's collision is to a body that touches it, in the order of
+    /// [`Self::pieces`].
+    pub(crate) fn feels(&self) -> impl Iterator<Item = Feel> + 't {
+        self.built.sources.iter().map(|source| source.feel)
+    }
+
     /// Whether these layers, or every one, stand between an ear and a thing that sounds. The line
     /// ends short of the thing. A box or model that holds the thing lets it through, because
     /// that is what sounds; ground never does.
@@ -1485,7 +1513,11 @@ impl LevelMut3d<'_> {
         self.refuse(full(self.limit, what));
     }
 
-    fn push(&mut self, solid: Solid) -> LevelPiece {
+    fn push(&mut self, solid: Solid, feel: Feel) -> LevelPiece {
+        if let Some(why) = feel.fault() {
+            self.refuse(refused_with("piece", why, Feel::FIX));
+            return LevelPiece(0);
+        }
         let limit = self.limit;
         let recipe = self.recipe();
         if recipe.pieces.len() >= limit {
@@ -1498,11 +1530,12 @@ impl LevelMut3d<'_> {
         };
         recipe.next = next;
         let id = LevelPiece(next);
-        recipe.pieces.push(Piece { id, solid });
+        recipe.pieces.push(Piece { id, solid, feel });
         id
     }
 
-    /// Add a model that is drawn and solid, by its real shape.
+    /// Add a model that is drawn and solid, by its real shape. The layer says how slippery and how
+    /// bouncy it is, as `TRACK.friction(0.02)`.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -1512,8 +1545,14 @@ impl LevelMut3d<'_> {
     ///     level.add(Model::cuboid(3, 0.2, 8).material(Color::GREY), slope, SOLID)
     /// }
     /// ```
-    pub fn add(&mut self, model: Model, pose: impl Into<Transform3d>, layer: Layer) -> LevelPiece {
-        self.push(Solid::Model(model, pose.into(), Some(layer)))
+    pub fn add(
+        &mut self,
+        model: Model,
+        pose: impl Into<Transform3d>,
+        layer: impl Into<SolidLayer>,
+    ) -> LevelPiece {
+        let SolidLayer { layer, feel } = layer.into();
+        self.push(Solid::Model(model, pose.into(), Some(layer)), feel)
     }
 
     /// Add a model that is drawn and not solid.
@@ -1530,7 +1569,7 @@ impl LevelMut3d<'_> {
             self.refuse(refused("model", fault.to_owned()));
             return LevelPiece(0);
         }
-        self.push(Solid::Model(model, pose, None))
+        self.push(Solid::Model(model, pose, None), Feel::default())
     }
 
     /// Add a box that is solid and not drawn, by its centre and full size.
@@ -1542,8 +1581,14 @@ impl LevelMut3d<'_> {
     ///     level.add_box(vec3(0, 5, -20), vec3(40, 10, 1), EDGE)
     /// }
     /// ```
-    pub fn add_box(&mut self, center: Vec3, size: Vec3, layer: Layer) -> LevelPiece {
-        self.push(Solid::Box(center, size, layer))
+    pub fn add_box(
+        &mut self,
+        center: Vec3,
+        size: Vec3,
+        layer: impl Into<SolidLayer>,
+    ) -> LevelPiece {
+        let SolidLayer { layer, feel } = layer.into();
+        self.push(Solid::Box(center, size, layer), feel)
     }
 
     /// Replace the level with a terrain, drawn and solid. Pour water after it.
@@ -1555,7 +1600,7 @@ impl LevelMut3d<'_> {
     ///     level.load(&Terrain::from_heights([[0, 0, 0], [0, 2, 0], [0, 0, 0]], 8), GROUND);
     /// }
     /// ```
-    pub fn load(&mut self, terrain: &Terrain, layer: Layer) -> LevelPiece {
+    pub fn load(&mut self, terrain: &Terrain, layer: impl Into<SolidLayer>) -> LevelPiece {
         let prior = self.prior.next;
         let poured = |piece: &Piece| piece.id.0 > prior && matches!(piece.solid, Solid::Water(_));
         if self.recipe().pieces.iter().any(poured) {
@@ -1577,7 +1622,8 @@ impl LevelMut3d<'_> {
             return LevelPiece(0);
         }
         self.clear();
-        self.push(Solid::Terrain(terrain.clone(), layer))
+        let SolidLayer { layer, feel } = layer.into();
+        self.push(Solid::Terrain(terrain.clone(), layer), feel)
     }
 
     /// Name a place. A mark can name several, and setting one where it already is does nothing.

@@ -343,6 +343,7 @@ pub fn run_wp4_digests() -> String {
         friction: n(0.35),
         restitution: n(0.1),
         piece_ids: Some(&piece_ids),
+        materials: None,
     };
     let settings = Settings {
         report_threshold: n(0.25),
@@ -643,6 +644,7 @@ fn measure_wp4_cost(scenario: &str, count: usize, timed_ticks: u32) -> Value {
         friction: n(0.4),
         restitution: N::ZERO,
         piece_ids: None,
+        materials: None,
     };
     let settings = Settings {
         report_threshold: n(0.05),

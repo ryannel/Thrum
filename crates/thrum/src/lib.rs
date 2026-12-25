@@ -44,6 +44,7 @@ mod save;
 pub use save::{Keep, Kept, Loaded, Restored, SaveStatus, SaveType, Saves, Saving, Slot};
 mod scene;
 mod settings;
+mod solid_layer;
 mod sound;
 /// What one submitted frame cost, for the dev link's `frame_costs` request.
 #[cfg(feature = "dev")]
@@ -148,6 +149,7 @@ pub use rule::query::{
 pub use rule::{ConfiguredRules, Rules, Scheduling};
 pub use scene::{Phase, PhaseBlock, PhaseMut, PlayerLine, Scene, SceneCamera, Scenes, ShaderAsset};
 pub use settings::Settings;
+pub use solid_layer::SolidLayer;
 pub use sound::{
     Acoustics, Audio, HEARD_WITHIN, Mix, Music, MusicAsset, MusicLayer, PlaySound, PlayedSound,
     PlayingMusic, ShownSound, Sound, SoundAsset, SoundSpot, SoundingEntity, Unheard, UnheardSound,
@@ -324,10 +326,10 @@ pub mod prelude {
         PlayerJoined, PlayerLeft, PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d,
         Prefab, PrefabDef, Pull, Query, Random, Ray3d, Rect, Request, Res, ResMut, Resource,
         Result, Rot3, Rules, Rumble, Scene, Scenes, Screen, Seconds, Settings, ShaderAsset,
-        ShaderInput, ShaderInputs, Shape2d, Shown, Side, Single, Size, Sky, Sound, SoundAsset,
-        Space2d, Spawn, Split, Sprite, SpriteAsset, Stick, Style, Tally, Text, Theme, Tick,
-        TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d, Ui,
-        Unheard, Vec2, Vec3, Water, WaterAt, Weather, With, WithDisabled, Without, ids, num,
+        ShaderInput, ShaderInputs, Shape2d, Shown, Side, Single, Size, Sky, SolidLayer, Sound,
+        SoundAsset, Space2d, Spawn, Split, Sprite, SpriteAsset, Stick, Style, Tally, Text, Theme,
+        Tick, TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d,
+        Ui, Unheard, Vec2, Vec3, Water, WaterAt, Weather, With, WithDisabled, Without, ids, num,
         physics, prefabs, rules_module, seconds, test_id, vec2, vec3,
     };
     pub use crate::{

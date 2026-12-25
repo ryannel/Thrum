@@ -282,7 +282,7 @@ allowed_workspace_dependencies = ["thrum-engine"]
 runner = "bodies3d-sdk-run"
 sizes = [[60, 1200]]
 wire = false
-witnesses = ["contacts_begun", "contacts_pressed", "entered", "push_ticks", "lift_ticks", "slept", "woken", "changed_rewinds"]
+witnesses = ["contacts_begun", "contacts_pressed", "entered", "push_ticks", "lift_ticks", "ride_ticks", "slept", "woken", "changed_rewinds"]
 traces = [
     { name = "yard", retained = "examples/bodies3d-sdk/retained/yard.txt", variant = false, witnesses = [] },
 ]

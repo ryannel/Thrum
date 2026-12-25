@@ -25,8 +25,8 @@ use thrum_core::{
 };
 use thrum_dynamics3d::{
     Body, BodyEntry, BodyKind, BodyShape, BodyState, BodyStep, CompoundShape, ContactEvent,
-    ContactEventKind, ContactPartner, Contacts, Joined, LevelInput, Mass, PartShape, Settings,
-    ShapePart, StepError, StepStats, Turn, Vector3,
+    ContactEventKind, ContactPartner, Contacts, Joined, LevelInput, Mass, Material, PartShape,
+    Settings, ShapePart, StepError, StepStats, Turn, Vector3,
 };
 
 #[cfg(feature = "play")]
@@ -41,6 +41,7 @@ use crate::{
     data::{DataReader, DataWriter, InvalidData, Stored},
     entity::family::Climb,
     physics::{Hooks, MOVED, Moved, Rigid, SETTINGS, STEP3D_NAME, Seat, refused},
+    solid_layer::Feel,
     space3d::{Solid, from_point, point},
     transform::Transform as _,
     vec3,
@@ -151,7 +152,8 @@ impl Body3d {
         self
     }
 
-    /// Set the bounce: 0 keeps none of the speed of approach, 1 keeps all of it.
+    /// Set the bounce: 0 keeps none of the speed of approach, 1 keeps all of it. What it touches
+    /// has a bounce too, and the bouncier of the two decides.
     /// ```
     /// let _ = thrum::Body3d::dynamic().bounce(0.5);
     /// ```
@@ -161,7 +163,8 @@ impl Body3d {
         self
     }
 
-    /// Set the friction; a pair uses the square root of the two products. 0.6 unless said.
+    /// Set the friction, which is 0.6 unless said. A pair uses the square root of the product of
+    /// the two, so one of zero slides on everything.
     /// ```
     /// let _ = thrum::Body3d::dynamic().friction(0.9);
     /// ```
@@ -204,6 +207,19 @@ impl Body3d {
         self
     }
 
+    /// Leave a ball to friction alone on a moving floor. Without this, what is round rides a
+    /// kinematic body as it would roll on a floor that stands still: it stays where it rests on a
+    /// deck that swings and goes round with a turntable. A real ball is left behind, with two
+    /// sevenths of the speed that its floor gains.
+    /// ```
+    /// let _ = thrum::Body3d::dynamic().rolls_free();
+    /// ```
+    #[must_use]
+    pub fn rolls_free(mut self) -> Self {
+        self.state.rolls_free = true;
+        self
+    }
+
     /// Start with a velocity, in metres a second.
     /// ```
     /// let _ = thrum::Body3d::dynamic().moving(thrum::vec3(2, 0, 0));
@@ -211,6 +227,7 @@ impl Body3d {
     #[must_use]
     pub fn moving(mut self, velocity: Vec3) -> Self {
         self.state.linear = point(velocity);
+        self.state.went = None;
         self
     }
 
@@ -222,16 +239,32 @@ impl Body3d {
     pub fn spinning(mut self, turns_a_second: Vec3) -> Self {
         if !self.state.is_upright() {
             self.state.angular = point(turns_a_second) * TAU;
+            self.state.went = None;
         }
         self
     }
 
-    /// The velocity of the body's centre of mass, in metres a second.
+    /// The velocity of the body's centre of mass, in metres a second. That of a kinematic body
+    /// which a rule moves by writing its `Transform3d` is how fast it went in the last step.
     /// ```
     /// assert_eq!(thrum::Body3d::dynamic().velocity(), thrum::Vec3::ZERO);
     /// ```
     pub fn velocity(&self) -> Vec3 {
-        from_point(self.state.linear)
+        from_point(self.state.went.map_or(self.state.linear, |went| went[0]))
+    }
+
+    /// The velocity of the moving floor that a dynamic body stood on in the last step, where it
+    /// stood: zero on a floor that stands still, and in the air. The body's own speed over its floor
+    /// is its velocity less this.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn steer(ball: &mut Body3d, want: Vec3) {
+    ///     let rolls = ball.velocity() - ball.floor_velocity();
+    ///     ball.accelerate((want - rolls) * 4);
+    /// }
+    /// ```
+    pub fn floor_velocity(&self) -> Vec3 {
+        from_point(self.state.rides)
     }
 
     /// The spin: the axis the body turns about, as long as the turns a second.
@@ -239,7 +272,7 @@ impl Body3d {
     /// assert_eq!(thrum::Body3d::dynamic().spin(), thrum::Vec3::ZERO);
     /// ```
     pub fn spin(&self) -> Vec3 {
-        from_point(self.state.angular) / Num(TAU)
+        from_point(self.state.went.map_or(self.state.angular, |went| went[1])) / Num(TAU)
     }
 
     /// The mass of a dynamic body, from its collider and density or as given, or zero for
@@ -285,7 +318,7 @@ impl Body3d {
     /// ```
     pub fn set_velocity(&mut self, velocity: Vec3) {
         self.state.wake();
-        self.state.linear = point(velocity);
+        *self = self.moving(velocity);
     }
 
     /// Set the spin, about an axis as long as the turns a second, and wake the body's island.
@@ -576,6 +609,8 @@ impl Data for Body3d {
             "sensor": self.state.sensor,
             "bounce": Num(self.state.restitution).dev_read(),
             "friction": Num(self.state.friction).dev_read(),
+            "rolls_free": self.state.rolls_free,
+            "floor_velocity": self.floor_velocity().dev_read(),
         })
     }
 }
@@ -922,6 +957,7 @@ struct Scratch {
     shapes: Vec<(Collider3d, Num, u64)>,
     events: Vec<ContactEvent>,
     pieces: Vec<u64>,
+    materials: Vec<Material>,
     carried: Vec<Carried>,
     moved: Vec<usize>,
     /// The bodies whose entities are attached to others, in entity order.
@@ -1161,6 +1197,7 @@ impl Scratch {
                 state.linear = point(round.rotate(from_point(state.linear)));
                 state.angular = point(round.rotate(from_point(state.angular)));
             }
+            state.went = None;
             let mut stood = state;
             (stood.position, stood.turn) = (point(at.position), turn_of(at.rotation));
             let left = (stood.position, stood.turn) != (state.position, state.turn);
@@ -1181,6 +1218,7 @@ impl Scratch {
                     });
                     state.linear = (position - state.position) * (N::ONE / settings.tick);
                     state.angular = turned_in(state.turn, turn, settings.tick);
+                    state.went = Some([state.linear, state.angular]);
                 }
                 Some(_) => {
                     stood.wake();
@@ -1230,12 +1268,15 @@ impl Scratch {
         let (fixed, pieces) = level.pieces();
         self.pieces.clear();
         self.pieces.extend(pieces);
+        self.materials.clear();
+        self.materials.extend(level.feels().map(Feel::material));
         let ground = LevelInput {
             level: fixed,
             layers: u64::MAX,
             friction: GROUND_FRICTION,
             restitution: N::ZERO,
             piece_ids: Some(&self.pieces),
+            materials: Some(&self.materials),
         };
         self.events.clear();
         let world = Joined {

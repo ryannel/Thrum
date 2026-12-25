@@ -42,9 +42,10 @@ only by its velocity. Writing its position is a jump, and what it lands in is ea
    struck wakes with its group, and its own pairs are found in a second pass (`step/pairs.rs`).
 5. **Touch.** For each pair, contact points are built, and each is judged against the surfaces around it
    (`step/touch.rs`, `step/seams.rs`).
-6. **Solve.** Four sub-steps of springy contacts and friction, each followed by the wheels of cars (`step/cars.rs`) and
+6. **Ride.** What is round and stands on a kinematic body gets the speed that its floor gained (`step/floor.rs`).
+7. **Solve.** Four sub-steps of springy contacts and friction, each followed by the wheels of cars (`step/cars.rs`) and
    the joints (`step/joints.rs`), then bounce (`step/solver.rs`).
-7. **Report and rest.** Joints that carried too much break. Sensors, then events, then sleep. Then everything is
+8. **Report and rest.** Joints that carried too much break. Sensors, then events, then sleep. Then everything is
    committed at once.
 
 ### Who owns each kind of state
@@ -55,7 +56,7 @@ only by its velocity. Writing its position is a jump, and what it lands in is ea
 | A joint's frames, settings, last pushes and readings | `Joint`, in the game's world |
 | A car's settings, wheels and readings | `Car`, in the game's world |
 | Last impulses, sensor overlaps, the copies of resting bodies and joints | `Contacts`, in the game's world |
-| The level's ground and its pieces' identities | the game, passed in as `LevelInput` |
+| The level's ground, its pieces' identities and what each is made of | the game, passed in as `LevelInput` |
 | A walking character's place | the rule that calls the kinematic move, never this step |
 | Index, contact points, islands | `BodyStep`, rebuilt each tick |
 
@@ -63,6 +64,16 @@ Whoever keeps the world must save `Contacts` and the joints with the bodies. Res
 next tick.
 
 ## Decisions that bind
+
+### A ball rides a moving deck
+
+Friction gives a ball two sevenths of the speed its deck gains and leaves the rest behind. A player takes the deck for the
+ground, and every maker who met this wrote the carry by hand. So a deck takes a round body along as it takes a crate.
+`rides` is the part of the deck's velocity that the body has. Each tick gives it what it lacks, at the place where it stands
+and along the floor, as far as friction under its weight allows. The contact's friction and the body's damping then work against
+that part. A body that comes onto a deck has the part of the deck's speed that its own velocity covers: a ball that jumps on
+the deck has all of it, and one that drops from rest has none. `rolls_free` leaves a body to friction. Rejected: writing the
+deck's velocity into the ball each tick, which takes a rolling ball's own speed, and more rolling friction, which stops it.
 
 ### Our own solver, in the profile
 

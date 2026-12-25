@@ -37,6 +37,14 @@ pub(crate) struct Lift;
 #[derive(Component)]
 pub(crate) struct Load;
 
+/// A deck that goes to and fro.
+#[derive(Component)]
+pub(crate) struct Ferry;
+
+/// The ball that rides it.
+#[derive(Component)]
+pub(crate) struct Rider;
+
 #[derive(Component)]
 pub(crate) struct Worker;
 
@@ -51,6 +59,7 @@ pub(crate) struct Run {
     pub(crate) entered: u32,
     pub(crate) pushed: u32,
     pub(crate) carried: u32,
+    pub(crate) rode: u32,
     pub(crate) slept: u32,
     pub(crate) woken: u32,
 }
@@ -65,9 +74,9 @@ pub(crate) fn yard(scene: &mut Scene) {
     scene.camera(Camera3d::looking_at([4.0, 9.0, 24.0], [4.0, 2.0, 0.0]));
     scene.physics3d(Physics3d::default().report_above(40));
     scene.resource(Run::default());
-    scene.on_enter((furnish, stack));
+    scene.on_enter((furnish, stack, launch));
     scene.players().spawn(worker).control(walk);
-    scene.rules((rain, strike, raise, physics3d::step, tally, watch));
+    scene.rules((rain, strike, raise, sail, physics3d::step, tally, watch));
 }
 
 pub(crate) fn heap(scene: &mut Scene) {
@@ -137,6 +146,34 @@ fn furnish(mut level: LevelMut3d<'_>, mut entities: Entities<'_>) {
         Body3d::fixed(),
         Collider3d::cuboid(0.5, 2, 2).sensor(),
         Doorway,
+    ));
+}
+
+/// A ferry with a ball on it, and a puck that slides over ice to a kerb of rubber.
+fn launch(mut level: LevelMut3d<'_>, mut entities: Entities<'_>) {
+    entities.spawn((
+        Transform3d::at(-16, 0.25, 0),
+        Body3d::kinematic(),
+        Collider3d::cuboid(4, 0.5, 4),
+        Model::cuboid(4, 0.5, 4).material(STEEL),
+        Ferry,
+    ));
+    entities.spawn((
+        Transform3d::at(-15, 1, 0),
+        Body3d::dynamic(),
+        Collider3d::sphere(0.5),
+        Model::sphere(0.5).material(PAINT),
+        Rider,
+    ));
+    let ice = Model::cuboid(3, 0.2, 14).material(Color::WHITE);
+    level.add(ice, vec3(-10, 0.1, 0), GROUND.friction(0.02));
+    let kerb = Model::cuboid(3, 0.6, 0.5).material(PAINT);
+    level.add(kerb, vec3(-10, 0.5, -6), GROUND.bounce(0.8));
+    entities.spawn((
+        Transform3d::at(-10, 0.4, 4),
+        Body3d::dynamic().moving(vec3(0, 0, -6)),
+        Collider3d::cuboid(0.8, 0.4, 0.8),
+        Model::cuboid(0.8, 0.4, 0.8).material(WOOD),
     ));
 }
 
@@ -235,6 +272,13 @@ fn raise(mut lifts: Query<'_, &mut Transform3d, With<Lift>>, tick: Tick) {
     }
 }
 
+/// The ferry goes three metres and back in eight seconds, by its written place.
+fn sail(mut ferries: Query<'_, &mut Transform3d, With<Ferry>>, tick: Tick) {
+    for at in &mut ferries {
+        at.position.z = num(1.5) - Angle::turns(tick.in_scene() / seconds(8)).cos() * num(1.5);
+    }
+}
+
 #[expect(
     clippy::needless_pass_by_value,
     reason = "the SDK lends rule parameters by value"
@@ -265,6 +309,8 @@ fn watch(
     mut stacked: Query<'_, (&Body3d, &mut Stacked)>,
     loads: Query<'_, &Transform3d, With<Load>>,
     workers: Query<'_, &Transform3d, With<Worker>>,
+    ferries: Query<'_, &Transform3d, With<Ferry>>,
+    riders: Query<'_, &Transform3d, With<Rider>>,
     mut run: ResMut<'_, Run>,
 ) {
     for (body, stacked) in &mut stacked {
@@ -281,6 +327,9 @@ fn watch(
     }
     let lifted = loads.iter().any(|at| at.position.y > 1.2);
     run.carried += u32::from(lifted);
+    let mut pairs = ferries.iter().zip(riders.iter());
+    let rides = pairs.any(|(ferry, rider)| (rider.position - ferry.position).z.abs() < num(0.1));
+    run.rode += u32::from(rides);
     let pushing = workers.iter().any(|at| at.position.x > 1.2);
     run.pushed += u32::from(pushing);
 }

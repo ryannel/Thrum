@@ -1,5 +1,5 @@
 //! What surrounds a 3D scene: the Sun and the air, and the ground.
-use crate::{Color, Layer, Terrain};
+use crate::{Color, SolidLayer, Terrain};
 
 use super::model::Material;
 
@@ -201,7 +201,7 @@ impl Default for Sky {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ground {
     pub(crate) shape: GroundShape,
-    pub(crate) layer: Option<Layer>,
+    pub(crate) layer: Option<SolidLayer>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -247,7 +247,8 @@ impl Ground {
         }
     }
 
-    /// Make the ground solid on this layer. Without a layer it is only drawn.
+    /// Make the ground solid on this layer. Without a layer it is only drawn. The layer says how
+    /// slippery it is, as `LAND.friction(0.02)`.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -255,8 +256,8 @@ impl Ground {
     /// let _solid = Ground::flat().on(LAND);
     /// ```
     #[must_use]
-    pub fn on(mut self, layer: Layer) -> Self {
-        self.layer = Some(layer);
+    pub fn on(mut self, layer: impl Into<SolidLayer>) -> Self {
+        self.layer = Some(layer.into());
         self
     }
 

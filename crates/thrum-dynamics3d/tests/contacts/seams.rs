@@ -104,6 +104,7 @@ fn run(level: &FixedLevel, body: Body, friction: N, ticks: u64) -> Run {
         friction,
         restitution: N::ZERO,
         piece_ids: None,
+        materials: None,
     };
     let (mut contacts, mut step, mut events) = (Contacts::new(), BodyStep::new(), Vec::new());
     let mut path = Vec::new();
@@ -731,6 +732,7 @@ fn slide_over(
         friction: N::ZERO,
         restitution: N::ZERO,
         piece_ids: None,
+        materials: None,
     });
     let (mut contacts, mut step, mut events) = (Contacts::new(), BodyStep::new(), Vec::new());
     let (mut kept, mut rose) = (N::ONE, N::ZERO);
@@ -938,6 +940,7 @@ fn step_among(
         friction: n(0.6),
         restitution: N::ZERO,
         piece_ids: None,
+        materials: None,
     };
     let settings = Settings::default();
     step.step_with_level(0, &settings, bodies, Some(input), contacts, &mut Vec::new())
