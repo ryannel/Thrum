@@ -1320,8 +1320,7 @@ impl ScreenState {
     )]
     pub(crate) fn clocks_go_on(&mut self, dt: f32) {
         self.since_tick += dt;
-        self.seconds_f64 += f64::from(dt);
-        self.seconds = self.seconds_f64 as f32;
+        self.set_clock(self.seconds_f64 + f64::from(dt));
     }
 
     /// How many seconds the world went on from the last picture to this one, which is none while it
