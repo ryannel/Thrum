@@ -25,6 +25,7 @@ mod figure;
 mod get;
 mod inspect;
 mod launch;
+mod listen;
 mod mcp;
 mod metadata;
 mod playtest;

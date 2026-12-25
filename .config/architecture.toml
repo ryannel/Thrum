@@ -40,7 +40,7 @@ allowed_workspace_dependencies = ["thrum-build-id", "thrum-test-support"]
 
 [packages.thrum-engine]
 manifest = "crates/thrum/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-build-id", "thrum-animation", "thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-audio", "thrum-cloud-model", "thrum-clouds", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-land", "thrum-land-gpu", "thrum-link", "thrum-named", "thrum-nav", "thrum-nav-overlay", "thrum-network", "thrum-npc", "thrum-playtest", "thrum-render", "thrum-sea-model", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui", "thrum-water", "thrum-water-model"]
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-animation", "thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-audio", "thrum-cloud-model", "thrum-clouds", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-hearing", "thrum-land", "thrum-land-gpu", "thrum-link", "thrum-named", "thrum-nav", "thrum-nav-overlay", "thrum-network", "thrum-npc", "thrum-playtest", "thrum-render", "thrum-sea-model", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui", "thrum-water", "thrum-water-model"]
 
 [packages.thrum-named]
 manifest = "crates/thrum/named/Cargo.toml"
@@ -495,6 +495,11 @@ allowed_workspace_dependencies = ["thrum-build-id", "thrum-core", "thrum-transpo
 manifest = "crates/thrum-matches/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-transport"]
 
+[packages.thrum-hearing]
+manifest = "crates/thrum-hearing/Cargo.toml"
+# What a listener would say of a mix: loudness, what hid what, and the file that holds both. No game, no device.
+allowed_workspace_dependencies = []
+
 [packages.thrum-playtest]
 manifest = "crates/thrum-playtest/Cargo.toml"
 # Many windowless plays of a game: what its worker says, the runner and the report. No game type, picture, sound or network.
@@ -515,11 +520,17 @@ allowed_workspace_dependencies = ["thrum-transport"]
 
 [packages.thrum-cli]
 manifest = "tools/thrum-cli/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-asset", "thrum-build-id", "thrum-cook", "thrum-engine", "thrum-land", "thrum-playtest", "thrum-render", "thrum-review", "thrum-test-support"]
+allowed_workspace_dependencies = ["thrum-asset", "thrum-build-id", "thrum-cook", "thrum-engine", "thrum-hearing", "thrum-land", "thrum-playtest", "thrum-render", "thrum-review", "thrum-test-support"]
 
 [packages.xtask]
 manifest = "tools/xtask/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-cli"]
+
+[packages.dev-features]
+manifest = "tools/dev-features/Cargo.toml"
+# Turns on what the workspace's own builds need, so that each crate is compiled once (scripts/dev_features.py).
+features_only = true
+allowed_workspace_dependencies = ["bodies-sdk", "bodies3d-sdk", "thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-build-id", "thrum-cli", "thrum-cook", "thrum-core", "thrum-engine", "thrum-link", "thrum-render", "thrum-test-support", "thrum-transport", "v1-game", "walkers3d-sdk"]
 
 [packages.v1-game]
 manifest = "examples/v1-game/Cargo.toml"
@@ -601,6 +612,24 @@ requirement = "=0.4.3"
 license = "MIT OR Apache-2.0"
 purpose = "Issue unguessable reconnect tokens and invite codes from platform entropy"
 target_cost = "One 16-byte read per new player, including Web Crypto on Wasm. One five-byte read per invite code draw"
+
+[external_dependencies.accesskit]
+requirement = "=0.24.1"
+license = "MIT OR Apache-2.0"
+purpose = "The words, roles and boxes of a game's interface, as the system's own screen readers take them"
+target_cost = "Mac and iPhone shells with an interface: plain data, made only while a reader listens"
+
+[external_dependencies.accesskit_macos]
+requirement = "=0.26.3"
+license = "MIT OR Apache-2.0"
+purpose = "Give VoiceOver on the Mac what a game's interface says"
+target_cost = "Mac shell with an interface: one adapter for the window, idle until a reader asks"
+
+[external_dependencies.accesskit_ios]
+requirement = "=0.1.2"
+license = "MIT OR Apache-2.0"
+purpose = "Give VoiceOver on the iPhone what a game's interface says"
+target_cost = "iPhone shell with an interface: one adapter for the view, idle until a reader asks"
 
 [external_dependencies.quinn]
 requirement = "=0.11.12"

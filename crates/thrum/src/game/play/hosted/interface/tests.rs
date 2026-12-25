@@ -1,10 +1,14 @@
 use super::{
-    Canvas, Display, Draw, Element, Group, Identity, OutputMetrics, Placed, State, Type,
+    Canvas, Display, Draw, Element, Group, Held, Identity, OutputMetrics, Placed, State, Type,
+    art::Art,
     layout::{Scene, place},
 };
 use crate::{
     Color, Device, Panel, Size, Style, Theme,
-    frame::ui::{Control, Glyph, Place, Prompt, Rank, Works},
+    frame::{
+        touch::{TouchButtonDraw, TouchOverlay},
+        ui::{Bar, Control, Glyph, Place, Prompt, Rank, Works},
+    },
 };
 
 /// Every picture a game is likely played at, with the density of its display.
@@ -33,6 +37,7 @@ fn button(id: u64, label: &str, detail: Option<&str>) -> Element {
         key: None,
         label: label.into(),
         detail: detail.map(Into::into),
+        icon: None,
         enabled: true,
         choice_key: None,
         works: Works::Press,
@@ -41,26 +46,31 @@ fn button(id: u64, label: &str, detail: Option<&str>) -> Element {
 
 fn group(place: Place, elements: Vec<Element>) -> Group {
     Group {
-        place,
         elements,
-        foot: None,
-        menu: false,
-        turns: None,
-        lone: false,
-        made: Vec::new(),
+        ..Group::new(place)
     }
 }
 
 fn placed(groups: &[Group], (extent, density): ([u32; 2], f64), theme: &Theme) -> Placed {
+    placed_with(&Art::default(), groups, (extent, density), theme)
+}
+
+fn placed_with(
+    art: &Art,
+    groups: &[Group],
+    (extent, density): ([u32; 2], f64),
+    theme: &Theme,
+) -> Placed {
     let mut kind = Type::new(theme).expect("the SDK's font");
     place(
         &mut kind,
         &Scene {
             canvas: Canvas::new(extent, [0.0; 4], density, theme.scale),
             theme,
-            groups,
+            groups: &groups.iter().collect::<Vec<_>>(),
             touch: None,
-            held: &[State::Idle; 16],
+            art,
+            held: &[Held::of(State::Idle); 64],
             scrolled: &std::collections::HashMap::new(),
         },
     )
@@ -215,6 +225,54 @@ fn groups_in_neighbouring_places_do_not_overlap() {
 }
 
 #[test]
+fn a_hotbar_steps_aside_for_a_thumbs_buttons_before_it_climbs_over_the_hero() {
+    let (extent, density) = ([2532, 1170], 3.0);
+    let theme = Theme::new();
+    let groups = [group(
+        Place::BottomCenter,
+        vec![line("Hold to climb, let go to fall")],
+    )];
+    let panel = |buttons: Vec<TouchButtonDraw>| {
+        let overlay = TouchOverlay {
+            stick: None,
+            buttons,
+        };
+        let mut kind = Type::new(&theme).expect("the SDK's font");
+        let placed = place(
+            &mut kind,
+            &Scene {
+                canvas: Canvas::new(extent, [0.0; 4], density, theme.scale),
+                theme: &theme,
+                groups: &groups.iter().collect::<Vec<_>>(),
+                touch: Some(&overlay),
+                art: &Art::default(),
+                held: &[Held::of(State::Idle); 64],
+                scrolled: &std::collections::HashMap::new(),
+            },
+        );
+        let mut items = placed.items.iter();
+        let panel = items.find(|item| matches!(item.key, Identity::Panel(..)));
+        panel.expect("a panel").rect
+    };
+    let button = |x: f64, y: f64| TouchButtonDraw {
+        label: "Jump",
+        #[expect(clippy::cast_possible_truncation, reason = "a place on a phone")]
+        center: [(x / density) as f32, (y / density) as f32],
+        radius: 34.0,
+        pressed: false,
+    };
+    let [x, y, wide, high] = panel(Vec::new());
+    let middle = y + high / 2.0;
+    let near = panel(vec![button(x + wide + 40.0, middle)]);
+    assert!(near[0] < x && near[1].to_bits() == y.to_bits(), "{near:?}");
+    let under = panel(vec![button(x + wide / 2.0, middle)]);
+    assert!(
+        under[0].to_bits() == x.to_bits() && under[1] < y,
+        "{under:?}"
+    );
+}
+
+#[test]
 fn full_panels_down_one_side_do_not_cover_each_other() {
     let lines: Vec<_> = (0..11).map(|at| line(&format!("Ember {at}"))).collect();
     let groups =
@@ -250,7 +308,10 @@ fn a_panel_is_one_plate_when_a_group_agrees_and_none_where_it_is_bare() {
     assert_eq!(plates(&count(vec![styled("One", veil), line("Two")])), 2);
     // A bar is a track and a fill, on a panel of its own beside a bare line.
     assert_eq!(
-        plates(&count(vec![styled("One", bare), Element::Bar(0.5)])),
+        plates(&count(vec![
+            styled("One", bare),
+            Element::Bar(Bar::new(0.5))
+        ])),
         3
     );
     // Faded to nothing, a line and its panel leave nothing behind.
@@ -289,36 +350,31 @@ fn an_unchanged_description_is_not_laid_out_again() {
     let mut display = Display::new(&Theme::new()).expect("interface");
     let mut lists = |score: u32| {
         let groups = [group(Place::TopLeft, vec![line(&format!("Score {score}"))])];
-        let list = display
-            .paint([1280, 720], &groups, None, |_| {})
-            .expect("paint");
-        (list.rows, display.tree.as_ref().expect("tree").stats())
+        let list = display.paint([1280, 720], &groups, None, |_| {});
+        (list.rows, [display.layouts, display.lists])
     };
     let (first, _) = lists(10);
     let (same, _) = lists(10);
     assert!(std::sync::Arc::ptr_eq(&first, &same));
-    // Digits keep their width, so a counting score changes letters in the boxes it has.
     let (_, before) = lists(10);
+    assert_eq!(before, [1, 1]);
     let (_, after) = lists(11);
-    assert_eq!(after.layouts, before.layouts);
-    assert_eq!(after.lists, before.lists + 1);
+    assert_eq!(after, [2, 2]);
 }
 
 #[test]
 fn a_disc_past_the_edge_of_the_picture_stays_round() {
     let mut display = Display::new(&Theme::new()).expect("interface");
-    let overlay = crate::frame::touch::TouchOverlay {
+    let overlay = TouchOverlay {
         stick: None,
-        buttons: vec![crate::frame::touch::TouchButtonDraw {
+        buttons: vec![TouchButtonDraw {
             label: "Jump",
             center: [10.0, 715.0],
             radius: 30.0,
             pressed: false,
         }],
     };
-    let list = display
-        .paint([1280, 720], &[], Some(overlay), |_| {})
-        .expect("paint");
+    let list = display.paint([1280, 720], &[], Some(&overlay), |_| {});
     assert_eq!(
         (list.rows[0].position, list.rows[0].scale),
         ([-20.0, 685.0], [60.0; 2])
@@ -545,13 +601,14 @@ fn every_page_of_a_menu_stands_in_one_frame_with_its_caps_in_their_rows() {
 fn text_past_the_safe_area_or_the_last_row_is_named() {
     let theme = Theme::new();
     let mut kind = Type::new(&theme).expect("the SDK's font");
-    let mut cut = |extent, insets, groups: &[Group]| {
+    let mut cut = |extent, insets, scale, groups: &[Group]| {
         let scene = Scene {
-            canvas: Canvas::new(extent, insets, 1.0, 1.0),
+            canvas: Canvas::new(extent, insets, 1.0, scale),
             theme: &theme,
-            groups,
+            groups: &groups.iter().collect::<Vec<_>>(),
             touch: None,
-            held: &[State::Idle; 16],
+            art: &Art::default(),
+            held: &[],
             scrolled: &std::collections::HashMap::new(),
         };
         place(&mut kind, &scene).cut
@@ -561,13 +618,18 @@ fn text_past_the_safe_area_or_the_last_row_is_named() {
         Place::Center,
         vec![line(&"All work and no play. ".repeat(100))],
     )];
-    assert_eq!(cut([960, 540], [0.0; 4], &wall).len(), 0);
-    assert_eq!(cut([960, 540], [0.0, 100.0, 0.0, 100.0], &wall).len(), 1);
-    // Two walls of bare small text are more letters than one interface draws.
+    assert_eq!(cut([960, 540], [0.0; 4], 1.0, &wall).len(), 0);
+    assert_eq!(
+        cut([960, 540], [0.0, 100.0, 0.0, 100.0], 1.0, &wall).len(),
+        1
+    );
+    // Three walls of bare small text are more letters than one interface draws.
     let small = Style::new().size(Size::Small).panel(Panel::None);
     let wall = "the quick brown fox jumps over ".repeat(150);
-    let walls = [Place::TopLeft, Place::TopRight].map(|at| group(at, vec![styled(&wall, small)]));
-    assert_eq!(cut([3840, 2160], [0.0; 4], &walls).len(), 1);
+    let walls = [Place::TopLeft, Place::TopCenter, Place::TopRight]
+        .map(|at| group(at, vec![styled(&wall, small)]));
+    let over = cut([3840, 2160], [0.0; 4], 0.6, &walls);
+    assert_eq!(over.len(), 1);
 }
 
 #[test]
@@ -576,21 +638,18 @@ fn a_running_clock_in_a_cut_text_is_said_once() {
     let wall = "All work and no play. ".repeat(150);
     for hundredths in [998, 999, 1000] {
         let clock = format!("{}.{:02} {wall}", hundredths / 100, hundredths % 100);
-        display
-            .paint(
-                [960, 540],
-                &[group(Place::Center, vec![line(&clock)])],
-                None,
-                |_| {},
-            )
-            .expect("paint");
+        let groups = [group(Place::Center, vec![line(&clock)])];
+        display.paint([960, 540], &groups, None, |_| {});
     }
     assert_eq!(display.said.len(), 1);
     let said = display.said.iter().next().expect("one");
     assert!(said.1.chars().count() < 60, "{said:?}");
 }
 
+mod boxes;
+mod crowd;
 mod reach;
+mod writing;
 
 mod touch {
     use super::super::{Contact, Display, Event};
@@ -641,7 +700,7 @@ mod touch {
             game.screen.input.touch.visible = true;
             let paint = |display: &mut Display, game: &TestGame| {
                 let overlay = game.screen.input.touch.overlay();
-                display.paint(extent, &[], overlay, |_| {}).expect("paint");
+                display.paint(extent, &[], overlay.as_ref(), |_| {});
                 display.submitted(None, Duration::ZERO);
             };
             paint(&mut display, &game);

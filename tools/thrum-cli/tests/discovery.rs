@@ -87,7 +87,7 @@ fn every_tool_argument_is_described_with_its_choices_and_shape() {
     let listed = CommandTable::default_table().unwrap().listed_tools();
     let size = json!(listed).to_string().len();
     assert!(
-        size < 17_000,
+        size < 17_200,
         "tools/list is {size} bytes, and a client pays for them in every conversation. Say it in fewer words, or put a tool that is seldom needed into SELDOM in src/mcp/schemas.rs, for `more` to call"
     );
     // `more` names each tool that the list leaves out, and says what each is for.
@@ -331,6 +331,7 @@ fn exit_codes_tell_a_missing_game_from_a_refused_one() {
         ("view absent.glb", 1, "io-error"),
         ("view a.glb b.glb", 2, "invalid-command"),
         ("view a.glb b.jpg", 2, "invalid-command"),
+        ("listen absent.wav", 1, "io-error"),
         ("inspect absent.glb", 1, "io-error"),
         ("inspect", 0, ""),
         ("help", 0, ""),

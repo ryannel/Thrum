@@ -576,7 +576,7 @@ it do not play together.
   who the match is waiting for.
 - **A modal shown because the game is paused must not be `.pausing()`.** It would hold the pause it
   shows, on every screen, and the match could never resume. Keep whether your pause menu is open in a
-  `Screen<bool>`, as [the interface chapter's](interface.md#make-a-menu-of-your-own) does, or show an ordinary
+  `Screen<bool>`, as [the menu chapter's](menus.md#make-a-menu-of-your-own) does, or show an ordinary
   modal while `pause.is_on()`.
 
 ## What rules may not use

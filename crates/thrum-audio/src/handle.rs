@@ -37,6 +37,21 @@ pub fn music_layer_names(product: &[u8]) -> Result<Vec<String>, Error> {
     Ok(names.map(str::to_owned).collect())
 }
 
+/// The recording in a cooked sound, left and right, read without adding it to a mix.
+///
+/// # Errors
+/// Returns a product format error.
+pub fn sound_frames(product: &[u8]) -> Result<Vec<[f32; 2]>, Error> {
+    let sound = SoundProduct::open(product)?;
+    let sides = usize::from(sound.channels());
+    let samples: Vec<f32> = sound
+        .samples()
+        .map(|sample| f32::from(sample) / 32_768.0)
+        .collect();
+    let frames = samples.chunks_exact(sides);
+    Ok(frames.map(|frame| [frame[0], frame[sides - 1]]).collect())
+}
+
 /// Game-side state and the single writer of audio commands.
 pub struct Handle {
     config: Config,

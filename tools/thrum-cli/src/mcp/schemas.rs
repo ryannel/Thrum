@@ -565,7 +565,9 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                 ("click", text("A button's label."), false),
                 (
                     "choose",
-                    text("A control's `key`, as the screen lists it."),
+                    text(
+                        "A control's `key`, or its label and a value: Music volume=40%, Your name=Ada.",
+                    ),
                     false,
                 ),
                 (
@@ -779,6 +781,16 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
                 ("small", flag(SMALL), false),
                 ("costs", flag("Add this frame's costs."), false),
                 ("gpu", flag(GPU), false),
+            ],
+            &[],
+        ),
+        tool(
+            "listen",
+            "What a player hears, in words, a picture and a WAV file: what clips, what hid what and what was not heard.",
+            vec![
+                ("ticks", whole("First step a paused solo game this many.", 0, Some(7200)), false),
+                ("seconds", json!({"type": "number", "description": "Tell of the last ones."}), false),
+                ("all", flag("Tell of every play."), false),
             ],
             &[],
         ),

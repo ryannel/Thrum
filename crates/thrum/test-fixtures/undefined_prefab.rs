@@ -1,7 +1,5 @@
 //! Checks a linked prefab missing beside a definition, as a base, or as a part.
 
-extern crate thrum_engine as thrum;
-
 use thrum::prelude::*;
 
 prefabs! {
@@ -21,9 +19,9 @@ fn late_spawn(scene: &mut Scene) {
     clippy::print_stdout,
     reason = "the integration test reads the fixture output"
 )]
-fn main() {
+pub(crate) fn play() {
     let game = Game::new("missing prefab").tick_rate(1);
-    let game = match std::env::args().nth(1).as_deref() {
+    let game = match crate::case().as_deref() {
         Some("sibling") => game.prefab(BAT, ()).scene(late_spawn),
         Some("base") => game.prefab(BAT, LOST.variant()).scene(|_: &mut Scene| {}),
         Some("part") => game

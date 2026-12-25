@@ -175,6 +175,17 @@ pub trait MobileGame: Sized + Send + 'static {
     #[cfg(feature = "interface")]
     fn event(_input: &mut Self::Input, _event: Event<KeyCode>, _now: Duration) {}
 
+    /// What the screen says in words, once each time it says another thing: all of it while a reader
+    /// listens, and otherwise only the field that is written in, for the system's own keyboard.
+    #[cfg(feature = "interface")]
+    fn spoken(_input: &mut Self::Input) -> Option<thrum_ui::Spoken> {
+        None
+    }
+
+    /// Whether the reader of a player who does not see the screen listens from here on.
+    #[cfg(feature = "interface")]
+    fn reader_listens(_input: &mut Self::Input, _listens: bool) {}
+
     /// Advance game-owned interface delays.
     #[cfg(feature = "interface")]
     fn tick(_input: &mut Self::Input, _now: Duration) {}

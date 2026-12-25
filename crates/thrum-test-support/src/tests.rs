@@ -110,6 +110,17 @@ fn cpu_only_lane_forbids_gpu_admission_and_logs_attempt() {
     );
 }
 
+#[test]
+fn a_test_in_a_build_that_stands_for_two_is_listed_by_the_feature_it_is_behind() {
+    let of = |build| super::listing(Some("engine::it".into()), Some("draws".into()), Some(build));
+    let command = "python3 scripts/device_tests.py add engine::it draws";
+    assert!(of("workspace").ends_with(&format!("{command} workspace")));
+    assert!(of("workspace feature:core:trace").ends_with(&format!("{command} workspace")));
+    let both = of("workspace feature:engine:probe");
+    assert!(both.contains(&format!("{command} workspace\n")), "{both}");
+    assert!(both.ends_with("feature:engine:probe"), "{both}");
+}
+
 #[global_allocator]
 static ALLOCATOR: super::CountingAllocator = super::CountingAllocator;
 

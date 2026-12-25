@@ -202,7 +202,7 @@ impl ReferenceRun {
             let until = STEPS.get(self.next).map_or(end, |&(at, _)| at.min(end));
             let frames = until - self.frame;
             self.mix
-                .render(&mut output[written * 2..(written + frames) * 2]);
+                .render(&mut output[written * 2..(written + frames) * 2], &mut ());
             written += frames;
             self.frame = until;
         }
