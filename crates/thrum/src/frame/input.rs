@@ -1590,6 +1590,10 @@ impl FrameArgument for Pointer {
     type Scratch = ();
     type Item<'a> = Self;
 
+    fn needs(needs: &mut Vec<super::Need>) {
+        needs.push(super::Need::of::<Self>(super::NeedKind::Pointer));
+    }
+
     fn item<'a>(
         (): &'a mut (),
         context: &'a FrameContext<'_>,

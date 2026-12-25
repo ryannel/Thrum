@@ -7,6 +7,10 @@
 
 ## Unreleased
 
+- `thrum playtest --explore` searches a game for what is wrong with it, with no scenario. It tries the declared actions, goes
+  back to every place it reached, and tells what breaks, where a player falls out or is shut in, where it never gets and
+  what an edit put out of reach, each with a recording and a map of the level. See
+  [find out what nobody asked](../../docs/sdk/testing.md#find-out-what-nobody-asked).
 - A layer says how slippery and how bouncy what is put on it is: `TRACK.friction(0.02)` is ice and `TRACK.bounce(0.8)` rubber,
   wherever a level, a tileset or the ground takes a layer. A car has less grip on slippery ground. See
   [ice, rubber and a moving deck](../../docs/sdk/bodies.md#ice-rubber-and-a-moving-deck).
