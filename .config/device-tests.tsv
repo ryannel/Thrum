@@ -318,6 +318,9 @@ thrum-render	synthetic::temporal::tests::metal_temporal_reader_storage_and_inval
 thrum-render	synthetic::tests::cloud::metal_cloud_factor_uses_receiver_ray_and_returns_exact_clear_support	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::cloud::metal_production_surface_shade_dims_only_direct_sun_once_at_each_receiver	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::compute_material::compute_reads_the_forward_material_table	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::tests::even_light_gpu::a_lawn_darkens_evenly_as_the_sun_sets_gpu	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::tests::even_light_gpu::light_from_a_door_falls_across_a_ceiling_without_patches_gpu	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::tests::even_light_gpu::no_daylight_comes_through_the_joints_of_a_closed_room_gpu	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::forward_observation_gpu::forward_observation_gpu_both_recipes_depth_identity_survival_refusal_and_disabled	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::motion::metal_perspective_geometry_sky_and_stars_are_zero_under_static_jitter	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::motion::metal_sky_pan_and_solar_sidereal_phase_match_independent_projection	feature:thrum-render:creation-counters, workspace

@@ -179,7 +179,7 @@ pub(crate) struct ProbeVolumeConfig {
     pub ray_rot_z: [f32; 4],
 }
 
-/// Per-probe relocation offset, classification state and the light its rays see (32 bytes).
+/// What the steps that fill the volume know of a probe (48 bytes).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub(crate) struct ProbeState {
@@ -189,6 +189,11 @@ pub(crate) struct ProbeState {
     /// The evidence sums how far the samples keep to one side of the mean, below nothing where they
     /// are darker. The last counts the updates for which the probe still follows a change.
     pub seen: [f32; 4],
+    /// What the sky gave level ground when the probe was last updated, and how much of the probe's
+    /// own light comes from lamps and glowing things instead.
+    pub sky: f32,
+    pub lamplit: f32,
+    pub padding: [f32; 2],
 }
 
 /// What a reader of the volume binds: the grids where this picture finds them, and every probe.
@@ -197,9 +202,13 @@ pub(crate) struct ProbeState {
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(crate) struct ProbeVolumeRecord {
     pub cascades: [CascadeGpu; CASCADE_COUNT],
-    /// The steps bind the probes by themselves, at an offset that every device can bind.
-    pub padding: [[u32; 4]; 8],
-    pub states: [ProbeState; TOTAL_PROBES as usize],
+    /// Where the camera is.
+    pub eye: [f32; 4],
+    /// The steps bind the places by themselves, at an offset that every device can bind.
+    pub padding: [[u32; 4]; 7],
+    /// Whether each probe has light and where in its cell it stands, in four bytes, since every lit
+    /// pixel reads eight of them.
+    pub places: [u32; TOTAL_PROBES as usize],
 }
 
 /// CPU state for one scrolling probe grid.
@@ -442,7 +451,7 @@ impl VolumeSchedule {
             let stride = sweep.map_or(share.stride, |_| UPDATE_STRIDE);
             let grids = sweep.map_or(CASCADE_COUNT_U32, |sweep| sweep.grids);
             let frame = next_frame.wrapping_add(step);
-            let rot = ray_rotation(frame);
+            let rot = ray_rotation(frame / stride);
             let mut cascades = next_cascades;
             // Cells enter once, in the first step.
             for cascade in &mut cascades {
@@ -514,14 +523,23 @@ pub(crate) fn centered_origin(camera: Vec3, spacing: f32, dims: [u32; 3]) -> [i3
     ]
 }
 
-/// Deterministic 3×3 rotation matrix from `frame_index` alone (Arvo's fast random rotation
-/// driven by a Halton/golden-ratio sequence).
+/// The turn of the rays of one sweep of the volume (Arvo's fast random rotation), from three numbers
+/// that together fill a cube as evenly as they can (Roberts' R3 sequence).
+///
+/// All probes of a sweep share it. A small bright patch then meets the rays of one probe and passes
+/// between those of the next just as their places say, so that neighbours err alike.
 #[must_use]
-pub(crate) fn ray_rotation(frame_index: u32) -> Mat3 {
-    let f = (frame_index.wrapping_add(1)) as f32;
-    let u1 = (f * 0.754_877_7).fract();
-    let u2 = (f * 0.569_840_3).fract();
-    let u3 = (f * 0.430_159_7).fract();
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a fraction of one turn keeps all that a direction needs"
+)]
+pub(crate) fn ray_rotation(sweep: u32) -> Mat3 {
+    let [u1, u2, u3] = [
+        0.819_172_513_396_164_5,
+        0.671_043_606_703_789_3,
+        0.549_700_477_901_970_3,
+    ]
+    .map(|step| ((f64::from(sweep) + 0.5) * step).fract() as f32);
     let theta = std::f32::consts::TAU * u1;
     let phi = std::f32::consts::TAU * u2;
     let z = u3;
@@ -700,33 +718,22 @@ mod tests {
             let dz = if (i & 4) != 0 { alpha.z } else { 1.0 - alpha.z };
             let trilinear = dx * dy * dz;
 
-            let to_probe = corner.position - world_position;
-            let to_probe_len = to_probe.length();
-            let facing = if to_probe_len > 1e-6 {
-                (to_probe / to_probe_len).dot(normal)
-            } else {
-                1.0
-            };
-            if facing <= 0.0 {
-                continue;
-            }
-            let w_facing = facing * facing;
+            let ahead = (corner.position - world_position).dot(normal) / 0.15;
+            let w_ahead = ahead.clamp(0.001, 1.0);
 
-            let dist = (biased_position - corner.position).length();
-            let w_vis = if dist <= corner.sees {
-                1.0
+            let past = ((biased_position - corner.position).length() - corner.sees).max(0.0);
+            let seen = (0.004 / (0.004 + past * past)).powi(3);
+            let w_vis = if seen >= 0.2 {
+                seen
             } else {
-                let variance = 0.015;
-                let diff = dist - corner.sees;
-                let chebyshev = variance / (variance + diff * diff);
-                chebyshev * chebyshev * chebyshev
+                (seen * 25.0).max(0.001) * seen * seen
             };
 
-            let w = trilinear * w_facing * w_vis;
+            let w = trilinear * w_ahead * w_vis;
             raw[i] = w;
             sum += w;
         }
-        if sum > 1e-6 {
+        if sum > 0.0 {
             for w in &mut raw {
                 *w /= sum;
             }
@@ -799,7 +806,7 @@ mod tests {
     }
 
     #[test]
-    fn probe_volume_eight_weights_sum_to_one_drop_behind_and_drop_occluded() {
+    fn probe_volume_eight_weights_sum_to_one_and_leave_little_to_what_is_behind_or_hidden() {
         let cell_origin = Vec3::ZERO;
         let corners_all_open: [CornerProbe; 8] = std::array::from_fn(|i| {
             let pos = cell_origin
@@ -823,12 +830,12 @@ mod tests {
         assert!((total - 1.0).abs() < 1e-5, "weights sum {total} != 1");
 
         // The 4 bottom probes (y = 0, bit 1 == 0) are behind the upward-facing surface at y = 0.3.
-        for (i, &w) in weights.iter().enumerate() {
-            if (i & 2) == 0 {
-                assert_eq!(w, 0.0, "probe {i} behind surface must have weight 0");
-            } else {
-                assert!(w > 0.0, "probe {i} in front must have positive weight");
-            }
+        let behind: f32 = (0..8).filter(|i| i & 2 == 0).map(|i| weights[i]).sum();
+        assert!(behind < 0.005, "{behind} from behind the surface");
+        // Those in front weigh as their places say, however steeply they look down on the point.
+        let share = |i: usize| weights[i] / (weights[2] + weights[3] + weights[6] + weights[7]);
+        for (i, expected) in [(2, 0.24), (3, 0.16), (6, 0.36), (7, 0.24)] {
+            assert!((share(i) - expected).abs() < 1e-3, "{i}: {}", share(i));
         }
 
         // Now mark corner 7 (1, 1, 1) as seeing a wall at distance 0.25 (closer than the point).
@@ -887,6 +894,21 @@ mod tests {
             outer_val,
         );
         assert!((outside - outer_val).length() < 1e-5);
+    }
+
+    /// Neighbours that sent their rays in other directions would each err in a way of its own, and the
+    /// light on a wall would lie in patches.
+    #[test]
+    fn all_probes_of_a_sweep_send_their_rays_the_same_ways() {
+        let mut volume = VolumeSchedule::new();
+        let mut pictures: Vec<_> = (0..200)
+            .flat_map(|_| picture(&mut volume, Vec3::ZERO, false, Vec3::Y, UPDATES[0]))
+            .map(|step| [step.ray_rot_x, step.ray_rot_y, step.ray_rot_z])
+            .collect();
+        let sweeps = pictures.len() / UPDATE_STRIDE as usize;
+        pictures.truncate(sweeps * UPDATE_STRIDE as usize);
+        pictures.dedup();
+        assert_eq!(pictures.len(), sweeps);
     }
 
     #[test]

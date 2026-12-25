@@ -832,6 +832,7 @@ shader_catalog! {
     ProbeRaysInCompute => probe_rays(RayProvider::Compute);
     ProbeVolumeBlend => crate::synthetic::probe_volume::step_wgsl(&[
         wgsl!("synthetic/raytrace/batch_records.wgsl"),
+        wgsl!("synthetic/probe_volume/atlas.wgsl"),
         wgsl!("synthetic/probe_volume/blend.wgsl"),
     ]);
     ProbeVolumeWrite => crate::synthetic::probe_volume::step_wgsl(&[

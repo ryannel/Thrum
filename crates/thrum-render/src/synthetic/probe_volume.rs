@@ -44,8 +44,8 @@ pub(crate) const FILL_PASS: &str = "probe volume fill";
 
 /// Bytes from one step's configuration to the next: every device can bind a uniform there.
 const CONFIG_STRIDE: usize = 256;
-/// Where the probes are in the volume's record.
-const STATES_AT: u64 = offset_of!(ProbeVolumeRecord, states) as u64;
+/// Where the probes' places are in the volume's record.
+const PLACES_AT: u64 = offset_of!(ProbeVolumeRecord, places) as u64;
 const ATLAS_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const ATLAS_USAGE: wgpu::TextureUsages =
     wgpu::TextureUsages::TEXTURE_BINDING.union(wgpu::TextureUsages::STORAGE_BINDING);
@@ -95,7 +95,7 @@ impl Stage {
 #[derive(Clone)]
 pub(super) struct GraphResources {
     #[expect(dead_code, reason = "kept for future graph-level inspection")]
-    pub states: ResourceId,
+    pub volume: ResourceId,
 }
 
 /// The sizes of the volume for its shaders, with the records and the places that go by them.
@@ -142,22 +142,23 @@ pub(crate) fn read_wgsl(group: u32, [volume, atlas, sampler]: [u32; 3]) -> Strin
         "{}\n\
          @group({group}) @binding({volume}) var<storage, read> probe_volume: ProbeVolume;\n\
          @group({group}) @binding({atlas}) var probe_atlas: texture_2d_array<f32>;\n\
-         @group({group}) @binding({sampler}) var probe_sampler: sampler;\n{}",
+         @group({group}) @binding({sampler}) var probe_sampler: sampler;\n{}\n{}",
         records_wgsl(),
+        wgsl!("synthetic/probe_volume/atlas.wgsl"),
         wgsl!("synthetic/probe_volume/read.wgsl")
     )
 }
 
 /// WGSL helper supplied to `RAY-TRACING`'s batch provider so ray hits evaluate the
-/// exact same `probe_irradiance(world_point, world_normal, fallback)` as the forward
+/// exact same `probe_irradiance(world_point, world_normal, seen_from, fallback)` as the forward
 /// light step. Ray hits pass `vec3(0.0)` as the fallback, so that
 /// a closed room never takes its first bounce from the open sky.
 #[must_use]
 pub(crate) fn hit_indirect_wgsl(group: u32) -> String {
     format!(
         "{}\n\
-         fn ray_hit_indirect_irradiance(world_point: vec3<f32>, world_normal: vec3<f32>) -> vec3<f32> {{\n\
-             return probe_irradiance(world_point, world_normal, vec3<f32>(0.0));\n\
+         fn ray_hit_indirect_irradiance(world_point: vec3<f32>, world_normal: vec3<f32>, seen_from: vec3<f32>) -> vec3<f32> {{\n\
+             return probe_irradiance(world_point, world_normal, seen_from, vec3<f32>(0.0));\n\
          }}\n",
         read_wgsl(group, [0, 1, 2]),
     )
@@ -352,6 +353,11 @@ impl ProbeVolume {
             size_of::<ProbeVolumeRecord>() as u64,
             storage | wgpu::BufferUsages::COPY_DST,
         );
+        let states = buffer(
+            "probe states",
+            size_of::<ProbeState>() as u64 * u64::from(TOTAL_PROBES),
+            storage,
+        );
         let requests = buffer("probe ray requests", REQUEST_BYTES, storage);
         let results = buffer("probe ray results", RESULT_BYTES, storage);
         let staged_light = buffer("probe staged irradiance", STAGED_LIGHT_BYTES, storage);
@@ -411,10 +417,10 @@ impl ProbeVolume {
         let ray_batch_group =
             ray_batch.create_batch_group(device, &batch_config, &requests, &results);
 
-        let states = || {
+        let places = || {
             wgpu::BindingResource::Buffer(wgpu::BufferBinding {
                 buffer: &volume_buffer,
-                offset: STATES_AT,
+                offset: PLACES_AT,
                 size: None,
             })
         };
@@ -427,7 +433,11 @@ impl ProbeVolume {
             Shader::ProbeVolumeGenerate,
             &config_buffer,
             vec![
-                (held(false, size_of::<ProbeState>()), states()),
+                (
+                    held(false, size_of::<ProbeState>()),
+                    states.as_entire_binding(),
+                ),
+                (held(false, 4), places()),
                 (
                     held(false, size_of::<RayBatchRequest>()),
                     requests.as_entire_binding(),
@@ -440,7 +450,11 @@ impl ProbeVolume {
             Shader::ProbeVolumeBlend,
             &config_buffer,
             vec![
-                (held(false, size_of::<ProbeState>()), states()),
+                (
+                    held(false, size_of::<ProbeState>()),
+                    states.as_entire_binding(),
+                ),
+                (held(false, 4), places()),
                 (
                     held(true, size_of::<RayBatchRequest>()),
                     requests.as_entire_binding(),
@@ -450,6 +464,10 @@ impl ProbeVolume {
                     results.as_entire_binding(),
                 ),
                 (atlas_layout(0, vis), image()),
+                (
+                    binding::sampler(0, vis, wgpu::SamplerBindingType::Filtering),
+                    wgpu::BindingResource::Sampler(&sampler),
+                ),
                 (held(false, 16), staged_light.as_entire_binding()),
                 (held(false, 4), staged_distance.as_entire_binding()),
             ],
@@ -524,6 +542,11 @@ impl ProbeVolume {
                 0,
                 bytemuck::cast_slice(&config.cascades),
             );
+            queue.write_buffer(
+                &self.volume_buffer,
+                offset_of!(ProbeVolumeRecord, eye) as u64,
+                bytemuck::bytes_of(&camera.extend(0.0).to_array()),
+            );
         }
         self.steps.clear();
         self.steps
@@ -562,7 +585,7 @@ impl ProbeVolume {
             let usage = wgpu::BufferUsages::STORAGE;
             graph.resource(ResourceDescriptor::Buffer { bytes, usage }, scope)
         };
-        let states = buffer(
+        let volume = buffer(
             size_of::<ProbeVolumeRecord>() as u64,
             persistent(0x5056_0001),
         )?;
@@ -621,7 +644,7 @@ impl ProbeVolume {
                 access(&requests, reads),
                 access(&results, reads),
                 access(&before, AccessKind::SampledRead),
-                access(&states, writes),
+                access(&volume, writes),
                 access(&staged_light, writes),
                 access(&staged_distance, writes),
             ],
@@ -639,15 +662,15 @@ impl ProbeVolume {
             Stage::Fill,
             vec![
                 scene,
-                access(&states, reads),
+                access(&volume, reads),
                 access(&stepped, AccessKind::SampledRead),
                 access(&filled, writes),
             ],
         );
-        forward_accesses.push(access(&states, reads));
+        forward_accesses.push(access(&volume, reads));
         forward_accesses.push(access(&filled, AccessKind::SampledRead));
 
-        Ok(GraphResources { states })
+        Ok(GraphResources { volume })
     }
 
     pub(in crate::synthetic) fn encode(

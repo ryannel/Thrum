@@ -20,21 +20,46 @@ const OWN_EVIDENCE: f32 = 1.0;
 // Updates for which a probe then follows the change, and how much of each new sample it takes: from
 // the first share down to the last. Light goes on from wall to wall for longer than the change.
 const FOLLOWING_UPDATES: f32 = 12.0;
-const FOLLOWING_FIRST: f32 = 0.65;
-const FOLLOWING_STEP: f32 = 0.05;
-const FOLLOWING_LAST: f32 = 0.3;
+const FOLLOWING_FIRST: f32 = 0.8;
+const FOLLOWING_STEP: f32 = 0.03;
+const FOLLOWING_LAST: f32 = 0.5;
 const FOLLOWING_AGE: u32 = 3u;
+// How much of the difference between a probe and those beside it, that see it and that it sees, goes
+// into a new sample. 64 rays that seldom meet a small bright patch leave each probe with an error of its
+// own, and a wall shows where one probe takes over from the next. Shared, the errors even out, and the
+// light still falls as it should over a metre or two. It is the difference alone, so that a light that
+// changes everywhere is followed at full pace. A probe with few samples yet takes this part of them
+// instead. What they hold is a bounce behind, so the sweeps of a fill that only pass light on share
+// nothing: a white room would open half as bright as it stays.
+const SHARED: f32 = 1.0;
+const SHARED_FIRST: f32 = 0.4;
+const FIRST_SAMPLES: u32 = 3u;
+// The neighbours in sight that make up the whole of that share.
+const SHARED_BY: f32 = 3.0;
+// How far short of a neighbour, to the spacing, sight may end and still reach it a little.
+const SHARED_SHORT: f32 = 0.15;
+// How far a probe stands from the nearest surface, to the spacing. A shorter move than this fifth
+// of a step leaves its mean alone.
+const CLEAR: f32 = 0.15;
+const SAME_PLACE: f32 = 0.05;
+// No probe sees further than this, to the spacing: past the furthest place that asks it.
+const FURTHEST: f32 = 2.3;
+// The open space round a direction, to the spacing, at least and at most.
+const TIGHTEST: f32 = 0.02;
+const WIDEST: f32 = 4.0;
 const LIGHT_TEXELS: u32 = PROBE_LIGHT_SIDE * PROBE_LIGHT_SIDE;
 const DISTANCE_TEXELS: u32 = PROBE_DISTANCE_SIDE * PROBE_DISTANCE_SIDE;
 const PI: f32 = 3.14159265359;
 
 @group(0) @binding(0) var<uniform> probe_config: ProbeVolumeConfig;
 @group(0) @binding(1) var<storage, read_write> probe_states: array<ProbeState>;
-@group(0) @binding(2) var<storage, read> ray_requests: array<RayBatchRequest>;
-@group(0) @binding(3) var<storage, read> ray_results: array<RayBatchResult>;
-@group(0) @binding(4) var probe_atlas: texture_2d_array<f32>;
-@group(0) @binding(5) var<storage, read_write> staged_irr: array<vec4<f32>>;
-@group(0) @binding(6) var<storage, read_write> staged_dist: array<f32>;
+@group(0) @binding(2) var<storage, read_write> probe_places: array<u32>;
+@group(0) @binding(3) var<storage, read> ray_requests: array<RayBatchRequest>;
+@group(0) @binding(4) var<storage, read> ray_results: array<RayBatchResult>;
+@group(0) @binding(5) var probe_atlas: texture_2d_array<f32>;
+@group(0) @binding(6) var probe_sampler: sampler;
+@group(0) @binding(7) var<storage, read_write> staged_irr: array<vec4<f32>>;
+@group(0) @binding(8) var<storage, read_write> staged_dist: array<f32>;
 
 var<workgroup> shared_dir: array<vec3<f32>, PROBE_RAYS>;
 var<workgroup> shared_rad: array<vec3<f32>, PROBE_RAYS>;
@@ -42,6 +67,9 @@ var<workgroup> shared_dist: array<f32, PROBE_RAYS>;
 var<workgroup> shared_kind: array<u32, PROBE_RAYS>;
 var<workgroup> shared_hysteresis: f32;
 var<workgroup> shared_skip: u32;
+var<workgroup> shared_young: bool;
+var<workgroup> shared_gain: f32;
+var<workgroup> shared_beside: array<Beside, 6>;
 
 fn oct_decode(oct: vec2<f32>) -> vec3<f32> {
     var v = vec3<f32>(oct.x, oct.y, 1.0 - abs(oct.x) - abs(oct.y));
@@ -75,26 +103,115 @@ fn rem_euclid_i32(a: i32, b: i32) -> i32 {
     return select(r + b, r, r >= 0);
 }
 
-// The evidence of the four probes beside one at its own height, a rise above nothing and a fall
-// below. A step updates none of the four with the one, so this never depends on which runs first.
-fn evidence_beside(cascade_idx: u32, storage: vec3<u32>) -> f32 {
+// One of the six probes beside one, and how much of the light they share it gives.
+struct Beside {
+    probe: u32,
+    share: f32,
+}
+
+// The six probes beside one: the four at its own height, then those above and below.
+fn beside(cascade_idx: u32, storage: vec3<u32>, at: u32) -> i32 {
     let dims = vec3<i32>(PROBE_GRID);
-    let at = vec3<i32>(storage);
     let origin = probe_config.cascades[cascade_idx].origin_cell;
-    let cell = vec2<i32>(rem_euclid_i32(at.x - origin.x, dims.x), rem_euclid_i32(at.z - origin.z, dims.z));
+    let one = 1 - 2 * i32(at & 1u);
+    let step = select(select(vec3<i32>(0, one, 0), vec3<i32>(0, 0, one), at < 4u), vec3<i32>(one, 0, 0), at < 2u);
+    let place = vec3<i32>(storage);
+    let cell = vec3<i32>(
+        rem_euclid_i32(place.x - origin.x, dims.x),
+        rem_euclid_i32(place.y - origin.y, dims.y),
+        rem_euclid_i32(place.z - origin.z, dims.z),
+    ) + step;
+    if any(cell < vec3<i32>(0)) || any(cell >= dims) {
+        return -1;
+    }
+    let next = (place + step + dims) % dims;
+    return ((i32(cascade_idx) * dims.y + next.y) * dims.z + next.z) * dims.x + next.x;
+}
+
+// The evidence of the four probes beside one at its own height, a rise above nothing and a fall
+// below, and the most updates that one of them still follows a change for. A step updates none of the
+// four with the one, so this never depends on which runs first.
+fn beside_a_change(cascade_idx: u32, storage: vec3<u32>) -> vec2<f32> {
+    var found = vec2<f32>(0.0);
+    for (var i = 0u; i < 4u; i = i + 1u) {
+        let probe = beside(cascade_idx, storage, i);
+        if probe >= 0 {
+            let other = probe_states[probe];
+            if (other.state & 0xffu) == PROBE_STATE_ACTIVE {
+                found = vec2<f32>(found.x + other.seen.z, max(found.y, other.seen.w));
+            }
+        }
+    }
+    return found;
+}
+
+// How far the step's rays see in a direction. Nearness counts by its cube, so that a place in the
+// corner of two walls is as near as the nearer one, and a direction that skims the edge of a roof
+// counts as blocked: the sky past the edge does not light the room below.
+fn rays_see(direction: vec3<f32>, rays: u32, furthest: f32) -> f32 {
+    var nearness = 0.0;
+    var weight = 0.0;
+    for (var r = 0u; r < rays; r = r + 1u) {
+        let d = max(min(shared_dist[r], furthest) * select(1.0, 0.2, shared_kind[r] == 2u), 1e-3);
+        let w = pow(max(dot(direction, shared_dir[r]), 0.0), 64.0);
+        nearness += w / (d * d * d);
+        weight += w;
+    }
+    return select(furthest, pow(weight / nearness, 1.0 / 3.0), weight > 1e-6);
+}
+
+// What each neighbour gives, by how well the two see each other. One above or below is updated by the
+// same step, so what it was before comes from what it asked for.
+fn share_with(cascade_idx: u32, storage: vec3<u32>, position: vec3<f32>, held: bool, rays: u32) {
+    let c = probe_config.cascades[cascade_idx];
+    let stride = probe_config.schedule.y;
     var sum = 0.0;
-    for (var i = 0; i < 4; i = i + 1) {
-        let one = 1 - 2 * (i & 1);
-        let step = select(vec2<i32>(0, one), vec2<i32>(one, 0), i < 2);
-        if any(cell + step < vec2<i32>(0)) || any(cell + step >= dims.xz) {
+    for (var i = 0u; i < 6u; i = i + 1u) {
+        shared_beside[i] = Beside(0u, 0.0);
+        let probe = beside(cascade_idx, storage, i);
+        if probe < 0 || rays < PROBE_RAYS {
             continue;
         }
-        let x = (at.x + step.x + dims.x) % dims.x;
-        let z = (at.z + step.y + dims.z) % dims.z;
-        let beside = probe_states[((i32(cascade_idx) * dims.y + at.y) * dims.z + z) * dims.x + x];
-        sum += select(0.0, beside.seen.z, (beside.state & 0xffu) == PROBE_STATE_ACTIVE);
+        let other = u32(probe);
+        var state = probe_states[other].state;
+        var at = vec3<f32>(0.0);
+        if (other + probe_config.schedule.x) % stride == 0u {
+            let asked = ray_requests[other / stride * rays];
+            state = asked.flags >> 16u;
+            at = asked.origin;
+        } else {
+            let dims = vec3<i32>(PROBE_GRID);
+            let local = i32(other % PROBES_IN_CASCADE);
+            let place = vec3<i32>(local % dims.x, local / dims.x / dims.z, local / dims.x % dims.z) - c.origin_cell;
+            let cell = c.origin_cell + vec3<i32>(
+                rem_euclid_i32(place.x, dims.x), rem_euclid_i32(place.y, dims.y), rem_euclid_i32(place.z, dims.z));
+            at = (vec3<f32>(cell) + vec3<f32>(0.5)) * c.spacing + probe_states[other].offset;
+        }
+        if (state & 0xffu) != PROBE_STATE_ACTIVE || ((state >> 8u) & 0xffu) == 0u {
+            continue;
+        }
+        let across = at - position;
+        let apart = length(across);
+        let way = across / apart;
+        var sees = 0.0;
+        if held {
+            sees = probe_sees(cascade_idx, local_number(cascade_idx, storage), way);
+        } else {
+            sees = rays_see(way, rays, FURTHEST * c.spacing);
+        }
+        let short = apart - min(sees, probe_sees(cascade_idx, other % PROBES_IN_CASCADE, -way));
+        let weight = clamp(1.0 - max(short, 0.0) / (SHARED_SHORT * c.spacing), 0.0, 1.0);
+        shared_beside[i] = Beside(other, weight);
+        sum += weight;
     }
-    return sum;
+    let share = min(sum / SHARED_BY, 1.0) / max(sum, 1e-6);
+    for (var i = 0u; i < 6u; i = i + 1u) {
+        shared_beside[i].share *= share;
+    }
+}
+
+fn local_number(cascade_idx: u32, storage: vec3<u32>) -> u32 {
+    return (storage.y * PROBE_GRID.z + storage.z) * PROBE_GRID.x + storage.x;
 }
 
 // Hand a settled probe's own light to the write pass, which writes every probe of the step.
@@ -123,7 +240,7 @@ fn main(
     let rays = probe_config.rays;
     let base_ray = slot * rays;
     let req0 = ray_requests[base_ray];
-    let probe_idx = req0.flags;
+    let probe_idx = req0.flags & 0xffffu;
 
     let dims = PROBE_GRID;
     let cascade_idx = probe_idx / PROBES_IN_CASCADE;
@@ -163,12 +280,16 @@ fn main(
         var escapes = 0u;
         var closest_back_dist = 1e9;
         var closest_back_dir = vec3<f32>(0.0);
+        var closest_exit = 1e9;
         var closest_front_dist = 1e9;
         var closest_front_dir = vec3<f32>(0.0);
-        var farthest_front_dist = 0.0;
-        var farthest_front_dir = vec3<f32>(0.0);
         var light = vec3<f32>(0.0);
         var lit_rays = 0.0;
+        var lamps = 0.0;
+        var bounced = 0.0;
+        // The middle of the grid, which is where the camera is.
+        let c = probe_config.cascades[cascade_idx];
+        let outwards = req0.origin - (vec3<f32>(c.origin_cell) + 0.5 * vec3<f32>(dims)) * spacing;
 
         for (var r = 0u; r < rays; r = r + 1u) {
             let kind = shared_kind[r];
@@ -176,7 +297,11 @@ fn main(
             let dir = shared_dir[r];
             if kind == 2u {
                 backfaces = backfaces + 1u;
-                if d < closest_back_dist {
+                // Of two ways out as short, a wall's middle has them, the one towards the camera. Probes
+                // in one wall then all come out on the same side.
+                let exit = d + select(0.0, SAME_PLACE * spacing, dot(dir, outwards) > 0.0);
+                if exit < closest_exit {
+                    closest_exit = exit;
                     closest_back_dist = d;
                     closest_back_dir = dir;
                 }
@@ -185,18 +310,16 @@ fn main(
                 escapes += u32(kind == 0u);
                 light += shared_rad[r];
                 lit_rays += 1.0;
+                lamps += ray_results[base_ray + r].lamps;
+                bounced += ray_results[base_ray + r].bounced;
                 if d < closest_front_dist {
                     closest_front_dist = d;
                     closest_front_dir = dir;
                 }
-                if d > farthest_front_dist {
-                    farthest_front_dist = d;
-                    farthest_front_dir = dir;
-                }
             }
         }
 
-        let min_front = 0.15 * spacing;
+        let min_front = CLEAR * spacing;
         let max_offset = 0.45 * spacing;
         // Behind a sheet is outside only where the rays also leave the scene, as they do under the
         // ground. A ceiling of one plane closes the room that is behind it.
@@ -210,18 +333,26 @@ fn main(
             if all(abs(candidate) <= vec3<f32>(max_offset)) {
                 next_offset = candidate;
             }
-        } else if closest_front_dist < min_front && farthest_front_dist > min_front {
-            if dot(closest_front_dir, farthest_front_dir) <= 0.0 {
-                let push = min(min_front - closest_front_dist, 0.25 * spacing);
-                let candidate = st.offset + farthest_front_dir * push;
-                if all(abs(candidate) <= vec3<f32>(max_offset)) {
-                    next_offset = candidate;
+        } else if !inside && closest_front_dist < min_front {
+            // Straight away from the nearest surface, or to the middle of a gap too tight to clear. The
+            // way a ray happens to point would leave each probe beside a wall in a place of its own.
+            var opposite = 1e9;
+            for (var r = 0u; r < rays; r = r + 1u) {
+                if dot(shared_dir[r], closest_front_dir) < -0.8 {
+                    opposite = min(opposite, shared_dist[r]);
                 }
+            }
+            let push = min(min(min_front, 0.5 * (closest_front_dist + opposite)) - closest_front_dist, 0.25 * spacing);
+            let candidate = st.offset - closest_front_dir * push;
+            if push > 0.0 && all(abs(candidate) <= vec3<f32>(max_offset)) {
+                next_offset = candidate;
             }
         }
 
         next_offset = clamp(next_offset, vec3<f32>(-max_offset), vec3<f32>(max_offset));
+        next_offset = probe_offset(probe_place(0u, next_offset, spacing), spacing);
         let moved = any(next_offset != st.offset);
+        let far = distance(next_offset, st.offset) > SAME_PLACE * spacing;
         st.offset = next_offset;
 
         // A probe that stood in a solid until now holds the light of another time.
@@ -231,6 +362,21 @@ fn main(
         // inside geometry see black that lights nothing, so they never enter the mean.
         let age = select(prev_age, 0u, came_out || cascade_idx >= probe_config.anew_from);
         var keeps = min(f32(age) / f32(age + 1u), probe_config.hysteresis);
+
+        // All daylight goes with the sky's, and at dusk that halves in the time a mean takes to turn
+        // over. So what the probe holds goes with the sky too, but for the part that lamps give, and no
+        // probe has to find out by itself that evening falls.
+        let sky = ray_results[base_ray].sky;
+        let all = dot(light, vec3<f32>(0.2126, 0.7152, 0.0722));
+        let unseen_yet = select(st.lamplit, lamps / max(all - bounced, 1e-9), prev_age == 0u);
+        let lamplit = clamp((lamps + bounced * unseen_yet) / max(all, 1e-9), 0.0, 1.0);
+        st.lamplit = mix(lamplit, unseen_yet, min(f32(prev_age) / f32(prev_age + 1u), 0.9));
+        let turned = clamp((sky + 1e-6) / (st.sky + 1e-6), 0.25, 4.0);
+        let gain = select(mix(turned, 1.0, st.lamplit), 1.0, prev_age == 0u);
+        st.sky = sky;
+        st.seen.x *= pow(gain, 0.2);
+        st.seen.y *= pow(gain, 0.4);
+        shared_gain = sqrt(gain);
 
         // Follow a change: a door opened, a lamp lit, a crowd gone by. The light is averaged before it
         // is encoded, so the two rays that see out through a door count for what they bring.
@@ -245,11 +391,14 @@ fn main(
             let noise = sqrt(variance) + NOISE_FLOOR * max(mean, sample) + 1e-5;
             let side = select(sign(st.seen.z), sign(away), st.seen.z == 0.0);
             let evidence = max(abs(st.seen.z) + side * away / noise - SLACK, 0.0);
+            let nearby = beside_a_change(cascade_idx, vec3<u32>(sx, sy, sz));
             var following = st.seen.w;
-            if evidence > OWN_EVIDENCE
-                && evidence + side * evidence_beside(cascade_idx, vec3<u32>(sx, sy, sz)) > CHANGED {
+            if evidence > OWN_EVIDENCE && evidence + side * nearby.x > CHANGED {
                 following = select(max(following, 0.5 * FOLLOWING_UPDATES), FOLLOWING_UPDATES, following == 0.0);
             }
+            // A change spreads through a room, a little less at each step. Where some probes follow it and
+            // others keep their means, patches of the light that was stay behind.
+            following = max(following, nearby.y - 1.0);
             if following > 0.0 {
                 let since = FOLLOWING_UPDATES - following;
                 keeps = 1.0 - max(FOLLOWING_FIRST - FOLLOWING_STEP * since, FOLLOWING_LAST);
@@ -259,15 +408,18 @@ fn main(
             st.seen = vec4<f32>(mix(sample, mean, keeps), variance, side * evidence, following);
         }
         shared_hysteresis = select(keeps, 1.0, inside);
+        shared_young = age < FIRST_SAMPLES && st.seen.w == 0.0;
+        share_with(cascade_idx, vec3<u32>(sx, sy, sz), req0.origin, prev_age > 0u, rays);
 
         // The mean describes one place, so a probe that moves starts another. One that followed a
         // change goes on from the few samples its mean then holds.
-        let restart = moved && prev_moves < RESTARTING_MOVES;
+        let restart = far && prev_moves < RESTARTING_MOVES;
         let next_age = select(select(min(averaged, 32u), prev_age, inside), 0u, restart);
         let next_moves = min(prev_moves + u32(moved), RESTARTING_MOVES);
         let next_kind = select(PROBE_STATE_ACTIVE, PROBE_STATE_INACTIVE, inside);
         st.state = next_kind | (next_age << 8u) | (next_moves << 16u);
         probe_states[probe_idx] = st;
+        probe_places[probe_idx] = probe_place(next_kind, next_offset, spacing);
     }
     workgroupBarrier();
 
@@ -281,42 +433,46 @@ fn main(
 
         var sum_rad = vec3<f32>(0.0);
         var sum_w = 0.0;
+        var nearness = 0.0;
         for (var r = 0u; r < rays; r = r + 1u) {
+            let w = max(dot(texel_dir, shared_dir[r]), 0.0);
+            nearness += w / clamp(shared_dist[r], TIGHTEST * spacing, WIDEST * spacing);
             if shared_kind[r] == 2u {
                 continue;
             }
-            let w = max(dot(texel_dir, shared_dir[r]), 0.0);
             sum_rad += shared_rad[r] * w;
             sum_w += w;
         }
         let new_irr = select(vec3<f32>(0.0), PI * sum_rad / sum_w, sum_w > 1e-4);
-        // Majercik 2019 perceptual gamma-5 encoding suppresses bright outdoor leaks
-        // across thin walls when blended with dark indoor probes.
-        let encoded_new = pow(max(new_irr, vec3<f32>(0.0)), vec3<f32>(0.2));
-
-        let blended = mix(encoded_new, held_light(probe_idx, texel).rgb, base_hysteresis);
-        staged_irr[slot * LIGHT_TEXELS + tid] = vec4<f32>(blended, 1.0);
+        let held = held_light(probe_idx, texel) * vec4<f32>(vec3<f32>(shared_gain), 1.0);
+        // The square root is near enough to linear that a mean of noisy samples is not much too dark, and
+        // still lets a dark room's own probes outweigh a bright one behind its wall.
+        var sample = sqrt(max(new_irr, vec3<f32>(0.0)));
+        var beside_light = vec3<f32>(0.0);
+        var beside_share = 0.0;
+        for (var i = 0u; i < 6u; i = i + 1u) {
+            let other = shared_beside[i];
+            if other.share > 0.0 {
+                beside_light += held_light(other.probe, texel).rgb * other.share;
+                beside_share += other.share;
+            }
+        }
+        beside_light *= shared_gain;
+        if shared_young {
+            sample = mix(sample, beside_light / max(beside_share, 1e-6), SHARED_FIRST * beside_share);
+        } else {
+            let most = base_hysteresis / max(1.0 - base_hysteresis, 1e-3);
+            sample = max(sample + min(SHARED, most) * (beside_light - held.rgb * beside_share), vec3<f32>(0.0));
+        }
+        let open_space = select(held.a, sum_w / nearness, sum_w > 1e-4);
+        staged_irr[slot * LIGHT_TEXELS + tid] = mix(vec4<f32>(sample, open_space), held, base_hysteresis);
     }
 
-    // Threads 0..63 looping over 10x10 = 100 interior distance texels. The mean is of nearness, so a
-    // direction that skims the edge of a roof counts as blocked and the sky past the edge does not
-    // light the room below.
-    let max_dist = spacing * 1.15;
+    // Threads 0..63 looping over 10x10 = 100 interior distance texels.
     for (var t = tid; t < DISTANCE_TEXELS; t = t + 64u) {
         let texel = vec2<u32>(t % PROBE_DISTANCE_SIDE, t / PROBE_DISTANCE_SIDE);
         let oct = ((vec2<f32>(texel) + vec2<f32>(0.5)) / f32(PROBE_DISTANCE_SIDE)) * 2.0 - vec2<f32>(1.0);
-        let texel_dir = oct_decode(oct);
-
-        var sum_near = 0.0;
-        var sum_w = 0.0;
-        for (var r = 0u; r < rays; r = r + 1u) {
-            let d = min(shared_dist[r], max_dist) * select(1.0, 0.2, shared_kind[r] == 2u);
-            let cos_w = max(dot(texel_dir, shared_dir[r]), 0.0);
-            let w = pow(cos_w, 64.0);
-            sum_near += w / max(d, 1e-3);
-            sum_w += w;
-        }
-        let distance = select(max_dist, sum_w / sum_near, sum_w > 1e-6);
+        let distance = rays_see(oct_decode(oct), rays, FURTHEST * spacing);
         staged_dist[slot * DISTANCE_TEXELS + t] = mix(distance, held_distance(probe_idx, texel), base_hysteresis);
     }
 }

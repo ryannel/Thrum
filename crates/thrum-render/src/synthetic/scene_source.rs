@@ -482,7 +482,7 @@ fn compose_probes(mut source: String, has_environment: bool) -> String {
         super::probe_volume::FORWARD_SLOTS,
     ));
     let old_irradiance = "fn ambient_irradiance(n: vec3<f32>, world_position: vec3<f32>, pixel_position: vec4<f32>) -> vec3<f32> {\n    return ambient_source(n);\n}";
-    let new_irradiance = "fn ambient_irradiance(n: vec3<f32>, world_position: vec3<f32>, pixel_position: vec4<f32>) -> vec3<f32> {\n    return probe_irradiance(world_position, n, ambient_source(n));\n}";
+    let new_irradiance = "fn ambient_irradiance(n: vec3<f32>, world_position: vec3<f32>, pixel_position: vec4<f32>) -> vec3<f32> {\n    return probe_irradiance(world_position, n, probe_volume.eye.xyz, ambient_source(n));\n}";
     let (head, tail) = source
         .split_once(old_irradiance)
         .expect("probe composition requires ambient_irradiance");
@@ -694,7 +694,11 @@ fn late_far_light(at: vec3<f32>, normal: vec3<f32>, sky: vec3<f32>) -> vec3<f32>
         given(shadowed, "sun_visibility(input, receiver)", "1.0"),
         given(shadowed, "point_sun_visibility(at)", "1.0"),
         given(cloud, "cloud_factor(at)", "1.0"),
-        given(probes, "probe_irradiance(at, normal, sky)", "sky"),
+        given(
+            probes,
+            "probe_irradiance(at, normal, probe_volume.eye.xyz, sky)",
+            "sky"
+        ),
         wgsl!("synthetic/forward/late_light.wgsl"),
     )
 }
