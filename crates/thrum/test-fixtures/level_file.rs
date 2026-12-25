@@ -118,7 +118,7 @@ fn scene(scene: &mut Scene) {
         .property("gold", |chest: &mut Chest, gold: u32| chest.gold = gold)
         .property("open", |chest: &mut Chest, open: bool| chest.open = open)
         .property("courage", |guard: &mut Guard, courage: Num| {
-            guard.courage = courage
+            guard.courage = courage;
         });
     scene.on_enter(arrive);
     scene.rules(walk);

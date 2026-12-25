@@ -130,7 +130,7 @@ fn brought(text: &mut String, name: &str, level: &Brought) -> fmt::Result {
         let mut solid = stands(&model.solid);
         for (many, how) in [(model.air, "not solid"), (model.boxes, "as a box")] {
             if many == model.copies && many > 0 {
-                solid = how.to_owned();
+                how.clone_into(&mut solid);
             } else if many > 0 {
                 write!(solid, "; {many} {how}").expect("words go into a String");
             }

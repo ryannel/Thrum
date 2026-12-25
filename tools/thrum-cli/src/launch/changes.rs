@@ -474,7 +474,7 @@ mod tests {
                 {"name": name},
             ]);
             let meshes = [("House", vec![Part::cuboid([0.0; 3], [1.0; 3])])];
-            let bytes = thrum_cook::demo::level_glb(&meshes, nodes, json!({}));
+            let bytes = thrum_cook::demo::level_glb(&meshes, &nodes, &json!({}));
             fs::write(&level, bytes)?;
             let stamp = Models::default().stamp(root.path(), &level)?;
             Ok(stamp.ok_or("an unreadable level")?)

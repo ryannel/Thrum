@@ -36,7 +36,7 @@ impl Folder {
         self.0.as_ref().join(name)
     }
 
-    fn save(&self, name: &str, nodes: Json, rest: Json) {
+    fn save(&self, name: &str, nodes: &Json, rest: &Json) {
         let file = self.path(name);
         std::fs::create_dir_all(file.parent().expect("a folder")).expect("a folder");
         std::fs::write(file, level_glb(&meshes(), nodes, rest)).expect("a level");
@@ -58,7 +58,7 @@ fn a_file_brings_its_houses_lamps_cameras_marks_and_what_its_maker_wrote_on_them
     let folder = Folder::new("level-whole");
     folder.save(
         "town/village.level.glb",
-        json!([
+        &json!([
             {"name": "Street", "children": [1, 2], "translation": [10, 0, 0]},
             {"name": "House", "mesh": 0},
             {"name": "House.001", "mesh": 0, "translation": [5, 0, 0], "scale": [1, 2, 1],
@@ -72,7 +72,7 @@ fn a_file_brings_its_houses_lamps_cameras_marks_and_what_its_maker_wrote_on_them
              "extras": {"prefab": "guard", "courage": 0.5, "_own": 1, "round": [1, 2]}},
             {"name": "Scale man-noimp", "mesh": 0},
         ]),
-        json!({
+        &json!({
             "cameras": [{"type": "perspective", "perspective": {"yfov": 0.8, "znear": 0.1}}],
             "extensionsUsed": ["KHR_lights_punctual"],
             "extensions": {"KHR_lights_punctual": {"lights": [
@@ -130,7 +130,7 @@ fn a_file_brings_its_houses_lamps_cameras_marks_and_what_its_maker_wrote_on_them
             ),
         ]
     );
-    assert!(found.notes.is_empty());
+    assert_eq!(found.notes, Vec::new());
     let (records, whole) = crate::sdk_catalog(folder.0.as_ref()).expect("a catalog");
     assert!(whole, "{records}");
     let records: Vec<Json> = serde_json::from_str(&records).expect("records");
@@ -149,7 +149,7 @@ fn a_shape_that_names_an_object_is_that_objects_and_any_other_stands_by_itself()
     let folder = Folder::new("level-shapes");
     folder.save(
         "yard.level.glb",
-        json!([
+        &json!([
             {"name": "Barn", "mesh": 0, "translation": [4, 0, 0]},
             {"name": "Barn.001", "mesh": 0, "translation": [9, 0, 0]},
             {"name": "UCX_Barn_01", "mesh": 1, "translation": [4, 0, 0], "scale": [0.5, 0.5, 0.5]},
@@ -161,7 +161,7 @@ fn a_shape_that_names_an_object_is_that_objects_and_any_other_stands_by_itself()
             {"name": "Crate", "mesh": 0, "extras": {"solid": "box"}},
             {"name": "Odd", "mesh": 0, "extras": {"solid": "maybe"}},
         ]),
-        json!({}),
+        &json!({}),
     );
     let (scenery, _) = folder.read(&[]);
     let level = &scenery.levels[0];
@@ -214,11 +214,11 @@ fn a_level_saved_with_a_house_moved_works_nothing_out_again() {
     let save = |at: i32| {
         folder.save(
             "yard.level.glb",
-            json!([
+            &json!([
                 {"name": "House", "mesh": 0, "translation": [at, 0, 0]},
                 {"name": "Gate", "mesh": 1},
             ]),
-            json!({}),
+            &json!({}),
         );
     };
     save(3);
@@ -262,9 +262,9 @@ fn copies_that_an_exporter_wrote_as_one_object_each_have_a_place() {
     // The places are the corners of the first box: four vectors of three numbers.
     folder.save(
         "wood.level.glb",
-        json!([{"name": "Tree", "mesh": 0, "extensions": {"EXT_mesh_gpu_instancing":
+        &json!([{"name": "Tree", "mesh": 0, "extensions": {"EXT_mesh_gpu_instancing":
             {"attributes": {"TRANSLATION": 0}}}}]),
-        json!({"extensionsUsed": ["EXT_mesh_gpu_instancing"]}),
+        &json!({"extensionsUsed": ["EXT_mesh_gpu_instancing"]}),
     );
     let (scenery, _) = folder.read(&[]);
     let level = &scenery.levels[0];
@@ -276,12 +276,12 @@ fn a_file_that_cannot_be_read_names_the_object_as_its_maker_does() {
     let folder = Folder::new("level-wrong");
     folder.save(
         "yard.level.glb",
-        json!([
+        &json!([
             {"name": "House", "mesh": 0},
             {"name": "Flat", "mesh": 0, "scale": [1, 0, 1]},
             {"name": "Eye", "camera": 0},
         ]),
-        json!({"cameras": [{"type": "orthographic", "orthographic":
+        &json!({"cameras": [{"type": "orthographic", "orthographic":
             {"xmag": 1, "ymag": 1, "zfar": 10, "znear": 0.1}}]}),
     );
     let bytes = std::fs::read(folder.path("yard.level.glb")).expect("the file");

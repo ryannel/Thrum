@@ -4,14 +4,15 @@
 //! for as long as the program does. A shape names it by reference, so a body made of one is as cheap
 //! to copy as a box.
 
-use std::collections::HashMap;
+use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::fmt;
-use std::sync::{OnceLock, RwLock};
 
 use thrum_core::profile::{Number, StateEncode as _};
 
 use crate::{Vector3, n};
 
+mod kept;
 mod near;
 mod solid;
 
@@ -35,10 +36,10 @@ pub(crate) struct Edge {
 #[derive(Debug)]
 pub(crate) struct Net {
     /// The corners of all faces, one after the other, each anticlockwise as seen from outside.
-    around: Vec<u8>,
+    around: Cow<'static, [u8]>,
     /// Where each face ends in that list.
-    ends: Vec<u16>,
-    pub(crate) edges: Vec<Edge>,
+    ends: Cow<'static, [u16]>,
+    pub(crate) edges: Cow<'static, [Edge]>,
 }
 
 impl Net {
@@ -50,9 +51,9 @@ impl Net {
             ends.push(end);
         }
         Ok(Self {
-            around: faces.concat(),
-            ends,
-            edges: edges(faces)?,
+            around: faces.concat().into(),
+            ends: ends.into(),
+            edges: edges(faces)?.into(),
         })
     }
 
@@ -113,13 +114,6 @@ impl fmt::Display for HullError {
 
 impl std::error::Error for HullError {}
 
-type Known = RwLock<HashMap<u64, &'static ConvexHull>>;
-
-fn known() -> &'static Known {
-    static KNOWN: OnceLock<Known> = OnceLock::new();
-    KNOWN.get_or_init(Known::default)
-}
-
 impl ConvexHull {
     /// The hull of these corners and faces, which this program keeps from now on. Each face names
     /// its corners anticlockwise as seen from outside.
@@ -131,16 +125,13 @@ impl ConvexHull {
         if let Some(hull) = Self::find(id) {
             return Ok(hull);
         }
-        let hull: &'static Self = Box::leak(Box::new(Self::new(id, corners, faces)?));
-        let mut known = known().write().unwrap_or_else(|held| held.into_inner());
-        Ok(known.entry(id).or_insert(hull))
+        Ok(kept::keep(Self::new(id, corners, faces)?))
     }
 
     /// A hull that this program keeps, by its number.
     #[must_use]
     pub fn find(id: u64) -> Option<&'static Self> {
-        let known = known().read().unwrap_or_else(|held| held.into_inner());
-        known.get(&id).copied()
+        kept::find(id)
     }
 
     fn new(id: u64, corners: &[Vector3], faces: &[Vec<u8>]) -> Result<Self, HullError> {
@@ -252,14 +243,12 @@ impl ConvexHull {
     }
 
     /// Its volume at a size along each axis.
-    #[must_use]
     pub fn volume(&self, size: Vector3) -> Number {
         self.volume * (size.x * size.y * size.z).abs()
     }
 
     /// The second moments of its volume about its middle at a size along each axis, for a density of
     /// one: `xx yy zz xy xz yz`.
-    #[must_use]
     pub fn moments(&self, size: Vector3) -> [Number; 6] {
         let whole = (size.x * size.y * size.z).abs();
         let [xx, yy, zz, xy, xz, yz] = self.moments;
@@ -275,7 +264,6 @@ impl ConvexHull {
     }
 
     /// How far its farthest corner is from its middle at a size along each axis.
-    #[must_use]
     pub fn reach(&self, size: Vector3) -> Number {
         self.corners.iter().fold(Number::ZERO, |reach, corner| {
             let at = Vector3::new(corner.x * size.x, corner.y * size.y, corner.z * size.z);
@@ -305,7 +293,7 @@ fn print(corners: &[Vector3], faces: &[Vec<u8>]) -> u64 {
 
 /// Every edge with the two faces that share it.
 fn edges(faces: &[Vec<u8>]) -> Result<Vec<Edge>, HullError> {
-    let mut half = HashMap::new();
+    let mut half = BTreeMap::new();
     for (index, face) in (0_u8..).zip(faces) {
         for at in 0..face.len() {
             let ends = [face[at], face[(at + 1) % face.len()]];

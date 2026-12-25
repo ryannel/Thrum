@@ -14,6 +14,7 @@ use crate::{
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
+    fmt::Write as _,
     io,
     path::{Path, PathBuf},
     thread,
@@ -48,7 +49,7 @@ fn write_content(base: &Path, root: &Path) -> Result<()> {
     if let Ok(scenery) = fs::read(base.join(catalog::SCENERY)) {
         let mut digits = String::with_capacity(scenery.len() * 2);
         for byte in scenery {
-            digits.push_str(&format!("{byte:02x}"));
+            write!(digits, "{byte:02x}")?;
         }
         entries.insert(catalog::SCENERY.into(), digits);
     }

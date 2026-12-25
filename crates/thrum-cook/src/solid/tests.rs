@@ -154,7 +154,7 @@ fn a_bucket_holds_what_is_put_in_it() {
 
 #[test]
 fn a_sheet_has_a_hull_with_a_little_depth_and_a_line_has_none() {
-    let sheet = vec![
+    let sheet = [
         [Vec3::ZERO, Vec3::X, Vec3::new(1.0, 0.0, 1.0)],
         [Vec3::ZERO, Vec3::new(1.0, 0.0, 1.0), Vec3::Z],
     ];

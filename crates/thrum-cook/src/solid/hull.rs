@@ -9,6 +9,8 @@ use thrum_scenery::Hull;
 pub(crate) const CORNERS: usize = 32;
 /// The most hulls of one model, which is the most parts that a collider holds.
 pub(crate) const HULLS: usize = 8;
+/// Judging a place to cut needs no more corners than this.
+const JUDGED: usize = 400;
 
 /// A hull while it is worked on: its corners, and triangles that face out.
 #[derive(Clone)]
@@ -303,8 +305,6 @@ impl Portion {
                     .map(|at| (axis, at)),
             );
         }
-        // Judging a place needs no more than a few hundred corners.
-        const JUDGED: usize = 400;
         let mut best: Option<(f64, [Soup; 2])> = None;
         for (axis, at) in places {
             let halves = parted(&self.soup, axis, at);
@@ -385,7 +385,9 @@ fn pieces(soup: Soup) -> Vec<Soup> {
     let mut faces = Vec::with_capacity(soup.len());
     for triangle in &soup {
         let corners = triangle.map(|corner| {
-            let place = corner.to_array().map(|at| (at * 1e5).round() as i64);
+            // Adding nothing makes one number of the two that are zero.
+            let near = corner.to_array().map(|at| (at * 1e5).round() + 0.0);
+            let place = near.map(f64::to_bits);
             *names.entry(place).or_insert_with(|| {
                 of.push(of.len());
                 of.len() - 1

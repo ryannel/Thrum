@@ -1,9 +1,5 @@
 //! What a game knows of its model files: how solid each is, and what a level file holds.
 
-#![expect(
-    clippy::needless_pass_by_value,
-    reason = "rules take their parameters by value"
-)]
 use thrum::prelude::*;
 use thrum::{RulesModule, TestGame};
 use thrum_scenery::{By, Hull, Scenery, Solids, Surface};
@@ -308,12 +304,11 @@ fn a_model_that_moves_rolls_stands_and_is_open_as_it_looks() {
     assert!((at(above).y - 1).abs() < num(0.03), "{:?}", at(above));
     // Under the seat, between the legs, is open. The seat is not.
     let open = game.run(|space: Space3d<'_>| {
-        let hits = [num(0.5), num(0.95)].map(|height| {
+        [num(0.5), num(0.95)].map(|height| {
             let from = vec3(6, height, 32);
             let way = space.ray(from, from - vec3(0, 0, 4));
             way.first_hit().is_none()
-        });
-        hits
+        })
     });
     assert_eq!(open.unwrap(), [true, false]);
     // The level file brought its gate.

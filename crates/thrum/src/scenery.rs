@@ -300,15 +300,20 @@ pub(crate) fn solid(asset: ModelAsset) -> Option<&'static Solid> {
     table(|table| table.solids.get(&id).copied())
 }
 
-/// A hull of one of the game's models, by its number, as a kept world names it.
+/// Keep the hulls of every model, which a kept world names by their numbers.
+pub(crate) fn keep_hulls() {
+    table(|table| {
+        for solid in table.solids.values() {
+            solid.hulls();
+        }
+    });
+}
+
+/// A hull of one of the game's models, by its number.
 pub(crate) fn hull(id: u64) -> Option<&'static ConvexHull> {
     ConvexHull::find(id).or_else(|| {
         // Nothing has asked for the hulls of that model yet.
-        table(|table| {
-            for solid in table.solids.values() {
-                solid.hulls();
-            }
-        });
+        keep_hulls();
         ConvexHull::find(id)
     })
 }

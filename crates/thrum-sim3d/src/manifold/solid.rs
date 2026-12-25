@@ -151,7 +151,8 @@ pub(super) fn solid_solid(first: Shape, second: Shape, margin: Number) -> Contac
         for b in &rims[..count] {
             let cross = a.along.cross(b.along);
             let forward = a.leads(cross) && b.leads(-cross);
-            if !forward && !(a.leads(-cross) && b.leads(cross)) {
+            let back = || a.leads(-cross) && b.leads(cross);
+            if !(forward || back()) {
                 continue;
             }
             let size = cross.length();

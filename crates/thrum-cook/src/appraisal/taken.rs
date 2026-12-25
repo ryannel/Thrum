@@ -260,7 +260,7 @@ impl Drawn {
                 let corners = triangles.iter().flatten().copied();
                 corners.reduce(pick).unwrap_or_default().to_array()
             };
-            let corners = triangles.iter().flatten().map(|corner| corner.to_array());
+            let corners = triangles.iter().flatten().map(Vec3::to_array);
             let corners: Vec<[f32; 3]> = corners.collect();
             let normals: Vec<[f32; 3]> = triangles
                 .iter()

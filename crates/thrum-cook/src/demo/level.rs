@@ -11,7 +11,7 @@ use super::model::Part;
 /// # Panics
 /// `nodes` is no list, or `rest` no object.
 #[must_use]
-pub fn level_glb(meshes: &[(&str, Vec<Part>)], nodes: Value, rest: Value) -> Vec<u8> {
+pub fn level_glb(meshes: &[(&str, Vec<Part>)], nodes: &Value, rest: &Value) -> Vec<u8> {
     let mut bin = Vec::new();
     let (mut views, mut accessors, mut written) = (Vec::new(), Vec::new(), Vec::new());
     let mut accessor = |bytes: &[u8], count: usize, kind: &str, component: u32, ends: Value| {

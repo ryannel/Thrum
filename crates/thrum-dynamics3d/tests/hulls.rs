@@ -1,4 +1,9 @@
 //! Bodies made of hulls: they stand on their faces, stack, roll and are kept in a saved world.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "what is expected is worked out in plain floats, beside the numbers under test"
+)]
+
 use thrum_core::{
     StableId,
     profile::{Digest, Number as N, StateBytes, StateDecode as _, StateEncode as _, StateReader},

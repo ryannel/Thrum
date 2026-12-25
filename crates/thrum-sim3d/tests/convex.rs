@@ -1,5 +1,10 @@
 //! Hulls against the shapes that are known to be right.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "what is expected is worked out in plain floats, beside the numbers under test"
+)]
+
 use thrum_core::profile::Number as N;
 use thrum_sim3d::{
     ConvexHull, HullError, PartShape, Shape, SweepGap, UnitTurn, Vector3, contact_manifold, depth,
@@ -36,7 +41,7 @@ fn cube(at: Vector3, half: [f32; 3]) -> &'static ConvexHull {
             at + v(side(0), side(1), side(2))
         })
         .collect();
-    ConvexHull::keep(&corners, &CUBE.map(Vec::from)).unwrap()
+    ConvexHull::keep(&corners, &CUBE.map(Vec::from)).expect("a cube")
 }
 
 /// A drum on its end: `sides` corners round each lid.
@@ -56,7 +61,7 @@ fn drum(sides: u8, radius: f32, half: f32) -> &'static ConvexHull {
         let next = (side + 1) % sides;
         vec![side, next, next + sides, side + sides]
     }));
-    ConvexHull::keep(&corners, &faces).unwrap()
+    ConvexHull::keep(&corners, &faces).expect("a drum")
 }
 
 /// Turns and places that a small generator picks.
@@ -74,7 +79,7 @@ impl Dice {
 
     fn turn(&mut self) -> UnitTurn {
         let [w, x, y, z] = [0; 4].map(|_| N::literal(self.next()));
-        UnitTurn::new(w, x, y, z).unwrap()
+        UnitTurn::new(w, x, y, z).expect("a turn")
     }
 }
 
@@ -111,7 +116,7 @@ fn faces_that_do_not_close_are_no_hull() {
         v(0.0, 0.0, 1.0),
     ];
     let mut faces = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]].map(Vec::from);
-    ConvexHull::keep(&corners, &faces).unwrap();
+    ConvexHull::keep(&corners, &faces).expect("a cube");
     assert_eq!(
         ConvexHull::keep(&corners[..3], &faces),
         Err(HullError::Corners)

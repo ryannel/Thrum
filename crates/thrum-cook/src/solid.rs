@@ -106,8 +106,8 @@ pub(crate) fn named(name: &str) -> (Role, &str) {
 pub(crate) fn role(node: &gltf::Node<'_>) -> (Role, Option<String>) {
     let (role, _) = named(node.name().unwrap_or_default());
     let mesh = node.mesh();
-    let asked = property(node.extras().as_ref())
-        .or_else(|| property(mesh.as_ref().and_then(|mesh| mesh.extras().as_ref())));
+    let asked = property(node.extras().as_deref())
+        .or_else(|| property(mesh.as_ref().and_then(|mesh| mesh.extras().as_deref())));
     let Some(asked) = asked else {
         return (role, None);
     };
@@ -148,7 +148,7 @@ pub(crate) fn role(node: &gltf::Node<'_>) -> (Role, Option<String>) {
     }
 }
 
-fn property(extras: Option<&Box<gltf::json::extras::RawValue>>) -> Option<serde_json::Value> {
+fn property(extras: Option<&gltf::json::extras::RawValue>) -> Option<serde_json::Value> {
     let extras: serde_json::Value = serde_json::from_str(extras?.get()).ok()?;
     extras.get("solid").cloned()
 }

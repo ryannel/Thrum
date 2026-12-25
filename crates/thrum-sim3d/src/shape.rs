@@ -135,7 +135,6 @@ impl Shape {
     }
 
     /// How far a hull or a box holds a ball about its middle, or zero for the other shapes.
-    #[must_use]
     pub fn inner_radius(self) -> Number {
         let (Self::Hull { center, .. } | Self::Cuboid { center, .. }) = self else {
             return Number::ZERO;
@@ -153,12 +152,11 @@ impl Shape {
     #[must_use]
     pub fn boxed(self) -> (Vector3, [Vector3; 3]) {
         let half = Number::ONE / n(2);
-        let (low, high, center, axes) = match self {
-            Self::Hull { hull, center, axes } => (hull.low, hull.high, center, axes),
-            _ => {
-                let (low, high) = self.bounds();
-                (low, high, Vector3::ZERO, Vector3::AXES)
-            }
+        let (low, high, center, axes) = if let Self::Hull { hull, center, axes } = self {
+            (hull.low, hull.high, center, axes)
+        } else {
+            let (low, high) = self.bounds();
+            (low, high, Vector3::ZERO, Vector3::AXES)
         };
         let [middle, extent] = [(low + high) * half, (high - low) * half];
         let along = |[x, y, z]: [Vector3; 3]| [x * extent.x, y * extent.y, z * extent.z];

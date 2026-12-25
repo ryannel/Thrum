@@ -138,13 +138,12 @@ pub(crate) fn one<'k>(
     let mut hasher = solid::printer();
     solid::print(&mut hasher, &parts);
     let source = solid::printed(&hasher);
-    let study = match known(&name, source) {
-        Some(solids) => Study::known(solids, source),
-        None => {
-            let mut study = solid::study(&name, &parts);
-            study.solids.source = source;
-            study
-        }
+    let study = if let Some(solids) = known(&name, source) {
+        Study::known(solids, source)
+    } else {
+        let mut study = solid::study(&name, &parts);
+        study.solids.source = source;
+        study
     };
     Ok(File {
         name,

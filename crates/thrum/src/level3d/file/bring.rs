@@ -103,31 +103,27 @@ pub(crate) fn bring_in(
         .iter()
         .position(|piece| matches!(&piece.solid, Solid::File(known) if known.level == plan.level));
     let next = Arc::new(Known::of(plan, &objects));
-    let before = match known {
-        Some(at) => {
-            let Solid::File(before) =
-                std::mem::replace(&mut recipe.pieces[at].solid, Solid::File(next))
-            else {
-                unreachable!("a level file's own piece");
-            };
-            before
-        }
-        None => {
-            recipe.next += 1;
-            recipe.pieces.push(Piece {
-                id: LevelPiece(recipe.next),
-                solid: Solid::File(next),
-                made: plan.made,
-                feel: Feel::default(),
-                from: None,
-            });
-            Arc::new(Known {
-                level: plan.level,
-                print: 0,
-                marks: Vec::new(),
-                objects: Vec::new(),
-            })
-        }
+    let before = if let Some(at) = known {
+        let solid = &mut recipe.pieces[at].solid;
+        let Solid::File(before) = std::mem::replace(solid, Solid::File(next)) else {
+            unreachable!("a level file's own piece");
+        };
+        before
+    } else {
+        recipe.next += 1;
+        recipe.pieces.push(Piece {
+            id: LevelPiece(recipe.next),
+            solid: Solid::File(next),
+            made: plan.made,
+            feel: Feel::default(),
+            from: None,
+        });
+        Arc::new(Known {
+            level: plan.level,
+            print: 0,
+            marks: Vec::new(),
+            objects: Vec::new(),
+        })
     };
     let was = |object: u64, spawned: bool| {
         let taken = before.get(object);

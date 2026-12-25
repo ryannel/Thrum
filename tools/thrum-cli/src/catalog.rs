@@ -1479,7 +1479,7 @@ pub mod r#props {
                 "House",
                 vec![thrum_cook::demo::Part::cuboid([0.0; 3], [1.0; 3])],
             )];
-            let bytes = thrum_cook::demo::level_glb(&house, nodes, json!({"cameras": eye}));
+            let bytes = thrum_cook::demo::level_glb(&house, &nodes, &json!({"cameras": eye}));
             fs::write(assets.join("village.level.glb"), bytes)
         };
         save(1)?;

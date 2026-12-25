@@ -143,7 +143,7 @@ fn a_level_says_what_it_brings_in_and_what_it_leaves_out() {
     });
     let house = [("House", vec![Part::cuboid([0.0, 1.0, 0.0], [1.0; 3])])];
     let path = folder.join("yard.level.glb");
-    crate::fs::write(&path, level_glb(&house, nodes, rest)).expect("a file");
+    crate::fs::write(&path, level_glb(&house, &nodes, &rest)).expect("a file");
     let own = super::appraise(&path).expect("a level");
     let said = super::words::report("yard.level.glb", &own).expect("words");
     for line in [

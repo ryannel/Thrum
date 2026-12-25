@@ -68,7 +68,8 @@ fn streets() -> [FixedLevel; 2] {
     let mut builder = PieceBuilder::default();
     let mut pieces = [Vec::new(), Vec::new()];
     for at in 0..12 {
-        let (cos, sin) = [(1, 0), (0, 1), (-1, 0), (3, 4)][at as usize % 4];
+        let (cos, sin) =
+            [(1, 0), (0, 1), (-1, 0), (3, 4)][usize::try_from(at).expect("a place") % 4];
         let by = ratio(1 + at % 3, if at % 4 == 3 { 10 } else { 2 });
         let side = if at % 5 == 0 { -by } else { by };
         let placement = MeshPlacement {

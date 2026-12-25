@@ -68,11 +68,11 @@ fn welded(soup: &[[Vec3; 3]]) -> Surface {
             triangles.push(named);
         }
     }
-    used(corners, triangles)
+    used(&corners, triangles)
 }
 
 /// Only the corners that a triangle has.
-fn used(corners: Vec<[f32; 3]>, triangles: Vec<[u32; 3]>) -> Surface {
+fn used(corners: &[[f32; 3]], triangles: Vec<[u32; 3]>) -> Surface {
     let mut names = vec![u32::MAX; corners.len()];
     let mut kept = Vec::new();
     let triangles = triangles
@@ -108,7 +108,7 @@ fn simplified(own: &Surface, allowed: f32) -> Surface {
         meshopt::SimplifyOptions::ErrorAbsolute,
         Some(&mut error),
     );
-    used(own.corners.clone(), fewer.as_chunks::<3>().0.to_vec())
+    used(&own.corners, fewer.as_chunks::<3>().0.to_vec())
 }
 
 /// How far two surfaces lie apart at most, where a few thousand looks find it.

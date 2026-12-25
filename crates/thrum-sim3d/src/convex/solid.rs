@@ -1,6 +1,6 @@
 //! A shape as corners and faces, where a query has put it.
 
-use std::sync::OnceLock;
+use std::borrow::Cow;
 
 use thrum_core::profile::Number;
 
@@ -31,26 +31,42 @@ impl Rim {
     }
 }
 
-fn cube() -> &'static Net {
-    static NET: OnceLock<Net> = OnceLock::new();
-    NET.get_or_init(|| {
-        // Bit `i` of a corner says on which side it is of axis `i`.
-        let faces = [
-            [1, 3, 7, 5],
-            [0, 4, 6, 2],
-            [2, 6, 7, 3],
-            [0, 1, 5, 4],
-            [4, 5, 7, 6],
-            [0, 2, 3, 1],
-        ];
-        Net::new(&faces.map(Vec::from)).expect("a cube is closed")
-    })
+const fn edge(ends: [u8; 2], faces: [u8; 2]) -> Edge {
+    Edge { ends, faces }
 }
 
-fn plate() -> &'static Net {
-    static NET: OnceLock<Net> = OnceLock::new();
-    NET.get_or_init(|| Net::new(&[vec![0, 1, 2], vec![2, 1, 0]]).expect("a triangle has two sides"))
-}
+/// Bit `i` of a corner says on which side it is of axis `i`.
+static CUBE: Net = Net {
+    around: Cow::Borrowed(&[
+        1, 3, 7, 5, 0, 4, 6, 2, 2, 6, 7, 3, 0, 1, 5, 4, 4, 5, 7, 6, 0, 2, 3, 1,
+    ]),
+    ends: Cow::Borrowed(&[4, 8, 12, 16, 20, 24]),
+    edges: Cow::Borrowed(&[
+        edge([1, 3], [0, 5]),
+        edge([3, 7], [0, 2]),
+        edge([0, 4], [1, 3]),
+        edge([4, 6], [1, 4]),
+        edge([2, 6], [2, 1]),
+        edge([6, 7], [2, 4]),
+        edge([0, 1], [3, 5]),
+        edge([1, 5], [3, 0]),
+        edge([4, 5], [4, 3]),
+        edge([5, 7], [4, 0]),
+        edge([0, 2], [5, 1]),
+        edge([2, 3], [5, 2]),
+    ]),
+};
+
+/// A triangle has two sides.
+static PLATE: Net = Net {
+    around: Cow::Borrowed(&[0, 1, 2, 2, 1, 0]),
+    ends: Cow::Borrowed(&[3, 6]),
+    edges: Cow::Borrowed(&[
+        edge([0, 1], [0, 1]),
+        edge([1, 2], [0, 1]),
+        edge([0, 2], [1, 0]),
+    ]),
+};
 
 impl Solid {
     pub(crate) fn new(shape: Shape, origin: Vector3) -> Self {
@@ -78,7 +94,7 @@ impl Solid {
                             }
                         });
                 }
-                (8, Some(cube()))
+                (8, Some(&CUBE))
             }
             Shape::Hull { hull, center, axes } => {
                 let center = center - origin;
@@ -89,7 +105,7 @@ impl Solid {
             }
             Shape::Triangle { corners: own } => {
                 corners[..3].copy_from_slice(&own.map(|corner| corner - origin));
-                (3, Some(plate()))
+                (3, Some(&PLATE))
             }
         };
         Self {
@@ -169,16 +185,30 @@ impl Solid {
 
     /// The face that looks the most against a direction, with its normal.
     pub(crate) fn facing(&self, against: Vector3) -> Option<(usize, &'static [u8], Vector3)> {
-        let mut best: Option<(Number, (usize, &[u8], Vector3))> = None;
+        let mut best: Option<(Number, usize, &[u8], Vector3)> = None;
         for (index, face) in self.faces().enumerate() {
             let Some(normal) = self.normal(face) else {
                 continue;
             };
             let along = normal.dot(against);
-            if best.is_none_or(|(least, _)| along < least) {
-                best = Some((along, (index, face, normal)));
+            if best.is_none_or(|(least, ..)| along < least) {
+                best = Some((along, index, face, normal));
             }
         }
-        best.map(|(_, face)| face)
+        best.map(|(_, index, face, normal)| (index, face, normal))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_box_and_a_triangle_are_joined_as_their_faces_say() {
+        for net in [&CUBE, &PLATE] {
+            let faces: Vec<Vec<u8>> = net.faces().map(Vec::from).collect();
+            let made = Net::new(&faces).expect("closed");
+            assert_eq!((&made.ends, &made.edges), (&net.ends, &net.edges));
+        }
     }
 }

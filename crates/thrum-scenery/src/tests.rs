@@ -91,7 +91,7 @@ fn a_file_that_is_cut_or_changed_is_refused_and_never_stops_the_reader() {
         let mut changed = bytes.clone();
         changed[at] ^= 0xff;
         // Many changes are another good file. What counts is that none stops the reader.
-        let _ = Scenery::from_bytes(&changed);
+        drop(Scenery::from_bytes(&changed));
     }
     let mut old = bytes;
     old[4] = 9;

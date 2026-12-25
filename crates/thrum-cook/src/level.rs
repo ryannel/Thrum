@@ -145,7 +145,7 @@ pub(crate) fn read(
                 .to_owned(),
         );
     }
-    reader.whose()?;
+    reader.whose();
     let mut out = reader.out;
     if out.level.things.is_empty() {
         return Err(CookError::Unreadable {
@@ -497,16 +497,12 @@ impl Reader<'_> {
         }
         let index = u32::try_from(self.out.pieces.len()).expect("fewer meshes than numbers");
         let own = mesh.name().unwrap_or(object);
-        let name = (1..)
-            .map(|copy| {
-                if copy == 1 {
-                    own.to_owned()
-                } else {
-                    format!("{own}~{copy}")
-                }
-            })
-            .find(|name| self.out.pieces.iter().all(|piece| piece.name != *name))
-            .expect("some number is free");
+        let mut name = own.to_owned();
+        let mut copy = 1;
+        while self.out.pieces.iter().any(|piece| piece.name == name) {
+            copy += 1;
+            name = format!("{own}~{copy}");
+        }
         self.known.insert((mesh.index(), key), index);
         self.out.pieces.push(Piece {
             name,
@@ -530,7 +526,7 @@ impl Reader<'_> {
 
     /// Give each shape that is only solid to the object it names or hangs under, and let what is
     /// left stand by itself.
-    fn whose(&mut self) -> Result<(), CookError> {
+    fn whose(&mut self) {
         // The things that already lent their shapes to a model, whose other copies share them.
         let mut lent: HashMap<u32, usize> = HashMap::new();
         for shape in std::mem::take(&mut self.unseen) {
@@ -586,7 +582,6 @@ impl Reader<'_> {
                 role: Role::Unseen(shape.form),
             });
         }
-        Ok(())
     }
 
     /// Where the copies of an object stand that an exporter wrote as one.
@@ -606,9 +601,9 @@ impl Reader<'_> {
             let found = index.and_then(|index| self.document.accessors().nth(index));
             found.map(Some).ok_or_else(broken)
         };
-        let moved = accessor("TRANSLATION")?.map(|own| self.floats::<3>(own).ok_or_else(broken));
-        let turned = accessor("ROTATION")?.map(|own| self.floats::<4>(own).ok_or_else(broken));
-        let sized = accessor("SCALE")?.map(|own| self.floats::<3>(own).ok_or_else(broken));
+        let moved = accessor("TRANSLATION")?.map(|own| self.floats::<3>(&own).ok_or_else(broken));
+        let turned = accessor("ROTATION")?.map(|own| self.floats::<4>(&own).ok_or_else(broken));
+        let sized = accessor("SCALE")?.map(|own| self.floats::<3>(&own).ok_or_else(broken));
         let (moved, turned, sized) = (moved.transpose()?, turned.transpose()?, sized.transpose()?);
         let count = [
             moved.as_ref().map(Vec::len),
@@ -632,7 +627,7 @@ impl Reader<'_> {
     }
 
     /// The vectors of an accessor, whose whole numbers stand for shares of one.
-    fn floats<const N: usize>(&self, accessor: gltf::Accessor<'_>) -> Option<Vec<[f32; N]>> {
+    fn floats<const N: usize>(&self, accessor: &gltf::Accessor<'_>) -> Option<Vec<[f32; N]>> {
         use gltf::accessor::DataType;
         let view = accessor.view()?;
         let bytes = &self.buffers.get(view.buffer().index())?.0;
@@ -711,19 +706,16 @@ impl Reader<'_> {
         let Some(extras) = node.extras() else {
             return Vec::new();
         };
-        match serde_json::from_str::<Json>(extras.get()) {
-            Ok(Json::Object(own)) => own
-                .iter()
-                .filter(|(name, _)| !name.starts_with('_'))
-                .filter_map(|(name, value)| Some((name.clone(), property(value, 0)?)))
-                .collect(),
-            _ => {
-                self.note(format!(
-                    "the properties of '{name}' are no names with values, and are left out"
-                ));
-                Vec::new()
-            }
-        }
+        let Ok(Json::Object(own)) = serde_json::from_str::<Json>(extras.get()) else {
+            self.note(format!(
+                "the properties of '{name}' are no names with values, and are left out"
+            ));
+            return Vec::new();
+        };
+        own.iter()
+            .filter(|(name, _)| !name.starts_with('_'))
+            .filter_map(|(name, value)| Some((name.clone(), property(value, 0)?)))
+            .collect()
     }
 }
 
