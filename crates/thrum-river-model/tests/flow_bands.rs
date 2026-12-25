@@ -87,7 +87,7 @@ fn stream(river: bool) -> (Grid, Map) {
             levels[i] = 0.0;
             currents[i] = [speed, 0.0];
             footprint[i] = true;
-            gains[i] = profile.chop_gains(depth, speed, MANNING);
+            gains[i] = profile.chop.gains(depth, speed, MANNING);
         }
     }
     let grid = Grid::new([1.0, 1.3], 1.5, [WIDTH, HEIGHT], heights).unwrap();

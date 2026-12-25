@@ -41,6 +41,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Draw ground, walls and steps that are solid too | `LevelMut3d::add` with a `Model` | [Levels and character moves in 3D](levels3d.md) |
 | Make hills with grass, rock and snow | `Terrain::shaped` and `Soil` in `scene.ground` | [Hills with soils](worlds.md) |
 | Make a meadow: taller or shorter grass, dry grass, flowers, or none | `.grass(0.9)`, `.dry`, `.thick` and `.flowers` on a `Soil` | [Let grass stand on it](worlds.md#let-grass-stand-on-it) |
+| Put a lake or a river in the ground | `level.pour(Water::lake((0, 60)))`, `Water::river([..])` | [Weather, lakes and rivers](outdoors.md#pour-a-lake) |
+| Wade, swim or drift | `level.water(point)`: its height, depth and current | [Weather, lakes and rivers](outdoors.md#wade-swim-and-float) |
 | Know what a foot or a wheel stands on | `level.soil_at(point)` | [Hills with soils](worlds.md) |
 | Walk the way the player looks | `Aim::walk` with the stick | [Make a 3D scene](scenes3d.md) |
 | Walk, jump and climb stairs in 3D | `Move3d` and its `Moved3d` result | [Levels and character moves in 3D](levels3d.md) |
@@ -60,6 +62,9 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Move a platform, a lift or a door | A `kinematic()` body whose `Transform3d` a rule writes | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
 | Know what hit what and how hard | `Events<Contact3d>` in a rule after the step | [Rigid bodies](bodies.md#read-a-contact) |
 | Know that something came into a zone | A `.sensor()` collider on a fixed body, or `space.touching(zone)` | [Rigid bodies](bodies.md#bodies-in-3d) |
+| Make a car and drive it | `Car` beside a `Body3d`, and `car.drive(gas, brake, steer)` | [Drive a car](cars.md) |
+| Follow a car with the camera | `Camera3d::chasing_my_character()` | [Drive a car](cars.md#show-it) |
+| Read how far a trigger is pulled | A `Pull` field in the action map | [Read the player's controls](input.md) |
 | Hang a door, a chain or a hook on a line | `Hinge3d`, `Ball3d` or `Tether3d` beside the body | [Doors, chains and cranes](joints.md) |
 | Find what a ray or a line of sight meets | `space.ray(from, to).first_hit()` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
 
@@ -126,7 +131,8 @@ Searching for one, as in `thrum docs --search raycast`, shows its section first.
 | raycast, ray cast, linecast, spherecast, shapecast, hitscan | `space.ray`, `space.sweep_sphere` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
 | character controller, character body, move and slide, kinematic character | `move_shape` | [Levels and character moves in 3D](levels3d.md#move-a-character) |
 | hinge, joint, constraint, ball joint, slider joint, slider, fixed joint, distance joint | `Hinge3d`, `Ball3d`, `Slide3d`, `Weld3d`, `Tether3d` | [Doors, chains and cranes](joints.md) |
-| ragdoll, vehicle, wheel collider | Not built | [Doors, chains and cranes](joints.md#what-is-not-built) |
+| ragdoll | Not built | [Doors, chains and cranes](joints.md#what-is-not-built) |
+| vehicle, wheel collider, suspension, throttle, drift | `Car`, `Pull` | [Drive a car](cars.md) |
 | game object, gameobject, node, actor, instantiate | An entity from a `Prefab`, spawned with `Spawn` | [Make things from prefabs](prefabs.md#declare-a-prefab-and-spawn-it) |
 | parent, child, scene graph | `Attach`, `Family` | [Make things from prefabs](prefabs.md#attach-and-detach-things) |
 | system, script, monobehaviour, fixed update | A rule | [Write your first rule](rules.md) |

@@ -15,6 +15,7 @@ mod bodies3d_match;
 mod camera_follow;
 mod camera_rig;
 mod camera_zoom;
+mod cars3d;
 mod draw3d;
 mod draw_shapes;
 #[cfg(all(feature = "dev", feature = "play"))]
@@ -94,6 +95,7 @@ mod outside_rules;
 mod placed_glyphs;
 mod refused_glyph;
 mod tiled_geometry;
+mod water3d;
 
 fn fixture(binary: &str, args: &[&str]) -> Output {
     let output = Command::new(binary)

@@ -28,7 +28,7 @@ A bad grid is refused when it is loaded, not when it is made: uneven rows, fewer
 not finite, or a cell size that is not a distance.
 
 A hosted game draws a terrain of one plain material as one mesh, whole and at one level of detail, beside the models added to
-the level (`Recipe::drawn`, read by `crates/thrum/src/game/play/hosted/level_models.rs`). A new terrain gets a mesh in the
+the level (`Held::drawn`, read by `crates/thrum/src/game/play/hosted/level_models.rs`). A new terrain gets a mesh in the
 running scene, and the last eight are kept, so a level that goes back to one it had shows it at once.
 
 `Terrain::shaped(size, cell, function)` asks a function instead, one tile of 64 cells at a time and no earlier than
@@ -40,7 +40,8 @@ somebody needs it. A scene can stand on it (`scene.ground`), and it can be loade
 is rolling ground for judging grass: its scene takes the wind, the clouds, the Sun and how fast one goes through it.
 
 - **`Land`** (`crates/thrum-land/src/land.rs`) is heights by tiles and the soils that lie on them. The same heights and the
-  same rules answer the game's questions (`Level3d::soil_at`), what characters stand on and the picture.
+  same rules answer the game's questions (`Level3d::soil_at`), what characters stand on and the picture. Where a rule pours
+  water, a `Land` with the cut heights takes its place, and the shore's soil is painted with a map of where the water is.
   A game that is being written has this crate and the next optimised and the rest of the engine not, so whatever goes
   through all of a valley's million heights is here.
 - **`Ground`** (`crates/thrum-land-gpu/src/lib.rs`) draws it on the scene contribution seam. It follows a **`Feed`**, which
@@ -55,6 +56,8 @@ is rolling ground for judging grass: its scene takes the wind, the clouds, the S
   would be made again in every frame.
 - **Soils** are two pictures each (`soils.wgsl`): Thrum makes six on the GPU (`made.wgsl`), and `thrum-cook` cooks a game's
   own from a folder under `soils/`.
+- **One uniform buffer in the fragment.** A page in Chrome gives a stage twelve, and a scene with water and clouds has
+  eleven before its ground. A thirteenth leaves the page black, and a Mac says nothing.
 
 ### Grass
 
@@ -222,6 +225,7 @@ to a level of its own (`examples/v1-game/src/navigation.rs`).
   every machine makes all of it. [Large worlds](../next/worlds.md) holds what comes next.
 - **Grass stands on the finest pages alone**, which reach 110 cells. On cells of a quarter of a metre that is 27 m.
 - **Grass throws no shadow** on anything but itself, and that one is worked out from how deep in it a point lies.
-- **Grass stands under water too**, where a river or a lake covers a soil that grows it.
+- **Grass stands under water too**, where a river or a lake covers a soil that grows it. Ground with a `.shore` has none
+  there.
 - **Layered ground is not in secondary views.** A mirror and water show the sky over it, and light that comes back from it
   has the first soil's colour.

@@ -69,7 +69,8 @@ it stay. A ground has at most 128 soils. At most 32 of them may have pictures of
 device's memory.
 
 `.steep(SoilAsset::ROCK)` and `.shore(SoilAsset::SAND)` on the `Terrain` itself are short for the usual cliff and
-waterside: rock from 30 to 42 degrees, and sand from 1.5 m down to 0.5 m.
+waterside: rock from 30 to 42 degrees, and sand under and beside the water that a rule
+[pours](outdoors.md#pour-a-lake).
 
 A rule asks for the soil there is most of at a point, for a footstep's sound or a tyre's grip:
 
@@ -126,7 +127,8 @@ fn land() -> Terrain {
 ```
 
 It is what the ground looks like and no more: a rule cannot feel it, hide in it or cut it, and `soil_at` gives the soil
-under it. The blades are chosen for each picture, so they cost nothing to load. A device that cannot keep up
+under it. It stands on the bed of a [lake](outdoors.md#pour-a-lake) too unless the ground has a `.shore`. The blades are
+chosen for each picture, so they cost nothing to load. A device that cannot keep up
 [draws fewer and wider ones](light3d.md#when-a-device-cannot-keep-up).
 
 ## Bring your own soils

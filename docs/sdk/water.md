@@ -245,7 +245,7 @@ x changing fastest.
 2. Call `Map::set_flow_bands`, then `Map::add_river` with a `River` whose first `FlowSample` holds
    the same levels and currents as the chart. Use one gauge at `0.0` and a fixed `Gauge::Stage`.
    A sample that differs from the chart is refused and the map stays as it was.
-3. Take the gains from `thrum_river_model::Profile::chop_gains`, which reads depth, speed and
+3. Take the gains from `thrum_water_model::Chop::gains`, which reads depth, speed and
    Manning's roughness, or supply your own.
 4. Call `Map::set_forcing`, then `Water::mapped`.
 

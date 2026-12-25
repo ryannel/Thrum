@@ -40,7 +40,7 @@ allowed_workspace_dependencies = ["thrum-build-id", "thrum-test-support"]
 
 [packages.thrum-engine]
 manifest = "crates/thrum/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-build-id", "thrum-animation", "thrum-app", "thrum-audio", "thrum-asset", "thrum-asset-gpu", "thrum-cloud-model", "thrum-clouds", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-land", "thrum-land-gpu", "thrum-link", "thrum-named", "thrum-nav", "thrum-nav-overlay", "thrum-network", "thrum-npc", "thrum-playtest", "thrum-render", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui"]
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-animation", "thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-audio", "thrum-cloud-model", "thrum-clouds", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-land", "thrum-land-gpu", "thrum-link", "thrum-named", "thrum-nav", "thrum-nav-overlay", "thrum-network", "thrum-npc", "thrum-playtest", "thrum-render", "thrum-sea-model", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui", "thrum-water", "thrum-water-model"]
 
 [packages.thrum-named]
 manifest = "crates/thrum/named/Cargo.toml"
@@ -216,6 +216,10 @@ allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.meadow]
 manifest = "examples/meadow/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-engine"]
+
+[packages.valley]
+manifest = "examples/valley/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.town]

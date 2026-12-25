@@ -133,14 +133,16 @@ impl TestGame {
             return false;
         };
         for Envelope { id, request } in link.receive() {
-            if let Request::Picture { step, minds } = request
+            if let Request::Picture { step, show } = &request
                 && self.hosted
                 && self
                     .dev_link
                     .as_ref()
                     .is_some_and(|link| link.picture.is_none())
             {
-                if let Err(error) = self.check_picture_steps(step) {
+                let (step, show) = (*step, dev::Layers::of(show));
+                let ready = self.check_picture_steps(step);
+                if let Err(error) = ready.and_then(|()| self.check_layers(show)) {
                     let response = json!({"id": id, "tick": self.runtime.tick(), "error": error.to_string(), "error_code": error.code()});
                     self.dev_link
                         .as_mut()
@@ -151,7 +153,7 @@ impl TestGame {
                 let link = self.dev_link.as_mut().expect("attached tool");
                 link.picture = Some(id);
                 link.picture_steps = step;
-                link.picture_minds = minds;
+                link.picture_shows = show;
                 continue;
             }
             if let Request::CodeReload { library, pass } = request {
@@ -309,9 +311,42 @@ impl TestGame {
     /// leave the walkers with in mind.
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(super) fn step_for_minds(&mut self) -> Result {
-        let link = self.dev_link.as_mut().filter(|link| link.picture_minds);
+        let link = self.dev_link.as_mut().filter(|link| link.picture.is_some());
         let steps = link.map_or(0, |link| std::mem::take(&mut link.picture_steps));
         self.dev_step(steps)
+    }
+
+    /// What there is in a game to draw over it, whether or not anybody asks.
+    pub(super) fn layers(&self) -> dev::Layers {
+        let has = |id: std::any::TypeId| {
+            let mut columns = self.authority.program.columns.iter();
+            self.is_3d() && columns.any(|column| column.type_id == id)
+        };
+        dev::Layers {
+            minds: has(std::any::TypeId::of::<crate::Walker3d>()),
+            physics: has(std::any::TypeId::of::<crate::Body3d>()),
+        }
+    }
+
+    /// Draw these over every picture from now on.
+    fn dev_show(&mut self, wanted: dev::Layers) -> Result<Reply> {
+        self.check_layers(wanted)?;
+        self.dev_link.as_mut().expect("attached tool").always_shows = wanted;
+        Ok(Reply::Now(json!({})))
+    }
+
+    /// Refuse to draw what the game has nothing of.
+    fn check_layers(&self, wanted: dev::Layers) -> Result {
+        let has = self.layers();
+        if wanted.minds && !has.minds {
+            let why = "minds draws the ground and the ways of a 3D game's Walker3d, and no rule of this game has one";
+            return Err(Error::invalid("show", why));
+        }
+        if wanted.physics && !has.physics {
+            let why = "physics draws what holds the bodies of a 3D game, and no rule of this game has a Body3d";
+            return Err(Error::invalid("show", why));
+        }
+        Ok(())
     }
 
     /// Take the rule times of the ticks committed since the last take, when an agent asked
@@ -921,6 +956,7 @@ impl TestGame {
                 "in-place code reload requires a running native host",
             )),
             Request::Status => Ok(Reply::Now(self.dev_status_value())),
+            Request::Show { show } => self.dev_show(dev::Layers::of(&show)),
             Request::Entities {
                 group,
                 has,
@@ -1238,6 +1274,17 @@ impl TestGame {
             "seat": seat,
             "sound": self.sound_status(),
         });
+        if let Some(link) = &self.dev_link {
+            // What can be drawn over the game, and whether every picture has it.
+            let (can, on) = (self.layers(), link.always_shows);
+            let layers = [
+                ("minds", can.minds, on.minds),
+                ("physics", can.physics, on.physics),
+            ];
+            let listed = layers.iter().filter(|(_, can, _)| *can);
+            let listed = listed.map(|(name, _, on)| ((*name).to_owned(), Value::from(*on)));
+            status["shows"] = Value::Object(listed.collect());
+        }
         if let Some(parts) = self.dev_link.as_ref().and_then(|link| link.look.as_ref()) {
             let looks = self.screen.looks.borrow();
             let lamps = &looks.lamps;

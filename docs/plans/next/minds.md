@@ -155,8 +155,8 @@ tick ago. A rule after it sees where people are now, and a noise it makes is hea
 
 ## See what it thinks, and test it
 
-Press F1 and choose **Minds**, or ask `thrum mcp`'s `picture` with `minds: true`. Beside the ground and each one's way the
-game shows its cone of sight, what it remembers and its scores. The tool `minds` answers in words for one entity:
+Press F1 and choose **Minds**, or ask `thrum mcp`'s `picture` with `show` of `["minds"]`. Beside the ground and each
+one's way the game shows its cone of sight, what it remembers and its scores. The tool `minds` answers in words for one entity:
 
 ```text
 guard 3   order  running search (4.0, 0, 9.5) within 8, for 3.2 s, last given at src/rules.rs:320

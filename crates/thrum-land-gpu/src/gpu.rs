@@ -184,6 +184,34 @@ const fn written(binding: u32) -> wgpu::BindGroupLayoutEntry {
 const FILTERED: wgpu::TextureSampleType = wgpu::TextureSampleType::Float { filterable: true };
 const PLAIN: wgpu::TextureSampleType = wgpu::TextureSampleType::Float { filterable: false };
 
+/// The shape of a ground. Its frame is the one uniform buffer that a ground adds to those a fragment
+/// of the scene has, and a page in Chrome has room for no more beside water and clouds. So the table
+/// of soils is a storage buffer, and what grass is drawn by lies in the frame.
+const SHAPE: [wgpu::BindGroupLayoutEntry; 3] = [
+    buffer(0, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
+    buffer(1, wgpu::ShaderStages::VERTEX, false),
+    texture(2, wgpu::ShaderStages::VERTEX, PLAIN),
+];
+
+const fn soils(stages: wgpu::ShaderStages) -> [wgpu::BindGroupLayoutEntry; 3] {
+    [
+        buffer(3, stages, false),
+        texture(4, stages, FILTERED),
+        sampler(5, stages),
+    ]
+}
+
+/// The shape and what lies on it.
+fn whole() -> Vec<wgpu::BindGroupLayoutEntry> {
+    let stages = wgpu::ShaderStages::FRAGMENT;
+    let near = [
+        texture(6, stages, wgpu::TextureSampleType::Uint),
+        texture(7, stages, FILTERED),
+        sampler(8, stages),
+    ];
+    [SHAPE, soils(stages), near].concat()
+}
+
 /// The layouts every pass of a ground is bound by.
 pub(crate) struct Bindings {
     /// The shape alone, for the maps of the Sun.
@@ -205,23 +233,6 @@ impl Bindings {
                 entries,
             })
         };
-        let shape = [
-            buffer(0, S::VERTEX_FRAGMENT, true),
-            buffer(1, S::VERTEX, false),
-            texture(2, S::VERTEX, PLAIN),
-        ];
-        let soils = |stages| {
-            [
-                buffer(3, stages, false),
-                texture(4, stages, FILTERED),
-                sampler(5, stages),
-            ]
-        };
-        let near = [
-            texture(6, S::FRAGMENT, wgpu::TextureSampleType::Uint),
-            texture(7, S::FRAGMENT, FILTERED),
-            sampler(8, S::FRAGMENT),
-        ];
         let mut written_heights = buffer(2, S::COMPUTE, false);
         written_heights.ty = wgpu::BindingType::Buffer {
             ty: wgpu::BufferBindingType::Storage { read_only: false },
@@ -229,8 +240,8 @@ impl Bindings {
             min_binding_size: None,
         };
         Self {
-            shape: layout("ground shape", &shape),
-            whole: layout("ground", &[&shape[..], &soils(S::FRAGMENT), &near].concat()),
+            shape: layout("ground shape", &SHAPE),
+            whole: layout("ground", &whole()),
             paint: layout(
                 "ground paint",
                 &[
@@ -1184,6 +1195,21 @@ mod tests {
         .unwrap_or_else(|error| panic!("{name}: {}", error.emit_to_string(source)));
     }
 
+    /// WebGPU gives a stage twelve uniform buffers, and a Mac gives more. A scene with water and
+    /// clouds has eleven before its ground.
+    #[test]
+    fn a_ground_adds_one_uniform_buffer_to_a_fragment() {
+        let whole = whole();
+        let uniform = whole.iter().filter(|entry| {
+            let wgpu::BindingType::Buffer { ty, .. } = entry.ty else {
+                return false;
+            };
+            entry.visibility.contains(wgpu::ShaderStages::FRAGMENT)
+                && ty == wgpu::BufferBindingType::Uniform
+        });
+        assert_eq!(uniform.count(), 1);
+    }
+
     #[test]
     fn every_program_compiles_with_the_scenes_own_source() {
         let sources = thrum_render::composed_sources();
@@ -1212,13 +1238,6 @@ mod tests {
         compiles("paint", &paint_source());
         compiles("mips", include_str!("mips.wgsl"));
         compiles("made", include_str!("made.wgsl"));
-    }
-
-    #[test]
-    fn ground_adds_one_record_to_what_the_scene_binds() {
-        // Chrome lets a stage bind twelve uniform buffers, and a scene under clouds has eleven. One
-        // more draws a black page there and nothing amiss on a Mac.
-        assert_eq!(forward_source("").matches("var<uniform>").count(), 1);
     }
 
     #[test]

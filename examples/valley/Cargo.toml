@@ -1,0 +1,33 @@
+[package]
+name = "valley"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "A valley with a lake to wade into and a river that carries leaves to it, on foot, from the shore, from the water and from above"
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "valley"
+path = "src/main.rs"
+test = false
+
+[features]
+# The window and capture, for `cargo play`. The rules run without them.
+default = ["play", "outdoors"]
+play = ["thrum/play"]
+outdoors = ["thrum/outdoors"]
+
+[dependencies]
+thrum = { package = "thrum-engine", path = "../../crates/thrum", default-features = false }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

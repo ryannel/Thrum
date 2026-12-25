@@ -314,7 +314,7 @@ impl TestGame {
         let idle = &mut self.idle;
         // A program built without `play`, such as a match's own host, has no picture to miss.
         if cfg!(feature = "play") && !(watch.deep && watch.aimed) {
-            let level = &self.authority.state.level3d.recipe;
+            let level = &self.authority.state.level3d;
             let ground = self
                 .views
                 .get(scene)

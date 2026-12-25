@@ -1286,6 +1286,8 @@ Notice:
   says it came up this tick, and `presses` counts the presses admitted this tick, so a quick double
   tap between two ticks is not lost.
 - An `Axis` is one value from −1 to 1. Multiply it by a number, or compare it with one.
+- A `Pull` goes from 0 to 1, for a pedal, a throttle or a bowstring. A trigger gives how far it is pulled, and a key or a
+  button gives all of it. Multiply and compare it as an `Axis`.
 - A `Stick` is two axes whose length is never more than one, so a diagonal is no faster than a
   straight line. `Stick::ZERO`, `Stick::RIGHT`, `Stick::LEFT`, `Stick::UP` and `Stick::DOWN` name the
   idle and pushed positions, and `Stick::toward` makes one from any direction.
@@ -1297,12 +1299,12 @@ The sources a binding can name:
 
 | Source | Fills | Meaning |
 | --- | --- | --- |
-| `Key::A` … `Key::Z`, `Key::Space`, `Key::Enter`, `Key::Escape`, `Key::Tab`, `Key::Left` … `Key::Down`, `Key::F1` … `Key::F12` | `Button` | One key. |
-| `Mouse::LEFT`, `Mouse::RIGHT`, `Mouse::MIDDLE` (or `Key::MouseLeft` and its neighbours) | `Button` | A mouse button. |
+| `Key::A` … `Key::Z`, `Key::Space`, `Key::Enter`, `Key::Escape`, `Key::Tab`, `Key::Left` … `Key::Down`, `Key::F1` … `Key::F12` | `Button`, `Pull` | One key. |
+| `Mouse::LEFT`, `Mouse::RIGHT`, `Mouse::MIDDLE` (or `Key::MouseLeft` and its neighbours) | `Button`, `Pull` | A mouse button. |
 | `Keys::WASD`, `Keys::ARROWS` | `Stick` | Four keys as a stick. |
 | `Keys::A_D`, `Keys::LEFT_RIGHT`, `Keys::W_S`, `Keys::UP_DOWN` | `Axis` | Two keys as an axis; right and up are positive. |
-| `Pad::SOUTH`, `Pad::EAST`, `Pad::WEST`, `Pad::NORTH`, the shoulders, `Pad::START`, `Pad::SELECT`, `Pad::DPAD_UP` … `Pad::DPAD_RIGHT` | `Button` | A pad button, named by position. |
-| `Pad::LEFT_TRIGGER`, `Pad::RIGHT_TRIGGER` | `Axis` or `Button` | A trigger's travel, or a press past half its travel. |
+| `Pad::SOUTH`, `Pad::EAST`, `Pad::WEST`, `Pad::NORTH`, the shoulders, `Pad::START`, `Pad::SELECT`, `Pad::DPAD_UP` … `Pad::DPAD_RIGHT` | `Button`, `Pull` | A pad button, named by position. |
+| `Pad::LEFT_TRIGGER`, `Pad::RIGHT_TRIGGER` | `Pull`, `Axis` or `Button` | A trigger's travel, or a press past half its travel. |
 | `Pad::LEFT_STICK`, `Pad::RIGHT_STICK`, `Pad::DPAD` | `Stick` | A stick, or the D-pad as one. |
 | `Pad::LEFT_STICK_X`, `Pad::LEFT_STICK_Y`, `Pad::RIGHT_STICK_X`, `Pad::RIGHT_STICK_Y`, `Pad::DPAD_X`, `Pad::DPAD_Y` | `Axis` | One axis of a stick or the D-pad. |
 | `Mouse::look_x()`, `Touch::look_x()`, `Pad::RIGHT_STICK_X` | `Heading` | A turn. See [Aim with the mouse or a stick](#aim-with-the-mouse-or-a-stick). |
@@ -3741,6 +3743,7 @@ to be on the thing needs none: give each the entity.
 | `Camera3d::following_my_character()` | Stays at `.offset(x, y, z)` from your character. |
 | `Camera3d::following(entity)` | The same, for any entity. |
 | `Camera3d::orbiting_my_character()` | Stays behind your character, at `.distance(m)` and `.height(m)`. |
+| `Camera3d::chasing_my_character()` | Keeps up behind your [car](cars.md#show-it), at `.distance(m)` and `.height(m)`. |
 | `Camera3d::eyes_of_my_character()` | Sees from your character's eyes, at `.height(m)`. |
 
 `.look(Walk::LOOK)` turns the last two with the player's hand, in the picture that reads it. The rule
@@ -4513,7 +4516,8 @@ it stay. A ground has at most 128 soils. At most 32 of them may have pictures of
 device's memory.
 
 `.steep(SoilAsset::ROCK)` and `.shore(SoilAsset::SAND)` on the `Terrain` itself are short for the usual cliff and
-waterside: rock from 30 to 42 degrees, and sand from 1.5 m down to 0.5 m.
+waterside: rock from 30 to 42 degrees, and sand under and beside the water that a rule
+[pours](outdoors.md#pour-a-lake).
 
 A rule asks for the soil there is most of at a point, for a footstep's sound or a tyre's grip:
 
@@ -4533,45 +4537,6 @@ fn grip(at: &Transform3d, tyre: &mut Tyre, level: Level3d) {
     };
 }
 ```
-
-## Let grass stand on it
-
-Where `SoilAsset::GRASS` lies, grass stands, with nothing to set: blades at your feet that thin out into a green hillside
-of the same colour. It leans in the wind that [your rules read](outdoors.md), parts round whatever walks through it and
-rises again behind, and none stands on rock, on mud or on a steep face. A few words in a soil's line change it:
-
-| Call | What stands there |
-|---|---|
-| `.grass(0.9)` | Grass 0.9 m tall, up to 2.5 m. It is 0.4 m until you say, and `.grass(0)` leaves none |
-| `.thick(0.4)` | Four tenths of the blades there might be, with more of the soil showing |
-| `.dry(0.8)` | Mostly dead straw. It is 0.2 until you say, and `.dry(0)` is spring |
-| `.flowers(Color::hex(0xf0_c4_20), 8)` | Eight yellow flowers on a square metre, up to 60 |
-
-A soil of your own grows grass too once you say how tall. Its blades take the soil's colour if that is green.
-
-```rust
-use thrum::prelude::*;
-
-mod art;
-
-const LAND: Noise = Noise::new(44);
-
-fn height(x: Num, z: Num) -> Num {
-    LAND.hills(x, z, 300) * 30
-}
-
-fn land() -> Terrain {
-    Terrain::shaped(1_024, 1, height)
-        .material(SoilAsset::GRASS)
-        .soil(Soil::new(SoilAsset::GRASS).patchy(70, 0.3).grass(0.8).flowers(Color::hex(0xf0_c4_20), 6))
-        .soil(Soil::new(SoilAsset::GRASS).above(25, 30).grass(0.25).dry(0.7))
-        .soil(Soil::new(art::soils::PEAT).below(4, 6).grass(0.6).thick(0.4))
-}
-```
-
-It is what the ground looks like and no more: a rule cannot feel it, hide in it or cut it, and `soil_at` gives the soil
-under it. The blades are chosen for each picture, so they cost nothing to load. A device that cannot keep up
-[draws fewer and wider ones](light3d.md#when-a-device-cannot-keep-up).
 
 ## Bring your own soils
 
@@ -4620,14 +4585,13 @@ A map is part of the rules, because `soil_at` reads it. It is compiled into the 
 
 ## See it change
 
-Save a soil's picture, the function, a soil's line with what is said of its grass, or a map, and the running game shows it
-where you stand. A picture is only cooked, so it is there in well under a second. The others are part of the program and take
-as long as any [saved rule](run.md).
+Save a soil's picture, the function, a soil's line or a map, and the running game shows it where you stand. A picture is
+only cooked, so it is there in well under a second. The others are part of the program and take as long as any
+[saved rule](run.md).
 
-Near by, each pixel mixes the soils that lie at its corners, and blades stand on them for some hundred metres around you. Far
-off, whole pages of ground are painted once and drawn like a photograph. Ground that has just come into view may be coarse for
-a moment and then sharpens; nothing jumps, and there is never a hole. A
-[still picture](run.md#take-a-picture-of-the-game) waits for all of it.
+Near by, each pixel mixes the soils that lie at its corners. Far off, whole pages of ground are painted once and drawn like a
+photograph. Ground that has just come into view may be coarse for a moment and then sharpens; nothing jumps, and there is
+never a hole. A [still picture](run.md#take-a-picture-of-the-game) waits for all of it.
 
 A long lens keeps the ground fine farther out: up to four times as far on 1,024 cells, and a third farther on 2,048, where
 there is room for no more. Beyond that a scope shows soft ground.
@@ -5428,7 +5392,25 @@ has it is despawned.
 
 ## See what holds what
 
-`thrum mcp` reads a running game's joints. Its `resource` tool on `PhysicsContacts3d` lists them under `joints`: how many
+**Joints and wheels** on the [tools page](tools.md#draw-over-the-game) draws them over the game, in its own window. Things
+in front of a mark make it fainter and do not hide it.
+
+- **A dot** stands where each joint holds, with a line to each body. Both go from white over yellow to red as the joint
+  nears what breaks it. A broken one is grey. A red line joins two points that should be one and are pulled apart.
+- **Blue** is how a joint may move: the pin and the arc between the stops of a hinge, the way of a slide, the cone a
+  ball leans in. **The needle** shows where it is now, and is red while its motor gives all it has.
+- **A tether** is grey while it is slack.
+- **A green arrow** stands at each contact, along the push. It is 12 cm longer for ten times the newtons. A body that
+  sleeps shows none.
+- **A ring** is a [car's](cars.md) wheel: white as it rolls, yellow where its tyre grips best, red as it slides and grey
+  in the air. The arrow in it is its load.
+
+An agent gets the same from `thrum mcp`'s [`picture`](agent.md) with `show` of `["physics"]`. The reply lists the joints in
+sight, the most loaded first: whose each is, its load, `of_what_breaks_it`, `motor_gives`, and the `pixel` it is drawn at. So a
+hinge in the wrong place is a dot away from the edge of its door, a weak motor is a `motor_gives` of 1 on a hinge that has
+not got there, and an overloaded chain is red before it parts.
+
+`thrum mcp` also reads every joint of a running game in words. Its `resource` tool on `PhysicsContacts3d` lists them under `joints`: how many
 hold, and up to 32 of them, the most loaded first, each with its kind, its entity, whom it holds, its load and torque, and
 where it breaks. Its `entity` tool reads one joint's angle or place, its
 speed, its stops, and what its motor gives of the most it has.
@@ -5449,10 +5431,217 @@ the wrong way round, and a strength or a friction below zero in the same way.
 
 ## What is not built
 
-Ropes, ragdolls, cars and craft are not built, and the picture has no overlay that draws joints. In 2D there are no
-joints.
+Ropes, ragdolls and craft that fly are not built. [Cars](cars.md) are. In 2D there are no joints.
 
 [Run on the Mac, in Chrome and on the simulator](run.md)
+
+# Drive a car
+
+A `Car` is a component beside a [rigid body](bodies.md) that puts four wheels under it, with an engine, brakes and steering
+that knows how far the tyres hold. It leans out of a bend, dips its nose as it brakes, slides when it is asked for too
+much and comes back. A rule drives it, and `physics3d::step` moves it with the other bodies.
+
+```rust
+use thrum::prelude::*;
+
+const ROAD: Layer = Layer::new("road");
+
+#[derive(Actions)]
+struct Drive {
+    #[bind(Key::W, Pad::RIGHT_TRIGGER)]
+    gas: Pull,
+    #[bind(Key::S, Pad::LEFT_TRIGGER)]
+    brake: Pull,
+    #[bind(Keys::A_D, Pad::LEFT_STICK_X)]
+    steer: Axis,
+    #[bind(Key::Space, Pad::SOUTH)]
+    slide: Button,
+}
+
+fn track(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(ROAD));
+    scene.camera(Camera3d::chasing_my_character().distance(7.0).height(2.0));
+    scene.players().spawn(racer).control(drive);
+    scene.rules(physics3d::step);
+}
+
+fn racer(_: Joined) -> impl Spawn {
+    let body = (Body3d::dynamic().mass(1200), Collider3d::cuboid(1.7, 0.7, 4), Model::cuboid(1.7, 0.7, 4));
+    (Transform3d::at(0, 0.55, 0), body.0, body.1, body.2, Car::four_wheels(1.5, 2.6, 0.34))
+}
+
+fn drive(car: &mut Car, drive: &Drive) {
+    car.drive(drive.gas, drive.brake, drive.steer);
+    car.handbrake(drive.slide.held);
+}
+```
+
+The wheels stand 1.5 metres apart and 2.6 from front to back, and have a radius of 0.34. Ahead is -Z. A `Pull` is an
+[action](input.md#bind-keys-to-an-action) that goes from 0 to 1, by a trigger or a key.
+
+- **Steering is a wish.** The car turns its wheels as far as they grip, so all of the stick is right at any speed. In a
+  slide it steers against it by itself.
+- **At a stand the brake backs up.** With nothing pressed the car rolls out and stays put, on a hill too.
+- **Pull the handbrake in a bend** for a third of a second and the back comes round by some thirty degrees. Keep the gas
+  down and the wheel over and it holds that for a second. Straighten the wheel and it comes back at once.
+- **On its roof** it rolls back onto its wheels after two seconds.
+
+## Set what kind of car it is
+
+| Setting | Out of the box |
+|---|---|
+| `.top_speed(70)` | 250 km/h. It pulls less the nearer it is to this, and has 95% of it after 18 s |
+| `.to_hundred(seconds(4))` | 100 km/h, if the tyres can. For 2 s, add `.driven(Axle::BOTH)` and a grip of 2.2 |
+| `.grip(1.6)` | Stops from 100 km/h in 22 m and bends in 25 m at 70. An old van is 0.8 (47 m, 49 m), ice 0.2 |
+| `.keeps(0.8)` | The share of its grip a sliding tyre keeps. 0.95 comes straight sooner, 0.7 holds a long slide |
+| `.steady(1)` | How much it helps: no wheel spins or locks, and a slide past 30° is caught. At 0 it spins round |
+| `.travel(0.25)` | How far a wheel moves up and down. Twice as much takes a jump softly |
+| `.clearance(0.2)` | The gap under the body |
+| `.driven(Axle::REAR)`, `.gears(6)` | Which wheels pull. What `gear()` and `revs()` count |
+
+Start with `grip` and `to_hundred`, then `steady`: a player on keys wants 1, and one who likes a slide wants 0.5. A rule
+may change a setting as the car goes. This one lets it slip on the grass and slows it there:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Racer {
+    off_the_road: bool,
+}
+
+fn grass(mut cars: Query<(&mut Car, &mut Body3d, &Racer)>) {
+    for (car, body, racer) in &mut cars {
+        *car = car.grip(if racer.off_the_road { 0.9 } else { 1.6 });
+        if racer.off_the_road {
+            let slows = body.velocity() * num(-0.35);
+            body.accelerate(slows);
+        }
+    }
+}
+```
+
+## Build the road
+
+A car drives on whatever is solid: the ground, boxes, [terrain](levels3d.md), meshes, and other bodies, which it pushes back
+on. It climbs a kerb and takes rolling ground without a tremble.
+
+**Give dips and the feet of ramps a curve** with a radius in metres of at least the speed squared over 17: 100 m at 145
+km/h, 400 m at 300. A sharp one is a wall. A crest needs the speed squared over 10, or the car leaves the ground.
+
+That is a jump. Let the road rise by one in ten to a crest with a radius of 60 m and fall away nearly as steeply, and at 145
+km/h the car flies for a second and comes down on the slope. In the air it points its nose along its flight.
+
+Bank a bend by up to nine degrees and it is quicker and easier. A road 12 metres wide leaves room to slide.
+
+## Show it
+
+`Camera3d::chasing_my_character()` keeps behind the car. It eases the car's turn and nothing else, so the car does not run
+away from it. In a slide it looks part of the way to where the car goes, so you see the car's side. Under the brakes the car
+comes nearer, and with speed the view widens. `.distance(m)`, `.height(m)` and `.pitch(degrees)` place it, and
+`.damping(seconds(0.25))` lets the car turn further before the camera follows.
+
+Without a word the wheels are drawn by the engine. `.wheel(Model::new(art::WHEEL))` draws your own, lying as
+`Model::cylinder` does, with its axle up. The car's own model stands with its middle at the entity, 0.55 m over the road for the
+car above.
+
+| Ask | For |
+|---|---|
+| `speed()` | Metres a second ahead. Times 3.6 for km/h |
+| `gear()`, `revs()` | The dial, and the pitch of the engine's [sound](sound.md) |
+| `drift()` | The degrees between where it points and where it goes |
+| `wheels()` | A `Wheel` for each: where it touches, on whom, its load in newtons and its slip. Past 1.2 it squeals |
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Event)]
+struct Smoke {
+    at: Vec3,
+}
+
+fn squeal(cars: Query<&Car>, mut smoke: Emit<Smoke>) {
+    for wheel in cars.iter().flat_map(|car| car.wheels()) {
+        if let Some(at) = wheel.touches.filter(|_| wheel.slip > 1.2) {
+            smoke.send(Smoke { at });
+        }
+    }
+}
+
+fn dial(mut ui: Ui, me: Me, cars: Query<&Car>) {
+    if let Some(car) = cars.get(me.character()) {
+        ui.bottom_right(|ui| {
+            ui.banner(format!("{:.0}", car.speed().f32() * 3.6));
+            ui.bar(car.revs().f32());
+        });
+    }
+}
+```
+
+## Drive it from a rule, and test it
+
+`car.drive(gas, brake, steer)` in any rule drives a car with nobody in it. It counts for one step, so ask each tick.
+A test pulls a trigger as a player does:
+
+```rust
+use thrum::prelude::*;
+
+const ROAD: Layer = Layer::new("road");
+
+#[derive(Actions)]
+struct Drive {
+    #[bind(Key::W, Pad::RIGHT_TRIGGER)]
+    gas: Pull,
+}
+
+fn racer(_: Joined) -> impl Spawn {
+    let body = (Body3d::dynamic().mass(1200), Collider3d::cuboid(1.7, 0.7, 4));
+    (Transform3d::at(0, 0.55, 0), body.0, body.1, Car::four_wheels(1.5, 2.6, 0.34))
+}
+
+fn go(car: &mut Car, drive: &Drive) {
+    car.drive(drive.gas, 0, 0);
+}
+
+fn game() -> Game {
+    Game::new("Road").scene(|scene: &mut Scene| {
+        scene.ground(Ground::flat().on(ROAD));
+        scene.players().spawn(racer).control(go);
+        scene.rules(physics3d::step);
+    })
+}
+
+#[test]
+fn it_is_at_a_hundred_in_four_seconds() -> Result {
+    let mut game = game().test()?;
+    game.step()?;
+    game.screen().pad_axis(Pad::RIGHT_TRIGGER, 1.0);
+    game.step_for(seconds(4.4))?;
+    let car = game.find::<With<Car>>()[0];
+    assert!(game.get::<Car>(car)?.speed() > 27);
+    Ok(())
+}
+```
+
+An agent drives through [`thrum mcp`](agent.md): `screen` with `{"triggers":[0,1],"left_stick":[-0.4,0],"ticks":6}` holds
+a pad for a tenth of a second. The next request goes on from there, and `picture` with `show` of `["physics"]`
+[draws each wheel's grip and load](joints.md#see-what-holds-what).
+
+## When it does not drive well
+
+| What you see | What to change |
+|---|---|
+| It spins, or will not turn | Put `steady` back to 1. Brake before the bend, or raise `grip` |
+| It slides wide with the gas down | Lift. The help keeps a wheel from spinning, not the car from going too fast |
+| It hits its nose at the foot of a ramp, or is thrown | The road's curve is too tight for its speed |
+| It crashes down from a jump | Let the road fall away where it lands, or raise `travel` |
+| It falls over in a bend | It can only at `steady(0)`. Set its wheels further apart, or make its collider lower |
+| It is refused with T0252 | It needs a dynamic `Body3d` and a `Collider3d` on its own entity, and sizes above zero |
+
+The step keeps a car upright and fast, and it is an arcade car: there is no clutch, no fuel and no damage. A car costs about
+12 µs a tick on the Mac. In a [match](multiplayer.md) a car is confirmed state, so its driver sees it a round trip late.
+
+[Doors, chains and cranes](joints.md)
 
 # Characters who find their own way
 
@@ -5630,7 +5819,8 @@ The 400 walkers nearest a player steer every tick, or as many as you say:
 
 ## See it, and test it
 
-Ask `thrum mcp`'s [`picture`](agent.md) with `minds: true`, and the game is drawn with the ground its walkers know and
+Choose **Ground and ways** on the [tools page](tools.md#draw-over-the-game), or ask `thrum mcp`'s [`picture`](agent.md)
+with `show` of `["minds"]`, and the game is drawn with the ground its walkers know and
 everybody's way over it. The tile of ground that is missing, or the way that ends at a wall, shows at once.
 
 A test steps the game until somebody has got there:
@@ -8320,7 +8510,7 @@ and come back when there is room.
 | `GivesWay` | What a player sees |
 | --- | --- |
 | `Size` | The picture is drawn at 85, 75 and then 67 parts of a hundred of the screen's size in each direction and rebuilt to fit it. It is a little softer in motion. It never goes lower. |
-| `Outdoors` | Grass has fewer and wider blades. The edge of a cloud is a little softer while the camera turns. |
+| `Outdoors` | The edge of a cloud is a little softer while the camera turns. |
 | `Air` | The light of the sky and the haze follow a moving Sun in small steps. |
 | `LampShadows` | The shadow of something quick beside a lamp lags. |
 | `Contact` | Shade in corners is coarser. |
@@ -8362,7 +8552,7 @@ Each device draws what it can. The `status` tool of `thrum mcp` answers with a `
 asked for of each part, what this device chose, and why when they differ. It also counts the lamps
 shown and left out.
 
-# Set the weather outdoors
+# Weather, lakes and rivers
 
 A 3D scene can stand under a sky with clouds that drift and a wind that blows. Rules set the weather
 and ask about it, so what a player sees is what the rules know. Speeds are metres a second.
@@ -8503,6 +8693,131 @@ fn go_on(save: Restored<Checkpoint>, mut weather: ResMut<Weather>) {
 }
 ```
 
+## Pour a lake
+
+Water goes into a level as a box or a model does, and it needs a [`Terrain`](worlds.md) to lie on: the scene's own
+ground, or one a rule loads. `Terrain::flat(128)` is level ground 128 m across.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+
+fn park(scene: &mut Scene) {
+    let ground = Terrain::flat(128).material(SoilAsset::GRASS).shore(SoilAsset::SAND);
+    scene.ground(ground.on(GROUND));
+    scene.weather(Weather::fair());
+    scene.on_enter(dig);
+}
+
+fn dig(mut level: LevelMut3d) {
+    level.pour(Water::lake((0, 0)).dug(20, 3));
+}
+```
+
+`Water::lake((x, z))` fills the hollow around a place, to 0.3 m short of where it would run over. `.height(y)` puts
+its surface at a height you choose. `.dug(radius, depth)` digs the hollow first, on ground that has none, with a beach
+that slopes gently in and a shore that wanders.
+
+`.shore(SoilAsset::SAND)` on the terrain is the soil under the water and along its edge. Where there is no water there
+is no shore, so a hollow without a lake keeps its grass.
+
+## Run a river
+
+A river is the line it follows, from its source to its end. You give the course and not the height.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+
+fn valley(x: Num, z: Num) -> Num {
+    let sides = x * x / 200;
+    let fall = (z - 60).abs() / 100;
+    let hollow = (Num::ONE - (x * x + (z - 60) * (z - 60)) / 2000).max(Num::ZERO) * 4;
+    sides + fall - hollow
+}
+
+fn dale(scene: &mut Scene) {
+    let ground = Terrain::shaped(256, 1, valley)
+        .material(SoilAsset::GRASS)
+        .steep(SoilAsset::ROCK)
+        .shore(SoilAsset::GRAVEL);
+    scene.ground(ground.on(GROUND));
+    scene.on_enter(fill);
+}
+
+fn fill(mut level: LevelMut3d) {
+    level.pour(Water::lake((0, 60)));
+    level.pour(Water::river([(6, -120), (-8, -70), (8, -20), (0, 20)]).width(6).depth(0.6));
+}
+```
+
+The river cuts its own bed. It finds its level from the ground under the line, falls all the way and meets the lake
+flush. It runs fast and white where the ground is steep and slow where it is flat, and the outside of a bend is deeper.
+`.width` is 6 m and `.depth` 0.6 m unless you say, and a deeper river runs faster. Cells of a quarter of the width or
+less are needed to cut it, and smaller ones give a rounder bank.
+
+A river ends in a lake, in a river poured before it, or at the edge of the ground. It may start in a lake. Pour what a
+river ends in before the river.
+
+`pour` returns a `LevelPiece`, and `level.remove(river)` takes the river out: its bed closes, because the ground you gave
+is kept as it was. Water is saved, rewound and sent to a player who joins late with the rest of the level. Pouring and
+removing work the whole ground out again. That takes 10 ms on ground of 256 cells a side and over half a second on 1,024,
+so do them as a scene opens or behind a cut.
+
+A [content record](rules.md) can hold a `Water`, as `Lake(at: (0, 60))` or
+`River(along: [(6, -120), (0, 20)], width: 6)`.
+
+## Wade, swim and float
+
+`level.water(place)` takes a point or an `(x, z)` and gives `None` on dry land, or a `WaterAt`:
+
+| Field | What it is |
+|---|---|
+| `height` | The height of the still surface |
+| `depth` | From the surface to the bed |
+| `flow` | The current, a `Vec3`. Zero in a lake |
+
+Water stops nothing and pushes nothing by itself. A character walks along the bed until a rule lifts them:
+
+```rust
+use thrum::prelude::*;
+
+/// What water makes of a walker's pace: it slows a wader, and the current pushes.
+fn wade(pace: Vec3, at: Vec3, water: WaterAt) -> Vec3 {
+    let drag = ((water.height - at.y) / 2).max(Num::ZERO).min(num(0.7));
+    pace * (Num::ONE - drag) + water.flow * drag
+}
+
+/// How fast a swimmer rises: up to 1.5 m a second, until 1.3 m of them are under water.
+fn lift(at: Vec3, water: WaterAt) -> Option<Num> {
+    let under = water.height - at.y;
+    (under > num(1.3)).then(|| ((under - num(1.3)) * 3).min(num(1.5)))
+}
+
+#[derive(Component)]
+struct Leaf;
+
+fn drift(level: Level3d, mut leaves: Query<&mut Transform3d, With<Leaf>>, tick: Tick) {
+    for at in &mut leaves {
+        if let Some(water) = level.water(at.position) {
+            at.position += water.flow * tick.dt();
+            at.position.y = water.height;
+        }
+    }
+}
+```
+
+Use `wade` on the pace of [the walker](levels3d.md#move-a-character), and set their fall to what `lift` gives. The current
+near a bank turns gently away from it, so what drifts on a river comes to its end.
+
+The surface a rule reads is still. The picture draws waves on it, higher as the weather's wind rises, up to 0.3 m in a
+storm. They are only seen, and a body from [`Body3d`](bodies.md) falls through water as through air. Water is drawn
+through an open hull.
+
+`examples/valley` in Thrum's repository is this valley with leaves on its river and somebody to wade in.
+
 ## Test it
 
 A test reads the weather as it reads any resource, with no window and no feature.
@@ -8531,13 +8846,50 @@ fn a_storm_takes_forty_seconds() -> Result {
 }
 ```
 
+Water is there in a test too.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+
+fn bowl(x: Num, z: Num) -> Num {
+    (x * x + z * z) / 100
+}
+
+fn fill(mut level: LevelMut3d) {
+    level.pour(Water::lake((0, 0)).height(2));
+}
+
+#[test]
+fn the_pond_is_two_metres_deep() -> Result {
+    let game = Game::new("Pond")
+        .scene(|scene: &mut Scene| {
+            scene.ground(Terrain::shaped(64, 1, bowl).on(GROUND));
+            scene.on_enter(fill);
+        })
+        .test()?;
+    let water = game.level3d().water((0, 0)).expect("the middle is wet");
+    assert_eq!((water.height, water.depth), (num(2.0), num(2.0)));
+    assert!(game.level3d().water((20, 0)).is_none());
+    Ok(())
+}
+```
+
 ## When something goes wrong
+
+`trace` in [`thrum mcp`](agent.md) lists each lake with its brim and each river with its level, slope and speed at the
+points you gave.
 
 | What you see | Why, and what to do |
 |---|---|
 | `T0201` for `Weather` | A rule asks for the weather in a scene that has none. Add `scene.weather(Weather::fair())` to the scene. |
 | The first start takes some seconds longer than the next | The computer is compiling shaders, with clouds or without. It keeps them, so the next start takes a second or two. |
 | A new turn starts at every tick and never arrives | The rule asks for a different weather each tick, such as one with a new `.wind`. Ask for one weather, and use `set_wind` for the wind. |
+| [`T0620`](errors.md) | The lake has no hollow to fill, or would run over. The message gives the highest `.height` that holds. Use it, or `.dug`. |
+| [`T0621`](errors.md) | The river is under four cells wide, falls more than 1 m in 8, or would cut over 6 m into a hill. The message names the place: move that point, widen the river or use smaller cells. |
+| [`T0622`](errors.md) | There is no `Terrain`, it has over 1,024 cells a side, or a rule pours and then loads. The message says which. |
+| Water was removed and the ground still shows it | Keep the `LevelPiece` that `pour` returned, and give that one to `remove`. |
 | The storm is over at once | Another rule still says `turn_to(Weather::fair(), ..)`. One rule should choose the weather. |
 
 [Save progress and replays](saves.md)
@@ -9641,6 +9993,17 @@ to change is an option: `Game::options` and `Game::local_options` take the
 same `#[derive(Settings)]`, keep the player's choice on their machine and put
 it in [the options menu](interface.md#offer-the-games-own-options).
 
+## Draw over the game
+
+In a 3D game, **Settings** begins with what can be drawn over its picture:
+
+- **Ground and ways** shows where its [walkers](minds.md) can go, and the way each one means to take.
+- **Joints and wheels** shows what holds what, how near it is to breaking, what presses what and how each wheel of a
+  [car](cars.md) grips. [The joints chapter](joints.md#see-what-holds-what) says what each mark means.
+
+A box is there only if a rule of the game has something for it to show. It changes the picture in the game's own window
+and never the world, so it is in no recording. It goes when you clear the box or the game ends.
+
 # Look into a running game with an agent
 
 From your game's folder, start the Model Context Protocol (MCP) server.
@@ -9719,7 +10082,7 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
 | `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
-| `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. A picture waits up to eight seconds for the scene's models, and then lists the files it lacks under `loading`. `step` steps a paused solo game in the frame the picture captures. `minds` draws what the [walkers](minds.md) of a 3D game have in mind over it, their ground and their ways. `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
+| `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. A picture waits up to eight seconds for the scene's models, and then lists the files it lacks under `loading`. `step` steps a paused solo game in the frame the picture captures. `show` draws a list of things over a 3D game: `minds` is the ground and the ways of its [walkers](minds.md), `physics` its [joints, contacts and wheels](joints.md#see-what-holds-what), which the reply also lists. `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
 | `pixel` | [Why one pixel of a 3D picture looks as it does](#ask-why-a-pixel-looks-as-it-does): its colour, light, exposure, depth and world position, and what each part of the look does to it. |
 | `frame_costs` | [Read what a frame cost](#read-what-a-frame-cost): rules, host steps, GPU passes, sprite work and sheet memory for one picture's session and submission. Start, stop or read with `operation`. |
 | `scenes` | List the engine's own example scenes, only in a checkout of the engine. `start` opens one by its `folder`, and `options` sets the launch options its README names. |
@@ -9746,7 +10109,7 @@ Give it something to do and it answers with the screen that came of it:
 | Set a slider, a toggle or a choice by its words | `{"choose":"Music volume=40%"}`, `{"choose":"Subtitles=Off"}` |
 | Turn to a page of the options menu | `{"click":"Controls"}` |
 | Press a key, or hold it for a second at 60 ticks | `{"key":["Escape"]}`, `{"key":["W"],"ticks":60}` |
-| Press a pad's button, or push its stick | `{"pad":["START"]}`, `{"left_stick":[0,1],"ticks":30}` |
+| Press a pad's button, push its stick or pull a trigger | `{"pad":["START"]}`, `{"left_stick":[0,1],"triggers":[0,0.5],"ticks":30}` |
 | Play a second person's pad, where the game [seats several](together.md) | `{"with_pad":2,"pad":["START"]}`, then `{"with_pad":2,"pad":["SOUTH"]}` |
 | Click a place in the picture | `{"pointer":[480,270],"key":["MouseLeft"]}` |
 | See it as well | add `"picture":true` |
@@ -10394,7 +10757,8 @@ list of nested field names.
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
 | `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, `lamps`, with `shown`, `left_out` and `most`, and `rate`, with `governed` and, when it is, `screen_hertz`, `pictures_a_second`, `picture_may_take_ms`, `order`, `gave_way`, `all_given`, `limited_by` and `why`. A game that goes on from a take adds [`turn`](#play-two-versions-side-by-side) |
-| `picture` | `step?`, `minds?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
+| `picture` | `step?`, `show?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64), and `physics` if it is shown |
+| `show` | `show` | An empty reply, and every picture from then on has those layers over it. `status` lists under `shows` what the game has |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `pixel` | `x`, `y`, `parts?` | [Why the pixel looks as it does](#ask-why-a-pixel-looks-as-it-does). A long answer sends `progress` messages first. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
@@ -10421,7 +10785,7 @@ list of nested field names.
 | `settings` | — | Control declarations and values with `owner` on each control |
 | `set_setting` | `key`, `value` | Acknowledgement at the admitting tick for shared values, immediate for local values |
 | `input` | `seat`, `map`, `field`, `edit`, `ticks?` | Acknowledgement that the input was queued |
-| `screen` | `click?`, `choose?`, `key?`, `pad?`, `with_pad?`, `left_stick?`, `right_stick?`, `pointer?`, `ticks?` | What the screen says after the act, with what each press did |
+| `screen` | `click?`, `choose?`, `key?`, `pad?`, `with_pad?`, `left_stick?`, `right_stick?`, `triggers?`, `pointer?`, `ticks?` | What the screen says after the act, with what each press did |
 | `pause` | — | Acknowledgement of pause |
 | `resume` | — | Acknowledgement that resume was queued |
 | `step` | `ticks` | Acknowledgement after stepping |
@@ -12367,7 +12731,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Make a small whole 3D game | A level, a walk, a camera, a Sun and a test | [Put a 3D game together](first3d.md) |
 | Draw ground, walls and steps that are solid too | `LevelMut3d::add` with a `Model` | [Levels and character moves in 3D](levels3d.md) |
 | Make hills with grass, rock and snow | `Terrain::shaped` and `Soil` in `scene.ground` | [Hills with soils](worlds.md) |
-| Make a meadow: taller or shorter grass, dry grass, flowers, or none | `.grass(0.9)`, `.dry`, `.thick` and `.flowers` on a `Soil` | [Let grass stand on it](worlds.md#let-grass-stand-on-it) |
+| Put a lake or a river in the ground | `level.pour(Water::lake((0, 60)))`, `Water::river([..])` | [Weather, lakes and rivers](outdoors.md#pour-a-lake) |
+| Wade, swim or drift | `level.water(point)`: its height, depth and current | [Weather, lakes and rivers](outdoors.md#wade-swim-and-float) |
 | Know what a foot or a wheel stands on | `level.soil_at(point)` | [Hills with soils](worlds.md) |
 | Walk the way the player looks | `Aim::walk` with the stick | [Make a 3D scene](scenes3d.md) |
 | Walk, jump and climb stairs in 3D | `Move3d` and its `Moved3d` result | [Levels and character moves in 3D](levels3d.md) |
@@ -12387,6 +12752,9 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Move a platform, a lift or a door | A `kinematic()` body whose `Transform3d` a rule writes | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
 | Know what hit what and how hard | `Events<Contact3d>` in a rule after the step | [Rigid bodies](bodies.md#read-a-contact) |
 | Know that something came into a zone | A `.sensor()` collider on a fixed body, or `space.touching(zone)` | [Rigid bodies](bodies.md#bodies-in-3d) |
+| Make a car and drive it | `Car` beside a `Body3d`, and `car.drive(gas, brake, steer)` | [Drive a car](cars.md) |
+| Follow a car with the camera | `Camera3d::chasing_my_character()` | [Drive a car](cars.md#show-it) |
+| Read how far a trigger is pulled | A `Pull` field in the action map | [Read the player's controls](input.md) |
 | Hang a door, a chain or a hook on a line | `Hinge3d`, `Ball3d` or `Tether3d` beside the body | [Doors, chains and cranes](joints.md) |
 | Find what a ray or a line of sight meets | `space.ray(from, to).first_hit()` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
 
@@ -12453,7 +12821,8 @@ Searching for one, as in `thrum docs --search raycast`, shows its section first.
 | raycast, ray cast, linecast, spherecast, shapecast, hitscan | `space.ray`, `space.sweep_sphere` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
 | character controller, character body, move and slide, kinematic character | `move_shape` | [Levels and character moves in 3D](levels3d.md#move-a-character) |
 | hinge, joint, constraint, ball joint, slider joint, slider, fixed joint, distance joint | `Hinge3d`, `Ball3d`, `Slide3d`, `Weld3d`, `Tether3d` | [Doors, chains and cranes](joints.md) |
-| ragdoll, vehicle, wheel collider | Not built | [Doors, chains and cranes](joints.md#what-is-not-built) |
+| ragdoll | Not built | [Doors, chains and cranes](joints.md#what-is-not-built) |
+| vehicle, wheel collider, suspension, throttle, drift | `Car`, `Pull` | [Drive a car](cars.md) |
 | game object, gameobject, node, actor, instantiate | An entity from a `Prefab`, spawned with `Spawn` | [Make things from prefabs](prefabs.md#declare-a-prefab-and-spawn-it) |
 | parent, child, scene graph | `Attach`, `Family` | [Make things from prefabs](prefabs.md#attach-and-detach-things) |
 | system, script, monobehaviour, fixed update | A rule | [Write your first rule](rules.md) |
@@ -12638,7 +13007,10 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0617 | The scene's shader is missing from the cooked assets, or fails its check. | Restore the `.wgsl` file or change the scene's shader ([effects](effects.md)). |
 | T0618 | The game's sprite sheets need more than a scene's seven sheet slots. | Give sheets of the same kind one `unit` so they pack into one slot ([sprites](sprites.md)). |
 | T0619 | A model under `assets/` cannot be read, or two files share one name. | Do what the message says: most often, export it again as a `.glb` with triangles, PNG or JPEG images and no mesh compression, or rename one ([models](models.md)). |
-| T0623 | A 3D scene has weather, and the program compiles the engine's own crate without the part that draws it. | Depend on the one crate `thrum`, which has every part ([the manifest](manifest.md)), or turn on the `outdoors` feature of `thrum-engine`. |
+| T0620 | A lake has no hollow to fill, would run over, or lies on another lake. | Use the highest `.height` the message gives, or dig a hollow with `.dug(radius, depth)` ([lakes](outdoors.md#pour-a-lake)). |
+| T0621 | A river is less than four terrain cells wide, falls more than 1 m in 8, or must cut more than 6 m into a hill. | The message names the place. Move that point, widen the river or use smaller cells ([rivers](outdoors.md#run-a-river)). |
+| T0622 | A level has water and no `Terrain` for it to lie on, one of over 1,024 cells a side, or flat ground across it. Or a rule loads the level after it poured. | Do what the message says: `scene.ground(Terrain::flat(128).on(GROUND))` is a terrain, and the load comes first. |
+| T0623 | A 3D scene has weather or water, and the program compiles the engine's own crate without the part that draws it. | Depend on the one crate `thrum`, which has every part ([the manifest](manifest.md)), or turn on the `outdoors` feature of `thrum-engine`. |
 | T0624 | An entity has a `Figure` and a model that cannot walk. The model stands still. | Give it a rigged glTF with legs, a clip named `Idle` and one named `Walk` or `Run` ([figures](figures.md)). |
 | T0625 | A `.figure.ron` says something that cannot be followed: a field it does not have, a clip that no file has, or a file of motion for another skeleton. | Correct the line it names. `thrum figure` lists the clips, and [borrowed motion](figures.md#borrow-motion-from-another-file) needs the same bones in the same pose. |
 | T0627 | A scene has a `Walker3d` and its rules do not name the walkers' step. | Add `walkers3d::step` after the rules that give orders ([characters who find their way](minds.md)). |
@@ -13427,6 +13799,53 @@ Clamp a value to the axis's range.
 
 ```rust
 assert_eq!(thrum::Axis::of(2), thrum::Num::ONE);
+```
+
+## `thrum::Axle`
+
+```rust
+pub struct Axle(_);
+```
+
+Which wheels of a [`Car`] its engine turns.
+```rust
+use thrum::prelude::*;
+let _ = Car::four_wheels(1.5, 2.6, 0.34).driven(Axle::BOTH);
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Axle::FRONT`
+
+```rust
+pub const FRONT: Self
+```
+
+The two in front. It pulls the car straight, and its back never steps out under gas.
+```rust
+assert_ne!(thrum::Axle::FRONT, thrum::Axle::REAR);
+```
+
+### `Axle::REAR`
+
+```rust
+pub const REAR: Self
+```
+
+The two behind, so that gas in a bend swings the back out.
+```rust
+assert_ne!(thrum::Axle::REAR, thrum::Axle::BOTH);
+```
+
+### `Axle::BOTH`
+
+```rust
+pub const BOTH: Self
+```
+
+All four, for the quickest start.
+```rust
+assert_ne!(thrum::Axle::BOTH, thrum::Axle::FRONT);
 ```
 
 ## `thrum::Ball3d`
@@ -15220,6 +15639,7 @@ A camera follows something, or stands still:
   about it with the player's look: a third-person view.
 - [`eyes_of_my_character`](Self::eyes_of_my_character) looks out from the character: a
   first-person view.
+- [`chasing_my_character`](Self::chasing_my_character) keeps up behind a car.
 
 A frame function changes the running camera through `Screen<Camera3d>`.
 
@@ -15332,6 +15752,25 @@ use thrum::prelude::*;
 #[derive(Actions)]
 pub struct Walk { #[bind(Mouse::look_x())] pub look: Heading }
 let _camera = Camera3d::orbiting_my_character().look(Walk::LOOK).distance(5.0).height(1.6);
+```
+
+### `Camera3d::chasing_my_character`
+
+```rust
+pub const fn chasing_my_character() -> Self
+```
+
+Keep up behind this screen's character as it drives: a view for a car.
+
+It stays at its [`distance`](Self::distance) and [`height`](Self::height) at any speed, and
+eases only its turn, in 0.16 seconds unless [`damping`](Self::damping) says. In a slide it
+looks part of the way to where the car goes, under the brakes the car comes nearer, and as it
+goes faster the view widens. Ground, walls and roofs bring it in, as they do an orbiting
+camera. The player's look does not turn it.
+
+```rust
+use thrum::prelude::*;
+let _camera = Camera3d::chasing_my_character().distance(7.0).height(2.0);
 ```
 
 ### `Camera3d::eyes_of_my_character`
@@ -15621,6 +16060,260 @@ pointer. The point is in the pixels `Pointer::position` gives, from the top left
 use thrum::prelude::*;
 fn under(camera: Screen<Camera3d>, pointer: Pointer, mut aimed: Screen<Option<Vec3>>) {
     *aimed = camera.ray(pointer.position()).at_height(0);
+}
+```
+
+## `thrum::Car`
+
+```rust
+pub struct Car {
+    /* private fields */
+}
+```
+
+Four wheels under the entity's dynamic [`Body3d`](crate::Body3d), with an engine, brakes and
+steering that knows how far the tyres hold.
+
+Ahead is -Z, and the wheels stand about the entity's middle. A rule drives it each tick with
+[`drive`](Self::drive) and [`handbrake`](Self::handbrake), and `physics3d::step` moves it.
+```rust
+use thrum::prelude::*;
+#[derive(Actions)] struct Drive {
+    #[bind(Key::W, Pad::RIGHT_TRIGGER)] gas: Pull,
+    #[bind(Key::S, Pad::LEFT_TRIGGER)] brake: Pull,
+    #[bind(Keys::A_D, Pad::LEFT_STICK_X)] steer: Axis,
+    #[bind(Key::Space, Pad::SOUTH)] slide: Button,
+}
+fn racer(_: Joined) -> impl Spawn {
+    let body = (Body3d::dynamic().mass(1200), Collider3d::cuboid(1.7, 0.7, 4));
+    let car = Car::four_wheels(1.5, 2.6, 0.34);
+    (Transform3d::at(0, 0.55, 0), body.0, body.1, Model::cuboid(1.7, 0.7, 4), car)
+}
+fn drive(car: &mut Car, drive: &Drive) {
+    car.drive(drive.gas, drive.brake, drive.steer);
+    car.handbrake(drive.slide.held);
+}
+```
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Car::four_wheels`
+
+```rust
+pub fn four_wheels(across: impl Into<Num>, along: impl Into<Num>, radius: impl Into<Num>) -> Self
+```
+
+A car with its wheels this many metres apart, this many from front to back, and of this
+radius.
+```rust
+use thrum::prelude::*;
+let _ = Car::four_wheels(1.5, 2.6, 0.34);
+```
+
+### `Car::top_speed`
+
+```rust
+pub fn top_speed(self, speed: impl Into<Num>) -> Self
+```
+
+Set the most it reaches on level ground, in metres a second. It is 70 unless said, which is
+250 km/h.
+```rust
+let _ = Car::four_wheels(1.5, 2.6, 0.34).top_speed(50);
+```
+
+### `Car::to_hundred`
+
+```rust
+pub fn to_hundred(self, time: Seconds) -> Self
+```
+
+Set how long it takes to 100 km/h, if its tyres can. It is four seconds unless said.
+```rust
+let _ = Car::four_wheels(1.5, 2.6, 0.34).to_hundred(seconds(8));
+```
+
+### `Car::grip`
+
+```rust
+pub fn grip(self, grip: impl Into<Num>) -> Self
+```
+
+Set how hard its tyres hold, as a share of the weight on them. It is 1.6 unless said; an old
+van has 0.8, and a car on ice 0.2. A rule can change it as the ground does.
+```rust
+fn on_ice(car: &mut Car) { *car = car.grip(0.2); }
+```
+
+### `Car::keeps`
+
+```rust
+pub fn keeps(self, share: impl Into<Num>) -> Self
+```
+
+Set the share of its grip that a sliding tyre keeps. It is 0.8 unless said. At 0.95 a slide
+comes straight sooner, and at 0.7 it holds.
+```rust
+let _ = Car::four_wheels(1.5, 2.6, 0.34).keeps(0.7);
+```
+
+### `Car::steady`
+
+```rust
+pub fn steady(self, share: impl Into<Num>) -> Self
+```
+
+Set how much it helps its driver, from 0 to 1. At 1, as unless said, no wheel spins or locks
+for long and a slide past thirty degrees is caught. At 0 it spins round.
+```rust
+let _ = Car::four_wheels(1.5, 2.6, 0.34).steady(0.5);
+```
+
+### `Car::travel`
+
+```rust
+pub fn travel(self, metres: impl Into<Num>) -> Self
+```
+
+Set how far a wheel moves up and down, in metres. It is 0.25 unless said, and twice as much
+takes a jump more softly.
+```rust
+let _ = Car::four_wheels(1.5, 2.6, 0.34).travel(0.5);
+```
+
+### `Car::clearance`
+
+```rust
+pub fn clearance(self, metres: impl Into<Num>) -> Self
+```
+
+Set the gap under its collider as it stands, in metres. It is 0.2 unless said.
+```rust
+let _ = Car::four_wheels(1.7, 2.9, 0.45).clearance(0.4);
+```
+
+### `Car::driven`
+
+```rust
+pub fn driven(self, axle: Axle) -> Self
+```
+
+Set which wheels the engine turns. It is the back ones unless said.
+```rust
+let _ = Car::four_wheels(1.5, 2.6, 0.34).driven(Axle::FRONT);
+```
+
+### `Car::gears`
+
+```rust
+pub fn gears(self, gears: u8) -> Self
+```
+
+Set how many gears [`gear`](Self::gear) and [`revs`](Self::revs) count, for the engine's
+sound. It is six unless said, and changes nothing else.
+```rust
+let _ = Car::four_wheels(1.5, 2.6, 0.34).gears(4);
+```
+
+### `Car::wheel`
+
+```rust
+pub fn wheel(self, model: Model) -> Self
+```
+
+Draw this for each wheel, its middle on the hub. A model's axle lies along its X, with the
+side that faces out of the car toward +X. A plain cylinder is laid on its side.
+```rust
+let red = Model::cylinder(0.34, 0.24).material(Color::RED);
+let _ = Car::four_wheels(1.5, 2.6, 0.34).wheel(red);
+```
+
+### `Car::drive`
+
+```rust
+pub fn drive(&mut self, gas: impl Into<Num>, brake: impl Into<Num>, steer: impl Into<Num>)
+```
+
+Ask something of the car in the next step: how far the gas and the brake are down, from 0 to
+1, and how hard to turn, from -1 for left to 1 for right.
+
+At a stand the brake backs up. A car that nobody asks for anything rolls out and stays put.
+```rust
+fn chase(mut cars: Query<&mut Car>) { for car in &mut cars { car.drive(1, 0, 0.2); } }
+```
+
+### `Car::handbrake`
+
+```rust
+pub fn handbrake(&mut self, held: bool)
+```
+
+Hold the back wheels in the next step, or not. In a bend the back swings round, and let go
+it straightens.
+```rust
+fn park(car: &mut Car) { car.handbrake(true); }
+```
+
+### `Car::speed`
+
+```rust
+pub fn speed(&self) -> Num
+```
+
+How fast it goes ahead over what it stands on, in metres a second, below zero as it backs
+up.
+```rust
+fn km_h(car: &thrum::Car) -> thrum::Num { car.speed() * 3.6 }
+```
+
+### `Car::drift`
+
+```rust
+pub fn drift(&self) -> Num
+```
+
+The degrees between where it points and where it goes: above zero as it slides to its own
+right, and none at a stand.
+```rust
+fn drifts(car: &thrum::Car) -> bool { car.drift().abs() > 15 && car.speed() > 10 }
+```
+
+### `Car::gear`
+
+```rust
+pub fn gear(&self) -> u8
+```
+
+The gear it is in, from 1, or 0 as it backs up.
+```rust
+fn shows(car: &thrum::Car) -> String { car.gear().to_string() }
+```
+
+### `Car::revs`
+
+```rust
+pub fn revs(&self) -> Num
+```
+
+How fast its engine turns, from 0 to 1, where it goes up a gear.
+```rust
+fn pitch(car: &thrum::Car) -> thrum::Num { car.revs() * 0.8 + 0.6 }
+```
+
+### `Car::wheels`
+
+```rust
+pub fn wheels(&self) -> [Wheel; 4]
+```
+
+The wheels as the last step left them: front left, front right, back left, back right.
+```rust
+use thrum::prelude::*;
+#[derive(Event)] struct Dust { at: Vec3 }
+fn dust(cars: Query<&Car>, mut dust: Emit<Dust>) {
+    for wheel in cars.iter().flat_map(|car| car.wheels()) {
+        if let Some(at) = wheel.touches.filter(|_| wheel.slip > 1.5) { dust.send(Dust { at }); }
+    }
 }
 ```
 
@@ -19506,6 +20199,24 @@ const LAND: Layer = Layer::new("land");
 let _solid = Ground::flat().on(LAND);
 ```
 
+## `thrum::GroundPoint`
+
+```rust
+pub struct GroundPoint {
+    /* private fields */
+}
+```
+
+A place on the ground, by its `x` and `z`. A pair of numbers makes one, and so does a [`Vec3`],
+whose height is ignored.
+
+```rust
+use thrum::prelude::*;
+let _lakes = [Water::lake((4, -2.5)), Water::lake(vec3(4, 0, -2.5))];
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Default`, `From<(X, Z)>`, `From<Vec3>`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
 ## `thrum::HEARD_WITHIN`
 
 ```rust
@@ -20808,6 +21519,27 @@ fn walk(level: Level3d, mover: Single<(&mut Transform3d, &Collider3d)>, tick: Ti
 
 Implements `Clone`, `Copy`, `TrivialClone`.
 
+### `Level3d::water`
+
+```rust
+pub fn water(&self, place: impl Into<GroundPoint>) -> Option<WaterAt>
+```
+
+The water at a place, or nothing on dry land. What is above or under the surface makes no
+difference.
+
+```rust
+use thrum::prelude::*;
+fn drift(level: Level3d, mut leaves: Query<&mut Transform3d, With<Player>>, tick: Tick) {
+    for at in &mut leaves {
+        if let Some(water) = level.water(at.position) {
+            at.position += water.flow * tick.dt();
+            at.position.y = water.height;
+        }
+    }
+}
+```
+
 ### `Level3d::move_shape`
 
 ```rust
@@ -21105,6 +21837,25 @@ fn build(mut level: LevelMut3d) {
 }
 ```
 
+### `LevelMut3d::pour`
+
+```rust
+pub fn pour(&mut self, water: Water) -> LevelPiece
+```
+
+Pour a lake or a river. The level needs a terrain for it to lie on, so
+[`load`](Self::load) that first. The ground is cut to hold the water, and closes when the
+piece is removed.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn build(mut level: LevelMut3d) {
+    level.load(&Terrain::flat(128), GROUND);
+    level.pour(Water::lake((0, 0)).dug(20, 3));
+}
+```
+
 ### `LevelMut3d::add`
 
 ```rust
@@ -21159,7 +21910,7 @@ fn fence(mut level: LevelMut3d) -> LevelPiece {
 pub fn load(&mut self, terrain: &Terrain, layer: Layer) -> LevelPiece
 ```
 
-Replace the level with a terrain, drawn and solid.
+Replace the level with a terrain, drawn and solid. Pour water after it.
 
 ```rust
 use thrum::prelude::*;
@@ -24523,7 +25274,7 @@ let (column, row) = (num(2.5), num(1.0));
 assert_eq!(column * 0.5 - (4 - row) * 0.25, 0.5);
 ```
 
-Implements `Add<Num>`, `Add<Rhs>`, `AddAssign<Rhs>`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<Num>`, `Div<Rhs>`, `DivAssign<Rhs>`, `From<Axis>`, `From<f32>`, `From<i128>`, `From<i16>`, `From<i32>`, `From<i64>`, `From<i8>`, `From<isize>`, `From<u128>`, `From<u16>`, `From<u32>`, `From<u64>`, `From<u8>`, `From<usize>`, `Mul<Num>`, `Mul<Rhs>`, `Mul<Vec2>`, `Mul<Vec3>`, `MulAssign<Num>`, `MulAssign<Rhs>`, `Neg`, `PartialEq`, `PartialEq<Axis>`, `PartialEq<Num>`, `PartialEq<f32>`, `PartialEq<i32>`, `PartialOrd`, `PartialOrd<Axis>`, `PartialOrd<Num>`, `PartialOrd<f32>`, `PartialOrd<i32>`, `StructuralPartialEq`, `Sub<Num>`, `Sub<Rhs>`, `SubAssign<Rhs>`, `Sum`, `TrivialClone`.
+Implements `Add<Num>`, `Add<Rhs>`, `AddAssign<Rhs>`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<Num>`, `Div<Rhs>`, `DivAssign<Rhs>`, `From<Axis>`, `From<Pull>`, `From<f32>`, `From<i128>`, `From<i16>`, `From<i32>`, `From<i64>`, `From<i8>`, `From<isize>`, `From<u128>`, `From<u16>`, `From<u32>`, `From<u64>`, `From<u8>`, `From<usize>`, `Mul<Num>`, `Mul<Rhs>`, `Mul<Vec2>`, `Mul<Vec3>`, `MulAssign<Num>`, `MulAssign<Rhs>`, `Neg`, `PartialEq`, `PartialEq<Axis>`, `PartialEq<Num>`, `PartialEq<f32>`, `PartialEq<i32>`, `PartialOrd`, `PartialOrd<Axis>`, `PartialOrd<Num>`, `PartialOrd<f32>`, `PartialOrd<i32>`, `StructuralPartialEq`, `Sub<Num>`, `Sub<Rhs>`, `SubAssign<Rhs>`, `Sum`, `TrivialClone`.
 
 ### `Num::ZERO`
 
@@ -27770,6 +28521,40 @@ itself is shown once.
 use thrum::prelude::*;
 #[derive(Actions)] pub struct Walk { #[bind(Key::Space, Pad::SOUTH)] pub jump: Button }
 fn hint(mut ui: Ui) { ui.prompt(Walk::JUMP).caption("Jump"); }
+```
+
+## `thrum::Pull`
+
+```rust
+pub struct Pull(_);
+```
+
+An action pulled one way, from 0 to 1: a pedal, a throttle, a bowstring.
+
+A trigger gives how far it is pulled. A key, a pad's button or a button on the screen gives all
+of it while it is down.
+```rust
+use thrum::prelude::*;
+#[derive(Actions)]
+struct Drive {
+    #[bind(Key::W, Pad::RIGHT_TRIGGER)] gas: Pull,
+    #[bind(Key::S, Pad::LEFT_TRIGGER)] brake: Pull,
+}
+assert_eq!(Pull::of(2) * num(3.0), num(3.0));
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Deref`, `From<Pull>`, `Mul<T>`, `PartialEq`, `PartialEq<Num>`, `PartialOrd<Num>`.
+
+### `Pull::of`
+
+```rust
+pub fn of(value: impl Into<Num>) -> Self
+```
+
+Clamp a value to a pull's range.
+
+```rust
+assert_eq!(*thrum::Pull::of(-1), thrum::Num::ZERO);
 ```
 
 ## `thrum::Query`
@@ -31578,67 +32363,6 @@ fn hill() -> Terrain {
 
 Implements `Clone`, `Debug`, `PartialEq`, `StructuralPartialEq`.
 
-### `Soil::grass`
-
-```rust
-pub fn grass(self, height: impl Into<Num>) -> Self
-```
-
-Let grass so many metres tall stand on it, or none with 0. [`SoilAsset::GRASS`] has 0.4 m
-until it is told otherwise, and any other soil has none.
-
-Its blades are as green as the soil they stand on, or as meadow grass where that is not
-green. The wind of the scene's [`Weather`](crate::Weather) bends them, and they part round
-whatever walks through. No rule can feel them.
-
-```rust
-use thrum::prelude::*;
-let _hay = Soil::new(SoilAsset::GRASS).grass(0.9);
-let _lawn = Soil::new(SoilAsset::GRASS).grass(0);
-let _dune = Soil::new(SoilAsset::SAND).above(4, 9).grass(0.6).thick(0.2);
-```
-
-### `Soil::thick`
-
-```rust
-pub fn thick(self, share: impl Into<Num>) -> Self
-```
-
-Say how thick its grass stands, from 0 to 1 for a meadow as thick as there is. It is 1 until
-then.
-
-```rust
-use thrum::prelude::*;
-let _heath = Soil::new(SoilAsset::GRASS).thick(0.3);
-```
-
-### `Soil::dry`
-
-```rust
-pub fn dry(self, share: impl Into<Num>) -> Self
-```
-
-Say how much of its grass is dead straw, from 0 in spring to 1 at the end of a dry summer.
-It is 0.2 until then.
-
-```rust
-use thrum::prelude::*;
-let _savanna = Soil::new(SoilAsset::GRASS).grass(0.8).dry(0.9);
-```
-
-### `Soil::flowers`
-
-```rust
-pub fn flowers(self, colour: impl Into<Color>, on_a_square_metre: impl Into<Num>) -> Self
-```
-
-Let flowers of a colour stand in its grass, so many on a square metre and up to 60.
-
-```rust
-use thrum::prelude::*;
-let _spring = Soil::new(SoilAsset::GRASS).flowers(Color::hex(0xf2c91d), 8);
-```
-
 ### `Soil::new`
 
 ```rust
@@ -33320,6 +34044,19 @@ fn country(scene: &mut Scene) {
 }
 ```
 
+### `Terrain::flat`
+
+```rust
+pub fn flat(across: impl Into<Num>) -> Self
+```
+
+Level ground so many metres across, at height zero, to dig a lake or to run a river in.
+
+```rust
+use thrum::prelude::*;
+let _meadow = Terrain::flat(128).material(Color::hex(0x6f8f4a));
+```
+
 ### `Terrain::material`
 
 ```rust
@@ -33370,12 +34107,12 @@ let _crag = Terrain::from_heights([[0, 0], [0, 9]], 4).steep(SoilAsset::ROCK);
 pub fn shore(self, made_of: impl Into<SoilAsset>) -> Self
 ```
 
-Lay a soil along water that stands at height zero, and under it: short for
-`.soil(Soil::new(made_of).below(1.5, 0.5))`.
+Lay a soil beside the water that a rule [pours](crate::LevelMut3d::pour) over this ground, and
+under it. It lies nowhere until then.
 
 ```rust
 use thrum::prelude::*;
-let _beach = Terrain::from_heights([[-2, 0], [0, 9]], 8).shore(SoilAsset::SAND);
+let _beach = Terrain::flat(128).material(SoilAsset::GRASS).shore(SoilAsset::SAND);
 ```
 
 ### `Terrain::on`
@@ -39149,6 +39886,131 @@ use thrum::prelude::*;
 let _stadium = Walkers3d::default().in_full(2_000);
 ```
 
+## `thrum::Water`
+
+```rust
+pub struct Water {
+    /* private fields */
+}
+```
+
+A lake or a river to [`pour`](LevelMut3d::pour) into a level that has a
+[`Terrain`](crate::Terrain).
+
+A content record holds one as `Lake(at: (0, 60))` or `River(along: [(6, -120), (0, 20)], width: 6)`.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn build(mut level: LevelMut3d) {
+    level.load(&Terrain::flat(128), GROUND);
+    level.pour(Water::lake((0, 0)).dug(20, 3));
+    level.pour(Water::river([(-50, 40), (-30, 0), (-8, 0)]).width(5));
+}
+```
+
+Implements `Clone`, `Debug`, `PartialEq`, `StructuralPartialEq`.
+
+### `Water::lake`
+
+```rust
+pub fn lake(at: impl Into<GroundPoint>) -> Self
+```
+
+A lake that fills the hollow around a place, to 0.3 m short of where it would run over.
+
+```rust
+use thrum::prelude::*;
+let _lake = Water::lake((0, 60));
+```
+
+### `Water::dug`
+
+```rust
+pub fn dug(self, radius: impl Into<Num>, depth: impl Into<Num>) -> Self
+```
+
+Dig the lake's hollow first, so deep in the middle, and fill it to 0.3 m below the lowest
+ground around it. The shore wanders: it is nowhere further from the middle than `radius`.
+
+```rust
+use thrum::prelude::*;
+let _pond = Water::lake((0, 0)).dug(20, 3);
+```
+
+### `Water::height`
+
+```rust
+pub fn height(self, y: impl Into<Num>) -> Self
+```
+
+Put the lake's surface at a height of the world.
+
+```rust
+use thrum::prelude::*;
+let _low = Water::lake((0, 60)).height(1.5);
+```
+
+### `Water::river`
+
+```rust
+pub fn river<P: Into<GroundPoint>>(along: impl IntoIterator<Item = P>) -> Self
+```
+
+A river that follows a line, from its source to its end. It cuts its own bed and finds its
+height from the ground under the line. It ends in a lake, in a river poured before it or
+where the terrain does.
+
+```rust
+use thrum::prelude::*;
+let _brook = Water::river([(6, -120), (-8, -70), (8, -20), (0, 20)]).width(4).depth(0.4);
+```
+
+### `Water::width`
+
+```rust
+pub fn width(self, metres: impl Into<Num>) -> Self
+```
+
+How wide the river is from bank to bank, 6 m unless said. Its banks wander inside that.
+
+```rust
+use thrum::prelude::*;
+let _broad = Water::river([(0, -60), (0, 60)]).width(14);
+```
+
+### `Water::depth`
+
+```rust
+pub fn depth(self, metres: impl Into<Num>) -> Self
+```
+
+How deep the river is in the middle, 0.6 m unless said. A deeper river also runs faster.
+
+```rust
+use thrum::prelude::*;
+let _deep = Water::river([(0, -60), (0, 60)]).width(14).depth(1.6);
+```
+
+## `thrum::WaterAt`
+
+```rust
+pub struct WaterAt {
+    pub height: Num,
+    pub depth: Num,
+    pub flow: Vec3,
+}
+```
+
+The water at a place, from [`Level3d::water`].
+
+```rust
+use thrum::prelude::*;
+fn swims(at: Vec3, water: WaterAt) -> bool { water.height - at.y > num(1.2) }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
 ## `thrum::Weather`
 
 ```rust
@@ -39523,6 +40385,24 @@ A weld, which holds two bodies as they stand when it is made.
 let _ = thrum::Weld3d::new();
 ```
 
+## `thrum::Wheel`
+
+```rust
+pub struct Wheel {
+    pub touches: Option<Vec3>,
+    pub on: Option<Entity>,
+    pub load: Num,
+    pub slip: Num,
+}
+```
+
+One wheel of a [`Car`], as the last step left it.
+```rust
+fn squeals(car: &thrum::Car) -> bool { car.wheels().iter().any(|wheel| wheel.slip > 1) }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
 ## `thrum::With`
 
 ```rust
@@ -39619,7 +40499,7 @@ physics3d::step, contacts))`. Forces a rule applies before it act in the same ti
 a rule after it reads that tick's [`Contact3d`]s. It moves every body a tick, meets
 the level's solid pieces, and writes each body's place and turn to its entity's
 `Transform3d`. The joints between the bodies, as a [`Hinge3d`], are solved in it too, and it
-says with a [`Broke3d`] which of them broke.
+says with a [`Broke3d`] which of them broke. So are the wheels of a [`Car`].
 
 A body that no step can move, as one that fell out of the world, stops the game with the
 entity and the reason.

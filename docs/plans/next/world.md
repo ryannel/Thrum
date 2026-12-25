@@ -1,10 +1,10 @@
 # The world outside
 
-Weather, clouds and wind are built: [the outdoors chapter](../../sdk/outdoors.md) teaches them. Part 1 is what that chapter will gain as the rest is. Part 2 is for the builder.
+Weather, clouds, wind, lakes and rivers are built: [the outdoors chapter](../../sdk/outdoors.md) teaches them. Part 1 is what that chapter will gain as the rest is. Part 2 is for the builder.
 
-# Part 1. Rain, water and trees
+# Part 1. Rain, boats and trees
 
-An outdoor scene gains rain that falls, a lake, a river and a wood. Rules set them and ask about them, so what a player sees is what the rules know. Lengths are metres and speeds are metres a second. Drawing water takes the `outdoors` [feature](../../sdk/manifest.md), as drawing weather does.
+An outdoor scene gains rain that falls, a lake that rises, a boat that rides its waves and a wood. Rules set them and ask about them, so what a player sees is what the rules know. Lengths are metres and speeds are metres a second. 
 
 ## Keep out of the rain
 
@@ -27,60 +27,7 @@ fn burn(weather: Res<Weather>, level: Level3d, mut fires: Query<(&Transform3d, &
 }
 ```
 
-The one wind also bends the trees, slants the rain and raises waves on a lake. A gust that a rule reads is the gust that crosses the trees.
-
-## Pour a lake
-
-Water goes into a level, like a box or a model, and it needs a [`Terrain`](../../sdk/levels3d.md) to lie on. `Terrain::flat(128)` is level ground 128 m across. `Terrain::shaped(size, cell, height)` asks a function how high the ground is at each `x` and `z`.
-
-```rust
-use thrum::prelude::*;
-
-const GROUND: Layer = Layer::new("ground");
-
-fn build(mut level: LevelMut3d) {
-    let ground = Terrain::flat(128).material(Color::hex(0x6f8f4a)).shore(Color::hex(0xcbb98a));
-    level.load(&ground, GROUND);
-    level.pour(Water::lake((0, 0)).dug(20, 3));
-}
-```
-
-A place on the ground is `(x, z)`, or any `Vec3`, whose height is ignored. `.dug(radius, depth)` digs a hollow and fills it to 0.3 m below the ground around it. On ground that has a hollow, leave `dug` out: the lake fills the hollow to 0.3 m short of running over, or to `.height(y)`.
-
-Load the terrain first, because `load` clears the level. Use it in place of `scene.ground`, whose level ground would lie across every hollow. `.shore(..)` is the ground's material beside water and `.steep(..)` on slopes over 35 degrees.
-
-## Run a river
-
-A river is the line it follows, from its source to its end.
-
-```rust
-use thrum::prelude::*;
-
-const GROUND: Layer = Layer::new("ground");
-
-fn valley(x: Num, z: Num) -> Num {
-    let sides = x * x / 200;
-    let fall = (z - 60).abs() / 100;
-    let hollow = (Num::ONE - (x * x + (z - 60) * (z - 60)) / 2000).max(Num::ZERO) * 4;
-    sides + fall - hollow
-}
-
-fn build(mut level: LevelMut3d) {
-    let ground = Terrain::shaped(256, 1, valley)
-        .material(Color::hex(0x5f7f42))
-        .steep(Color::hex(0x7d776c))
-        .shore(Color::hex(0xb9a67c));
-    level.load(&ground, GROUND);
-    level.pour(Water::lake((0, 60)));
-    level.pour(Water::river([(6, -120), (-8, -70), (8, -20), (0, 20)]).width(6).depth(0.6));
-}
-```
-
-The river cuts its own bed. You give the course, not the height: the water finds its level from the ground under the line, falls all the way and meets the lake flush. It runs fast where the ground is steep and slow where it is flat, and the outside of a bend is deeper. On level ground it cuts deeper as it goes, 1 m in 500. `width` is 6 m and `depth` 0.6 m unless you say.
-
-A river ends in a lake, in a river poured before it, or at the terrain's edge. It may start in a lake. The ground you gave is not changed: take the river out and its bed closes.
-
-`pour` returns a `LevelPiece` for `remove`. Water is saved, rewound and sent to a late joiner with the rest of the level. Pouring and removing rebuild the ground, so do them as a scene opens or behind a cut. A [content record](../../sdk/rules.md) can hold water beside its terrain, as `Lake(at: (0, 60))` or `River(along: [(6, -120), (0, 20)], width: 6)`.
+The one wind also bends the trees and slants the rain, as it raises the waves on a lake today. A gust that a rule reads is the gust that crosses the trees.
 
 ## Raise and drain a lake
 
@@ -100,37 +47,13 @@ fn rise(mut level: LevelMut3d, mut flood: ResMut<Flood>, weather: Res<Weather>, 
 }
 ```
 
-## Wade, swim and float
-
-`level.water(place)` gives `None` on dry land, or a `WaterAt`:
-
-| Field | What it is |
-|---|---|
-| `height` | The height of the still surface |
-| `depth` | From the surface to the bed |
-| `flow` | The current as a `Vec3`. Zero in a lake |
+## Ride the waves
 
 ```rust
 use thrum::prelude::*;
 
-/// What water makes of a walker's pace: it slows a wader, and the current pushes.
-fn wade(pace: Vec3, at: Vec3, level: Level3d) -> Vec3 {
-    let Some(water) = level.water(at) else { return pace };
-    let drag = ((water.height - at.y) / 2).max(Num::ZERO).min(num(0.7));
-    pace * (Num::ONE - drag) + water.flow * drag
-}
-
 #[derive(Component)]
 struct Boat;
-
-fn drift(mut boats: Query<&mut Transform3d, With<Boat>>, level: Level3d, tick: Tick) {
-    for at in &mut boats {
-        if let Some(water) = level.water(at.position) {
-            at.position += water.flow * tick.dt();
-            at.position.y = water.height;
-        }
-    }
-}
 
 fn bob(boats: Query<Entity, With<Boat>>, mut shown: Shown<Model>) {
     for boat in &boats {
@@ -139,7 +62,7 @@ fn bob(boats: Query<Entity, With<Boat>>, mut shown: Shown<Model>) {
 }
 ```
 
-Use `wade` on the pace of [the walker](../../sdk/levels3d.md#move-a-character). Water stops nothing by itself: a character walks along the bed until a rule lifts them, so once `water.height - at.y` passes 1.2 m, set their fall to a small rise and they swim. The surface a rule reads is still. Waves are drawn on top of it, up to 0.3 m high in a storm, and `ride_waves`, in a frame function, lifts and tilts what is drawn to sit on them. Water is drawn through an open hull, so keep a deck 0.3 m above the water.
+The surface a rule reads is still, and waves are drawn on top of it, up to 0.3 m high in a storm. `ride_waves`, in a frame function, lifts and tilts what is drawn to sit on them. Water is drawn through an open hull, so keep a deck 0.3 m above the water.
 
 ## Plant a wood
 
@@ -179,49 +102,14 @@ fn fellable(level: Level3d, mut entities: Entities) {
 
 A planting is one `LevelPiece`. For trees that can be felled, `level.scatter` gives the places and you spawn the trees, as `fellable` does. Run it after the rule that builds the level: `scene.on_enter((build, fellable))`.
 
-## Test it
-
-```rust
-use thrum::prelude::*;
-
-const GROUND: Layer = Layer::new("ground");
-
-#[derive(Resource, Default)]
-pub struct Probe { pub depth: Num, pub rain: Num }
-
-fn build(mut level: LevelMut3d) {
-    level.load(&Terrain::shaped(40, 1, |x, z| (x * x + z * z) / 100), GROUND);
-    level.pour(Water::lake((0, 0)).height(2));
-}
-
-fn look(level: Level3d, weather: Res<Weather>, mut probe: ResMut<Probe>) {
-    probe.depth = level.water((0, 0)).map_or(Num::ZERO, |water| water.depth);
-    probe.rain = weather.rain_now();
-}
-
-#[test]
-fn the_pond_is_two_metres_deep() -> Result {
-    let mut game = Game::new("Pond").resource(Probe::default()).scene(|scene: &mut Scene| {
-        scene.weather(Weather::storm());
-        scene.on_enter(build);
-        scene.rules(look);
-    }).test()?;
-    game.step_ticks(2)?;
-    let probe = game.resource::<Probe>()?;
-    assert_eq!((probe.depth, probe.rain), (num(2.0), num(30.0)));
-    Ok(())
-}
-```
-
 ## When something goes wrong
 
-The level in `thrum tools` and `thrum mcp` lists each lake with its brim, each river's level, slope and speed at the points you gave, and how many plants each planting dropped, and why.
+The level in `thrum tools` and `thrum mcp` lists how many plants each planting dropped, and why.
 
 | Code | What happened | What to do |
 |---|---|---|
-| T0620 | A lake has no hollow to fill, or would run over; or `set_height` was given a piece that is not a lake | The message gives the highest `.height` that holds. Use it, or `.dug` |
-| T0621 | A river is less than four terrain cells wide, falls more than 1 m in 8, or must cut more than 6 m through a hill | The message names the place. Move that point, widen the river or use a finer terrain |
-| T0622 | Water or plants with no `Terrain`, or in a scene that has `scene.ground`; a `load` after a `pour` or `plant` in one rule; more than 20,000 plants in a planting | The message says which, with the `Terrain` line to write or the least `.apart` that fits |
+| T0620 | `set_height` was given a piece that is not a lake | Keep the piece that `pour` returned for the lake |
+| T0622 | Plants with no `Terrain`; a `load` after a `plant` in one rule; more than 20,000 plants in a planting | The message says which, with the `Terrain` line to write or the least `.apart` that fits |
 
 Not here yet: a sea, waterfalls, a pool in a floor, water of another colour, ground mist, puddles, thunder and snow.
 
@@ -240,25 +128,21 @@ An outside valley (the owner's `valley-showcase`) wrote 1,730 lines to reach the
 | A setting that is a scene line and a resource | `Scene::physics2d`, `thrum/src/scene.rs:510` | Copy the shape |
 | Weather, its step and its air | `thrum/src/weather.rs` | Read `wind_at` for waves and plants |
 | The clouds the host draws | `thrum/src/game/play/hosted/outdoors.rs`, `outdoors/clouds.rs` | Water joins the same list of contributions |
+| Water in a level: the survey, the cut ground and what is drawn | `thrum/src/level3d/{water,survey,flooded}.rs`, `outdoors/water.rs` | `set_height` and `ride_waves` start here |
 | Lake and river map with joins | `thrum-water-model/src/map.rs`: `Chart` `:86`, `End` `:57`, `set_stage` `:352`, `row` `:703` | Drawing only |
-| A river from given levels and currents | `examples/water/examples/surveyed_river.rs` | The recipe for the host, then delete it |
 | The wave surface at a point, two or three ticks late | `thrum-water/src/query.rs:355` `QueryMailbox` | For `ride_waves` only |
 | Streaks and splashes | `thrum-water/src/rain_streaks.wgsl`, inside the water's own pass | Lift out |
 
 ## The level contract
 
-Agree this with kit3d before slice 2. Today collision reuse compares the raw grid (`Solid::same_shape`) and drawing reads the raw grid from `Recipe` (`Recipe::drawn`, `LevelModels::follow`). With water, both would show ground that is no longer there.
+What slices 2 and 3 built, and what the next need:
 
-- **The recipe** stays the only state: the grid as given, then `Solid::Water` (code 3) and `Solid::Plants` (code 4). A lake's present height is written after its piece.
-- **`Built` gains `land: Option<Arc<Land>>`**: the cut terrain as a `Terrain` with its own id, the water survey, the `.steep` and `.shore` weights, and a key hashed from the raw grid and every `Water` value, present heights left out. `compile` takes `earlier.land` when the key matches. Each planting keeps its places in the same way, keyed by the land's key and the planting. So opening a gate surveys and scatters nothing.
-- **`Source.solid` for the terrain holds the cut terrain.** `kept` then compares cut grids, and a removed river leaves no trench.
-- **`drawn` moves from `Recipe` to `Held`** and gives the cut terrain. `LevelModels::follow` takes `&Held`, still skipping when the recipe is the same `Arc`, and `Ground` keys meshes by the land's key.
-- **`Cache::build` compares pieces only**, so present heights live beside `pieces`, as marks do. Then `set_height` every tick builds nothing.
-- `load` is refused (T0622) when the same rule has already poured or planted: look for such a piece above `prior.next`.
+- **The recipe** is the only state: the grid as given, then `Solid::Water` (code 5). `Solid::Plants` takes the next code. A lake's present height goes beside `pieces`, as marks do, because `Cache::build` compares pieces only: then `set_height` every tick builds nothing.
+- **`Built.flooded`** holds the cut terrain, with its own id, and the water survey. It is kept while the raw terrain and every `Water` stay the same, so opening a gate surveys nothing. A planting keeps its places in the same way, keyed by the flooded land's id and the planting.
+- **What is solid and what is drawn** both read the cut terrain, the scene's own ground too. The ground a rule gave is never changed, so a removed river leaves no trench.
+- **The shore** is a map of one pixel a cell that the survey paints, and `.shore` is a soil painted with it. It replaced two weights in the mesh's texture coordinate: soils, drawn by the ground's own shader, came first.
 
-**Ground materials.** Plain materials leave the terrain vertex's texture coordinate unused (`level_models.rs`, `surface`). It carries the two weights, and the terrain's material record names two more records to mix. light3d is changing that record, so land after it.
-
-**Size.** One mesh for a terrain. The outside valley's 513 × 769 heights are 394,000 vertices and about 28 MiB (calculated, 48-byte vertices). A match sends the raw heights to each joiner inside a 4 MiB image (`thrum-network/src/session.rs:85`), and a larger image closes the joiner's link (`session/host.rs:970`). So a multiplayer game refuses a terrain of more than 1,000 × 1,000 heights at `load`, with T0609.
+**Size.** Water is laid over all of a terrain at once, so one of more than 1,025 × 1,025 heights is refused (T0622). A match sends the raw heights to each joiner inside a 4 MiB image (`thrum-network/src/session.rs:85`), so a multiplayer game refuses a terrain of more than 1,000 × 1,000 heights at `load`, with T0609.
 
 ## Weather
 
@@ -293,27 +177,29 @@ Built in `thrum/src/weather.rs`. What the later slices need to know, and where t
 
 ## Water
 
-A new `thrum/src/level3d/water.rs` holds `Water`, `WaterAt` and the survey, with no engine crate. It uses `Num`, and `f64` with only `+ - * / sqrt`, which give the same bits on both targets. Order: load, dig, lakes, rivers in recipe order, heightfield, the other pieces, trunks.
+`level3d/survey.rs` uses `Num`, and `f64` with only `+ - * / sqrt`, which give the same bits on every target. Order: load, dig, lakes, rivers in recipe order, heightfield, the other pieces, and trunks when there are any.
 
-**Lake.** Search outward from the point, always through the lowest open cell, until the terrain's edge. The highest cell on that way is the brim. The level is the brim less 0.3 m, or `.height`; at or over the brim, or two lakes overlapping, is T0620. The brim is found before rivers cut the ground, so an outlet does not drain the lake. Then, on the cut ground, keep for each cell of the hollow the lowest level at which it joins the lake (its sill). Rivers that end in the lake are open to this search and rivers that leave it are closed. A cell is wet when the present height is above its sill, so `set_height` costs nothing here.
+**Lake.** Search outward from the point, always through the lowest open cell, until the terrain's edge. The highest cell on that way is the brim. The level is the brim less 0.3 m, or `.height`; at or over the brim, or two lakes overlapping, is T0620. The brim is found before rivers cut the ground, so an outlet does not drain the lake. The level is fixed when it is poured. For `set_height`, keep on the cut ground, for each cell of the hollow, the lowest level at which it joins the lake (its sill). Rivers that end in the lake are open to this search and rivers that leave it are closed. A cell is wet when the present height is above its sill, so a moving lake is not surveyed again.
 
 **River.**
 1. A Catmull-Rom curve through the points, a sample every half cell.
 2. The surface is the lowest ground so far less a quarter of `depth`, falling at least 1 in 500, never below the lake it ends in, smoothed over two widths and kept falling. From a lake it starts at the lake's poured level.
 3. The bed is a parabola of `depth`. In a bend the deepest line moves outward by up to a quarter of the width. Banks rise 1 in 2 to the old ground, cut or built up, and nothing else changes.
 4. Speed is `25 × depth^(2/3) × √slope`, Manning's formula at roughness 0.04, held to 4 m/s, and falls to none at the bank as the depth does. The cube root is one call of eight Newton steps for a river.
+5. Near an edge the current turns inward, by up to 12 cm a second, so that what drifts never stops on a bank.
 
-`level.water` reads the survey by the same two triangles as the ground, so depth is zero where the drawn shoreline is. The lake wins wherever it stands higher than the river, so a rising lake drowns the river's end. Below a source, the lake's rise fades out over 12 m.
+`level.water` reads the survey by the same two triangles as the ground, so depth is zero where the drawn shoreline is. The lake wins wherever it stands higher than the river, so a rising lake drowns the river's end.
 
-**Drawing.** `thrum/src/game/play/hosted/outdoors.rs` makes a `Bed`, a basin for each lake and a `Chart` with a source and a mouth for each river, as `surveyed_river.rs` does. Move `chop_gains` out of the solver crate into `thrum-water-model`. Foam loss is a tenth of `9,810 × depth × speed × slope` where the slope passes 1 in 25; tune it by eye against `foam.rs:58`. The lattice is the box around the water with four cells to spare, because the map refuses a chart on its edge. A river that leaves the terrain ends there in a `BRINK`. The map holds 16 bodies, and one more is T0620.
+**Drawing.** All the water of a level is one `Chart` over the terrain's own lattice, with one `River` whose current is none in a lake. A basin for each lake and a chart for each river, joined at a source and a mouth, was the first design. One chart has no join at which the picture and the rule could differ, takes one short path of the surface shader and knows no limit of 16 bodies. A river that leaves the terrain ends there in a wall two cells thick that nothing draws. Foam loss is four tenths of `9,810 × depth × speed × slope` where the slope passes 1 in 25.
 
-Engine changes, all in `thrum-water` and `thrum-water-model`:
+`ScenePlace` in `thrum-render` is a named place in the list of contributions. The host puts the water there, takes it out or swaps it while the scene runs, and the clouds beside it are not made again.
 
-- **`Water::replace_map`**: a new map brings new textures and bind groups and keeps the pipelines, which depend on the profile and not on the size. The first water of a session is prepared with rivers and rain on, so later ones compile nothing.
-- **A moving lake.** Between maps, `Map::set_stage` moves it smoothly. Every 0.25 m the host prepares a map with the river's footprint cut back to where it still stands above the lake, and swaps it in.
-- **Waves follow the wind.** Prepare the spectrum for 16 m/s and set each lake's gains with `set_wave_gains`. Today any changed gain rewrites two whole layers of every river (`map_gpu.rs:1188-1232`), about 2 MiB a river at 257². Make `gains_changed` belong to a body and the bodies its ends name, and write the gains layer alone. The host rounds gains to 1/32, so a turn makes at most 32 uploads. Waves keep the bearing the scene started with, because `with_live_waves` refuses rivers and rain.
+For slice 6:
 
-**Agreement.** 10,000 points, at three heights of the lake, against `Map::wet_sample`: within 1 cm, or 5 cm within 12 m of a join, and wet or dry the same beyond one cell from the shore.
+- **A moving lake.** `Map::set_stage` moves a whole body, and one chart is one body. Either the lakes that `set_height` was once called on become bodies of their own, or the host writes the levels of one lake into the chart's texture every tick it moves. Try the second first: it has no joins either.
+- **Waves follow the wind.** The spectrum is made for 16 m/s, and `set_wave_gains` lowers it in steps of 1/64 for the wind there is. Waves keep the bearing the scene started with.
+
+**Agreement.** `outdoors/water.rs` tests that the map that is drawn and the water that rules read are within 5 cm of one another at nine points in each cell, and that one is dry where the other is wet only in the last 10 cm of depth.
 
 **`ride_waves`** marks the entity. The host posts four points under the model's bounds to the `QueryMailbox`, aimed at the tick that will be shown, and applies the newest answer as a lift and a tilt. Until there is one, and in a test, it changes nothing. Sixty-four riders; the nearest win.
 
@@ -327,11 +213,11 @@ Engine changes, all in `thrum-water` and `thrum-water-model`:
 
 ## Host and engine
 
-- **One member at a time.** The host has one contribution slot. Attaching rebuilds everything in it, and `replace_scene` drops it (`thrum-render/src/runtime/scene_replace.rs:70`), so a live reload would lose the sky. A saved rule does not reach it: the host stays, and the sky with it. When code that builds the scene changes, the host is made again and its clouds with it. Slice 2, where a rule can pour a lake at any tick, changes `thrum-render`: `SceneContributions` members get names, `FrameHost::replace_member(name, Option<Box<..>>)` swaps one and rebuilds that one, as `rebuild_members` already does for staged members, and `replace_scene` keeps the contribution and rebuilds it. When frames are in flight (`pending_frames`, `runtime.rs:1863`) the swap waits: the last picture stays up for at most two frames while the world runs on. That is the only way in Chrome, where the host cannot block. `Draw3d` in [the feel design](feel.md) uses the same list.
+- **One member at a time.** A `ScenePlace` swaps one contribution while the scene runs and prepares it alone. Submitted frames finish first, so the last picture stays up while the world runs on. `Draw3d` in [the feel design](feel.md) can use the same. A saved rule keeps the host, the sky and the water. When code that builds the scene changes, the host is made again with both.
 - `prepare3d` in `picture.rs` fixes what the scene's shaders read once for the game. If any scene has weather it sets `sky_overlay` and `sun_optical_depth`, and a scene without weather posts none and stays clear. Slice 5 adds `wetness` in the same place, with a provider that answers "dry" elsewhere. Wetness is one value for the scene.
 - **Rain** becomes a pass of its own, with a 256² height map of the solids within 64 m of the camera so that roofs stop it. Rings on the water stay with the water. A part that fails is detached and reported through the notice the host already has.
-- **The feature** `outdoors` gains `dep:thrum-water` and `dep:thrum-water-model`. With `thrum-sea`, `thrum-sea-model` and `thrum-rain-model`, which the water needs, five more crates want registry versions and entries in `.config/architecture.toml`. It is a feature and not a function that the linker drops, because every 2D game would compile the seven, and because a joiner receives water it never poured. The shared engine build is keyed by features (`tools/thrum-cli/src/engine.rs:271`), so all 3D template games still share one. The cloud volumes copied from Broadsides carry an owner-only licence and must not enter it.
-- The rules half is always compiled: about 1,200 lines (estimate). Compare a 2D export's size before and after slice 3. Over 40 KB, put the survey behind the feature and refuse `pour` without it.
+- **The feature** `outdoors` holds the clouds and the water, eight crates in all. It is a feature and not a function that the linker drops, because every 2D game would compile them, and because a joiner receives water it never poured. The cloud volumes copied from Broadsides carry an owner-only licence and must not enter it.
+- The rules half is always compiled. A 2D game's page grew by 24 KB as it is sent, and by 49 KB unpacked, which is little enough to leave it so.
 
 ## What it must not break
 
@@ -349,21 +235,21 @@ An M3 Max, and none of it quiet. [The clouds' cost](#weather) is above.
 | The clouds' memory at V1's settings | About 77 MiB of coarse volume and 102 MiB of light cache (CLOUDS log before `c719b002b`) |
 | Water, river walk, Mac, 720p | Surface 5.7 ms and shore film 5.3 of a 50 to 60 ms frame (same) |
 | Water map | 16 bytes a cell a layer: about 8 MiB for a lake and a river at 257², 128 MiB at 1,025² (calculated) |
+| The valley's lake and river, Mac, 960 × 540 | They add 20 to 37 ms to a picture's GPU time: 27 to 64 on the shore, 25 to 58 on the river, 18 to 38 from above. The quietest tenth of the pictures: 13 to 37, 14 to 35 and 15 to 32. Surface 12 to 20, shore film 5 to 12, telling the bed from what is above water up to 7 (the example with and without water, in turns, beside other work: load 42 to 118) |
+| The same in Chrome, 643 × 371 | They add about 4 ms: 12.7 to 16.7 on the shore, 16.6 to 20.5 on the river, 14.9 to 18.9 from above. The quietest tenth: 6 to 8 ms (the same turns, load 63 to 75) |
 | Trees, forest walk, Mac, 720p | Plant shadows 12.5 ms of a 28 to 30 ms frame, all surfaces 10.8 (same audit) |
-| Compiling the land, 257² | Tens of milliseconds, once for each change (estimate) |
+| Pouring a lake and a river into 256 m of ground | 6 to 10 ms at 257², 37 to 147 ms at 513², 0.5 to 0.7 s at 1,025². Taking the river out again is a tenth of that (Mac, load 39) |
 
-**Target.** The page's valley at 1280 × 720: 60 frames a second on this Mac and never under 30, in Chrome too, as the roadmap asks of River Bend. The parts above do not add up to that yet. Keeping cloud shapes between frames, a cheaper cloud trace and shrinking the shore film land before slice 3. Each device starts at fixed settings, and this is the order in which they go down: cloud refresh, the water preset (`Medium` on the Mac, `Low` in Chrome), plant shadows past 60 m, the distance plants are drawn to. The governor then lowers resolution, never below 67 %. A water box over 64 MiB is drawn at twice the cell, and the host says so. Time each slice in three views: along the shore, into the wood, and up at the sky.
+**Target.** The page's valley at 1280 × 720: 60 frames a second on this Mac and never under 30, in Chrome too, as the roadmap asks of River Bend. The parts above do not add up to that yet. Keeping cloud shapes between frames, a cheaper cloud trace and a smaller shore film come before the trees: the water alone takes more than a frame of 16.7 ms on this Mac while other work shares it. Each device starts at fixed settings, and this is the order in which they go down: cloud refresh, the water preset (`Medium` on the Mac, `Low` in Chrome), plant shadows past 60 m, the distance plants are drawn to. The governor then lowers resolution, never below 67 %. A water box over 64 MiB is drawn at twice the cell, and the host says so. Time each slice in three views: along the shore, into the wood, and up at the sky.
 
 ## Slices
 
-Slice 1, weather, clouds and wind, is built. Each of the rest lands alone, with its part of the page. A look review by somebody who did not build it closes slices 1, 3 and 4, in motion, at noon and low Sun. Slice 1 still waits for its own.
+Slice 1, weather, clouds and wind, slice 2, a lake, and slice 3, a river, are built. Each of the rest lands alone, with its part of the page. A look review by somebody who did not build it closes slices 1, 3 and 4, in motion, at noon and low Sun. Slices 1 and 3 still wait for theirs: `examples/valley` has six views to judge the water in.
 
-2. **A lake.** The level contract, `replace_member`, `Terrain::flat` and `shaped`, `.shore`, `.steep`, `pour`, `level.water`, waves by wind. *Proof:* a walker wades in to the neck, and the waterline on the model is where the rule says; remove the lake and the ground closes.
-3. **A river.** *Proof:* the page's valley, with 50 leaves that ride from the source to the lake and never stop on a bank; one digest on the Mac and in Chrome; a late joiner sees the same.
 4. **Trees.** *Proof:* a gust crosses the wood as a kite that a rule drives lifts; none stands in the river or the cabin, and removing a crate moves none.
 5. **Rain.** Streaks, wet ground, rings, `open_sky`. Say in the outdoors chapter that the picture shows rain. *Proof:* a shed in a storm: dry floor, wet yard, a fire outside that dies and one inside that does not.
 6. **A moving lake and a boat.** `set_height`, `ride_waves`. *Proof:* a boat rides a storm while the lake climbs 2 m, and its deck stays dry.
-7. **Ports.** `examples/starter` moves to the SDK with `scene.weather`; its models and lamp come from the other branches. The page's valley becomes `examples/valley` and replaces `examples/water/examples/surveyed_river.rs`, whose 246 lines build a bed, levels and currents by hand. The rest of `examples/water` stays: it tests what the SDK does not offer. Move what is still true in `docs/sdk/water.md` and `rain.md` to `docs/ENGINE-SCENES.md`, delete both and `ENGINE_PAGES` in `scripts/sdk_book.py`. *Proof:* neither example names `thrum-app`.
+7. **Ports.** `examples/starter` moves to the SDK with `scene.weather`; its models and lamp come from the other branches. `examples/valley` replaces `examples/water/examples/surveyed_river.rs`, whose lines build a bed, levels and currents by hand. The rest of `examples/water` stays: it tests what the SDK does not offer. Move what is still true in `docs/sdk/water.md` and `rain.md` to `docs/ENGINE-SCENES.md`, delete both and `ENGINE_PAGES` in `scripts/sdk_book.py`. *Proof:* neither example names `thrum-app`.
 
 ## Left for later
 

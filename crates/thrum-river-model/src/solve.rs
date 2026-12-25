@@ -386,8 +386,8 @@ fn validate(grid: &Grid, d: &Declaration, p: &Profile, closed: bool) -> Result<(
         p.imbalance,
         p.wet_depth,
         p.join_length,
-        p.chop,
-        p.depth_limit,
+        p.chop.height,
+        p.chop.depth_limit,
     ];
     if positive.iter().any(|&v| bad(v) || v <= 0.0)
         || bad(p.dry_margin)
@@ -682,7 +682,7 @@ fn account(s: &mut Solution, stepper: &Stepper) {
     let [nx, _] = s.grid.size();
     let n = s.state.depth.len();
     let area = s.grid.spacing() * s.grid.spacing();
-    let cap = s.profile.slope_cap();
+    let cap = s.profile.chop.slope_cap();
     let head = |i: usize| match s.held[i] {
         Some(Held::Receiver(r)) => s.declaration.receivers[r].level,
         Some(Held::Source(k)) => s.declaration.sources[k].level,
@@ -699,7 +699,7 @@ fn account(s: &mut Solution, stepper: &Stepper) {
         if s.wet[i] {
             let h = s.state.depth[i];
             let speed = s.state.qx[i].hypot(s.state.qz[i]) / h;
-            gains[i] = s.profile.chop_gains(h, speed, s.declaration.manning.at(i));
+            gains[i] = s.profile.chop.gains(h, speed, s.declaration.manning.at(i));
         }
         let (x, z) = (i % nx, i / nx);
         let hi = head(i);
