@@ -126,6 +126,31 @@ white. The quarter keeps highlights apart up to about a thousand times white, an
 any texel. Do not raise the pre-exposure to reach brighter ones: at 428 the picture sat in the straight part of the curve,
 edges were twice as far from a supersampled picture, and a still one shimmered.
 
+### A picture drawn whole is rebuilt by TAAU
+
+A full screen that the governor has brought down to two thirds draws every pixel that it shows, and the layer stretches
+the picture. There is nothing to enlarge then, and MetalFX does no more than smooth edges. It needs a command buffer of its
+own for that, and the passes on either side wait for it. TAAU's full-scale pipeline takes 1.4 to 1.8 ms less of each
+picture (M3 Max, 2304 × 1490, 26 December 2026), and its edges lie nearer to a supersampled picture and move less
+(`still_edges_are_smooth_and_stay_still` in `tests/metalfx_reset.rs`). So such targets are built with the TAAU twin alone
+(`always_whole` in `governor.rs`, `TwinReason::AlwaysWhole`), and hold no history of MetalFX's.
+
+### Pictures made up between those that are drawn
+
+A player can have every second picture made up by MetalFX's frame interpolator, which gives a scene that takes 10 ms a
+picture on a 120 Hz panel every refresh. It is `makes_up` of a player's window settings, off to begin with, because a
+picture that lies between two others can only be shown once the second is drawn. So everything is seen a refresh later.
+
+- **It works on the finished picture without its interface,** so no word on the screen is bent. The drawn picture goes into
+  a texture, `MTLFXFrameInterpolator` makes the one before it from that and the last, and the interface is drawn over both
+  (`render/runtime/between.rs`, `apple_tile/metalfx/between.rs`).
+- **The two go to the screen as two presents.** The made-up one waits for the drawable of its refresh and the drawn one
+  for the next (`present_drawn` in `app/app/render_actor.rs`). The display link keeps the panel's rate while the game
+  draws at half of it.
+- **The governor plans with what is left.** The interpolator's time comes off the two refreshes that a drawn picture has.
+- **It runs where a Mac offers it:** macOS 26, a chip that MetalFX supports, a screen in extended range and a 3D game.
+  Anywhere else the setting does nothing.
+
 ### History is accepted when the frame is submitted
 
 There is one queue, so a history written by a submitted frame is ready before the next one reads it, and waiting for

@@ -35,6 +35,8 @@ pub(super) struct FrameEdits<E> {
     pub(super) dispatched_at: Option<f64>,
     pub(super) profile_revision: u64,
     pub(super) timing_requested: bool,
+    /// Whether to make up a picture between each two.
+    pub(super) make_up: bool,
     pub(super) picture: Option<u64>,
     pub(super) extent: ExtentRequest,
     pub(super) edits_revision: u64,
@@ -589,6 +591,7 @@ impl<G: Game> Actor<G> {
             self.host
                 .set_timing_requested(request.platform.timing_requested);
         }
+        self.host.make_up(request.platform.make_up);
         G::apply(&mut self.host, request.platform.edits.clone()).map_err(|error| match error {
             crate::GameError::Frame(error) => error,
             other => FrameError::Scene(other.to_string()),
@@ -796,6 +799,9 @@ impl<G: Game> Actor<G> {
         if report.surface_presented {
             let present = self.present(frame);
             *present_call = Some(present);
+            if report.made_up {
+                self.present_drawn()?;
+            }
             reply.platform.presented = Some(crate::DisplayRecord {
                 submission: present.1,
                 output: self.host.frame_output(),
@@ -858,6 +864,23 @@ impl<G: Game> Actor<G> {
         self.gpu.queue.present(frame);
         self.host.governor_present_called();
         (time, submission)
+    }
+
+    /// Show the picture that was drawn a refresh after the one that was made up before it. The layer shows
+    /// what it is given one refresh after another.
+    fn present_drawn(&mut self) -> Result<(), FrameError> {
+        let SurfaceAction::Draw { frame, .. } =
+            surface_action(self.recipe.surface.get_current_texture())
+        else {
+            return Ok(());
+        };
+        let view = frame.texture.create_view(&TextureViewDescriptor::default());
+        self.host.show_drawn(&SurfaceOutput {
+            view: &view,
+            extent: [self.gpu.config.width, self.gpu.config.height],
+        })?;
+        self.gpu.queue.present(frame);
+        Ok(())
     }
 
     fn observe_submission(

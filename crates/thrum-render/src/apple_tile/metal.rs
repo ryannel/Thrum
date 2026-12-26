@@ -87,3 +87,23 @@ pub(super) fn record(
         })
     }
 }
+
+/// Record natively after all that `encoder` holds, in a command buffer of its own. What `encoder` held goes to
+/// `segments`, which are submitted before it. Its receipt, if it was recorded.
+#[cfg(target_os = "macos")]
+pub(crate) fn record_after(
+    device: &wgpu::Device,
+    (encoder, segments): (&mut wgpu::CommandEncoder, &mut Vec<wgpu::CommandBuffer>),
+    label: &str,
+    native: impl FnOnce(&CommandBuffer),
+) -> Option<Receipt> {
+    let mut own =
+        device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(label) });
+    let recorded = record(&mut own, native);
+    let next = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+    segments.push(std::mem::replace(encoder, next).finish());
+    if recorded.is_some() {
+        segments.push(own.finish());
+    }
+    recorded
+}

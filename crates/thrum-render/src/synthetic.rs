@@ -2200,6 +2200,18 @@ impl OffscreenTarget {
         self.motion_view.texture()
     }
 
+    /// What the last picture, of `view`, was drawn from.
+    pub(crate) fn drawn_from(&self, view: &SyntheticView) -> crate::runtime::Drawn<'_> {
+        crate::runtime::Drawn {
+            depth: &self.depth,
+            motion: &self.motion_view,
+            extent: self.drawn,
+            camera: view.lens_angles(),
+            seconds: view.picture_seconds(),
+            reset: view.history_reset(),
+        }
+    }
+
     /// Air-shadow height field, when CPU readback was requested at preparation.
     #[cfg(all(feature = "creation-counters", target_os = "macos"))]
     #[must_use]

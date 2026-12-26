@@ -25,6 +25,45 @@ use super::UserEvent;
 /// What a display that doesn't say its rate is asked for, since every one has it.
 const UNKNOWN_REFRESH_HZ: f32 = 60.0;
 
+/// From here on half of a display's refreshes are enough pictures to make the others up from.
+pub(super) const FAST_REFRESH_HZ: f32 = 90.0;
+
+/// How a window's pictures share its display's refreshes.
+pub(super) struct Pace {
+    /// How many refreshes each picture is shown for. The governor asks for two on a fast display
+    /// that the game cannot keep up with.
+    refreshes: u8,
+    /// Whether the chip can make up a picture between each two that it draws.
+    pub(super) makes_up: bool,
+    /// The last call of the display link for which a picture was due.
+    due: u64,
+}
+
+impl Default for Pace {
+    fn default() -> Self {
+        Self {
+            refreshes: 1,
+            makes_up: false,
+            due: 0,
+        }
+    }
+}
+
+impl Pace {
+    /// How many pictures are due to be drawn by the display link's call `number`, with those whose own
+    /// calls never came. None is due while the refresh is one of a picture that is made up.
+    fn due_by(&mut self, number: u64, making_up: bool) -> u64 {
+        let each = 1 + u64::from(making_up);
+        if number < self.due {
+            // Another display link counts from the start.
+            self.due = number.saturating_sub(each);
+        }
+        let due = number.saturating_sub(self.due) / each;
+        self.due += due * each;
+        due
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct FrameRateRequest {
     pub(super) preferred: f32,
@@ -232,10 +271,31 @@ impl<G: super::WindowGame + 'static> super::App<G> {
         })
     }
 
+    /// Whether every second picture that this display shows is made up.
+    pub(super) fn makes_pictures_up(&self) -> bool {
+        self.asked.make_up && !self.asked.sixty && self.told.is_some_and(|window| window.makes_up)
+    }
+
+    /// The number of the picture that is drawn for the display link's call `number`, if one is. A
+    /// picture that is made up is shown by the render worker, together with the drawn one after it.
+    pub(super) fn drawn_refresh(&mut self, number: u64) -> Option<u64> {
+        let due = self.pace.due_by(number, self.makes_pictures_up());
+        (due > 0).then_some(self.display_tick + due)
+    }
+
+    /// The governor works from the display's own refresh, which the link no longer follows while
+    /// pictures stay for two.
+    pub(super) fn note_refresh(&mut self, seconds: f64) {
+        if self.pace.refreshes == 1 {
+            self.governor_display.interval =
+                Duration::try_from_secs_f64(seconds).unwrap_or_default();
+        }
+    }
+
     /// Show each picture for this many refreshes, as the governor of the last one asks.
     pub(super) fn hold_pictures(&mut self, refreshes: u8) {
-        if self.picture_refreshes != refreshes {
-            self.picture_refreshes = refreshes;
+        if self.pace.refreshes != refreshes {
+            self.pace.refreshes = refreshes;
             self.ask_for_rate();
         }
     }
@@ -251,7 +311,7 @@ impl<G: super::WindowGame + 'static> super::App<G> {
             .map(|rate| 1000.0 / f64::from(rate));
         if self.refresh_period != before {
             // What another display could not hold says nothing about this one.
-            self.picture_refreshes = 1;
+            self.pace.refreshes = 1;
             self.fitted_output.reset();
         }
         self.ask_for_rate();
@@ -264,10 +324,20 @@ impl<G: super::WindowGame + 'static> super::App<G> {
             self.config
                 .mac_frame_rate
                 .or(self.asked.sixty.then_some(crate::MacFrameRate::Sixty)),
-            self.picture_refreshes,
+            if self.makes_pictures_up() {
+                2
+            } else {
+                self.pace.refreshes
+            },
         );
         if let Some(link) = &self.display_link {
-            link.set_rate(rate);
+            // The display has to keep its own rate to show what is made up in between.
+            let preferred = if self.makes_pictures_up() {
+                self.panel_hz()
+            } else {
+                rate.preferred
+            };
+            link.set_rate(FrameRateRequest { preferred, ..rate });
         }
         self.frame_rate = Some(rate);
     }
@@ -418,8 +488,28 @@ pub(super) fn window_number(window: &Window) -> Result<isize, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Duration, FirstSubmission, FrameRateRequest};
+    use super::{Duration, FirstSubmission, FrameRateRequest, Pace};
     use crate::MacFrameRate::{Full, Sixty};
+
+    #[test]
+    fn every_second_refresh_is_left_to_a_picture_that_is_made_up() {
+        let mut pace = Pace::default();
+        let mut due = |making_up, numbers: &[u64]| -> Vec<u64> {
+            let calls = numbers.iter();
+            calls
+                .map(|&number| pace.due_by(number, making_up))
+                .collect()
+        };
+        assert_eq!(
+            due(false, &[1, 2, 3, 5]),
+            [1, 1, 1, 2],
+            "a call that never came"
+        );
+        // Turning it on and off again leaves no hole in the count.
+        assert_eq!(due(true, &[6, 7, 8, 9, 13]), [0, 1, 0, 1, 2]);
+        assert_eq!(due(false, &[14, 15]), [1, 1]);
+        assert_eq!(due(false, &[1, 2]), [1, 1], "another link");
+    }
 
     #[test]
     fn a_display_is_asked_for_its_own_rate_and_no_more() {

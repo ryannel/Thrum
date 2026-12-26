@@ -15,6 +15,7 @@ impl TestGame {
         let changed = window.full_screen != state.full_screen;
         window.full_screen = state.full_screen;
         window.paces = state.paces;
+        window.makes_up = state.makes_up;
         window.closes = state.closes;
         let Some(is) = state.full_screen else { return };
         // A window opens as its player left it. After that it is as they have it, by the menu or
@@ -35,6 +36,7 @@ impl TestGame {
                     .map(|picture| picture.full_screen)
                     .filter(|wished| window.full_screen.is_some_and(|is| is != *wished)),
                 sixty: window.paces && picture.is_some_and(|picture| picture.pace == Pace::Sixty),
+                make_up: window.makes_up && picture.is_some_and(|picture| picture.makes_up),
                 close: window.leaves,
             })
     }
@@ -87,6 +89,7 @@ mod tests {
         game.window_is(WindowState {
             full_screen: Some(false),
             paces: true,
+            makes_up: true,
             closes: true,
         });
         let mut screen = game.screen();
@@ -102,7 +105,12 @@ mod tests {
                 screen.click(page).unwrap();
                 screen.picture(true).unwrap();
                 if page == "Picture" {
-                    for row in ["Full screen", "Pictures a second", "Brightness"] {
+                    for row in [
+                        "Full screen",
+                        "Pictures a second",
+                        "Make up every second picture",
+                        "Brightness",
+                    ] {
                         assert!(screen.has_text(row), "{row}");
                     }
                 }
@@ -131,6 +139,7 @@ mod tests {
         let window = |full_screen| WindowState {
             full_screen: Some(full_screen),
             paces: false,
+            makes_up: false,
             closes: true,
         };
         assert_eq!(game.window_ask().full_screen, None, "no window yet");

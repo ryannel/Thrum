@@ -424,6 +424,7 @@ thrum-render::it	light_records::light_modes_match_the_pre_split_pixels	feature:t
 thrum-render::it	mesh_stage_request_gpu::descriptor_adjustment_respects_recipe_restrictions	feature:thrum-render:creation-counters, workspace
 thrum-render::it	mesh_stage_request_gpu::metal_launch_and_preference_retry	feature:thrum-render:creation-counters, workspace
 thrum-render::it	metalfx_fallback::rejection_uses_prepared_taau_and_reports_why	feature:thrum-render:creation-counters, workspace
+thrum-render::it	metalfx_reset::a_made_up_picture_lies_between_two_that_are_drawn	feature:thrum-render:creation-counters, workspace
 thrum-render::it	metalfx_reset::acquisition_and_submission_reset_native_history	feature:thrum-render:creation-counters, workspace
 thrum-render::it	metalfx_reset::device_replacement_resets_native_history	feature:thrum-render:creation-counters, workspace
 thrum-render::it	metalfx_reset::metalfx_motion_and_jitter_signs_match_translating_edges	feature:thrum-render:creation-counters, workspace

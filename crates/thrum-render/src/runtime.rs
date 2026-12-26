@@ -43,6 +43,8 @@ mod creation_off;
 use creation_off as creation;
 mod account;
 mod admission_trace;
+mod between;
+pub(crate) use between::Drawn;
 mod completion;
 pub use admission_trace::{
     AdmissionEvent, CallbackOutcome, ReportStorage, ReportTiming, SlotPhase, SlotView,
@@ -727,6 +729,10 @@ pub struct SubmittedFrameClock {
 /// One clock callback. A busy presentation ring drops only its optional view;
 /// committed simulation updates are never dropped or applied twice.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one thing that a frame did or did not do"
+)]
 pub struct DriveReport {
     /// Last complete authoritative tick after this callback.
     pub tick: u64,
@@ -746,6 +752,9 @@ pub struct DriveReport {
     pub submitted: bool,
     /// An acquired platform surface received this frame in the same submission.
     pub surface_presented: bool,
+    /// That surface shows what lay between the last picture and this one, which waits for
+    /// [`show_drawn`](FrameHost::show_drawn).
+    pub made_up: bool,
     /// Surface encode refusal for this drive, if any.
     pub surface_fault: Option<SurfaceFault>,
     /// A fresh optional view was skipped; a stale scene may still be submitted.
@@ -892,6 +901,7 @@ pub struct FrameHost<W: FrameWorld, V: SceneSource<W::Page>> {
     prepared: PreparedRenderer,
     interface: Option<Box<crate::sprite::interface::PreparedInterface>>,
     presenter: Option<SurfacePresenter>,
+    making_up: between::MakingUp,
     surface_output_policy: Option<FrameOutput>,
     slots: Vec<FrameSlot>,
     retired_slots: Vec<FrameSlot>,
@@ -1616,6 +1626,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             prepared: gpu.prepared,
             interface,
             presenter,
+            making_up: between::MakingUp::default(),
             surface_output_policy: None,
             slots: gpu.slots,
             retired_slots: Vec::with_capacity(IN_FLIGHT),
@@ -2044,6 +2055,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             projected_changes: advanced.projected_changes,
             projection_lost_ticks: advanced.projection_lost_ticks,
             submitted: false,
+            made_up: false,
             surface_presented: false,
             surface_fault: None,
             dropped_view: advanced.skipped_publications != 0,
@@ -2493,7 +2505,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     ) -> Result<(), FrameError> {
         let RecordedScene {
             native,
-            segments,
+            mut segments,
             slot_index,
             mut capture_slot,
             mut encoder,
@@ -2510,6 +2522,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         let observed = sample.command_recording.is_some();
         let output_clock = Clock::start(observed);
         let admission = self.check_native_completion().and_then(|()| admit());
+        let makes_up = self.making_up.on && self.is_edr();
         let slot = &mut self.slots[slot_index];
         if let Err(error) = admission {
             drop(encoder);
@@ -2529,12 +2542,17 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             .as_ref()
             .is_some_and(|tap| tap.source == crate::synthetic::CaptureSource::Edr);
         command_recording::count_draws(observed);
+        if makes_up {
+            let site = self.prepared.capabilities().site();
+            between::Between::ready(&mut self.making_up.by, (site, &self.queue), surface);
+        }
+        let canvas = self.making_up.by.as_ref().map(between::Between::canvas);
         let (surface_presented, surface_error) = presentation::encode_surface_pass(
             &self.prepared,
-            self.interface.as_deref(),
+            self.interface.as_deref().filter(|_| canvas.is_none()),
             self.presenter.as_ref(),
             slot,
-            surface,
+            canvas.as_ref().or(surface),
             &mut encoder,
             sample.timing_requested,
             capture_slot.is_some(),
@@ -2545,6 +2563,20 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                     .is_some_and(submitted_capture::Tap::copies_depth),
             report,
         );
+        if surface_presented
+            && let (Some(between), Some(surface)) = (&mut self.making_up.by, surface)
+            && let (PreparedRenderer::ThreeD(scene), FrameTarget::ThreeD(target)) =
+                (&self.prepared, &slot.target)
+            && let Some(view) = scene.pending_view()
+        {
+            report.made_up = between.encode(
+                (&self.device, &self.queue),
+                (&mut encoder, &mut segments),
+                (target.drawn_from(view), view_history_epoch),
+                surface,
+                self.interface.as_deref(),
+            );
+        }
         let (direct_commands, prepared_draws) = command_recording::take_draw_counts();
         if let Some(stats) = &mut sample.interface
             && let Some(stage) = &self.interface

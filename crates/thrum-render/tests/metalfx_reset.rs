@@ -27,3 +27,9 @@ thrum_test_support::macos_gpu_test! {
         metalfx_motion_fixture::still_edges_are_smooth_and_stay_still();
     }
 }
+
+thrum_test_support::macos_gpu_test! {
+    fn a_made_up_picture_lies_between_two_that_are_drawn() {
+        metalfx_motion_fixture::a_made_up_picture_lies_between_two_that_are_drawn();
+    }
+}

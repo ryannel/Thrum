@@ -679,6 +679,7 @@ macro_rules! shader_catalog {
 
 shader_catalog! {
     Present => wgsl!("present.wgsl");
+    Between => wgsl!("between.wgsl");
     Sprite => format!(
         "const SPRITE_MAX_MIP: f32 = {}.0;\nconst SPRITE_GUTTER: f32 = {}.0;\nconst SPRITE_PIXEL: u32 = {}u;\nconst SPRITE_DISC: u32 = {}u;\nconst SPRITE_BOX: u32 = {}u;\nconst SPRITE_PLATE: u32 = {}u;\nconst SPRITE_GLYPH: u32 = {}u;\nconst SPRITE_PIXEL_FILTER_RADIUS: f32 = {:?};\n{}{}",
         crate::sprite::SHEET_MAX_MIP,

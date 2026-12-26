@@ -138,9 +138,7 @@ struct App<G: Game> {
     first_submission: display_link::FirstSubmission,
     frame_rate: Option<FrameRateRequest>,
     refresh_period: Option<f64>,
-    /// How many refreshes each picture is shown for. The governor asks for two on a fast display
-    /// that the game cannot keep up with.
-    picture_refreshes: u8,
+    pace: display_link::Pace,
     fitted_output: output_scale::FittedOutput,
     window: Option<Arc<Window>>,
     pointer_grab: CursorGrabMode,
@@ -484,7 +482,7 @@ impl<G: WindowGame + 'static> App<G> {
             first_submission: display_link::FirstSubmission::default(),
             frame_rate: None,
             refresh_period: None,
-            picture_refreshes: 1,
+            pace: display_link::Pace::default(),
             fitted_output: output_scale::FittedOutput::default(),
             window: None,
             pointer_grab: CursorGrabMode::None,
@@ -1087,6 +1085,7 @@ impl<G: WindowGame + 'static> App<G> {
             return Err("prepared scene kind differs from the Mac launch scene kind".into());
         }
         self.scene_kind = host.scene_kind();
+        self.pace.makes_up = host.can_make_up();
         self.counters = FrameCounters::read(&host);
         if let Some(observer) = &self.qualification {
             let number = display_link::window_number(&window)?;
@@ -1536,6 +1535,7 @@ impl<G: WindowGame + 'static> App<G> {
                 dispatched_at: None,
                 profile_revision: crate::profile::revision(self.game.controls()),
                 timing_requested: self.timing_requested(),
+                make_up: self.makes_pictures_up(),
                 picture: self.game.picture_request(),
                 extent: output.generation(
                     backing_scale,
@@ -1878,6 +1878,9 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
                 callback,
                 number,
             } => {
+                let Some(number) = self.drawn_refresh(number) else {
+                    return;
+                };
                 let observed_period = target - callback;
                 let fixed_period = self.frame_rate.and_then(FrameRateRequest::fixed_period);
                 let period = fixed_period
@@ -1889,13 +1892,7 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
                     account.callback(target, period)
                 };
                 self.display_tick = number;
-                // The governor works from the display's own refresh, which the link no longer
-                // follows while pictures stay for two.
-                if self.picture_refreshes == 1 {
-                    self.governor_display.interval =
-                        Duration::try_from_secs_f64(fixed_period.unwrap_or(observed_period))
-                            .unwrap_or_default();
-                }
+                self.note_refresh(fixed_period.unwrap_or(observed_period));
                 self.profile.set_available(self.recovery.ready());
                 if let Ok(timestamp) = Duration::try_from_secs_f64(callback) {
                     self.profile.callback(timestamp);

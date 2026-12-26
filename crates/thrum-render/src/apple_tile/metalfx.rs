@@ -14,6 +14,8 @@ use std::{
     sync::{Arc, Mutex, Weak},
 };
 
+#[cfg(target_os = "macos")]
+pub(crate) mod between;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod scaler;
 

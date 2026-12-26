@@ -191,6 +191,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 target.tally(&mut targets);
             }
         }
+        if let Some(between) = &self.making_up.by {
+            between.tally(&mut targets);
+        }
         // MetalFX keeps its history inside the framework.
         let hidden = scene
             .native

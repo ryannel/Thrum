@@ -36,11 +36,17 @@ impl<G: WindowGame + 'static> App<G> {
         let state = crate::WindowState {
             full_screen,
             paces: self.panel_hz() > 60.5 && self.config.mac_frame_rate.is_none(),
+            // Pictures are made up in the light of a screen that can show more than white.
+            makes_up: self.pace.makes_up
+                && self.surface_format == Some(wgpu::TextureFormat::Rgba16Float)
+                && self.panel_hz() >= super::display_link::FAST_REFRESH_HZ
+                && self.config.mac_frame_rate.is_none(),
             closes: true,
         };
         let ask = self.game.window_ask();
-        let paces = self.asked.sixty != ask.sixty;
+        let paces = (self.asked.sixty, self.asked.make_up) != (ask.sixty, ask.make_up);
         self.asked.sixty = ask.sixty;
+        self.asked.make_up = ask.make_up;
         self.asked.close = ask.close;
         // The window moves between the two for a while, and is neither.
         if !self.output_mode.held() {

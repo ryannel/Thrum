@@ -116,6 +116,9 @@ pub(crate) struct PictureOptions {
     pub(crate) full_screen: bool,
     #[choice(label = "Pictures a second")]
     pub(crate) pace: Pace,
+    /// The display shows twice the pictures that are drawn, each a refresh later: 8 ms at 120 a second.
+    #[toggle(label = "Make up every second picture", default = false)]
+    pub(crate) makes_up: bool,
     #[slider(0.0..=1.0, step = 0.05, default = 0.5)]
     pub(crate) brightness: f32,
 }

@@ -265,6 +265,19 @@ does today on its own screen with `Look::standard()`. A yard, a street and a sce
 13 to 20 milliseconds at 67 parts of that screen's size, and 120 pictures a second leave 8.3 for each. Most
 of the time goes to `bounce` and then `reflections`: without both, a yard takes about 11.
 
+#### Make up every second picture
+
+In [the settings](menus.md) a player can have every second picture made up from the two on either side of it. A game that
+settles at 60 pictures a second then shows 120. It is off to begin with, for two reasons:
+
+- **Everything is seen one refresh later**, 8 ms at 120 a second, because what lies between two pictures can only be shown
+  once the second is drawn.
+- **It guesses.** Behind something quick the edge of the background can wobble. Texts and menus are drawn over it and stay
+  as they are.
+
+It needs macOS 26, a screen of more than 90 Hz that can show light brighter than white, and a chip that offers it, as an
+M3 Max does. The settings leave the option out elsewhere.
+
 The `status` tool of `thrum mcp` says what gave way. In its `look`, `rate` has the screen's rate, the
 `order`, what `gave_way` and how far, what the pictures are `limited_by` (the graphics chip, the rules,
 making pictures ready, or something outside the game) and `why`. An offscreen picture always has its full

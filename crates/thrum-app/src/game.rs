@@ -482,6 +482,9 @@ pub struct WindowState {
     pub full_screen: Option<bool>,
     /// Whether the display shows more than sixty pictures a second and can be given fewer.
     pub paces: bool,
+    /// Whether the chip can make up a picture between each two that it draws, and the display is fast
+    /// enough to show both.
+    pub makes_up: bool,
     /// Whether the game can close it.
     pub closes: bool,
 }
@@ -494,6 +497,9 @@ pub struct WindowAsk {
     pub full_screen: Option<bool>,
     /// Show no more than sixty pictures a second.
     pub sixty: bool,
+    /// Draw a picture for every second refresh of the display and make one up for each in between. What the
+    /// player does shows a refresh later than it would.
+    pub make_up: bool,
     /// Close it.
     pub close: bool,
 }
