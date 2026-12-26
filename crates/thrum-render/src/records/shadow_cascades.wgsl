@@ -36,8 +36,8 @@ fn sun_cascade_choice(profile: vec4<f32>, first_radius: f32, distance: f32) -> S
     }
     var index = 0u;
     var radius = first_radius;
-    while distance > radius && index + 1u < count {
-        index += 1u;
+    for (; index < count - 1u; index++) {
+        if distance <= radius { break; }
         radius *= 2.0;
     }
     if index + 1u < count {

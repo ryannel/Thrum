@@ -1,5 +1,6 @@
 use wgpu::naga::{
     Binding, BuiltIn, Module, ShaderStage, TypeInner,
+    front::wgsl::parse_str,
     valid::{Capabilities, ValidationFlags, Validator},
 };
 
@@ -49,7 +50,8 @@ fn builtins(module: &Module) -> (Vec<BuiltIn>, Vec<BuiltIn>) {
 
 #[test]
 fn a_mask_becomes_a_read_of_the_barycentric_coordinates() {
-    let module = without_masks(&format!("{QUAD}{COVERED}")).expect("an entry with a mask");
+    let mut module = parse_str(&format!("{QUAD}{COVERED}")).expect("a shader");
+    assert!(without_masks(&mut module), "an entry with a mask");
     Validator::new(ValidationFlags::all(), Capabilities::all())
         .validate(&module)
         .expect("a valid shader");
@@ -59,9 +61,9 @@ fn a_mask_becomes_a_read_of_the_barycentric_coordinates() {
 }
 
 #[test]
-fn a_shader_without_a_mask_or_one_that_does_not_parse_stays_as_it_was_written() {
-    assert!(without_masks(&format!("{QUAD}{PLAIN}")).is_none());
-    assert!(without_masks(&format!("{QUAD}{COVERED} fn torn(")).is_none());
+fn a_shader_without_a_mask_stays_as_it_was_written() {
+    let mut module = parse_str(&format!("{QUAD}{PLAIN}")).expect("a shader");
+    assert!(!without_masks(&mut module));
 }
 
 #[cfg(target_os = "macos")]

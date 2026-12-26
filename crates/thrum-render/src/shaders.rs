@@ -8,6 +8,8 @@ use crate::{
 };
 
 #[cfg(any(test, target_os = "macos", target_os = "ios"))]
+pub(crate) mod counted_loops;
+#[cfg(any(test, target_os = "macos", target_os = "ios"))]
 mod covered_edges;
 
 pub(crate) const CLUSTER_PROBE_WORKGROUP: u32 = 64;
@@ -1030,7 +1032,10 @@ impl crate::runtime::DeviceSite {
             _ => None,
         });
         #[cfg(any(target_os = "macos", target_os = "ios"))]
-        let desc = self.without_masks(desc);
+        let shader = self.create_metal_module(desc);
+        #[cfg(target_arch = "wasm32")]
+        let shader = wgpu::Device::create_shader_module(self, for_browser(desc));
+        #[cfg(not(any(target_os = "macos", target_os = "ios", target_arch = "wasm32")))]
         let shader = wgpu::Device::create_shader_module(self, desc);
         #[cfg(native_pinned_metal)]
         if let (Some(preparation), Some(source)) = (preparation, source) {
@@ -1048,30 +1053,51 @@ impl crate::runtime::DeviceSite {
         wgpu::Device::create_shader_module(self, desc)
     }
 
-    /// On Metal, keep the edges of an opaque shader's triangles by its barycentric coordinates and
-    /// not by a sample mask, so that what lies behind it isn't shaded.
+    /// Leave out what a shader does not need on Metal: the sample mask that keeps the edges of an
+    /// opaque entry's triangles, which hides nothing behind it, and a count in loops that end anyway.
     #[cfg(any(target_os = "macos", target_os = "ios"))]
-    fn without_masks<'a>(
-        &self,
-        desc: wgpu::ShaderModuleDescriptor<'a>,
-    ) -> wgpu::ShaderModuleDescriptor<'a> {
-        if !self
-            .features()
-            .contains(wgpu::Features::SHADER_BARYCENTRICS)
-        {
-            return desc;
-        }
+    #[expect(
+        unsafe_code,
+        reason = "wgpu takes a shader without its loop counts only on the caller's word"
+    )]
+    fn create_metal_module(&self, desc: wgpu::ShaderModuleDescriptor<'_>) -> wgpu::ShaderModule {
         let wgpu::ShaderSource::Wgsl(source) = &desc.source else {
-            return desc;
+            return wgpu::Device::create_shader_module(self, desc);
         };
-        let Some(module) = covered_edges::without_masks(source) else {
-            return desc;
+        // What doesn't parse is refused below, in its own words.
+        let Ok(mut module) = wgpu::naga::front::wgsl::parse_str(source) else {
+            return wgpu::Device::create_shader_module(self, desc);
         };
-        wgpu::ShaderModuleDescriptor {
-            label: desc.label,
-            source: wgpu::ShaderSource::Naga(Cow::Owned(module)),
-        }
+        let mut checks = wgpu::ShaderRuntimeChecks::checked();
+        checks.force_loop_bounding = !counted_loops::all_end(&module);
+        let barycentrics = self
+            .features()
+            .contains(wgpu::Features::SHADER_BARYCENTRICS);
+        let desc = if barycentrics && covered_edges::without_masks(&mut module) {
+            wgpu::ShaderModuleDescriptor {
+                label: desc.label,
+                source: wgpu::ShaderSource::Naga(Cow::Owned(module)),
+            }
+        } else {
+            desc
+        };
+        // SAFETY: Every check stays but the one that ends endless loops, and each loop here counts to a
+        // bound or follows a ray query to its end.
+        unsafe { self.create_shader_module_trusted(desc, checks) }
     }
+}
+
+/// A browser refuses a slope that it cannot prove every pixel of a quad to ask for. The shaders whose quads
+/// share work (`forward/quad.wgsl`) say themselves which pixels come by, so there it need not.
+#[cfg(any(target_arch = "wasm32", test))]
+fn for_browser(mut desc: wgpu::ShaderModuleDescriptor<'_>) -> wgpu::ShaderModuleDescriptor<'_> {
+    if let wgpu::ShaderSource::Wgsl(source) = &mut desc.source
+        && source.contains("fn quad_sum(")
+    {
+        // On the first line, which keeps the numbers of the others.
+        *source = format!("diagnostic(off, derivative_uniformity); {source}").into();
+    }
+    desc
 }
 
 /// Create a native module from the stage record and Metal library from the local cook.
