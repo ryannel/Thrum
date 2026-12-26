@@ -37,7 +37,13 @@ fn seen_light(eye: Eye) -> f32 {
     if eye.settled == 0.0 { return eye.ground_lux; }
     let brighter = clamp(eye.seen - log2(max(eye.ground_lux, 1e-6)), -6.0, 12.0);
     let apart = select(brighter, max(brighter - eye.lifted * (1.0 - eye.covered), 0.0), brighter > 0.0);
-    return eye.ground_lux * exp2(mix(followed(apart), followed_under_deck(apart), eye.covered));
+    return eye.ground_lux * exp2(mix(followed(apart), followed_under_deck(apart), eye.covered)
+        - night_sight(eye.ground_lux, apart));
+}
+// An eye that is used to the night sees more by one lamp than by that light at dusk, so it goes this many
+// stops less far toward the light of a lamp once there is hardly any in the sky.
+fn night_sight(ground_lux: f32, apart: f32) -> f32 {
+    return 1.5 * smoothstep(1.0, 4.0, apart) * (1.0 - smoothstep(2.0, 32.0, ground_lux));
 }
 fn followed(apart: f32) -> f32 {
     return apart * smoothstep(1.0, 3.0, abs(apart));

@@ -94,7 +94,7 @@ synthetic forward opaque
   buffer 144 bytes, imported, here only
   buffer 208 bytes, imported, here only
   buffer 1008 bytes, imported, here only
-  buffer 48 bytes, imported, here only
+  buffer 64 bytes, imported, here only
   buffer 8 bytes, imported, here only
   buffer 4 bytes, imported, here only
   texture 1x1 Rgba8UnormSrgb, imported (retained/imported/history), here only

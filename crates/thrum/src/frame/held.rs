@@ -22,6 +22,8 @@ const NEAR: f32 = 0.02;
 /// further off. A thing that ends 1.2 metres away is drawn within it, and a game that follows the
 /// page keeps its walls outside.
 pub(crate) const REACH: f32 = 0.3;
+/// The most of that which a held lamp takes to the side.
+const ASIDE: f32 = 0.75;
 
 /// What a frame function said of a thing it holds.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -176,6 +178,7 @@ pub(crate) struct Shrink {
     eye: Point,
     drawn: Mat3,
     seen: Mat3,
+    ahead: Point,
     small: f32,
 }
 
@@ -192,6 +195,7 @@ impl Shrink {
             eye: Point::from_array(view.eye),
             drawn: along([small * wider, small]),
             seen: along([wider, 1.0]),
+            ahead: Point::from_array(view.forward()),
             small,
         }
     }
@@ -212,10 +216,14 @@ impl Shrink {
     }
 
     /// Where a lamp there gives its light from. No wall is closer to the eye, so the wall in front
-    /// of it is lit and not passed.
+    /// of it is lit and not passed. It keeps as far to the side as it can: a light that stands
+    /// before the eye hides every shadow behind what throws it, and a room lit so looks flat.
     pub(crate) fn lamp(&self, point: [f32; 3]) -> [f32; 3] {
         let away = Point::from_array(self.seen(point)) - self.eye;
-        (self.eye + away.clamp_length_max(REACH)).to_array()
+        let ahead = away.dot(self.ahead);
+        let aside = (away - self.ahead * ahead).clamp_length_max(REACH * ASIDE);
+        let room = (REACH * REACH - aside.length_squared()).sqrt();
+        (self.eye + aside + self.ahead * ahead.clamp(-room, room)).to_array()
     }
 
     /// How much smaller it is drawn along the way it is looked at.

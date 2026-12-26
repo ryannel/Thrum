@@ -452,6 +452,7 @@ fn frame(camera: [f32; 3]) -> ContributionFrame {
         view_proj: projection.to_cols_array_2d(),
         unjittered_view_proj: projection.to_cols_array_2d(),
         sun_casters: None,
+        lamps: thrum_render::contribution::LampsReached::default(),
         sun_layers: SunLayers::default(),
         render_extent: [1000, 1000],
         view_uniform_offset: 0,

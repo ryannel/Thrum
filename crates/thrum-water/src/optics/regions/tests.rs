@@ -32,6 +32,7 @@ fn frame(height: f32) -> ContributionFrame {
         camera: eye.to_array(),
         generation: 1,
         sun_casters: None,
+        lamps: thrum_render::contribution::LampsReached::default(),
         sun_layers: thrum_render::contribution::SunLayers::default(),
         history_reset: false,
     }

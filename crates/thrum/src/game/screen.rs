@@ -2254,6 +2254,22 @@ impl TestGame {
             (!state.tree.is_disabled(entity))
                 .then(|| showing.shown::<crate::Transform3d>(handle, entity))?
         };
+        let carrier = |entity| {
+            let mut above =
+                std::iter::successors(standing.parent(entity), |of| standing.parent(*of));
+            above.find_map(|person| {
+                let handle = standing.handle(person)?;
+                let walks = page.component::<Stored<crate::Figure>>(handle).is_some()
+                    || page.component::<Stored<crate::Walker3d>>(handle).is_some();
+                let model = page
+                    .component::<Stored<crate::Model>>(handle)
+                    .filter(|_| walks)?;
+                let stood = showing.shown::<crate::Transform3d>(handle, person)?;
+                Some(crate::frame::light3d::Carrier::round(
+                    person, &model.0, &stood,
+                ))
+            })
+        };
         let drawn = looks.drawn3d.as_ref();
         let diagnostic = lamps.gather(
             &crate::frame::light3d::LightScene3d {
@@ -2264,6 +2280,9 @@ impl TestGame {
                 models: &looks.models,
                 level: &state.level3d.recipe,
                 place: &place,
+                carrier: &carrier,
+                attached: &|carriers| standing.carried_by(carriers.iter().copied()),
+                seconds: screen.seconds_f64,
             },
             drawn.map_or(&[], |drawn| &drawn.shown_lights),
         );

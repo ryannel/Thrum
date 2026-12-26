@@ -256,7 +256,7 @@ impl PreparedSynthetic {
             lamp_shadow: self
                 .lamp_shadows
                 .as_ref()
-                .and_then(super::lamp_shadows::LampShadows::faces),
+                .map(super::lamp_shadows::LampShadows::faces),
         }
     }
 
@@ -340,6 +340,10 @@ impl PreparedSynthetic {
                     shadow.main_layers(self.cascade_casters())
                 }),
             sun_casters: self.sun_receivers(),
+            lamps: self
+                .lamp_shadows
+                .as_ref()
+                .map_or_else(Default::default, super::lamp_shadows::LampShadows::reached),
             render_extent,
             view_uniform_offset: self.view_stride * u32::from(self.frame_revision & 1 != 0),
             camera: view.camera_position(),
