@@ -69,8 +69,12 @@ fn cloud_below_seen(below: CloudBelow) -> vec4<f32> {
     return mix(vec4(0.0, 0.0, 0.0, 1.0), below.light, below.share);
 }
 
-// The share of a deck's light that a thunderhead over it leaves at a place in x and z. The view and
-// the light on the ground both take it here, so the ground is as dark as the deck above it.
+// The share of its light that a thunderhead leaves the deck where this ray meets it. The view and the
+// light on the ground both take it, so the ground is as dark as the deck above it. A thunderhead's
+// shade is far wider than the way that a ray goes into a deck, so one share does for all of it.
+var<private> cloud_deck_left: f32 = 1.0;
+
+// That share at a place in x and z.
 fn cloud_under_tower(at: vec2<f32>) -> f32 {
     let away = at - cloud.tower.xy;
     return 1.0 / (1.0 + cloud.tower.z / (1.0 + dot(away, away) * cloud.tower.w));
@@ -164,7 +168,7 @@ fn cloud_deck_share(share: f32) -> f32 {
 
 // A deck as it is drawn. Its thickness varies over the billows, a storm's the most, and thin parts
 // let more light through. A bank in a broken deck is grey in the middle and bright at its rim.
-fn cloud_drawn_deck(world: vec3<f32>, solar: vec3<f32>, phases: vec3<f32>, column: vec2<f32>, up: f32, transmission: f32) -> vec3<f32> {
+fn cloud_drawn_deck(solar: vec3<f32>, phases: vec3<f32>, column: vec2<f32>, up: f32, transmission: f32) -> vec3<f32> {
     let total = column.x + column.y;
     let banks = 1.0 - smoothstep(0.85, 0.95, cloud.physical.z);
     let relief = max(mix(0.6, 0.95, smoothstep(4.0, 20.0, (1.0 - cloud.erosion.z) * total)), banks);
@@ -173,7 +177,7 @@ fn cloud_drawn_deck(world: vec3<f32>, solar: vec3<f32>, phases: vec3<f32>, colum
     let height = smoothstep(0.14, 0.86, lobe) - 0.5;
     let depths = cloud_deck_depths(column * rim * exp(-relief * height), up, transmission);
     // Under a high Sun a thin deck gives the same light at every thickness, and its folds still show.
-    return cloud_deck_source(solar, phases, depths, cloud_ground, up) * ((1.0 + 0.3 * height) * cloud_under_tower(world.xz));
+    return cloud_deck_source(solar, phases, depths, cloud_ground, up) * ((1.0 + 0.3 * height) * cloud_deck_left);
 }
 
 // The air before a cloud. Under a closed deck it has no light of its own but the deck's and the

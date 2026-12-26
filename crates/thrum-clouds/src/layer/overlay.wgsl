@@ -28,6 +28,7 @@ fn trace_overlay(@builtin(global_invocation_id) id: vec3<u32>) {
     var scattering = vec3(0.0);
     var transmission = 1.0;
     cloud_ground = cloud_ground_share();
+    cloud_deck_left = cloud_under_tower((camera + ray * cloud_interval.x).xz);
     if end > begin {
         let base_sun = sun_irradiance(vec3(camera.x, cloud.heights.x, camera.z));
         let top_sun = sun_irradiance(vec3(camera.x, cloud.heights.y, camera.z));
@@ -82,7 +83,7 @@ fn trace_overlay(@builtin(global_invocation_id) id: vec3<u32>) {
                         if deck > 0.0 {
                             source = mix(source, cloud_deck_source(top_sun, phases,
                                 cloud_deck_depths(column.yz, ray.y, transmission), cloud_ground, ray.y)
-                                * cloud_under_tower(world.xz), deck);
+                                * cloud_deck_left, deck);
                         }
                     } else {
                         source = cloud_source(solar * ground.x, phases, depths.xy + vec2(ground.y),
