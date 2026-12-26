@@ -91,12 +91,18 @@ of what two players compare before they play together.
   fills the deepest hollow, until eight are used or no hollow is worth another, and hulls that lose little together are
   joined again.
 - **A level is a list of objects** (`thrum-cook/src/level.rs`), and each mesh in it is a product of its own, named after
-  the file and the mesh, such as `village#House`. So copies share one mesh and an edit cooks one house anew. Such a
-  mesh goes the way of every other, so whatever is made of a mesh for a picture is made of these too.
+  the file and the mesh, such as `village#House`. Meshes with the same geometry and materials that are solid alike are one,
+  because an exporter that applies modifiers writes the mesh of every copy again. So copies share one mesh and an edit
+  cooks one house anew. Such a mesh goes the way of every other, so whatever is made of a mesh for a picture is made of
+  these too.
 - **What did not change is not worked out again.** Each model's shapes carry the hash of what they were made from.
 - **The world holds what it took from a level** (`crates/thrum/src/level3d/file/bring.rs`): a number for each object's
   place and one for the rest. In the first tick after a file changed, one rule compares, and changes what differs. A
   rewind and a guest meet the same rule.
+- **What hangs under a spawned object is part of its entity** (`file/held.rs`), drawn as its children and solid in the one
+  shape that a body has.
+- **What a scene says is held to the file before it is entered** (`file/check.rs`): each object that would be refused
+  while the world runs is refused by its name there, and a running game keeps the file it had.
 
 Each crate's README and rustdoc hold the commands and the API. For a scene built on the engine crates, start with
 [engine scenes](../../ENGINE-SCENES.md#draw-cooked-assets).

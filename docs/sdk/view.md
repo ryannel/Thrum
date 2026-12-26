@@ -109,7 +109,8 @@ A level: scene.level(art::VILLAGE, WALLS) brings in
 ```
 
 What the file has and a game will not get is among what was found, as `left-out`, with the name of the object and what
-to do about it.
+to do about it. So is what a scene would be refused for, as `far`: a solid object further from the origin than a game's
+rules reach.
 
 ## Read a pose in numbers
 

@@ -28,7 +28,8 @@ fn village(scene: &mut Scene) {
 Everything in the file is drawn and is solid on `WALLS`, but for what the lines after it say. Each line takes
 the name of an object, and holds for everything that hangs under it. `*` stands for any letters. The number that
 Blender puts after the name of a copy, as in `House.003`, need not be written. Where two lines fit one object the
-later one holds, and `thrum check` tells you of a name that fits none.
+later one holds. `thrum check` notes each name that fits no object, with the nearest that there is, and each property
+that nothing takes.
 
 `thrum view assets/village.level.glb` shows [what the file brings in](view.md#look-at-a-level) and what it leaves out,
 before a game names it.
@@ -38,7 +39,7 @@ before a game names it.
 | In Blender | In the game |
 | --- | --- |
 | A mesh object | A piece of the level, drawn and [as solid as it looks](models.md#say-how-solid-it-is) |
-| Objects that share a mesh (Alt+D), instances of a collection | Copies of one model, which are drawn together and cost the memory of one |
+| Objects whose meshes are alike and wear the same materials: copies by Alt+D or Shift+D, instances of a collection | Copies of one model, which are drawn together and cost the memory of one |
 | An empty | A [mark](levels3d.md) with its name: `level.mark(art::village::START)` |
 | A point or a spot lamp | A lamp of the level with its colour, strength and reach |
 | A camera | A constant to give the scene: `scene.camera(art::village::OVERVIEW)` |
@@ -46,16 +47,19 @@ before a game names it.
 
 A sun is left out, because the scene [has one](light3d.md). So are meshes with bones and clips, because a level
 stands still: give what moves [a file of its own](figures.md) and spawn it at an empty. `thrum view` and `thrum
-check` name each object that is left out.
+check` name each object that is left out. Nothing solid may reach further than 32,768 m from the origin. A scene with such
+an object is refused by its name, and `thrum view` finds it before.
 
 A mark that has a name of its own is a constant of the level's module, as a camera is. Several with one name,
 such as `Post`, `Post.001` and `Post.002`, are one constant that `level.marks(art::village::POST)` gives one by one
 and `level.mark_poses(..)` gives with the way each looks. An empty looks along its green arrow, which is Blender's `+Y`
-and the game's `-Z`.
+and the game's `-Z`. Two names that Rust writes alike, such as `Post 1` and `Post-1`, have one constant between them,
+and `thrum` says which has it.
 
 ## Export it
 
 In Blender's glTF exporter tick **Include: Custom Properties, Cameras** and **Punctual Lights**, leave **+Y Up** on, and
+tick **Limit to: Visible Objects**, or a hidden box that cuts a gateway stands in the gateway. Then
 tick **Apply Modifiers** if the meshes have some. Turn animation off. Everything is in metres.
 
 With **Lighting: Standard** a lamp comes out in candela and is as bright here as it says. Blender's watts are watts of
@@ -66,7 +70,7 @@ strength.
 From the command line, so that a script or an agent can do it:
 
 ```sh
-blender village.blend --background --python-expr "import bpy; bpy.ops.export_scene.gltf(filepath='assets/village.level.glb', export_extras=True, export_cameras=True, export_lights=True, export_apply=True, export_animations=False)"
+blender village.blend --background --python-expr "import bpy; bpy.ops.export_scene.gltf(filepath='assets/village.level.glb', use_visible=True, export_extras=True, export_cameras=True, export_lights=True, export_apply=True, export_animations=False)"
 ```
 
 A program can write the file as well. Any `.glb` whose name ends in `.level.glb` will do.
@@ -119,7 +123,14 @@ fn village(scene: &mut Scene) {
 
 `Guard` in the file is an empty, and its prefab has a model. `Chest` is a mesh, and its prefab has none: the
 entity gets the mesh that the object has, and [a collider](models.md#say-how-solid-it-is) of its shape. Add a `Body3d` to the prefab and the
-chest falls, tumbles and stacks. An object without a property keeps what the prefab says.
+chest falls, tumbles and stacks: its shape is the object's, so it needs no `Collider3d` of its own. An object without a
+property keeps what the prefab says.
+
+What hangs under the chest in Blender comes with it: its lid, a lamp in it, an empty at its hinge. Each is a
+[part](prefabs.md) of the entity by its name, goes where the chest goes, ends with it and is no piece of the level. The
+chest is as solid as all of them together, up to eight shapes. A rule finds the lid with `family.part(chest,
+Part::new("Lid"))` and turns it, which turns what is drawn and leaves the shape of the chest as it was. An object under the
+chest that is spawned by a line of its own, or by its property `prefab`, is an entity of its own.
 
 An object can also name its prefab itself, with a custom property `prefab` whose value is the prefab's name, such as
 `chest`. That comes before what the scene says of its name, so whoever makes the place can put a chest anywhere and
@@ -142,9 +153,10 @@ is dim. The players stand where they stood and play goes on.
 - What play changed stays changed. A chest that somebody opened and emptied is not filled again by a save that moved
   a house, and a guard who has walked off is not called back. An object that itself changed is put where the file says.
 - A new object is brought in and one that was deleted goes. What has a new name is a new object.
-- Moving, turning, scaling, copying and deleting objects and changing lamps and properties needs no compiler, and
-  shows in the time it takes to read the file. A new or reshaped mesh, and a mark or camera with a new name, changes `src/art.rs`,
-  so the rules are built again as after an edit in Rust.
+- Nothing of it needs the compiler, and it shows in the time it takes to read the file. A mark or a camera with a new name
+  is there at once for a rule that has its name, and its constant is in `src/art.rs` for the next edit in Rust.
+- A file that the game cannot take, such as one with a house too far away, is refused by the name of the object. Play goes
+  on with the file it had.
 
 The level is part of the world. A replay, a rewind and a guest who joins a match have it as it stands, and
 two players whose files differ are told so before they play, as they are of any other difference in the rules.
@@ -156,10 +168,12 @@ A scene has one level file. `on_enter` rules run after it is in, so they may ask
 
 Reading a file costs once, when it changes: each mesh is made ready for drawing and worked out as a solid, and what is
 known of a mesh that did not change is kept. A copy costs almost nothing, so make a street of a few houses many times
-over and not of many houses once: with Alt+D and not Shift+D in Blender, which makes a new mesh of each.
+over and not of many houses once. Blender writes the mesh of every copy with an applied modifier again. That makes the
+file larger, and the game finds that they are alike and keeps one.
 
-A level's file is made ready while the scene before it is played, so a street of two hundred houses is entered as fast as
-a street of one. The [ground that people find their way over](minds.md) is made while the game runs, the nearest first.
+A level's file is made ready while the scene before it is played, so a scene of two hundred houses is entered without a
+wait for its file, though its first pictures take longer than those after them. The [ground that people find their way
+over](minds.md) is made while the game runs, the nearest first.
 
 What that street cost on an M3 Max that built other programs meanwhile, with 20 designs of house in a file of 6.7 MB:
 
