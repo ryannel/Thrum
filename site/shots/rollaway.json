@@ -1,0 +1,5 @@
+{"rate": 30, "seconds": 9, "script": [
+  {"at": 0.5, "for": 2.5, "key": "W"},
+  {"at": 3.2, "for": 0.5, "key": "D"},
+  {"at": 4, "for": 1.5, "key": "W"}
+]}

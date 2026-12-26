@@ -1,0 +1,11 @@
+--- a/src/view/hud.rs
++++ b/src/view/hud.rs
+@@ -77,7 +77,7 @@
+                     }
+                     ui.bar(f(journey.kindle / need).clamp(0.0, 1.0));
+                 }
+-                Stage::Cleared => ui.text("The waylamp burns. Rest a moment."),
++                Stage::Cleared => { ui.text("The waylamp burns. Rest a moment."); }
+                 _ => {
+                     if let Some(hearth) = hearths.iter().next() {
+                         let from = if act == 0 { 0 } else { STOPS[act - 1] };
