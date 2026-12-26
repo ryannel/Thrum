@@ -24,7 +24,8 @@ def build(tree, target, binary):
                RUSTC_WRAPPER="")
     output = subprocess.check_output(
         ["rustup", "run", CHANNEL, "cargo", "test", "--locked", "--offline",
-         "-p", "thrum-engine", "--lib", "--features", "multiplayer,dev", "--no-run", "--message-format=json"], cwd=tree, env=env, text=True)
+         "-p", "thrum-engine", "--lib", "--features", "multiplayer,dev", "--no-run",
+         "--message-format=json"], cwd=tree, env=env, text=True)
     (executable,) = [row["executable"] for row in map(json.loads, output.splitlines())
                      if row["reason"] == "compiler-artifact" and row.get("executable")]
     shutil.copyfile(executable, binary)
