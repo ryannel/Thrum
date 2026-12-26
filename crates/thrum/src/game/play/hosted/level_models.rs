@@ -18,13 +18,14 @@ use thrum_render::{
 
 use crate::{
     Pose3d, Terrain, TestGame,
-    frame::model::Material,
     level3d::{Drawn, Held, Recipe},
 };
 
 use super::{
+    made::{For, Near, Shelf},
     meshes::{Mesh, vertex},
-    solids::{PARTS, parts},
+    solids::{PARTS, parts, whole},
+    surfaces::{Covered, Stands},
 };
 
 /// Terrains a running scene keeps a mesh for, though a level has one at a time. A new one takes the
@@ -45,6 +46,9 @@ pub(super) struct LevelModels {
     /// A terrain has to be asked for again, once the one before it is drawn.
     waits: bool,
     ground: Ground,
+    shelf: Shelf,
+    /// How much plainer than they ask the rows' made shapes are.
+    eased: u8,
 }
 
 /// Whether anything beside these rows draws ground with soils.
@@ -77,14 +81,17 @@ impl LevelModels {
         binding: u64,
         soils: Soils,
     ) -> Self {
+        let ground = Ground::new(&game.authority.state.level3d, binding, soils);
         Self {
+            shelf: Shelf::new(ground.meshes.clone(), binding, &ground.prepared),
+            eased: 0,
             first: [first_row, first_material],
             places: vec![false; Self::places_in(game) as usize],
             held: HashMap::new(),
             recipe: None,
             rows: Vec::new(),
             waits: false,
-            ground: Ground::new(&game.authority.state.level3d, binding, soils),
+            ground,
         }
     }
 
@@ -111,13 +118,21 @@ impl LevelModels {
         self.ground.meshes.clone()
     }
 
+    /// The meshes of made shapes, the entities' too.
+    pub(super) const fn shelf(&self) -> &Shelf {
+        &self.shelf
+    }
+
     /// Take each picture's step of a terrain that is being written.
     pub(super) fn settle(&mut self) {
         self.ground.settle();
     }
 
     pub(super) fn take_notice(&mut self) -> Option<String> {
-        self.ground.notice.take()
+        self.ground
+            .notice
+            .take()
+            .or_else(|| self.shelf.take_notice())
     }
 
     /// The piece that a row of the scene belongs to.
@@ -138,10 +153,11 @@ impl LevelModels {
     pub(super) fn follow(
         &mut self,
         level: &Held,
-        materials: &mut [Material],
+        materials: &mut [Covered],
         mut changed: impl FnMut(u32),
     ) {
         let same = !self.waits
+            && self.eased == self.shelf.eased()
             && self
                 .recipe
                 .as_ref()
@@ -150,7 +166,19 @@ impl LevelModels {
             return;
         }
         self.recipe = Some(Arc::clone(&level.recipe));
+        // Where its shapes do not all fit, they are laid again at once with fewer sides.
+        loop {
+            self.eased = self.shelf.eased();
+            self.lay(level, materials, &mut changed);
+            if self.eased == self.shelf.eased() {
+                break;
+            }
+        }
+    }
+
+    fn lay(&mut self, level: &Held, materials: &mut [Covered], changed: &mut impl FnMut(u32)) {
         self.waits = false;
+        self.shelf.lay_level();
         let before = std::mem::take(&mut self.held);
         self.places.fill(false);
         for (piece, _) in level.drawn() {
@@ -174,8 +202,13 @@ impl LevelModels {
             self.held.insert(piece.0, place);
             let slot = self.first[1] + place;
             let material = match drawn {
-                Drawn::Model(model, _) => model.material,
-                Drawn::Terrain(terrain) => terrain.lowest(),
+                Drawn::Model(model, at) => {
+                    let pose = Pose3d::sample(at, None, 1.0, false, false);
+                    let seed = (piece.0 & 0xffff) as u16;
+                    let stands = Stands::Level { pose, seed };
+                    Covered::new(&whole(model), [at.scale.float(); 3], stands)
+                }
+                Drawn::Terrain(terrain) => terrain.lowest().into(),
             };
             if let Some(row) = materials.get_mut(slot as usize)
                 && *row != material
@@ -195,11 +228,12 @@ impl LevelModels {
             match drawn {
                 Drawn::Model(model, at) => {
                     let pose = Pose3d::sample(at, None, 1.0, false, false);
-                    let shown = parts(*model, pose, [at.scale.float(); 3]).enumerate();
+                    let model = whole(model);
+                    let shown = parts(&model, pose, [at.scale.float(); 3]).enumerate();
                     self.rows.extend(shown.map(|(index, part)| {
                         row(index, part.position)
                             .with_basis(part.basis)
-                            .with_mesh(part.mesh())
+                            .with_mesh(part.mesh(&model, &self.shelf, Near::LEVEL, For::Level))
                     }));
                 }
                 Drawn::Terrain(terrain) => {
@@ -222,6 +256,8 @@ struct Ground {
     prepared: Vec<SyntheticMesh>,
     /// Each terrain a mesh holds, by its identity: the mesh, and when it was last asked for.
     held: BTreeMap<u128, (u32, u64)>,
+    /// How many of them have a mesh at once.
+    most: usize,
     asked: u64,
     /// The last terrain asked for has to wait for the device to take the ones before it.
     busy: bool,
@@ -249,6 +285,7 @@ impl Ground {
         Self {
             meshes: MeshRows::new(prepared.clone()).with_spare_meshes(spare),
             prepared,
+            most: held.len().max(TERRAINS),
             held,
             asked: 0,
             busy: false,
@@ -280,7 +317,9 @@ impl Ground {
             );
         }
         let made = MeshRowGeometry::new(surface(terrain), self.binding).and_then(|geometry| {
-            if let Ok(mesh) = self.meshes.add(geometry.clone()) {
+            if self.held.len() < self.most
+                && let Ok(mesh) = self.meshes.add(geometry.clone())
+            {
                 return Ok(mesh);
             }
             let oldest = self.held.iter().min_by_key(|(_, (_, asked))| *asked);
@@ -448,7 +487,9 @@ fn surface(terrain: &Terrain) -> SyntheticMesh {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Camera3d, Color, Game, Layer, LevelMut3d, Model, Result, Scene, Soil, vec3};
+    use crate::{
+        Camera3d, Color, Game, Layer, LevelMut3d, Material, Model, Result, Scene, Soil, vec3,
+    };
 
     type At = crate::Vec3;
 
@@ -487,7 +528,7 @@ mod tests {
                 scene.camera(Camera3d::default());
             })
             .test()?;
-        let mut materials = [Material::matte(Color::WHITE); 6];
+        let mut materials = [Covered::from(Material::matte(Color::WHITE)); 6];
         let mut models = LevelModels::new(&game, 100, 2, 1 << 27, Soils::Drawn);
         let red = Material::matte(Color::RED);
         let [ball, post] = game.run(move |mut level: LevelMut3d<'_>| {
@@ -536,14 +577,14 @@ mod tests {
         let mut game = Game::new("Dunes")
             .scene(|scene: &mut Scene| scene.camera(Camera3d::default()))
             .test()?;
-        let mut materials = [Material::matte(Color::WHITE); 256];
+        let mut materials = vec![Covered::from(Material::matte(Color::WHITE)); 256];
         let mut models = LevelModels::new(&game, 1, 0, 1 << 27, Soils::OneColour);
         for height in (0..9).chain([3, 3]) {
             game.run(move |mut level: LevelMut3d<'_>| {
                 level.load(&hill(height).material(Color::GREEN), SOLID);
             })?;
             models.follow(&game.authority.state.level3d, &mut materials, |_| ());
-            assert_eq!(materials[0], Material::matte(Color::GREEN));
+            assert_eq!(materials[0], Material::matte(Color::GREEN).into());
             let drawn = models.standing().first().and_then(|row| row.mesh);
             // Nothing has reached a device here, so the ninth has nothing to take the place of.
             let mesh = mesh_index(Mesh::ALL.len()) + height.unsigned_abs();
@@ -570,7 +611,7 @@ mod tests {
             let rock = Soil::new(Color::GREY).steep(20, 30);
             level.load(&hill(2).material(Color::GREEN).soil(rock), SOLID);
         })?;
-        let mut materials = [Material::matte(Color::WHITE); 256];
+        let mut materials = vec![Covered::from(Material::matte(Color::WHITE)); 256];
         for (soils, rows) in [(Soils::Drawn, 0), (Soils::OneColour, 1)] {
             let mut models = LevelModels::new(&game, 1, 0, 1 << 27, soils);
             models.ground.held.clear();
@@ -578,7 +619,7 @@ mod tests {
             assert_eq!(models.standing().len(), rows);
             assert_eq!(models.take_notice().is_some(), rows == 1);
         }
-        assert_eq!(materials[0], Material::matte(Color::GREEN));
+        assert_eq!(materials[0], Material::matte(Color::GREEN).into());
         Ok(())
     }
 }

@@ -123,7 +123,7 @@ const MAP: &str = "An action map from `catalog`.";
 const ACTION: &str = "An action of that map.";
 const PATH: &str = "The field's path, such as [\"position\", \"x\"].";
 const ENTITY: &str = "An ID from `entities`.";
-const SMALL: &str = "Half the width and height: a quarter of the tokens.";
+const SMALL: &str = "Half the size: a quarter of the tokens.";
 const SIDE: &str = "Which version.";
 const GPU: &str = "Time GPU passes. Default true.";
 
@@ -180,7 +180,7 @@ const SELDOM: [&str; 11] = [
 fn more() -> (&'static str, McpEntry) {
     tool(
         "more",
-        "Call a tool left out of this list. takes keeps, replays and compares recorded turns. minds says what 3D people think, figure how they walk. frame_costs reads a picture's costs again. profile times every rule, watch_entity follows an entity, events drains their rows and unsubscribe ends them. network reads or worsens a match's link. inspect reports on a model's file. scenes lists engine scenes.",
+        "Call a tool left out of this list. takes keeps, replays and compares recorded turns. minds says what 3D people think, figure how they walk. frame_costs reads a picture's costs again. profile times every rule, watch_entity follows an entity, events drains their rows and unsubscribe ends them. network reads or worsens a match's link. inspect reads a model's file. scenes lists engine scenes.",
         vec![
             ("tool", choice("Which tool.", &SELDOM), true),
             (
@@ -213,10 +213,31 @@ fn beside() -> Value {
 fn inspect() -> (&'static str, McpEntry) {
     tool(
         "inspect",
-        "Report on a model, rig or instance list. Default: the kinds of file.",
+        "Report on a model, rig or instance list. Default: the kinds of file. With clip or out, write where a model's joints and vertices are at a moment, as numbers.",
         vec![
             ("path", text("A file of the game."), false),
-            ("picture", flag("Show it too."), false),
+            (
+                "picture",
+                flag("Show it too. Not with clip, time or out."),
+                false,
+            ),
+            (
+                "clip",
+                text(
+                    "The clip to pose the model by. Without it, out has the model as its file rests.",
+                ),
+                false,
+            ),
+            (
+                "time",
+                json!({"type": "number", "minimum": 0, "description": "Seconds into the clip."}),
+                false,
+            ),
+            (
+                "out",
+                text("The folder that pose.json, vertices.f32 and normals.f32 go to."),
+                false,
+            ),
         ],
         &[],
     )
@@ -248,9 +269,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "folder",
-                    text(
-                        "An engine scene of this workspace, as `scenes` lists it. Default: this folder.",
-                    ),
+                    text("An engine scene, as `scenes` lists it. Default: this folder."),
                     false,
                 ),
                 (
@@ -266,7 +285,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 (
                     "slots",
                     text(
-                        "The folder for saves. Default: the player's own in a window, else one under target.",
+                        "Folder for saves, `player` for the player's own. Default: a new one, gone after.",
                     ),
                     false,
                 ),
@@ -323,7 +342,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "reload",
-            "Bring saved Rust, content, shader and art edits into the running solo game. Says what was kept and each step's time.",
+            "Bring saved code, content, shaders and art into the solo game. Says what was kept and each step's time.",
             vec![],
             &[],
         ),
@@ -335,7 +354,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "experiment",
-            "See what a save changed: brings it in, shows the picture before and after and names the fields that differ. `frames` and `actions` play on from the paused tick, and it goes back. Send {} after each save. Solo games only.",
+            "Bring a save in, show the picture before and after and name the fields that differ. `frames` and `actions` play on from the paused tick, and it goes back. Send {} after each save. Solo games only.",
             vec![
                 (
                     "frames",
@@ -363,7 +382,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "check",
-            "Check the game's rules without running it. A failure lists findings with files, lines and fixes.",
+            "Check the game's rules without running it. A failure lists files, lines and fixes.",
             vec![(
                 "cook",
                 flag("First cook new and changed assets and write their names into src/art.rs."),
@@ -398,7 +417,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "describe",
-            "Whether a game can do something: any words as name, such as split screen, get yes with code, or no with what there is instead. With a section, one of its entries. Default: the index.",
+            "Whether a game can do something: any words as name, such as split screen, get yes with code, or no with what there is instead. With a section, one entry. Default: the index.",
             vec![
                 (
                     "section",
@@ -420,13 +439,13 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
             "status",
-            "The committed tick, scene, phase, pause state, sound and what this game supports. `sound` lists what plays, the loops near, and what was not heard and why.",
+            "The tick, scene, phase, pause state, what this game supports, and `sound`: what plays, the loops near, what was not heard and why.",
             vec![],
             &[],
         ),
         tool(
             "catalog",
-            "The running game's own names: scenes, phases, prefabs, components with entity counts and fields, actions with their edits, settings with ranges.",
+            "The game's names: scenes, phases, prefabs, components with counts and fields, actions with their edits, settings with ranges.",
             vec![
                 (
                     "section",
@@ -544,7 +563,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "settings",
-            "List the game's settings with ranges and owners, and a 3D scene's sky, camera and exposure under `scene`, or set one. The reply gives what was stored: a value outside the range moves to its end.",
+            "List the game's settings with ranges and owners, and a 3D scene's sky, camera and exposure under `scene`, or set one. A value outside its range moves to the end.",
             vec![
                 (
                     "operation",
@@ -574,7 +593,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
 fn time_tool() -> (&'static str, McpEntry) {
     tool(
         "time",
-        "Pause, resume, step, or go to any tick of the last minutes. In a paused solo game, mark a tick and rewind to it. A reload drops it.",
+        "Pause, resume, step, or go to any tick of the last minutes. A paused solo game can mark a tick and rewind to it, until a reload.",
         vec![
             (
                 "operation",
@@ -623,7 +642,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
             "screen",
-            "Play as a player does: click, press or steer, through the game's own menus, bindings and pauses. Gives the screen's texts and controls. With no arguments, only reads.",
+            "Play as a player does, through the game's own menus, bindings and pauses. Gives the screen's texts and controls. Without arguments it only reads.",
             vec![
                 ("click", text("A button's label."), false),
                 (
@@ -675,7 +694,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "input",
-            "Queue one player's input for the next tick. A closed map, such as play under a menu, ignores it.",
+            "Queue a player's input for the next tick. A closed map, such as play under a menu, ignores it.",
             vec![
                 (
                     "seat",
@@ -801,7 +820,7 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
             "trace_input",
-            "Explain one committed tick: its input, each rule that ran or why it did not, what it matched and changed, and what was drawn. With ticks, only a live game's controls and changes.",
+            "Explain one tick: its input, each rule that ran or why it did not, what it matched and changed, and what was drawn. With ticks, only a live game's controls and changes.",
             vec![
                 ("tick", whole("Which tick.", 1, None), true),
                 ("ticks", whole("How many live ticks.", 1, Some(120)), false),
@@ -823,8 +842,9 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
             "Picture what the game shows.",
             vec![
                 ("step", whole("First step a paused solo game this many ticks.", 0, Some(120)), false),
-                ("show", choices("Draw over a 3D game what its characters have in mind, or joints and wheels.", &["minds", "physics"]), false),
+                ("show", choices("Draw characters' minds, or joints and wheels, over a 3D game.", &["minds", "physics"]), false),
                 ("small", flag(SMALL), false),
+                ("size", pair("Pixels across and down from now on. Offscreen only."), false),
                 ("costs", flag("Add this frame's costs."), false),
                 ("gpu", flag(GPU), false),
             ],
@@ -832,11 +852,12 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "listen",
-            "What a player hears, in words, a picture and a WAV file: what clips, what hid what and what was not heard.",
+            "What a player hears, in words, a picture and a WAV: what clips, hides or goes unheard.",
             vec![
                 ("ticks", whole("First step a paused solo game this many.", 0, Some(7200)), false),
-                ("seconds", json!({"type": "number", "description": "Tell of the last ones."}), false),
+                ("seconds", json!({"type": "number", "description": "Tell of so many."}), false),
                 ("all", flag("Tell of every play."), false),
+                ("only", text("A sound to hear alone."), false),
             ],
             &[],
         ),
@@ -855,11 +876,11 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "pixel",
-            "What a pixel of the picture is: entity, prefab, asset, mesh, the Rust line that made it, what is behind it, its lamps. Without x and y, what the person points at.",
+            "What a pixel is: entity, prefab, asset, mesh, the Rust line that made it, what is behind it, its lamps. Without x and y, what the person points at.",
             vec![
                 ("x", whole("Pixels from the left.", 0, None), false),
                 ("y", whole("Pixels from the top.", 0, None), false),
-                ("parts", flag("In a paused 3D game off screen: false adds its light, exposure and depth, true what each part of the look does to them, in half a minute."), false),
+                ("parts", flag("In a paused 3D game off screen: false adds its light, exposure and depth, true also each part of the look, in half a minute."), false),
                 ("show", flag("Mark it in the person's window."), false),
                 ("entity", text("Mark this entity instead."), false),
             ],
@@ -896,6 +917,15 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
             vec![("wait_ms", whole("Wait this long for the first row. Default 0.", 0, Some(3000)), false)],
             &[],
         ),
-        tool("log", "The game's errors since the last call, and saved files that an engine scene refuses.", vec![], &[]),
+        tool(
+            "log",
+            "What went wrong, and what the code said since the last call.",
+            vec![(
+                "about",
+                text("Search all that was said: a rule, an entity's ID or words."),
+                false,
+            )],
+            &[],
+        ),
     ]
 }

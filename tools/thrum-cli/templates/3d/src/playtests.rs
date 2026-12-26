@@ -24,7 +24,7 @@ pub fn climb(test: &mut Playtest) {
         let ahead = at + way * reach;
         let ground = game.level3d().ground_height(ahead.x, ahead.z);
         let step = ground.map_or(num(-9.0), |ground| ground - at.y);
-        if step.abs() > num(0.35) {
+        if step.abs() > 0.35 {
             game.press(Walk::JUMP);
         }
         Ok(())

@@ -17,7 +17,7 @@ mod meadow;
 mod pictures;
 use meadow::Trodden;
 pub(super) use meadow::air;
-use pictures::Cooked;
+pub(super) use pictures::Cooked;
 
 /// What a scene's ground is made of, kept while it is shown.
 #[derive(Clone)]
@@ -31,7 +31,7 @@ pub(super) struct Lands {
 }
 
 /// The soils that Thrum makes, in the order `SoilAsset::MADE` has them.
-const MADE: [MadeSoil; SoilAsset::MADE.len()] = [
+pub(super) const MADE: [MadeSoil; SoilAsset::MADE.len()] = [
     MadeSoil::Grass,
     MadeSoil::Rock,
     MadeSoil::Mud,
@@ -94,7 +94,10 @@ impl Lands {
             (None, None) => true,
             _ => false,
         };
-        let saved = self.cooked.follow(land.map_or(&[], |land| land.soils()));
+        let saved = {
+            let soils = land.map_or(&[][..], |land| land.soils());
+            self.cooked.follow(soils.iter().map(|soil| soil.made_of))
+        };
         if !same || saved {
             self.shown = land.map(|land| self.look(land));
         }
@@ -103,7 +106,8 @@ impl Lands {
         let known = |clear_of: &Arc<Recipe>| Arc::ptr_eq(clear_of, &level.recipe);
         if self.has_grass() && !self.clear_of.as_ref().is_some_and(known) {
             self.clear_of = Some(Arc::clone(&level.recipe));
-            self.feed.build(level.shapes().map(meadow::piece).collect());
+            let pieces = level.shapes().map(|placed| meadow::piece(&placed));
+            self.feed.build(pieces.collect());
         }
     }
 

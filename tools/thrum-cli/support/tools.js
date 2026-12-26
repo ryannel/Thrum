@@ -117,12 +117,13 @@ async function pump() {
         $("connection").classList.toggle("live", connected);
         $("connection").lastElementChild.textContent = connectionLabel();
         if (connected && performance.now() >= refreshDue) {
-            refreshDue = performance.now() + (view === "network" || view === "minds" ? 250 : 850);
+            refreshDue = performance.now() + (["network", "minds", "log"].includes(view) ? 250 : 850);
             readStatus();
             changes.read();
             if (view === "entities") readTable();
             if (view === "settings") readSettings();
             if (view === "minds") readMinds();
+            if (view === "log") readLog();
             if (view === "network" && gameStatus?.in_match) readNetwork();
         }
     } catch (failure) {
@@ -177,7 +178,40 @@ function readStatus() {
             readSettings();
         }
         $("connection").lastElementChild.textContent = connectionLabel();
+        const stopped = gameStatus.stopped?.error;
+        if (stopped) error(`${stopped} The game waits at tick ${message.tick}. Save a correction, and it goes on from there.`);
+        else if (prev?.stopped) error(null);
         readLayers(gameStatus.shows || {});
+    });
+}
+/** What the game's own code says, by the line of source that says it. */
+function readLog() {
+    const asked = { all: true, last: 8 };
+    for (const name of ["rule", "entity", "text"]) {
+        const words = $(`log-${name}`).value.trim();
+        if (words) asked[name] = words;
+    }
+    const at = Number.parseInt($("log-tick").value, 10);
+    if (at >= 0) asked.tick = at;
+    send("log", asked, ({ result }) => {
+        if (!result || view !== "log" || getSelection()?.toString()) return;
+        $("log-rows").replaceChildren(...result.said.toReversed().map(place => {
+            const row = el("tr");
+            const last = el("td");
+            for (const said of place.last.toReversed()) {
+                const who = said.entity ? `entity ${said.entity}: ` : "";
+                const words = said.text ?? `and ${said.more} more in this tick`;
+                last.append(el("div", `${said.tick === undefined ? "" : `${tick(said.tick)}, `}${who}${words}`));
+            }
+            row.append(el("td", place.at || "—"), el("td", place.rule ? short(place.rule) : "—"), el("td", place.times), last);
+            return row;
+        }));
+        $("log-count").textContent = result.said.length ? "" : "Nothing yet";
+        const words = rows => (rows || []).join("\n");
+        $("log-failed").hidden = !result.faults;
+        $("log-faults").textContent = words(result.faults?.map(fault => fault.error).slice(-5));
+        $("log-plain").hidden = !result.printed;
+        $("log-printed").textContent = words(result.printed?.slice(-40));
     });
 }
 /** What the game can have drawn over it, and what is. */
@@ -233,6 +267,8 @@ function activate() {
     } else if (view === "minds") {
         mindsWatch = send("watch_minds", {}, undefined, () => {});
         readMinds();
+    } else if (view === "log") {
+        readLog();
     } else if (view === "network") {
         readNetwork();
     } else {
@@ -1287,6 +1323,7 @@ fetch("/review/beside").then(response => response.json()).then(state => {
     showBeside();
     readBeside();
 }).catch(() => {});
-if (new URLSearchParams(location.hash.slice(1)).get("tab") === "review") switchView("review");
+const opened = new URLSearchParams(location.hash.slice(1)).get("tab");
+if (["review", "log"].includes(opened)) switchView(opened);
 setInterval(() => { if (view === "review") readTakes(); }, 1500);
 pump();

@@ -175,6 +175,7 @@ impl Hosted {
                     capacity,
                     gpu.capabilities,
                     cooked,
+                    contribution.as_ref(),
                 ))
             })
         };

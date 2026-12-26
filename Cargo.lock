@@ -3853,6 +3853,7 @@ dependencies = [
  "thrum-engine",
  "thrum-hearing",
  "thrum-land",
+ "thrum-link",
  "thrum-playtest",
  "thrum-render",
  "thrum-review",
@@ -3929,6 +3930,7 @@ dependencies = [
  "thrum-nav",
  "thrum-nav-fixtures",
  "thrum-render",
+ "thrum-scenery",
  "thrum-sim3d",
  "thrum-test-support",
  "unicode-normalization",
@@ -4020,6 +4022,7 @@ dependencies = [
  "thrum-npc",
  "thrum-playtest",
  "thrum-render",
+ "thrum-scenery",
  "thrum-sea-model",
  "thrum-sim2d",
  "thrum-sim3d",
@@ -4100,6 +4103,7 @@ name = "thrum-link"
 version = "0.1.0"
 dependencies = [
  "image",
+ "memmap2",
  "serde",
  "serde_json",
 ]
@@ -4241,6 +4245,10 @@ dependencies = [
  "thrum-sea-model",
  "thrum-water-model",
 ]
+
+[[package]]
+name = "thrum-scenery"
+version = "0.1.0"
 
 [[package]]
 name = "thrum-sea"

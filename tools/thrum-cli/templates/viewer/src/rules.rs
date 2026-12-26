@@ -26,6 +26,9 @@ pub struct Beside;
 #[derive(Resource)]
 pub struct Sheet {
     pub model: ModelAsset,
+    /// The model files that the tool writes of what is solid.
+    pub stands: ModelAsset,
+    pub moves: ModelAsset,
     pub pages: u32,
     /// How many ticks each picture has. The last of them is kept.
     pub ticks: u32,
@@ -46,6 +49,11 @@ pub enum What {
     Model {
         turn: Num,
         pose: Option<(ModelClip, Seconds)>,
+    },
+    /// What a copy of the model that stands is solid by, or the hulls of one that moves.
+    Solid {
+        turn: Num,
+        moves: bool,
     },
     /// Somebody 1.8 metres tall.
     Person,
@@ -101,6 +109,11 @@ fn turn_page(
                 }
                 entities.spawn((stood(row.at), Shown, Subject, model));
             }
+            What::Solid { turn, moves } => {
+                let shapes = if moves { sheet.moves } else { sheet.stands };
+                let model = Model::new(shapes).turned_y(Angle::degrees(turn));
+                entities.spawn((stood(row.at), Shown, model));
+            }
             What::Lamp { reach, lumens } => {
                 let lamp = Light3d::point(Color::rgb(1.0, 0.78, 0.5), reach).lumens(lumens);
                 entities.spawn((stood(row.at), Shown, lamp));
@@ -114,7 +127,7 @@ fn turn_page(
                 let wide = stripe * num(0.3);
                 for nth in 0..stripes {
                     let color = if nth % 2 == 0 { 0xd8412f } else { 0xf2efe8 };
-                    let up = stripe * (Num::from(nth) + num(0.5));
+                    let up = stripe * (Num::from(nth) + 0.5);
                     let model = Model::cuboid(wide, stripe, wide)
                         .material(Material::matte(Color::hex(color)));
                     entities.spawn((stood(row.at + vec3(0, up, 0)), Shown, model));
@@ -132,7 +145,7 @@ fn stood(at: Vec3) -> Transform3d {
 fn put_up(sheet: Res<Sheet>, mut entities: Entities) {
     entities.spawn((Transform3d::ORIGIN, Whole, Model::new(sheet.model)));
     let size = sheet.model.size();
-    let aside = size.x.max(size.z) / 2 + num(0.6);
+    let aside = size.x.max(size.z) / 2 + 0.6;
     for (place, model) in body() {
         entities.spawn((stood(place + vec3(-aside, 0, 0)), Beside, model));
     }

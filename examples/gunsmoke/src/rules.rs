@@ -87,7 +87,7 @@ pub fn build_room(mut level: LevelMut3d<'_>, mut entities: Entities<'_>) {
     }
     for row in 0..8 {
         for lamp in 0..8 {
-            let at = vec3(num(1.2) * lamp - num(4.2), 3.4, num(1.2) * row - num(3.4));
+            let at = vec3(num(1.2) * lamp - 4.2, 3.4, num(1.2) * row - 3.4);
             let warm = if (row + lamp) % 2 == 0 {
                 Color::rgb(1.0, 0.75, 0.5)
             } else {
@@ -136,7 +136,7 @@ pub fn shoot(
         gun.shots += 1;
         let way = vec3(num(0.45) * column, num(0.45) + num(0.4) * row, -4) - at.position;
         at.face(way);
-        let from = at.position + way.normalized_or_zero() * num(0.4);
+        let from = at.position + way.normalized_or_zero() * 0.4;
         let far = at.position + way * 2;
         let hit = space.ray(from, far).on(SOLID).first_hit();
         shots.send(Shot {
@@ -182,15 +182,15 @@ pub fn drive(level: Level3d<'_>, mut cars: Query<'_, &mut Transform3d, With<Car>
     let turn = Angle::turns(tick.in_scene().num() / 9);
     for at in &mut cars {
         let ground = |x: Num, z: Num| level.ground_height(x, z).unwrap_or(Num::ZERO);
-        let (x, z) = (turn.cos() * 6, turn.sin() * num(5.0));
+        let (x, z) = (turn.cos() * 6, turn.sin() * 5.0);
         let nose = turn + Angle::degrees(28);
         let ahead = vec3(-nose.sin(), 0, nose.cos());
         let [front, back] = [1, -1].map(|way| {
             let end = ahead * (num(1.3) * way);
             ground(x + end.x, z + end.z)
         });
-        at.position = vec3(x, (front + back) / 2 + num(0.12), z);
-        at.face(ahead + Vec3::UP * ((front - back) / num(2.6)));
+        at.position = vec3(x, (front + back) / 2 + 0.12, z);
+        at.face(ahead + Vec3::UP * ((front - back) / 2.6));
     }
 }
 
@@ -204,16 +204,16 @@ pub fn fly(
     for (me, at, rocket) in &mut rockets {
         let place = |left: Num| {
             let gone = FUSE - left;
-            let turn = Angle::turns(gone * num(0.8));
+            let turn = Angle::turns(gone * 0.8);
             vec3(
-                gone * num(4.4) - 9,
-                num(4.2) + turn.sin() * num(1.1),
-                turn.cos() * num(1.1) - 2,
+                gone * 4.4 - 9,
+                num(4.2) + turn.sin() * 1.1,
+                turn.cos() * 1.1 - 2,
             )
         };
         rocket.fuse -= tick.dt();
         let next = place(rocket.fuse);
-        at.face(place(rocket.fuse - num(0.05)) - next);
+        at.face(place(rocket.fuse - 0.05) - next);
         at.position = next;
         if rocket.fuse <= Num::ZERO {
             bursts.send(Burst { rocket: me });

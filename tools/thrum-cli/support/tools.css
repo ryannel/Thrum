@@ -182,3 +182,5 @@ button:disabled { opacity: .45; cursor: default }
 #pointed dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .15rem .7rem; margin: .4rem 0 0; font: 12px ui-monospace, monospace }
 #pointed dt { color: var(--quiet) }
 #pointed dd { margin: 0; overflow-wrap: anywhere }
+#log .toolbar { margin-bottom: .75rem }
+#log pre { margin: 0; padding: .5rem; background: var(--panel); white-space: pre-wrap; font: 12px ui-monospace, monospace }

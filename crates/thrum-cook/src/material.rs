@@ -304,12 +304,16 @@ pub(crate) struct Model {
     pub(crate) notes: Vec<String>,
     /// What it can play, in file order.
     pub(crate) clips: Vec<crate::rig::ClipName>,
+    /// Those of `notes` that say why something of its clips is left out.
+    pub(crate) clip_notes: Vec<crate::rig::ClipNote>,
     /// What its `.figure.ron` says, when it has one.
     pub(crate) figure: Option<crate::figure::file::FigureFile>,
     /// The files that it borrows clips from.
     pub(crate) motion: Vec<PathBuf>,
     /// The names of its meshes that are cloth, each once.
     pub(crate) cloths: Vec<String>,
+    /// What stands where, for a file that is a level.
+    pub(crate) level: Option<std::sync::Arc<crate::level::Outline>>,
     /// Names of maps left out because an image is missing or cannot be read.
     left_out: Vec<String>,
     materials: Vec<ModelMaterial>,
@@ -322,7 +326,12 @@ impl Model {
     pub(crate) fn read(root: &Path, path: &Path, bytes: &[u8]) -> Result<Self, CookError> {
         let (document, notes) = crate::document::parse(bytes)?;
         let directory = path.parent().unwrap_or(Path::new(""));
+        let unknown = notes.iter().map(|why| crate::rig::ClipNote {
+            clip: None,
+            why: why.clone(),
+        });
         let mut model = Self {
+            clip_notes: unknown.collect(),
             notes,
             ..Self::default()
         };
@@ -343,12 +352,32 @@ impl Model {
             blob: json.map_or(0, |json| 28 + u64::from(u32::from_le_bytes(json))),
             directory,
             base: root.join(directory),
+            level: crate::level::is_level(path),
             model: &mut model,
         };
         reader.scene();
         reader.extensions();
         if !crate::face::is_source(path) {
-            model.clips = crate::rig::clips(&document, &mut model.notes);
+            model.notes.extend(crate::rig::resting_shapes(&document));
+        }
+        if crate::level::is_level(path) {
+            let buffers =
+                crate::document::buffers(&document, document.blob.clone(), &root.join(path));
+            let buffers = buffers.map_err(|source| CookError::MeshImport { path: None, source })?;
+            let name = crate::level::stem(path);
+            let name = name
+                .to_string_lossy()
+                .replace(std::path::MAIN_SEPARATOR, "/");
+            let level = crate::level::read(&name, &document, &buffers, &model)?;
+            model.notes.extend(level.notes.iter().cloned());
+            model.level = Some(std::sync::Arc::new(level));
+        } else if !crate::face::is_source(path) {
+            let mut left_out = Vec::new();
+            model.clips = crate::rig::clips(&document, &mut left_out);
+            model
+                .notes
+                .extend(left_out.iter().map(|note| note.why.clone()));
+            model.clip_notes.extend(left_out);
             crate::rig::borrowed::borrow(root, path, &document, &mut model)?;
             model.cloths = crate::rig::cloths(&document, &model.clips);
         }
@@ -434,6 +463,16 @@ impl Model {
             .is_some_and(|material| material.double_sided)
     }
 
+    /// What it says of a part of it that wears only these entries of its table, in their order.
+    pub(crate) fn wearing(&self, worn: &std::collections::BTreeSet<u32>) -> Self {
+        let own = |slot: &u32| self.materials.get(*slot as usize).cloned();
+        Self {
+            materials: worn.iter().filter_map(own).collect(),
+            slots: self.slots.clone(),
+            ..Self::default()
+        }
+    }
+
     /// The table for a product whose submesh `i` wears material `submeshes[i]`, or `None` when
     /// the file names no material: a product without a table wears glTF's default throughout.
     pub(crate) fn table(&self, submeshes: Vec<u32>) -> Result<Option<ModelMaterials>, CookError> {
@@ -447,12 +486,17 @@ impl Model {
     }
 }
 
+/// How a file is made a level, at the end of a note.
+const LEVEL: &str = " by a name that ends in .level.glb";
+
 struct Reader<'a> {
     document: &'a gltf::Gltf,
     /// Where a binary model's own buffer starts in its file.
     blob: u64,
     directory: &'a Path,
     base: PathBuf,
+    /// Whether the file is a level, whose lamps, cameras and copies are taken.
+    level: bool,
     model: &'a mut Model,
 }
 
@@ -472,9 +516,24 @@ impl Reader<'_> {
         let mut nodes: Vec<_> = scene.into_iter().flat_map(|scene| scene.nodes()).collect();
         let mut used = BTreeMap::new();
         while let Some(node) = nodes.pop() {
+            let (role, odd) = crate::solid::role(&node);
+            if role == crate::solid::Role::Out {
+                continue;
+            }
             nodes.extend(node.children());
-            if node.camera().is_some() {
-                self.note("its cameras are left out; give the scene a camera instead".into());
+            if !self.level {
+                if let Some(odd) = odd {
+                    self.note(odd);
+                }
+                if node.camera().is_some() {
+                    self.note(format!(
+                        "its cameras are left out; give the scene a camera instead, or make the \
+                         file a level{LEVEL}"
+                    ));
+                }
+            }
+            if !role.drawn() {
+                continue;
             }
             for primitive in node.mesh().into_iter().flat_map(|mesh| mesh.primitives()) {
                 if primitive.mode() != gltf::mesh::Mode::Triangles {
@@ -527,14 +586,17 @@ impl Reader<'_> {
                     "KHR_materials_unlit" => {
                         ", so the surface is lit; give it an emissive texture to shine by itself"
                     }
+                    "KHR_lights_punctual" | "EXT_mesh_gpu_instancing" if self.level => return None,
                     "KHR_lights_punctual" => {
-                        ", so its lamps light nothing; place lights in the scene instead"
+                        ", so its lamps light nothing; place lights in the scene instead, or make \
+                         the file a level by a name that ends in .level.glb"
                     }
                     "KHR_materials_variants" => {
                         ", so it wears its first materials; export one file for each variant"
                     }
                     "EXT_mesh_gpu_instancing" => {
-                        ", so each mesh stands once; place the copies as entities"
+                        ", so each mesh stands once; make the file a level by a name that ends in \
+                         .level.glb"
                     }
                     name if name.starts_with("KHR_materials_") => {
                         "; the surface keeps its colour, roughness, metalness and normals"

@@ -99,6 +99,12 @@ them with the portable profile, and each product's bytes were copied from the st
 | `sounds-hum.sound` | `deea7759221a728a68408a278248e38fcc82c46d10d8cce8e832fd2c1f3fe470` |
 | `sounds-tick.sound` | `097e13902655eb35fea6283655983e38a8e2306f4200daa76b258da77b7f685f` |
 
+## A place that Blender exported
+
+`tests/fixtures/places/yard.level.glb` is our own work, made by `yard.py` beside it, whose first lines give the command. Blender
+5.2.3 exported it on 26 December 2026 by the command of [the chapter](../sdk/levelfiles.md#export-it). It holds what a
+script that writes glTF by itself would not think of, such as an extension that the file requires for its lamps.
+
 ## Frame cost reports
 
 WP85's proof drives the installed tool on a small 2D game, the fixture in

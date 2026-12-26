@@ -268,6 +268,10 @@ fn span(shape: Shape) -> [Vec3; 2] {
             let reach = reach[0] + reach[1] + reach[2];
             [at(center) - reach, at(center) + reach]
         }
+        Shape::Hull { .. } => {
+            let (low, high) = shape.bounds();
+            [at(low), at(high)]
+        }
         Shape::Triangle { corners } => {
             let [a, b, c] = corners.map(at);
             [a.min(b).min(c), a.max(b).max(c)]

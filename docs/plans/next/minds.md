@@ -175,7 +175,8 @@ What only `minds` shows, such as an order's line (`#[track_caller]`), is kept in
    `climb` is rounded up: rounded down it shuts steps of exactly 0.3 m, such as the cloister's.
 9. **Ground is made as the game runs, and paid for by `tile_price`,** known before a tile is built: 12,000 to 23,000 a
    ms on the Mac, 10,000 to 17,000 in V8, over floors, hills and 0.25 m terrain. Entering a scene spends 4 million,
-   nearest the marks and walkers first, or where an `on_enter` rule asks. A tick spends 30,000, and 120,000 more on
+   nearest the marks and walkers first, or where an `on_enter` rule asks. Where a level file brings the place it is spent
+   over a second, 60,000 a tick, because the file may be a town. A tick spends 30,000, and 120,000 more on
    tiles that changed; a dearer tile saves up. Fixed counts keep machines in step. Native builds use every core. Cells
    are a quarter of the radius, or a 0.9 m door shuts. `Ground::flat` gets tiles round pieces, walkers, goals.
 

@@ -131,9 +131,15 @@ impl TestGame {
         if self.input_scene != Some(entry) {
             self.screen.requested_scene.get_mut().take();
             *self.screen.interface.get_mut() = Interface::default();
-            let context = self.views[state.scene].context;
+            let view = &self.views[state.scene];
+            let context = view.context;
             self.screen.set_value(context);
             self.screen.input.context(context);
+            // A recording has every look its player had.
+            let camera = view.camera3d.filter(|_| !self.is_playing_back());
+            self.screen
+                .input
+                .begin_scene(camera.and_then(crate::Camera3d::begins));
             self.input_scene = Some(entry);
             self.screen.seats.seating.enter_scene();
         }
@@ -687,7 +693,7 @@ impl TestGame {
         if entering {
             self.views[state.scene].start(screen, effective_viewport);
             #[cfg(feature = "dev")]
-            self.tuned.again(self.authority.program.scenes[state.scene].label, screen, &mut self.look);
+            self.tuned.again(self.authority.program.scene_label(state.scene), screen, &mut self.look);
             self.shown_scene = Some(entry);
         } else if let Some(viewport) = effective_viewport
             && let Some(mut camera) = screen.value::<crate::Camera2d>()
@@ -2263,6 +2269,7 @@ impl TestGame {
                 eye: screen.view3d.map_or([0.0; 3], |view| view.eye),
                 limit: self.look.lamps as usize,
                 models: &looks.models,
+                level: &state.level3d.recipe,
                 place: &place,
             },
             drawn.map_or(&[], |drawn| &drawn.shown_lights),

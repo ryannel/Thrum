@@ -27,6 +27,7 @@ mod music_layers_hostile;
 mod music_plays_once;
 mod native_rig;
 mod nav_cook;
+mod pose_numbers;
 mod pose_texture;
 mod preview_saves;
 mod ragdoll_rig;

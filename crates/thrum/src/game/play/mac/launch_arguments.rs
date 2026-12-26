@@ -40,6 +40,7 @@ arguments! {
     ["multiplayer"] "--thrum-join" "<ticket>": "Join a match.";
     ["sound"] "--thrum-sound" "<on|off>": "Whether the speakers play. Without it only a game in a window is heard.";
     ["sound"] "--thrum-listen" "<file.wav>": "Write what a player would hear, with what there is to say of it. Opens no window and plays nothing. Draws only what --thrum-shot or --thrum-fixed asks for.";
+    ["sound"] "--thrum-listen-only" "<sound>": "With --thrum-listen, write this sound by itself, as loud as it is in the game.";
     ["sound"] "--thrum-sound-tap" "<file.wav>": "Write the mix there and play nothing.";
     ["sound"] "--thrum-sound-tap-seconds" "<seconds>": "How much of the mix to write.";
     "--thrum-entry-in" "<file>": "Enter the scene a stopped game was in.";
@@ -47,6 +48,7 @@ arguments! {
     ["dev"] "--thrum-turn" "<file.run>": "Play a kept run's hands as a turn of this game, whatever its rules are.";
     ["dev"] "--thrum-dev-session" "<offscreen|mac-metal>": "Start paused for a tool.";
     ["dev"] "--thrum-dev-link" "<address>": "Answer the tools that listen there.";
+    ["dev"] "--thrum-keep" "<folder>": "Keep the run and the rule that runs there, and go on from them after a crash.";
     ["dev"] "--thrum-check-candidate" "<receipt>": "Start without a device, check and end.";
     ["dev"] "--thrum-trace-content" "<file>": "Read the content records a run was kept with.";
     "--thrum-log" "<level>": "Print what the engine logs, such as warn or wgpu=info.";

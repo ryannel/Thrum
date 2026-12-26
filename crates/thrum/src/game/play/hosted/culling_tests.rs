@@ -137,10 +137,18 @@ mod rules {
 
     fn model(stunt: Stunt, other: bool) -> Model {
         match stunt {
-            Stunt::Changes if other => Model::cone(0.5, 1.8).material(Color::RED),
+            Stunt::Changes if other => Model::ring(0.6, 0.2).lying().material(Color::RED),
             Stunt::Changes => Model::cuboid(0.8, 0.8, 0.8).material(Color::BLUE),
             Stunt::Flies => Model::sphere(1.6).material(Color::WHITE),
-            Stunt::Turns => Model::cuboid(2.4, 0.2, 0.4).material(Color::RED),
+            Stunt::Turns => {
+                let bar = Model::pipe([[-1.2, 0.3, 0.0], [0.0, 0.0, 0.0], [1.2, 0.0, 0.3]], 0.1);
+                bar.material(Material::rust(Color::RED))
+            }
+            Stunt::Leaves => Model::arch(1, 1.2, 0.4, 0.2).material(Material::brick(Color::RED)),
+            // Seen from so near and so far that it has another mesh.
+            Stunt::Jumps => Model::cylinder(0.3, 1.2)
+                .hollow(0.05)
+                .material(Color::WHITE),
             _ => Model::cuboid(0.5, 1.2, 0.5).material(Color::WHITE),
         }
     }

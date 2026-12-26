@@ -177,6 +177,7 @@ impl<'t> Move3d<'t> {
     /// const GROUND: Layer = Layer::new("ground");
     /// fn walk(moving: thrum::Move3d) -> thrum::Moved3d { moving.on(GROUND) }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn on(mut self, layers: impl Into<Layers>) -> Moved3d {
         self.filter.layers = Some(layers.into());
         self.resolve()
@@ -184,32 +185,39 @@ impl<'t> Move3d<'t> {
 
     /// Advance against every layer.
     #[cfg(feature = "play")]
+    #[cfg_attr(feature = "dev", track_caller)]
     pub(crate) fn on_all(self) -> Moved3d {
         self.resolve()
     }
 
     /// Advance against what a filter lets through.
+    #[cfg_attr(feature = "dev", track_caller)]
     pub(crate) fn through(mut self, filter: Filter) -> Moved3d {
         self.filter = filter;
         self.resolve()
     }
 
     /// Whether the shape stands on a floor where it is, on any layer.
+    #[cfg_attr(feature = "dev", track_caller)]
     pub(crate) fn stands(self) -> bool {
         self.resolve().on_floor()
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn resolve(&self) -> Moved3d {
-        self.run().unwrap_or_else(|error| {
-            self.source.level.refuse(error);
-            Moved3d {
-                position: self.from,
-                path: Path::straight(self.from, self.from),
-                hits: SmallVec::new(),
-                rest: [None; 3],
-                result: None,
+        match self.run() {
+            Ok(moved) => moved,
+            Err(error) => {
+                self.source.level.refuse(error);
+                Moved3d {
+                    position: self.from,
+                    path: Path::straight(self.from, self.from),
+                    hits: SmallVec::new(),
+                    rest: [None; 3],
+                    result: None,
+                }
             }
-        })
+        }
     }
 
     fn refused(&self, argument: &str, reason: impl Into<String>, fix: &'static str) -> Error {
@@ -424,7 +432,9 @@ impl<'t> Move3d<'t> {
 
 fn anchor(shape: Shape) -> Vector3 {
     match shape {
-        Shape::Sphere { center, .. } | Shape::Cuboid { center, .. } => center,
+        Shape::Sphere { center, .. }
+        | Shape::Cuboid { center, .. }
+        | Shape::Hull { center, .. } => center,
         Shape::Capsule { ends: [end, _], .. } => end,
         Shape::Triangle { .. } => unreachable!("no collider is a triangle"),
     }

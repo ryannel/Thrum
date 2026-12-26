@@ -241,7 +241,7 @@ impl TestGame {
     }
 
     fn dev_scene_name(&self) -> &str {
-        self.authority.program.scenes[self.authority.state.scene].label
+        self.authority.program.scene_label(self.authority.state.scene)
     }
 
     /// Set one of them, and hold it for as long as the tool says. Another scene than the running one
@@ -313,5 +313,63 @@ impl TestGame {
             "prefab": name,
             "of_prefab": of_prefab.count(),
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use crate::{TestGame, prelude::*};
+
+    fn hill() -> Game {
+        Game::new("Hill").scene(|scene: &mut Scene| {
+            scene.camera(Camera3d::default().distance(8.0));
+            scene.sky(Sky::clear().sun(16.0, 118.0));
+            scene.on_enter(|mut entities: Entities<'_>| {
+                for at in 0..3 {
+                    entities.spawn((Transform3d::at(at, 0, 0),));
+                }
+            });
+        })
+    }
+
+    /// The next build of the game, as a save starts it.
+    fn next(game: &mut TestGame) -> Result<TestGame> {
+        let handoff = game.take_code_handoff()?;
+        let words = serde_json::to_string(&handoff).expect("words");
+        let (mut next, kept, why, ..) = hill().__start_for_reload(&words)?;
+        assert!(kept, "{why:?}");
+        next.draw(1.0 / 60.0)?;
+        Ok(next)
+    }
+
+    fn height(game: &TestGame) -> Result<f64> {
+        let told = game.dev_scene_values()?;
+        let rows = told["controls"].as_array().expect("controls");
+        let row = rows.iter().find(|row| row["key"] == "sky.sun_height");
+        Ok(row.expect("a sky")["value"].as_f64().expect("a number"))
+    }
+
+    #[test]
+    fn a_scene_keeps_what_was_tuned_until_the_tool_lets_go() -> Result {
+        let mut game = hill().test()?;
+        game.draw(1.0 / 60.0)?;
+        assert_eq!(height(&game)?, 16.0);
+        game.dev_set_scene_value("sky.sun_height", 30.0, None, true)?;
+        assert_eq!(height(&game)?, 30.0);
+        let mut game = next(&mut game)?;
+        assert_eq!(height(&game)?, 30.0, "the next build has it too");
+        game.dev_set_scene_value("sky.sun_height", 30.0, None, false)?;
+        let mut game = next(&mut game)?;
+        assert_eq!(height(&game)?, 16.0, "the source says it from here");
+
+        let made = game.dev_made(None)?;
+        assert_eq!(made["sky"]["file"], file!());
+        let entity = game.run(|all: Query<'_, Entity>| all.iter().next().expect("one"))?;
+        let made = game.dev_made(Some(&format!("{:032x}", entity.0)))?;
+        assert_eq!(made["of_line"], json!(3), "{made}");
+        assert_eq!(made["made"]["before_reload"], json!(true), "{made}");
+        Ok(())
     }
 }

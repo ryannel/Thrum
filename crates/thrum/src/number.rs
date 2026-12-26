@@ -1,4 +1,5 @@
 use std::{
+    fmt,
     iter::Sum,
     ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign},
 };
@@ -25,8 +26,42 @@ use thrum_core::profile::{StateDecode, StateEncode};
 /// let (column, row) = (num(2.5), num(1.0));
 /// assert_eq!(column * 0.5 - (4 - row) * 0.25, 0.5);
 /// ```
-#[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
+///
+/// It prints as the number it is.
+///
+/// ```
+/// use thrum::prelude::*;
+/// assert_eq!(format!("{} {:.1} {}", num(2.5), num(1.0), vec2(1, 2)), "2.5 1.0 (1, 2)");
+/// ```
+#[derive(Clone, Copy, Default, PartialEq, PartialOrd)]
 pub struct Num(pub(crate) Number);
+
+impl fmt::Display for Num {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.float(), output)
+    }
+}
+
+impl fmt::Debug for Num {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(&self.float(), output)
+    }
+}
+
+/// Print a vector as `(1, 2.5)`, each part as the format asks.
+pub(crate) fn show_parts(parts: &[Num], output: &mut fmt::Formatter<'_>) -> fmt::Result {
+    for (index, part) in parts.iter().enumerate() {
+        output.write_str(if index == 0 { "(" } else { ", " })?;
+        fmt::Display::fmt(part, output)?;
+    }
+    output.write_str(")")
+}
+
+impl fmt::Display for Vec2 {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        show_parts(&[self.x, self.y], output)
+    }
+}
 
 /// Round an authored number to the portable binary32 representation.
 ///
@@ -615,6 +650,12 @@ pub fn vec2(x: impl Into<Num>, y: impl Into<Num>) -> Vec2 {
     Vec2 {
         x: x.into(),
         y: y.into(),
+    }
+}
+
+impl<T: Into<Num>> From<[T; 2]> for Vec2 {
+    fn from([x, y]: [T; 2]) -> Self {
+        vec2(x, y)
     }
 }
 

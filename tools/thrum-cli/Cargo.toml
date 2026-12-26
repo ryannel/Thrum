@@ -35,6 +35,7 @@ thrum-asset = { version = "=0.1.0", path = "../../crates/thrum-asset", features 
 thrum-cook = { version = "=0.1.0", path = "../../crates/thrum-cook" }
 thrum-hearing = { version = "=0.1.0", path = "../../crates/thrum-hearing" }
 thrum-land = { version = "=0.1.0", path = "../../crates/thrum-land" }
+thrum-link = { version = "=0.1.0", path = "../../crates/thrum-link" }
 thrum-playtest = { version = "=0.1.0", path = "../../crates/thrum-playtest" }
 thrum-review = { version = "=0.1.0", path = "../../crates/thrum-review" }
 

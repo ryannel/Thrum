@@ -2,7 +2,7 @@
 
 use std::fmt::{self, Write as _};
 
-use thrum_cook::{Appraisal, BodyPart, Picture, Wears};
+use thrum_cook::{Appraisal, BodyPart, Brought, Picture, Solidity, Wears};
 
 /// The report on the model `name`.
 pub(crate) fn report(name: &str, model: &Appraisal) -> Result<String, fmt::Error> {
@@ -10,11 +10,14 @@ pub(crate) fn report(name: &str, model: &Appraisal) -> Result<String, fmt::Error
     let size: [f32; 3] = std::array::from_fn(|axis| model.high[axis] - model.low[axis]);
     writeln!(
         text,
-        "{name}: {} high, {} wide and {} deep. {}",
+        "{name}: {} high, {} wide and {} deep.{}",
         length(size[1]),
         length(size[0]),
         length(size[2]),
-        facing(model)
+        match &model.level {
+            Some(_) => String::new(),
+            None => format!(" {}", facing(model)),
+        }
     )?;
     writeln!(
         text,
@@ -63,6 +66,14 @@ pub(crate) fn report(name: &str, model: &Appraisal) -> Result<String, fmt::Error
         });
         table(&mut text, rows.collect())?;
     }
+    if let Some(solid) = &model.solid {
+        writeln!(text, "\nSolid")?;
+        writeln!(text, "  one that stands: {}", stands(solid))?;
+        writeln!(text, "  a body that moves: {}", moves(solid))?;
+    }
+    if let Some(level) = &model.level {
+        brought(&mut text, name, level)?;
+    }
     if model.findings.is_empty() {
         writeln!(text, "\nNothing wrong was found.")?;
     } else {
@@ -76,6 +87,96 @@ pub(crate) fn report(name: &str, model: &Appraisal) -> Result<String, fmt::Error
         }
     }
     Ok(text)
+}
+
+/// How solid a copy is that stands in a level.
+fn stands(solid: &Solidity) -> String {
+    let triangles = count(solid.triangles, "triangle");
+    match solid.by {
+        "nothing" => "nothing of it, as its file asks".to_owned(),
+        "maker" => format!("the shapes that its file marks, {triangles}"),
+        "fewer" => format!(
+            "{triangles} for the {} that it has, at most {} from them",
+            solid.of,
+            length(solid.away)
+        ),
+        _ => format!("its own {triangles}"),
+    }
+}
+
+/// How solid a body is that has the model.
+fn moves(solid: &Solidity) -> String {
+    match solid.hulls {
+        0 => "the box around it".to_owned(),
+        hulls if solid.fills < 0.02 => count(hulls, "hull"),
+        hulls => format!(
+            "{}, which fill hollows of up to {}",
+            count(hulls, "hull"),
+            length(solid.fills)
+        ),
+    }
+}
+
+/// What a level file brings into a scene.
+fn brought(text: &mut String, name: &str, level: &Brought) -> fmt::Result {
+    let own = name.split(".level.").next().unwrap_or(name);
+    writeln!(
+        text,
+        "\nA level: scene.level(art::{}, WALLS) brings in",
+        crate::catalog::constant(own)
+    )?;
+    let rows = level.models.iter().map(|model| {
+        let short = model.name.rsplit('#').next().unwrap_or(&model.name);
+        let mut solid = stands(&model.solid);
+        for (many, how) in [(model.air, "not solid"), (model.boxes, "as a box")] {
+            if many == model.copies && many > 0 {
+                how.clone_into(&mut solid);
+            } else if many > 0 {
+                write!(solid, "; {many} {how}").expect("words go into a String");
+            }
+        }
+        vec![
+            short.to_owned(),
+            count(model.solid.of, "triangle"),
+            format!("stands {}", count(model.copies, "time")),
+            format!("solid by {solid}"),
+        ]
+    });
+    table(text, rows.collect())?;
+    for lamp in &level.lamps {
+        let reach = lamp
+            .reach
+            .map(|reach| format!(", reaches {}", length(reach)));
+        let spot = lamp
+            .spot
+            .map(|half| format!(", a spot of {:.0} degrees", half * 2.0));
+        writeln!(
+            text,
+            "  lamp {:?}: {:.0} cd{}{}",
+            lamp.name,
+            lamp.candela,
+            reach.unwrap_or_default(),
+            spot.unwrap_or_default()
+        )?;
+    }
+    for camera in &level.cameras {
+        writeln!(text, "  camera {:?}", camera.name)?;
+    }
+    if !level.marks.is_empty() {
+        let mut marks = std::collections::BTreeMap::<&str, usize>::new();
+        for mark in &level.marks {
+            *marks.entry(&mark.name).or_default() += 1;
+        }
+        let marks = marks.iter().map(|(mark, many)| match many {
+            1 => format!("{mark:?}"),
+            _ => format!("{mark:?} ({many})"),
+        });
+        writeln!(text, "  marks {}", marks.collect::<Vec<_>>().join(", "))?;
+    }
+    for (object, values) in &level.properties {
+        writeln!(text, "  properties of {object:?}: {values}")?;
+    }
+    Ok(())
 }
 
 /// The first line of a sheet.
@@ -187,7 +288,7 @@ fn table(text: &mut String, rows: Vec<Vec<String>>) -> fmt::Result {
     Ok(())
 }
 
-fn count(many: usize, one: &str) -> String {
+pub(crate) fn count(many: usize, one: &str) -> String {
     format!("{many} {one}{}", if many == 1 { "" } else { "s" })
 }
 

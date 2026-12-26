@@ -28,6 +28,7 @@ impl Scenes<'_> {
     /// #[derive(Scene)] struct Cleared;
     /// fn finish(mut scenes: Scenes) -> bool { scenes.go_to(Cleared) }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn go_to<S: SceneType>(&mut self, scene: S) -> bool {
         let mut requests = lock_requests(&self.0.requests);
         if requests.next.is_some() || requests.error.is_some() {
@@ -61,6 +62,7 @@ impl Scenes<'_> {
     /// ```
     /// fn repeat(mut scenes: thrum::Scenes) -> bool { scenes.restart() }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn restart(&mut self) -> bool {
         let mut requests = lock_requests(&self.0.requests);
         if requests.next.is_some() || requests.error.is_some() {
@@ -121,6 +123,18 @@ unsafe impl Param for Scenes<'_> {
 /// use thrum::{Phase, Seconds};
 /// #[derive(Phase)] enum Stage { Play }
 /// fn time(phase: Phase<Stage>) -> Seconds { phase.time() }
+/// ```
+///
+/// A scene that never enters a phase of this type refuses the function. One that several scenes share takes
+/// `Option<Phase<Stage>>`, which is `None` in a scene without them.
+/// ```
+/// use thrum::prelude::*;
+/// #[derive(Phase)] enum Stage { Play, Lost }
+/// fn sink(stage: Option<Phase<Stage>>, mut camera: Screen<Camera3d>) {
+///     if stage.is_some_and(|stage| stage.is(Stage::Lost)) {
+///         camera.roll = 20.0;
+///     }
+/// }
 /// ```
 pub struct Phase<'t, P: PhaseType>(&'t PhaseRequests<P>);
 
@@ -229,6 +243,7 @@ impl<P: PhaseType> PhaseMut<'_, P> {
         clippy::needless_pass_by_value,
         reason = "the scene API takes phase enum values"
     )]
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn go_to(&mut self, phase: P) -> bool {
         let state = self.0.0;
         if matches!(state.stage, Landing::LeavingScene) {
@@ -258,6 +273,7 @@ impl<P: PhaseType> PhaseMut<'_, P> {
         clippy::needless_pass_by_value,
         reason = "the scene API takes phase enum values"
     )]
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn resume(&mut self, phase: P, clock: PhaseClock) -> bool {
         let state = self.0.0;
         let mut requests = lock_requests(&state.requests);
@@ -348,6 +364,23 @@ unsafe impl<P: PhaseType> Param for Phase<'_, P> {
     }
 }
 impl<P: PhaseType> ReadOnly for Phase<'_, P> {}
+
+// SAFETY: This adapter only lends its own scratch and acquires no column loans.
+#[expect(unsafe_code, reason = "trusted SDK parameter adapter")]
+unsafe impl<P: PhaseType> Param for Option<Phase<'_, P>> {
+    type State = PhaseRequests<P>;
+    type Item<'t> = Option<Phase<'t, P>>;
+    // A scene without the phase has nothing to answer for, so there is nothing to declare.
+    fn describe(_: &str, _: &mut ParameterList) {}
+    fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
+        phase_read(state, context);
+        Ok(())
+    }
+    fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Option<Phase<'t, P>> {
+        state.current.is_some().then_some(Phase(state))
+    }
+}
+impl<P: PhaseType> ReadOnly for Option<Phase<'_, P>> {}
 
 // SAFETY: This adapter only lends its own scratch and acquires no column loans.
 #[expect(unsafe_code, reason = "trusted SDK parameter adapter")]

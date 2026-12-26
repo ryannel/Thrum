@@ -26,6 +26,7 @@ mod dev;
 pub mod doors3d;
 mod entity;
 mod error;
+mod fault;
 mod frame;
 mod game;
 mod input;
@@ -47,6 +48,7 @@ mod runtime;
 mod save;
 pub use save::{Keep, Kept, Loaded, Restored, SaveStatus, SaveType, Saves, Saving, Slot};
 mod scene;
+mod scenery;
 mod settings;
 mod solid_layer;
 mod sound;
@@ -141,8 +143,8 @@ pub use level::{
     Tileset,
 };
 pub use level3d::{
-    Bounds3d, FoundPieces3d, GroundPoint, Level3d, LevelMut3d, MapAsset, Noise, Plants, Soil,
-    SoilAsset, Terrain, Touched3d, Water, WaterAt,
+    Bounds3d, FoundPieces3d, GroundPoint, Level3d, LevelAsset, LevelCamera, LevelFile, LevelMut3d,
+    MapAsset, Noise, Plants, Soil, SoilAsset, Terrain, Touched3d, Water, WaterAt,
 };
 pub use list::List;
 pub use number::{Num, Vec2, num, vec2};
@@ -320,6 +322,44 @@ pub use thrum_derive::Settings;
 /// ```
 pub use thrum_derive::Save;
 
+/// Say something from a rule or a frame function while the game is made.
+///
+/// It takes what `println!` takes, after the entity it is about if there is one. What it says is kept
+/// with the tick, the rule and the line, for the terminal, for an agent's `log` and for the tools page.
+/// It is no part of the world. A finished game leaves it out, and does not work out its values.
+///
+/// ```
+/// use thrum::prelude::*;
+/// #[derive(Component)] struct Fuel(u32);
+/// fn burn(mut tanks: Query<(Entity, &mut Fuel)>) {
+///     for (tank, fuel) in &mut tanks {
+///         fuel.0 = fuel.0.saturating_sub(1);
+///         if fuel.0 == 3 {
+///             log!(tank, "nearly empty, {} left", fuel.0);
+///         }
+///     }
+/// }
+/// ```
+#[macro_export]
+macro_rules! log {
+    ($text:literal $($values:tt)*) => {
+        if $crate::__derive::SAYS {
+            $crate::__derive::said(
+                ::core::option::Option::None,
+                ::core::format_args!($text $($values)*),
+            );
+        }
+    };
+    ($of:expr, $($text:tt)+) => {
+        if $crate::__derive::SAYS {
+            $crate::__derive::said(
+                ::core::option::Option::Some($of),
+                ::core::format_args!($($text)+),
+            );
+        }
+    };
+}
+
 /// Game data derives and their marker traits.
 /// ```
 /// use thrum::prelude::*;
@@ -328,6 +368,7 @@ pub use thrum_derive::Save;
 /// assert_eq!(Score(3).0, 3);
 /// ```
 pub mod prelude {
+    pub use crate::log;
     pub use crate::rule::Scheduling as _;
     pub use crate::{
         Accessibility, Acoustics, Action, Actions, Aim, Align, Angle, Answer, Asked, Audio, Away,
@@ -353,8 +394,9 @@ pub mod prelude {
     };
     pub use crate::{
         Axle, Ball3d, Body3d, Bounds3d, Broke3d, Car, Collider3d, Contact3d, Hinge3d, Hit3d,
-        HitStop, Kick, KickParts, Lens, Level3d, LevelMut3d, Limbs, Me, Noise, Physics3d, Ragdoll,
-        Slide3d, Soil, SoilAsset, Space3d, Spot3d, Spring, Terrain, Tether3d, Weld3d, physics3d,
+        HitStop, Kick, KickParts, Lens, Level3d, LevelAsset, LevelCamera, LevelFile, LevelMut3d,
+        Limbs, Me, Noise, Physics3d, Ragdoll, Slide3d, Soil, SoilAsset, Space3d, Spot3d, Spring,
+        Terrain, Tether3d, Weld3d, physics3d,
     };
     pub use crate::{
         Door3d, DoorUse, DoorUsed3d, Doors3d, Goal3d, Going, Noises3d, Noticed3d, Senses3d,
@@ -379,6 +421,20 @@ pub mod prelude {
 /// ```
 #[doc(hidden)]
 pub mod __derive {
+    #[cfg(feature = "dev")]
+    pub use crate::fault::{made, said::said};
+    /// Whether [`log!`](crate::log) says anything in this build.
+    /// ```
+    /// assert!(thrum::__derive::SAYS || !thrum::__derive::SAYS);
+    /// ```
+    pub const SAYS: bool = cfg!(feature = "dev");
+    /// A finished game says nothing.
+    /// ```
+    /// thrum::__derive::said(None, format_args!("hello"));
+    /// ```
+    #[cfg(not(feature = "dev"))]
+    pub fn said(_: Option<crate::Entity>, _: std::fmt::Arguments<'_>) {}
+
     // The development launcher is generated inside the game crate. Do not
     // require a separate binding-generator dependency in every game.
     pub use crate::__thrum_dev_fields as dev_fields;
@@ -434,6 +490,7 @@ pub mod __derive {
     pub use crate::scene::authored::{AuthoredField, OwnDefault, ReadSceneField, SceneField};
     pub use crate::scene::{Duration, PhaseDuration, PlayerSpawn, SceneDescription, SpawnCallback};
     pub use crate::scene::{PhaseRequests, SceneRequests, StillRequests};
+    pub use crate::scenery::{NO_SCENERY, carry_scenery};
     pub use crate::settings::{
         Panel, ReadoutField, SettingFields, SettingValue, SliderField, StoredReadout,
     };

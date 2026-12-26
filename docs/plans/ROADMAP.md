@@ -17,9 +17,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   dear to play ahead shows the player's own character ahead and the rest as confirmed
   ([matches](../sdk/multiplayer.md#what-answers-at-once)).
 - **A 3D game can be written with the public crate.** `thrum new --template 3d`, `first-person` or `stealth` starts a
-  small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, built-in
-  shapes and materials, [glTF models](../sdk/models.md) with their materials and clips, [people who
-  walk](../sdk/figures.md) with planted feet as a rule moves them, [wave, carry, aim and
+  small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, [shapes and
+  surfaces made from a few numbers](../sdk/shapes.md), [glTF models](../sdk/models.md) with their materials and clips,
+  [people who walk](../sdk/figures.md) with planted feet as a rule moves them, [wave, carry, aim and
   fall](../sdk/acting.md), [cloaks that swing](../sdk/cloth.md), a look that
   turns with the mouse, a stick or a finger, levels, [hills with soils](../sdk/worlds.md) where grass stands by itself
   and [a wood](../sdk/worlds.md#plant-a-wood) by one call, characters that walk, climb steps and ride lifts, and
@@ -35,7 +35,7 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   and its book, each went from an empty folder to a finished game on a Mac that other builds kept busy. The first made a
   marble course in 36 minutes, with rigid bodies, sound, checkpoints and a saved best time. The second made a
   first-person night in a dark house in 102, playable after 16: a lantern, three keys, doors, and a thing that hears, sees,
-  hunts and loses you.
+  hunts and loses you. The small stones they wrote down are gone, and nobody new has tried since.
 - **A new engine scene looks good with nothing set.** `Look::standard()` holds every choice of how a scene is drawn, and a
   glTF model is drawn with its own materials.
 - **A game names one crate, and the engine is compiled once for every game on a Mac.** One line in `Cargo.toml` names a
@@ -49,7 +49,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   use and a line of code, or no with what there is instead, and a check holds the names in both to the public crate. `thrum docs`
   answers a name or a question, and a wrong request is refused with the field at fault and what it may be.
 - **A model is seen before it is used.** `thrum view fox.glb` draws it as a game will, at four hours of the day, from every
-  side and in every clip, and says in words what is wrong with it ([look at a model](../sdk/view.md)).
+  side and in every clip, and says in words what is wrong with it ([look at a model](../sdk/view.md)). With
+  `--clip Walk --time 0.4`, `thrum inspect` writes where its joints and vertices are, in the order of the file, for a
+  maker's own checks.
 - **Point at a thing in a picture and know what it is.** `pixel` names the entity, its prefab, file and mesh and the line of
   Rust that made it, in 2D and 3D, on the Mac and in Chrome, in about a tenth of a second. A person points in the running
   game and an agent reads what they chose ([ask what a pixel is](../sdk/why.md#ask-what-a-pixel-is)). An engine scene names
@@ -58,11 +60,18 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   once for both. One key keeps the last half minute as a marker, and the agent stands on that tick with the same digest. The
   open game goes back to any tick of its last five minutes, and a play goes to another copy, or an exported page, as one
   small file ([go back](../sdk/tools.md#go-back-and-keep-what-just-happened)).
+- **A failure says where it came from.** A panic, a refusal or a rule that never comes back names the rule, the tick, the line
+  and the entity it was at, within about a second, and the game goes on with its world
+  ([when a rule fails](../sdk/errors.md#when-a-rule-fails-hangs-or-crashes)). `log!` says a line of a rule's own. Nobody has
+  yet searched a game for planted faults with nothing else to go by.
 - **An agent plays as a player does.** The `screen` tool reads the texts and buttons on the screen and presses them, and keys and
   a pad, with no window, no sound and none of the player's own saves.
 - **An agent hears a game as a player does.** `thrum listen` plays a stretch and answers with a sound file, its loudness, what
   clips, what played when and what drowned what. An agent that knew nothing of it found four planted faults in a mix within
   five minutes, and two more that nobody had planted ([listen to the game](../sdk/sound.md#listen-to-the-game)).
+- **A place made in Blender is a place in the game.** One file brings the houses, the streets, the lamps, the cameras and where
+  people stand. What looks open is open to walkers, rays, shots, the camera and bodies, and a save in Blender shows in the
+  running game while play goes on ([a level in Blender](../sdk/levelfiles.md)).
 - **A game has the interface that games have.** Pictures, bars, grids, a hotbar, lists that scroll, names and health over heads,
   a name typed in, and menus that a pad alone can walk through. A screen reader reads them on the Mac and in Chrome
   ([the interface](../sdk/interface.md)).
@@ -89,9 +98,7 @@ designer, and as a player's machine. Their findings set this order.
 | Slice | What they get | Known by |
 |---|---|---|
 | Keep | What is tuned by hand is listed, undone, or written into the source. A changed number shows in a tenth of a second with no compile | Five things tuned on the page, two undone and three kept, with the diff |
-| Say | A rule can write a line to the log. A panic, a refusal and a loop that never ends name the rule, the file and the line, and the session goes on | An agent finds three planted faults from the answers alone |
 | See | What is solid is drawn over the picture, in 2D and 3D. A late picture is remembered with its cause | A collider half a metre too wide found from one picture, and planted hitches named afterwards |
-| First hour | The small stones two newcomers wrote down are gone: templates that name themselves, one kind of parameter in rules and frame functions, a place that is never answered wrongly | The second newcomer's game, shorter, with its tests passing |
 
 ### 2. What an ambitious 3D game misses
 
@@ -99,10 +106,8 @@ designer, and as a player's machine. Their findings set this order.
 
 | Slice | What a game maker gets | Known by |
 |---|---|---|
-| Village | A model as solid as it looks, and a whole place from one Blender file | A guard walks through a modelled gate; a house moved in the file moves in the running game |
-| Made in code | Rings, tapers, shapes turned and swept, and brick, boards, tiles and paper on any shape, with no file | The second newcomer's house again, in fewer lines, looking papered and boarded |
 | Outdoors | Rain that falls and wets, boats and crates that float ([design](next/world.md)), beside the [woods](../sdk/worlds.md#plant-a-wood) that are there | A shed in a storm: dry floor, wet yard; a boat on a lake that climbs two metres |
-| Surfaces | A maker's own surface and picture shaders in 3D, textures on built-in shapes, and glass | A dissolve, an outline and a window at dusk, each in under thirty lines |
+| Surfaces | A maker's own surface and picture shaders in 3D, and glass | A dissolve, an outline and a window at dusk, each in under thirty lines |
 
 River Gun, which patches the engine today, then builds without its patches.
 
@@ -137,6 +142,7 @@ from a registry fetches the engine compiled, with its source beside it. What is 
 
 - **Versions.** Two side by side, and forward and back by the one line in a game's manifest.
 - **Chrome and the iPhone.** Their engines arrive compiled too.
+- **The website and its showcase** of eight games are built from [site/](../../site/README.md) and switched off.
 - **One command makes a release** and stops at what must not go out. Nothing goes out before
   [its name, licence, home and keys are agreed](#waiting-for-the-owner).
 - **A finished game too:** its icon, name and version, signed and notarised with the maker's own identity, and a page that
@@ -203,9 +209,9 @@ second on this Mac and never below 30. It is published only when [the owner has 
 In rough order, by what each does for the vision. Take one when the item before it needs it or a builder is free.
 
 - **People seen close** ([design](next/faces.md)). The character work asks for them in
-  [issues 6 to 12](https://github.com/ryannel/Thrum/issues), and not at once. First a command that writes any pose of a
-  model as numbers, which its own checks can use. Then a face that speaks and blinks from one file, shapes that follow a
-  joint, eyes, skin and hair, and pictures from cameras of one's own. Clothes in layers come
+  [issues 6 to 12](https://github.com/ryannel/Thrum/issues), and not at once. First a face that speaks and blinks from one
+  file, whose vertices its own checks can now [read in numbers](../sdk/view.md#read-a-pose-in-numbers). Then shapes that
+  follow a joint, eyes, skin and hair, and pictures from cameras of one's own. Clothes in layers come
   [with the cloth](next/cloth.md#slices).
 - **What meets what,** and shapes from models: layers that pass through each other, hulls for moving bodies, and in 2D the
   joints, sensors and compound shapes that 3D has.
@@ -229,7 +235,9 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **Characters with a mind** ([design](next/minds.md)): a herd that weighs what it wants, cover and ladders, in 2D
   too. In 3D hundreds already [find their own way](../sdk/minds.md), open [doors](../sdk/doors.md), and guards look,
   listen, remember and search.
-- **Water, clouds and wet ground worth travelling for:** breaking waves, falls, storms that arrive. What a look review of River
+- **The best sky in every game.** The simulated weather of the water scene, with its towers, burning decks and high ice, is
+  far better than the clouds a game gets from `Weather`, than V1's and than those from Broadsides. One line brings it.
+- **Water and wet ground worth travelling for:** breaking waves, falls, rain that falls. What a look review of River
   Bend and the starter asks for comes first.
 - **More cloth, and soft bodies** ([design](next/cloth.md)): anybody's skirt, hair and straps, many wearers at once, then flags,
   nets and things that squash.
@@ -244,15 +252,16 @@ In rough order, by what each does for the vision. Take one when the item before 
 
 ## Waiting for the owner
 
-1. May the demo pages go public, and where? Hosting and any cost need approval.
-2. On what terms? The cloud volumes copied from Broadsides carry an owner-only licence. An answer by 8 January keeps the date.
-3. Under what name and licence does the engine's package go out, from where, and who holds the keys? Publishing it is agreed.
-   A registry release can never be taken back, so this is asked before the first one. Recommended: a clean public
-   repository `thrum` in an organisation of its own, and the name `thrum-dev` for this one, which is public already
-   ([why](next/deliver.md#what-the-owner-decides)).
-4. May free characters, motions and sounds (CC0) and four photographed soils come into the repository? Templates look like
+1. May the new repository, [thrum-engine/thrum](https://github.com/thrum-engine), and the website with its showcase go
+   public? Both are being made ready on this Mac. The first push does it, and it can't be taken back. Settled on 25 December
+   2026: work moves there from a clean snapshot and this repository stays as an archive; the licence is MIT or Apache-2.0,
+   the user's choice, for the cloud volumes from Broadsides too; a game names the package `thrum-engine` and writes
+   `use thrum::prelude::*`, and the command is in `thrum-cli`.
+2. Who holds the keys to those two packages on crates.io, and when does the first release go out? A release there can
+   never be taken back.
+3. May free characters, motions and sounds (CC0) and four photographed soils come into the repository? Templates look like
    prototypes without them, and people have only been tried on bodies that a script wrote.
-5. Is there an iPhone to try games on, with a signing team, and a Windows PC with a graphics card of its own? No phone and
+4. Is there an iPhone to try games on, with a signing team, and a Windows PC with a graphics card of its own? No phone and
    nothing beyond a Mac has run Thrum yet.
 
 ## How work runs

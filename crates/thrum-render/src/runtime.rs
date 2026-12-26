@@ -2408,6 +2408,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 .upload_materials(&self.queue, &mut self.scene.materials)
                 .map_err(|error| FrameError::gpu("material update", error))
         })?;
+        if let Some(prepared) = self.prepared.three_d_mut() {
+            prepared.follow_laid(&self.queue);
+        }
         let sampler = &self.source;
         let dropped = self.scene.apply_picture_rows(
             self.extractor.frame(),

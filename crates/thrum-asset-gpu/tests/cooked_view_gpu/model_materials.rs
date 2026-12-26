@@ -251,12 +251,21 @@ impl Models {
 
     /// The picture from `distance` in front of the point `at`, behind it when negative.
     pub(super) fn picture(&mut self, at: [f32; 3], distance: f32) -> Picture {
+        self.pictures(at, distance, 3)
+    }
+
+    /// The first picture from there, before anything could settle.
+    pub(super) fn first_picture(&mut self, at: [f32; 3], distance: f32) -> Picture {
+        self.pictures(at, distance, 1)
+    }
+
+    fn pictures(&mut self, at: [f32; 3], distance: f32, count: usize) -> Picture {
         let view = camera([at[0], at[1], at[2] + distance], at)
             .with_sun_shadow_profile(1, 32.0)
             .expect("shadows");
         self.shot.lock().expect("shot").0 = view;
         let mut pixels = Vec::new();
-        for _ in 0..3 {
+        for _ in 0..count {
             pixels = self.host.capture_pixels().expect("pixels");
         }
         Picture { view, pixels }

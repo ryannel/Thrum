@@ -930,14 +930,22 @@ fn watched<T>(
     let now = (began - since).as_millis();
     beat.since
         .store(u64::try_from(now).unwrap_or(0).max(1), Ordering::Release);
-    let done = catch_unwind(AssertUnwindSafe(work));
+    let done = catch_unwind(AssertUnwindSafe(|| crate::fault::quietly(work)));
     let took = u64::try_from(began.elapsed().as_nanos()).unwrap_or(u64::MAX);
     beat.since.store(0, Ordering::Release);
-    // The panic of a rule comes back as an error that names the rule. The line is the hook's.
+    // The panic of a rule comes back as an error that names the rule and its line.
     let (kind, what, line) = match (done, PANICKED.take()) {
         (Ok(Ok(done)), _) => return Ok((done, took)),
-        (Ok(Err(why)), None) => (FailureKind::Refused, why.to_string(), None),
-        (Ok(Err(why)), Some((_, line))) => (FailureKind::Panicked, why.to_string(), line),
+        (Ok(Err(why)), first) => {
+            let line = why.fault().and_then(|fault| fault.line.clone());
+            let kind = if first.is_some() || why.code() == "T0307" {
+                FailureKind::Panicked
+            } else {
+                FailureKind::Refused
+            };
+            let line = line.or_else(|| first.and_then(|(_, line)| line));
+            (kind, why.to_string(), line)
+        }
         (Err(_), first) => {
             let (what, line) = first.unwrap_or_else(|| ("a panic with no message".into(), None));
             (FailureKind::Panicked, what, line)

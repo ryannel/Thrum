@@ -1,7 +1,6 @@
 use std::{
     any::{Any, TypeId},
     collections::HashMap,
-    panic::{AssertUnwindSafe, catch_unwind, resume_unwind},
     sync::{Arc, Mutex},
 };
 
@@ -33,6 +32,14 @@ pub struct Invocation<O> {
 
 #[derive(Clone, Copy)]
 pub(crate) struct RuleIdentity(Option<TypeId>);
+
+impl<O> Invocation<O> {
+    /// Name a rule that the SDK makes for a scene, which `T` stands for.
+    pub(crate) fn is_own<T: 'static>(&mut self, name: &'static str) {
+        self.name = name;
+        self.identity = RuleIdentity(Some(TypeId::of::<T>()));
+    }
+}
 
 impl RuleIdentity {
     pub(crate) fn id(self) -> Option<TypeId> {
@@ -169,7 +176,7 @@ pub struct Group<M>(std::marker::PhantomData<M>);
 #[doc(hidden)]
 #[diagnostic::on_unimplemented(
     message = "this is not one plain function",
-    note = "Give one function, not a tuple. It takes up to eight parameters of `thrum docs rules`."
+    note = "Give one function, not a tuple. It takes up to eight parameters of `thrum docs rules`. One can be a `#[derive(Params)]` struct that holds more."
 )]
 pub trait RuleShape<M, O> {}
 
@@ -227,7 +234,7 @@ where
             identity: RuleIdentity::of::<F>(),
             stream: 0,
             signature: Signature::default(),
-            invoke: Box::new(move |_, _| Ok(self())),
+            invoke: Box::new(move |_, _| crate::fault::caught(&mut self)),
         }
     }
 }
@@ -297,7 +304,7 @@ macro_rules! functions {
                         }
                         let read = ReadContext { loans: Some(&loans), ..read };
                         let tracks_paths = writes_paths && read.candidate.tracks_paths();
-                        let output = catch_unwind(AssertUnwindSafe(|| {
+                        let output = crate::fault::caught(|| {
                             let mut call = || {
                                 $(let $value = $parameter::item(&mut state.$index, &read);)*
                                 self($($value),*)
@@ -307,14 +314,14 @@ macro_rules! functions {
                             } else {
                                 call()
                             }
-                        }));
+                        });
                         loans.clear();
                         let journal = Ok(());
                         $(let journal = journal.and($parameter::journal(&mut state.$index, context));)*
                         if tracks_paths {
                             context.candidate.path_writes.clear();
                         }
-                        let output = output.unwrap_or_else(|panic| resume_unwind(panic));
+                        let output = output?;
                         journal?;
                         $($parameter::write(&mut state.$index, context)?;)*
                         Ok(output)
@@ -420,6 +427,14 @@ struct ConditionState {
 }
 
 impl Condition {
+    /// Name the condition of a rule that the SDK makes for a scene.
+    pub(crate) fn is_own<T: 'static>(&mut self, name: &'static str) {
+        self.name = name;
+        let state = self.state.get_mut();
+        let state = state.unwrap_or_else(std::sync::PoisonError::into_inner);
+        state.invocation.is_own::<T>(name);
+    }
+
     fn new(invocation: Invocation<bool>) -> Self {
         Self {
             name: invocation.name,
@@ -514,7 +529,7 @@ impl Rule {
 /// ```
 #[diagnostic::on_unimplemented(
     message = "this is not a rule, or a tuple of rules",
-    note = "A rule is a plain function that returns nothing or `thrum::Result`, and takes up to eight parameters of `thrum docs rules`. A tuple holds up to seven rules."
+    note = "A rule is a plain function that returns nothing or `thrum::Result`, and takes up to eight parameters of `thrum docs rules`. One can be a `#[derive(Params)]` struct that holds more. A tuple holds up to seven rules."
 )]
 pub trait Rules<M>: Scheduling<M> {
     /// Build the ordered list of registered rules.
@@ -538,7 +553,7 @@ pub trait Rules<M>: Scheduling<M> {
 /// ```
 #[diagnostic::on_unimplemented(
     message = "this is not a rule, or a tuple of rules",
-    note = "A rule is a plain function that returns nothing or `thrum::Result`, and takes up to eight parameters of `thrum docs rules`. A tuple holds up to seven rules."
+    note = "A rule is a plain function that returns nothing or `thrum::Result`, and takes up to eight parameters of `thrum docs rules`. One can be a `#[derive(Params)]` struct that holds more. A tuple holds up to seven rules."
 )]
 pub trait Scheduling<M>: Sized {
     /// Run this rule or group once at the end of each interval.

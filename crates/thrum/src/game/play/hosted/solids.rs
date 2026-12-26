@@ -13,7 +13,7 @@ use std::{
 
 use glam::Vec3;
 use thrum_app::device_picture;
-use thrum_asset_gpu::CookedSource;
+use thrum_asset_gpu::{CookedAssets, CookedSource};
 use thrum_core::sim::PublicationPage;
 use thrum_render::{
     abi::{InstanceRecord, MaterialRecord},
@@ -43,10 +43,13 @@ use crate::{
 };
 
 use super::{
+    super::super::assets::Assets,
     cloud_sea::CloudSea,
     lands::Lands,
     level_models::{LevelModels, Soils},
+    made::{For, Near, Shelf},
     meshes::Mesh,
+    surfaces::{Covered, GLOW, Shown, Stands},
     wheels::Wheels,
 };
 
@@ -54,11 +57,10 @@ use super::{
 const POOLS: u32 = FAR_DOME + 1;
 const FAR_DOME: u32 = 5;
 const _: () = assert!(Mesh::Dome as u32 + 1 == FAR_DOME);
+/// A made shape has one row, which names its mesh, in the pool of a dome that it does not have.
+const MADE: u32 = FAR_DOME;
 /// The most rows one model draws.
 pub(super) const PARTS: u32 = 3;
-/// How much brighter than sunlit white a surface with a glow of one is. Much brighter and the
-/// picture's curve bleaches its colour, as film does.
-const GLOW: f32 = 1.2;
 /// The light of a full Moon, in lux. The real one gives a quarter of this, which reads as black.
 const MOON_LUX: f32 = 1.0;
 /// The Moon's grey light, which an eye in the dark sees as blue. Its luminance is one.
@@ -121,7 +123,12 @@ struct Retained {
     lands: Option<Lands>,
     /// Each world slot's own material as the last extraction read it, then each level place's and
     /// each wheel's.
-    materials: Vec<Material>,
+    materials: Vec<Covered>,
+    /// The mesh of each world slot's made shape and how near that is for, as the last extraction chose
+    /// them.
+    made: Vec<(u32, Near)>,
+    /// The pictures that lie on shapes.
+    pictures: Shown,
     /// World slots, level places and wheels whose row of the table must be written in the next picture.
     changed: Vec<u32>,
     /// World slots whose row holds this screen's colours instead of the world's.
@@ -225,9 +232,27 @@ pub(super) struct Part {
 }
 
 impl Part {
-    /// The mesh the piece is drawn with, among `Mesh::ALL`.
-    pub(super) const fn mesh(self) -> u32 {
+    /// The mesh the piece of a model is drawn with, when it is seen from so near.
+    pub(super) fn mesh(self, model: &Model, shelf: &Shelf, near: Near, by: For) -> u32 {
+        match model.solid {
+            Solid::Made(made) => shelf.mesh(made, near, by),
+            _ => self.engines_mesh(),
+        }
+    }
+
+    /// The mesh of the engine's own that a piece is drawn with, for a model that is not made.
+    pub(super) const fn engines_mesh(self) -> u32 {
         mesh_of(self.pool)
+    }
+}
+
+/// The model that is drawn for one: a capsule with something laid on it is one piece, so that what lies on
+/// it goes on from its ends to its side.
+pub(super) fn whole(model: &Model) -> Model {
+    if model.solid == Solid::Capsule && model.material.cover.laid().is_some() {
+        model.whole_capsule()
+    } else {
+        *model
     }
 }
 
@@ -236,22 +261,6 @@ const fn mesh_of(pool: u32) -> u32 {
         Mesh::Dome as u32
     } else {
         pool
-    }
-}
-
-fn record(material: Material, light: f32) -> MaterialRecord {
-    let [r, g, b, _] = material.color.0.map(crate::Num::float);
-    let shine = material.glow.float() * GLOW * light;
-    MaterialRecord {
-        base_rgba: [r, g, b, 1.0].map(|channel| channel.clamp(0.0, 1.0)),
-        surface: [
-            1.0,
-            material.roughness.float().clamp(0.0, 1.0),
-            f32::from(u8::from(material.metal)),
-            1.0,
-        ],
-        emissive_cutoff: [r * shine, g * shine, b * shine, 0.0],
-        ..MaterialRecord::default()
     }
 }
 
@@ -264,17 +273,32 @@ fn white_in(sky: Sky) -> f32 {
 
 /// The pieces a model draws at a pose, with a scale on each of its own axes. A piece with no
 /// volume is left out.
-pub(super) fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterator<Item = Part> {
+pub(super) fn parts(
+    model: &Model,
+    pose: Pose3d,
+    scale: [f32; 3],
+) -> impl Iterator<Item = Part> + use<> {
     let axes = (pose.rotation * model.facing())
         .axes()
         .map(|axis| Vec3::from_array(axis.f32()));
     let size = model.size.f32();
-    let foot = if model.standing { size[1] / 2.0 } else { 0.0 };
+    let upright = model.stance.tip == crate::Angle::ZERO;
+    let foot = if model.stance.standing && upright {
+        axes[1] * (size[1] / 2.0 * scale[1])
+    } else if model.stance.standing {
+        let up = Vec3::from_array(pose.rotation.axes()[1].f32());
+        up * (model.reaches_down().float() * scale[1])
+    } else {
+        let off = model.off_centre().f32();
+        (0..3)
+            .map(|axis| axes[axis] * (off[axis] * scale[axis]))
+            .sum()
+    };
     let piece = |pool: u32, lift: f32, size: [f32; 3]| {
         let columns: [Vec3; 3] =
             std::array::from_fn(|column| axes[column] * (size[column] * scale[column]));
         let volume = columns[0].dot(columns[1].cross(columns[2]));
-        let position = Vec3::from_array(pose.position) + axes[1] * ((foot + lift) * scale[1]);
+        let position = Vec3::from_array(pose.position) + foot + axes[1] * (lift * scale[1]);
         (volume.is_finite() && volume.abs() > 1e-12 && position.is_finite()).then(|| Part {
             pool,
             position: position.to_array(),
@@ -302,12 +326,14 @@ pub(super) fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterato
         }
         // The cooked models draw it.
         Solid::Asset(_) => [None, None, None],
+        Solid::Made(made) if made.0.is_nothing() => [None, None, None],
+        Solid::Made(_) => [piece(MADE, 0.0, size), None, None],
         solid => {
             let mesh = match solid {
                 Solid::Cuboid => Mesh::Cuboid,
                 Solid::Sphere => Mesh::Ball,
                 Solid::Cylinder => Mesh::Tube,
-                Solid::Cone | Solid::Capsule | Solid::Asset(_) => Mesh::Cone,
+                Solid::Cone | Solid::Capsule | Solid::Asset(_) | Solid::Made(_) => Mesh::Cone,
             };
             [piece(mesh as u32, 0.0, size), None, None]
         }
@@ -321,11 +347,13 @@ impl Solids {
         capacity: u32,
         device: &DeviceCapabilities,
         cooked: Option<CookedSource>,
+        assets: Option<&CookedAssets>,
     ) -> Self {
         let binding = device.limits().max_storage_buffer_binding_size;
+        let pictures = Shown::new(cooked.clone(), assets.map(CookedAssets::lease));
         let reconstruction = game.look.drawn().sampling.reconstruction(device);
         let lands = Lands::of(game, cooked);
-        Self::of(game, capacity, reconstruction, binding, lands)
+        Self::of(game, capacity, reconstruction, binding, (lands, pictures))
     }
 
     /// The game that a reload brings, on the same device and with its assets where they were.
@@ -335,13 +363,27 @@ impl Solids {
         let retained = self.retained.borrow();
         let lands = Lands::again(retained.lands.as_ref(), game);
         let binding = retained.level.binding();
-        Self::of(game, capacity, self.reconstruction, binding, lands)
+        let pictures = Shown::new(None, None);
+        Self::of(
+            game,
+            capacity,
+            self.reconstruction,
+            binding,
+            (lands, pictures),
+        )
     }
 
-    /// Read a reload's soils from where its assets are now.
+    /// Read a reload's soils and pictures from where its assets are now.
     #[cfg(all(feature = "dev", target_os = "macos"))]
-    pub(super) fn read_soils(&self, game: &TestGame, cooked: Option<CookedSource>) {
-        if let Some(lands) = &mut self.retained.borrow_mut().lands {
+    pub(super) fn read_assets(
+        &self,
+        game: &TestGame,
+        cooked: Option<CookedSource>,
+        lease: Option<thrum_asset_gpu::ProductLease>,
+    ) {
+        let mut retained = self.retained.borrow_mut();
+        retained.pictures.read(cooked.clone(), lease);
+        if let Some(lands) = &mut retained.lands {
             lands.read(cooked, &game.authority.state.level3d);
         }
     }
@@ -415,7 +457,7 @@ impl Solids {
         capacity: u32,
         reconstruction: Reconstruction,
         binding: u64,
-        lands: Option<Lands>,
+        (lands, pictures): (Option<Lands>, Shown),
     ) -> Self {
         let slots = capacity as usize;
         let soils = if lands.is_some() {
@@ -425,7 +467,8 @@ impl Solids {
         };
         let mut level = LevelModels::new(game, 1 + capacity * POOLS, capacity, binding, soils);
         let places = level.places() as usize;
-        let mut materials = vec![Material::matte(crate::Color::WHITE); slots + places];
+        let mut materials =
+            vec![Covered::from(Material::matte(crate::Color::WHITE)); slots + places];
         let wheels = Wheels::new(
             Wheels::cars_in(game, capacity),
             1 + capacity * POOLS + level.rows(),
@@ -438,7 +481,7 @@ impl Solids {
                 if let Some(model) = page.component::<Stored<Model>>(handle)
                     && let Some(row) = materials.get_mut(handle.slot as usize)
                 {
-                    *row = model.0.material;
+                    *row = model.0.material.into();
                 }
             });
         }
@@ -463,6 +506,8 @@ impl Solids {
                 wheels,
                 lands,
                 materials,
+                made: vec![(Mesh::Cuboid as u32, Near::LEVEL); slots],
+                pictures,
                 changed: Vec::new(),
                 dressed: Vec::new(),
                 cuts: vec![0; slots],
@@ -496,6 +541,7 @@ impl Solids {
         let level = retained.level.take_notice();
         level
             .or_else(|| retained.wheels.take_notice())
+            .or_else(|| retained.pictures.take_notice())
             .or_else(|| self.clouds_below.take_notice())
     }
 
@@ -542,7 +588,7 @@ impl Solids {
         )
     )]
     pub(super) fn scene(&self) -> Result<SyntheticScene, thrum_render::error::RenderError> {
-        let retained = self.retained.borrow();
+        let retained = &mut *self.retained.borrow_mut();
         let entities = self.capacity * POOLS + 1;
         let rows = entities + retained.level.rows() + retained.wheels.rows();
         let mut scene = SyntheticScene::grid(1)?;
@@ -555,9 +601,11 @@ impl Solids {
         // What the camera or a layer of the Sun's shadows cannot see is not drawn, so a picture costs
         // what it shows and not what the scene holds.
         scene.camera_culling = CullMode::Frustum;
-        scene.materials = std::iter::once(Ground::plain())
+        let pictures = &mut retained.pictures;
+        scene.laid = Some(pictures.pictures());
+        scene.materials = std::iter::once(Ground::plain().into())
             .chain(retained.materials.iter().copied())
-            .map(|material| record(material, 0.0))
+            .map(|covered: Covered| covered.record(0.0, pictures))
             .collect();
         scene.instances = (0..rows)
             .map(|slot| {
@@ -603,6 +651,8 @@ impl Solids {
         retained.ground[0] = retained.ground[1];
         retained.swinging.clear();
         let changed = &mut retained.changed;
+        let view = game.screen.view3d;
+        retained.level.shelf().begin(state.scene_entry);
         retained
             .level
             .follow(&state.level3d, &mut retained.materials, |material| {
@@ -627,7 +677,7 @@ impl Solids {
                 ) else {
                     return;
                 };
-                let (entity, model) = (Entity(id.0), model.0);
+                let (entity, model) = (Entity(id.0), whole(&model.0));
                 if state.tree.is_disabled(entity) {
                     return;
                 }
@@ -636,10 +686,26 @@ impl Solids {
                     retained.swinging.push(entity);
                 }
                 let slot = handle.slot as usize;
-                if retained.materials[slot] != model.material {
-                    retained.materials[slot] = model.material;
+                let covered = if model.material.cover.laid().is_some() {
+                    let scale = [ends.now.scale.float(); 3];
+                    let seed = u16::try_from(id.0 & 0xffff).unwrap_or(0);
+                    Covered::new(&model, scale, Stands::Free { seed })
+                } else {
+                    model.material.into()
+                };
+                if retained.materials[slot] != covered {
+                    retained.materials[slot] = covered;
                     retained.changed.push(handle.slot);
                 }
+                if let Solid::Made(made) = model.solid {
+                    let at = ends.now.position.f32();
+                    let reach = (model.size.length() / 2 + model.off_centre().length())
+                        * ends.now.scale.abs();
+                    let near = retained.made[slot].1.seen(view, at, reach.float());
+                    let mesh = retained.level.shelf().mesh(made, near, For::Tick);
+                    retained.made[slot] = (mesh, near);
+                }
+                let made = retained.made[slot].0;
                 if let Some(lands) = &mut retained.lands {
                     lands.stands(entity, &model, ends.now, ends.from != ends.now);
                 }
@@ -649,7 +715,7 @@ impl Solids {
                 let life = life(handle.generation, retained.cuts[slot], false);
                 let stood = |at: Transform3d| {
                     let pose = Pose3d::sample(at, None, 1.0, false, false);
-                    parts(model, pose, [pose.scale; 3])
+                    parts(&model, pose, [pose.scale; 3])
                 };
                 let mut before = [None; PARTS as usize];
                 // Most of a world stands still, and there each piece comes from where it is.
@@ -659,7 +725,7 @@ impl Solids {
                     }
                 }
                 for part in stood(ends.now) {
-                    let row = RenderRow::new(
+                    let mut row = RenderRow::new(
                         self.slot(part.pool, handle.slot),
                         life,
                         id.0,
@@ -667,6 +733,9 @@ impl Solids {
                         u64::from(handle.slot) + 1,
                     )
                     .with_basis(part.basis);
+                    if matches!(model.solid, Solid::Made(_)) {
+                        row = row.with_mesh(made);
+                    }
                     // A piece that had no size a tick ago comes from nowhere.
                     let from = before.iter().flatten().find(|from| from.pool == part.pool);
                     let from = from.unwrap_or(&part);
@@ -686,27 +755,36 @@ impl Solids {
     }
 
     /// Write the table rows whose material or light changed: the world's, then this screen's.
-    pub(super) fn materials(&self, game: &TestGame, table: &mut [MaterialRecord]) {
+    pub(super) fn materials(
+        &self,
+        game: &TestGame,
+        catalog: &Assets,
+        table: &mut [MaterialRecord],
+    ) {
         let sky = game.screen.value::<Sky>().unwrap_or_default();
         let light = white_in(sky);
         let mut retained = self.retained.borrow_mut();
         let retained = &mut *retained;
         retained.level.settle();
+        let pictures = &mut retained.pictures;
+        let pictured = pictures.follow(catalog);
         if let (Some(ground), Some(row)) = (level_ground(game), table.first_mut()) {
-            *row = record(ground, light);
+            *row = Covered::ground(ground).record(light, pictures);
         }
-        let mut write = |slot: u32, material: Material| {
+        let mut write = |slot: u32, covered: Covered| {
             if let Some(row) = table.get_mut(slot as usize + 1) {
-                *row = record(material, light);
+                *row = covered.record(light, pictures);
             }
         };
         let relit = retained.light.to_bits() != light.to_bits();
         let first = retained.light.is_nan();
         retained.light = light;
-        if relit {
-            for (slot, material) in (0..).zip(&retained.materials) {
-                if first || material.glow > crate::Num::ZERO {
-                    write(slot, *material);
+        if relit || pictured {
+            for (slot, covered) in (0..).zip(&retained.materials) {
+                let material = &covered.material;
+                let glows = relit && material.glow > crate::Num::ZERO;
+                if first || glows || (pictured && material.cover.laid().is_some()) {
+                    write(slot, *covered);
                 }
             }
         }
@@ -721,9 +799,9 @@ impl Solids {
             let Some(own) = retained.materials.get(handle.slot as usize).copied() else {
                 continue;
             };
-            let shown = dressing.material(own);
-            if shown != own {
-                write(handle.slot, shown);
+            let shown = dressing.material(own.material);
+            if shown != own.material {
+                write(handle.slot, on_model(game, handle, own, shown));
                 retained.dressed.push(handle.slot);
             }
         }
@@ -741,9 +819,10 @@ impl Solids {
             let shown = looks
                 .models
                 .get(entity)
-                .map_or(own, |dressing| dressing.material(own));
+                .map_or(own.material, |dressing| dressing.material(own.material));
+            let shown = on_model(game, handle, own, shown);
             if let Some(row) = table.get_mut(handle.slot as usize + 1) {
-                *row = lamp_record(shown, look, light);
+                *row = lamp_record(&shown, look, light, &mut retained.pictures);
             }
             retained.dressed.push(handle.slot);
         }
@@ -790,18 +869,22 @@ impl Solids {
             let held = shown.held;
             let life = life(shown.handle.generation, cuts[slot as usize], held.is_some());
             let mut drawn = [false; POOLS as usize];
+            let model = whole(&shown.model);
+            let made =
+                matches!(model.solid, Solid::Made(_)).then(|| retained.made[slot as usize].0);
             let row = |pool: u32, position: [f32; 3], basis: Basis| {
-                RenderRow::new(
+                let row = RenderRow::new(
                     self.slot(pool, slot),
                     life,
                     entity.0,
                     position.map(f64::from),
                     u64::from(slot) + 1,
                 )
-                .with_basis(basis)
+                .with_basis(basis);
+                made.map_or(row, |mesh| row.with_mesh(mesh))
             };
             if !shown.hidden {
-                for part in parts(shown.model, shown.pose, shown.scale) {
+                for part in parts(&model, shown.pose, shown.scale) {
                     drawn[part.pool as usize] = true;
                     rows.place(held.map_or_else(
                         || row(part.pool, part.position, part.basis),
@@ -818,7 +901,7 @@ impl Solids {
                 scale: 1.0,
                 ..Pose3d::default()
             };
-            for part in parts(shown.model, own, [1.0; 3]) {
+            for part in parts(&model, own, [1.0; 3]) {
                 if !drawn[part.pool as usize] {
                     rows.place(row(part.pool, [0.0; 3], [[0.0; 3]; 3]));
                 }
@@ -827,7 +910,8 @@ impl Solids {
         for entity in elsewhere(&looks, showing, &retained.swinging) {
             place(rows, entity);
         }
-        retained.wheels.place(game, &page, showing, |row| {
+        let shelf = retained.level.shelf();
+        retained.wheels.place(game, &page, showing, shelf, |row| {
             rows.place(row);
         });
     }
@@ -1022,24 +1106,55 @@ fn lamp(look: &LightLook3d) -> SyntheticPointLight {
     }
 }
 
+/// A material that a screen shows on the model in a slot, laid as the world's own is.
+fn on_model(
+    game: &TestGame,
+    handle: thrum_core::Handle,
+    own: Covered,
+    material: Material,
+) -> Covered {
+    if material.cover.laid().is_none() || own.material.cover.laid().is_some() {
+        return Covered { material, ..own };
+    }
+    let page = game.runtime.latest();
+    let read = page.as_ref().and_then(|page| {
+        let model = page.component::<Stored<Model>>(handle)?.0;
+        let at = page.component::<Stored<Transform3d>>(handle)?.0;
+        let stands = Stands::Free { seed: 0 };
+        Some(Covered::with(
+            material,
+            &model,
+            [at.scale.float(); 3],
+            stands,
+        ))
+    });
+    read.unwrap_or(own)
+}
+
 /// The row of a model that is one thing with its lamp: its surface gives the lamp's light evenly,
 /// but never so bright that its colour is lost.
-fn lamp_record(material: Material, look: &LightLook3d, light: f32) -> MaterialRecord {
+fn lamp_record(
+    covered: &Covered,
+    look: &LightLook3d,
+    light: f32,
+    pictures: &mut Shown,
+) -> MaterialRecord {
+    let material = covered.material;
     let [r, g, b, _] = material.color.0.map(crate::Num::float);
     // A convex body shows a quarter of its surface, taken over every side it is seen from.
     let face = look.surface / 4.0;
     let shine = (look.candela() / face.max(1e-4)).min(MOST_SHINE.max(GLOW * light));
-    MaterialRecord {
-        emissive_cutoff: [r * shine, g * shine, b * shine, 0.0],
-        flags: [MaterialRecord::LAMP, 0, 0, 0],
-        ..record(
-            Material {
-                glow: crate::Num::ZERO,
-                ..material
-            },
-            light,
-        )
-    }
+    let dark = Covered {
+        material: Material {
+            glow: crate::Num::ZERO,
+            ..material
+        },
+        ..*covered
+    };
+    let mut row = dark.record(light, pictures);
+    row.emissive_cutoff[..3].copy_from_slice(&[r * shine, g * shine, b * shine]);
+    row.flags[0] |= MaterialRecord::LAMP;
+    row
 }
 
 /// A row's generation in the renderer: a new one for each entity in the slot, for each cut and for
@@ -1054,12 +1169,17 @@ fn life(generation: u64, cuts: u32, held: bool) -> u64 {
 mod tests {
     use super::*;
 
+    /// No pictures, for shapes that show none.
+    fn nothing() -> Shown {
+        Shown::new(None, None)
+    }
+
     fn pose(at: Transform3d) -> Pose3d {
         Pose3d::sample(at, None, 1.0, false, false)
     }
 
     /// The lowest and highest points of the pieces of an upright model.
-    fn span(model: Model) -> [f32; 2] {
+    fn span(model: &Model) -> [f32; 2] {
         parts(model, pose(Transform3d::at(0, 2, 0)), [1.0; 3]).fold(
             [f32::MAX, f32::MIN],
             |[low, high], part| {
@@ -1092,18 +1212,18 @@ mod tests {
                     "{model:?}: {got:?}"
                 );
             };
-            near(span(model), [0.5, 3.5]);
-            near(span(model.standing()), [2.0, 5.0]);
+            near(span(&model), [0.5, 3.5]);
+            near(span(&model.standing()), [2.0, 5.0]);
         }
         // Every piece of a capsule is as deep as its size says.
         let flat = Model::capsule(0.5, 3).size(1, 3, 0.2);
-        for part in parts(flat, pose(Transform3d::ORIGIN), [1.0; 3]) {
+        for part in parts(&flat, pose(Transform3d::ORIGIN), [1.0; 3]) {
             assert!((part.basis[2][2].abs() - 0.2).abs() < 1e-5, "{part:?}");
         }
         // Shorter than its own ends, a capsule is a ball.
-        assert!((span(Model::capsule(1, 0.5))[1] - 3.0).abs() < 1e-5);
+        assert!((span(&Model::capsule(1, 0.5))[1] - 3.0).abs() < 1e-5);
         assert_eq!(
-            parts(Model::cuboid(1, 0, 1), pose(Transform3d::ORIGIN), [1.0; 3]).count(),
+            parts(&Model::cuboid(1, 0, 1), pose(Transform3d::ORIGIN), [1.0; 3]).count(),
             0
         );
     }
@@ -1140,7 +1260,13 @@ mod tests {
         game.spawn((Transform3d::at(2, 0, 4), man))?;
         let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
         let lands = Lands::of(&game, None);
-        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27, lands);
+        let solids = Solids::of(
+            &game,
+            capacity,
+            Reconstruction::Off,
+            1 << 27,
+            (lands, nothing()),
+        );
         let rows = (capacity * POOLS + 1) as usize;
         let mut rows = RenderExtractor::new(rows, rows);
         let mut parted = Vec::new();
@@ -1202,7 +1328,13 @@ mod tests {
             entities.attach(turret).to(hull).keep_local(mount);
         })?;
         let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
-        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27, None);
+        let solids = Solids::of(
+            &game,
+            capacity,
+            Reconstruction::Off,
+            1 << 27,
+            (None, nothing()),
+        );
         let rows = (capacity * POOLS + 1) as usize;
         let mut rows = RenderExtractor::new(rows, rows);
         let mut row = |game: &TestGame| {
@@ -1257,7 +1389,13 @@ mod tests {
             flag
         })?;
         let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
-        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27, None);
+        let solids = Solids::of(
+            &game,
+            capacity,
+            Reconstruction::Off,
+            1 << 27,
+            (None, nothing()),
+        );
         let rows = (capacity * POOLS + 1) as usize;
         let mut rows = RenderExtractor::new(rows, rows);
         for ticks in [1, 1, 2, 3, 1] {
@@ -1404,7 +1542,13 @@ mod tests {
         let load = game.spawn((Transform3d::at(0, 1, -2), cube()))?;
         game.set_resource(Pair(Some(cart), Some(load)))?;
         let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
-        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27, None);
+        let solids = Solids::of(
+            &game,
+            capacity,
+            Reconstruction::Off,
+            1 << 27,
+            (None, nothing()),
+        );
         let rows = (capacity * POOLS + 1) as usize;
         let mut rows = RenderExtractor::new(rows, rows);
         let mut last = [None; 2];
@@ -1480,14 +1624,18 @@ mod tests {
         for height in [60.0, 5.0, -10.0] {
             let sky = Sky::clear().sun(height, 0.0);
             let white = sky.daylight() / std::f32::consts::PI;
-            let shine = record(glow, white_in(sky)).emissive_cutoff[0];
+            let shine = Covered::from(glow)
+                .record(white_in(sky), &mut nothing())
+                .emissive_cutoff[0];
             assert!(
                 shine > white && shine < white * 1.5,
                 "{height}: {shine} over {white}"
             );
         }
         assert_eq!(
-            record(Material::matte(crate::Color::WHITE), 9e4).emissive_cutoff,
+            Covered::from(Material::matte(crate::Color::WHITE))
+                .record(9e4, &mut nothing())
+                .emissive_cutoff,
             [0.0; 4]
         );
     }
@@ -1517,8 +1665,15 @@ mod tests {
         });
         assert!(spot.candela[0] > round.candela[0] * 20.0, "{spot:?}");
         let glow = Material::glowing(crate::Color::WHITE);
-        let shine =
-            |lumens| lamp_record(glow, &LightLook3d { lumens, ..bulb }, 0.0).emissive_cutoff[0];
+        let shine = |lumens| {
+            lamp_record(
+                &glow.into(),
+                &LightLook3d { lumens, ..bulb },
+                0.0,
+                &mut nothing(),
+            )
+            .emissive_cutoff[0]
+        };
         assert!((shine(8.0) - 20.26).abs() < 0.1, "{}", shine(8.0));
         assert!(shine(0.0) < f32::EPSILON, "a lamp that is out is dark");
         assert!(shine(1e6) <= MOST_SHINE);

@@ -1,0 +1,19 @@
+--- a/src/view/mod.rs
++++ b/src/view/mod.rs
+@@ -596,11 +596,11 @@
+     };
+     let Some(tip) = tip else { return };
+     ui.bottom_center(|ui| match tip {
+-        Tip::Jets => ui.prompt(Pilot::THRUST).caption("Fire the jets"),
+-        Tip::Gather => ui.text("Fly through the ice shards to gather them."),
+-        Tip::Inward => ui.text("Follow the shards inward and cross the red meridian."),
+-        Tip::Burst => ui.prompt(Pilot::BURST).caption("Burst (costs ice)"),
+-        Tip::Land => ui.text("The dry world waits beyond the sun. Land on it."),
++        Tip::Jets => { ui.prompt(Pilot::THRUST).caption("Fire the jets"); }
++        Tip::Gather => { ui.text("Fly through the ice shards to gather them."); }
++        Tip::Inward => { ui.text("Follow the shards inward and cross the red meridian."); }
++        Tip::Burst => { ui.prompt(Pilot::BURST).caption("Burst (costs ice)"); }
++        Tip::Land => { ui.text("The dry world waits beyond the sun. Land on it."); }
+     });
+ }
+ 

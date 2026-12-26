@@ -971,6 +971,7 @@ impl<T: Data> Offers<'_, T> {
     /// ```
     /// fn ask(mut offers: thrum::Offers<u32>) { offers.open(thrum::Offer::to_all().choices([1, 2])); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn open(&mut self, offer: Offer<T>) -> OfferId {
         let id = OfferId {
             entry: self.0.entry,

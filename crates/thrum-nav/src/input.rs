@@ -1,5 +1,3 @@
-use std::cmp::Ordering;
-
 use thrum_core::profile::{Digest, Number};
 use thrum_sim3d::{DOMAIN_BOUND, FixedLevel, FixedPrimitive, Vector3};
 
@@ -303,23 +301,33 @@ impl Primitive {
         }
     }
 
-    fn numbers(&self) -> Vec<Number> {
-        let flat = |points: &[Vector3]| {
-            points
-                .iter()
-                .flat_map(|p| [p.x, p.y, p.z])
-                .collect::<Vec<_>>()
+    /// Its numbers as they are compared and digested, and how many of the twelve it has. One kind
+    /// always has as many.
+    fn keys(&self) -> ([u32; 12], usize) {
+        let (mut keys, mut count) = ([0; 12], 0);
+        let mut take = |points: &[Vector3]| {
+            for value in points.iter().flat_map(|p| [p.x, p.y, p.z]) {
+                keys[count] = key(value);
+                count += 1;
+            }
         };
         match self {
-            Self::Triangle(corners, _) => flat(corners),
-            Self::Cell(corners, _) => flat(corners),
+            Self::Triangle(corners, _) => take(corners),
+            Self::Cell(corners, _) => take(corners),
             Self::Solid {
                 center, half_edges, ..
-            } => flat(&[*center, half_edges[0], half_edges[1], half_edges[2]]),
-            Self::Removed(nav_box) => flat(&[nav_box.min, nav_box.max]),
-            Self::Area(area_box) => flat(&[area_box.min, area_box.max]),
-            Self::Gate { min, max, .. } => flat(&[*min, *max]),
+            } => take(&[*center, half_edges[0], half_edges[1], half_edges[2]]),
+            Self::Removed(nav_box) => take(&[nav_box.min, nav_box.max]),
+            Self::Area(area_box) => take(&[area_box.min, area_box.max]),
+            Self::Gate { min, max, .. } => take(&[*min, *max]),
         }
+        (keys, count)
+    }
+
+    /// What a tile's input is ordered by: only values, so that the order of a level's pieces is no
+    /// part of a tile.
+    fn order(&self) -> (u8, [u32; 12], Option<u32>) {
+        (self.kind(), self.keys().0, self.tags())
     }
 }
 
@@ -335,16 +343,6 @@ fn key(value: Number) -> u32 {
     } else {
         !bits
     }
-}
-
-fn compare(a: &Primitive, b: &Primitive) -> Ordering {
-    a.kind()
-        .cmp(&b.kind())
-        .then_with(|| {
-            let (a, b) = (a.numbers(), b.numbers());
-            a.iter().map(|v| key(*v)).cmp(b.iter().map(|v| key(*v)))
-        })
-        .then_with(|| a.tags().cmp(&b.tags()))
 }
 
 /// Lowest and highest corners of a primitive's own bounds.
@@ -444,7 +442,7 @@ pub(crate) fn tile_input(
             });
         }
     }
-    out.sort_by(compare);
+    out.sort_by_cached_key(Primitive::order);
 }
 
 impl Primitive {
@@ -492,8 +490,9 @@ impl Primitive {
 
     fn digest_into(&self, digest: &mut Digest<'_>) {
         digest.bytes(&[self.kind()]);
-        for value in self.numbers() {
-            digest.bytes(&key(value).to_le_bytes());
+        let (keys, count) = self.keys();
+        for key in &keys[..count] {
+            digest.bytes(&key.to_le_bytes());
         }
         if let Some(tag) = self.tags() {
             digest.bytes(&tag.to_le_bytes());

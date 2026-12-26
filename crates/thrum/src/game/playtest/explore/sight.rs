@@ -521,7 +521,7 @@ impl TestGame {
             .map(|(mark, at)| (format!("{mark:?}"), [at.x.float(), at.y.float(), 0.0]))
             .collect();
         if self.authority.state.space3d {
-            marks.extend(self.level3d().every_mark().iter().map(|(mark, at)| {
+            marks.extend(self.level3d().every_mark().map(|(mark, at)| {
                 (
                     format!("{mark:?}"),
                     [at.x.float(), at.y.float(), at.z.float()],

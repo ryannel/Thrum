@@ -28,6 +28,8 @@ enum Stamp {
     },
     /// What the catalog lists of a file: a track's layers, or a model's box and clips.
     Listed(u64),
+    /// What the rules read of a model's file from `src/art.world` while the game runs.
+    World(u64),
 }
 
 impl Stamp {
@@ -86,6 +88,13 @@ impl Changes {
             self.rules = rules;
         }
         Ok(())
+    }
+
+    /// The files as they are, in one number.
+    pub(super) fn digest(&self) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        self.tried.hash(&mut hasher);
+        hasher.finish()
     }
 
     pub(super) fn settling(&self) -> bool {
@@ -194,8 +203,9 @@ fn snapshot(
         // So are a model's box and clips. A save that keeps both, such as one of a texture, is
         // cooked and shown in the running game.
         if catalog::is_model(&path) {
-            if let Some(stamp) = models.stamp(&assets, &path)? {
-                files.insert(path, stamp);
+            if let Some([program, world]) = models.stamp(&assets, &path)? {
+                files.insert(path.join(WORLD), world);
+                files.insert(path, program);
             }
             continue;
         }
@@ -211,6 +221,9 @@ fn snapshot(
     Ok(files)
 }
 
+/// What follows a model's path for what the rules read of it, beside what its program names.
+const WORLD: &str = "world";
+
 /// What the catalog lists of each model, read again only when a file of the model changes.
 #[derive(Default)]
 struct Models(BTreeMap<PathBuf, Listed>);
@@ -218,12 +231,13 @@ struct Models(BTreeMap<PathBuf, Listed>);
 struct Listed {
     /// The model's file and its external buffers as they were read.
     files: Vec<(PathBuf, Option<Stamp>)>,
-    stamp: Option<Stamp>,
+    /// What its program names, and what its rules read.
+    stamp: Option<[Stamp; 2]>,
 }
 
 impl Models {
     /// A model that cannot be read keeps what it had, for the cooker to report.
-    fn stamp(&mut self, assets: &Path, path: &Path) -> Result<Option<Stamp>> {
+    fn stamp(&mut self, assets: &Path, path: &Path) -> Result<Option<[Stamp; 2]>> {
         let now = |path: &Path| fs::metadata(path).ok().map(|meta| Stamp::file(&meta));
         let earlier = self.0.get(path);
         if let Some(listed) = earlier
@@ -233,14 +247,14 @@ impl Models {
         }
         let mut stamp = earlier.and_then(|listed| listed.stamp);
         let mut files = vec![(path.to_owned(), now(path))];
-        if let Some((record, buffers)) = thrum_cook::sdk_model(assets, path)? {
-            files.extend(buffers.into_iter().map(|path| {
+        if let Some(listed) = thrum_cook::sdk_model(assets, path)? {
+            files.extend(listed.files.into_iter().map(|path| {
                 let stamp = now(&path);
                 (path, stamp)
             }));
             let mut hasher = DefaultHasher::new();
-            record.hash(&mut hasher);
-            stamp = Some(Stamp::Listed(hasher.finish()));
+            listed.program.hash(&mut hasher);
+            stamp = Some([Stamp::Listed(hasher.finish()), Stamp::World(listed.world)]);
         }
         self.0.insert(path.to_owned(), Listed { files, stamp });
         Ok(stamp)
@@ -270,6 +284,7 @@ pub(super) struct Edition {
     pub(super) fixed: [u8; 32],
     pub(super) inputs: rules::package::Inputs,
     content: [u8; 32],
+    world: [u8; 32],
     shaders: [u8; 32],
     effects: [u8; 32],
 }
@@ -277,10 +292,12 @@ pub(super) struct Edition {
 #[derive(Default)]
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "four independent reload lanes: code, content, shaders, effects"
+    reason = "independent reload lanes: code, content, shaders, effects"
 )]
 pub(super) struct Plan {
     pub(super) code: bool,
+    /// Whether `content` is so because the rules read something else of a model or a level.
+    pub(super) world: bool,
     pub(super) content: bool,
     pub(super) shaders: bool,
     pub(super) effects: bool,
@@ -297,7 +314,8 @@ impl Edition {
     pub(super) fn since(&self, prior: &Self) -> Plan {
         Plan {
             code: self.code != prior.code,
-            content: self.content != prior.content,
+            world: self.world != prior.world,
+            content: self.content != prior.content || self.world != prior.world,
             shaders: self.shaders != prior.shaders,
             effects: self.effects != prior.effects,
         }
@@ -356,7 +374,13 @@ impl Changes {
         let mut writes = DefaultHasher::new();
         let (mut code, mut content, mut shaders, mut effects) =
             (Sha256::new(), Sha256::new(), Sha256::new(), Sha256::new());
+        let mut world = Sha256::new();
         for (path, stamp) in &files {
+            if let Stamp::World(stamp) = stamp {
+                world.update(path.as_os_str().as_encoded_bytes());
+                world.update(stamp.to_le_bytes());
+                continue;
+            }
             let digest = if catalog::is_shader(path) {
                 &mut shaders
             } else if catalog::is_effect(path) {
@@ -419,6 +443,7 @@ impl Changes {
                     rules: package.map(|hash| hash.finalize().into()),
                 },
                 content: content.finalize().into(),
+                world: world.finalize().into(),
                 shaders: shaders.finalize().into(),
                 effects: effects.finalize().into(),
             },
@@ -429,6 +454,7 @@ impl Changes {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
     use thrum_cook::demo::{ModelWriter, Part};
 
     #[test]
@@ -448,6 +474,27 @@ mod tests {
         save(10, 1.0)?;
         let first = models.stamp(root.path(), &path)?;
         assert!(first.is_some());
+        let level = root.join("yard.level.glb");
+        let place = |at: f32, name: &str| -> Result<[Stamp; 2]> {
+            let nodes = json!([
+                {"name": "House", "mesh": 0, "translation": [at, 0, 0]},
+                {"name": name},
+            ]);
+            let meshes = [("House", vec![Part::cuboid([0.0; 3], [1.0; 3])])];
+            let bytes = thrum_cook::demo::level_glb(&meshes, &nodes, &json!({}));
+            fs::write(&level, bytes)?;
+            let stamp = Models::default().stamp(root.path(), &level)?;
+            Ok(stamp.ok_or("an unreadable level")?)
+        };
+        let [program, world] = place(1.0, "Start")?;
+        for (at, name) in [(2.0, "Start"), (1.0, "Goal")] {
+            let [next, read] = place(at, name)?;
+            assert!(
+                next == program,
+                "a moved house and a new mark are no program"
+            );
+            assert!(read != world, "and the rules read them");
+        }
         save(200, 1.0)?;
         assert!(models.stamp(root.path(), &path)? == first, "a new image");
         fs::write(&path, b"glTF")?;

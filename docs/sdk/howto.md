@@ -40,6 +40,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Build a level from a text map | A `Tilemap` in a content record | [Levels and character moves in 2D](levels.md) |
 | Move a character without passing through walls | `Move2d` and its `Moved2d` result | [Levels and character moves in 2D](levels.md) |
 | Make a small whole 3D game | `thrum new dale --template 3d`, or piece by piece: a level, a walk, a camera, a Sun and a test | [Put a 3D game together](first3d.md) |
+| Make a cup, a pipe, a rag or an arch with no model file | `Model::lathe`, `Model::pipe`, `Model::band`, `Model::arch` | [Make things without an artist](shapes.md) |
+| Paper, tile, brick or board a wall in one word | `.material(Material::brick(color))` | [Make things without an artist](shapes.md#surfaces) |
 | Draw ground, walls and steps that are solid too | `LevelMut3d::add` with a `Model` | [Levels and character moves in 3D](levels3d.md) |
 | Make hills with grass, rock and snow | `Terrain::shaped` and `Soil` in `scene.ground` | [Hills with soils](worlds.md) |
 | Make a meadow: taller or shorter grass, dry grass, flowers, or none | `.grass(0.9)`, `.dry`, `.thick` and `.flowers` on a `Soil` | [Let grass stand on it](worlds.md#let-grass-stand-on-it) |
@@ -96,12 +98,15 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Offer the player a choice of cards | An `Offer` in a rule, and `Ui::card` on the screen | [Make menus and pages](menus.md#let-the-player-choose-an-upgrade) |
 | Show a burst or a flash where something happened | `Draw2d` and `EffectAsset` | [Add effects](effects.md) |
 | See a model as the game will show it, and what is wrong with it | `thrum view fox.glb` | [Look at a model](view.md) |
+| Compare a model's pose with Blender or Three.js, joint by joint and vertex by vertex | `thrum inspect person.glb --clip Walk --time 0.4 --out pose/` | [Look at a model](view.md#read-a-pose-in-numbers) |
 | Show a person who walks, runs and jumps | A `Figure` beside a rigged `Model` | [Make a person walk](figures.md) |
 | Give the interface a font, colours and drawn frames | `Game::theme` with a `Theme` | [Show a game's interface](interface.md#choose-how-it-all-looks) |
 | Put lamps in a 3D scene | `Light3d` on an entity, and `Shown<Light3d>` for a flicker | [Light a 3D scene](light3d.md) |
 | Set the time of day or the haze in 3D | `scene.sky` with `Sky::dusk()`, `Sky::night()` or `.haze(0.4)` | [Light a 3D scene](light3d.md) |
 | Hang a course or an island in the sky | `Sky::clear().open()`, or `.over_clouds(-40.0)` for a sea of cloud | [Light a 3D scene](light3d.md#what-is-below) |
 | Show smoke, a flash, a tracer or a bullet hole in 3D | `Draw3d::burst` with an effect file | [Make a 3D game feel good](feel.md) |
+| Start a player looking a certain way | `.first_look(-72.0, 0.0)` on the camera, after `.look(..)` | [Make a 3D scene](scenes3d.md#say-where-a-look-starts-and-take-the-view-for-a-moment) |
+| Turn the view to something for a moment, and give it back | `camera.look_at(place, seconds(0.3))` in a frame function, for as long as it lasts; `look_from` moves the camera too | [Make a 3D scene](scenes3d.md#say-where-a-look-starts-and-take-the-view-for-a-moment) |
 | Kick the camera for a shot or a landing in 3D | `camera.kick(Kick::up(1.5))` on `Screen<Camera3d>` | [Make a 3D game feel good](feel.md) |
 | Make a person or an animal walk | A `Figure` beside its `Model` | [Make a person walk](figures.md) |
 | Have somebody wave, reload or roll | `figure.play`, `figure.perform` and `figure.stance` | [Have people act](acting.md#wave-crouch-and-roll) |
@@ -135,6 +140,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Let an agent see and drive the game | `thrum mcp` | [Look into a running game with an agent](agent.md) |
 | Let an agent press keys, buttons and a pad, and read the screen | `screen` in `thrum mcp` | [Look into a running game with an agent](agent.md#play-as-a-player-does) |
 | Find the names a running game uses | `catalog` in `thrum mcp` | [Look into a running game with an agent](agent.md) |
+| Print a value from a rule | `log!(entity, "holds {held}")` | [Write your first rule](rules.md#say-something-from-a-rule) |
+| Find the line that crashed, or a rule that hangs | `thrum run`, which names it and waits for the correction | [When something goes wrong](errors.md#when-a-rule-fails-hangs-or-crashes) |
 | Ask what a thing in the picture is, and which line made it | `pixel` in `thrum mcp`, or **Point in the game** in `thrum tools` | [Find out why it did that](why.md#ask-what-a-pixel-is) |
 | Find out why a rule did nothing | `thrum trace --live --tick 42`, and read what its queries matched | [Find out why it did that](why.md#trace-a-key-press-or-touch) |
 | Find out why a key press did nothing | `thrum trace --live --tick 42 --input key:Space` | [Find out why it did that](why.md#trace-a-key-press-or-touch) |
@@ -228,6 +235,9 @@ shows its section first.
 | instancing, GPU instancing, MultiMesh, batching, draw call batching, static batching, instanced mesh | `Model`: things that show the same one are drawn together by themselves | [Make a 3D scene](scenes3d.md) |
 | physics interpolation, frame interpolation, interpolation between ticks, jitter | `Pose3d`, `Pose2d`: every picture is drawn between two ticks by itself | [Make a 3D scene](scenes3d.md#read-where-a-thing-is-drawn) |
 | mesh, primitive, cube, sphere, shape, box, cylinder, capsule, cone, 3D shape, primitive shape | `Model::cuboid`, `Model::sphere` and the like | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
+| torus, ring, lathe, revolve, turned shape, tapered cylinder, pyramid, ellipsoid, rounded box, bevel, chamfer, sweep, extrude along a path, tube, pipe, hose, banner, arch, staircase | `Model::ring`, `Model::lathe`, `Model::pipe`, `Model::band`, `.rounded`, `.tapered`, `.hollow` | [Make things without an artist](shapes.md#shapes) |
+| wallpaper, brick, bricks, brick wall, floor boards, planks, wood grain, floor tiles, stripes, checkerboard, stone wall, plaster, fabric, rust, dirt, grunge, worn edges, procedural texture, procedural material, triplanar, box mapping, UV mapping, unwrap | `Material::paper`, `Material::brick`, `Material::planks` and the like, with `.aged` | [Make things without an artist](shapes.md#surfaces) |
+| texture on a shape, image texture, poster, painting on a wall, picture on a wall, sign, albedo texture, texture tiling | `Material::picture` | [Make things without an artist](shapes.md#a-picture-of-your-own) |
 | material, emissive, emission, glowing material, metal, color, color of an object, roughness, gold, shiny surface, PBR material, StandardMaterial3D, neon sign | `Material::matte`, `Material::metal`, `Material::glowing` | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
 | playerprefs, persistence, serialize | `#[derive(Save)]` | [Save progress and replays](saves.md#choose-what-a-save-keeps) |
 | particle, particle system, GPUParticles3D, CPUParticles2D, Niagara, VFX, spark, smoke, explosion, fire, emitter, dust, muzzle flash, confetti, embers, visual effect, effects, magic effect, spray | `Draw3d::burst` and `Draw3d::emit`, in 2D `Draw2d::burst` | [Make a 3D game feel good](feel.md#show-a-burst-a-stream-and-a-flash-of-light) |
@@ -255,6 +265,8 @@ shows its section first.
 | noise, perlin noise, simplex noise, procedural generation, procedural level, procedural, procedural world, random level, random dungeon, dungeon generator, roguelike, maze | `Noise` for a ground, `Random` in a rule that builds with `LevelMut3d` | [Hills with soils](worlds.md#shape-the-ground) |
 | random number, RNG, random seed, seeded random, dice, random, randomness, chance, probability, shuffle | `Random` | [Write your first rule](rules.md#draw-random-numbers) |
 | PBR, normal map, roughness map, metallic, glTF, GLB, textured model, model texture, texture, model, 3D model, import a model, load a model, model from Blender | `Model::new` with a `ModelAsset`, drawn with the file's own materials | [Show models from files](models.md#what-a-model-may-have) |
+| mesh collider, trimesh, convex hull, convex decomposition, collider from mesh, collision shape, UCX, collision mesh | A model is as solid as it looks: `LevelMut3d::add`, `Model::collider` | [Show models from files](models.md#say-how-solid-it-is) |
+| import a scene, scene from Blender, level from Blender, whole level, map from Blender, glTF scene, custom properties, extras, empty, spawn point, level design, greybox, blockout | `Scene::level` with a `LevelAsset` | [Make a level in Blender](levelfiles.md) |
 | skeletal animation, skinned mesh, animation clip, animation blending, crossfade, animation, animate, animate a model, 3D animation, character animation, play an animation, attack animation, rig, rigged model, skeleton, AnimationClip | `Model::play` with a `ModelClip` | [Show models from files](models.md#play-a-clip) |
 | ladder, climbing, climb a wall, climbing animation | `Figure`, whose `climbing` your rule sets | [Make a person walk](figures.md#jump-ride-and-climb) |
 | HDR display, extended dynamic range, EDR | `Look::standard()`: highlights go above white on a Mac screen that can, and nowhere else | [Light a 3D scene](light3d.md#the-look) |
@@ -289,7 +301,7 @@ shows its section first.
 | sprite animation, sprite sheet, atlas, flipbook, AnimatedSprite2D, SpriteRenderer, animation, sprite, sprites, 2D sprite, 2D animation, draw an image, image, spritesheet, frame animation, pixel art | `Sprite` | [Add your first sprite](sprites.md) |
 | transparent sprite, opacity, alpha, sprite alpha, fade a sprite, tint a sprite, flash a sprite, hit flash, transparency in 2D, transparent picture | `ShownSprite::alpha`, `ShownSprite::tint`, `ShownSprite::flash` | [Add your first sprite](sprites.md#how-alpha-blends) |
 | draw a line, draw a circle, draw a shape, rectangle, circle, vector graphics, draw_line | `Draw2d::line`, `Draw2d::rect`, `Draw2d::circle` | [Add effects](effects.md#draw-rectangles-lines-discs-and-rings) |
-| 2D light, 2D lighting, Light2D, PointLight2D, CanvasModulate | `Light2d`, `Lighting2d` | [Light a scene at night](lights.md) |
+| 2D light, 2D lighting, Light2D, PointLight2D, CanvasModulate | `Light2d`, `Lighting2d` | [Light a 2D scene at night](lights.md) |
 | custom shader, fragment shader, sprite shader, WGSL, 2D shader, shader, shaders | In 2D `Scene::shader`, with numbers from `ShaderInputs` | [Add effects](effects.md#shade-a-scenes-sprites) |
 | rumble, force feedback, controller vibration, haptics, haptic feedback, vibration, vibrate | `Rumble` shakes a game pad | [Read the player's controls](input.md#support-game-pads) |
 | touch control, touch screen, virtual joystick, mobile control, touch, touch input, virtual button, tap, multitouch, mobile input | `#[bind(Touch::stick())]` | [Read the player's controls](input.md#add-touch-controls) |
@@ -319,6 +331,8 @@ shows its section first.
 | hot reload, live reload, live coding, play mode | `thrum run` | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | screenshot, promotional picture, gameplay film, trailer | `thrum shot frame.png`, or a folder for a film | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | profiler, performance, frame rate, slow frame, FPS counter, 60 fps, optimization, optimize, frame budget, GPU time, how fast it runs, draw call count, benchmark, memory use, memory usage, memory profiler, show FPS, FPS overlay, FPS display | `thrum tools` | [Tune a running game](tools.md#find-out-what-is-slow) |
+| print, printf, printing from a rule, println, debug log, Debug.Log, console log, log a message, logging | `log!` | [Write your first rule](rules.md#say-something-from-a-rule) |
+| crash, panic, exception, stack trace, infinite loop, freeze, stack overflow | `thrum run`, which names the rule and the line and waits for a correction | [When something goes wrong](errors.md#when-a-rule-fails-hangs-or-crashes) |
 | breakpoint, debugger, step through a frame | `thrum trace --live --tick 42`, `thrum mcp` | [Look into a running game with an agent](agent.md) |
 | tuning variable, cvar, tweakable, SerializeField, export variable | `#[derive(Settings)]` | [Tune a running game](tools.md) |
 | coroutine, wait for seconds, invoke later, timer, countdown, delay, wait, stopwatch, alarm, cooldown, after a delay, timed event | `Timer`, `Cooldown` | [Numbers, time and space](numbers.md) |

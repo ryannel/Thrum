@@ -23,7 +23,7 @@ impl Scratch {
         Self(path)
     }
 
-    fn write(&self, rel: &str, text: &str) {
+    fn write(&self, rel: &str, text: impl AsRef<[u8]>) {
         let path = self.0.join("assets").join(rel);
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).expect("create parent");
@@ -91,6 +91,36 @@ fn valid_effect_files_are_named_in_catalog_as_effect_assets() {
             "missing {expected} in:\n{catalog}"
         );
     }
+}
+
+/// It would be drawn as nothing, with nobody told.
+#[test]
+fn an_effect_with_another_ending_is_told_its_name() {
+    for (file, text) in [
+        (
+            "effects/flame.ron",
+            "// Of the lantern.\nEffect3d(rate: 34)\n",
+        ),
+        ("effects/dust.effects.ron", "Effect(count: 4)\n"),
+    ] {
+        let scratch = Scratch::new();
+        scratch.write(file, text);
+        let name = file.split(['/', '.']).nth(1).expect("a name");
+        let told = scratch.catalog().expect_err("no effect of that name");
+        assert!(
+            told.contains(file) && told.contains("holds an effect"),
+            "{told}"
+        );
+        assert!(
+            told.contains(&format!("Name it {name}.effect.ron")),
+            "{told}"
+        );
+    }
+    // A game's own content has words of its own.
+    let scratch = Scratch::new();
+    scratch.write("content/spells/frost.ron", "Effect(slows: 3)\n");
+    scratch.write("content/spells/old.ron", b"Effect(name: \"Gel\xe9e\")\n");
+    assert!(scratch.catalog().is_ok());
 }
 
 #[test]

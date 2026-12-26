@@ -27,11 +27,13 @@ use crate::{
 };
 
 mod collider;
+mod hull;
 mod movement;
 mod query;
 
 pub use collider::Collider3d;
-pub(crate) use collider::{Part, Solid, from_point, point};
+pub(crate) use collider::{MAX_PARTS, Part, Solid, from_point, point};
+pub(crate) use hull::HullPart;
 pub(crate) use movement::walkable;
 pub use movement::{Move3d, Moved3d};
 pub(crate) use query::Contact;
@@ -447,7 +449,7 @@ pub(crate) fn query_error(call: &str, argument: &str, error: QueryError) -> Erro
 fn collider_error(entity: Entity, reason: String) -> Error {
     Error::refused(
         "T0310",
-        format!("Collider3d of {entity:?}"),
+        format!("Collider3d of entity {entity}"),
         reason,
         "Use one to eight parts of finite size, within 32,768 m of the origin.",
     )

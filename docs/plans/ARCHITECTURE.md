@@ -41,6 +41,7 @@ owns the rules shared between crates, and `.config/architecture.toml` says which
 | Effects that add their own passes to a frame | `thrum-render` | [EFFECT-GRAPH](EFFECT-GRAPH/DESIGN.md), [SCENE-VIEWS](SCENE-VIEWS/DESIGN.md) |
 | Drawing only what can be seen | `thrum-render`, `thrum-asset-gpu` | [CULLING](CULLING/DESIGN.md), [MESH-SHADING](MESH-SHADING/DESIGN.md) |
 | Cooking assets and reloading them live | `thrum-cook`, `thrum-asset` | [CONTENT-LOOP](CONTENT-LOOP/DESIGN.md) |
+| How solid a model is, and what a level file holds | `thrum-cook` works it out, `thrum-scenery` keeps it | [CONTENT-LOOP](CONTENT-LOOP/DESIGN.md#what-the-rules-know-of-the-files) |
 | Drawing cooked meshes, plants and terrain | `thrum-asset-gpu` | [COOKED-DRAW](COOKED-DRAW/DESIGN.md), [VEGETATION](VEGETATION/DESIGN.md), [TERRAIN](TERRAIN/DESIGN.md) |
 | Hills with soils: heights, where soils lie, the grass on them, and their picture | `thrum-land`, `thrum-land-gpu` | [TERRAIN](TERRAIN/DESIGN.md#layered-ground) |
 | Baked light, made outside the game | `thrum-lightbake` | [LIGHT-BAKING](LIGHT-BAKING/DESIGN.md) |
@@ -78,6 +79,9 @@ folders ending in `-run` drive a simulation without a window, for the checks on 
 
 **`examples/v1-game` is not the V1 game.** It is test content that is kept from changing, so that a changed picture means a
 changed engine. The game lives in the games repository, and no engine crate or example holds a type of it.
+
+`site/` is [the website](../../site/README.md): its pages, the scripts that build and serve it, and in `site/games` three
+games that no check of the engine builds. After a change to the public SDK run `thrum check --cook` in each.
 `python3 scripts/game_gate.py v1-game` builds a copy of the game against this checkout and leaves both trees as they were
 ([where it looks for the game](GATE-TIME/DESIGN.md#games-outside-the-repository)).
 

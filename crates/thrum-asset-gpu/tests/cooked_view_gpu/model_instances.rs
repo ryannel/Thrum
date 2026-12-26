@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 
 use glam::{Mat4, Vec3};
-use thrum_asset::animation::{ClothLevel, Skeleton};
+use thrum_asset::animation::{ClothLevel, Skeleton, Skin};
 use thrum_asset::{AssetStore, Profile};
 use thrum_asset_gpu::{
     CookedConfig, InstanceClip, InstanceClips, InstanceLook, InstancePose, InstancedModel,
@@ -289,6 +289,64 @@ fn a_list_shows_each_copy_as_it_is_and_draws_a_thousand_at_once() {
     let (gate, wall, other) = kept(&mut models, &[1]);
     assert_eq!((gate, wall), ("blue", "blue"));
     assert_eq!(one + other, both, "each gives back what it took");
+}
+
+/// A clip holds its model forty metres from where the list puts it, and the model has more corners
+/// than sixteen bits count.
+#[test]
+fn a_large_skin_far_from_its_rest_is_whole_in_the_first_picture_of_it() {
+    let Some(Opened {
+        queue,
+        capabilities,
+        ..
+    }) = device("large skin")
+    else {
+        return;
+    };
+    let far = [1.0, 40.0, 0.0];
+    let scratch = Scratch::new("large-skin");
+    let store = cooked(&scratch, |source| {
+        let mut model = ModelWriter::default();
+        let red =
+            r#"{"pbrMetallicRoughness":{"baseColorFactor":[0.8,0.03,0.03,1],"metallicFactor":0}}"#;
+        let red = model.material(red).expect("material");
+        let door = model.node(Node::new("door", None, SHUT));
+        let fine = Part::tiles([0.0; 3], [0.9, 0.0, 0.0], [0.0, 0.9, 0.0], [200, 180]);
+        model.part(fine, Some(red));
+        model.animate("Far", door, &[0.0, 1.0], Keys::Move(vec![far, far]));
+        model.write_glb(&source.join("door.glb")).expect("door");
+    });
+    let head = store.read_head().expect("a head").expect("a cook");
+    let manifest = store.load_manifest(&head).expect("a manifest");
+    let skin = manifest.resolve("door#skin", &[Profile::Portable]);
+    let skin = store.map(&skin.expect("a skin").product).expect("a skin");
+    let skin = Skin::open(skin).expect("corners");
+    assert!(skin.vertices().len() > usize::from(u16::MAX));
+
+    let list = ModelInstances::new(vec![InstancedModel {
+        name: "door".into(),
+        clips: vec!["Far".into()],
+        walks: false,
+        cloths: Vec::new(),
+    }]);
+    let mut config = CookedConfig::new(store.root().to_path_buf(), Vec::new());
+    config.instances = Some(list.clone());
+    let mut models = Models::open(&queue, &capabilities, [EXPOSURE, SUN_LUX], config);
+    models.picture(far, 14.0);
+    let pose = InstancePose::Clips(InstanceClips {
+        to: at(0, 0.0),
+        from: None,
+        blend: 1.0,
+    });
+    list.show(vec![copy([0.0; 3], OWN, Some(pose))]);
+    let picture = models.first_picture(far, 14.0);
+    for [aside, up] in [[0.0; 2], [-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]] {
+        let point = [far[0] + aside, far[1] + up, 0.0];
+        assert_eq!(hue(&picture, point), "red", "at {point:?}");
+    }
+    let stats = list.stats();
+    assert_eq!((stats.in_view, stats.main_draws), (1, 1), "{stats:?}");
+    assert!(stats.draws > 1, "the Sun's maps have it too: {stats:?}");
 }
 
 /// The skin follows the joints and its cloak follows the points that come after them.

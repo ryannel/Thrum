@@ -35,7 +35,7 @@ mod tests {
             for _ in 0..900 {
                 let at = game.get::<Transform3d>(thief)?.position;
                 let way = vec3(num(x) - at.x, 0, num(z) - at.z);
-                if way.length() < num(0.3) {
+                if way.length() < 0.3 {
                     break;
                 }
                 // Looking north, a push up walks north.

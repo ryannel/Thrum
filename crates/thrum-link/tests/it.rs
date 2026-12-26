@@ -3,3 +3,5 @@
 mod costs;
 mod framing;
 mod picture;
+mod pulse;
+mod said;

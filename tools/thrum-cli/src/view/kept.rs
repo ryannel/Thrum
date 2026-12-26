@@ -21,6 +21,8 @@ use super::Here;
 
 /// The viewer's Cargo package.
 const PACKAGE: &str = "model-view";
+/// The model files that show what is solid, as the viewer names them.
+const SHAPES: [&str; 2] = ["thrum-stands.glb", "thrum-moves.glb"];
 /// How many models keep what was cooked of them.
 const MOST: usize = 8;
 
@@ -158,7 +160,7 @@ impl Model {
     /// Its name as a game's catalog has it, such as `props/crate`.
     pub(super) fn name(&self) -> String {
         let within = self.path.strip_prefix(&self.root).unwrap_or(&self.path);
-        let parts = within.with_extension("");
+        let parts = as_model(within).with_extension("");
         let parts = parts.components().filter_map(|part| match part {
             Component::Normal(part) => part.to_str(),
             _ => None,
@@ -186,13 +188,14 @@ impl Model {
         fs::create_dir_all(assets)?;
         for old in crate::catalog::files(assets)? {
             let own = old.strip_prefix(assets).unwrap_or(&old);
-            if !wanted.iter().any(|file| file == own) {
+            let shapes = SHAPES.iter().any(|file| Path::new(file) == own);
+            if !shapes && !wanted.iter().any(|file| as_model(file) == own) {
                 fs::remove_file(&old)?;
             }
         }
         // The model comes last: whoever watches finds its other files there.
         for file in wanted.iter().rev() {
-            let (from, to) = (self.root.join(file), assets.join(file));
+            let (from, to) = (self.root.join(file), assets.join(as_model(file)));
             let same = |a: &fs::Metadata, b: &fs::Metadata| {
                 a.len() == b.len() && a.modified().ok() == b.modified().ok()
             };
@@ -227,6 +230,14 @@ impl Model {
         let _held = held(&folder, "lock")?;
         let assets = folder.join("assets");
         self.copy_to(&assets, own)?;
+        for (name, shapes) in SHAPES.iter().zip(&own.shapes) {
+            let file = assets.join(name);
+            match shapes {
+                Some(shapes) => put(&file, shapes)?,
+                None if file.exists() => fs::remove_file(&file)?,
+                None => {}
+            }
+        }
         stages::time("model_cook_ms", || {
             crate::catalog::cook_apart(&assets, &folder.join("sdk").join(PACKAGE), here.json)
         })?;
@@ -292,6 +303,19 @@ impl Model {
         tell(&folder, told, false)?;
         self.copy_to(&folder.join("assets"), own)?;
         Ok((folder, lock))
+    }
+}
+
+/// Where a file goes in the viewer, which draws a whole level as one model: `village.level.glb` is its
+/// `village.glb`.
+fn as_model(file: &Path) -> PathBuf {
+    let stem = file.file_stem().map(Path::new);
+    let level = stem.and_then(Path::extension);
+    match (level, file.extension()) {
+        (Some(level), Some(kind)) if level.eq_ignore_ascii_case("level") => {
+            file.with_extension("").with_extension(kind)
+        }
+        _ => file.to_owned(),
     }
 }
 

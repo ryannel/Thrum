@@ -28,6 +28,7 @@ members = [
     "crates/thrum-render",
     "crates/thrum-ui",
     "crates/thrum-sea-model",
+    "crates/thrum-scenery",
     "crates/thrum-sea",
     "crates/thrum-water-model",
     "crates/thrum-river-model",

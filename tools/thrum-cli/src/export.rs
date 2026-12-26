@@ -93,6 +93,7 @@ pub(crate) fn run(
         assets: &assets,
         legacy,
         structured_findings: false,
+        agent: false,
         launch_jobs: None,
         web,
         compiler,

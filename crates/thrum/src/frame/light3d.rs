@@ -74,6 +74,20 @@ impl Light3d {
     /// ```
     pub const MOST: u32 = 64;
 
+    /// A lamp of a level file: as bright towards what it lights as it is there, in candela, and in a
+    /// cone of these half angles, if it is one.
+    pub(crate) fn from_file(
+        color: Color,
+        candela: f32,
+        reach: f32,
+        cone: Option<[f32; 2]>,
+    ) -> Self {
+        let wide = cone.map(|[_, outer]| outer * 2.0);
+        let angle = wide.map(|wide| Angle::degrees(crate::num(wide.to_degrees())));
+        let lumens = candela * solid(wide.map(rim));
+        Self::new(Some(color), crate::num(reach), angle).lumens(crate::num(lumens))
+    }
+
     fn new(color: Option<Color>, reach: Num, cone: Option<Angle>) -> Self {
         Self {
             color,
@@ -234,22 +248,29 @@ impl LightLook3d {
 
     /// The intensity along the middle of the light, in candela.
     pub(crate) fn candela(&self) -> f32 {
-        // The light a cone holds: whole to its inner angle, then falling as the square of the
-        // cosine's share, whose integral over the rim is a third of the rim's solid angle.
-        let solid = self.cone().map_or(2.0, |[inner, outer]| {
-            let (inner, outer) = (inner.cos(), outer.cos());
-            (1.0 - inner) + (inner - outer) / 3.0
-        }) * std::f32::consts::TAU;
-        self.lumens / solid
+        self.lumens / solid(self.cone())
     }
 
     /// The angles from the middle of a cone to where its light starts to fall and where it ends.
     pub(crate) fn cone(&self) -> Option<[f32; 2]> {
-        self.toward.map(|_| {
-            let outer = (self.angle / 2.0).clamp(0.02, std::f32::consts::PI);
-            [outer * WHOLE_CONE, outer]
-        })
+        self.toward.map(|_| rim(self.angle))
     }
+}
+
+/// The half angles within which a cone as wide as `angle` is at its full strength, and lights.
+fn rim(angle: f32) -> [f32; 2] {
+    let outer = (angle / 2.0).clamp(0.02, std::f32::consts::PI);
+    [outer * WHOLE_CONE, outer]
+}
+
+/// The light a cone holds, or a lamp that shines all round, as a solid angle at its full strength:
+/// whole to its inner angle, then falling as the square of the cosine's share, whose integral over
+/// the rim is a third of the rim's solid angle.
+fn solid(cone: Option<[f32; 2]>) -> f32 {
+    cone.map_or(2.0, |[inner, outer]| {
+        let (inner, outer) = (inner.cos(), outer.cos());
+        (1.0 - inner) + (inner - outer) / 3.0
+    }) * std::f32::consts::TAU
 }
 
 /// The lamps of one screen: what frame functions dressed, and the picture's lights.
@@ -274,6 +295,8 @@ pub(crate) struct LightScene3d<'a> {
     pub(crate) eye: [f32; 3],
     pub(crate) limit: usize,
     pub(crate) models: &'a super::model::ModelDressings,
+    /// The level, whose file may have lamps.
+    pub(crate) level: &'a crate::level3d::Recipe,
     /// Where this picture shows an entity's model, or `None` for one that is disabled or has no
     /// place.
     pub(crate) place: &'a dyn Fn(Handle, Entity) -> Option<Stood<Transform3d>>,
@@ -319,12 +342,19 @@ impl ScreenLights3d {
             let Some(stood) = (scene.place)(handle, entity) else {
                 continue;
             };
-            let model = page.component::<Stored<Model>>(handle).map(|model| model.0);
+            let model = page
+                .component::<Stored<Model>>(handle)
+                .map(|model| &model.0);
             let dressing = self.dressing.get(&entity).copied();
             if let Some(look) = shown(entity, &light.0, stood, model, scene.models, dressing) {
                 self.lights.push(look);
             }
         }
+        // A lamp of a level file is nobody's, and burns as the file has it.
+        let level = scene.level.lamps().filter_map(|(light, pose)| {
+            LightLook3d::drawn(light, pose.position.f32(), pose.rotation.forward().f32())
+        });
+        self.lights.extend(level);
         // A lamp that is out takes no place from one that is lit.
         self.lights.sort_by_key(|light| light.lumens <= 0.0);
         self.lit = self.lights.partition_point(|light| light.lumens > 0.0);
@@ -355,7 +385,7 @@ fn shown(
     entity: Entity,
     light: &Light3d,
     stood: Stood<Transform3d>,
-    model: Option<Model>,
+    model: Option<&Model>,
     models: &super::model::ModelDressings,
     dressing: Option<Dressing>,
 ) -> Option<LightLook3d> {
@@ -451,7 +481,7 @@ fn surface(solid: Solid, [x, y, z]: [f32; 3]) -> f32 {
     use std::f32::consts::PI;
     let across = x.midpoint(z);
     match solid {
-        Solid::Cuboid | Solid::Asset(_) => 2.0 * (x * y + y * z + z * x),
+        Solid::Cuboid | Solid::Asset(_) | Solid::Made(_) => 2.0 * (x * y + y * z + z * x),
         Solid::Sphere => PI * (x * y + y * z + z * x) / 3.0,
         Solid::Capsule => PI * across * y.max(across),
         Solid::Cylinder => PI * across * (y + across / 2.0),
@@ -559,7 +589,7 @@ mod tests {
     use super::{super::standing::Placed, *};
     use crate::Material;
 
-    fn lamp(model: Option<Model>, at: Transform3d) -> LightLook3d {
+    fn lamp(model: Option<&Model>, at: Transform3d) -> LightLook3d {
         let light = Light3d::point(Color::WHITE, 8);
         let stood = Transform3d::stand(None, Transform3d::sample(at, at, 1.0));
         let models = super::super::model::ModelDressings::default();
@@ -572,7 +602,7 @@ mod tests {
             crate::ModelAsset::new("post", [-0.1, 0.0, -0.1], [0.1, 2.0, 0.5]);
         // Turned to face +x, what lies behind the post's origin lies towards -x.
         let at = Transform3d::at(3, 0, 0).facing(crate::vec3(1, 0, 0));
-        let look = lamp(Some(Model::new(POST)), at);
+        let look = lamp(Some(&Model::new(POST)), at);
         for (axis, at) in [2.8, 1.0, 0.0].into_iter().enumerate() {
             assert!((look.at[axis] - at).abs() < 1e-4, "{:?}", look.at);
         }
@@ -583,7 +613,7 @@ mod tests {
         let tube = Model::cuboid(0.06, 0.06, 1.5).material(Material::glowing(Color::WHITE));
         // Turned to face +x, the tube lies along x.
         let look = lamp(
-            Some(tube),
+            Some(&tube),
             Transform3d::at(0, 1, 0).facing(crate::vec3(1, 0, 0)),
         );
         let reach = |along: [f32; 3]| {
@@ -596,12 +626,12 @@ mod tests {
         assert!((look.surface - 0.3672).abs() < 1e-3, "{}", look.surface);
 
         let person = lamp(
-            Some(Model::capsule(0.25, 1.8).standing()),
+            Some(&Model::capsule(0.25, 1.8).standing()),
             Transform3d::at(0, 0, 0),
         );
         assert!((person.at[1] - 0.9).abs() < 1e-5);
         assert!((person.body[1][1] - 0.9).abs() < 1e-5 && (person.body[0][0] - 0.25).abs() < 1e-5);
-        let ball = lamp(Some(Model::sphere(0.1)), Transform3d::ORIGIN);
+        let ball = lamp(Some(&Model::sphere(0.1)), Transform3d::ORIGIN);
         assert!((ball.surface - std::f32::consts::PI * 0.04).abs() < 1e-4);
         let bare = lamp(None, Transform3d::ORIGIN);
         assert!((bare.body[0][0] - BARE_BULB / 2.0).abs() < 1e-6);

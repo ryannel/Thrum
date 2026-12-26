@@ -46,6 +46,8 @@ pub(super) struct Panel {
     light: Light,
     clay: bool,
     copies: Vec<Copied>,
+    /// What is solid of the model: where it stands, or as a body that moves.
+    solid: Option<(Copied, bool)>,
     people: Vec<Point>,
     rules: Vec<Rule>,
     /// Words under the copies, each with its place over the picture's width.
@@ -85,6 +87,8 @@ pub(super) struct Sheet {
     pub(super) marks: Vec<(usize, [f32; 2])>,
     /// The panel of clay that they are marked on.
     pub(super) marked: usize,
+    /// What a level's marks, lamps and cameras are called, each with its place on the last panel.
+    pub(super) names: Vec<(String, [f32; 2])>,
 }
 
 /// A model that stands ready: turned to its front, on the ground.
@@ -166,6 +170,13 @@ impl<'m> Stand<'m> {
     /// Its longest side.
     fn most(&self) -> f32 {
         self.size().into_iter().fold(0.001, f32::max)
+    }
+
+    /// Where a point of the file is on a copy whose middle is over the origin.
+    fn standing(&self, point: Point) -> Point {
+        let own = turned(point, self.turn);
+        let to = self.copy([0.0; 3], 0.0).at;
+        std::array::from_fn(|axis| own[axis] + to[axis])
     }
 
     /// A copy whose middle is at `x`, turned by `more` from its front.
@@ -288,23 +299,61 @@ pub(super) fn sheet(name: &str, model: &Appraisal, top: u32) -> Result<Sheet, fm
         let (title, light) = lights[index];
         whole(&stand, title, light, place)
     });
-    let beside_wide = 330;
-    layout.row(
-        330,
-        &[WIDE - GAP - beside_wide, beside_wide],
-        |index, place| match index {
-            0 => sides(&stand, place),
-            _ => beside(&stand, place),
-        },
-    );
-    let far = 296;
-    let half = (WIDE - 2 * far - 3 * GAP) / 2;
-    let marked = layout.panels.len() + 1;
-    layout.row(420, &[half, half, far, far], |index, place| match index {
-        0 => close(&stand, place),
-        1 => clay(&stand, place),
-        2 => away(&stand, 160.0, place),
-        _ => away(&stand, 40.0, place),
+    let marked;
+    if let Some(level) = &model.level {
+        // Nobody holds a place or sees it from its four sides. Its own cameras see it as a player will.
+        let cameras = &level.cameras[..level.cameras.len().min(3)];
+        if !cameras.is_empty() {
+            let wide = part(cameras.len());
+            layout.row(wide * 9 / 16, &vec![wide; cameras.len()], |index, place| {
+                seen(&stand, &cameras[index], place)
+            });
+        }
+        let half = (WIDE - GAP) / 2;
+        marked = layout.panels.len() + 1;
+        layout.row(500, &[half, half], |index, place| match index {
+            0 => close(&stand, place),
+            _ => clay(&stand, place),
+        });
+    } else {
+        let beside_wide = 330;
+        layout.row(
+            330,
+            &[WIDE - GAP - beside_wide, beside_wide],
+            |index, place| match index {
+                0 => sides(&stand, place),
+                _ => beside(&stand, place),
+            },
+        );
+        let far = 296;
+        let half = (WIDE - 2 * far - 3 * GAP) / 2;
+        marked = layout.panels.len() + 1;
+        layout.row(420, &[half, half, far, far], |index, place| match index {
+            0 => close(&stand, place),
+            1 => clay(&stand, place),
+            2 => away(&stand, 160.0, place),
+            _ => away(&stand, 40.0, place),
+        });
+    }
+    let shapes = usize::from(model.shapes[0].is_some()) + usize::from(model.shapes[1].is_some());
+    if shapes > 0 {
+        let wide = part(shapes);
+        let high = if shapes == 1 { 900 } else { 360 };
+        layout.row(high, &vec![wide; shapes], |index, place| {
+            let moves = index == 1 || model.shapes[0].is_none();
+            solid(&stand, moves, place)
+        });
+    }
+    let names = layout.panels.last().map_or_else(Vec::new, |panel| {
+        let level = model.level.iter();
+        let named = level.flat_map(|level| {
+            let marks = level.marks.iter().map(|own| (&own.name, own.at));
+            let lamps = level.lamps.iter().map(|own| (&own.name, own.at));
+            let cameras = level.cameras.iter().map(|own| (&own.name, own.at));
+            marks.chain(lamps).chain(cameras)
+        });
+        let on = |at: Point| projected(panel, stand.standing(at));
+        named.map(|(name, at)| (one_line(name), on(at))).collect()
     });
     let shown = model.clips.len().min(MOST_CLIPS);
     // Many clips share the room that a few have for themselves.
@@ -327,6 +376,7 @@ pub(super) fn sheet(name: &str, model: &Appraisal, top: u32) -> Result<Sheet, fm
         subject,
         marks,
         marked,
+        names,
     })
 }
 
@@ -341,10 +391,17 @@ fn panel(title: impl Into<String>, camera: (Point, Point), fov: f32, cut: [u32; 
         light: NOON,
         clay: false,
         copies: Vec::new(),
+        solid: None,
         people: Vec::new(),
         rules: Vec::new(),
         under: Vec::new(),
     }
+}
+
+/// How wide one of a few panels in a row is.
+fn part(many: usize) -> u32 {
+    let many = u32::try_from(many.max(1)).expect("a few panels");
+    (WIDE - GAP * (many - 1)) / many
 }
 
 /// The model from its front and a little to its side.
@@ -539,6 +596,40 @@ fn clay(stand: &Stand<'_>, place: [u32; 2]) -> Panel {
     }
 }
 
+/// What a camera of the file sees.
+fn seen(stand: &Stand<'_>, camera: &thrum_cook::BroughtCamera, place: [u32; 2]) -> Panel {
+    let camera_at = (stand.standing(camera.at), stand.standing(camera.target));
+    let title = format!("what the camera {:?} sees, at noon", one_line(&camera.name));
+    Panel {
+        copies: vec![stand.copy([0.0; 3], 0.0)],
+        ..panel(title, camera_at, camera.fov, cut(place))
+    }
+}
+
+/// What a body and a ray meet of it. A level has its marks, lamps and cameras there too.
+fn solid(stand: &Stand<'_>, moves: bool, place: [u32; 2]) -> Panel {
+    let cut = cut(place);
+    let (low, high) = centred(stand, 0.0);
+    let level = stand.model.level.is_some();
+    // One looks down on a place, and at a thing.
+    let from = if level {
+        way(35.0, 38.0)
+    } else {
+        way(35.0, 14.0)
+    };
+    let title = if level {
+        "what is solid, a box where the file asks for one; marks green, lamps yellow, cameras violet"
+    } else if moves {
+        "what a body that moves is made of, each hull in a colour"
+    } else {
+        "what is solid of one that stands"
+    };
+    Panel {
+        solid: Some((stand.copy([0.0; 3], 0.0), moves)),
+        ..panel(title, around(low, high, from, 30.0, cut), 30.0, cut)
+    }
+}
+
 /// So far off that it is `pixels` high on a player's screen, at that size.
 fn away(stand: &Stand<'_>, pixels: f32, place: [u32; 2]) -> Panel {
     let most = stand.most();
@@ -660,6 +751,15 @@ fn subject(name: &str, stand: &Stand<'_>, panels: &[Panel]) -> Result<String, fm
                 spaced(copy.at),
                 copy.turn,
                 copy.moment
+            )?;
+        }
+        if let Some((copy, moves)) = panel.solid {
+            writeln!(
+                text,
+                "solid {} {} {}",
+                spaced(copy.at),
+                copy.turn,
+                u8::from(moves)
             )?;
         }
         for at in &panel.people {

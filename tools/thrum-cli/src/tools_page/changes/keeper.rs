@@ -88,24 +88,69 @@ impl Desk {
             let known = edition.iter().find(|(path, _)| Path::new(file).ends_with(path));
             known.map(|(_, text)| Arc::clone(text))
         };
-        let now = of(self.editions.last()?)?;
+        let texts: Vec<_> = self.editions.iter().map(of).collect();
+        // One save after another, since each of them changed less than all of them together.
+        let now = |from: usize| {
+            texts[from..].windows(2).try_fold(line, |line, pair| match pair {
+                [Some(then), Some(now)] if Arc::ptr_eq(then, now) => Some(line),
+                [Some(then), Some(now)] => moved(then, now, line),
+                _ => None,
+            })
+        };
         let from = if earlier { 0 } else { self.runs };
-        let mut there = self.editions[from..=self.runs].iter().filter_map(of).map(|then| moved(&then, &now, line));
+        let known = |at: &usize| texts.get(*at).is_some_and(Option::is_some);
+        let mut there = (from..=self.runs).filter(known).map(now);
         let first = there.next()??;
         there.all(|other| other == Some(first)).then_some(first)
     }
 }
 
-/// Where a line of one edition of a file is in another, unless it was rewritten.
+/// Where a line of one edition of a file is in the next, unless it was rewritten.
 fn moved(then: &str, now: &str, line: usize) -> Option<usize> {
     let (then, now): (Vec<_>, Vec<_>) = (then.lines().collect(), now.lines().collect());
-    let same = |pairs: &mut dyn Iterator<Item = (&&str, &&str)>| pairs.take_while(|(one, other)| one == other).count();
+    let same = |pairs: &mut dyn Iterator<Item = (&&str, &&str)>| {
+        pairs.take_while(|(one, other)| one == other).count()
+    };
     let before = same(&mut then.iter().zip(&now));
-    if line <= before || then.len() == now.len() {
+    if line <= before {
         return Some(line);
     }
     let after = same(&mut then.iter().rev().zip(now.iter().rev()));
-    (line > then.len() - after.min(then.len() - before)).then(|| line + now.len() - then.len())
+    let after = after.min(then.len().min(now.len()) - before);
+    if line > then.len() - after {
+        return Some(line + now.len() - then.len());
+    }
+    // It is among those that changed. It may have moved as it is, or have another number now.
+    let text = *then.get(line.checked_sub(1)?)?;
+    let [then_there, now_there] = [&then[before..then.len() - after], &now[before..now.len() - after]];
+    let only = |like: &dyn Fn(&str) -> bool| {
+        let mut there = now_there.iter().enumerate().filter(|(_, line)| like(line));
+        let (at, _) = there.next()?;
+        let alone = there.next().is_none() && then_there.iter().filter(|line| like(line)).count() == 1;
+        alone.then_some(before + at + 1)
+    };
+    let wordy = without_numbers(text);
+    only(&|line| line == text)
+        .or_else(|| only(&|line| without_numbers(line) == wordy))
+        .or_else(|| (then.len() == now.len()).then_some(line))
+}
+
+/// A line with every number the same.
+fn without_numbers(line: &str) -> String {
+    let mut out = String::new();
+    let mut letters = line.chars().peekable();
+    while let Some(letter) = letters.next() {
+        let digit = |letter: &char| letter.is_ascii_digit();
+        let inside = out.ends_with('0');
+        match letter {
+            '0'..='9' if inside => {}
+            '0'..='9' => out.push('0'),
+            '_' if inside => {}
+            '.' if inside && letters.peek().is_some_and(digit) => {}
+            _ => out.push(letter),
+        }
+    }
+    out
 }
 
 /// Do what the broker's clients ask of the source, until the tool stops.
@@ -315,5 +360,7 @@ mod tests {
         assert_eq!(moved(then, "a\nd\ne", 4), Some(2));
         assert_eq!(moved(then, "a\nd\ne", 2), None, "it is gone");
         assert_eq!(moved("a\na\na", "a\na\na\na", 3), Some(3), "it may be either");
+        assert_eq!(moved("a\nb(8)\nc", "a\nnew\nb(9.5)\nc", 2), Some(3), "another number and another line");
+        assert_eq!(moved("b(8)\nb(9)", "b(9)\nb(8)", 1), Some(2), "they changed places");
     }
 }

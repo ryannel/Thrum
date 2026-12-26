@@ -1,3 +1,5 @@
+use std::{any::Any, sync::Arc};
+
 /// Failure to decode canonical authority bytes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StateDecodeError {
@@ -26,6 +28,7 @@ impl std::error::Error for StateDecodeError {}
 pub struct StateReader<'a> {
     bytes: &'a [u8],
     budget: usize,
+    beside: Option<Arc<dyn Any + Send + Sync>>,
 }
 
 impl<'a> StateReader<'a> {
@@ -37,7 +40,23 @@ impl<'a> StateReader<'a> {
         if bytes.len() > budget {
             return Err(StateDecodeError::Limit);
         }
-        Ok(Self { bytes, budget })
+        Ok(Self {
+            bytes,
+            budget,
+            beside: None,
+        })
+    }
+
+    /// Hand it what the bytes only name, such as the shapes of a game's models by their numbers.
+    /// A codec asks for that by its type, since it may keep nothing of its own.
+    pub fn give(&mut self, beside: Arc<dyn Any + Send + Sync>) {
+        self.beside = Some(beside);
+    }
+
+    /// What it was given, if that is a `T`.
+    #[must_use]
+    pub fn given<T: 'static>(&self) -> Option<&T> {
+        self.beside.as_deref()?.downcast_ref()
     }
 
     /// Read a fixed-width field and advance the cursor.

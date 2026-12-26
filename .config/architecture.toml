@@ -40,7 +40,7 @@ allowed_workspace_dependencies = ["thrum-build-id", "thrum-test-support"]
 
 [packages.thrum-engine]
 manifest = "crates/thrum/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-build-id", "thrum-animation", "thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-audio", "thrum-cloud-model", "thrum-clouds", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-hearing", "thrum-land", "thrum-land-gpu", "thrum-link", "thrum-named", "thrum-nav", "thrum-nav-overlay", "thrum-network", "thrum-npc", "thrum-playtest", "thrum-render", "thrum-sea-model", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui", "thrum-water", "thrum-water-model"]
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-animation", "thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-audio", "thrum-cloud-model", "thrum-clouds", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-hearing", "thrum-land", "thrum-land-gpu", "thrum-link", "thrum-named", "thrum-nav", "thrum-nav-overlay", "thrum-network", "thrum-npc", "thrum-playtest", "thrum-render", "thrum-scenery", "thrum-sea-model", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui", "thrum-water", "thrum-water-model"]
 
 [packages.thrum-named]
 manifest = "crates/thrum/named/Cargo.toml"
@@ -66,6 +66,11 @@ profile_exemptions = { build_script = "build.rs", environment_source = "src/lib.
 manifest = "crates/thrum-land/Cargo.toml"
 # The ground as numbers: noise, heights and soils by tiles, and what a picture of them is painted from; no GPU.
 allowed_workspace_dependencies = ["thrum-build-id", "thrum-core"]
+
+[packages.thrum-scenery]
+manifest = "crates/thrum-scenery/Cargo.toml"
+# What the rules of a game know of its model files, as the cook writes it and the engine reads it; no dependencies.
+allowed_workspace_dependencies = []
 
 [packages.thrum-land-gpu]
 manifest = "crates/thrum-land-gpu/Cargo.toml"
@@ -469,7 +474,7 @@ manifest = "crates/thrum-cook/Cargo.toml"
 # thrum-nav for the nav cook (NAVIGATION mechanism 8); thrum-sim3d and thrum-nav-fixtures only for its tests.
 # thrum-audio only for its tests, which play a cooked track through AUDIO's buffer mix.
 # thrum-animation hangs a model's cloak on its idle and its gaits, as a game then does.
-allowed_workspace_dependencies = ["thrum-app-web", "thrum-animation", "thrum-asset", "thrum-asset-gpu", "thrum-audio", "thrum-core", "thrum-render", "thrum-test-support", "thrum-nav", "thrum-nav-fixtures", "thrum-sim3d"]
+allowed_workspace_dependencies = ["thrum-app-web", "thrum-animation", "thrum-asset", "thrum-asset-gpu", "thrum-audio", "thrum-core", "thrum-render", "thrum-test-support", "thrum-nav", "thrum-nav-fixtures", "thrum-scenery", "thrum-sim3d"]
 
 [packages.thrum-lightbake]
 manifest = "crates/thrum-lightbake/Cargo.toml"
@@ -524,7 +529,7 @@ allowed_workspace_dependencies = ["thrum-transport"]
 
 [packages.thrum-cli]
 manifest = "tools/thrum-cli/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-asset", "thrum-build-id", "thrum-cook", "thrum-engine", "thrum-hearing", "thrum-land", "thrum-playtest", "thrum-render", "thrum-review", "thrum-test-support"]
+allowed_workspace_dependencies = ["thrum-asset", "thrum-build-id", "thrum-cook", "thrum-engine", "thrum-hearing", "thrum-land", "thrum-link", "thrum-playtest", "thrum-render", "thrum-review", "thrum-test-support"]
 
 [packages.xtask]
 manifest = "tools/xtask/Cargo.toml"
@@ -902,8 +907,8 @@ target_cost = "Already transitive in the locked closure; derive macro at build t
 [external_dependencies.memmap2]
 requirement = "=0.9.12"
 license = "MIT OR Apache-2.0"
-purpose = "Read-only memory mapping of immutable G5 content-addressed products on native targets"
-target_cost = "Native-only; one mmap per product open, pages faulted on first touch during GPU upload; one narrow documented unsafe call"
+purpose = "Read-only memory mapping of immutable G5 content-addressed products on native targets, and the small file in which a development build notes the rule it is in, so that the tool reads it after a hang or a crash"
+target_cost = "Native-only; one mmap per product open, pages faulted on first touch during GPU upload; one mmap of a page in a development session, and none in a finished game; narrow documented unsafe calls"
 
 [external_dependencies.meshopt]
 requirement = "=0.7.0"

@@ -42,6 +42,12 @@ pub struct Vec3 {
     pub z: Num,
 }
 
+impl std::fmt::Display for Vec3 {
+    fn fmt(&self, output: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::number::show_parts(&[self.x, self.y, self.z], output)
+    }
+}
+
 impl Vec3 {
     /// A vector with all coordinates at zero.
     /// ```
@@ -235,6 +241,12 @@ impl From<Vec3> for [f32; 3] {
     }
 }
 
+impl<T: Into<Num>> From<[T; 3]> for Vec3 {
+    fn from([x, y, z]: [T; 3]) -> Self {
+        vec3(x, y, z)
+    }
+}
+
 impl Add for Vec3 {
     type Output = Self;
     fn add(self, rhs: Self) -> Self {
@@ -379,6 +391,15 @@ impl Angle {
     /// ```
     pub fn turns(turns: impl Into<Num>) -> Self {
         Self(Num(normalize_turn(turns.into().0)))
+    }
+
+    /// This angle in degrees, from just over -180 to 180.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Angle::degrees(270).to_degrees(), -90);
+    /// ```
+    pub fn to_degrees(self) -> Num {
+        self.signed_turns() * 360
     }
 
     fn plus(self, other: Self) -> Self {
@@ -684,6 +705,28 @@ impl Transform3d {
     pub fn turned_y(mut self, angle: Angle) -> Self {
         self.rotation = Rot3::about_y(angle);
         self
+    }
+
+    /// Set a turn about the axis to the right, which tips the front up. A quarter lays a log along `z`.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// let log = Transform3d::ORIGIN.turned_x(Angle::degrees(90));
+    /// assert!(log.rotation.rotate(Vec3::UP).distance(Vec3::Z) < 0.001);
+    /// ```
+    pub fn turned_x(self, angle: Angle) -> Self {
+        self.rotated(Rot3::about(Vec3::X, angle))
+    }
+
+    /// Set a turn about the axis to the back, which tips the thing to its left. A quarter lays a log along `x`.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// let log = Transform3d::ORIGIN.turned_z(Angle::degrees(90));
+    /// assert!(log.rotation.rotate(Vec3::UP).distance(-Vec3::X) < 0.001);
+    /// ```
+    pub fn turned_z(self, angle: Angle) -> Self {
+        self.rotated(Rot3::about(Vec3::Z, angle))
     }
 
     /// Set the orientation while building a transform.

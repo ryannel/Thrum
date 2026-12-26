@@ -2,6 +2,7 @@ mod check;
 pub(crate) mod layers;
 mod literals;
 pub(crate) mod package;
+pub(crate) mod prints;
 pub(crate) mod probe;
 pub(crate) mod warm;
 
@@ -43,6 +44,8 @@ pub(crate) struct Cargo<'a> {
     pub(crate) assets: &'a Assets,
     pub(crate) legacy: Option<&'a Path>,
     pub(crate) structured_findings: bool,
+    /// An agent's session asks, which reads nothing but the answer and can ask again.
+    pub(crate) agent: bool,
     pub(crate) launch_jobs: Option<usize>,
     pub(crate) web: Option<crate::web_tool::Tool>,
     pub(crate) compiler: std::ffi::OsString,
@@ -771,10 +774,13 @@ fn compiler_report(messages: &[Value], root: &Path) -> String {
     let mut report = String::new();
     for message in compiler_errors(messages) {
         let rendered = message["rendered"].as_str().unwrap_or_default();
-        if report.contains(rendered) {
+        let quoted = literals::quoted(rendered, |name| {
+            fs::read_to_string(rules_file(root, name)?).ok()
+        });
+        if report.contains(&quoted) {
             continue;
         }
-        report.push_str(rendered);
+        report.push_str(&quoted);
         if let Some(help) = advice(
             message["code"]["code"].as_str().unwrap_or_default(),
             message["message"].as_str().unwrap_or_default(),

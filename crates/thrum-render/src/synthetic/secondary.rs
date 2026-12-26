@@ -305,6 +305,22 @@ fn secondary_texture(
     })
 }
 
+/// The vertex and the fragment entry that the scene's own draws take in a view beside the picture.
+fn pass_entries(prepared: &PreparedSynthetic) -> [&'static str; 2] {
+    let compacted = prepared.bucket_route.is_some() || prepared.visibility.is_some();
+    let vertex = if compacted {
+        "compacted_vertex"
+    } else {
+        "vertex"
+    };
+    let fragment = if prepared.shadow.is_some() {
+        "secondary_shadowed_fragment"
+    } else {
+        "secondary_fragment"
+    };
+    [vertex, fragment].map(|plain| super::laid::entry(plain, prepared.laid.is_some()))
+}
+
 impl SecondaryPrepared {
     /// Pipeline key of one of this view's stages.
     fn stage_key(&self, index: usize, stage: Stage) -> PipelineKey {
@@ -415,9 +431,12 @@ impl SecondaryPrepared {
             probes: false,
             translucent: prepared.translucent,
             reflections: false,
+            laid: prepared.laid.is_some(),
         };
         let (source, shader) = crate::shaders::Shader::SecondaryScene(variant)
             .compile_with_source(device, PASS, false);
+        let source = variant.contributed(crate::shaders::Shader::SecondaryScene, source);
+        let [vertex_entry, fragment_entry] = pass_entries(prepared);
         let pipelines = [
             super::buckets::PipelineClass::Ordinary,
             super::buckets::PipelineClass::Mirrored,
@@ -429,13 +448,7 @@ impl SecondaryPrepared {
                 layout: Some(&pipeline_layout),
                 vertex: wgpu::VertexState {
                     module: &shader,
-                    entry_point: Some(
-                        if prepared.bucket_route.is_some() || prepared.visibility.is_some() {
-                            "compacted_vertex"
-                        } else {
-                            "vertex"
-                        },
-                    ),
+                    entry_point: Some(vertex_entry),
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                     buffers: &[],
                 },
@@ -450,11 +463,7 @@ impl SecondaryPrepared {
                 multisample: wgpu::MultisampleState::default(),
                 fragment: Some(wgpu::FragmentState {
                     module: &shader,
-                    entry_point: Some(if prepared.shadow.is_some() {
-                        "secondary_shadowed_fragment"
-                    } else {
-                        "secondary_fragment"
-                    }),
+                    entry_point: Some(fragment_entry),
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                     targets: &[Some(wgpu::ColorTargetState {
                         format: SCENE_FORMAT,
@@ -1094,11 +1103,12 @@ pub(crate) fn composed_source(variant: crate::shaders::SceneVariant) -> String {
     } else {
         variant.charts.source(&source, 1)
     };
-    if variant.translucent {
+    let source = if variant.translucent {
         super::translucent::compose_translucent(source)
     } else {
         source
-    }
+    };
+    variant.laid(source, true)
 }
 
 #[cfg(test)]

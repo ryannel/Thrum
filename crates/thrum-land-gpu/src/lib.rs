@@ -18,14 +18,16 @@ mod feed;
 mod gpu;
 mod grass;
 mod maker;
+mod making;
 mod pages;
 mod rays;
 mod select;
 
 pub use feed::{
-    Air, Feed, GrassLook, MadeSoil, Pictures, Piece, PieceShape, Shown, SoilLook, SoilPictures,
-    Walker,
+    Air, Feed, GrassLook, MadeSoil, Pictures, Piece, PieceShape, SheetPicture, Shown, SoilLook,
+    SoilPictures, Walker,
 };
+pub use making::PicturesOnShapes;
 
 use thrum_render::{
     contribution::{

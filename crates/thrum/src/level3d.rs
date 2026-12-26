@@ -10,7 +10,7 @@ use thrum_sim3d::{
 };
 
 use crate::{
-    Collider3d, Data, Error, Layer, Layers, LevelPiece, Mark, Model, Move3d, Num, Result,
+    Collider3d, Data, Error, Layer, Layers, LevelPiece, Light3d, Mark, Model, Move3d, Num, Result,
     SolidLayer, Swept3d, Transform3d, Vec3,
     data::DataWriter,
     made::Made,
@@ -22,6 +22,7 @@ use crate::{
     vec3,
 };
 
+mod file;
 mod flooded;
 mod grass;
 mod image;
@@ -33,12 +34,16 @@ mod survey;
 mod terrain;
 mod water;
 
+use file::FromFile;
+pub(crate) use file::{Known, Plan, Standing, bring_in, stands};
+pub use file::{LevelAsset, LevelCamera, LevelFile};
 pub(crate) use flooded::Flooded;
 #[cfg(feature = "play")]
 pub(crate) use grass::Grown;
 pub use plants::Plants;
 pub(crate) use plants::Wood;
 pub(crate) use shapes::Placed;
+pub(crate) use soil::MadeOf;
 pub use soil::{MapAsset, Noise, Soil, SoilAsset};
 pub use terrain::Terrain;
 pub use water::{GroundPoint, Water, WaterAt};
@@ -55,6 +60,12 @@ const WATER: u8 = 5;
 /// What a piece is to a body, written before the piece where it is not what every piece is.
 const FEEL: u8 = 6;
 const PLANTS: u8 = 7;
+/// A piece that a level file brought. A digest writes the file's number for it, and an image the
+/// piece after that.
+const FROM_FILE: u8 = 8;
+const LAMP: u8 = 9;
+/// What the world took from a level file.
+const FILE: u8 = 10;
 
 #[derive(Clone, Debug, PartialEq)]
 enum Solid {
@@ -67,6 +78,10 @@ enum Solid {
     Water(Water),
     /// Plants that stand on the terrain.
     Plants(Plants),
+    /// A lamp that nobody owns.
+    Lamp(Light3d, Transform3d),
+    /// Which objects of a level file the world holds, and the marks among them.
+    File(Arc<Known>),
 }
 
 impl Solid {
@@ -75,7 +90,7 @@ impl Solid {
             Self::Terrain(_, layer) | Self::Box(_, _, layer) => Some(*layer),
             Self::Model(_, _, layer) => *layer,
             Self::Plants(plants) => plants.layer(),
-            Self::Water(_) => None,
+            Self::Water(_) | Self::Lamp(..) | Self::File(_) => None,
         }
     }
 
@@ -134,6 +149,16 @@ impl Solid {
                 PLANTS.write(writer);
                 plants.write(writer);
             }
+            Self::Lamp(light, pose) => {
+                LAMP.write(writer);
+                light.write(writer);
+                pose.write(writer);
+            }
+            Self::File(known) => {
+                FILE.write(writer);
+                known.level.write(writer);
+                known.print.write(writer);
+            }
         }
     }
 }
@@ -144,10 +169,29 @@ struct Piece {
     solid: Solid,
     made: Made,
     feel: Feel,
+    /// The object of a level file that it is, if a file brought it.
+    from: Option<FromFile>,
 }
 
 impl Piece {
+    /// Whether a rule put it here, and not a level file.
+    const fn coded(&self) -> bool {
+        self.from.is_none() && !matches!(self.solid, Solid::File(_))
+    }
+
+    /// Write it for a digest. What a file brought has one number, so that a street of houses costs
+    /// a tick next to nothing.
     fn write(&self, writer: &mut DataWriter<'_, '_>) {
+        let Some(from) = self.from else {
+            return self.write_whole(writer);
+        };
+        self.id.write(writer);
+        FROM_FILE.write(writer);
+        from.object.write(writer);
+        from.print.write(writer);
+    }
+
+    fn write_whole(&self, writer: &mut DataWriter<'_, '_>) {
         self.id.write(writer);
         if !self.feel.is_plain() {
             FEEL.write(writer);
@@ -182,6 +226,28 @@ impl Recipe {
         })
     }
 
+    /// What the world took from each level file.
+    fn files(&self) -> impl Iterator<Item = &Known> {
+        self.pieces.iter().filter_map(|piece| match &piece.solid {
+            Solid::File(known) => Some(&**known),
+            _ => None,
+        })
+    }
+
+    /// Every mark, with where it is and how it is turned.
+    fn every_mark(&self) -> impl Iterator<Item = (Mark, Transform3d)> {
+        let own = self.marks.iter().map(|&(mark, at)| (mark, at.into()));
+        own.chain(self.files().flat_map(|known| known.marks.iter().copied()))
+    }
+
+    /// The lamps that level files brought.
+    pub(crate) fn lamps(&self) -> impl Iterator<Item = (&Light3d, &Transform3d)> {
+        self.pieces.iter().filter_map(|piece| match &piece.solid {
+            Solid::Lamp(light, pose) => Some((light, pose)),
+            _ => None,
+        })
+    }
+
     fn waters(&self) -> impl Iterator<Item = &Water> + Clone {
         self.pieces.iter().filter_map(|piece| match &piece.solid {
             Solid::Water(water) => Some(water),
@@ -195,8 +261,19 @@ impl Recipe {
     /// a rule has since put another level in its place.
     #[cfg(feature = "dev")]
     pub(crate) fn brought_up(&self, before: &Self, after: &Self) -> Option<Self> {
-        let same = |a: &Piece, b: &Piece| a.solid == b.solid && a.feel == b.feel;
-        let (old, new) = (&before.pieces, &after.pieces);
+        let same = |a: &Piece, b: &Piece| {
+            a.solid == b.solid && a.feel == b.feel && a.from.is_none() && b.from.is_none()
+        };
+        // A level file holds the world to itself, by the names of its objects.
+        let coded = |recipe: &Self| -> Vec<Piece> {
+            recipe
+                .pieces
+                .iter()
+                .filter(|piece| piece.coded())
+                .cloned()
+                .collect()
+        };
+        let (old, new) = (&coded(before), &coded(after));
         let shorter = old.len().min(new.len());
         let head = old.iter().zip(new).take_while(|(a, b)| same(a, b)).count();
         let tail = old.iter().rev().zip(new.iter().rev());
@@ -235,6 +312,7 @@ impl Recipe {
                 solid: became.solid.clone(),
                 made: became.made,
                 feel: became.feel,
+                from: None,
             });
         }
         let another = !old.is_empty() && !matched.is_empty() && !matched.contains(&true);
@@ -256,6 +334,7 @@ impl Recipe {
                 solid: piece.solid.clone(),
                 made: piece.made,
                 feel: piece.feel,
+                from: None,
             });
         }
         if self.marks == before.marks {
@@ -291,7 +370,11 @@ impl Recipe {
         let drawn = match &piece.solid {
             Solid::Terrain(terrain, _) => Some(Drawn::Terrain(terrain)),
             Solid::Model(model, pose, _) => Some(Drawn::Model(model, *pose)),
-            Solid::Box(..) | Solid::Water(_) | Solid::Plants(_) => None,
+            Solid::Box(..)
+            | Solid::Water(_)
+            | Solid::Plants(_)
+            | Solid::Lamp(..)
+            | Solid::File(_) => None,
         };
         Some((piece.made, drawn))
     }
@@ -426,6 +509,17 @@ struct Source {
     wood: Option<Arc<Wood>>,
 }
 
+impl Source {
+    /// Whether a point is in the box around it. Under a terrain is solid, however deep.
+    fn may_hold(&self, at: Vector3) -> bool {
+        let (min, max) = self.fixed.world_bounds();
+        let within = |low: Number, at: Number, high: Number| low <= at && at <= high;
+        within(min.x, at.x, max.x)
+            && within(min.z, at.z, max.z)
+            && (matches!(self.solid, Solid::Terrain(..)) || within(min.y, at.y, max.y))
+    }
+}
+
 /// The collision of a level, built from its recipe.
 #[derive(Default)]
 pub(crate) struct Built {
@@ -472,7 +566,7 @@ impl Built {
         let mut next = 0;
         if let (Some(layer), Some(solid)) = (layer, solid) {
             let bit = out.bit(layer.layer)?;
-            let fixed = match (earlier.kept(&solid, bit, None, &mut next), &solid) {
+            let fixed = match (earlier.kept(&solid, bit, None, None, &mut next), &solid) {
                 (Some(fixed), _) => Ok(fixed),
                 (None, Solid::Terrain(land, _)) => {
                     let field = land.field(true);
@@ -504,7 +598,8 @@ impl Built {
                 return Err(refused(
                     "terrain",
                     "the scene's own ground is a Terrain already".to_owned(),
-                ));
+                )
+                .made_in(piece.made));
             }
             let bit = out.bit(layer)?;
             let inside = match &piece.solid {
@@ -517,18 +612,22 @@ impl Built {
             };
             let wood = out.woods.iter().find(|(planting, _)| *planting == entry);
             let wood = wood.map(|(_, wood)| Arc::clone(wood));
-            // A planting where nothing stands has no trunk.
-            if wood.as_ref().is_some_and(|wood| wood.places().is_empty()) {
+            // A planting where nothing stands has no trunk, and some models are only to look at.
+            if matches!(&piece.solid, Solid::Model(model, ..) if Placed::is_air(model))
+                || wood.as_ref().is_some_and(|wood| wood.places().is_empty())
+            {
                 continue;
             }
-            let fixed = match earlier.kept(&solid, bit, wood.as_ref(), &mut next) {
+            let known = earlier.kept(&solid, bit, wood.as_ref(), inside.as_ref(), &mut next);
+            let fixed = match known {
                 Some(fixed) => fixed,
                 None => match &wood {
                     Some(wood) => wood
                         .trunks(bit)
-                        .map_err(|error| refused("plants", error.to_string()))?,
-                    None => build(&solid, bit, inside.as_ref())?,
-                },
+                        .map_err(|error| refused("plants", error.to_string())),
+                    None => build(&solid, bit, inside.as_ref()),
+                }
+                .map_err(|error| error.made_in(piece.made))?,
             };
             let (min, max) = fixed.world_bounds();
             let reach = Bounds3d::new(
@@ -586,10 +685,16 @@ impl Built {
         solid: &Solid,
         bit: u8,
         wood: Option<&Arc<Wood>>,
+        inside: Option<&Placed>,
         next: &mut usize,
     ) -> Option<Fixed> {
         let same = |source: &Source| {
             source.bit == bit
+                && match (&source.inside, inside) {
+                    // A save in a modelling program gives a model another surface.
+                    (Some(known), Some(inside)) => known.same_surface(inside),
+                    _ => true,
+                }
                 && match (&source.wood, wood) {
                     (Some(known), Some(wood)) => Arc::ptr_eq(known, wood),
                     _ => source.solid.same_shape(solid),
@@ -613,6 +718,7 @@ impl Built {
     }
 }
 
+#[cfg_attr(feature = "dev", track_caller)]
 pub(crate) fn full(limit: usize, what: &str) -> Error {
     Error::refused(
         "T0607",
@@ -718,7 +824,9 @@ fn build(solid: &Solid, bit: u8, inside: Option<&Placed>) -> Result<Fixed> {
                 .solid_box(bit, point(*centre), edges.map(point))
                 .map_err(invalid("box"))
         }
-        Solid::Water(_) | Solid::Plants(_) => Err(refused("water", "it is not solid".to_owned())),
+        Solid::Water(_) | Solid::Plants(_) | Solid::Lamp(..) | Solid::File(_) => {
+            Err(refused("water", "it is not solid".to_owned()))
+        }
         Solid::Model(..) => {
             let placed = inside.expect("a model has an inside");
             if let Some(fault) = placed.fault() {
@@ -992,6 +1100,7 @@ impl<'t> Level3d<'t> {
     /// use thrum::prelude::*;
     /// fn buried(level: Level3d, at: Vec3) -> bool { level.solid_at(at).is_some() }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn solid_at(&self, point: Vec3) -> Option<Layer> {
         let mut first: Option<usize> = None;
         self.near(
@@ -1037,6 +1146,7 @@ impl<'t> Level3d<'t> {
     ///     if let Some(y) = level.ground_height(at.position.x, at.position.z) { at.position.y = y; }
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn ground_height(&self, x: impl Into<Num>, z: impl Into<Num>) -> Option<Num> {
         let (x, z) = (x.into(), z.into());
         match self.built.index.ground_height(x.0, z.0, u64::MAX) {
@@ -1062,6 +1172,7 @@ impl<'t> Level3d<'t> {
     /// const START: Mark = Mark::new("start");
     /// fn start(level: Level3d) -> Vec3 { level.mark(START) }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn mark(&self, mark: Mark) -> Vec3 {
         let mut marks = self.marks(mark);
         if let (Some(one), None) = (marks.next(), marks.next()) {
@@ -1089,11 +1200,24 @@ impl<'t> Level3d<'t> {
     /// fn flags(level: Level3d) -> usize { level.marks(FLAG).count() }
     /// ```
     pub fn marks(&self, mark: Mark) -> impl Iterator<Item = Vec3> + 't {
+        self.mark_poses(mark).map(|pose| pose.position)
+    }
+
+    /// Visit occurrences of a mark with how each is turned, as an empty of a level file is. A mark
+    /// that a rule set is not turned.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const POST: Mark = Mark::new("Post");
+    /// fn posts(level: Level3d, mut entities: Entities) {
+    ///     for pose in level.mark_poses(POST) { entities.spawn((pose, Model::cylinder(0.4, 2))); }
+    /// }
+    /// ```
+    pub fn mark_poses(&self, mark: Mark) -> impl Iterator<Item = Transform3d> + 't {
         self.recipe
-            .marks
-            .iter()
+            .every_mark()
             .filter(move |(known, _)| *known == mark)
-            .map(|&(_, at)| at)
+            .map(|(_, pose)| pose)
     }
 
     /// The layers something here is solid on.
@@ -1104,8 +1228,10 @@ impl<'t> Level3d<'t> {
 
     /// Every mark, with the name it was made with.
     #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
-    pub(crate) fn every_mark(&self) -> &'t [(Mark, Vec3)] {
-        &self.recipe.marks
+    pub(crate) fn every_mark(&self) -> impl Iterator<Item = (Mark, Vec3)> + 't {
+        self.recipe
+            .every_mark()
+            .map(|(mark, pose)| (mark, pose.position))
     }
 
     /// Bounds of the solid pieces a rule has added. The scene's own ground has none.
@@ -1128,13 +1254,14 @@ impl<'t> Level3d<'t> {
         self.recipe.pieces.len()
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     pub(crate) fn refuse(&self, error: Error) {
         if let Some(requests) = self.requests {
             requests
                 .lock()
                 .expect("level request")
                 .error
-                .get_or_insert(error);
+                .get_or_insert(error.here());
         }
     }
 
@@ -1172,9 +1299,17 @@ impl<'t> Level3d<'t> {
         )
     }
 
+    /// Whether a level file brought some of it.
+    pub(crate) fn has_file(&self) -> bool {
+        self.recipe.files().next().is_some()
+    }
+
     /// Every mark's place, whatever its name.
     pub(crate) fn all_marks(&self) -> Vec<Vec3> {
-        self.recipe.marks.iter().map(|&(_, place)| place).collect()
+        self.recipe
+            .every_mark()
+            .map(|(_, pose)| pose.position)
+            .collect()
     }
 
     /// The bounds of every solid piece that stands in only one of two levels.
@@ -1204,8 +1339,13 @@ impl<'t> Level3d<'t> {
             pieces.collect()
         };
         let [before, after] = [named(self), named(after)];
-        let gone = before.iter().filter(|(name, _)| !after.contains_key(name));
-        let new = after.iter().filter(|(name, _)| !before.contains_key(name));
+        // What a file or a reload changed keeps its name, and stands somewhere else.
+        let gone = before
+            .iter()
+            .filter(|(name, at)| after.get(name) != Some(at));
+        let new = after
+            .iter()
+            .filter(|(name, at)| before.get(name) != Some(at));
         gone.chain(new).map(|(_, &bounds)| bounds).collect()
     }
 
@@ -1222,7 +1362,11 @@ impl<'t> Level3d<'t> {
                 source.wood.as_ref().map_or(0, |wood| wood.low_key()) | 1 << 63
             }
             (_, None) => 0,
-            (_, Some(entry)) => names[entry].id.0,
+            // A save changes a piece of a file, which is then another piece.
+            (_, Some(entry)) => match names[entry].from {
+                Some(from) => names[entry].id.0 | (from.print >> 33) << 32,
+                None => names[entry].id.0,
+            },
         };
         (&self.built.index, self.built.sources.iter().map(name))
     }
@@ -1301,7 +1445,12 @@ impl<'t> Level3d<'t> {
     /// Whether a solid piece is seen as well. A box that a rule adds is not.
     pub(crate) fn drawn(&self, piece: usize) -> bool {
         let source = &self.built.sources[piece];
-        source.entry.is_none() || !matches!(source.solid, Solid::Box(..))
+        let seen = match &source.solid {
+            Solid::Box(..) => false,
+            Solid::Model(model, ..) => !model.stance.unseen,
+            _ => true,
+        };
+        source.entry.is_none() || seen
     }
 
     /// How much of the way between two points a ball can go before it meets something that is both
@@ -1324,6 +1473,7 @@ impl<'t> Level3d<'t> {
 
     /// Give each piece on these layers that a shape is near or whose inside holds its centre.
     /// A piece can be given more than once.
+    #[cfg_attr(feature = "dev", track_caller)]
     fn near(&self, shape: Shape, centre: Vec3, mask: u64, gap: Num, mut found: impl FnMut(usize)) {
         let index = &self.built.index;
         if let Err(error) = index.each_near(shape, gap.0, mask, |id| found(id.piece)) {
@@ -1334,8 +1484,9 @@ impl<'t> Level3d<'t> {
             ));
             return;
         }
+        let at = point(centre);
         for (piece, source) in self.built.sources.iter().enumerate() {
-            if mask & 1 << source.bit == 0 {
+            if mask & 1 << source.bit == 0 || !source.may_hold(at) {
                 continue;
             }
             let holds = match (&source.solid, &source.inside) {
@@ -1637,14 +1788,16 @@ impl LevelMut3d<'_> {
         *self.recipe() = level;
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn refuse(&self, error: Error) {
         self.requests
             .lock()
             .expect("level edits")
             .error
-            .get_or_insert(error);
+            .get_or_insert(error.here());
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn full(&self, what: &str) {
         self.refuse(full(self.limit, what));
     }
@@ -1657,7 +1810,7 @@ impl LevelMut3d<'_> {
         }
         let limit = self.limit;
         let recipe = self.recipe();
-        if recipe.pieces.len() >= limit {
+        if recipe.pieces.iter().filter(|piece| piece.coded()).count() >= limit {
             self.full("piece slots");
             return LevelPiece(0);
         }
@@ -1673,6 +1826,7 @@ impl LevelMut3d<'_> {
             solid,
             made,
             feel,
+            from: None,
         });
         id
     }
@@ -1790,6 +1944,7 @@ impl LevelMut3d<'_> {
     /// const SHRINE: Mark = Mark::new("shrine");
     /// fn site(mut level: LevelMut3d) { level.set_mark(SHRINE, vec3(12, 0, -4)); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn set_mark(&mut self, mark: Mark, point: Vec3) {
         if !finite(point) {
             self.refuse(refused("mark", format!("point: {point:?} is not a place")));
@@ -1822,14 +1977,17 @@ impl LevelMut3d<'_> {
         true
     }
 
-    /// Clear the terrain, pieces and marks from the level. The scene's own ground stays.
+    /// Clear the terrain, pieces and marks from the level. The scene's own ground stays, and what
+    /// its level file brought.
     ///
     /// ```
     /// use thrum::prelude::*;
     /// fn empty(mut level: LevelMut3d) { level.clear(); }
     /// ```
     pub fn clear(&mut self) {
-        self.recipe().leave();
+        let recipe = self.recipe();
+        recipe.pieces.retain(|piece| !piece.coded());
+        recipe.marks.clear();
     }
 }
 

@@ -3,6 +3,7 @@
 mod cases;
 mod compound;
 mod conformance;
+mod convex;
 mod depth;
 mod domain;
 mod fixed_boundaries;
@@ -28,6 +29,7 @@ mod narrow;
 mod oracle;
 mod order;
 mod overlap;
+mod placed_mesh;
 mod ray;
 mod rebuild;
 mod sweep;

@@ -18,6 +18,25 @@ impl Game {
         Ok(())
     }
 
+    /// Keep what the game is at in this file, where the tool that started the program reads it.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let file = std::env::temp_dir().join(format!("thrum-pulse-{}", std::process::id()));
+    /// let sketch = Game::new("Sketch").scene(|_: &mut Scene| {}).__watched_in(&file);
+    /// sketch.test()?;
+    /// // Only a `dev` build writes one.
+    /// std::fs::remove_file(&file).ok();
+    /// # thrum::Result::Ok(())
+    /// ```
+    #[doc(hidden)]
+    pub fn __watched_in(self, file: &std::path::Path) -> Self {
+        #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+        crate::fault::beat(file);
+        let _ = file;
+        self
+    }
+
     /// Start the game as `thrum check` does, and say what nothing in its description uses. The
     /// entities are left to the game that runs next, which says it of its own.
     pub(super) fn checked_start(self) -> Result<super::TestGame> {
@@ -27,7 +46,7 @@ impl Game {
         let assets =
             super::assets::Assets::load(self.description.rules_module.expect("checked digest"))?;
         let unread = self.__unread();
-        let game = self.test()?;
+        let game = crate::fault::quietly(|| self.test())?;
         assets.verify(&game)?;
         for line in unread {
             crate::notice::say(&format!("note: {line}"));
@@ -48,8 +67,11 @@ impl Game {
     pub fn __unread(&self) -> Vec<String> {
         let game = &self.description;
         let scenes = game.scenes.iter().filter_map(|scene| scene.as_ref().ok());
-        crate::scene::check::unread::notes(
-            &scenes.collect::<Vec<_>>(),
+        let scenes = scenes.collect::<Vec<_>>();
+        let files = scenes.iter().flat_map(|(_, scene)| &scene.files);
+        let mut notes: Vec<_> = files.flat_map(|file| file.unread()).collect();
+        notes.extend(crate::scene::check::unread::notes(
+            &scenes,
             &crate::scene::check::unread::Kept {
                 resources: game
                     .resources
@@ -90,7 +112,8 @@ impl Game {
                 #[cfg(not(feature = "multiplayer"))]
                 lobby: false,
             },
-        )
+        ));
+        notes
     }
 
     /// The canonical receipt checked by the installed command.

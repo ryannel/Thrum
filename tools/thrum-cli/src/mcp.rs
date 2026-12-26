@@ -28,6 +28,7 @@ mod brief;
 mod experiment;
 use experiment::small;
 pub(crate) use experiment::{moment, motion, retain};
+mod log;
 pub(crate) mod schemas;
 pub(super) mod trace;
 pub(crate) use beside::Stage;
@@ -229,6 +230,14 @@ struct Session<'a> {
     apart: Option<&'static str>,
     /// The file that `listen` writes to.
     heard: Option<crate::listen::Own>,
+}
+
+/// What `start` says of the slots of a game that was given none.
+const OWN_SLOTS: &str = "saves of this game's own, begun empty and removed when it stops. To keep them give `start` a folder as `slots`, or `player` for the player's own";
+
+/// Whether `start` asks for the saves, settings and controls of the person who plays this game.
+fn plays_with_the_players(input: &Value) -> bool {
+    input["slots"] == "player"
 }
 
 /// What a game is started for, beyond what a call can ask.
@@ -525,7 +534,14 @@ impl<'a> Session<'a> {
                     input["name"].as_str(),
                 )?);
             }
-            "inspect" if input["picture"] == true => {
+            "listen" => return self.listen(&input),
+            "inspect" => {
+                if let Some(ask) = crate::inspect::pose::Ask::told(&input)? {
+                    return crate::inspect::mcp_pose(self.game, &input, &ask);
+                }
+                if input["picture"] != true {
+                    return Ok(crate::inspect::run_mcp(self.game, &input));
+                }
                 let here = crate::view::Here {
                     directory: self.game,
                     environment: self.environment,
@@ -536,17 +552,7 @@ impl<'a> Session<'a> {
                 })?;
                 return crate::view::document(here, file);
             }
-            "listen" => return self.listen(&input),
-            "inspect" => return Ok(crate::inspect::run_mcp(self.game, &input)),
-            "log" => {
-                if let Some(Connection::Scene(_)) = &self.running {
-                    let reply = self.wire("saves", json!({}))?;
-                    let refused = reply["result"]["refused_saves"].as_array();
-                    let rows = refused.into_iter().flatten();
-                    self.errors.extend(rows.map(|why| json!({"error": why})));
-                }
-                return Ok(json!({"errors": std::mem::take(&mut self.errors)}));
-            }
+            "log" => return self.log(&input),
             "events" => {
                 let until = Instant::now()
                     + Duration::from_millis(
@@ -689,6 +695,13 @@ impl<'a> Session<'a> {
     fn listen(&mut self, input: &Value) -> Result<Value> {
         let all = input["all"] == true;
         let ticks = input["ticks"].as_u64().unwrap_or(0);
+        let only = input["only"].as_str();
+        if let Some(sound) = only {
+            let reply = self.wire("listen_to", json!({ "sound": sound }))?;
+            if reply.get("error").is_some() {
+                return Ok(reply);
+            }
+        }
         let mut left = ticks;
         while left > 0 {
             let some = left.min(120);
@@ -698,7 +711,7 @@ impl<'a> Session<'a> {
             }
             left -= some;
         }
-        let mut request = json!({"ticks": ticks});
+        let mut request = json!({"ticks": ticks, "only": only.is_some()});
         if let Some(seconds) = input["seconds"].as_f64() {
             request["seconds"] = seconds.into();
         }
@@ -731,13 +744,28 @@ impl<'a> Session<'a> {
             return Err("step must be an integer from 0 to 120".into());
         };
         let costs = input["costs"] == true;
+        let size = input.get("size");
+        if size.is_some() && matches!(self.running, Some(Connection::Scene(_))) {
+            return Err("an engine scene keeps the size it was started at".into());
+        }
         let mut pending = Vec::new();
         if costs {
             let gpu = input["gpu"].as_bool().unwrap_or(true);
+            if size.is_some() {
+                // The first frame at another size builds up what every later one has already.
+                let built = self.wire("picture", json!({"size":size}))?;
+                if built.get("error").is_some() {
+                    return Ok(built);
+                }
+            }
             pending.push(json!({"request":"frame_costs","operation":"start","gpu":gpu}));
         }
         let show = input.get("show").cloned().unwrap_or_else(|| json!([]));
-        pending.push(json!({"request":"picture","step":step,"show":show}));
+        let mut request = json!({"request":"picture","step":step,"show":show});
+        if let Some(size) = size {
+            request["size"] = size.clone();
+        }
+        pending.push(request);
         let mut replies = self.batch(pending)?;
         let mut picture = replies.pop().expect("a picture reply");
         if let Some(started) = replies.pop()
@@ -829,6 +857,8 @@ impl<'a> Session<'a> {
             if answer.is_ok() || !running || start.elapsed() >= timeout {
                 return answer;
             }
+            // A scene that takes long to make is told at once, and may still come.
+            thread::sleep(Duration::from_millis(100));
         }
     }
 
@@ -906,7 +936,10 @@ impl<'a> Session<'a> {
                     return Err(Refusal::new("no-answer", "timed out waiting for the thrum run watcher to finish its source scan and cooked publication").into());
                 }
                 if requests == "status" {
-                    return Err(Refusal::new("no-answer", "the game did not answer status. A Mac window needs an active display to draw. For a watched window, restore the display and attach to the same thrum run again.").into());
+                    return Err(Refusal::new("no-answer", format!(
+                        "the game did not answer status in {:.0} s, and neither `game()` nor a rule of it hangs. A Mac window draws, and so answers, only while its display is awake. One that draws off-screen may be compiling its shaders. Ask again.",
+                        deadline.as_secs_f64()
+                    )).into());
                 }
                 if let Some(asked) = asked {
                     let reached = reached.map_or_else(
@@ -1086,6 +1119,9 @@ impl<'a> Session<'a> {
         command
             .game_args
             .extend(self.environment.sound_tap.iter().cloned());
+        if plays_with_the_players(input) {
+            command.saves = crate::args::Saves::Player;
+        }
         command.game_args.extend(self.players_things(input));
     }
 
@@ -1235,6 +1271,13 @@ impl<'a> Session<'a> {
         if self.copy.is_some() {
             game.tools.bridge.without_source();
         }
+        let slots = game.slots().map(|(folder, own)| {
+            let mut slots = json!({"folder": folder});
+            if own {
+                slots["note"] = OWN_SLOTS.into();
+            }
+            slots
+        });
         self.running = Some(Connection::Owned(Box::new(game)));
         let first = crate::stages::time("open_ms", || {
             if mode == Mode::Mac {
@@ -1271,6 +1314,9 @@ impl<'a> Session<'a> {
                     "status": status,
                     "step_ms": crate::stages::taken(),
                 });
+                if let Some(slots) = slots {
+                    out["slots"] = slots;
+                }
                 if let Some(ticket) = out["status"]["result"]["ticket"].as_str() {
                     out["ticket"] = Value::from(ticket);
                 }
@@ -1287,7 +1333,8 @@ impl<'a> Session<'a> {
     fn players_things(&self, input: &Value) -> Vec<String> {
         let mut arguments = Vec::new();
         let asked = input["slots"].as_str().map(|folder| self.game.join(folder));
-        if let Some(slots) = asked.as_ref().or(self.slots.as_ref()) {
+        let named = asked.as_ref().or(self.slots.as_ref());
+        if let Some(slots) = named.filter(|_| !plays_with_the_players(input)) {
             arguments.extend(["--thrum-slot-directory".into(), slots.display().to_string()]);
         }
         if let Some(sound) = input["sound"].as_bool() {
@@ -1370,10 +1417,10 @@ impl<'a> Session<'a> {
         })?;
         match running {
             Connection::Owned(game) => {
-                if let Some(status) = game.exited()? {
+                if let Some(ended) = game.exited()? {
                     self.running.take();
                     return Err(
-                        Refusal::new("no-answer", format!("the game exited: {status}")).into(),
+                        Refusal::new("no-answer", format!("the game exited: {ended}")).into(),
                     );
                 }
                 poll_owned(&game.tools.bridge, pending)
@@ -1557,5 +1604,7 @@ mod tests {
         let kept = session.players_things(&json!({"sound": false}));
         assert_eq!(kept, [folder[0], "/session", "--thrum-sound", "off"]);
         assert_eq!(session.players_things(&json!({"slots": "fresh"})), folder);
+        // The player's own folder is for the launch to find.
+        assert_eq!(session.players_things(&json!({"slots": "player"})), [""; 0]);
     }
 }

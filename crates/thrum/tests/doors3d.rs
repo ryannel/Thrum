@@ -695,13 +695,13 @@ fn the_terminal_names_the_door_that_stays_shut() -> Result {
         assert!(run.status.success(), "{said}");
         let lines: Vec<&str> = said
             .lines()
-            .filter(|line| line.contains("Entity("))
+            .filter(|line| line.starts_with("Entity "))
             .collect();
         let [dog, guard] = lines[..] else {
             panic!("{said}");
         };
         assert!(
-            dog.ends_with("(0, 0, -4): the door Entity(1) on the way there stays shut."),
+            dog.ends_with("(0, 0, -4): door entity 1 on the way there stays shut."),
             "{dog}"
         );
         assert!(guard.ends_with(" on the way there stays shut."), "{guard}");

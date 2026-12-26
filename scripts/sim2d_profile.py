@@ -149,10 +149,13 @@ def builds_that_differ(directory):
 
 
 def placed_catalog(art):
-    """The asset catalog as a crate in another folder can compile it: with each painted map where it is.
+    """The asset catalog as a crate in another folder can compile it: with each painted map, and what it
+    knows of the models, where it is.
     `placed` in tools/thrum-cli/src/catalog/ground.rs does the same for a game."""
     assets = json.dumps(str(art.resolve().parent.parent / "assets"), ensure_ascii=False)
-    return art.read_text().replace('include_bytes!("../assets/', f"include_bytes!({assets[:-1]}/")
+    text = art.read_text().replace('include_bytes!("../assets/', f"include_bytes!({assets[:-1]}/")
+    world = json.dumps(str(art.resolve().with_name("art.world")), ensure_ascii=False)
+    return text.replace('include_bytes!("art.world")', f"include_bytes!({world})")
 
 
 def lint_rules_modules(directories):

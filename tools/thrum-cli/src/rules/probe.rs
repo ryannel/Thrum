@@ -305,7 +305,7 @@ pub(crate) fn build(
         }
     }
     let library = library.ok_or("Cargo did not produce the game's library")?;
-    let made = compile(
+    let made = compile_or(
         &cargo.compiler,
         work,
         program.name,
@@ -318,6 +318,7 @@ pub(crate) fn build(
                 command.args(["-L", &path]);
             }
         },
+        |errors| no_game(errors, name, Path::new(text(target, "src_path").ok()?)),
     )?;
     Ok(own::Program::new(made, session))
 }
@@ -348,7 +349,8 @@ pub(super) fn run(
     command.current_dir(cargo.directory);
     cargo.assets.apply(&mut command);
     command.args(ask);
-    let output = command.run_and_read()?;
+    let folder = probe.parent().ok_or("the probe has no folder")?;
+    let output = crate::starts::run(&mut command, cargo, folder)?;
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr)
             .trim_end()
@@ -374,6 +376,36 @@ fn compile(
     text: &str,
     arguments: impl FnOnce(&mut Command),
 ) -> Result<PathBuf> {
+    compile_or(compiler, work, name, text, arguments, |_| None)
+}
+
+/// What to say of a game that the tools cannot call, from what the compiler said of their call.
+fn no_game(errors: &str, name: &str, root: &Path) -> Option<String> {
+    let missing = errors.contains("cannot find function `game` in crate `checked_game`");
+    let private = errors.contains("function `game` is private");
+    let found = if missing {
+        "has none"
+    } else if private {
+        "keeps `fn game()` to itself"
+    } else {
+        return None;
+    };
+    let library = name.replace('-', "_");
+    Some(format!(
+        "{}: every tool starts a game from its `pub fn game()`, and this one {found}. Make the game in src/lib.rs, with the modules main.rs has now:\n\n    use thrum::prelude::*;\n\n    pub fn game() -> Game {{\n        Game::new(\"{name}\")\n    }}\n\nand run it from src/main.rs:\n\n    fn main() -> thrum::Result {{\n        {library}::game().run()\n    }}\n",
+        root.display()
+    ))
+}
+
+/// Compile one of the tool's own programs. `refusal` reads the compiler's errors for a better word.
+fn compile_or(
+    compiler: &std::ffi::OsStr,
+    work: &Path,
+    name: &str,
+    text: &str,
+    arguments: impl FnOnce(&mut Command),
+    refusal: impl FnOnce(&str) -> Option<String>,
+) -> Result<PathBuf> {
     let output = work.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
     let mut command = Command::new(compiler);
     command
@@ -388,6 +420,7 @@ fn compile(
         // The MCP process owns stdout, including when a compiler wrapper
         // prints a banner while it builds the expansion helper.
         .stdout(Stdio::null())
+        .stderr(Stdio::piped())
         .stdin(Stdio::piped());
     arguments(&mut command);
     let mut child = command.arg("-").start()?;
@@ -396,7 +429,12 @@ fn compile(
         .take()
         .ok_or("rustc has no stdin")?
         .write_all(text.as_bytes())?;
-    if !child.wait()?.success() {
+    let done = child.wait_with_output()?;
+    if !done.status.success() {
+        if let Some(refusal) = refusal(&String::from_utf8_lossy(&done.stderr)) {
+            return Err(refusal.into());
+        }
+        std::io::stderr().write_all(&done.stderr)?;
         return Err(format!("rustc could not compile {name}").into());
     }
     Ok(output)
@@ -460,5 +498,48 @@ fn remove_old_objects(messages: &[Value]) {
         .collect();
     for profile in profiles {
         engine::remove_old_objects(profile);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Path, compile_or, no_game};
+    use crate::fs::{self, Run as _};
+
+    /// The words are the compiler's, so ask it.
+    #[test]
+    fn a_game_the_tools_cannot_call_is_told_what_to_write() {
+        let scratch = thrum_test_support::Scratch::new("no-game");
+        let work = scratch.path();
+        let library = work.join("libchecked_game.rlib");
+        for (source, found) in [
+            ("fn main() {}", "this one has none"),
+            ("fn game() {}", "this one keeps `fn game()` to itself"),
+        ] {
+            fs::write(work.join("game.rs"), source).unwrap();
+            let mut rustc = std::process::Command::new("rustc");
+            rustc
+                .current_dir(work)
+                .args(["--crate-name=checked_game", "--crate-type=rlib", "game.rs"])
+                .args(["--cap-lints=allow", "-o"])
+                .arg(&library);
+            assert!(rustc.run_and_read().unwrap().status.success());
+            let made = compile_or(
+                "rustc".as_ref(),
+                work,
+                "entry",
+                "fn main() { checked_game::game(); }",
+                |command| {
+                    command
+                        .arg("--extern")
+                        .arg(format!("checked_game={}", library.display()));
+                },
+                |errors| no_game(errors, "moon-hop", Path::new("src/main.rs")),
+            );
+            let told = made.unwrap_err().to_string();
+            assert!(told.contains(found), "{told}");
+            assert!(told.contains("pub fn game() -> Game {"), "{told}");
+            assert!(told.contains("moon_hop::game().run()"), "{told}");
+        }
     }
 }
