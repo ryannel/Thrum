@@ -114,6 +114,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Show a gun or a torch in first person | `Shown<Model>` and `hold_at` | [Make a 3D game feel good](feel.md) |
 | Move a number of the screen smoothly | A `Spring` in a `Screen` value | [Make a 3D game feel good](feel.md) |
 | Have clouds, wind and a storm that rules set | `scene.weather(Weather::fair())` and `weather.turn_to(..)` | [Weather, lakes and rivers](outdoors.md) |
+| Have a thunderhead gather over a place, darken it and pass | `weather.call_thunderhead(place, seconds(90))` | [Weather, lakes and rivers](outdoors.md#call-up-a-thunderhead) |
 | Have shaded corners, bounced light, reflections and a gentle glow in 3D | Nothing: `Look::standard()` is what every 3D game has | [Light a 3D scene](light3d.md#the-look) |
 | Turn part of a 3D game's look off or up | `Game::look` with a `Look` | [Light a 3D scene](light3d.md) |
 | Play a sound when something happens | `PlaySound` from a frame function | [Give a game sound](sound.md) |
@@ -245,6 +246,7 @@ shows its section first.
 | shadow, shadow map, cascaded shadow, shadow casting light, soft shadow, real time shadow, dynamic shadow, cast shadows | The Sun's and the Moon's by themselves, and `Look::lamp_shadows` for lamps | [Light a 3D scene](light3d.md#lamps) |
 | day night cycle, time of day, sunrise, sunset, dusk, night sky, moon, star, night, night time, sun position | `Sky::sun`, `Sky::dusk()` and `Sky::night()`, changed through `Screen<Sky>` | [Light a 3D scene](light3d.md#the-time-of-day) |
 | fog, haze, mist, atmosphere, aerial perspective, foggy | `Sky::haze` | [Light a 3D scene](light3d.md#the-sky) |
+| thunderhead, thundercloud, cumulonimbus, storm cloud, storm that arrives | `Weather::call_thunderhead` | [Weather, lakes and rivers](outdoors.md#call-up-a-thunderhead) |
 | volumetric cloud, cloud, weather system, wind zone, weather, dynamic weather, wind, windy, storm, breeze, overcast | `Weather` | [Weather, lakes and rivers](outdoors.md#choose-the-weather) |
 | water, lake, river, swimming, swim, stream, pond, float in water | `Water::lake`, `Water::river`, and `Level3d::water` for a rule | [Weather, lakes and rivers](outdoors.md#pour-a-lake) |
 | water quality, water shader, caustics, mirror in water | `Look::water` with a `WaterDetail` | [Weather, lakes and rivers](outdoors.md) |
