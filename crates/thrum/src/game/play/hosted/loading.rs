@@ -159,6 +159,8 @@ pub(in crate::game::play) struct Loading {
     /// The failures the store had told of when this wait began.
     failures: u64,
     told: Set,
+    /// The models whose solid shapes are still to be made ready.
+    solids: Vec<u128>,
 }
 
 impl Loading {
@@ -184,6 +186,7 @@ impl Loading {
             opening,
             failures: 0,
             told: Set::new(),
+            solids: Vec::new(),
         };
         loading.enter(game);
         loading
@@ -231,6 +234,9 @@ impl Loading {
         if let Some(list) = &self.list {
             list.keep(models.iter().copied());
         }
+        let new = models.difference(&self.asked);
+        self.solids
+            .extend(new.map(|model| self.plan.models[*model].0));
         self.asked = models;
     }
 
@@ -262,6 +268,7 @@ impl Loading {
     /// Follow the game into the scene it is in, and see what has arrived.
     pub(super) fn follow(&mut self, game: &TestGame) {
         self.see(game, self.seen());
+        crate::scenery::make_ready(&mut self.solids);
     }
 
     fn see(&mut self, game: &TestGame, seen: Seen) {

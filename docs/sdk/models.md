@@ -60,8 +60,7 @@ Everything a [shape](scenes3d.md) can do, a model can do:
 | `.material(Material::own(color))` | Keeps the file's materials and multiplies their colours. |
 | `.collider()` | Gives a `Collider3d` that fits the model where it is drawn. |
 
-`art::props::CRATE.size()` is the size the model has in its file. In a [level](levels3d.md), a model from
-a file is drawn as it is anywhere, and is as solid as the box around it.
+`art::props::CRATE.size()` is the size the model has in its file.
 
 ```rust
 use thrum::prelude::*;
@@ -78,6 +77,36 @@ fn oak(at: Vec3, autumn: bool) -> impl Spawn {
 The collider is what a ray from the pointer meets, so a model with one can be picked:
 `space.ray(..)` with [`camera.ray(point)`](scenes3d.md#cameras) finds it as it finds a shape
 ([3D levels](levels3d.md)).
+
+### Say how solid it is
+
+A model is as solid as it looks. What looks open is open, for those who walk, for the camera, for rays and shots, for
+bodies and for the light that bounces.
+
+- **In a level,** where it stands still, a model is solid by its own triangles, or by fewer where fewer lie as
+  close. `level.add(Model::new(art::GATE), place, WALLS)` is a gate that people walk through, and any number of copies share one
+  surface.
+- **As an entity,** `.collider()` is made of up to eight hulls, worked out from the model: solids with flat faces and
+  no hollows, which can be [a body](bodies.md#bodies-in-3d) that rolls, stands on its legs and stacks. A barrel rolls, a table has
+  room under it and a ring can be thrown over a post.
+- **As a box** either is solid when you ask: `Model::new(art::OAK).as_box()`.
+
+The file can say it too, by the names that other engines have taught:
+
+| Name of an object in the file | What it is |
+| --- | --- |
+| `UCX_House`, `UCX_House_01`, `UBX_House`, `USP_House`, `UCP_House` | A hull that `House` is solid by. It is not drawn. Several make one shape |
+| `House-colonly`, `House-convcolonly` | Solid and not drawn: by its triangles, or as a hull |
+| `House-col`, `House-convcol` | Drawn, and what the model is solid by: by its triangles, or as a hull |
+| `House-noimp` | Not in the game |
+
+Where a file marks something solid, that alone is solid, and what is drawn is not. A custom property `solid` says
+it without a name: `false` lets everything through an object, as for leaves, and `"box"`, `"hull"` and `true` make it
+solid as a box, as a hull and by its triangles.
+
+`thrum view gate.glb` draws [what is solid](view.md#see-what-is-solid) beside the model, with how far it lies from what is seen.
+
+### Draw many
 
 A thousand copies of one model take one draw for each of its materials, so a forest of one tree costs
 little more to draw than its triangles.
@@ -218,7 +247,7 @@ props/fox: vertex colours are ignored; bake them into the base colour texture
 | Morph targets (shape keys) | Leaves them out, in clips too. Use joints. |
 | Vertex colours | Leaves them out. Bake them into a texture. |
 | Mesh compression (Draco, meshopt), or numbers cut short by a packer (`KHR_mesh_quantization`) | Refuses the file with T0619. Export it without, or open it in Blender and write a new `.glb`. |
-| Lights and cameras | Leaves them out. Place them in the scene. |
+| Lights, cameras, empties and copies of one mesh | Leaves them out of a model. A [level file](levelfiles.md) has them all. |
 | Animated materials and other properties | Leaves them out. Animate a node instead. |
 | Extensions Thrum does not know | Leaves them out, and names each. |
 | Images other than PNG and JPEG | Refuses a file whose textures are WebP, AVIF, Basis or DDS alone, with T0619. |

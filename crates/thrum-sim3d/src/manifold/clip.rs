@@ -16,21 +16,21 @@ pub(super) struct ClipVertex {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct ClipPoly {
-    pub(super) verts: [ClipVertex; MAX_CLIP_VERTS],
+pub(super) struct ClipPoly<const N: usize = MAX_CLIP_VERTS> {
+    pub(super) verts: [ClipVertex; N],
     pub(super) count: usize,
 }
 
-impl ClipPoly {
+impl<const N: usize> ClipPoly<N> {
     pub(super) fn new() -> Self {
         Self {
-            verts: [ClipVertex::default(); MAX_CLIP_VERTS],
+            verts: [ClipVertex::default(); N],
             count: 0,
         }
     }
 
     pub(super) fn push(&mut self, v: ClipVertex) {
-        if self.count < MAX_CLIP_VERTS {
+        if self.count < N {
             self.verts[self.count] = v;
             self.count += 1;
         }
@@ -41,13 +41,13 @@ impl ClipPoly {
 ///
 /// `plane_normal` points outward from the reference face; points with `dist <= 0` are kept.
 /// `ref_is_a` selects whether `clip_feat_in` / `clip_feat_out` replace `feat_a` or `feat_b`.
-pub(super) fn clip_polygon_against_plane(
-    poly: &ClipPoly,
+pub(super) fn clip_polygon_against_plane<const N: usize>(
+    poly: &ClipPoly<N>,
     plane_point: Vector3,
     plane_normal: Vector3,
     ref_is_a: bool,
     ref_edge_feat: u16,
-) -> ClipPoly {
+) -> ClipPoly<N> {
     let mut out = ClipPoly::new();
     if poly.count == 0 {
         return out;
@@ -100,7 +100,7 @@ pub(super) struct CandidatePoint {
     pub(super) feature: u32,
 }
 
-/// Reduce up to `MAX_CLIP_VERTS` candidates down to at most 4 points that maximize
+/// Reduce any number of candidates down to at most 4 points that maximize
 /// contact patch area while always keeping the deepest point.
 pub(super) fn reduce_to_four(
     candidates: &[CandidatePoint],

@@ -68,6 +68,10 @@ enum Record {
     },
     /// A map is compiled into the game.
     Map,
+    /// What stands in a level is in `src/art.world`.
+    Level {
+        level: String,
+    },
 }
 
 #[derive(Deserialize)]
@@ -205,6 +209,9 @@ impl Record {
             Ok(Self::Map)
         } else if value.get("model").is_some() {
             serde_json::from_value(value).map(Self::Model)
+        } else if let Some(level) = value.get("level").and_then(|level| level.as_str()) {
+            let level = level.to_owned();
+            Ok(Self::Level { level })
         } else {
             serde_json::from_value(value).map(Self::Sheet)
         }
@@ -361,6 +368,10 @@ impl Assets {
                     continue;
                 }
                 Record::Map => continue,
+                Record::Level { level } => {
+                    names::keep(schema_id(&level, &[]), &level);
+                    continue;
+                }
                 Record::Sound { sound } => {
                     names::keep(schema_id(&sound, &[]), &sound);
                     assets.sounds.push(sound);

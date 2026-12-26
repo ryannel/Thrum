@@ -4,7 +4,7 @@ use std::cmp::Ordering;
 
 use thrum_core::profile::Number;
 
-use crate::{Shape, SweepGap, Vector3, n};
+use crate::{Shape, SweepGap, Vector3, convex::Solid, n};
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Bounds {
@@ -36,6 +36,13 @@ impl Bounds {
                     min: center - extent,
                     max: center + extent,
                 }
+            }
+            Shape::Hull { .. } => {
+                let solid = Solid::new(shape, Vector3::ZERO);
+                let corners = solid.corners().iter().map(|&corner| Self::point(corner));
+                corners
+                    .reduce(Self::union)
+                    .unwrap_or(Self::point(Vector3::ZERO))
             }
             Shape::Triangle { corners: [a, b, c] } => {
                 Self::point(a).union(Self::point(b)).union(Self::point(c))
@@ -73,6 +80,11 @@ impl Bounds {
         self.intersects(query)
     }
 
+    /// Half its size on each axis.
+    fn half(self) -> Vector3 {
+        (self.max - self.min) / n(2)
+    }
+
     fn intersects(self, query: Self) -> bool {
         self.min.x <= query.max.x
             && self.max.x >= query.min.x
@@ -80,6 +92,126 @@ impl Bounds {
             && self.max.y >= query.min.y
             && self.min.z <= query.max.z
             && self.max.z >= query.min.z
+    }
+}
+
+/// What a question about boxes reaches: a box, and for a motion only what lies along its way.
+#[derive(Clone, Copy)]
+pub(crate) struct Reach {
+    pub(crate) bounds: Bounds,
+    way: Option<Way>,
+}
+
+/// The way of a box's middle, for a box that is moved.
+#[derive(Clone, Copy)]
+struct Way {
+    start: Vector3,
+    motion: Vector3,
+    half: Vector3,
+}
+
+impl From<Bounds> for Reach {
+    fn from(bounds: Bounds) -> Self {
+        Self::still(bounds)
+    }
+}
+
+impl Reach {
+    pub(crate) fn still(bounds: Bounds) -> Self {
+        Self { bounds, way: None }
+    }
+
+    /// What a box reaches as it moves.
+    pub(crate) fn along(from: Bounds, motion: Vector3) -> Self {
+        let to = Bounds {
+            min: from.min + motion,
+            max: from.max + motion,
+        };
+        Self {
+            bounds: from.union(to),
+            way: Some(Way {
+                start: from.center(),
+                motion,
+                half: from.half(),
+            }),
+        }
+    }
+
+    /// The same question in a frame whose axes and origin these rows give.
+    pub(crate) fn seen_from(self, origin: Vector3, rows: [Vector3; 3]) -> Self {
+        let turned = |v: Vector3| Vector3::new(rows[0].dot(v), rows[1].dot(v), rows[2].dot(v));
+        let sizes = rows.map(abs);
+        let sized = |v: Vector3| Vector3::new(sizes[0].dot(v), sizes[1].dot(v), sizes[2].dot(v));
+        let boxed = |bounds: Bounds| {
+            let (middle, half) = (turned(bounds.center() - origin), sized(bounds.half()));
+            Bounds {
+                min: middle - half,
+                max: middle + half,
+            }
+        };
+        let Some(way) = self.way else {
+            return Self::still(boxed(self.bounds));
+        };
+        let start = boxed(Bounds {
+            min: way.start - way.half,
+            max: way.start + way.half,
+        });
+        Self::along(start, turned(way.motion))
+    }
+
+    /// A little more than this, which makes up for the rounding of a change of frame.
+    pub(crate) fn padded(mut self) -> Self {
+        let before = self.bounds;
+        self.bounds = before.padded();
+        if let Some(way) = &mut self.way {
+            way.half = way.half + (before.min - self.bounds.min);
+        }
+        self
+    }
+
+    /// Whether the moving box may meet this one on its way. The boxes of a tree have a margin that
+    /// is far wider than what rounding could take from the answer.
+    fn meets(&self, bounds: Bounds) -> bool {
+        if !bounds.intersects(self.bounds) {
+            return false;
+        }
+        let Some(way) = self.way else {
+            return true;
+        };
+        let (mut from, mut to) = (Number::ZERO, Number::ONE);
+        for (start, motion, half, low, high) in [
+            (
+                way.start.x,
+                way.motion.x,
+                way.half.x,
+                bounds.min.x,
+                bounds.max.x,
+            ),
+            (
+                way.start.y,
+                way.motion.y,
+                way.half.y,
+                bounds.min.y,
+                bounds.max.y,
+            ),
+            (
+                way.start.z,
+                way.motion.z,
+                way.half.z,
+                bounds.min.z,
+                bounds.max.z,
+            ),
+        ] {
+            // A motion too small to part two boxes on this axis is judged by the bounds above.
+            if motion.abs() <= Number::ONE / n(1 << 16) {
+                continue;
+            }
+            let enter = (low - half - start) / motion;
+            let leave = (high + half - start) / motion;
+            from = from.max(enter.min(leave));
+            to = to.min(enter.max(leave));
+        }
+        from <= to
     }
 }
 
@@ -138,7 +270,11 @@ impl Tree {
         }
     }
 
-    pub(crate) fn visit(&self, query: Bounds, mut leaf: impl FnMut(usize)) -> usize {
+    pub(crate) fn visit(&self, query: Bounds, leaf: impl FnMut(usize)) -> usize {
+        self.visit_reach(&Reach::still(query), leaf)
+    }
+
+    pub(crate) fn visit_reach(&self, query: &Reach, mut leaf: impl FnMut(usize)) -> usize {
         let mut examined = 0;
         if !self.nodes.is_empty() {
             self.visit_node(0, query, &mut examined, &mut leaf);
@@ -149,13 +285,13 @@ impl Tree {
     fn visit_node(
         &self,
         index: usize,
-        query: Bounds,
+        query: &Reach,
         examined: &mut usize,
         leaf: &mut impl FnMut(usize),
     ) {
         let node = &self.nodes[index];
         *examined += 1;
-        if !node.bounds.intersects(query) {
+        if !query.meets(node.bounds) {
             return;
         }
         match node.children {

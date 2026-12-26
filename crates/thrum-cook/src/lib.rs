@@ -36,6 +36,7 @@ mod font;
 pub mod fs;
 #[expect(clippy::disallowed_methods, reason = "`InspectError` has the path")]
 pub mod inspect;
+mod level;
 pub mod lightmap;
 mod locomotion;
 mod material;
@@ -48,9 +49,11 @@ mod ragdoll;
 #[expect(clippy::disallowed_methods, reason = "`ReleaseError` has the path")]
 mod release;
 mod rig;
+mod scenery;
 mod server;
 mod sheet;
 mod soil;
+mod solid;
 mod stat_cache;
 mod texture;
 pub mod tripwire;
@@ -61,7 +64,10 @@ mod write;
 use std::fmt;
 
 pub use animation::AnimationCookReport;
-pub use appraisal::{Appraisal, BodyPart, Facing, Finding, Picture, Plays, Wears, appraise};
+pub use appraisal::{
+    Appraisal, BodyPart, Brought, BroughtCamera, BroughtLamp, BroughtMark, BroughtModel, Facing,
+    Finding, Picture, Plays, Solidity, Wears, appraise,
+};
 pub use audio::{AudioKind, cook_audio};
 pub use cas::{Cas, Durability, Turn, wait_for};
 pub use cloth::ClothFound;
@@ -73,7 +79,11 @@ pub use cooker::{
 pub use figure::report::{FigureClip, FigureReport, sdk_figure};
 pub use nav::{NavCookReport, cook_nav, cook_nav_reaching};
 pub use release::{ReleaseConfig, ReleaseError, ReleaseReport, release_folder};
+#[doc(hidden)]
+pub use scenery::{SceneryFound, sdk_scenery};
 pub use server::{AllowedOrigins, DevServer, Publications};
+#[doc(hidden)]
+pub use sheet::sdk::model::ListedModel;
 pub use stat_cache::{RACY_WINDOW_NS, ScanCounts, StatCache};
 pub use texture::{Quality, encode_volume};
 pub use watch::{DEBOUNCE, MAX_BATCH, WatchEvent, watch, watch_when};
@@ -232,8 +242,7 @@ pub fn is_sdk_model(path: &std::path::Path) -> bool {
     sheet::sdk::model::is_model(path)
 }
 
-/// One model's record in the SDK inventory with its external buffers, or `None` when the file
-/// cannot be read as a model.
+/// What a running game knows of one model, or `None` when the file cannot be read as one.
 ///
 /// # Errors
 /// Reports a file outside `root`.
@@ -241,7 +250,7 @@ pub fn is_sdk_model(path: &std::path::Path) -> bool {
 pub fn sdk_model(
     root: &std::path::Path,
     path: &std::path::Path,
-) -> Result<Option<(String, Vec<std::path::PathBuf>)>, std::path::StripPrefixError> {
+) -> Result<Option<ListedModel>, std::path::StripPrefixError> {
     sheet::sdk::model::listed(root, path)
 }
 

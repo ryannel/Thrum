@@ -32,6 +32,12 @@ impl Core {
                 half_edges = edges;
                 [center; 3]
             }
+            // The box round it reaches at least as far.
+            Shape::Hull { .. } => {
+                let (middle, edges) = shape.boxed();
+                half_edges = edges;
+                [middle; 3]
+            }
             Shape::Triangle { corners } => corners,
         };
         Self {

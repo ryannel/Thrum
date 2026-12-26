@@ -81,7 +81,7 @@ pub(in super::super) fn air(game: &TestGame, source: SourceTick, alpha: f32) -> 
 }
 
 /// A shape of the level, as the grass that keeps clear of it is told of it.
-pub(super) fn piece(placed: Placed) -> Piece {
+pub(super) fn piece(placed: &Placed) -> Piece {
     let turn = placed.pose.rotation;
     Piece {
         middle: placed.pose.position.f32(),

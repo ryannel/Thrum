@@ -70,7 +70,14 @@ fn page(scene: &mut Scene) {
     scene.camera(Camera3d::default());
     if !subject().sheet.rows.is_empty() {
         // The first picture has the model, and none waits for it.
-        scene.models([subject().sheet.model]);
+        let sheet = &subject().sheet;
+        let solid = |moves| {
+            let shows = |row: &&rules::Row| matches!(row.what, rules::What::Solid { moves: own, .. } if own == moves);
+            sheet.rows.iter().any(|row| shows(&row))
+        };
+        let shapes = [(solid(false), sheet.stands), (solid(true), sheet.moves)];
+        let shapes = shapes.iter().filter(|(shows, _)| *shows);
+        scene.models(std::iter::once(sheet.model).chain(shapes.map(|(_, own)| *own)));
     }
     scene.each_frame(show_page);
 }

@@ -11,13 +11,16 @@ use serde_json::{Value, json};
 use super::Diagnostic;
 use crate::{CookError, document::guarded, material::Model};
 
-pub(crate) fn is_model(path: &Path) -> bool {
+pub(crate) fn has_model_extension(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| {
             extension.eq_ignore_ascii_case("glb") || extension.eq_ignore_ascii_case("gltf")
         })
-        && !crate::face::is_source(path)
+}
+
+pub(crate) fn is_model(path: &Path) -> bool {
+    has_model_extension(path) && !crate::face::is_source(path)
 }
 
 /// The catalog records, or the first mistake found.
@@ -28,8 +31,7 @@ pub(super) fn records(
     paths.sort_unstable();
     let mut models = BTreeMap::<String, PathBuf>::new();
     for path in paths {
-        let name = path
-            .with_extension("")
+        let name = crate::level::stem(&path)
             .strip_prefix(root)?
             .to_str()
             .ok_or("non-UTF-8 asset path")?
@@ -49,7 +51,10 @@ pub(super) fn records(
     let mut records = Vec::with_capacity(models.len());
     for (name, path) in models {
         match record(root, &name, &path) {
-            Ok((record, _)) => records.push(record),
+            Ok((record, model)) => {
+                records.push(record);
+                records.extend(level_models(&model));
+            }
             Err(CookError::Io(error)) => return Err(error.into()),
             Err(error) => {
                 if let CookError::Figure {
@@ -97,14 +102,36 @@ fn mistake(path: &Path, message: String, fix: &str) -> Diagnostic {
     }
 }
 
-/// One model's record and the files beside its own that it is read from.
+/// What a running game knows of one model or level.
+#[derive(Debug)]
+pub struct ListedModel {
+    /// What its program names of it, for which it is compiled again.
+    pub program: String,
+    /// One number for what its rules read from `src/art.world`, which it takes as it runs.
+    pub world: u64,
+    /// The files beside its own that it is read from.
+    pub files: Vec<PathBuf>,
+}
+
+/// What a running game knows of one model or level.
 pub(crate) fn listed(
     root: &Path,
     path: &Path,
-) -> Result<Option<(String, Vec<PathBuf>)>, std::path::StripPrefixError> {
-    let name = path.with_extension("");
+) -> Result<Option<ListedModel>, std::path::StripPrefixError> {
+    let name = crate::level::stem(path);
     let name = name.strip_prefix(root)?.to_string_lossy().into_owned();
-    let Ok((record, model)) = record(root, &name, path) else {
+    let Ok((mut record, model)) = record(root, &name, path) else {
+        return Ok(None);
+    };
+    if let Some(outline) = &model.level {
+        // Which models it draws is part of the program. Where they stand, and what its marks are
+        // called, a running game reads again.
+        record = json!({
+            "level": outline.level.name,
+            "models": level_models(&model).collect::<Vec<_>>(),
+        });
+    }
+    let Ok(world) = guarded(|| crate::scenery::world(root, path)) else {
         return Ok(None);
     };
     let mut files: Vec<_> = model.buffers.iter().map(|path| root.join(path)).collect();
@@ -113,11 +140,54 @@ pub(crate) fn listed(
     if !files.contains(&told) {
         files.push(told);
     }
-    Ok(Some((record.to_string(), files)))
+    Ok(Some(ListedModel {
+        program: record.to_string(),
+        world,
+        files,
+    }))
+}
+
+/// The records of the models that a level draws. They have no constants, and a picture finds them
+/// like any other model.
+fn level_models(model: &Model) -> impl Iterator<Item = Value> + '_ {
+    let level = model.level.iter().map(|outline| &outline.level);
+    level.flat_map(|level| {
+        let drawn = level.models.iter().filter(|model| model.drawn);
+        drawn.map(|model| {
+            json!({
+                "model": model.name,
+                "low": model.low.map(short),
+                "high": model.high.map(short),
+                "clips": [],
+                "level": level.name,
+            })
+        })
+    })
+}
+
+/// A level's record: what the program names of it.
+fn level_record(level: &thrum_scenery::Level) -> Value {
+    use thrum_scenery::Kind;
+    let named = |wanted: fn(&Kind) -> bool| {
+        let things = level.things.iter().filter(|thing| wanted(&thing.kind));
+        let names = things.map(|thing| crate::solid::plain(&thing.name));
+        names.collect::<std::collections::BTreeSet<_>>()
+    };
+    json!({
+        "level": level.name,
+        "marks": named(|kind| matches!(kind, Kind::Mark)),
+        "cameras": named(|kind| matches!(kind, Kind::Camera { .. })),
+    })
 }
 
 fn record(root: &Path, name: &str, path: &Path) -> Result<(Value, Model), CookError> {
     let bytes = crate::fs::read(path)?;
+    if crate::level::is_level(path) {
+        let own = path.strip_prefix(root).unwrap_or(path);
+        let model = guarded(|| Model::read(root, own, &bytes))?;
+        let level = model.level.as_ref().expect("a level");
+        return Ok((level_record(&level.level), model));
+    }
     let (model, size, gaits, cloths) = guarded(|| {
         let model = Model::read(root, path.strip_prefix(root).unwrap_or(path), &bytes)?;
         let size = crate::mesh::measure(path, &model)?;

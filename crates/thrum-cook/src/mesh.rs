@@ -24,6 +24,7 @@ use crate::inspect::{
     game_assets, shared_folder,
 };
 use crate::material::Model;
+use crate::solid::Role;
 use crate::weld::{Became, Run};
 use crate::write::ContainerWriter;
 
@@ -114,6 +115,43 @@ impl Part {
     }
 }
 
+impl Part {
+    /// Its triangles where `place` puts each vertex, for an object with this part in what is drawn,
+    /// this node and these axes.
+    fn placed<'m>(
+        self,
+        place: impl Fn(usize) -> &'m Matrix,
+        primitive: &gltf::Primitive<'_>,
+        (role, node, axes): (Role, usize, Mat4),
+    ) -> Primitive {
+        let mut indices = self.indices;
+        for triangle in indices.as_chunks_mut::<3>().0 {
+            if determinant(place(triangle[0] as usize)) < 0.0 {
+                // glTF: a negative determinant makes the primitive's front faces clockwise.
+                triangle.swap(1, 2);
+            }
+        }
+        let vertices = (0..self.positions.len())
+            .map(|index| Vertex {
+                position: transform_point(place(index), self.positions[index]),
+                normal: transform_normal(place(index), self.normals[index]),
+                uv: self.uvs[index],
+                material_uv: self.material_uvs[index],
+            })
+            .collect();
+        Primitive {
+            vertices,
+            indices,
+            material: self.material,
+            node,
+            index: primitive.index(),
+            own_normals: primitive.get(&gltf::Semantic::Normals).is_some(),
+            role,
+            axes,
+        }
+    }
+}
+
 /// One triangle primitive in the scene's frame, and the table index of the material it wears.
 pub(crate) struct Primitive {
     pub(crate) vertices: Vec<Vertex>,
@@ -125,10 +163,26 @@ pub(crate) struct Primitive {
     pub(crate) index: usize,
     /// Whether the file has its normals, which are worked out from the triangles otherwise.
     pub(crate) own_normals: bool,
+    /// Its object's part in what is drawn and what is solid.
+    pub(crate) role: Role,
+    /// Its object's own axes.
+    pub(crate) axes: Mat4,
+}
+
+/// Every triangle primitive that the default scene draws, as the model stands at rest. What is there
+/// only to be solid is left out.
+pub(crate) fn primitives(
+    document: &gltf::Gltf,
+    buffers: &[gltf::buffer::Data],
+    model: &Model,
+) -> Result<Vec<Primitive>, CookError> {
+    let mut all = everything(document, buffers, model)?;
+    all.retain(|primitive| primitive.role.drawn());
+    Ok(all)
 }
 
 /// Every triangle primitive of the default scene, as the model stands at rest.
-pub(crate) fn primitives(
+pub(crate) fn everything(
     document: &gltf::Gltf,
     buffers: &[gltf::buffer::Data],
     model: &Model,
@@ -141,6 +195,28 @@ pub(crate) fn primitives(
         gather(document, &node, IDENTITY, buffers, model, &mut primitives)?;
     }
     Ok(primitives)
+}
+
+/// The triangle primitives of one mesh of a file, as `world` places them.
+pub(crate) fn of_mesh(
+    mesh: &gltf::Mesh<'_>,
+    world: Mat4,
+    buffers: &[gltf::buffer::Data],
+    model: &Model,
+    role: Role,
+) -> Result<Vec<Primitive>, CookError> {
+    let by = world.to_cols_array_2d();
+    let mut out = Vec::new();
+    for primitive in mesh.primitives() {
+        if primitive.mode() != gltf::mesh::Mode::Triangles {
+            continue;
+        }
+        let Some(part) = Part::read(&primitive, buffers, model)? else {
+            continue;
+        };
+        out.push(part.placed(|_| &by, &primitive, (role, usize::MAX, world)));
+    }
+    Ok(out)
 }
 
 /// Cook a glTF or GLB file into a meshlet mesh container.
@@ -168,7 +244,13 @@ pub(crate) fn cook_told(
 pub(crate) fn names(path: &Path) -> Result<Vec<crate::PartName>, CookError> {
     fn walk(node: &gltf::Node<'_>, out: &mut Vec<crate::PartName>) {
         let owned = |name: Option<&str>| name.map(str::to_owned);
-        if let Some(mesh) = node.mesh() {
+        let (role, _) = crate::solid::role(node);
+        if role == Role::Out {
+            return;
+        }
+        if let Some(mesh) = node.mesh()
+            && role.drawn()
+        {
             out.extend(
                 mesh.primitives()
                     .filter(is_part)
@@ -370,7 +452,7 @@ pub(crate) fn inspect(path: &Path) -> Result<MeshInspection, InspectError> {
         primitives(&document, &buffers, &model).map_err(|error| invalid(error.to_string()))?;
 
     if primitives.is_empty() {
-        return Err(invalid("no triangle primitives".into()));
+        return Err(invalid(crate::level::no_mesh(&model)));
     }
 
     let primitive_count = primitives.len();
@@ -510,6 +592,10 @@ fn gather(
     out: &mut Vec<Primitive>,
 ) -> Result<(), CookError> {
     let world = multiply(&parent, &node.transform().matrix());
+    let (role, _) = crate::solid::role(node);
+    if role == Role::Out {
+        return Ok(());
+    }
     if let Some(mesh) = node.mesh() {
         for primitive in mesh
             .primitives()
@@ -524,29 +610,8 @@ fn gather(
             let bent: Option<Vec<Matrix>> =
                 bent.map(|by| by.iter().map(Mat4::to_cols_array_2d).collect());
             let place = |vertex: usize| bent.as_ref().map_or(&world, |by| &by[vertex]);
-            let mut indices = part.indices;
-            for triangle in indices.as_chunks_mut::<3>().0 {
-                if determinant(place(triangle[0] as usize)) < 0.0 {
-                    // glTF: a negative determinant makes the primitive's front faces clockwise.
-                    triangle.swap(1, 2);
-                }
-            }
-            let vertices = (0..count)
-                .map(|index| Vertex {
-                    position: transform_point(place(index), part.positions[index]),
-                    normal: transform_normal(place(index), part.normals[index]),
-                    uv: part.uvs[index],
-                    material_uv: part.material_uvs[index],
-                })
-                .collect();
-            out.push(Primitive {
-                vertices,
-                indices,
-                material: part.material,
-                node: node.index(),
-                index: primitive.index(),
-                own_normals: primitive.get(&gltf::Semantic::Normals).is_some(),
-            });
+            let axes = Mat4::from_cols_array_2d(&world);
+            out.push(part.placed(place, &primitive, (role, node.index(), axes)));
         }
     }
     for child in node.children() {
@@ -613,7 +678,7 @@ struct Built {
     submeshes: Vec<Submesh>,
 }
 
-fn build(
+pub(crate) fn build(
     primitives: Vec<Primitive>,
     model: &Model,
 ) -> Result<(Vec<u8>, Became<Vertex>), CookError> {

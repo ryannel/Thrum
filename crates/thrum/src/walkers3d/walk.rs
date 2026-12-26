@@ -259,6 +259,11 @@ fn boxes<'a>(
                     thrum_sim3d::Shape::Cuboid { center, half_edges } => {
                         Some(NavSolid { center, half_edges })
                     }
+                    // Somebody stands on a crate of a model as on the box round it.
+                    hull @ thrum_sim3d::Shape::Hull { .. } => {
+                        let (center, half_edges) = hull.boxed();
+                        Some(NavSolid { center, half_edges })
+                    }
                     _ => None,
                 });
             let solids: Vec<_> = solids.collect();
@@ -313,6 +318,10 @@ fn obstacle(shape: thrum_sim3d::Shape, velocity: Vec3) -> Option<Obstacle> {
     };
     let (middle, edges, radius) = match shape {
         thrum_sim3d::Shape::Cuboid { center, half_edges } => (center, half_edges, zero),
+        thrum_sim3d::Shape::Hull { .. } => {
+            let (center, half_edges) = shape.boxed();
+            (center, half_edges, zero)
+        }
         thrum_sim3d::Shape::Capsule { ends, radius } => {
             let half = Number::literal(0.5);
             let axis = (ends[1] - ends[0]) * half;
