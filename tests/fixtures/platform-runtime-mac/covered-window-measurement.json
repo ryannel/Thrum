@@ -1572,7 +1572,7 @@
      ],
      "before": {
       "front": 50149,
-      "front_app": "com.openai.codex",
+      "front_app": "another app",
       "front_window": 30459,
       "pointer": [
        986.58203125,
@@ -1582,7 +1582,7 @@
      },
      "after": {
       "front": 50149,
-      "front_app": "com.openai.codex",
+      "front_app": "another app",
       "front_window": 30459,
       "pointer": [
        986.58203125,
@@ -3097,7 +3097,7 @@
      ],
      "before": {
       "front": 50149,
-      "front_app": "com.openai.codex",
+      "front_app": "another app",
       "front_window": 30459,
       "pointer": [
        986.58203125,
@@ -3107,7 +3107,7 @@
      },
      "after": {
       "front": 50149,
-      "front_app": "com.openai.codex",
+      "front_app": "another app",
       "front_window": 30459,
       "pointer": [
        986.58203125,
@@ -4595,7 +4595,7 @@
      ],
      "before": {
       "front": 50149,
-      "front_app": "com.openai.codex",
+      "front_app": "another app",
       "front_window": 30459,
       "pointer": [
        986.58203125,
@@ -4605,7 +4605,7 @@
      },
      "after": {
       "front": 50149,
-      "front_app": "com.openai.codex",
+      "front_app": "another app",
       "front_window": 30459,
       "pointer": [
        986.58203125,
@@ -6511,7 +6511,7 @@
      ],
      "before": {
       "front": 50149,
-      "front_app": "com.openai.codex",
+      "front_app": "another app",
       "front_window": 30459,
       "pointer": [
        986.58203125,
@@ -6521,7 +6521,7 @@
      },
      "after": {
       "front": 50149,
-      "front_app": "com.openai.codex",
+      "front_app": "another app",
       "front_window": 30459,
       "pointer": [
        986.58203125,
