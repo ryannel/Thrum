@@ -161,6 +161,18 @@ impl Hooks {
         Error::refused("T0251", object, fault, self.remedy)
     }
 
+    /// Whether a prefab has this body, in space, and leaves its shape to whoever spawns it.
+    pub(crate) fn wants_shape(&self, prefab: &Prepared) -> bool {
+        self.collider_id == TypeId::of::<Collider3d>()
+            && prefab.field((self.body)()).is_some()
+            && prefab.field((self.collider)()).is_none()
+    }
+
+    /// What keeps the body of a prefab from being made, if anything.
+    pub(crate) fn fault(&self, prefab: &Prepared) -> Option<String> {
+        (self.fault)(prefab)
+    }
+
     /// Refuse a prefab whose body cannot be made.
     pub(crate) fn check_prefab(&self, prefab: &Prepared) -> Result {
         (self.fault)(prefab).map_or(Ok(()), |fault| {

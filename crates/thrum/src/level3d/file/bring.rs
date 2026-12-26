@@ -7,10 +7,10 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use super::{Given, LevelAsset, Objects, Plan, Spawned};
+use super::{Given, Held, LevelAsset, Objects, Plan, Spawned};
 use crate::{
-    Collider3d, Component, Entities, Entity, Level3d, LevelMut3d, LevelPiece, Mark, Model, Query,
-    Result, Transform3d,
+    Collider3d, Component, Entities, Entity, Level3d, LevelMut3d, LevelPiece, Light3d, Mark, Model,
+    Query, Result, Transform3d,
     data::Stored,
     entity::{Spawn, SpawnValue},
     level3d::{Feel, Piece, Solid},
@@ -192,9 +192,12 @@ pub(crate) fn bring_in(
     let new = new.filter(|own| was(own.object, true).is_none());
     for own in new.chain(again) {
         let spec = own.prefab.spec();
-        let looks = !entities.gives::<Model>(&spec);
-        let stands = looks && !entities.gives::<Collider3d>(&spec);
-        entities.spawn(Arrival::of(plan, own, [looks, stands]));
+        let lacks = Lacks {
+            model: !entities.gives::<Model>(&spec),
+            light: !entities.gives::<Light3d>(&spec),
+            collider: !entities.gives::<Collider3d>(&spec),
+        };
+        entities.spawn(Arrival::of(plan, own, &lacks));
     }
 }
 
@@ -204,13 +207,21 @@ struct Arrival {
     pose: Stored<Transform3d>,
     standing: Stored<Standing>,
     model: Option<Stored<Model>>,
+    light: Option<Stored<Light3d>>,
     collider: Option<Stored<Collider3d>>,
+    held: Vec<Held>,
     given: Vec<Given>,
 }
 
+/// What a prefab does not say, so that the file does.
+struct Lacks {
+    model: bool,
+    light: bool,
+    collider: bool,
+}
+
 impl Arrival {
-    /// `looks` and `stands` say whether the file gives the model and how solid it is.
-    fn of(plan: &Plan, own: &Spawned, [looks, stands]: [bool; 2]) -> Self {
+    fn of(plan: &Plan, own: &Spawned, lacks: &Lacks) -> Self {
         let says = plan.says();
         let given = own.values.iter().flat_map(|(name, value)| {
             let takers = says
@@ -223,8 +234,10 @@ impl Arrival {
             spec: own.prefab.spec(),
             pose: Stored(own.pose),
             standing: Stored(Standing { object: own.object }),
-            model: own.model.filter(|_| looks).map(Stored),
-            collider: own.collider.filter(|_| stands).map(Stored),
+            model: own.model.filter(|_| lacks.model).map(Stored),
+            light: own.light.filter(|_| lacks.light).map(Stored),
+            collider: own.collider.filter(|_| lacks.collider).map(Stored),
+            held: own.held.clone(),
             given: given.collect(),
         }
     }
@@ -245,6 +258,7 @@ impl SpawnValue for Arrival {
         expect(Column::of::<Transform3d>());
         expect(Column::of::<Standing>());
         expect(Column::of::<Model>());
+        expect(Column::of::<Light3d>());
         expect(Column::of::<Collider3d>());
     }
 
@@ -253,6 +267,9 @@ impl SpawnValue for Arrival {
         add(&self.standing);
         if let Some(model) = &self.model {
             add(model);
+        }
+        if let Some(light) = &self.light {
+            add(light);
         }
         if let Some(collider) = &self.collider {
             add(collider);
@@ -269,11 +286,18 @@ impl SpawnValue for Arrival {
         if let Some(model) = &self.model {
             builder.set(model)?;
         }
+        if let Some(light) = &self.light {
+            builder.set(light)?;
+        }
         if let Some(collider) = &self.collider {
             builder.set(collider)?;
         }
         self.given
             .iter()
             .try_for_each(|given| builder.tweak(&**given))
+    }
+
+    fn children(&self, add: &mut dyn FnMut(&dyn SpawnValue) -> Result) -> Result {
+        self.held.iter().try_for_each(|held| add(held))
     }
 }

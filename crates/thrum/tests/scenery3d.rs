@@ -321,3 +321,8 @@ fn a_model_that_moves_rolls_stands_and_is_open_as_it_looks() {
 fn a_level_file_comes_in_and_a_save_changes_what_changed() {
     crate::fixture("level_file", &[]);
 }
+
+#[test]
+fn what_a_level_file_spawns_has_its_shape_and_what_hangs_under_it() {
+    crate::fixture("level_bodies", &[]);
+}

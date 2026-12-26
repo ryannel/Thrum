@@ -523,13 +523,10 @@ impl Game {
         let characters = scenes
             .iter()
             .try_for_each(|(_, scene)| crate::scene::check::kind::characters(scene));
-        let prefabs = Catalog::compile(prefabs, library_set)?;
-        for file in scenes.iter().flat_map(|(_, scene)| &scene.files) {
-            let told = file.check(&prefabs)?;
-            for line in &told {
-                log::warn!("{line}");
-            }
-        }
+        let files = || scenes.iter().flat_map(|(_, scene)| &scene.files);
+        let shaped = |prefab: u128| files().any(|file| file.shapes(prefab));
+        let prefabs = Catalog::compile(prefabs, library_set, &shaped)?;
+        files().try_for_each(|file| file.check(&prefabs))?;
         let initial_values = std::iter::once(value.as_ref()).chain(
             resources
                 .iter()

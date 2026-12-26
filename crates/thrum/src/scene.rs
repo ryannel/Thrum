@@ -134,7 +134,9 @@ impl Definition {
         layer: crate::SolidLayer,
         made: crate::made::Made,
     ) -> crate::LevelFile<'_> {
-        use crate::{Entities, Entity, Level3d, LevelMut3d, Model, Query, level3d};
+        use crate::{
+            Collider3d, Entities, Entity, Level3d, LevelMut3d, Light3d, Model, Query, level3d,
+        };
         // A rule is copied, and a scene is made again only when its maker saves.
         let plan: &'static level3d::Plan =
             Box::leak(Box::new(level3d::Plan::new(level, layer, made)));
@@ -143,7 +145,8 @@ impl Definition {
         let bring = move |mut level: LevelMut3d<'_>,
                           mut entities: Entities<'_>,
                           standing: Query<'_, (Entity, &level3d::Standing)>,
-                          _: Query<'_, &Model>| {
+                          // What a file may give, for a game that names none of it.
+                          _: Query<'_, (&Model, &Light3d, &Collider3d)>| {
             level3d::bring_in(plan, &mut level, &mut entities, &standing);
         };
         let changed = move |level: Level3d<'_>| !level3d::stands(plan, &level);

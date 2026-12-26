@@ -32,7 +32,7 @@ mod movement;
 mod query;
 
 pub use collider::Collider3d;
-pub(crate) use collider::{Part, Solid, from_point, point};
+pub(crate) use collider::{MAX_PARTS, Part, Solid, from_point, point};
 pub(crate) use hull::HullPart;
 pub(crate) use movement::walkable;
 pub use movement::{Move3d, Moved3d};

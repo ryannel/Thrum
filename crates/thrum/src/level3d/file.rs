@@ -15,8 +15,8 @@ use thrum_scenery::{Kind, Lamp, Level, LevelModel, Place, Thing, Value, Wish};
 use super::{Feel, Solid};
 use crate::{
     __derive::{ContentField, ContentInput, WritableComponent},
-    Camera3d, Collider3d, Data, Error, Light3d, Mark, Model, ModelAsset, Prefab, Result,
-    SolidLayer, Transform3d, Vec3,
+    Camera3d, Collider3d, Data, Light3d, Mark, Model, ModelAsset, Prefab, Result, SolidLayer,
+    Transform3d, Vec3,
     data::{DataWriter, names, schema_id},
     frame::model::Name,
     made::Made,
@@ -26,6 +26,11 @@ use crate::{
 };
 
 mod bring;
+mod check;
+mod held;
+
+use check::PREFAB;
+use held::Held;
 
 pub(crate) use bring::{FromFile, Known, Standing, Taken, bring_in, stands};
 
@@ -201,9 +206,10 @@ impl LevelFile<'_> {
     }
 
     /// Spawn this prefab for each object whose name fits, where the object stands and turned as it
-    /// is. An object that is a model becomes the entity's [`Model`], if the prefab has none, and is
-    /// as solid as it looks by [`Model::collider`], if the prefab has no [`Collider3d`] either. With a
-    /// [`Body3d`](crate::Body3d) in the prefab it falls, rolls and stacks.
+    /// is. An object that is a model becomes the entity's [`Model`], if the prefab has none, and a lamp
+    /// its [`Light3d`]. What hangs under the object is spawned with it as parts of the entity, each a
+    /// [`Part`](crate::Part) by its name. The entity is as solid as all of them look, if the prefab has no
+    /// [`Collider3d`]. With a [`Body3d`](crate::Body3d) in the prefab it falls, rolls and stacks.
     ///
     /// An object with a property `prefab` in Blender is spawned as the prefab of that name.
     ///
@@ -344,12 +350,19 @@ struct Part {
 /// An object that is spawned.
 struct Spawned {
     object: u64,
+    name: String,
     /// One number for where it stands, and one for everything else.
     place: u64,
     rest: u64,
     pose: Transform3d,
     model: Option<Model>,
-    /// How solid that model is, for a prefab that says nothing of it.
+    light: Option<Light3d>,
+    /// What hangs under it.
+    held: Vec<Held>,
+    /// The layer that it is solid on, and by what.
+    on: Option<SolidLayer>,
+    solids: held::Solids,
+    /// How solid it is with what hangs under it, for a prefab that says nothing of it.
     collider: Option<Collider3d>,
     prefab: Prefab,
     values: Vec<(String, Value)>,
@@ -385,11 +398,6 @@ impl Plan {
         self.says.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The name of the level, as its file has it.
-    fn name(&self) -> &'static str {
-        self.level.name.label.unwrap_or("level")
-    }
-
     /// What the scene takes from the file as it is now.
     fn objects(&self) -> Objects {
         let level = scenery::level(self.level.name.id).unwrap_or_default();
@@ -414,107 +422,6 @@ impl Plan {
         print
     }
 
-    /// Whether the file can be taken as the scene asks, and what in it nobody takes, for its maker.
-    pub(crate) fn check(&self, prefabs: &prefab::Catalog) -> Result<Vec<String>> {
-        let name = self.name();
-        let refused = |object: String, why: String, fix: &'static str| {
-            Err(Error::refused("T0636", object, why, fix))
-        };
-        let Some(level) = scenery::level(self.level.name.id) else {
-            return refused(
-                format!("level {name:?}"),
-                "src/art.world holds no such level".to_owned(),
-                "Save it as assets/<name>.level.glb and run thrum check --cook.",
-            );
-        };
-        let mut told = Vec::new();
-        let says = self.says();
-        let names = || level.things.iter().map(|thing| plain(&thing.name));
-        let wishes = says.wishes.iter().map(|(names, _)| names);
-        for asked in wishes.chain(says.spawns.iter().map(|(names, _)| names)) {
-            let under = |thing: &Thing| thing.under.iter().any(|over| fits(asked, over));
-            let found = |thing: &Thing| fits(asked, &thing.name) || under(thing);
-            if !level.things.iter().any(found) {
-                let nearest = crate::content::nearest(asked, names());
-                let nearest =
-                    nearest.map_or_else(String::new, |near| format!("; the nearest is {near:?}"));
-                told.push(format!(
-                    "level {name:?}: no object is called {asked:?}{nearest}"
-                ));
-            }
-        }
-        for thing in &level.things {
-            let object = || format!("object {:?} of level {name:?}", thing.name);
-            let named = crate::library::with_set(self.library, || says.prefab(thing));
-            let prefab = match named {
-                Ok(Some(prefab)) => prefab,
-                Ok(None) => continue,
-                Err(why) => {
-                    return refused(
-                        object(),
-                        why,
-                        "Name a prefab of prefabs! in the property prefab, or take the property away.",
-                    );
-                }
-            };
-            let prepared = prefabs.spawn(&prefab.spec())?;
-            if let Some(column) = prepared.required().first() {
-                return refused(
-                    object(),
-                    format!(
-                        "the prefab {:?} needs a {} from whoever spawns it, and a file has none to give",
-                        prepared.name(),
-                        column.name
-                    ),
-                    "Give the prefab the component itself, and the file sets it with .property(..).",
-                );
-            }
-            for (key, value) in thing.values.iter().filter(|(key, _)| key != PREFAB) {
-                let mut takers = says.properties.iter().filter(|taker| taker.name == *key);
-                let first = takers.next();
-                if first.is_none() && !SPOKEN_FOR.contains(&key.as_str()) {
-                    told.push(format!(
-                        "{}: its property {key:?} is given to nothing; take it with \
-                         .property({key:?}, ..)",
-                        object()
-                    ));
-                }
-                let takers: Vec<_> = first.into_iter().chain(takers).collect();
-                let held = takers.iter().find(|taker| (taker.held)(&prepared));
-                match (held, takers.first()) {
-                    (Some(taker), _) => {
-                        if let Err(error) = (taker.check)(value) {
-                            return refused(
-                                object(),
-                                format!(
-                                    "its property {key:?} is {}, which {} cannot take: {}",
-                                    ron(value),
-                                    taker.component,
-                                    error.cause()
-                                ),
-                                "Correct the property of the object in the modelling program.",
-                            );
-                        }
-                    }
-                    (None, Some(taker)) => {
-                        return refused(
-                            object(),
-                            format!(
-                                "its property {key:?} is for {}, which the prefab {:?} does not have",
-                                taker.component,
-                                prepared.name()
-                            ),
-                            "Give the prefab the component, or take the property away.",
-                        );
-                    }
-                    (None, None) => {}
-                }
-            }
-        }
-        told.dedup();
-        Ok(told)
-    }
-
     /// How many pieces a scene keeps room for: those the file has, and more, so that few saves of it
     /// need a scene made anew.
     pub(crate) fn places(&self) -> usize {
@@ -531,11 +438,6 @@ impl Plan {
         level.filter(|model| model.drawn).map(asset).collect()
     }
 }
-
-/// The property that names an object's prefab.
-const PREFAB: &str = "prefab";
-/// Properties that say how solid an object is.
-const SPOKEN_FOR: [&str; 1] = ["solid"];
 
 impl Says {
     /// The last wish for an object, or for what it hangs under.
@@ -570,6 +472,7 @@ impl Says {
         let mut objects = Objects::default();
         let mut whole = Digest::default();
         let mut names = std::collections::HashMap::<&str, u64>::new();
+        let mut families = held::Families::default();
         for thing in &level.things {
             let count = names.entry(&thing.name).or_default();
             let object = print(|digest| {
@@ -589,13 +492,32 @@ impl Says {
                 _ => Some(layer),
             };
             // A property that names no prefab is refused before the scene is entered.
-            if let Ok(Some(prefab)) = self.prefab(thing) {
-                let mut spawned = spawned(thing, level, object, prefab, &self.properties);
-                spawned.stand(&thing.kind, on);
-                for number in [object, spawned.place, spawned.rest] {
-                    whole.bytes(&number.to_le_bytes());
+            let with_it = if let Ok(Some(prefab)) = self.prefab(thing) {
+                families.is_spawned(thing, objects.spawned.len());
+                let own = spawned(thing, level, object, prefab, &self.properties);
+                objects.spawned.push(Spawned { on, ..own });
+                objects.spawned.last_mut()
+            } else if let Some(way) = families.above(thing) {
+                // It goes where the object above it goes. A shape that is only solid is that one's.
+                let own = &mut objects.spawned[way.root];
+                let unseen = matches!(
+                    &thing.kind,
+                    Kind::Model {
+                        solid: Wish::Unseen,
+                        ..
+                    }
+                );
+                if !unseen && !matches!(thing.kind, Kind::Camera { .. }) {
+                    families.hang(thing, level, way, (own.pose, &mut own.held));
                 }
-                objects.spawned.push(spawned);
+                Some(own)
+            } else {
+                None
+            };
+            if let Some(own) = with_it {
+                if on.is_some() {
+                    own.solids.take(thing, level, own.pose);
+                }
                 if !matches!(thing.kind, Kind::Mark) {
                     continue;
                 }
@@ -643,28 +565,23 @@ impl Says {
                 feel,
             });
         }
+        for own in &mut objects.spawned {
+            own.stand();
+            for number in [own.object, own.place, own.rest] {
+                whole.bytes(&number.to_le_bytes());
+            }
+        }
         objects.print = whole.finish();
         objects
     }
 }
 
 impl Spawned {
-    /// Make it as solid as its model is, on a layer.
-    fn stand(&mut self, kind: &Kind, on: Option<SolidLayer>) {
-        let (Kind::Model { solid, .. }, Some(on), Some(model)) = (kind, on, self.model) else {
-            return;
-        };
-        let model = match solid {
-            Wish::Nothing => return,
-            Wish::Box => model.as_box(),
-            Wish::AsItLooks | Wish::Unseen => model,
-        };
-        if super::shapes::Placed::is_air(&model) {
-            return;
-        }
-        let collider = model.collider().on(on.layer);
-        self.rest ^= print_of(&collider).rotate_left(1);
-        self.collider = Some(collider);
+    /// Make it as solid as it is with everything under it, on its layer.
+    fn stand(&mut self) {
+        let collider = self.solids.collider().zip(self.on);
+        self.collider = collider.map(|(collider, on)| collider.on(on.layer));
+        self.rest ^= held::number(&self.held, self.collider.as_ref()).rotate_left(1);
     }
 }
 
@@ -675,23 +592,11 @@ fn spawned(
     prefab: Prefab,
     properties: &[Property],
 ) -> Spawned {
-    let model = match &thing.kind {
-        Kind::Model { model, .. } => level.models.get(*model as usize),
+    let (model, pose) = held::looks(thing, level);
+    let light = match &thing.kind {
+        Kind::Lamp(lamp) => Some(light(lamp)),
         _ => None,
     };
-    // A copy that is larger on every side alike is a larger entity, with everything on it.
-    let model = model.map(|model| {
-        let alike = Place {
-            size: if alike(thing.place) {
-                [1.0; 3]
-            } else {
-                thing.place.size
-            },
-            ..thing.place
-        };
-        stretched(asset(model), alike)
-    });
-    let pose = posed(thing.place, model.is_none() || alike(thing.place));
     let taken = |name: &String| properties.iter().any(|taker| taker.name == *name);
     let values: Vec<_> = thing
         .values
@@ -704,6 +609,9 @@ fn spawned(
         if let Some(model) = &model {
             model.write(&mut DataWriter::new(digest));
         }
+        if let Some(light) = &light {
+            light.write(&mut DataWriter::new(digest));
+        }
         for (name, value) in &values {
             digest.bytes(name.as_bytes());
             digest.bytes(ron(value).as_bytes());
@@ -711,10 +619,15 @@ fn spawned(
     });
     Spawned {
         object,
+        name: thing.name.clone(),
         place: print_of(&pose),
         rest,
         pose,
         model,
+        light,
+        held: Vec::new(),
+        on: None,
+        solids: held::Solids::default(),
         collider: None,
         prefab,
         values,
@@ -768,6 +681,17 @@ fn fits(pattern: &str, name: &str) -> bool {
 fn alike(place: Place) -> bool {
     let [x, y, z] = place.size;
     (x - y).abs() < 1e-4 && (y - z).abs() < 1e-4
+}
+
+/// The place of a copy as its model is stretched for it: one that is larger on every side alike is as
+/// large as its model, on an entity that is larger.
+fn unstretched(place: Place) -> Place {
+    if alike(place) {
+        let size = [1.0; 3];
+        Place { size, ..place }
+    } else {
+        place
+    }
 }
 
 /// Where an object stands, and as large as it is if `scaled` and it is so on every side alike.
