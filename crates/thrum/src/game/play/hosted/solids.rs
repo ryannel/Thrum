@@ -24,9 +24,9 @@ use thrum_render::{
     look::Look,
     runtime::{FrameError, SceneFrame},
     synthetic::{
-        CullMode, FrameLighting, LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS, PictureRows,
-        Reconstruction, SyntheticMeshChoice, SyntheticMeshes, SyntheticPointLight, SyntheticScene,
-        SyntheticView,
+        CarriedLight, Carrier, CullMode, FrameLighting, LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS,
+        PictureRows, Reconstruction, SyntheticMeshChoice, SyntheticMeshes, SyntheticPointLight,
+        SyntheticScene, SyntheticView,
     },
 };
 #[cfg(feature = "dev")]
@@ -418,7 +418,8 @@ impl Solids {
     /// Whether `game` asks for the look this scene was prepared with.
     #[cfg(all(feature = "dev", target_os = "macos"))]
     pub(super) fn draws(&self, game: &TestGame) -> bool {
-        self.asked == game.look
+        // The exposure is read for each picture.
+        self.asked.exposure(0.0) == game.look.exposure(0.0)
             && self.lens.is_some() == glass(game).is_some()
             && self.clouds_below.draws(game)
     }
@@ -909,6 +910,11 @@ impl Solids {
         for entity in elsewhere(&looks, showing, &retained.swinging) {
             place(rows, entity);
         }
+        for entity in &looks.lamps.carried {
+            if let Some(handle) = game.runtime.handle(entity.stable()) {
+                (0..POOLS).for_each(|pool| rows.of_carrier(self.slot(pool, handle.slot)));
+            }
+        }
         let shelf = retained.level.shelf();
         retained.wheels.place(game, &page, showing, shelf, |row| {
             rows.place(row);
@@ -973,7 +979,7 @@ impl Solids {
         let lens = game.screen.value::<crate::Lens>().filter(|_| shown);
         let lens = lens.unwrap_or_default();
         let shade = super::outdoors::darker(game, view.eye);
-        let exposure = self.asked.exposure + brighter + lens.stops() - shade;
+        let exposure = game.look.exposure + brighter + lens.stops() - shade;
         let mut seen = device_picture::meter_daylight(&seen, exposure, DARKEST_EV)?
             .with_lens(lens.picture(view.bend, game.screen.seconds_f64))?;
         // By day the sky outshines every star, and a view with none does not draw their pass.
@@ -1103,6 +1109,15 @@ fn lamp(look: &LightLook3d) -> SyntheticPointLight {
                 outer,
             }),
         body: look.body,
+        carried: look.carried.map(|carried| CarriedLight {
+            soft: carried.soft,
+            hand: carried.hand,
+            carrier: carried.carrier.map(|carrier| Carrier {
+                foot: carrier.foot,
+                radius: carrier.radius,
+                height: carrier.height,
+            }),
+        }),
     }
 }
 
@@ -1652,6 +1667,7 @@ mod tests {
             angle: std::f32::consts::TAU,
             body: [[0.1, 0.0, 0.0], [0.0, 0.1, 0.0], [0.0, 0.0, 0.1]],
             surface: std::f32::consts::PI * 0.04,
+            carried: None,
             glow: true,
             made: crate::made::Made::default(),
         };

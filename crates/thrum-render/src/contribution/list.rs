@@ -883,6 +883,11 @@ impl SceneContribution for SceneContributions {
             entry.draw_main_shadow(cascade, pass);
         }
     }
+    fn casters_beyond_rays(&self, boxes: &mut Vec<ShadowBounds>) {
+        for entry in &self.entries {
+            entry.casters_beyond_rays(boxes);
+        }
+    }
     fn draw_lamp_shadow(&self, face: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
         for entry in &self.entries {
             entry.draw_lamp_shadow(face, pass);

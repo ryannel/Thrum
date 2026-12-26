@@ -259,7 +259,14 @@ enum Layer {
     FarCards,
 }
 
+/// The most triangles of a plant that shades the light of lamps, for dozens of faces a picture.
+const SHADES: u32 = 24_000;
+
 impl Live {
+    fn shades_lamps(&self) -> bool {
+        self.resident.triangles <= SHADES
+    }
+
     fn runs(&self, layer: Layer) -> &[Range<u32>] {
         match layer {
             Layer::Whole => &self.whole,
@@ -860,16 +867,19 @@ impl SceneContribution for Wood {
         self.draw_casters(None, cascade, pass);
     }
 
+    fn casters_beyond_rays(&self, boxes: &mut Vec<ShadowBounds>) {
+        let shades = self.live.iter().filter(|live| live.shades_lamps());
+        boxes.extend(shades.map(|live| live.stand.bounds));
+    }
+
     fn draw_lamp_shadow(&self, face: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
-        /// The most triangles of a plant that shades the light of lamps, for dozens of faces a picture.
-        const SHADES: u32 = 24_000;
         let programs = self.programs.as_ref();
         let Some(casters) = programs.and_then(|programs| programs.casters(None, face)) else {
             return;
         };
         let mut runs = Runs::default();
         for live in &self.live {
-            if live.resident.triangles <= SHADES {
+            if live.shades_lamps() {
                 live.reached(|bounds| face.overlaps(bounds), &mut runs);
                 for plants in runs.of(live) {
                     live.resident.draw(pass, plants, CAST, |finish| {

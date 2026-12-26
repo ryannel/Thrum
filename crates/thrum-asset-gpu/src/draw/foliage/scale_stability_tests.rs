@@ -93,6 +93,7 @@ fn frame(m: Mat4, eye: Vec3, extent: [u32; 2], phase: u32) -> ContributionFrame 
         view_proj: jittered(m, extent, phase).to_cols_array_2d(),
         unjittered_view_proj: m.to_cols_array_2d(),
         sun_casters: None,
+        lamps: thrum_render::contribution::LampsReached::default(),
         sun_layers: thrum_render::contribution::SunLayers::default(),
         render_extent: extent,
         view_uniform_offset: 0,

@@ -110,6 +110,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Kick the camera for a shot or a landing in 3D | `camera.kick(Kick::up(1.5))` on `Screen<Camera3d>` | [Make a 3D game feel good](feel.md) |
 | Make a person or an animal walk | A `Figure` beside its `Model` | [Make a person walk](figures.md) |
 | Have somebody wave, reload or roll | `figure.play`, `figure.perform` and `figure.stance` | [Have people act](acting.md#wave-crouch-and-roll) |
+| Carry a lantern, a torch or a candle | `Light3d::glow` on its flame, `hold_at` and `ShownLight3d::flicker` | [Light a 3D scene](light3d.md#carry-a-lamp) |
 | Put a torch or a sword in a hand | A prefab's part with the model's own `Socket`: `PrefabDef::new(hero).part(HAND, RIGHT_HAND)`, and `figure.right_arm` | [Have people act](acting.md#hold-a-torch) |
 | Look at who passes, or aim | `figure.look_at`, `figure.aim_at` | [Have people act](acting.md#look-at-who-passes-and-aim) |
 | Hear and mark each footstep | `Footsteps` in a frame function | [Have people act](acting.md#hear-every-step) |
@@ -231,7 +232,8 @@ shows its section first.
 | screen reader, voice over accessibility, VoiceOver, alt text, blind players | Words you already wrote, and `.called(..)` for a picture | [Make menus and pages](menus.md#know-what-a-player-who-cant-see-it-hears) |
 | icon, icon in the HUD, image in the interface, image in the UI, picture in the UI, UI image, UI sprite, logo | `ui.image`, and `.icon(picture)` on a button | [Show a game's interface](interface.md#show-pictures-beside-words) |
 | directional light, skybox, ambient, sun, sunlight, sky, sky light, ambient light, sky dome | `Sky`, whose Sun lights the scene | [Light a 3D scene](light3d.md#the-sky) |
-| point light, spot light, spotlight, light, lights, lamp, lighting, torch, flashlight, lantern, candle, flickering light, OmniLight3D, light source, headlight, taillight, street light | `Light3d` | [Light a 3D scene](light3d.md#lamps) |
+| point light, spot light, spotlight, light, lights, lamp, lighting, flashlight, flickering light, OmniLight3D, light source, headlight, taillight, street light | `Light3d` | [Light a 3D scene](light3d.md#lamps) |
+| held light, carry a light, torch, lantern, candle, hand lamp, first person torch, light in the hand | `Light3d::glow` and `hold_at` | [Light a 3D scene](light3d.md#carry-a-lamp) |
 | frustum culling, culling, view culling, GPU culling | `Model`: one out of the picture is skipped by itself, on the graphics processor | [Make a 3D scene](scenes3d.md) |
 | instancing, GPU instancing, MultiMesh, batching, draw call batching, static batching, instanced mesh | `Model`: things that show the same one are drawn together by themselves | [Make a 3D scene](scenes3d.md) |
 | physics interpolation, frame interpolation, interpolation between ticks, jitter | `Pose3d`, `Pose2d`: every picture is drawn between two ticks by itself | [Make a 3D scene](scenes3d.md#read-where-a-thing-is-drawn) |

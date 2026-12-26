@@ -64,6 +64,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   and the entity it was at, within about a second, and the game goes on with its world
   ([when a rule fails](../sdk/errors.md#when-a-rule-fails-hangs-or-crashes)). `log!` says a line of a rule's own. Nobody has
   yet searched a game for planted faults with nothing else to go by.
+- **What is tuned by hand stays.** The tools page and an agent have one list of what anybody changed in the running game, from
+  what to what and which line of the source gives it. Each change is undone, or kept: the number goes into that line in its own
+  style, and the game goes on ([undo or keep](../sdk/tools.md#undo-or-keep-what-you-changed)).
 - **An agent plays as a player does.** The `screen` tool reads the texts and buttons on the screen and presses them, and keys and
   a pad, with no window, no sound and none of the player's own saves.
 - **An agent hears a game as a player does.** `thrum listen` plays a stretch and answers with a sound file, its loudness, what
@@ -97,7 +100,7 @@ designer, and as a player's machine. Their findings set this order.
 
 | Slice | What they get | Known by |
 |---|---|---|
-| Keep | What is tuned by hand is listed, undone, or written into the source. A changed number shows in a tenth of a second with no compile | Five things tuned on the page, two undone and three kept, with the diff |
+| Number | A save that changed only a number shows in a tenth of a second with no compile. It takes about a second now | `scripts/iteration_bench.py`, before and after, on the Mac and in Chrome |
 | See | What is solid is drawn over the picture, in 2D and 3D. A late picture is remembered with its cause | A collider half a metre too wide found from one picture, and planted hitches named afterwards |
 
 ### 2. What an ambitious 3D game misses

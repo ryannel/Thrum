@@ -127,7 +127,7 @@ impl<T> CasterTargets<T> {
     #[must_use]
     pub fn get(&self, pass: Option<&SecondaryShadowCascade>) -> Option<&T> {
         match pass {
-            Some(pass) if pass.lamp => self.lamp.as_ref(),
+            Some(pass) if pass.lamp.is_some() => self.lamp.as_ref(),
             Some(pass) if pass.key == SunLayerKey::Refracted => {
                 self.submerged.as_ref().or(self.sun.as_ref())
             }

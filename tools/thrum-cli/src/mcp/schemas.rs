@@ -163,7 +163,8 @@ pub(crate) fn builtin_tools() -> Vec<(&'static str, McpEntry)> {
 }
 
 /// The tools that `more` calls. `takes` is a module's own, which says there that it is one.
-const SELDOM: [&str; 11] = [
+const SELDOM: [&str; 12] = [
+    "changes",
     "inspect",
     "takes",
     "minds",
@@ -180,7 +181,7 @@ const SELDOM: [&str; 11] = [
 fn more() -> (&'static str, McpEntry) {
     tool(
         "more",
-        "Call a tool left out of this list. takes keeps, replays and compares recorded turns. minds says what 3D people think, figure how they walk. frame_costs reads a picture's costs again. profile times every rule, watch_entity follows an entity, events drains their rows and unsubscribe ends them. network reads or worsens a match's link. inspect reads a model's file. scenes lists engine scenes.",
+        "Call a tool left out of this list. changes lists, undoes and keeps what was set by hand. takes keeps, replays and compares turns. minds says what 3D people think, figure how they walk. frame_costs reads a picture's costs again. profile times every rule, watch_entity follows an entity, events gives their rows, unsubscribe ends them. network reads or worsens a match's link, inspect reads a model. scenes lists engine scenes.",
         vec![
             ("tool", choice("Which tool.", &SELDOM), true),
             (
@@ -244,7 +245,7 @@ fn inspect() -> (&'static str, McpEntry) {
 }
 
 fn watch() -> Value {
-    json!({"type": "array", "maxItems": 4, "description": "With `beside`, what to compare each tick: {\"resource\":\"Climb\"} or {\"component\":\"Hero\"}.",
+    json!({"type": "array", "maxItems": 4, "description": "With `beside`, what to compare: {\"resource\":\"Climb\"} or {\"component\":\"Hero\"}.",
         "items": {"type": "object", "additionalProperties": true}})
 }
 
@@ -269,7 +270,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "folder",
-                    text("An engine scene, as `scenes` lists it. Default: this folder."),
+                    text("An engine scene from `scenes`. Default: this folder."),
                     false,
                 ),
                 (
@@ -319,16 +320,12 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 ("watch", watch(), false),
                 (
                     "tools_url",
-                    text("With attach, the address `thrum run` printed."),
+                    text("With attach, the address that it printed."),
                     false,
                 ),
                 (
                     "wait_ms",
-                    whole(
-                        "With attach, how long to wait for the game.",
-                        0,
-                        Some(120_000),
-                    ),
+                    whole("With attach, the longest wait.", 0, Some(120_000)),
                     false,
                 ),
             ],
@@ -563,7 +560,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "settings",
-            "List the game's settings with ranges and owners, or set one. A value outside its range moves to the end.",
+            "List the settings with ranges and owners, a 3D scene's under `scene`, or set one. A value outside its range moves to its end.",
             vec![
                 (
                     "operation",
@@ -619,7 +616,7 @@ fn time_tool() -> (&'static str, McpEntry) {
             ("tick", whole("With go, where to stand.", 0, None), false),
             (
                 "mark",
-                text("With rewind, the mark to return to. Default: the last one."),
+                text("With rewind, the mark. Default: the last."),
                 false,
             ),
         ],
@@ -698,7 +695,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
             vec![
                 (
                     "seat",
-                    whole("The player's seat. The first is 0.", 0, Some(255)),
+                    whole("The player's seat, from 0.", 0, Some(255)),
                     true,
                 ),
                 ("map", text(MAP), true),
@@ -883,6 +880,38 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
                 ("subscription", whole("The `id` that start replied with.", 0, None), false),
             ],
             &[Need { field: "operation", value: "stop", needs: &["subscription"] }],
+        ),
+        tool(
+            "changes",
+            "What a person or an agent set by hand in the running game: from what to what, by whom, and where the source says it.",
+            vec![
+                (
+                    "operation",
+                    choice(
+                        "undo takes one back, and keep writes it into the source. Both need change.",
+                        &["list", "undo", "keep"],
+                    )
+                    .with_default("list"),
+                    false,
+                ),
+                (
+                    "change",
+                    whole("Its number in the list. Every new value has another.", 1, None),
+                    false,
+                ),
+            ],
+            &[
+                Need {
+                    field: "operation",
+                    value: "undo",
+                    needs: &["change"],
+                },
+                Need {
+                    field: "operation",
+                    value: "keep",
+                    needs: &["change"],
+                },
+            ],
         ),
         tool(
             "watch_entity",

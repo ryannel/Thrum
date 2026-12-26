@@ -146,6 +146,7 @@ mod tests {
             view_proj: Mat4::IDENTITY.to_cols_array_2d(),
             unjittered_view_proj: Mat4::IDENTITY.to_cols_array_2d(),
             sun_casters: None,
+            lamps: thrum_render::contribution::LampsReached::default(),
             sun_layers: thrum_render::contribution::SunLayers::default(),
             render_extent: [1000, 1000],
             view_uniform_offset: 0,

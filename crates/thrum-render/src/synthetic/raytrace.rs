@@ -326,6 +326,7 @@ impl SceneStructure {
         mesh_rows.clear();
         contributed_hits.clear();
         let entity_count = scene.instance_upload.active_count() as usize;
+        let mut carried = Vec::new();
         if let Some(contribution) = contribution {
             let device = scene.capabilities.device();
             let limit = (device.limits().max_tlas_instance_count as usize - entity_count)
@@ -334,14 +335,18 @@ impl SceneStructure {
                 entries: contributed,
                 hit_entries: hit_table.is_some().then_some(contributed_hits),
                 next_identity: self.slots,
+                carried: Vec::new(),
                 limit,
                 overflowed: false,
             }));
             contribution.ray_instances(&mut instances);
-            if matches!(&instances.0, RayReceiver::Structure(offered) if offered.overflowed) {
-                contributed.clear();
-                contributed_hits.clear();
-                return Err(RenderError::RayInstanceLimit);
+            if let RayReceiver::Structure(offered) = instances.0 {
+                if offered.overflowed {
+                    contributed.clear();
+                    contributed_hits.clear();
+                    return Err(RenderError::RayInstanceLimit);
+                }
+                carried = offered.carried;
             }
         }
         let count = entity_count + contributed.len();
@@ -413,6 +418,7 @@ impl SceneStructure {
         }
         let device = scene.capabilities.device();
         let queue = &scene.queue;
+        let lamps = scene.lamp_shadows.as_ref();
         let (entities, placements) = active.split_at_mut(entity_count);
         for (entry, (slot, row)) in entities.iter_mut().zip(scene.instance_upload.active_rows()) {
             let mesh = scene
@@ -423,6 +429,9 @@ impl SceneStructure {
             mesh_rows.push(mesh.row());
             let mesh_structure = &meshes[mesh.row() as usize];
             let placed = transform(row, alpha);
+            if lamps.is_some_and(|lamps| lamps.carries(slot)) {
+                carried.push((slot, [3, 7, 11].map(|row| placed[row])));
+            }
             if let Some(table) = hit_table.as_mut() {
                 let color = scene.entity_reflection_color(mesh, row.material());
                 let emission = scene.live_materials.emission(row.material());
@@ -457,6 +466,9 @@ impl SceneStructure {
             mesh_rows.push(u32::MAX);
         }
         retired.fill(None);
+        if let Some(lamps) = lamps {
+            lamps.shine_through(&carried);
+        }
         if let Some(table) = hit_table.as_mut() {
             for hit in contributed_hits.drain(..) {
                 table.push_instance(

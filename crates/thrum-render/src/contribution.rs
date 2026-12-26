@@ -294,6 +294,10 @@ pub const RAY_MASK_REFLECTED: u8 = 0b100;
 /// All three ray instance mask bits set for ordinary opaque geometry.
 pub const RAY_MASK_OPAQUE: u8 =
     RAY_MASK_CAST_SHADOW | RAY_MASK_OCCLUDE_AMBIENT | RAY_MASK_REFLECTED;
+/// Offered beside the mask bits and no bit of a ray's mask: the placement is somebody who carries a lamp, or
+/// is worn or held by them. The lamp they stand round ([`Carrier`](crate::synthetic::Carrier)) shines
+/// through it.
+pub const RAY_OF_CARRIER: u8 = 0b1000;
 /// Default linear reflection colour (mid-grey) for a ray instance that supplies none.
 pub const DEFAULT_REFLECTION_COLOUR: [f32; 3] = [0.5, 0.5, 0.5];
 
@@ -389,7 +393,7 @@ pub struct SceneSurface<'a> {
     /// off at both ends of its range, so that a treetop does not cover what lies on the bed below
     /// it. [`CasterTargets`] chooses between them.
     pub submerged_shadow: Option<SceneShadowSurface<'a>>,
-    /// The faces of the cube round a lamp, on a device that draws them.
+    /// The faces of the cube round a lamp, when the scene's lamps cast shadows.
     pub lamp_shadow: Option<SceneShadowSurface<'a>>,
 }
 
@@ -660,6 +664,18 @@ impl ShadowBounds {
         [self.min, self.max]
     }
 
+    /// Whether a lamp at the first three lanes, which reaches as far as the fourth, lights any of it.
+    pub(crate) fn within_reach(self, [x, y, z, reach]: [f32; 4]) -> bool {
+        let at = [x, y, z];
+        let away: f32 = (0..3)
+            .map(|axis| {
+                let nearest = at[axis].clamp(self.min[axis], self.max[axis]);
+                (nearest - at[axis]).powi(2)
+            })
+            .sum();
+        away <= reach * reach
+    }
+
     /// Smallest box containing both inputs.
     #[must_use]
     pub fn union(self, other: Self) -> Self {
@@ -707,7 +723,7 @@ pub struct SecondaryShadowCascade {
     pub key: SunLayerKey,
     planes: [glam::Vec4; 6],
     /// A face of the cube round a lamp, which has the key of the Sun's nearest cascade.
-    lamp: bool,
+    lamp: Option<LampFace>,
     /// What can shade something the camera sees, for a map that no later picture reads.
     seen: Option<SunCasterVolume>,
 }
@@ -718,7 +734,7 @@ impl SecondaryShadowCascade {
         Self {
             key: SunLayerKey::Height,
             planes: [w + x, w - x, w + y, w - y, z, w - z],
-            lamp: false,
+            lamp: None,
             seen: None,
         }
     }
@@ -751,20 +767,42 @@ impl SecondaryShadowCascade {
     }
 
     /// One face of the cube round a lamp that reaches `reach` metres.
-    pub(crate) fn for_lamp(matrix: glam::Mat4, reach: f32) -> Self {
+    pub(crate) fn for_lamp(matrix: glam::Mat4, reach: f32, lamp: LampFace) -> Self {
         let mut face = Self {
             key: SunLayerKey::Cascade {
                 slot: None,
                 cascade: 0,
                 sample: 0,
             },
-            lamp: true,
+            lamp: Some(lamp),
             ..Self::new(matrix)
         };
         // The projection has no far plane, and a lamp lights nothing past its reach.
         let ahead = matrix.row(3);
         face.planes[4] = glam::Vec4::new(-ahead.x, -ahead.y, -ahead.z, reach - ahead.w);
         face
+    }
+
+    /// Whether it is a face of the cube round a lamp, and no part of the Sun's shadows.
+    #[must_use]
+    pub fn round_a_lamp(&self) -> bool {
+        self.lamp.is_some()
+    }
+
+    /// Whether the scene's rays shade this lamp already, so that only what is offered to no ray is
+    /// to be drawn here ([`SceneContribution::casters_beyond_rays`]).
+    #[must_use]
+    pub fn beyond_rays(&self) -> bool {
+        self.lamp.is_some_and(|lamp| lamp.beyond_rays)
+    }
+
+    /// Whether a part of somebody who carries a lamp, standing at `foot`, belongs to this lamp's carrier, whom
+    /// the lamp shines through. Ask it only of what is carried, for a house may have its origin anywhere.
+    #[must_use]
+    pub fn carried_by(&self, foot: [f32; 3]) -> bool {
+        self.lamp
+            .and_then(|lamp| lamp.carrier)
+            .is_some_and(|(lamp, carrier)| carrier.holds(lamp, foot))
     }
 
     /// World width of the cascade's narrower lateral clip axis. Meaningful for the orthographic
@@ -799,6 +837,50 @@ impl ShadowBounds {
     }
 }
 
+/// What a face of the cube round a lamp is drawn for.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct LampFace {
+    pub(crate) beyond_rays: bool,
+    /// Where the lamp is and whoever carries it.
+    pub(crate) carrier: Option<([f32; 3], crate::synthetic::Carrier)>,
+}
+
+/// The lamps whose shadow maps this frame makes, each a place and a reach, so that a contribution
+/// prepares what shades them though neither the camera nor the Sun sees it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LampsReached {
+    lamps: [[f32; 4]; crate::synthetic::LAMP_MAPS],
+    count: usize,
+}
+
+impl Default for LampsReached {
+    fn default() -> Self {
+        Self {
+            lamps: [[0.0; 4]; crate::synthetic::LAMP_MAPS],
+            count: 0,
+        }
+    }
+}
+
+impl LampsReached {
+    pub(crate) fn new(lamps: impl Iterator<Item = [f32; 4]>) -> Self {
+        let mut all = Self::default();
+        for (place, lamp) in all.lamps.iter_mut().zip(lamps) {
+            *place = lamp;
+            all.count += 1;
+        }
+        all
+    }
+
+    /// Whether any of them reaches a box.
+    #[must_use]
+    pub fn reach(&self, bounds: ShadowBounds) -> bool {
+        self.lamps[..self.count]
+            .iter()
+            .any(|&lamp| bounds.within_reach(lamp))
+    }
+}
+
 /// Per-frame camera facts a contribution may need on the CPU (for example to cull).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContributionFrame {
@@ -827,6 +909,8 @@ pub struct ContributionFrame {
                 + 2) as usize
         },
     >,
+    /// The lamps whose shadows are made for this frame.
+    pub lamps: LampsReached,
     /// Pixel extent rasterized into the top-left of the scene attachments.
     pub render_extent: [u32; 2],
     /// Dynamic byte offset of the packed main view selected for this recording.
@@ -1323,10 +1407,17 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
         self.draw_shadow(pass);
     }
 
+    /// The boxes of this frame's casters that it draws round a lamp and offers to no ray: people,
+    /// cloth, a tree in the wind. Where the scene's rays shade its lamps, faces are drawn only round
+    /// those that reach one of these.
+    fn casters_beyond_rays(&self, _boxes: &mut Vec<ShadowBounds>) {}
+
     /// Append the casters one face of the cube round a lamp may see, with its view bound at
     /// group 0. Draw with pipelines made for [`SceneSurface::lamp_shadow`]: the view is a
-    /// perspective, and `face` bounds what it sees. Only a device that traces no rays asks,
-    /// for some forty faces a picture, and a contribution that leaves this empty lets the
+    /// perspective, and `face` bounds what it sees. A device that traces no rays asks for some
+    /// forty faces a picture. One that does asks only round a lamp that reaches a
+    /// [caster no ray meets](Self::casters_beyond_rays), and then for those alone
+    /// ([`SecondaryShadowCascade::beyond_rays`]). A contribution that leaves this empty lets the
     /// lamps shine through what it draws there.
     fn draw_lamp_shadow(&self, _face: &SecondaryShadowCascade, _pass: &mut wgpu::RenderPass<'_>) {}
 
@@ -1400,6 +1491,8 @@ pub(crate) struct StructureInstances<'a> {
     pub(crate) entries: &'a mut Vec<Option<wgpu::TlasInstance>>,
     pub(crate) hit_entries: Option<&'a mut Vec<ContributedHit>>,
     pub(crate) next_identity: u32,
+    /// What lamps are carried by, by identity, with its place.
+    pub(crate) carried: Vec<(u32, [f32; 3])>,
     pub(crate) limit: usize,
     pub(crate) overflowed: bool,
 }
@@ -1420,7 +1513,7 @@ impl RayInstances<'_> {
         self.offer_reflected(mesh, [transform; 2], reflected_mask, None, None);
     }
 
-    /// Offer one placement with explicit reflection mask (bit 2), linear reflection
+    /// Offer one placement with explicit reflection mask (bit 2), [`RAY_OF_CARRIER`], linear reflection
     /// colour (mid-grey when `None`) and object-space triangle normals for radiance at a hit.
     /// The second transform is where it stood in the last picture. What passes by too fast then leaves
     /// no light behind, and where a door goes the light follows it sooner.
@@ -1458,6 +1551,10 @@ impl RayInstances<'_> {
             structure.next_identity,
             effective_mask,
         )));
+        if mask & RAY_OF_CARRIER != 0 {
+            let foot = [3, 7, 11].map(|row| transform[row]);
+            structure.carried.push((structure.next_identity, foot));
+        }
         structure.next_identity += 1;
     }
 

@@ -279,6 +279,9 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `reload-refused` | The saved edit was refused, and the game keeps what it had. |
 | `experiment-refused` | The experiment stopped, and the game went back to where it began. |
 | `rewind-failed` | The game could not return to the marked tick. Check `status` before continuing. |
+| `changed-since` | Somebody changed, undid or kept that value since you listed it. List the changes again. |
+| `keep-again` | Writing the value would change more than it, or the source was edited meanwhile. The message says which. Keep it again to mean it. |
+| `cannot-keep` | No one number of the source gives that value. The message names the line that does, to edit yourself. |
 | `no-subscription` | No subscription of yours has that ID. |
 | `watch-unavailable` | The watcher's receipt expired, or this game has no watcher. |
 | `unsupported-format` | The cooker does not read that kind of file, or a pose was asked of one that is no model. The reply lists the kinds that fit. |

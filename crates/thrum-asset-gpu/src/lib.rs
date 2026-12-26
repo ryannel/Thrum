@@ -2699,11 +2699,24 @@ impl SceneContribution for CookedAssets {
         self.draw_sun_casters(None, pass);
     }
 
+    fn casters_beyond_rays(&self, boxes: &mut Vec<ShadowBounds>) {
+        let Some(bound) = self.live.as_ref().and_then(Live::drawn) else {
+            return;
+        };
+        boxes.extend(bound.skins.iter().filter_map(|skin| skin.caster.get()));
+        if let Some(copies) = &bound.instances {
+            copies.casters_beyond_rays(boxes);
+        }
+    }
+
     fn draw_lamp_shadow(&self, face: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
         let Some(live) = &self.live else { return };
         let Some(bound) = live.drawn() else { return };
         let pipelines = live.draw_pipelines();
-        pipelines.draw_lamp_shadow(bound, pass, face);
+        // The scene's rays meet every rigid model where they shade its lamps.
+        if !face.beyond_rays() {
+            pipelines.draw_lamp_shadow(bound, pass, face);
+        }
         if let Some(skin) = &pipelines.skin {
             skin.draw_shadow(&bound.skins, pass, None, Some(face));
         }

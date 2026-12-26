@@ -18,6 +18,12 @@ fn a_mark_in_the_floors_own_colour_vanishes_in_a_lamplit_room() -> metal::Outcom
     metal::room_and_marks()
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn a_carried_lamp_lights_the_room_and_no_other_and_burns_nothing_white() -> metal::Outcome {
+    metal::carried::rooms()
+}
+
 /// What the scene lends, with nothing in it.
 const LENT: &str = "
 struct ViewRecord { view_proj: mat4x4<f32>, unjittered_view_proj: mat4x4<f32>, previous_view_proj: mat4x4<f32>, camera_xyz_time: vec4<f32> }

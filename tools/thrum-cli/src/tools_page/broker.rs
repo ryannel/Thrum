@@ -8,6 +8,8 @@ use thrum_link::pulse::{Busy, HANGS};
 
 use super::voice::Voice;
 
+use super::changes::{Changes, Reading, What};
+
 const LEASE: Duration = Duration::from_secs(3);
 const MAX_OBSERVATION: Duration = Duration::from_secs(15);
 const MAX_CLIENTS: usize = 8;
@@ -30,6 +32,8 @@ pub(super) struct Broker {
     pub(super) sources: Option<crate::pointed::Sources>,
     /// Whether the person pressed the key that keeps what they just played.
     pub(super) keep: bool,
+    /// What somebody changed by hand, for everybody.
+    pub(super) changes: Changes,
     pub(super) voice: Voice,
     /// The rule that has not come back, so that the game answers nothing.
     hang: Option<Hang>,
@@ -80,6 +84,8 @@ struct Route {
     watch: bool,
     /// Whether the game has been given it.
     sent: bool,
+    /// What the changes made of the answer, before the client has it.
+    reading: Option<Reading>,
 }
 
 impl Broker {
@@ -175,6 +181,7 @@ impl Broker {
         for (_, route) in asked {
             self.answer(&route.client, route.id, fault);
         }
+        self.changes.lost();
         self.outgoing.clear();
     }
 
@@ -229,6 +236,7 @@ impl Broker {
         }
         self.abandon(|_| true);
         self.routes.clear();
+        self.changes.lost();
     }
 
     pub(super) fn poll(&mut self, poll: &Value, internal: bool) -> Option<VecDeque<Value>> {
@@ -316,6 +324,10 @@ impl Broker {
             }
             return;
         }
+        if let Some("changes" | "undo_change" | "keep_change") = request {
+            self.about_changes(client, id, &message);
+            return;
+        }
         let watch = match request {
             Some("watch_entity" | "watch_profile" | "watch_minds" | "watch_pointing") => true,
             Some(
@@ -325,7 +337,7 @@ impl Broker {
                 | "trace_recording" | "input" | "pause" | "resume" | "step" | "mark" | "rewind"
                 | "moment" | "go" | "take_over" | "say" | "set_resource" | "spawn" | "despawn"
                 | "network" | "set_network" | "frame_costs" | "pixel" | "saves" | "screen" | "show"
-                | "world" | "listen" | "listen_to",
+                | "world" | "listen" | "listen_to" | "scene_values" | "set_scene_value",
             ) => false,
             // An experiment keeps the world its turn starts from. Reading it changes nothing.
             Some("take_reload_handoff")
@@ -391,6 +403,26 @@ impl Broker {
             self.reject(client, id, "not-attached", AWAY);
             return;
         }
+        let reading = What::of(&message).map(|what| {
+            let (before, set) = self
+                .changes
+                .take(client, what, message["value"].clone(), false);
+            for (request, reading) in before {
+                self.ask(request, reading);
+            }
+            set
+        });
+        self.send(client, id, watch, message, reading);
+    }
+
+    fn send(
+        &mut self,
+        client: &str,
+        id: u64,
+        watch: bool,
+        mut message: Value,
+        reading: Option<Reading>,
+    ) {
         self.next_id += 1;
         self.routes.insert(
             self.next_id,
@@ -399,10 +431,89 @@ impl Broker {
                 id,
                 watch,
                 sent: false,
+                reading,
             },
         );
         message["id"] = self.next_id.into();
         self.outgoing.push_back(message.to_string());
+    }
+
+    /// Ask the game something that no client waits for.
+    pub(super) fn ask(&mut self, request: Value, reading: Reading) {
+        if self.ready() {
+            self.send("", 0, false, request, Some(reading));
+        }
+    }
+
+    /// The requests about what was changed by hand, which the tool answers.
+    fn about_changes(&mut self, client: &str, id: u64, message: &Value) {
+        let change = message["change"].as_u64().unwrap_or_default();
+        let refused = match message["request"].as_str() {
+            Some("changes") => {
+                let ready = self.ready() && self.hang.is_none();
+                for (request, reading) in self.changes.list(client, id, ready) {
+                    self.ask(request, reading);
+                }
+                return;
+            }
+            Some("keep_change") => self.changes.keep(client, id, change),
+            _ if !self.ready() => {
+                self.reject(client, id, "not-attached", AWAY);
+                return;
+            }
+            _ => self.changes.undo(change).map(|(what, request, to)| {
+                let (_, set) = self.changes.take(client, what, to, true);
+                self.send(client, id, false, request, Some(set));
+            }),
+        };
+        if let Err(why) = refused {
+            self.reject(client, id, "changed-since", &why);
+        }
+    }
+
+    /// Tell everybody but whoever did it that a value was changed, undone or kept. The steps of a slider
+    /// that is dragged are one event for as long as nobody has read it, with where it is now.
+    pub(super) fn changed(&mut self, by: &str, mut event: Value) {
+        for (client, observer) in &mut self.clients {
+            if client == by || client == "reload" {
+                continue;
+            }
+            event["by"] = super::changes::who(by, client).into();
+            let told = json!({"event": "changed", "result": event});
+            let what = |event: &Value| {
+                let result = &event["result"];
+                let parts = [
+                    "setting",
+                    "scene_value",
+                    "scene",
+                    "entity",
+                    "component",
+                    "resource",
+                    "field",
+                    "kept",
+                ];
+                parts.map(|part| result[part].clone())
+            };
+            let last = observer.events.back_mut();
+            if let Some(last) =
+                last.filter(|last| last["event"] == "changed" && what(last) == what(&told))
+            {
+                let from = last["result"]["from"].clone();
+                *last = told;
+                last["result"]["from"] = from;
+            } else if observer.events.len() < MAX_EVENTS {
+                observer.events.push_back(told);
+            }
+        }
+    }
+
+    /// Answer a client's request here, in place of the game.
+    pub(super) fn reply(&mut self, client: &str, id: u64, answer: &Value) {
+        if let Some(observer) = self.clients.get_mut(client) {
+            let mut answer = answer.clone();
+            answer["id"] = id.into();
+            observer.events.push_back(answer);
+        }
     }
 
     fn reject(&mut self, client: &str, id: u64, code: &str, message: &str) {
@@ -462,6 +573,8 @@ impl Broker {
         // A replay's report of the tick it has reached comes before its answer.
         let retire =
             message.get("error").is_some() || !route.watch && message.get("progress").is_none();
+        let reading = route.reading.filter(|_| retire);
+        let changed = reading.and_then(|reading| self.changes.answered(reading, &mut message));
         message["id"] = route.id.into();
         if let Some(sources) = &mut self.sources {
             sources.fill(&mut message);
@@ -474,6 +587,9 @@ impl Broker {
         }
         if retire {
             self.routes.remove(&id);
+        }
+        if let Some((by, event)) = changed {
+            self.changed(&by, event);
         }
     }
 

@@ -175,7 +175,7 @@ fn lamp_shadowed(source: &str, method: LampShadowMethod) -> String {
         (
             "        let irradiance = local_irradiance(source,displacement,distance_squared);",
             "        let arrives = local_irradiance(source,displacement,distance_squared);
-        let irradiance = arrives*lamp_seen(cluster_indices[head.offset+i],world_position,geometric_normal,arrives);",
+        let irradiance = arrives*lamp_seen(select(lamp,256u,own),world_position,geometric_normal,arrives);",
         ),
         (
             "n: vec3<f32>, v: vec3<f32>, world_position: vec3<f32>, screen_position: vec4<f32>)",

@@ -20,6 +20,11 @@ pub(super) struct SceneView {
     /// other scene over the sky.
     pub(super) aimed: bool,
     pub(super) sky: crate::Sky,
+    #[cfg(feature = "dev")]
+    pub(super) lines: super::dev::tuned::Lines,
+    /// The frame functions that take a value of the screen to change it, by its type.
+    #[cfg(feature = "dev")]
+    pub(super) setters: Vec<(std::any::TypeId, &'static str)>,
     pub(super) ground: Option<crate::Ground>,
     pub(super) acoustics: crate::Acoustics,
     pub(super) lens: Option<(crate::Lens, crate::frame::lens::Glass)>,
@@ -675,18 +680,13 @@ impl TestGame {
         let screen = &mut self.screen;
         #[cfg(feature = "multiplayer")]
         screen.prediction.draw(dt);
-        let looks = screen.looks.get_mut();
-        // A clip or a flash outlasts its picture, so its slot is freed with its entity;
-        // a slot only this picture dressed is freed at the next picture's start.
-        looks.dressing.retain(|entity, dressing| {
-            dressing.playing.is_none() && dressing.flash.is_none()
-                || world.handle(entity.stable()).is_some()
-        });
-        // A scene can draw as many sprites in a picture as it can hold entities.
-        looks.sprite_limit = world.capacity();
+        screen.looks.get_mut().fit(&world);
         let effective_viewport = viewport.or(screen.test_window);
         if entering {
             self.views[state.scene].start(screen, effective_viewport);
+            #[cfg(feature = "dev")]
+            self.tuned
+                .again(&self.authority.program, state.scene, screen, &mut self.look);
             self.shown_scene = Some(entry);
         } else if let Some(viewport) = effective_viewport
             && let Some(mut camera) = screen.value::<crate::Camera2d>()
@@ -2254,6 +2254,22 @@ impl TestGame {
             (!state.tree.is_disabled(entity))
                 .then(|| showing.shown::<crate::Transform3d>(handle, entity))?
         };
+        let carrier = |entity| {
+            let mut above =
+                std::iter::successors(standing.parent(entity), |of| standing.parent(*of));
+            above.find_map(|person| {
+                let handle = standing.handle(person)?;
+                let walks = page.component::<Stored<crate::Figure>>(handle).is_some()
+                    || page.component::<Stored<crate::Walker3d>>(handle).is_some();
+                let model = page
+                    .component::<Stored<crate::Model>>(handle)
+                    .filter(|_| walks)?;
+                let stood = showing.shown::<crate::Transform3d>(handle, person)?;
+                Some(crate::frame::light3d::Carrier::round(
+                    person, &model.0, &stood,
+                ))
+            })
+        };
         let drawn = looks.drawn3d.as_ref();
         let diagnostic = lamps.gather(
             &crate::frame::light3d::LightScene3d {
@@ -2264,6 +2280,9 @@ impl TestGame {
                 models: &looks.models,
                 level: &state.level3d.recipe,
                 place: &place,
+                carrier: &carrier,
+                attached: &|carriers| standing.carried_by(carriers.iter().copied()),
+                seconds: screen.seconds_f64,
             },
             drawn.map_or(&[], |drawn| &drawn.shown_lights),
         );

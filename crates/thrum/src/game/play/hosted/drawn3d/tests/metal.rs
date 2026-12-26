@@ -11,6 +11,8 @@ use super::{
 };
 use crate::prelude::*;
 
+pub(super) mod carried;
+
 pub(super) type Outcome<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 const EXTENT: [u32; 2] = [160, 90];
@@ -45,17 +47,7 @@ fn room(scene: &mut Scene) {
     scene.sky(Sky::night());
     scene.camera(Camera3d::looking_at([0.0, 2.2, 2.2], [0.0, 0.4, -1.0]).fov(60.0));
     scene.on_enter(|mut level: LevelMut3d<'_>, mut entities: Entities<'_>| {
-        for (size, at, color) in [
-            (vec3(6, 0.2, 6), vec3(0, -0.1, 0), FLOOR),
-            (vec3(6, 0.2, 6), vec3(0, 3.1, 0), PLASTER),
-            (vec3(6, 3.4, 0.3), vec3(0, 1.5, -3.15), PLASTER),
-            (vec3(6, 3.4, 0.3), vec3(0, 1.5, 3.15), PLASTER),
-            (vec3(0.3, 3.4, 6), vec3(-3.15, 1.5, 0), PLASTER),
-            (vec3(0.3, 3.4, 6), vec3(3.15, 1.5, 0), PLASTER),
-        ] {
-            let block = Model::cuboid(size.x, size.y, size.z).material(color);
-            level.add(block, Transform3d::from(at), Layer::new("wall"));
-        }
+        enclose(&mut level);
         for lamp in 0..25 {
             let at = vec3(num(1.2) * (lamp % 5 - 2), 2.9, num(1.2) * (lamp / 5 - 2));
             entities.spawn((
@@ -84,6 +76,21 @@ fn room(scene: &mut Scene) {
                 .scale(1.6);
         }
     });
+}
+
+/// Six metres square and three high, with nothing open.
+fn enclose(level: &mut LevelMut3d<'_>) {
+    for (size, at, color) in [
+        (vec3(6, 0.2, 6), vec3(0, -0.1, 0), FLOOR),
+        (vec3(6, 0.2, 6), vec3(0, 3.1, 0), PLASTER),
+        (vec3(6, 3.4, 0.3), vec3(0, 1.5, -3.15), PLASTER),
+        (vec3(6, 3.4, 0.3), vec3(0, 1.5, 3.15), PLASTER),
+        (vec3(0.3, 3.4, 6), vec3(-3.15, 1.5, 0), PLASTER),
+        (vec3(0.3, 3.4, 6), vec3(3.15, 1.5, 0), PLASTER),
+    ] {
+        let block = Model::cuboid(size.x, size.y, size.z).material(color);
+        level.add(block, Transform3d::from(at), Layer::new("wall"));
+    }
 }
 
 pub(super) fn room_and_marks() -> Outcome {

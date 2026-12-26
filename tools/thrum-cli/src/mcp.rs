@@ -524,6 +524,7 @@ impl<'a> Session<'a> {
             "check" => return Ok(self.check(input["cook"] == true)),
             "scenes" => return self.scenes(),
             "settings" if input["operation"] == "set" => return self.set_setting(input),
+            "settings" => return self.settings(input),
             "catalog" => return self.catalog(&input),
             "docs" => return self.docs(&input),
             "describe" => {
@@ -577,7 +578,6 @@ impl<'a> Session<'a> {
                 | "picture" | "watch_entity" | "pixel",
                 _,
             ) => name,
-            ("settings", "list" | "") => "settings",
             ("time", "pause") => "pause",
             ("time", "resume") => "resume",
             ("time", "step") => "step",
@@ -591,6 +591,9 @@ impl<'a> Session<'a> {
             ("edit", "resource") => "set_resource",
             ("edit", "spawn") => "spawn",
             ("edit", "despawn") => "despawn",
+            ("changes", "list" | "") => "changes",
+            ("changes", "undo") => "undo_change",
+            ("changes", "keep") => "keep_change",
             ("network", "get" | "") => "network",
             ("network", "set") => "set_network",
             _ => return Err(format!("unknown operation for {name}").into()),
@@ -598,9 +601,42 @@ impl<'a> Session<'a> {
         self.wire(request, input)
     }
 
+    /// The game's settings, with the numbers of a 3D scene's sky, camera and look under `scene`.
+    fn settings(&mut self, input: Value) -> Result<Value> {
+        let mut reply = self.wire("settings", input)?;
+        if reply["result"].is_object() && !matches!(self.running, Some(Connection::Scene(_))) {
+            let scene = self.wire("scene_values", json!({}))?;
+            if scene["result"]["controls"]
+                .as_array()
+                .is_some_and(|rows| !rows.is_empty())
+            {
+                reply["result"]["scene"] = scene["result"].clone();
+            }
+        }
+        Ok(reply)
+    }
+
     /// Set a setting and answer with the value it then holds, which its range may have changed.
-    fn set_setting(&mut self, input: Value) -> Result<Value> {
+    fn set_setting(&mut self, mut input: Value) -> Result<Value> {
         let key = input["key"].clone();
+        let of_the_scene = ["sky.", "look.", "camera."];
+        if of_the_scene
+            .iter()
+            .any(|group| key.as_str().is_some_and(|key| key.starts_with(group)))
+        {
+            // A game may have a setting of its own by that name, which comes first.
+            let listed = self.settings(json!({}))?;
+            let has = |rows: &Value| {
+                rows.as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|row| row["key"] == key)
+            };
+            if !has(&listed["result"]["controls"]) && has(&listed["result"]["scene"]["controls"]) {
+                input["scene"] = listed["result"]["scene"]["scene"].clone();
+                return self.wire("set_scene_value", input);
+            }
+        }
         let mut reply = self.wire("set_setting", input)?;
         // One that waits for a recorded turn's next tick is not in the world to be read yet.
         if reply.get("error").is_none() && reply["result"].is_null() {
@@ -1243,6 +1279,7 @@ impl<'a> Session<'a> {
         };
         self.generation += 1;
         let tools = game.tools.address.clone();
+        game.tools.bridge.writes_source(self.copy.is_none());
         let slots = game.slots().map(|(folder, own)| {
             let mut slots = json!({"folder": folder});
             if own {
