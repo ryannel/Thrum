@@ -447,8 +447,9 @@ in flight, and drops a silent page after 3 seconds.
 **What is tuned by hand** is one list (`tools_page/changes.rs`), kept in the broker because every client's edit passes
 through it. Before a first edit the broker asks the game what the value was and which line made its owner. A second thread
 (`changes/keeper.rs`) reads the maker's files, so a save of theirs never waits on the link. `written.rs` parses the source with
-`syn`, follows a value through constants, `let`s, functions without arguments and the row of a table, and replaces the
-bytes of that one number. A line that made an entity is followed through every save since. Anything else is refused with
+`syn`, follows a value through constants, `let`s, functions without arguments, the maker's own constructors and the row
+of a table, and replaces the bytes of that one number. On the way it notes how many places read each name, which is
+counted once for each save, and what type a number without a point has there. A line that made an entity is followed through every save since. Anything else is refused with
 the place that works it out, and what would change more than was asked is refused once with what that is. A change's
 number is new with every step, so nobody undoes or keeps what he has not seen. The sky, camera and exposure of a scene
 have no owner in the world, so the game holds what was tuned of them (`game/dev/tuned.rs`) over a restart and a rebuild,

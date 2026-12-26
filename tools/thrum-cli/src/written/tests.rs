@@ -274,7 +274,7 @@ fn a_component_is_kept_where_its_entity_was_made() {
         points
             .write(&json!(9.5))
             .unwrap_err()
-            .contains("whole numbers")
+            .contains("a whole number")
     );
     let torch = made("entities.spawn(torch");
     let gold = json!({"color": [1.0, 0.584, 0.078, 1.0], "lumens": 800.0, "reach": 4.5});
@@ -352,4 +352,257 @@ fn a_file_that_was_saved_meanwhile_is_left_alone() {
         fs::read_to_string(root.join("src/rules.rs")).unwrap(),
         edited
     );
+}
+
+const YARD: &str = r#"use thrum::prelude::*;
+
+const PERCH: i32 = 2;
+const DEEP: u32 = 3;
+const JUMP: i32 = 8;
+const ROWS: usize = 3;
+const POSTS: [[i32; 3]; 2] = [[1, 2, 3], [4, 5, 6]];
+const FLOOR: [Num; ROWS] = [num(0.0); ROWS];
+
+#[derive(Settings)]
+struct Feel {
+    #[slider(4..=14, default = JUMP)]
+    jump: Num,
+}
+
+impl Mover {
+    fn new(speed: impl Into<Num>, reach: Num) -> Self {
+        Self { speed: speed.into(), reach, turn: num(4.0), lift: reach * 2 }
+    }
+    fn quick(speed: i32) -> Self {
+        Self::new(speed, num(1.0))
+    }
+}
+impl Health {
+    fn full(points: u32) -> Self {
+        Self { points, most: points }
+    }
+}
+
+fn lantern() -> Light3d {
+    Light3d::point(FIRE, 5).lumens(700)
+}
+fn ember() -> Light3d {
+    Light3d::glow(3)
+}
+
+fn yard(mut entities: Entities) {
+    entities.spawn((Transform3d::at(1.6, PERCH, 7.2), lantern(), Mover { depth: num(2) }));
+    entities.spawn((Transform3d::at(0, 0, DEEP), lantern(), Named { text: "Ann" }));
+    let high = 2.0;
+    entities.spawn((Transform3d::at(1, high, 0), Mover::new(num(4.0), num(9.0)), ember()));
+    entities.spawn((Transform3d::at(2, high, 0), Health::full(100), Shape2d::circle(0.5)));
+    let low: i32 = 1;
+    entities.spawn((Transform3d::at(3, low, 0), Mover::quick(4), Grid { rows: ROWS }, ember()));
+    let once = 6;
+    entities.spawn(Transform3d::at(5, once, 0));
+    for [x, y, z] in POSTS {
+        entities.spawn(Transform3d::at(x, y, z));
+    }
+}
+"#;
+
+/// What the line of the yard that has this in it becomes when a field is kept, and what is said before.
+fn yard(like: &str, of: &str, held: Value, to: Value) -> Result<(String, Option<String>), String> {
+    let root = Scratch::new("yard");
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/rules.rs"), YARD).unwrap();
+    let sources = Sources::read(root.path()).unwrap();
+    let (component, field) = of.split_once('.').unwrap();
+    let field: Vec<_> = field.split('.').map(str::to_owned).collect();
+    let made = YARD[..YARD.find(like).unwrap()].lines().count();
+    let thing = Thing {
+        made: Some(("src/rules.rs".into(), made)),
+        of_line: 1,
+        ..Thing::default()
+    };
+    let spot = sources.component(&thing, component, &field, &held)?;
+    spot.write(&to)?;
+    Ok((kept(&root, &sources, &spot, &to), spot.also))
+}
+
+fn at(x: f64, y: f64, z: f64) -> Value {
+    json!({"position": {"x": x, "y": y, "z": z}})
+}
+
+#[test]
+fn a_whole_number_stays_one_where_its_type_wants_it() {
+    let refused = |like: &str, of: &str, held: Value, to: Value| {
+        let why = yard(like, of, held, to).unwrap_err();
+        assert!(why.contains("the source has a"), "{why}");
+    };
+    let perch = "at(1.6, PERCH";
+    refused(
+        perch,
+        "Transform3d.position.y",
+        at(1.6, 2.0, 7.2),
+        json!(2.5),
+    );
+    let three = yard(perch, "Transform3d.position.y", at(1.6, 2.0, 7.2), json!(3));
+    assert_eq!(three, Ok(("const PERCH: i32 = 3;".into(), None)));
+    refused(
+        "at(0, 0, DEEP",
+        "Transform3d.position.z",
+        at(0.0, 0.0, 3.0),
+        json!(-1),
+    );
+    refused(
+        "at(3, low",
+        "Transform3d.position.y",
+        at(3.0, 1.0, 0.0),
+        json!(1.5),
+    );
+    refused(
+        "at(x, y",
+        "Transform3d.position.y",
+        at(4.0, 5.0, 6.0),
+        json!(5.5),
+    );
+    // What is only handed to the SDK is converted there.
+    let once = yard(
+        "at(5, once",
+        "Transform3d.position.y",
+        at(5.0, 6.0, 0.0),
+        json!(6.5),
+    );
+    assert_eq!(once, Ok(("let once = 6.5;".into(), None)));
+    let depth = yard(perch, "Mover.depth", json!({"depth": 2.0}), json!(2.5)).unwrap();
+    assert!(depth.0.contains("depth: num(2.5)"));
+    // The list would have one more than its three.
+    let rows = yard("at(3, low", "Grid.rows", json!({"rows": 3}), json!(4)).unwrap_err();
+    assert!(
+        rows.contains("ROWS, which is the length of a list"),
+        "{rows}"
+    );
+
+    let root = Scratch::new("yard");
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/rules.rs"), YARD).unwrap();
+    let sources = Sources::read(root.path()).unwrap();
+    let jump = sources.setting("feel.jump", &json!({})).unwrap();
+    assert!(jump.write(&json!(8.5)).is_err());
+    assert_eq!(jump.write(&json!(9)).unwrap(), "9");
+}
+
+#[test]
+fn whatever_gives_two_things_their_number_says_so_first() {
+    let lamp = json!({"lumens": 700.0, "reach": 5.0});
+    let (line, also) = yard("at(1.6, PERCH", "Light3d.lumens", lamp, json!(5000)).unwrap();
+    assert_eq!(line, "Light3d::point(FIRE, 5).lumens(5000)");
+    assert_eq!(
+        also.unwrap(),
+        "lantern is used in 2 places, which all change with it"
+    );
+    // A call that nobody wrote yet is everybody's as well.
+    let ember = json!({"lumens": 800.0, "reach": 3.0});
+    let (line, also) = yard("at(1, high", "Light3d.lumens", ember, json!(90)).unwrap();
+    assert_eq!(line, "Light3d::glow(3).lumens(90)");
+    assert!(also.unwrap().starts_with("ember is used in 2 places"));
+    let high = yard(
+        "at(1, high",
+        "Transform3d.position.y",
+        at(1.0, 2.0, 0.0),
+        json!(3),
+    );
+    let (line, also) = high.unwrap();
+    assert_eq!(line, "let high = 3.0;");
+    assert!(also.unwrap().starts_with("high is used in 2 places"));
+}
+
+#[test]
+fn a_constructor_is_read_and_not_guessed_at() {
+    let mover = || json!({"speed": 4.0, "reach": 9.0, "turn": 4.0, "lift": 18.0});
+    let new = |field: &str, to: Value| yard("at(1, high", field, mover(), to);
+    let (line, also) = new("Mover.speed", json!(1)).unwrap();
+    assert!(
+        line.contains("Mover::new(num(1.0), num(9.0))") && also.is_none(),
+        "{also:?}"
+    );
+    let (line, also) = new("Mover.turn", json!(1)).unwrap();
+    assert!(line.contains("turn: num(1.0)"), "{line}");
+    assert_eq!(
+        also.unwrap(),
+        "Mover::new is used in 2 places, which all change with it"
+    );
+    assert!(
+        new("Mover.reach", json!(5))
+            .unwrap()
+            .1
+            .unwrap()
+            .starts_with("reach of Mover::new is used in 2")
+    );
+    assert!(
+        new("Mover.lift", json!(5))
+            .unwrap_err()
+            .ends_with("works it out: reach * 2")
+    );
+
+    let quick = json!({"speed": 4.0, "reach": 1.0, "turn": 4.0});
+    let (line, also) = yard("at(3, low", "Mover.speed", quick.clone(), json!(5)).unwrap();
+    assert!(
+        line.contains("Mover::quick(5)") && also.is_none(),
+        "{line} {also:?}"
+    );
+    assert!(yard("at(3, low", "Mover.speed", quick, json!(5.5)).is_err());
+
+    let health = json!({"points": 100, "most": 100});
+    let (line, also) = yard("at(2, high", "Health.points", health, json!(40)).unwrap();
+    assert!(line.contains("Health::full(40)"));
+    assert_eq!(
+        also.unwrap(),
+        "points of Health::full is used in 2 places, which all change with it"
+    );
+    let text = yard(
+        "at(0, 0, DEEP",
+        "Named.text",
+        json!({"text": "Ann"}),
+        json!("Bea"),
+    );
+    assert_eq!(
+        text.unwrap_err(),
+        "src/rules.rs:39 says \"Ann\", and Keep writes no text"
+    );
+    // One that is not the maker's is a guess, and says so.
+    let circle = json!({"radius": 0.5});
+    let (line, also) = yard("at(2, high", "Shape2d.radius", circle, json!(1)).unwrap();
+    assert!(line.contains("circle(1.0)") && also.unwrap().contains("only taken for its radius"));
+}
+
+#[test]
+fn a_list_that_is_asked_for_again_reads_no_source_again() {
+    let (_root, sources) = game();
+    // Every text that is read as Rust on this thread has its place after the one before.
+    let end = || {
+        let token: proc_macro2::TokenStream = "x".parse().unwrap();
+        let said = format!("{:?}", token.into_iter().next().unwrap().span());
+        let digits: String = said.chars().skip_while(|c| !c.is_ascii_digit()).collect();
+        let first = digits.split("..").next().unwrap();
+        first.parse::<usize>().unwrap()
+    };
+    let before = end();
+    let lamp = made("entities.spawn((\n");
+    let light = json!({"color": [1.0, 0.25, 0.01, 1.0], "lumens": 5000.0});
+    for _ in 0..20 {
+        let _jump = sources.setting("feel.jump", &json!({})).unwrap();
+        let field = ["color".to_owned(), "2".to_owned()];
+        let _warm = sources.component(&lamp, "Light3d", &field, &light).unwrap();
+    }
+    assert!(end() - before < 4, "only the mark itself was read");
+}
+
+#[test]
+fn the_mark_before_a_text_moves_no_place() {
+    let (root, _) = game();
+    let path = root.join("src/rules.rs");
+    fs::write(&path, format!("\u{feff}{RULES}")).unwrap();
+    let sources = Sources::read(root.path()).unwrap();
+    let spot = sources.setting("feel.speed", &json!({})).unwrap();
+    sources.put(&spot, "3.5").unwrap();
+    let wanted = RULES.replace("default = 5.0", "default = 3.5");
+    let after = fs::read_to_string(&path).unwrap();
+    assert_eq!(after.strip_prefix('\u{feff}'), Some(&*wanted));
 }

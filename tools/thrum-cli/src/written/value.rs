@@ -1,28 +1,95 @@
 //! Follow a value from the call that made something to the number that says it: through constants, plain
-//! `let`s, a function without arguments and the row of a table that a loop goes over.
+//! `let`s, a function without arguments, the maker's own constructors and the row of a table that a loop
+//! goes over.
 
-use proc_macro2::{Span, TokenStream, TokenTree};
+use std::rc::Rc;
+
+use proc_macro2::{TokenStream, TokenTree};
 use serde_json::Value;
-use syn::{
-    Block, Expr, Lit, Pat, Stmt,
-    spanned::Spanned as _,
-    visit::{self, Visit},
-};
+use syn::{Block, Expr, Lit, Pat, Stmt, Type, spanned::Spanned as _, visit::Visit};
 
-use super::{Form, Sources, Spot, Thing, near, number_of};
+use super::{
+    Form, Sources, Spot, Thing, Whole,
+    names::{Calls, Constants, Functions, Locals, Loops, Methods, Names, Places},
+    near, number_of,
+};
 
 type Told<T> = Result<T, String>;
 
-/// Where an expression stands: its file, and the function whose `let`s and loops it sees.
-#[derive(Clone, Copy)]
+/// Where an expression stands, and what is known of how it was come to.
+#[derive(Clone)]
 pub(super) struct Within<'a> {
     file: usize,
+    /// The function whose `let`s and loops it sees.
     body: Option<&'a Block>,
+    /// What a call gave that function.
+    given: Option<Rc<Given<'a>>>,
+    /// What a number without a point is, where it is written just there.
+    whole: Whole,
+    /// What else changes with the names that led here.
+    shared: Vec<String>,
+    /// The other things that the line or the prefab made.
+    others: Option<String>,
 }
 
-impl Within<'_> {
+/// A call of one of the maker's own functions.
+struct Given<'a> {
+    /// `Health::full`
+    name: String,
+    parameters: Vec<(String, &'a Type)>,
+    arguments: Vec<&'a Expr>,
+    from: Within<'a>,
+}
+
+impl<'a> Within<'a> {
+    /// The default of a slider, which any number can be.
     pub(super) const fn file(file: usize) -> Self {
-        Self { file, body: None }
+        Self::new(file, None)
+    }
+
+    const fn new(file: usize, body: Option<&'a Block>) -> Self {
+        Self {
+            file,
+            body,
+            given: None,
+            whole: Whole::Any,
+            shared: Vec::new(),
+            others: None,
+        }
+    }
+
+    /// The same place, where a number without a point is this.
+    fn taking(&self, whole: Whole) -> Self {
+        Self {
+            whole,
+            ..self.clone()
+        }
+    }
+
+    /// The same place, come to by a name that so many places read.
+    fn by(&self, name: &str, reads: usize) -> Self {
+        let mut next = self.clone();
+        if reads > 1 {
+            next.shared.push(format!(
+                "{name} is used in {reads} places, which all change with it"
+            ));
+        }
+        next
+    }
+
+    fn of(mut self, many: u64, how: &str) -> Self {
+        self.others = (many > 1).then(|| {
+            format!(
+                "{} others {how} and get it too, at the next start of the scene",
+                many - 1
+            )
+        });
+        self
+    }
+
+    fn also(&self) -> Option<String> {
+        let all: Vec<_> = self.shared.iter().chain(&self.others).cloned().collect();
+        (!all.is_empty()).then(|| all.join(", and "))
     }
 }
 
@@ -102,6 +169,32 @@ fn chain(mut expr: &Expr) -> (&Expr, Vec<&syn::ExprMethodCall>) {
     (expr, calls)
 }
 
+/// What a number without a point is, where a call that sets this component takes it.
+fn taken(component: &str) -> Whole {
+    let converts = matches!(
+        component,
+        "Transform2d" | "Transform3d" | "Light2d" | "Light3d" | "Sky" | "Look" | "Camera3d"
+    );
+    if converts { Whole::Any } else { Whole::ITS_OWN }
+}
+
+/// The name of the type that the numbers of this one have.
+fn numbers_of(mut of: &Type) -> Whole {
+    loop {
+        of = match of {
+            Type::Array(list) => &list.elem,
+            Type::Slice(list) => &list.elem,
+            Type::Reference(to) => &to.elem,
+            Type::Paren(inner) => &inner.elem,
+            Type::Group(inner) => &inner.elem,
+            Type::Path(path) => return Whole::Of(last(&path.path)),
+            // `impl Into<Num>`
+            Type::ImplTrait(_) => return Whole::Any,
+            _ => return Whole::unknown(),
+        };
+    }
+}
+
 /// The expression without its parentheses, borrows and copies.
 fn bare(mut expr: &Expr) -> &Expr {
     loop {
@@ -114,14 +207,14 @@ fn bare(mut expr: &Expr) -> &Expr {
     }
 }
 
-fn last(path: &syn::Path) -> String {
+pub(super) fn last(path: &syn::Path) -> String {
     path.segments
         .last()
         .map_or_default(|part| part.ident.to_string())
 }
 
 /// `Transform3d` and `at` of `Transform3d::at`.
-fn two(path: &syn::Path) -> (String, String) {
+pub(super) fn two(path: &syn::Path) -> (String, String) {
     let before = path.segments.iter().rev().nth(1);
     (
         before.map_or_default(|part| part.ident.to_string()),
@@ -171,23 +264,16 @@ impl Sources {
             held,
         };
         let mut unsaid = None;
-        let of_line = (thing.of_line, "came from the same line");
-        for (within, bundle) in self.spawns(thing)? {
+        let from_line = self.spawns(thing)?.into_iter();
+        let from_line = from_line
+            .map(|(within, made)| (within.of(thing.of_line, "came from the same line"), made));
+        let prefab = thing.prefab.as_ref().and_then(|name| self.prefab(name));
+        let prefab = prefab
+            .map(|(within, made)| (within.of(thing.of_prefab, "are of the same prefab"), made));
+        for (within, bundle) in from_line.chain(prefab) {
             match self.search(within, bundle, &asked, 0)? {
                 Some(Found::Said(within, said, rest)) => {
-                    return self.value(within, said, &asked, rest, of_line);
-                }
-                Some(Found::Unsaid(within, made)) => unsaid = unsaid.or(Some((within, made))),
-                None => {}
-            }
-        }
-        if let Some(name) = &thing.prefab
-            && let Some((within, bundle)) = self.prefab(name)
-        {
-            match self.search(within, bundle, &asked, 0)? {
-                Some(Found::Said(within, said, rest)) => {
-                    let others = (thing.of_prefab, "are of the same prefab");
-                    return self.value(within, said, &asked, rest, others);
+                    return self.value(within, said, &asked, rest);
                 }
                 Some(Found::Unsaid(within, made)) => unsaid = unsaid.or(Some((within, made))),
                 None => {}
@@ -200,7 +286,7 @@ impl Sources {
                 None => format!("no line of src says {named} of it"),
             });
         };
-        self.addition(within, made, &asked)
+        self.addition(&within, made, &asked)
     }
 
     /// The place of a number of the running scene's sky, camera or look, from the line that names it.
@@ -242,15 +328,9 @@ impl Sources {
         else {
             return Err(format!("{file}:{line} no longer has the call that says it"));
         };
-        let within = Within {
-            file: at,
-            body: *body,
-        };
-        match self.search(within, said, &asked, 0)? {
-            Some(Found::Said(within, said, rest)) => {
-                self.value(within, said, &asked, rest, (1, ""))
-            }
-            Some(Found::Unsaid(within, made)) => self.addition(within, made, &asked),
+        match self.search(Within::new(at, *body), said, &asked, 0)? {
+            Some(Found::Said(within, said, rest)) => self.value(within, said, &asked, rest),
+            Some(Found::Unsaid(within, made)) => self.addition(&within, made, &asked),
             None => Err(format!(
                 "{}:{line} says {}",
                 file,
@@ -266,26 +346,28 @@ impl Sources {
             field,
             held,
         };
+        let mut found = Vec::new();
         for (at, file) in self.files.iter().enumerate() {
-            let mut calls = Calls {
-                line: None,
-                body: None,
-                found: Vec::new(),
-            };
-            calls.visit_file(&file.rust);
-            for (_, body, args) in calls
-                .found
+            for (_, body, args) in Calls::all(&file.rust)
                 .into_iter()
                 .filter(|(call, ..)| call == "resource")
             {
-                let within = Within { file: at, body };
                 let Some(given) = args.first() else { continue };
                 if let Some(Found::Said(within, said, rest)) =
-                    self.search(within, given, &asked, 0)?
+                    self.search(Within::new(at, body), given, &asked, 0)?
                 {
-                    return self.value(within, said, &asked, rest, (1, ""));
+                    found.push((within, said, rest));
                 }
             }
+        }
+        let many = found.len();
+        if let Some((mut within, said, rest)) = found.into_iter().next() {
+            if many > 1 {
+                within.shared.push(format!(
+                    "{many} lines of src give {name}, and this is the first of them"
+                ));
+            }
+            return self.value(within, said, &asked, rest);
         }
         Err(format!(
             "no line of src that gives {name} says {} of it",
@@ -315,25 +397,18 @@ impl Sources {
             let mut calls = Calls::at(*line);
             calls.visit_file(&self.files[at].rust);
             for (_, body, args) in calls.found {
-                found.extend(args.into_iter().map(|arg| (Within { file: at, body }, arg)));
+                found.extend(args.into_iter().map(|arg| (Within::new(at, body), arg)));
             }
             return Ok(found);
         }
         // A player's character is made by the SDK, from what one call of the scene names.
         for (at, file) in self.files.iter().enumerate() {
-            let mut calls = Calls {
-                line: None,
-                body: None,
-                found: Vec::new(),
-            };
-            calls.visit_file(&file.rust);
-            let players = calls
-                .found
+            let players = Calls::all(&file.rust)
                 .into_iter()
                 .filter(|(name, ..)| name == "players.spawn");
             found.extend(players.flat_map(|(_, body, args)| {
                 args.into_iter()
-                    .map(move |arg| (Within { file: at, body }, arg))
+                    .map(move |arg| (Within::new(at, body), arg))
             }));
         }
         Ok(if found.len() == 1 { found } else { Vec::new() })
@@ -347,18 +422,12 @@ impl Sources {
             .find_map(|file| prefab_constant(&file.rust, name))?;
         let mut found = Vec::new();
         for (at, file) in self.files.iter().enumerate() {
-            let mut calls = Calls {
-                line: None,
-                body: None,
-                found: Vec::new(),
-            };
-            calls.visit_file(&file.rust);
-            for (call, body, args) in calls.found {
+            for (call, body, args) in Calls::all(&file.rust) {
                 if call == "prefab"
                     && let [Expr::Path(path), bundle] = args[..]
                     && last(&path.path) == constant
                 {
-                    found.push((Within { file: at, body }, bundle));
+                    found.push((Within::new(at, body), bundle));
                 }
             }
         }
@@ -379,7 +448,7 @@ impl Sources {
         let expr = bare(expr);
         if let Expr::Tuple(parts) = expr {
             for part in &parts.elems {
-                if let Some(found) = self.search(within, part, asked, depth + 1)? {
+                if let Some(found) = self.search(within.clone(), part, asked, depth + 1)? {
                     return Ok(Some(found));
                 }
             }
@@ -388,78 +457,98 @@ impl Sources {
         let (root, calls) = chain(expr);
         let field = asked.field.first().map_or_default(String::as_str);
         let place = matches!(asked.component, "Transform2d" | "Transform3d") && field == "position";
+        let taking = within.taking(taken(asked.component));
+        let said = |arg: Option<&&'a Expr>, followed| {
+            Ok(arg.map(|arg| Found::Said(taking.clone(), *arg, followed)))
+        };
         // The last call has the last word.
         for call in calls.iter().rev() {
             let name = call.method.to_string();
             let args: Vec<_> = call.args.iter().collect();
             if name == "with" {
                 for arg in &args {
-                    if let Some(found) = self.search(within, arg, asked, depth + 1)? {
+                    if let Some(found) = self.search(within.clone(), arg, asked, depth + 1)? {
                         return Ok(Some(found));
                     }
                 }
             } else if place && name == "at" {
-                return Ok(axis(asked)
-                    .and_then(|axis| args.get(axis))
-                    .map(|arg| Found::Said(within, arg, 2)));
+                return said(axis(asked).and_then(|axis| args.get(axis)), 2);
             } else if place && name == "at_point" {
-                return Ok(args.first().map(|arg| Found::Said(within, arg, 1)));
+                return said(args.first(), 1);
             }
         }
+        // Inside a constructor of the component, `Self` is its name.
+        let is_it =
+            |name: &str| name == asked.component || name == "Self" && within.given.is_some();
+        let set = set_by(&calls, asked);
         let of_component = match root {
-            Expr::Call(call) => match &*call.func {
-                Expr::Path(path) => {
-                    let (of, name) = two(&path.path);
-                    let args: Vec<_> = call.args.iter().collect();
-                    if of == asked.component {
-                        if let Some(set) = set_by(within, &calls, asked) {
-                            return Ok(Some(set));
-                        }
-                        if place && name == "at" {
-                            return Ok(axis(asked)
-                                .and_then(|axis| args.get(axis))
-                                .map(|arg| Found::Said(within, arg, 2)));
-                        }
-                        if place && name == "from" {
-                            return Ok(args.first().map(|arg| Found::Said(within, arg, 1)));
-                        }
-                        let known =
-                            argument(&of, &name, field).and_then(|at| args.get(at).copied());
-                        if let Some(arg) = known.or_else(|| only(&args, asked)) {
-                            return Ok(Some(Found::Said(within, arg, 1)));
-                        }
-                        true
-                    } else if name == asked.component && of.is_empty() {
-                        let arg = field.parse::<usize>().ok().and_then(|at| args.get(at));
-                        return Ok(arg.map(|arg| Found::Said(within, arg, 1)));
-                    } else if args.is_empty()
-                        && let Some((within, tail)) = self.function(&name)
-                    {
-                        return self.search(within, tail, asked, depth + 1);
-                    } else if name == "new" {
-                        // `PrefabDef::new((..))` and its like hold what they are given.
+            Expr::Call(call) => {
+                let Expr::Path(path) = &*call.func else {
+                    return Ok(None);
+                };
+                let (of, name) = two(&path.path);
+                let args: Vec<_> = call.args.iter().collect();
+                if is_it(&of) {
+                    if set.is_some() {
+                        return said(set.as_ref(), 1);
+                    }
+                    if place && name == "at" {
+                        return said(axis(asked).and_then(|axis| args.get(axis)), 2);
+                    }
+                    if place && name == "from" {
+                        return said(args.first(), 1);
+                    }
+                    if let Some(at) = argument(&of, &name, field) {
+                        return said(args.get(at), 1);
+                    }
+                    if let Some((within, tail)) = self.constructor(&within, asked, &name, &args)? {
+                        let found = self.search(within.clone(), tail, asked, depth + 1)?;
+                        return found.map(Some).ok_or_else(|| self.works_out(&within, tail));
+                    }
+                    if let Some(arg) = only(&args, asked) {
+                        let mut within = taking.clone();
+                        within.shared.push(format!(
+                            "{} of {of}::{name} is only taken for its {field}, because it is the same number",
+                            words(arg, &self.files[within.file].text)
+                        ));
+                        return Ok(Some(Found::Said(within, arg, 1)));
+                    }
+                    true
+                } else if of.is_empty() && is_it(&name) {
+                    let arg = field.parse::<usize>().ok().and_then(|at| args.get(at));
+                    return Ok(arg.map(|arg| Found::Said(within.taking(Whole::ITS_OWN), arg, 1)));
+                } else if args.is_empty()
+                    && let Some((within, tail)) = self.function(&within, &name)
+                {
+                    return self.search(within, tail, asked, depth + 1);
+                } else {
+                    // `PrefabDef::new((..))` and its like hold what they are given.
+                    if name == "new" {
                         for arg in &args {
-                            if let Some(found) = self.search(within, arg, asked, depth + 1)? {
+                            if let Some(found) =
+                                self.search(within.clone(), arg, asked, depth + 1)?
+                            {
                                 return Ok(Some(found));
                             }
                         }
-                        false
-                    } else {
-                        false
                     }
+                    false
                 }
-                _ => false,
-            },
-            Expr::Struct(made) if last(&made.path) == asked.component => {
-                if let Some(set) = set_by(within, &calls, asked) {
-                    return Ok(Some(set));
+            }
+            Expr::Struct(made) if is_it(&last(&made.path)) => {
+                if set.is_some() {
+                    return said(set.as_ref(), 1);
                 }
-                let said = made.fields.iter().find(|one| match &one.member {
+                let own = made.fields.iter().find(|one| match &one.member {
                     syn::Member::Named(name) => name == field,
                     syn::Member::Unnamed(at) => at.index.to_string() == field,
                 });
-                if let Some(said) = said {
-                    return Ok(Some(Found::Said(within, &said.expr, 1)));
+                if let Some(own) = own {
+                    return Ok(Some(Found::Said(
+                        within.taking(Whole::ITS_OWN),
+                        &own.expr,
+                        1,
+                    )));
                 }
                 if let Some(rest) = &made.rest {
                     return Ok(match self.search(within, rest, asked, depth + 1)? {
@@ -471,165 +560,218 @@ impl Sources {
                 false
             }
             Expr::Path(path) => {
-                let name = last(&path.path);
-                if let Some(set) = set_by(within, &calls, asked)
-                    && self.makes(within, root, asked.component)
+                let behind = self.behind(&within, &path.path);
+                if set.is_some()
+                    && (two(&path.path).0 == asked.component
+                        || matches!(&behind, Ok(Some((_, from))) if makes(from, asked.component)))
                 {
-                    return Ok(Some(set));
+                    return said(set.as_ref(), 1);
                 }
-                if let Some(said) = local(within, &name)? {
-                    return self.search(within, said, asked, depth + 1);
+                let function = || self.function(&within, &last(&path.path));
+                if let Some((within, from)) = behind?.or_else(function) {
+                    return self.search(within, from, asked, depth + 1);
                 }
-                if let Some((within, tail)) = self.function(&name) {
-                    return self.search(within, tail, asked, depth + 1);
-                }
-                match self.constant(within, &name) {
-                    Ok((within, said, _)) => return self.search(within, said, asked, depth + 1),
-                    Err(_) => two(&path.path).0 == asked.component,
-                }
+                two(&path.path).0 == asked.component
             }
             _ => false,
         };
         Ok(of_component.then_some(Found::Unsaid(within, expr)))
     }
 
-    /// Whether a name stands for a component of this type.
-    fn makes(&self, within: Within<'_>, name: &Expr, component: &str) -> bool {
-        let Expr::Path(path) = name else {
-            return false;
-        };
-        let said = last(&path.path);
-        let from = local(within, &said)
-            .ok()
-            .flatten()
-            .or_else(|| self.constant(within, &said).ok().map(|(_, said, _)| said));
-        from.is_some_and(|from| match chain(bare(from)).0 {
-            Expr::Call(call) => {
-                matches!(&*call.func, Expr::Path(path) if two(&path.path).0 == component)
-            }
-            Expr::Struct(made) => last(&made.path) == component,
-            Expr::Path(path) => two(&path.path).0 == component,
-            _ => false,
-        })
-    }
-
     /// The expression that a function without arguments ends with.
-    fn function(&self, name: &str) -> Option<(Within<'_>, &Expr)> {
+    fn function<'a>(&'a self, within: &Within<'a>, name: &str) -> Option<(Within<'a>, &'a Expr)> {
         let mut found = Vec::new();
         for (at, file) in self.files.iter().enumerate() {
-            let mut functions = Functions(Vec::new());
-            functions.visit_file(&file.rust);
-            let named = functions
-                .0
+            let named = Functions::all(&file.rust)
                 .into_iter()
                 .filter(|one| one.sig.ident == name && one.sig.inputs.is_empty());
             found.extend(named.map(|one| (at, &*one.block)));
         }
-        let [(at, body)] = found[..] else {
+        let [(file, body)] = found[..] else {
             return None;
         };
-        let Some(Stmt::Expr(tail, None)) = body.stmts.last() else {
-            return None;
+        let there = Within {
+            file,
+            body: Some(body),
+            given: None,
+            ..within.by(name, self.names.reads(name))
         };
-        Some((
-            Within {
-                file: at,
-                body: Some(body),
-            },
-            tail,
-        ))
+        Some((there, tail(body)?))
     }
 
-    /// The expression of a constant, and in how many places its name stands beside that.
-    fn constant(&self, within: Within<'_>, name: &str) -> Told<(Within<'_>, &Expr, usize)> {
+    /// What the maker's own `Health::full(100)` ends with, and what this call of it gives.
+    fn constructor<'a>(
+        &'a self,
+        within: &Within<'a>,
+        asked: &Asked<'_>,
+        name: &str,
+        args: &[&'a Expr],
+    ) -> Told<Option<(Within<'a>, &'a Expr)>> {
+        let called = format!("{}::{name}", asked.component);
         let mut found = Vec::new();
         for (at, file) in self.files.iter().enumerate() {
-            let mut constants = Constants {
-                name,
-                found: Vec::new(),
+            let named = Methods::of(asked.component, &file.rust)
+                .into_iter()
+                .filter(|one| one.sig.ident == name && one.sig.receiver().is_none());
+            found.extend(named.map(|one| (at, one)));
+        }
+        let [(file, made)] = found[..] else {
+            return match found.len() {
+                0 => Ok(None),
+                many => Err(format!("src has {many} functions called {called}")),
             };
-            constants.visit_file(&file.rust);
-            found.extend(constants.found.into_iter().map(|said| (at, said)));
+        };
+        let parameters = made.sig.inputs.iter().filter_map(|input| match input {
+            syn::FnArg::Typed(one) => match &*one.pat {
+                Pat::Ident(name) if name.mutability.is_none() => {
+                    Some((name.ident.to_string(), &*one.ty))
+                }
+                // One that is taken apart or changed is followed no further.
+                _ => Some((String::new(), &*one.ty)),
+            },
+            syn::FnArg::Receiver(_) => None,
+        });
+        let reads = self.names.reads(&called) + self.names.reads(&format!("Self::{name}"));
+        let there = Within {
+            file,
+            body: Some(&made.block),
+            given: Some(Rc::new(Given {
+                name: called.clone(),
+                parameters: parameters.collect(),
+                arguments: args.to_vec(),
+                from: within.clone(),
+            })),
+            ..within.by(&called, reads)
+        };
+        let tail = tail(&made.block).ok_or_else(|| {
+            let line = made.sig.ident.span().start().line;
+            let file = self.files[file].path.display();
+            format!("{file}:{line} works it out, in {called}")
+        })?;
+        Ok(Some((there, tail)))
+    }
+
+    /// What a name stands for, and where that is written: a plain `let`, what a call gave a parameter, or a
+    /// constant.
+    fn behind<'a>(
+        &'a self,
+        within: &Within<'a>,
+        path: &syn::Path,
+    ) -> Told<Option<(Within<'a>, &'a Expr)>> {
+        let name = last(path);
+        if path.segments.len() == 1
+            && let Some(body) = within.body
+        {
+            if let Some((said, of)) = local(body, &name)? {
+                let reads = Names::of_block(body).reads(&name);
+                let whole = match of {
+                    Some(of) => numbers_of(of),
+                    // Nothing says what else reads it, so its type may be any.
+                    None if reads > 1 => Whole::unknown(),
+                    None => within.whole.clone(),
+                };
+                return Ok(Some((within.by(&name, reads).taking(whole), said)));
+            }
+            if let Some(given) = &within.given
+                && let Some(at) = given.parameters.iter().position(|(one, _)| *one == name)
+            {
+                let reads = Names::of_block(body).reads(&name);
+                let there = given.from.by(&format!("{name} of {}", given.name), reads);
+                let whole = numbers_of(given.parameters[at].1);
+                let said = given.arguments.get(at).copied();
+                return Ok(said.map(|said| (there.taking(whole), said)));
+            }
+        }
+        let mut found = Vec::new();
+        for (at, file) in self.files.iter().enumerate() {
+            let constants = Constants::called(&name, &file.rust);
+            found.extend(constants.into_iter().map(|(said, of)| (at, said, of)));
         }
         if found.len() > 1 {
-            found.retain(|(at, _)| *at == within.file);
+            found.retain(|(at, ..)| *at == within.file);
         }
-        let [(at, said)] = found[..] else {
-            return Err(format!("no constant of src is called {name}"));
+        let [(file, said, of)] = found[..] else {
+            return Ok(None);
         };
-        let uses = self.files.iter().map(|file| {
-            let mut imports = Imports { name, count: 0 };
-            imports.visit_file(&file.rust);
-            let all = file.text.parse().map_or(0, |tokens| count(tokens, name));
-            all - imports.count
-        });
-        Ok((
-            Within::file(at),
-            said,
-            uses.sum::<usize>().saturating_sub(1),
-        ))
+        if self.names.is_a_length(&name) {
+            return Err(format!(
+                "it comes from {name}, which is the length of a list as well"
+            ));
+        }
+        let there = Within {
+            file,
+            body: None,
+            given: None,
+            whole: numbers_of(of),
+            ..within.by(&name, self.names.reads(&name))
+        };
+        Ok(Some((there, said)))
     }
 
     /// Follow an expression to the number that it is.
-    fn value(
-        &self,
-        within: Within<'_>,
-        said: &Expr,
+    fn value<'a>(
+        &'a self,
+        within: Within<'a>,
+        said: &'a Expr,
         asked: &Asked<'_>,
         followed: usize,
-        others: (u64, &str),
     ) -> Told<Spot> {
         let rest = &asked.field[followed.min(asked.field.len())..];
-        let mut follow = Follow {
-            sources: self,
-            asked,
-            also: Vec::new(),
-            row: false,
-        };
-        let mut spot = follow.to(within, said, rest, 0)?;
-        let Follow { mut also, row, .. } = follow;
-        if others.0 > 1 && !row {
-            let (many, how) = others;
-            also.push(format!(
-                "{} others {how} and get it too, at the next start of the scene",
-                many - 1
-            ));
-        }
+        let mut spot = self.to(within, said, asked, rest, 0)?;
         // What nobody can have meant is not written without a word.
         if let (Ok(says), Some(was)) = (spot.says.replace('_', "").parse::<f64>(), asked.was())
             && matches!(spot.form, Form::Number { .. })
             && !near(says, was)
         {
-            also.push(format!(
+            let differs = format!(
                 "the source says {}, and it was {} when it was taken hold of",
                 spot.says,
                 number_of(was)
-            ));
+            );
+            let also = spot.also.take().into_iter().chain([differs]);
+            spot.also = Some(also.collect::<Vec<_>>().join(", and "));
         }
-        spot.also = (!also.is_empty()).then(|| also.join(", and "));
         Ok(spot)
     }
 
     /// The number that an expression in a file is, for a setting.
-    pub(super) fn scalar(&self, within: Within<'_>, said: &Expr) -> Told<Spot> {
+    pub(super) fn scalar<'a>(&'a self, within: Within<'a>, said: &'a Expr) -> Told<Spot> {
         let asked = Asked {
             component: "",
             field: &[],
             held: &Value::Null,
         };
-        self.value(within, said, &asked, 0, (1, ""))
+        self.value(within, said, &asked, 0)
+    }
+
+    fn found(&self, within: &Within<'_>, said: &Expr, form: Form) -> Spot {
+        Spot {
+            also: within.also(),
+            ..self.spot(within.file, said, form)
+        }
+    }
+
+    /// Why an expression is no number that another can take the place of.
+    fn works_out(&self, within: &Within<'_>, expr: &Expr) -> String {
+        let text = &self.files[within.file];
+        let line = expr.span().start().line;
+        let (path, said) = (text.path.display(), words(expr, &text.text));
+        if matches!(expr, Expr::Lit(lit) if matches!(lit.lit, Lit::Str(_))) {
+            return format!("{path}:{line} says {said}, and Keep writes no text");
+        }
+        format!("{path}:{line} works it out: {said}")
     }
 
     /// Where a call goes that says a field which has its usual value so far.
-    fn addition(&self, within: Within<'_>, made: &Expr, asked: &Asked<'_>) -> Told<Spot> {
+    fn addition(&self, within: &Within<'_>, made: &Expr, asked: &Asked<'_>) -> Told<Spot> {
         let field = asked.field.join(".");
         // A lamp's calls take any number, and the others an `f32`.
         let form = if asked.component.starts_with("Light") {
             Form::Fresh
         } else {
-            Form::Number { whole_only: false }
+            Form::Number { whole: Whole::Any }
         };
-        let mut spot = self.at(within.file, made.span(), form);
+        let mut spot = self.found(within, made, form);
         if !can_add(asked.component, &field) {
             return Err(format!(
                 "{} says nothing of {field}, so it has the usual one",
@@ -681,20 +823,33 @@ fn axis(asked: &Asked<'_>) -> Option<usize> {
         .position(|name| asked.field.get(1).is_some_and(|field| field == name))
 }
 
-/// The call of a chain that sets the field, the last one first.
-fn set_by<'a>(
-    within: Within<'a>,
-    calls: &[&'a syn::ExprMethodCall],
-    asked: &Asked<'_>,
-) -> Option<Found<'a>> {
+/// What the call of a chain that sets the field is given, the last one first.
+fn set_by<'a>(calls: &[&'a syn::ExprMethodCall], asked: &Asked<'_>) -> Option<&'a Expr> {
     let field = asked.field.first()?;
     calls.iter().rev().find_map(|call| {
         let at = setter(asked.component, &call.method.to_string(), field)?;
-        call.args
-            .iter()
-            .nth(at)
-            .map(|arg| Found::Said(within, arg, 1))
+        call.args.iter().nth(at)
     })
+}
+
+/// Whether an expression starts with a component of this type.
+fn makes(from: &Expr, component: &str) -> bool {
+    match chain(bare(from)).0 {
+        Expr::Call(call) => {
+            matches!(&*call.func, Expr::Path(path) if two(&path.path).0 == component)
+        }
+        Expr::Struct(made) => last(&made.path) == component,
+        Expr::Path(path) => two(&path.path).0 == component,
+        _ => false,
+    }
+}
+
+/// The expression that a function ends with.
+fn tail(body: &Block) -> Option<&Expr> {
+    match body.stmts.last() {
+        Some(Stmt::Expr(tail, None)) => Some(tail),
+        _ => None,
+    }
 }
 
 /// The one written argument that is what the field was, of a call whose arguments are not known.
@@ -706,106 +861,82 @@ fn only<'a>(args: &[&'a Expr], asked: &Asked<'_>) -> Option<&'a Expr> {
     same.next().filter(|_| same.next().is_none()).copied()
 }
 
-struct Follow<'s, 'v> {
-    sources: &'s Sources,
-    asked: &'s Asked<'v>,
-    also: Vec<String>,
-    /// Whether it came to a row of a table, which is this thing's alone.
-    row: bool,
-}
-
-impl<'s> Follow<'s, '_> {
-    fn to(
-        &mut self,
-        within: Within<'s>,
-        expr: &'s Expr,
+impl Sources {
+    fn to<'a>(
+        &'a self,
+        within: Within<'a>,
+        expr: &'a Expr,
+        asked: &Asked<'_>,
         rest: &[String],
         depth: usize,
     ) -> Told<Spot> {
         let expr = bare(expr);
-        let from = || {
-            let text = &self.sources.files[within.file];
-            let line = expr.span().start().line;
-            format!(
-                "{}:{line} works it out: {}",
-                text.path.display(),
-                words(expr, &text.text)
-            )
-        };
+        let refused = || self.works_out(&within, expr);
         if depth > 16 {
-            return Err(from());
+            return Err(refused());
         }
         if rest.is_empty() && number(expr).is_some() {
-            // A table and a field of whole numbers take no others. What the SDK's own calls take, they convert.
-            let whole_only = self.row || !self.converts(within, expr);
-            return Ok(self
-                .sources
-                .spot(within.file, expr, Form::Number { whole_only }));
+            let whole = within.whole.clone();
+            return Ok(self.found(&within, expr, Form::Number { whole }));
         }
         if rest.is_empty()
             && let Expr::Lit(lit) = expr
             && matches!(lit.lit, Lit::Bool(_))
         {
-            return Ok(self.sources.spot(within.file, expr, Form::Flag));
+            return Ok(self.found(&within, expr, Form::Flag));
         }
+        let part = rest.first().map(String::as_str);
+        // One part of it is what is asked for, which stands where a number without a point is this.
+        let on = |said: Option<&'a Expr>, whole: Whole| match said {
+            Some(said) => self.to(within.taking(whole), said, asked, &rest[1..], depth + 1),
+            None => Err(refused()),
+        };
         match expr {
             Expr::Path(path)
                 if path.path.segments.len() == 1
                     || last(&path.path).chars().all(|c| !c.is_ascii_lowercase()) =>
             {
-                self.named(within, path, rest, depth)
-                    .unwrap_or_else(|| Err(from()))
+                if two(&path.path).0 == "Color" {
+                    let form = colour(asked, part).ok_or_else(refused)?;
+                    return Ok(self.found(&within, expr, form));
+                }
+                if let Some((there, said)) = self.behind(&within, &path.path)? {
+                    return self.to(there, said, asked, rest, depth + 1);
+                }
+                self.row(&within, &last(&path.path), asked, rest, depth)
+                    .unwrap_or_else(|| Err(refused()))
             }
             Expr::Struct(made) => {
-                let said = rest.first().and_then(|part| {
-                    made.fields
-                        .iter()
-                        .find(|one| matches!(&one.member, syn::Member::Named(name) if name == part))
-                });
-                said.map_or_else(
-                    || Err(from()),
-                    |said| self.to(within, &said.expr, &rest[1..], depth + 1),
-                )
+                let named = |one: &&syn::FieldValue| matches!(&one.member, syn::Member::Named(name) if part.is_some_and(|part| name == part));
+                let said = made.fields.iter().find(named);
+                on(said.map(|said| &said.expr), Whole::ITS_OWN)
             }
             Expr::Array(parts) => {
-                let said = rest
-                    .first()
-                    .and_then(|part| parts.elems.iter().nth(part.parse().ok()?));
-                said.map_or_else(
-                    || Err(from()),
-                    |said| self.to(within, said, &rest[1..], depth + 1),
-                )
+                let said = part.and_then(|part| parts.elems.iter().nth(part.parse().ok()?));
+                on(said, within.whole.clone())
             }
             Expr::Call(call) => {
                 let Expr::Path(path) = &*call.func else {
-                    return Err(from());
+                    return Err(refused());
                 };
                 let (of, name) = two(&path.path);
-                let args: Vec<_> = call.args.iter().collect();
-                let part = rest.first().map(String::as_str);
+                let at = |at: Option<usize>| call.args.iter().nth(at?);
                 match (of.as_str(), name.as_str(), part) {
                     ("", "num" | "seconds", None)
                     | ("Num", "from" | "lit", None)
                     | ("Seconds", "lit", None)
-                        if args.len() == 1 =>
+                        if call.args.len() == 1 =>
                     {
-                        self.to(within, args[0], rest, depth + 1)
+                        let there = within.taking(Whole::Any);
+                        self.to(there, &call.args[0], asked, rest, depth + 1)
                     }
                     ("", "vec2" | "vec3", Some(part))
                     | ("Vec2" | "Vec3", "lit" | "new", Some(part)) => {
                         let axis = ["x", "y", "z"].iter().position(|name| *name == part);
-                        let said = axis.and_then(|axis| args.get(axis));
-                        said.map_or_else(
-                            || Err(from()),
-                            |said| self.to(within, said, &rest[1..], depth + 1),
-                        )
+                        on(at(axis), Whole::Any)
                     }
                     ("Color", "rgb" | "rgba" | "srgb", Some(part)) => {
-                        let said = part.parse::<usize>().ok().and_then(|at| args.get(at));
-                        let mut spot = said.map_or_else(
-                            || Err(from()),
-                            |said| self.to(within, said, &rest[1..], depth + 1),
-                        )?;
+                        let mut spot = on(at(part.parse().ok()), Whole::Any)?;
                         if name == "srgb" {
                             spot.form = Form::Curved;
                         }
@@ -813,100 +944,33 @@ impl<'s> Follow<'s, '_> {
                     }
                     ("Color", "hex", Some(part)) => {
                         let channel = part.parse::<usize>().ok().filter(|at| *at < 3);
-                        let said = args
-                            .first()
-                            .filter(|said| matches!(bare(said), Expr::Lit(_)));
+                        let said = at(Some(0)).filter(|said| matches!(bare(said), Expr::Lit(_)));
                         let (Some(channel), Some(said)) = (channel, said) else {
-                            return Err(from());
+                            return Err(refused());
                         };
-                        Ok(self
-                            .sources
-                            .spot(within.file, bare(said), Form::Hex { channel }))
+                        Ok(self.found(&within, bare(said), Form::Hex { channel }))
                     }
-                    _ => Err(from()),
+                    _ => Err(refused()),
                 }
             }
-            _ => Err(from()),
-        }
-    }
-
-    /// Whether a whole number may become another one where it is written.
-    fn converts(&self, _within: Within<'_>, _expr: &Expr) -> bool {
-        // The field held a fraction, or a call of the SDK converts what it is given.
-        matches!(
-            (
-                self.asked.component,
-                self.asked.field.first().map(String::as_str)
-            ),
-            (
-                "" | "Transform2d"
-                    | "Transform3d"
-                    | "Light2d"
-                    | "Light3d"
-                    | "Sky"
-                    | "Look"
-                    | "Camera3d",
-                _
-            )
-        )
-    }
-
-    fn named(
-        &mut self,
-        within: Within<'s>,
-        path: &'s syn::ExprPath,
-        rest: &[String],
-        depth: usize,
-    ) -> Option<Told<Spot>> {
-        let name = last(&path.path);
-        if path.path.segments.len() == 1 {
-            match local(within, &name) {
-                Ok(Some(said)) => return Some(self.to(within, said, rest, depth + 1)),
-                Err(why) => return Some(Err(why)),
-                Ok(None) => {}
+            Expr::MethodCall(call) if call.method == "into" => {
+                let there = within.taking(Whole::Any);
+                self.to(there, &call.receiver, asked, rest, depth + 1)
             }
-            if let Some(found) = self.row(within, &name, rest, depth) {
-                return Some(found);
-            }
+            _ => Err(refused()),
         }
-        if two(&path.path).0 == "Color" {
-            let channel = rest.first()?.parse::<usize>().ok().filter(|at| *at < 3)?;
-            let mut held = self.asked.held;
-            for part in &self.asked.field[..self.asked.field.len() - 1] {
-                held = &held[part.as_str()];
-            }
-            let light = [0, 1, 2].map(|at| held[at].as_f64().unwrap_or_default());
-            let spot = Expr::Path(path.clone());
-            return Some(Ok(self.sources.spot(
-                within.file,
-                &spot,
-                Form::Colour { channel, light },
-            )));
-        }
-        let Ok((there, said, uses)) = self.sources.constant(within, &name) else {
-            return None;
-        };
-        let found = self.to(there, said, rest, depth + 1);
-        if uses > 1 {
-            self.also.push(format!(
-                "{name} is used in {uses} places, which all change with it"
-            ));
-        }
-        Some(found)
     }
 
     /// The row of the table that made this thing, where a loop over it gives the name.
-    fn row(
-        &mut self,
-        within: Within<'s>,
+    fn row<'a>(
+        &'a self,
+        within: &Within<'a>,
         name: &str,
+        asked: &Asked<'_>,
         rest: &[String],
         depth: usize,
     ) -> Option<Told<Spot>> {
-        let mut loops = Loops(Vec::new());
-        loops.visit_block(within.body?);
-        let (over, at) = loops
-            .0
+        let (over, at) = Loops::of(within.body?)
             .into_iter()
             .find_map(|over| Some((over, bound(&over.pat, name)?)))?;
         let mut table = bare(&over.expr);
@@ -915,88 +979,74 @@ impl<'s> Follow<'s, '_> {
         {
             table = bare(&call.receiver);
         }
-        let mut there = within;
+        // The numbers of a table are of one type, so one with a point has no place among whole ones.
+        let mut there = within.taking(Whole::ITS_OWN);
         let mut called = String::from("the table");
         if let Expr::Path(path) = table {
-            let (file, said, _) = self.sources.constant(within, &last(&path.path)).ok()?;
+            let (file, said) = match self.behind(&there, &path.path) {
+                Ok(found) => found?,
+                Err(why) => return Some(Err(why)),
+            };
             called = last(&path.path);
             (there, table) = (file, bare(said));
         }
+        let refused = |why: &str| Some(Err(format!("it comes from a loop over {called}, {why}")));
         let Expr::Array(rows) = table else {
-            return Some(Err(format!(
-                "it comes from a loop over {called}, which is no list that is written out"
-            )));
+            return refused("which is no list that is written out");
         };
         // Its other coordinates tell the rows apart that say the same here.
-        let known: Vec<_> = self.held_by(within, &over.pat).collect();
-        let fits = |row: &&'s Expr| {
+        let known = held_by(within.body, asked, &over.pat);
+        let fits = |row: &&'a Expr| {
             known.iter().all(|(at, was)| {
                 let there = within_row(row, at).and_then(number);
                 there.is_some_and(|there| near(there, *was))
             })
         };
         let same: Vec<_> = rows.elems.iter().filter(fits).collect();
-        let [row] = same[..] else {
-            let why = if same.is_empty() {
-                "no row of it says where it was"
-            } else {
-                "more than one row of it says the same"
-            };
-            return Some(Err(format!(
-                "it comes from a loop over {called}, and {why}"
-            )));
+        let row = match same[..] {
+            _ if known.is_empty() => return refused("and nothing says from which row"),
+            [row] => row,
+            [] => return refused("and no row of it says where it was"),
+            _ => return refused("and more than one row of it says the same"),
         };
-        if known.is_empty() {
-            return Some(Err(format!(
-                "it comes from a loop over {called}, and nothing says from which row"
-            )));
-        }
-        self.row = true;
-        // A table of fractions takes one, and a table of whole numbers does not.
-        let said = within_row(row, &at)?;
-        let mut found = self.to(there, said, rest, depth + 1);
-        if let Ok(spot) = &mut found {
-            spot.form = match &spot.form {
-                Form::Number { .. } => Form::Number {
-                    whole_only: !spot.says.contains('.'),
-                },
-                other => other.clone(),
-            };
-        }
-        Some(found)
+        // The row is this thing's alone, whatever else the line made.
+        there.others = None;
+        Some(self.to(there, within_row(row, &at)?, asked, rest, depth + 1))
     }
+}
 
-    /// The numbers of the thing that the names of a loop's pattern gave it.
-    fn held_by(
-        &self,
-        within: Within<'s>,
-        pattern: &'s Pat,
-    ) -> impl Iterator<Item = (Vec<usize>, f64)> {
-        let place = matches!(self.asked.component, "Transform2d" | "Transform3d");
-        let mut calls = Places { found: Vec::new() };
-        if place && let Some(body) = within.body {
-            calls.visit_block(body);
-        }
-        let held = self.asked.held.clone();
-        let of_places = calls
-            .found
-            .into_iter()
-            .flat_map(|args| ["x", "y", "z"].into_iter().zip(args));
-        let mut known: Vec<_> = of_places
-            .filter_map(move |(axis, arg)| {
-                let Expr::Path(path) = bare(arg) else {
-                    return None;
-                };
-                Some((
-                    bound(pattern, &last(&path.path))?,
-                    held["position"][axis].as_f64()?,
-                ))
-            })
-            .collect();
-        known.sort_by(|one, other| one.0.cmp(&other.0));
-        known.dedup_by(|one, other| one.0 == other.0);
-        known.into_iter()
+/// A colour by its name, which another one takes the place of.
+fn colour(asked: &Asked<'_>, part: Option<&str>) -> Option<Form> {
+    let channel = part?.parse::<usize>().ok().filter(|at| *at < 3)?;
+    let mut held = asked.held;
+    for part in &asked.field[..asked.field.len() - 1] {
+        held = &held[part.as_str()];
     }
+    let light = [0, 1, 2].map(|at| held[at].as_f64().unwrap_or_default());
+    Some(Form::Colour { channel, light })
+}
+
+/// The numbers of the thing that the names of a loop's pattern gave it.
+fn held_by(body: Option<&Block>, asked: &Asked<'_>, pattern: &Pat) -> Vec<(Vec<usize>, f64)> {
+    let place = matches!(asked.component, "Transform2d" | "Transform3d");
+    let calls = body.filter(|_| place).map_or_default(Places::of);
+    let of_places = calls
+        .into_iter()
+        .flat_map(|args| ["x", "y", "z"].into_iter().zip(args));
+    let mut known: Vec<_> = of_places
+        .filter_map(|(axis, arg)| {
+            let Expr::Path(path) = bare(arg) else {
+                return None;
+            };
+            Some((
+                bound(pattern, &last(&path.path))?,
+                asked.held["position"][axis].as_f64()?,
+            ))
+        })
+        .collect();
+    known.sort_by(|one, other| one.0.cmp(&other.0));
+    known.dedup_by(|one, other| one.0 == other.0);
+    known
 }
 
 /// Where a pattern binds a name: the place in the tuple or the list, from the outside in.
@@ -1029,17 +1079,9 @@ fn within_row<'a>(mut row: &'a Expr, at: &[usize]) -> Option<&'a Expr> {
     Some(row)
 }
 
-/// What a plain `let` gives a name, in the function it stands in.
-fn local<'a>(within: Within<'a>, name: &str) -> Told<Option<&'a Expr>> {
-    let Some(body) = within.body else {
-        return Ok(None);
-    };
-    let mut locals = Locals {
-        name,
-        found: Vec::new(),
-    };
-    locals.visit_block(body);
-    match locals.found[..] {
+/// What a plain `let` gives a name in this function, and the type that it writes for it.
+fn local<'a>(body: &'a Block, name: &str) -> Told<Option<(&'a Expr, Option<&'a Type>)>> {
+    match Locals::called(name, body)[..] {
         [] => Ok(None),
         [Some(said)] => Ok(Some(said)),
         [None] => Err(format!(
@@ -1049,16 +1091,6 @@ fn local<'a>(within: Within<'a>, name: &str) -> Told<Option<&'a Expr>> {
             "it comes from {name}, which the function says more than once"
         )),
     }
-}
-
-/// How often a name stands in some source.
-fn count(tokens: TokenStream, name: &str) -> usize {
-    let each = tokens.into_iter().map(|token| match token {
-        TokenTree::Ident(word) => usize::from(word == name),
-        TokenTree::Group(group) => count(group.stream(), name),
-        _ => 0,
-    });
-    each.sum()
 }
 
 /// The constant that a `prefabs!` list gives a prefab.
@@ -1093,152 +1125,4 @@ fn prefab_constant(file: &syn::File, name: &str) -> Option<String> {
         }
         _ => None,
     })
-}
-
-/// The calls of methods in a file, or on one line of it, with the function round each.
-struct Calls<'a> {
-    line: Option<usize>,
-    body: Option<&'a Block>,
-    found: Vec<(String, Option<&'a Block>, Vec<&'a Expr>)>,
-}
-
-impl Calls<'_> {
-    const fn at(line: usize) -> Self {
-        Self {
-            line: Some(line),
-            body: None,
-            found: Vec::new(),
-        }
-    }
-}
-
-impl<'a> Calls<'a> {
-    fn inside(&mut self, body: &'a Block, visit: impl FnOnce(&mut Self)) {
-        let outer = self.body.replace(body);
-        visit(self);
-        self.body = outer;
-    }
-}
-
-impl<'a> Visit<'a> for Calls<'a> {
-    fn visit_item_fn(&mut self, item: &'a syn::ItemFn) {
-        self.inside(&item.block, |calls| visit::visit_item_fn(calls, item));
-    }
-
-    fn visit_impl_item_fn(&mut self, item: &'a syn::ImplItemFn) {
-        self.inside(&item.block, |calls| visit::visit_impl_item_fn(calls, item));
-    }
-
-    fn visit_expr_method_call(&mut self, call: &'a syn::ExprMethodCall) {
-        let line = |span: Span| span.start().line;
-        if self
-            .line
-            .is_none_or(|wanted| wanted == line(call.method.span()))
-        {
-            let of_players =
-                matches!(&*call.receiver, Expr::MethodCall(inner) if inner.method == "players");
-            let name = if of_players {
-                format!("players.{}", call.method)
-            } else {
-                call.method.to_string()
-            };
-            self.found
-                .push((name, self.body, call.args.iter().collect()));
-        }
-        visit::visit_expr_method_call(self, call);
-    }
-}
-
-struct Functions<'a>(Vec<&'a syn::ItemFn>);
-
-impl<'a> Visit<'a> for Functions<'a> {
-    fn visit_item_fn(&mut self, item: &'a syn::ItemFn) {
-        self.0.push(item);
-    }
-}
-
-struct Constants<'a, 'n> {
-    name: &'n str,
-    found: Vec<&'a Expr>,
-}
-
-impl<'a> Visit<'a> for Constants<'a, '_> {
-    fn visit_item_const(&mut self, item: &'a syn::ItemConst) {
-        if item.ident == self.name {
-            self.found.push(&item.expr);
-        }
-    }
-
-    fn visit_impl_item_const(&mut self, item: &'a syn::ImplItemConst) {
-        if item.ident == self.name {
-            self.found.push(&item.expr);
-        }
-    }
-}
-
-struct Imports<'n> {
-    name: &'n str,
-    count: usize,
-}
-
-impl<'a> Visit<'a> for Imports<'_> {
-    fn visit_use_name(&mut self, item: &'a syn::UseName) {
-        self.count += usize::from(item.ident == self.name);
-    }
-}
-
-struct Locals<'a, 'n> {
-    name: &'n str,
-    /// What each `let` of the name says, or nothing for one that can change.
-    found: Vec<Option<&'a Expr>>,
-}
-
-impl<'a> Visit<'a> for Locals<'a, '_> {
-    fn visit_local(&mut self, item: &'a syn::Local) {
-        let pattern = match &item.pat {
-            Pat::Type(typed) => &typed.pat,
-            other => other,
-        };
-        if let Pat::Ident(one) = pattern
-            && one.ident == self.name
-        {
-            let said = item.init.as_ref().map(|init| &*init.expr);
-            self.found.push(said.filter(|_| one.mutability.is_none()));
-        }
-        visit::visit_local(self, item);
-    }
-}
-
-struct Loops<'a>(Vec<&'a syn::ExprForLoop>);
-
-impl<'a> Visit<'a> for Loops<'a> {
-    fn visit_expr_for_loop(&mut self, item: &'a syn::ExprForLoop) {
-        self.0.push(item);
-        visit::visit_expr_for_loop(self, item);
-    }
-}
-
-/// The arguments of the calls that place something.
-struct Places<'a> {
-    found: Vec<Vec<&'a Expr>>,
-}
-
-impl<'a> Visit<'a> for Places<'a> {
-    fn visit_expr_call(&mut self, call: &'a syn::ExprCall) {
-        if let Expr::Path(path) = &*call.func
-            && let (of, name) = two(&path.path)
-            && (of.starts_with("Transform") && name == "at"
-                || matches!(name.as_str(), "vec2" | "vec3"))
-        {
-            self.found.push(call.args.iter().collect());
-        }
-        visit::visit_expr_call(self, call);
-    }
-
-    fn visit_expr_method_call(&mut self, call: &'a syn::ExprMethodCall) {
-        if call.method == "at" {
-            self.found.push(call.args.iter().collect());
-        }
-        visit::visit_expr_method_call(self, call);
-    }
 }

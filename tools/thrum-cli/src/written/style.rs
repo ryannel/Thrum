@@ -1,12 +1,34 @@
 //! A number, a switch or a colour written as the one that stood there was written.
 
-use super::{Form, number_of};
+use serde_json::Value;
+
+use super::{Form, Whole, number_of};
+
+/// Whether a whole number is one that the integer type of this name holds.
+fn fits(number: &str, of: &str) -> bool {
+    let Ok(number) = number.parse::<i128>() else {
+        return false;
+    };
+    let (least, most) = match of {
+        "" => return true,
+        "i8" => (i8::MIN.into(), i8::MAX.into()),
+        "i16" => (i16::MIN.into(), i16::MAX.into()),
+        "i32" => (i32::MIN.into(), i32::MAX.into()),
+        "i64" | "isize" => (i64::MIN.into(), i64::MAX.into()),
+        "i128" => return true,
+        "u8" => (0, u8::MAX.into()),
+        "u16" => (0, u16::MAX.into()),
+        "u32" => (0, u32::MAX.into()),
+        "u64" | "usize" => (0, u64::MAX.into()),
+        "u128" => (0, i128::MAX),
+        // What every one of the usual types holds.
+        _ => (0, i32::MAX.into()),
+    };
+    (least..=most).contains(&number)
+}
 
 /// `new` in place of `old`: with its suffix, its separators and its decimal point.
-pub(super) fn number(old: &str, new: f64, whole_only: bool) -> Result<String, String> {
-    if !new.is_finite() {
-        return Err("it is no number that a source can say".into());
-    }
+fn number(old: &str, new: &str, whole: &Whole) -> Result<String, String> {
     let bare = old.trim_start_matches(['-', ' ']);
     let literal =
         syn::parse_str::<syn::Lit>(bare).map_err(|_| "it is no number that can be read")?;
@@ -19,23 +41,38 @@ pub(super) fn number(old: &str, new: f64, whole_only: bool) -> Result<String, St
     // `1.0_f32` keeps the line before its suffix.
     let tail = &bare[digits.trim_end_matches('_').len()..];
     let digits = digits.trim_end_matches('_');
-    // Every number of a game fits an f32, and its shortest words are what somebody would write.
-    let short = number_of(new);
-    let whole = !short.contains('.');
-    if !float && !whole && whole_only {
-        return Err(format!(
-            "the source has whole numbers there, and {short} is none"
-        ));
+    let point = new.contains('.');
+    let of = match whole {
+        _ if float => None,
+        // `7u32` says itself what it is.
+        _ if !suffix.is_empty() => Some(suffix),
+        Whole::Of(of) => Some(of.as_str()),
+        Whole::Any => None,
+    };
+    if let Some(of) = of {
+        if point {
+            return Err(format!(
+                "the source has a whole number there, and {new} is none"
+            ));
+        }
+        if !fits(new, of) {
+            let of = if of == "_" { "whole number" } else { of };
+            return Err(format!(
+                "the source has a {of} there, which may not be {new}"
+            ));
+        }
     }
-    let (minus, mut plain) = match short.strip_prefix('-') {
+    // Without a type of its own, a whole number is an `i32`.
+    let long = of.is_none() && !float && !point && !fits(new, "i32");
+    let (minus, mut plain) = match new.strip_prefix('-') {
         Some(plain) => ("-", plain.to_owned()),
-        None => ("", short),
+        None => ("", new.to_owned()),
     };
     if digits.contains('_') {
         plain = grouped(&plain);
     }
     // `2f32` says that it is no whole number without a point.
-    if float && whole && digits.contains(['.', 'e', 'E']) {
+    if !point && (long || float && digits.contains(['.', 'e', 'E'])) {
         plain.push_str(".0");
     }
     Ok(format!("{minus}{plain}{tail}"))
@@ -95,12 +132,22 @@ fn hex(old: &str, channel: usize, light: f64) -> Result<String, String> {
     Ok(out)
 }
 
+/// The words for a number of the game. A whole one has all its digits.
+fn said(to: &Value) -> Result<String, String> {
+    if to.is_i64() || to.is_u64() {
+        return Ok(to.to_string());
+    }
+    to.as_f64()
+        .map(number_of)
+        .ok_or_else(|| "Keep writes numbers, switches and choices, and this is none".into())
+}
+
 /// What the source says instead of `old` for a value to be `to`.
-pub(super) fn written(form: &Form, old: &str, to: &serde_json::Value) -> Result<String, String> {
+pub(super) fn written(form: &Form, old: &str, to: &Value) -> Result<String, String> {
     let light = || to.as_f64().ok_or_else(|| "it is no number".to_owned());
     match form {
-        Form::Number { whole_only } => number(old, light()?, *whole_only),
-        Form::Fresh => number("1", light()?, false),
+        Form::Number { whole } => number(old, &said(to)?, whole),
+        Form::Fresh => number("1", &said(to)?, &Whole::Any),
         Form::Flag => to
             .as_bool()
             .map(|on| on.to_string())
@@ -120,7 +167,7 @@ pub(super) fn written(form: &Form, old: &str, to: &serde_json::Value) -> Result<
         Form::Hex { channel } => hex(old, *channel, light()?),
         Form::Curved => {
             let there = (curved(light()?) * 1e4).round() / 1e4;
-            number(old, there, false)
+            number(old, &number_of(there), &Whole::Any)
         }
         Form::Colour {
             channel,
@@ -128,7 +175,8 @@ pub(super) fn written(form: &Form, old: &str, to: &serde_json::Value) -> Result<
         } => {
             let mut all = *all;
             all[*channel] = light()?;
-            let part = |value: f64| number("1.0", (value * 1e4).round() / 1e4, false);
+            let part =
+                |value: f64| number("1.0", &number_of((value * 1e4).round() / 1e4), &Whole::Any);
             Ok(format!(
                 "Color::rgb({}, {}, {})",
                 part(all[0])?,
@@ -141,7 +189,7 @@ pub(super) fn written(form: &Form, old: &str, to: &serde_json::Value) -> Result<
 
 #[cfg(test)]
 mod tests {
-    use super::{hex, number};
+    use super::{Whole, hex, number, number_of};
 
     #[test]
     fn a_number_is_written_as_the_one_before_it() {
@@ -157,10 +205,34 @@ mod tests {
             ("2f32", 3.0, "3f32"),
             ("7u32", 9.0, "9u32"),
             ("8.0", 8.100_000_000_000_001, "8.1"),
+            ("5", 20_000_001.0, "20000001"),
         ] {
-            assert_eq!(number(old, new, false).unwrap(), written, "{old} to {new}");
+            let new = number_of(new);
+            assert_eq!(
+                number(old, &new, &Whole::Any).unwrap(),
+                written,
+                "{old} to {new}"
+            );
         }
-        assert!(number("8", 9.5, true).is_err());
+    }
+
+    #[test]
+    fn a_whole_number_takes_only_what_its_type_holds() {
+        let of = |old: &str, new: &str, of: &str| number(old, new, &Whole::Of(of.into())).is_ok();
+        assert!(of("8", "-9", "i32") && of("8", "-9", "") && of("8.0", "9.5", "f32"));
+        for (old, new, name) in [
+            ("8", "9.5", "i32"),
+            ("8", "9.5", ""),
+            ("8", "-1", "u32"),
+            ("8", "300", "u8"),
+            // Another place may read it as a `usize`.
+            ("8", "-1", "_"),
+        ] {
+            assert!(!of(old, new, name), "{old} to {new} as {name}");
+        }
+        let any = |old: &str, new: &str| number(old, new, &Whole::Any);
+        assert!(any("7u32", "9.5").is_err() && any("7u8", "300").is_err());
+        assert_eq!(any("8", "3000000000").unwrap(), "3000000000.0");
     }
 
     #[test]

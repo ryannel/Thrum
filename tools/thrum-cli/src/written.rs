@@ -4,6 +4,7 @@
 //! looks like, and nothing else in the file moves. A value that no single number of the source gives
 //! is refused with the place where it comes from.
 
+mod names;
 mod style;
 #[cfg(test)]
 mod tests;
@@ -23,6 +24,9 @@ use crate::{Result, catalog, fs};
 pub(crate) struct Sources {
     root: PathBuf,
     files: Vec<File>,
+    /// How often each name is read in all of them. It is counted once, since a list of changes is asked
+    /// for several times a second.
+    names: names::Names,
     /// A file that is no Rust just now, such as one in the middle of an edit.
     pub(crate) broken: Option<PathBuf>,
 }
@@ -32,6 +36,11 @@ struct File {
     path: PathBuf,
     text: String,
     rust: syn::File,
+}
+
+/// The mark that some editors put before a text, and the text, which is all that a place in it counts.
+fn marked(text: &str) -> (&str, &str) {
+    text.split_at(if text.starts_with('\u{feff}') { 3 } else { 0 })
 }
 
 /// The place in a source that says a value.
@@ -53,7 +62,7 @@ pub(crate) struct Spot {
 #[derive(Clone, Debug)]
 enum Form {
     Number {
-        whole_only: bool,
+        whole: Whole,
     },
     /// One that a new call is given, whole or not.
     Fresh,
@@ -74,6 +83,25 @@ enum Form {
         channel: usize,
         light: [f64; 3],
     },
+}
+
+/// What may stand where a number is written without a point.
+#[derive(Clone, Debug, PartialEq)]
+enum Whole {
+    /// Any number, because the call that takes it converts it.
+    Any,
+    /// A whole one that this type holds.
+    Of(String),
+}
+
+impl Whole {
+    /// One of the type that the game holds it in, so whatever the game took fits.
+    const ITS_OWN: Self = Self::Of(String::new());
+
+    /// One of a type that the source does not name there.
+    fn unknown() -> Self {
+        Self::Of("_".into())
+    }
 }
 
 /// What is known of the entity whose component was changed.
@@ -112,6 +140,9 @@ pub(crate) fn near(one: f64, other: f64) -> bool {
 
 /// The shortest words for a number, as a person would write it.
 fn number_of(value: f64) -> String {
+    if value.fract() == 0.0 && value != 0.0 {
+        return format!("{value:.0}");
+    }
     #[expect(
         clippy::cast_possible_truncation,
         reason = "a game's numbers fit an f32"
@@ -127,20 +158,25 @@ fn number_of(value: f64) -> String {
 impl Sources {
     pub(crate) fn read(game: &Path) -> Result<Self> {
         let (mut files, mut broken) = (Vec::new(), None);
+        let mut names = names::Names::default();
         for path in catalog::files(&game.join("src"))? {
             if path.extension().is_none_or(|kind| kind != "rs") || path.ends_with("src/art.rs") {
                 continue;
             }
-            let text = fs::read_to_string(&path)?;
+            let text = marked(&fs::read_to_string(&path)?).1.to_owned();
             let path = path.strip_prefix(game).unwrap_or(&path).to_owned();
             match syn::parse_file(&text) {
-                Ok(rust) => files.push(File { path, text, rust }),
+                Ok(rust) => {
+                    names.visit_file(&rust);
+                    files.push(File { path, text, rust });
+                }
                 Err(_) => broken = Some(path),
             }
         }
         Ok(Self {
             root: game.to_owned(),
             files,
+            names,
             broken,
         })
     }
@@ -184,7 +220,7 @@ impl Sources {
             .find(|attr| kinds.iter().any(|kind| attr.path().is_ident(kind)));
         let attr = attr.ok_or_else(|| format!("{key} is shown and not set"))?;
         let form = if attr.path().is_ident("slider") {
-            Form::Number { whole_only: false }
+            Form::Number { whole: Whole::Any }
         } else if attr.path().is_ident("toggle") {
             Form::Flag
         } else {
@@ -272,7 +308,8 @@ impl Sources {
         let path = self.root.join(&spot.file);
         // An editor that writes through a link keeps the link.
         let path = fs::canonicalize(&path)?;
-        let text = fs::read_to_string(&path)?;
+        let all = fs::read_to_string(&path)?;
+        let (mark, text) = marked(&all);
         let known = self.files.iter().find(|file| file.path == spot.file);
         if known.is_none_or(|known| known.text != text) {
             return Err(format!(
@@ -281,7 +318,13 @@ impl Sources {
             )
             .into());
         }
-        let after = [&text[..spot.range.start], new, &text[spot.range.end..]].concat();
+        let after = [
+            mark,
+            &text[..spot.range.start],
+            new,
+            &text[spot.range.end..],
+        ]
+        .concat();
         syn::parse_file(&after)
             .map_err(|why| format!("{} would not be Rust with {new}: {why}", spot.at()))?;
         let staged = path.with_extension(format!("rs-{}", std::process::id()));
