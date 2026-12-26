@@ -6,6 +6,9 @@ use super::super::mesh_arena::MeshVertex;
 
 /// A sampled interior point gives a lower bound: no ball centred there can
 /// cross the nearest triangle. Search at registration, independently of the Sun.
+///
+/// The ball may also be one that a closed mesh holds without being filled by it, as a cup or a room does. Such a thing
+/// casts by its outline: its wall is far thinner, and a map that left it out for that would lose the whole shadow.
 pub(in crate::synthetic) fn measure(
     vertices: &[MeshVertex],
     indices: &[u32],
@@ -69,7 +72,7 @@ pub(in crate::synthetic) fn measure(
         };
         if closed {
             if let Some(radius_squared) = surface.clearance_squared(point, best * best)
-                && !surface.crossings(point).is_multiple_of(2)
+                && (!surface.crossings(point).is_multiple_of(2) || surface.surrounds(point))
             {
                 best = best.max(radius_squared.sqrt());
             }
@@ -270,23 +273,56 @@ impl<'a> Surface<'a> {
     }
 
     /// How many triangles a ray from `point` meets.
-    fn crossings(&self, point: DVec3) -> u32 {
-        let axis = RAY.normalize();
-        let mut met = 0;
-        for (index, &(centre, radius)) in self.runs.iter().enumerate() {
+    fn crossings(&self, point: DVec3) -> usize {
+        self.along(point, RAY.normalize()).count()
+    }
+
+    /// The triangles that a ray from `point` along `axis` meets.
+    fn along(&self, point: DVec3, axis: DVec3) -> impl Iterator<Item = &'a Triangle> {
+        let near = move |&(_, &(centre, radius)): &(usize, &(DVec3, f64))| {
             let to = centre - point;
             let ahead = to.dot(axis);
-            if ahead < -radius
-                || to.length_squared() - ahead * ahead
-                    > radius * radius + 1e-9 * to.length_squared()
-            {
-                continue;
+            ahead >= -radius
+                && to.length_squared() - ahead * ahead
+                    <= radius * radius + 1e-9 * to.length_squared()
+        };
+        let runs = self.runs.iter().enumerate().filter(near);
+        runs.flat_map(|(index, _)| self.run(index))
+            .filter(move |&&triangle| meets(point, axis, triangle))
+    }
+
+    /// Whether most ways out of `point` meet the mesh, counted over a few that are spread evenly.
+    fn surrounds(&self, point: DVec3) -> bool {
+        const HALF: usize = 12;
+        let looks = SURVEY / self.triangles.len().max(1);
+        if looks < 2 * HALF {
+            return false;
+        }
+        let ways = (0..2 * HALF).map(|way| {
+            // A spiral from one pole of a sphere to the other, along no axis.
+            #[expect(clippy::cast_precision_loss, reason = "two dozen ways")]
+            let way = way as f64 + 0.5;
+            let height = 1.0 - way / HALF as f64;
+            let (sin, cos) = (2.399_963_229_728_653 * way).sin_cos();
+            let out = (1.0 - height * height).sqrt();
+            DVec3::new(out * cos, height, out * sin)
+        });
+        let [mut met, mut missed] = [0; 2];
+        for way in ways {
+            if self.along(point, way).next().is_some() {
+                met += 1;
+            } else {
+                missed += 1;
             }
-            for &triangle in self.run(index) {
-                met += u32::from(meets(point, axis, triangle));
+            // Half the ways are the most that one side of a thing takes up.
+            if missed >= HALF - 1 {
+                return false;
+            }
+            if met > HALF + 1 {
+                return true;
             }
         }
-        met
+        met > HALF + 1
     }
 }
 
@@ -310,6 +346,9 @@ fn samples(centre: DVec3, span: DVec3) -> impl Iterator<Item = DVec3> {
 /// How many triangles an open mesh's search may visit before it settles for
 /// what it has. Terrain and scans are open too, and have millions.
 const OPEN_SEARCH: usize = 4_000_000;
+
+/// How many triangles the search round one point may visit at the worst. A larger mesh is as wide as what fills it.
+const SURVEY: usize = 4_000_000;
 
 /// The width of a curved surface with a gap in it: the largest ball found on its
 /// inside, where the surface covers more than half of the directions. That

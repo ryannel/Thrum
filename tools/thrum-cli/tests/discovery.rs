@@ -218,7 +218,7 @@ fn docs_and_describe_answer_the_same_over_mcp() {
         // The book's contents have a line for every chapter, and the list of tasks one for each.
         let most = match index {
             2 => 8000,
-            8 => 7000,
+            8 => 7500,
             _ => 6500,
         };
         assert!(size < most, "{size}");

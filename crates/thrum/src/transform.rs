@@ -241,6 +241,12 @@ impl From<Vec3> for [f32; 3] {
     }
 }
 
+impl<T: Into<Num>> From<[T; 3]> for Vec3 {
+    fn from([x, y, z]: [T; 3]) -> Self {
+        vec3(x, y, z)
+    }
+}
+
 impl Add for Vec3 {
     type Output = Self;
     fn add(self, rhs: Self) -> Self {

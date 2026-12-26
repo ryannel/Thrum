@@ -117,6 +117,21 @@ impl EventRing {
         })
     }
 
+    /// The events after one moment and as far as another: their type, its name and how many.
+    #[cfg(feature = "sound")]
+    fn sent(
+        &self,
+        after: Option<u64>,
+        through: u64,
+    ) -> impl Iterator<Item = (std::any::TypeId, &'static str, usize)> + '_ {
+        self.moments
+            .iter()
+            .filter(move |own| after.is_none_or(|after| own.moment > after))
+            .take_while(move |own| own.moment <= through)
+            .flat_map(|own| own.events.named())
+            .filter(|&(_, _, count)| count != 0)
+    }
+
     /// Keep a tick's events, of which the `answers` are read in the tick's first picture.
     pub(crate) fn push(
         &mut self,
@@ -259,6 +274,75 @@ impl EventRing {
             return true;
         }
         false
+    }
+}
+
+/// Which of a game's events a frame function played a sound for, while somebody listens to it.
+#[cfg(feature = "sound")]
+#[derive(Default)]
+pub(crate) struct Sounded {
+    /// The last moment that is counted.
+    through: Option<u64>,
+    of: HashMap<std::any::TypeId, Sent>,
+}
+
+#[cfg(feature = "sound")]
+struct Sent {
+    name: &'static str,
+    times: u32,
+    /// A frame function that read some played a sound.
+    played: bool,
+}
+
+#[cfg(feature = "sound")]
+impl Sounded {
+    /// Count what the game sent up to the moment of a picture.
+    pub(super) fn count(&mut self, events: &EventRing, reached: u64) {
+        for (kind, name, count) in events.sent(self.through, reached) {
+            // What the engine sends of its own accord is no cue that a game forgot.
+            if name.starts_with("thrum::") {
+                continue;
+            }
+            let sent = self.of.entry(kind).or_insert(Sent {
+                name,
+                times: 0,
+                played: false,
+            });
+            let count = u32::try_from(count).unwrap_or(u32::MAX);
+            sent.times = sent.times.saturating_add(count);
+        }
+        self.through = self.through.max(Some(reached));
+    }
+
+    /// A frame function played a sound in a picture in which it read these.
+    pub(super) fn played(
+        &mut self,
+        callback: &super::FrameCallback,
+        events: &EventRing,
+        through: u64,
+    ) {
+        for (kind, ..) in events.sent(callback.cursor.last, through) {
+            let reads = |need: &super::Need| need.kind == super::NeedKind::Event && need.id == kind;
+            if let Some(sent) = self.of.get_mut(&kind)
+                && callback.needs.iter().any(reads)
+            {
+                sent.played = true;
+            }
+        }
+    }
+
+    /// The events that nothing was played for, and how often each was sent.
+    pub(crate) fn unsounded(&self) -> Vec<(String, u32)> {
+        let silent = self.of.values().filter(|sent| !sent.played);
+        let mut told: Vec<_> = silent
+            .map(|sent| {
+                let bare = sent.name.split('<').next().unwrap_or(sent.name);
+                let bare = bare.rsplit("::").next().unwrap_or(bare);
+                (bare.to_owned(), sent.times)
+            })
+            .collect();
+        told.sort_unstable();
+        told
     }
 }
 

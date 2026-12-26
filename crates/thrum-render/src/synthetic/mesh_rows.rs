@@ -15,6 +15,8 @@ use super::mesh_arena::{ArenaLimits, check};
 mod host;
 mod live;
 pub(super) mod material;
+mod shelf;
+mod space;
 pub use super::mesh_arena::ArenaError as MeshRowError;
 pub(super) use live::LiveRows;
 
@@ -59,6 +61,33 @@ impl MeshRowGeometry {
     /// # Errors
     /// Returns a named admission error without changing any row.
     pub fn new(mesh: SyntheticMesh, max_binding: u64) -> Result<Self, MeshRowError> {
+        Self::casting(mesh, max_binding, None)
+    }
+
+    /// A mesh whose [cast width](Self::cast_width) is known, as every level of
+    /// detail of one shape has the same. Measuring it takes longer than all the
+    /// rest.
+    /// # Errors
+    /// Returns a named admission error without changing any row.
+    pub fn with_cast_width(
+        mesh: SyntheticMesh,
+        max_binding: u64,
+        cast_width: f32,
+    ) -> Result<Self, MeshRowError> {
+        Self::casting(mesh, max_binding, Some(cast_width))
+    }
+
+    /// The width that says how far off the mesh still casts the Sun's shadow:
+    /// that of the largest ball it fills or holds, on its own axes.
+    pub fn cast_width(&self) -> f32 {
+        self.cast_width
+    }
+
+    fn casting(
+        mesh: SyntheticMesh,
+        max_binding: u64,
+        width: Option<f32>,
+    ) -> Result<Self, MeshRowError> {
         let bounds = check(&mesh.vertices, &mesh.indices)?;
         let limits = ArenaLimits::for_binding(max_binding);
         if mesh.vertices.len() as u64 > u64::from(limits.vertices)
@@ -69,12 +98,23 @@ impl MeshRowGeometry {
         let vertices = bytemuck::cast_slice(&mesh.vertices).to_vec().into();
         let indices = bytemuck::cast_slice(&mesh.indices).to_vec().into();
         Ok(Self {
-            cast_width: super::shadow::cast_width::measure(&mesh.vertices, &mesh.indices, bounds),
+            cast_width: width.unwrap_or_else(|| {
+                super::shadow::cast_width::measure(&mesh.vertices, &mesh.indices, bounds)
+            }),
             mesh: Arc::new(mesh),
             vertices,
             indices,
             bounds,
         })
+    }
+
+    /// How many vertices and indices it has.
+    fn counts(&self) -> Result<[u32; 2], MeshRowError> {
+        let count = |many: usize| u32::try_from(many).map_err(|_| MeshRowError::Capacity);
+        Ok([
+            count(self.mesh.vertices.len())?,
+            count(self.mesh.indices.len())?,
+        ])
     }
 
     /// Geometry retained for initial preparation and device reconstruction.
@@ -133,6 +173,24 @@ pub(super) struct State {
     pub(super) added: std::collections::VecDeque<Added>,
     /// Rows whose added mesh the arena had no room for.
     pub(super) refused: Vec<usize>,
+    /// Meshes that come and go, in the places after all others.
+    shelf: Option<shelf::Shelf>,
+}
+
+impl State {
+    /// How many meshes come before those of the shelf: a mesh that is added takes a spare place.
+    fn before_shelf(&self) -> usize {
+        self.current.len() + self.added.len() + self.spare
+    }
+
+    fn capacity(&self) -> usize {
+        self.before_shelf() + self.shelf.as_ref().map_or(0, shelf::Shelf::places)
+    }
+
+    /// Vertices and indices that the arena keeps for the shelf.
+    pub(super) fn shelf_room(&self) -> [u32; 2] {
+        self.shelf.as_ref().map_or([0; 2], shelf::Shelf::room)
+    }
 }
 
 /// One added mesh on its way to the arena.
@@ -199,6 +257,7 @@ impl MeshRows {
             prepared: false,
             added: std::collections::VecDeque::new(),
             refused: Vec::new(),
+            shelf: None,
         })))
     }
 
@@ -237,7 +296,8 @@ impl MeshRows {
     /// Hold the places to those the prepared arena has.
     pub(super) fn fix_places(&self, places: usize) {
         if let Some(mut state) = self.state() {
-            state.spare = places.saturating_sub(state.current.len() + state.added.len());
+            let shelved = state.capacity() - state.before_shelf();
+            state.spare = places.saturating_sub(state.current.len() + state.added.len() + shelved);
             state.prepared = true;
         }
     }
@@ -246,9 +306,7 @@ impl MeshRows {
     /// kept for more.
     #[must_use]
     pub fn capacity(&self) -> usize {
-        self.state().map_or(0, |state| {
-            state.current.len() + state.added.len() + state.spare
-        })
+        self.state().map_or(0, |state| state.capacity())
     }
 
     /// Add a mesh to the running scene, and return the index a row names it by

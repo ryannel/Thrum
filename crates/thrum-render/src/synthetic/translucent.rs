@@ -702,6 +702,7 @@ mod tests {
                 probes,
                 translucent: false,
                 reflections: false,
+                laid: false,
             };
             let off_source = main_source(base);
             assert!(

@@ -147,15 +147,18 @@ impl ArenaLimits {
 
     /// What a live arena holding these elements reserves when the game declares
     /// no capacity: room to replace every row at once at its present size, plus
-    /// `LIVE_GROWTH_BYTES`, in whole elements and never past this limit.
-    fn live_reservation(self, vertices: usize, indices: usize) -> Self {
-        let reserve = |count: usize, element: u64, limit: u32| {
-            let elements = (count as u64 * 2).saturating_add(LIVE_GROWTH_BYTES / element);
+    /// `LIVE_GROWTH_BYTES` and a shelf, in whole elements and never past this
+    /// limit.
+    fn live_reservation(self, vertices: usize, indices: usize, shelf: [u32; 2]) -> Self {
+        let reserve = |count: usize, shelf: u32, element: u64, limit: u32| {
+            let elements = (count as u64 * 2)
+                .saturating_add(LIVE_GROWTH_BYTES / element)
+                .saturating_add(u64::from(shelf));
             u32::try_from(elements).unwrap_or(u32::MAX).min(limit)
         };
         Self {
-            vertices: reserve(vertices, VERTEX_BYTES, self.vertices),
-            indices: reserve(indices, INDEX_BYTES, self.indices),
+            vertices: reserve(vertices, shelf[0], VERTEX_BYTES, self.vertices),
+            indices: reserve(indices, shelf[1], INDEX_BYTES, self.indices),
         }
     }
 
@@ -319,13 +322,28 @@ impl MeshArena {
 
     /// Fix the capacity this arena's buffers are created at, once every initial
     /// row is in. A `declared` capacity is already its limit; otherwise the
-    /// reservation follows the content.
-    pub(super) fn enable_live(&mut self, declared: bool) {
+    /// reservation follows the content. A shelf's vertices and indices stand
+    /// right behind the content, and are reserved beside the rest.
+    pub(super) fn enable_live(
+        &mut self,
+        declared: bool,
+        shelf: [u32; 2],
+    ) -> Result<(), ArenaError> {
         self.live = true;
         if !declared {
-            self.limits = self
-                .limits
-                .live_reservation(self.vertices.len(), self.indices.len());
+            self.limits =
+                self.limits
+                    .live_reservation(self.vertices.len(), self.indices.len(), shelf);
+        }
+        let fits = |held: usize, shelf: u32, limit: u32| {
+            held as u64 + u64::from(shelf) <= u64::from(limit)
+        };
+        if fits(self.vertices.len(), shelf[0], self.limits.vertices)
+            && fits(self.indices.len(), shelf[1], self.limits.indices)
+        {
+            Ok(())
+        } else {
+            Err(ArenaError::Capacity)
         }
     }
 

@@ -66,7 +66,8 @@ makes it [a lamp](light3d.md#lamps) that lights what is round it.
 Rules can change a `Model` as they change any component. Its colour, shape and size show from the
 next tick.
 
-A model from a glTF file is a `Model` too, with its own materials and clips:
+Rounded edges, rings, cups, pipes and arches, and walls of brick, paper, tiles or boards, are a word each:
+[make things without an artist](shapes.md). A model from a glTF file is a `Model` too, with its own materials and clips:
 [show models from files](models.md).
 
 ## Change a look on the screen alone

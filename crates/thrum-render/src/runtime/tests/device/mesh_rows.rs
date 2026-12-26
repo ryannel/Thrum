@@ -175,7 +175,9 @@ async fn live_host(
     source: LiveSource,
 ) -> (FrameHost<StaticWorld, LiveSource>, MeshRows) {
     let spare = 3 - meshes.len();
-    let updates = MeshRows::new(meshes).with_spare_meshes(spare);
+    let updates = MeshRows::new(meshes)
+        .with_spare_meshes(spare)
+        .with_shelf(1, 40_000, 3);
     let materials = vec![MaterialRecord::default()];
     let mut scene = SyntheticScene::for_rows(2, materials, &updates).expect("scene");
     scene.reserve_materials(1);
@@ -256,6 +258,30 @@ async fn a_running_scene_draws_what_a_prepared_one_does(
             "mesh {index}"
         );
     }
+    // A mesh on the shelf is whole in the next picture, however large, and the one after it in
+    // its place is drawn as if the first had never been.
+    for mesh in [dense, wide.clone()] {
+        let geometry = MeshRowGeometry::new(mesh.clone(), 128 << 20).expect("geometry");
+        assert_eq!(meshes.shelve(&geometry), Ok(3));
+        assert_eq!(meshes.shelve(&geometry), Err(MeshRowError::Capacity));
+        live.continuous_source_mut().row = Some(row(3));
+        let (mut whole, _) = live_host(
+            caps,
+            queue,
+            vec![small.clone(), mesh],
+            LiveSource {
+                materials: vec![(1, glow)],
+                row: Some(row(1)),
+            },
+        )
+        .await;
+        assert_eq!(
+            live.capture_pixels().expect("shelved"),
+            whole.capture_pixels().expect("prepared")
+        );
+        meshes.unshelve(3);
+    }
+    live.continuous_source_mut().row = Some(row(2));
     // The places are the prepared scene's: asking a clone for more adds none,
     // and the scene draws on.
     let before = live.capture_pixels().expect("before the late request");

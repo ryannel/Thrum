@@ -5,7 +5,8 @@ use thrum_sim3d::{MeshPlacement, MeshSource, Piece, PieceBuilder, SourceError};
 
 use crate::{
     Angle, Model, Num, Transform3d, Vec3,
-    frame::model::Solid,
+    frame::model::{Made, Solid},
+    num,
     space3d::{finite, point},
     vec3,
 };
@@ -76,7 +77,11 @@ impl Placed {
                 axis(vec3(0, 0, 1)),
             ],
         };
-        builder.mesh(layer, &self.lathe()?, placement)
+        let mesh = match self.solid {
+            Solid::Made(made) => self.made(made)?,
+            _ => self.lathe()?,
+        };
+        builder.mesh(layer, &mesh, placement)
     }
 
     /// Whether a point is inside. A round solid's triangles say only where its surface is.
@@ -99,10 +104,75 @@ impl Placed {
                 let round = radius * (tall - local.y) / (tall * 2);
                 return local.y.abs() <= tall && across <= round * round;
             }
+            Solid::Made(made) => return self.surrounds(made, local),
             Solid::Sphere => local.y,
             Solid::Capsule => (local.y.abs() - (tall - radius).max(0)).max(0),
         };
         across + over * over <= radius * radius
+    }
+
+    /// How far a made shape is stretched from its own size.
+    fn stretch(&self, made: Made) -> Vec3 {
+        let own = made.0.size() / 2;
+        let by = |half: Num, own: Num| if own > 0 { half / own } else { Num::ONE };
+        vec3(
+            by(self.half.x, own.x),
+            by(self.half.y, own.y),
+            by(self.half.z, own.z),
+        )
+    }
+
+    /// The triangles of a made shape, whose faces share their corners.
+    fn made(&self, made: Made) -> Result<MeshSource, SourceError> {
+        let (built, by) = (made.0.solid(), self.stretch(made));
+        let mut known = std::collections::HashMap::new();
+        let mut corners = Vec::new();
+        let mut places = Vec::with_capacity(built.corners.len());
+        for corner in &built.corners {
+            let Vec3 { x, y, z } = corner.at;
+            // Zero has two signs and one place.
+            let name = [x, y, z].map(|axis| (axis + 0).float().to_bits());
+            let place = u32::try_from(corners.len()).map_err(|_| SourceError::Layout)?;
+            places.push(*known.entry(name).or_insert_with(|| {
+                corners.push(point(vec3(x * by.x, y * by.y, z * by.z)));
+                place
+            }));
+        }
+        let faces = built.triangles.iter();
+        MeshSource::new(
+            corners,
+            faces
+                .map(|face| face.map(|corner| places[corner as usize]))
+                .collect(),
+        )
+    }
+
+    /// Whether a point is inside a made shape: a line straight up from it leaves more often than it comes
+    /// in.
+    fn surrounds(&self, made: Made, local: Vec3) -> bool {
+        let (built, by) = (made.0.solid(), self.stretch(made));
+        // A line through the edge of two faces would meet both or none, so it goes a hair beside.
+        let local = local + vec3(num(1.3e-5), 0, num(2.9e-5));
+        let mut ways = 0;
+        for face in &built.triangles {
+            let [a, b, c] = face.map(|corner| {
+                let Vec3 { x, y, z } = built.corners[corner as usize].at;
+                vec3(x * by.x, y * by.y, z * by.z) - local
+            });
+            let side = |p: Vec3, q: Vec3| p.z * q.x - p.x * q.z;
+            let shares = [side(b, c), side(c, a), side(a, b)];
+            let up = shares.iter().all(|share| *share > 0);
+            let down = shares.iter().all(|share| *share < 0);
+            if !up && !down {
+                continue;
+            }
+            let area = shares[0] + shares[1] + shares[2];
+            let height = (a.y * shares[0] + b.y * shares[1] + c.y * shares[2]) / area;
+            if height >= 0 {
+                ways += if up { 1 } else { -1 };
+            }
+        }
+        ways > 0
     }
 
     /// Turn the solid's outline about its axis. Every corner is on the round.
@@ -178,7 +248,7 @@ mod tests {
     use thrum_sim3d::{FixedLevel, Shape};
 
     use super::*;
-    use crate::{Rot3, num};
+    use crate::Rot3;
 
     fn level(placed: Placed) -> FixedLevel {
         FixedLevel::assemble(&[placed.piece(0).unwrap()])

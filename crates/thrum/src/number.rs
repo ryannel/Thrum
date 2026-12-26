@@ -653,6 +653,12 @@ pub fn vec2(x: impl Into<Num>, y: impl Into<Num>) -> Vec2 {
     }
 }
 
+impl<T: Into<Num>> From<[T; 2]> for Vec2 {
+    fn from([x, y]: [T; 2]) -> Self {
+        vec2(x, y)
+    }
+}
+
 impl Add for Vec2 {
     type Output = Self;
     #[inline]
