@@ -125,9 +125,9 @@ something moves or the light changes: 128,000 to 136,000 rays, whatever the reso
 in `probe_volume/math.rs`, and its shaders get them from there. The method is Majercik and others' dynamic diffuse
 probes, with the 2021 paper's probe relocation and scrolling grids.
 
-- **A picture's own step comes after its surfaces are lit,** beside the passes that finish the picture, so nothing waits
-  for it, and the next picture reads the result. Only a fill comes before them (`append_fill` and `append_step` in
-  `probe_volume.rs`).
+- **A picture's own step comes before its surfaces are lit.** Behind them it runs beside the passes that finish the
+  picture and costs less, but then all bounced light comes a picture late: in a film of a door that opens, every wall
+  followed 1.0 pictures after the door.
 - **The four pixels of a quad read two of the eight probes each** and add up what they found by the slopes between them
   (`forward/quad.wgsl`, `probe_volume/in_quad.wgsl`). They share where they lie within 10 cm of their middle and face
   one way, and otherwise each reads all eight. A wider limit let daylight into a closed room: at the end of a wall the

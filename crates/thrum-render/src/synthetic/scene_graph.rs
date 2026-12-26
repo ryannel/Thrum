@@ -712,18 +712,15 @@ impl super::SyntheticTargetInputs {
                 )
             })
             .transpose()?;
-        let probes = self
-            .probe_volume
-            .then(|| {
-                super::probe_volume::ProbeVolume::append_fill(
-                    &mut graph,
-                    &mut prepared_keys,
-                    self.key,
-                    &rays,
-                    &mut accesses,
-                )
-            })
-            .transpose()?;
+        if self.probe_volume {
+            super::probe_volume::ProbeVolume::append_graph(
+                &mut graph,
+                &mut prepared_keys,
+                self.key,
+                &rays,
+                &mut accesses,
+            )?;
+        }
         let identity_reads = if observation.has_identity() {
             accesses
                 .iter()
@@ -900,15 +897,6 @@ impl super::SyntheticTargetInputs {
                     .map(|taau| taau.pass),
             ],
         )?;
-        if let Some(filled) = &probes {
-            super::probe_volume::ProbeVolume::append_step(
-                &mut graph,
-                &mut prepared_keys,
-                self.key,
-                filled,
-                &[last_opaque, late.last],
-            )?;
-        }
         let pre_tone = self.pre_tone_input(
             (&scene, &motion, &exposure_sample),
             &temporal,

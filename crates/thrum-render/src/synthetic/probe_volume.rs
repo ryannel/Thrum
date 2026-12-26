@@ -2,10 +2,10 @@
 //!
 //! Nested grids of probes follow the camera ([`math`]). A picture takes one step, which updates one
 //! in eight of them, and some out of their turn where the light changes: it asks for their rays, blends the
-//! light those find into what the probes hold and moves probes out of solids. The next picture is lit by it,
-//! so the step runs beside the last passes of this one and nothing waits for it. Where no light from before
-//! can be right a fill comes before the picture instead, so that the first one of a room is lit. What
-//! traces the rays, the device's hardware or a shader, is the affair of `raytrace::RayBatch`.
+//! light those find into what the probes hold and moves probes out of solids. The picture's own surfaces are
+//! lit by it: after them it would cost less, but a door that opens would light its room a picture late. Where
+//! no light from before can be right a fill takes the step's place, so that the first picture of a room is
+//! lit. What traces the rays, the device's hardware or a shader, is the affair of `raytrace::RayBatch`.
 
 use std::collections::BTreeSet;
 use std::fmt::Write;
@@ -66,7 +66,7 @@ pub(crate) enum Stage {
     Trace,
     Blend,
     Write,
-    /// The steps of a fill, before the picture's surfaces are lit. In most pictures there are none.
+    /// The steps of a fill, in place of the picture's own. In most pictures there are none.
     Fill,
 }
 
@@ -90,14 +90,6 @@ impl Stage {
             Self::Fill => FILL_PASS,
         }
     }
-}
-
-/// What the fill leaves in the frame graph for the picture's own step.
-pub(super) struct GraphResources {
-    scene: Access,
-    /// The atlas as the picture's surfaces read it.
-    atlas: ResourceId,
-    fill: usize,
 }
 
 /// The sizes of the volume for its shaders, with the records and the places that go by them.
@@ -604,14 +596,14 @@ impl ProbeVolume {
         self.schedule.invalidate();
     }
 
-    /// Declare the volume and what fills it before the picture's surfaces read it.
-    pub(super) fn append_fill(
+    /// Declare the volume, what fills it and the picture's own step, before the surfaces that read it.
+    pub(super) fn append_graph(
         graph: &mut FrameGraph,
         keys: &mut BTreeSet<PipelineKey>,
         base: PipelineKey,
         rays: &RayInputs,
         forward_accesses: &mut Vec<Access>,
-    ) -> Result<GraphResources, RenderError> {
+    ) -> Result<(), RenderError> {
         let scene = match (&rays.tree, &rays.structure) {
             (Some(tree), _) => Access::new(tree.clone(), 0..1, AccessKind::StorageRead),
             (None, Some(structure)) => Access::new(structure.clone(), 0..1, AccessKind::RayQuery),
@@ -621,31 +613,18 @@ impl ProbeVolume {
         let before = Self::atlas_resource(graph, base, 0x5056_0002)?;
         let atlas = Self::atlas_resource(graph, base, 0x5056_0003)?;
         // All four stages for each step.
-        let fill = Self::declare(
+        Self::declare(
             graph,
             keys,
             base,
             Stage::Fill,
             vec![
                 scene.clone(),
-                Access::new(volume.clone(), 0..1, AccessKind::StorageWrite),
+                Access::new(volume, 0..1, AccessKind::StorageWrite),
                 Access::new(before, 0..1, AccessKind::SampledRead),
                 Access::new(atlas.clone(), 0..1, AccessKind::StorageWrite),
             ],
         );
-        forward_accesses.push(Access::new(volume.clone(), 0..1, AccessKind::StorageRead));
-        forward_accesses.push(Access::new(atlas.clone(), 0..1, AccessKind::SampledRead));
-        Ok(GraphResources { scene, atlas, fill })
-    }
-
-    /// Declare the picture's own step, which `readers` of the volume come before. A fill takes its place.
-    pub(super) fn append_step(
-        graph: &mut FrameGraph,
-        keys: &mut BTreeSet<PipelineKey>,
-        base: PipelineKey,
-        filled: &GraphResources,
-        readers: &[usize],
-    ) -> Result<(), RenderError> {
         let mut buffer = |bytes| {
             let usage = wgpu::BufferUsages::STORAGE;
             graph.resource(
@@ -661,7 +640,7 @@ impl ProbeVolume {
         let volume = Self::volume_resource(graph, base, 0x5056_0005)?;
         let access = |resource: &ResourceId, kind| Access::new(resource.clone(), 0..1, kind);
         let (reads, writes) = (AccessKind::StorageRead, AccessKind::StorageWrite);
-        let generate = Self::declare(
+        Self::declare(
             graph,
             keys,
             base,
@@ -669,19 +648,19 @@ impl ProbeVolume {
             vec![access(&requests, writes)],
         );
         // A ray's hit is lit by what the probes held before.
-        let trace = Self::declare(
+        Self::declare(
             graph,
             keys,
             base,
             Stage::Trace,
             vec![
-                filled.scene.clone(),
+                scene,
                 access(&requests, reads),
-                access(&filled.atlas, AccessKind::SampledRead),
+                access(&atlas, AccessKind::SampledRead),
                 access(&results, writes),
             ],
         );
-        let blend = Self::declare(
+        Self::declare(
             graph,
             keys,
             base,
@@ -689,7 +668,7 @@ impl ProbeVolume {
             vec![
                 access(&requests, reads),
                 access(&results, reads),
-                access(&filled.atlas, AccessKind::SampledRead),
+                access(&atlas, AccessKind::SampledRead),
                 access(&volume, writes),
                 access(&staged_light, writes),
                 access(&staged_distance, writes),
@@ -706,12 +685,8 @@ impl ProbeVolume {
                 access(&stepped, writes),
             ],
         );
-        for reader in readers {
-            graph.dependency(*reader, generate)?;
-        }
-        for pass in [trace, blend] {
-            graph.select_producer(filled.fill, pass, &filled.atlas)?;
-        }
+        forward_accesses.push(access(&volume, reads));
+        forward_accesses.push(access(&stepped, AccessKind::SampledRead));
         Ok(())
     }
 
@@ -765,7 +740,7 @@ impl ProbeVolume {
         base: PipelineKey,
         stage: Stage,
         accesses: Vec<Access>,
-    ) -> usize {
+    ) {
         let key = PipelineRole::ProbeVolume(stage.slot()).key(base);
         keys.insert(key);
         graph.declare(
@@ -776,7 +751,7 @@ impl ProbeVolume {
                 accesses,
                 external_side_effect: true,
             },
-        )
+        );
     }
 
     pub(in crate::synthetic) fn encode(
@@ -786,14 +761,12 @@ impl ProbeVolume {
         compiled: &CompiledPass,
     ) -> Result<(), RenderError> {
         let fill = [Stage::Generate, Stage::Trace, Stage::Blend, Stage::Write];
-        if stage == Stage::Fill && (!self.fills || self.steps.is_empty()) {
+        // A fill or the picture's own step, never both: the chip gives a pass without work no times.
+        if (stage == Stage::Fill) != self.fills || self.steps.is_empty() {
             return Ok(());
         }
-        let (stages, steps) = match stage {
-            Stage::Fill => (&fill[..], &self.steps[..]),
-            _ if self.fills => (&[stage][..], &[][..]),
-            _ => (&[stage][..], &self.steps[..]),
-        };
+        let own = [stage];
+        let stages = if self.fills { &fill[..] } else { &own[..] };
         let scene = if stages.contains(&Stage::Trace) {
             Some(self.ray_batch.scene_groups(frame)?)
         } else {
@@ -807,7 +780,7 @@ impl ProbeVolume {
             )?
             .ok_or(RenderError::GraphPassMismatch)?;
         let offsets = (0_u32..).step_by(CONFIG_STRIDE);
-        for (step, (offset, &[probes, hurried, rays])) in offsets.zip(steps).enumerate() {
+        for (step, (offset, &[probes, hurried, rays])) in offsets.zip(&self.steps).enumerate() {
             for stage in stages {
                 match (stage, &scene) {
                     (Stage::Generate, _) => {

@@ -27,9 +27,7 @@ impl OffscreenTarget {
                     matches!(
                         pass.key,
                         Some(
-                            PassKey::Atmosphere(_)
-                                | PassKey::LampCasters
-                                | PassKey::ProbeVolume(super::ProbeVolumeStage::Fill)
+                            PassKey::Atmosphere(_) | PassKey::LampCasters | PassKey::ProbeVolume(_)
                         )
                     )
                 })

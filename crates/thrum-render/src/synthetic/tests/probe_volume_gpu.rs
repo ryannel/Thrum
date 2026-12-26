@@ -436,6 +436,25 @@ fn a_room_is_lit_at_once_follows_its_door_and_may_be_made_of_planes_gpu() {
     }
 }
 
+/// A picture is lit by what the probes found for it, and not by what they found for the one before: a door
+/// that opens lights its room in the picture that shows it open.
+fn probes_come_before_the_surfaces_they_light(target: &OffscreenTarget) {
+    for capture in [false, true] {
+        let plan = target.graph(capture).plan();
+        let names: Vec<_> = plan
+            .pass_bindings()
+            .map(|(_, pass)| pass.name.to_string())
+            .collect();
+        let opaque = names
+            .iter()
+            .position(|name| name == "synthetic forward opaque");
+        let probes = names
+            .iter()
+            .rposition(|name| name.starts_with("probe volume"));
+        assert!(probes.is_some() && probes < opaque, "{names:?}");
+    }
+}
+
 /// The light on the floor by the open door and at the back of the room.
 fn lit_by_its_door(provider: RayProvider, gpu: &crate::test_device::Opened) -> [f32; 2] {
     let sun = sky_light(Vec3::new(0.15, 0.55, -0.82), 1.8);
@@ -443,6 +462,7 @@ fn lit_by_its_door(provider: RayProvider, gpu: &crate::test_device::Opened) -> [
         [1.2, -0.6].map(|z| linear_lum(rgb(&draw.scene.view, bytes, Vec3::new(0.0, 0.0, z))))
     };
     let mut open = Draw::new(gpu, box_scene(true, true), sun).lit_by(provider);
+    probes_come_before_the_surfaces_they_light(&open.target);
     let first = open.frame(true);
     let first = floor(&open, &first);
     let settled = open.settle(48);
