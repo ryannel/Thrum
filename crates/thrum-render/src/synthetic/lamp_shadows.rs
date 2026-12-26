@@ -59,8 +59,9 @@ struct Plan {
 
 impl Plan {
     /// Give the lamps that matter most from `eye` a map each and choose at most `most` maps to
-    /// trace again: the two lamps that matter most, then those that moved, then the oldest. A lamp
-    /// with no map yet is always traced, so none shines through a wall for a picture first.
+    /// trace again: the two lamps that matter most, then those that moved, then those whose shadows
+    /// would step furthest. A lamp with no map yet is always traced, so none shines through a wall for a
+    /// picture first.
     fn update(
         &mut self,
         lights: &[SyntheticPointLight],
@@ -112,11 +113,13 @@ impl Plan {
                     Some(held) if held.centre != at || held.reach < light.radius => 2,
                     Some(_) => 3,
                 };
-                let traced = self.held[map].map_or(0, |held| held.traced);
-                Some((urgency, traced, map, light))
+                // A shadow that waits moves in steps, which look the larger the nearer they are.
+                let waited = self.held[map].map_or(0, |held| self.frame - held.traced);
+                let step = waited as f32 * light.matters_from(eye).sqrt();
+                Some((urgency, step, map, light))
             })
             .collect();
-        due.sort_by_key(|&(urgency, traced, ..)| (urgency, traced));
+        due.sort_by(|(a, near, ..), (b, far, ..)| a.cmp(b).then(far.total_cmp(near)));
         let new = due.iter().take_while(|(urgency, ..)| *urgency == 0).count();
         due.truncate(most.max(new));
         let mut refresh = LampMapRefresh::zeroed();
@@ -269,10 +272,10 @@ impl LampShadows {
         let settings = QualitySettings::new(vec![QualityKnob {
             name: "lamp maps".into(),
             effect: "Lamp shadow maps made again for each picture",
-            value: 8,
+            value: 4,
             range: 1..=u32::try_from(MAPS).expect("a small count"),
             invalidation: QualityInvalidation::None,
-            governor_steps: Some([8, 4, 2]),
+            governor_steps: Some([4, 3, 2]),
         }])
         .expect("valid lamp shadow control");
         let refresh = uniform::<LampMapRefresh>(device, "lamp map refresh");
@@ -605,16 +608,18 @@ mod tests {
         assert_eq!(first.count[0], 10);
         assert!(maps.lamps[..10].iter().all(|lamp| lamp[3] >= 0.0));
         assert!(maps.lamps[10][3] < 0.0, "no lamp, no map");
-        let mut seen = std::collections::BTreeSet::new();
-        for _ in 0..4 {
+        let mut turns = [0; 10];
+        for _ in 0..16 {
             let (_, refresh) = plan.update(&lights, Vec3::ZERO, 4);
             assert_eq!(refresh.count[0], 4);
             for row in &refresh.maps[..4] {
-                seen.insert(row[0][0].to_bits());
+                let which = lights.iter().position(|light| light.position[0] == row[0][0]);
+                turns[which.expect("a lamp")] += 1;
             }
-            assert!(refresh.maps[0][0][0] <= 3.0, "the nearest lamps every time");
         }
-        assert_eq!(seen.len(), 10, "and every other within a few pictures");
+        assert_eq!(turns[..2], [16, 16], "the nearest lamps every time");
+        assert!(turns[2..].is_sorted_by(|near, far| near >= far), "{turns:?}");
+        assert!(turns[2] >= 2 * turns[9] && turns[9] >= 1, "{turns:?}");
     }
 
     #[test]

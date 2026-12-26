@@ -171,8 +171,9 @@ its origin there, or within 30 cm of the flame, is left out of the lamp's drawin
 eight times. A carried lamp is also softened: its light falls as 1/(d² + 0.7²) and the glint it makes is as wide as such a
 lamp would be. What is drawn in the hand takes its light from where the flame is drawn, and reads no map.
 
-A new lamp's map is traced before its first picture. After that the `lamp maps` setting, eight by default, says how many
-are traced again for each picture: the two nearest lamps, then lamps that moved, then the oldest. A map is read from where
+A new lamp's map is traced before its first picture. After that the `lamp maps` setting, four by default, says how many
+are traced again for each picture: the two that matter most, then lamps that moved, then those that have
+waited longest for how near they are, because a shadow that waits moves in steps. A map is read from where
 it was traced, so a lamp that waits its turn keeps the shadow it had. A lamp past the 32 lights the surface unshadowed.
 
 **Without rays the same maps are drawn** (`lamp_shadows/drawn.rs`), so both devices draw one edge. The casters round a lamp
