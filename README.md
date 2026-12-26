@@ -1,5 +1,8 @@
 # Thrum
 
+> **Thrum has moved to [thrum-engine/thrum](https://github.com/thrum-engine/thrum).** Since 26 December 2026 all work happens
+> there. This repository keeps the history up to that day, and a game that names it goes on building.
+
 An AI-first, native-first game engine in Rust, for 2D and 3D. A person or an agent can find what the engine offers, change a
 game and see the result in seconds, and look inside it while it runs. Games run natively on Apple hardware, using what each
 device can do, and in Chrome on WebGPU.
