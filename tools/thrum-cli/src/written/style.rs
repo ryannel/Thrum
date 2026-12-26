@@ -8,7 +8,8 @@ pub(super) fn number(old: &str, new: f64, whole_only: bool) -> Result<String, St
         return Err("it is no number that a source can say".into());
     }
     let bare = old.trim_start_matches(['-', ' ']);
-    let literal = syn::parse_str::<syn::Lit>(bare).map_err(|_| "it is no number that can be read")?;
+    let literal =
+        syn::parse_str::<syn::Lit>(bare).map_err(|_| "it is no number that can be read")?;
     let (suffix, float) = match &literal {
         syn::Lit::Int(whole) => (whole.suffix(), whole.suffix().starts_with('f')),
         syn::Lit::Float(part) => (part.suffix(), true),
@@ -22,7 +23,9 @@ pub(super) fn number(old: &str, new: f64, whole_only: bool) -> Result<String, St
     let short = number_of(new);
     let whole = !short.contains('.');
     if !float && !whole && whole_only {
-        return Err(format!("the source has whole numbers there, and {short} is none"));
+        return Err(format!(
+            "the source has whole numbers there, and {short} is none"
+        ));
     }
     let (minus, mut plain) = match short.strip_prefix('-') {
         Some(plain) => ("-", plain.to_owned()),
@@ -63,14 +66,26 @@ fn curved(linear: f64) -> f64 {
 
 /// `0xf0cf9a` with one channel changed, in the case and with the separators it has.
 fn hex(old: &str, channel: usize, light: f64) -> Result<String, String> {
-    let digits: String = old.trim_start_matches("0x").chars().filter(|c| *c != '_').collect();
+    let digits: String = old
+        .trim_start_matches("0x")
+        .chars()
+        .filter(|c| *c != '_')
+        .collect();
     let value = u32::from_str_radix(&digits, 16).map_err(|_| "it is no colour that can be read")?;
     let shift = 16 - 8 * u32::try_from(channel).map_err(|_| "it has three channels")?;
-    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "it is from 0 to 255")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "it is from 0 to 255"
+    )]
     let byte = (curved(light) * 255.0).round() as u32;
     let value = value & !(0xff << shift) | byte << shift;
     let upper = digits.contains(|c: char| c.is_ascii_uppercase());
-    let fresh = if upper { format!("{value:06X}") } else { format!("{value:06x}") };
+    let fresh = if upper {
+        format!("{value:06X}")
+    } else {
+        format!("{value:06x}")
+    };
     let mut fresh = fresh.chars();
     let mut out = String::from("0x");
     for old in old[2..].chars() {
@@ -86,13 +101,20 @@ pub(super) fn written(form: &Form, old: &str, to: &serde_json::Value) -> Result<
     match form {
         Form::Number { whole_only } => number(old, light()?, *whole_only),
         Form::Fresh => number("1", light()?, false),
-        Form::Flag => to.as_bool().map(|on| on.to_string()).ok_or_else(|| "it is no switch".into()),
+        Form::Flag => to
+            .as_bool()
+            .map(|on| on.to_string())
+            .ok_or_else(|| "it is no switch".into()),
         Form::Named { path, choices } => {
             let at = to.as_str().and_then(|to| {
-                choices.iter().position(|choice| choice.iter().any(|name| name == to))
+                choices
+                    .iter()
+                    .position(|choice| choice.iter().any(|name| name == to))
             });
             let at = at.or_else(|| to.as_u64().and_then(|at| usize::try_from(at).ok()));
-            let choice = at.and_then(|at| choices.get(at)).ok_or("it is none of the choices")?;
+            let choice = at
+                .and_then(|at| choices.get(at))
+                .ok_or("it is none of the choices")?;
             Ok(format!("{path}::{}", choice[0]))
         }
         Form::Hex { channel } => hex(old, *channel, light()?),
@@ -100,11 +122,19 @@ pub(super) fn written(form: &Form, old: &str, to: &serde_json::Value) -> Result<
             let there = (curved(light()?) * 1e4).round() / 1e4;
             number(old, there, false)
         }
-        Form::Colour { channel, light: all } => {
+        Form::Colour {
+            channel,
+            light: all,
+        } => {
             let mut all = *all;
             all[*channel] = light()?;
             let part = |value: f64| number("1.0", (value * 1e4).round() / 1e4, false);
-            Ok(format!("Color::rgb({}, {}, {})", part(all[0])?, part(all[1])?, part(all[2])?))
+            Ok(format!(
+                "Color::rgb({}, {}, {})",
+                part(all[0])?,
+                part(all[1])?,
+                part(all[2])?
+            ))
         }
     }
 }

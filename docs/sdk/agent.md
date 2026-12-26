@@ -67,6 +67,7 @@ Each tool describes its own arguments, and `docs` with `{"name":"tool:picture"}`
 | Stand at the moment that [a marker](compare.md#point-at-a-moment) names | `start` with `marker` |
 | Read the world | `status`, `entities`, `entity`, `resource` |
 | Change the running world, not the source | `edit`, `settings` |
+| See what a person or an agent changed by hand, take it back, or write it into the source | [`changes`](#the-tools-used-less-often) |
 | Hear what went wrong, and what the rules say | [`log`](#read-what-the-game-says) |
 | Play it a thousand times | [`playtest`](testing.md#play-it-a-thousand-times) |
 | Find what nobody thought to ask about | [`playtest`](testing.md#find-out-what-nobody-asked) with `{"explore":true}` |
@@ -88,7 +89,12 @@ Some answers worth knowing beforehand:
   player falls out or is shut in, each with a recording and a tick for `trace_input`. `levels` holds the parts nobody got to
   and a map to look at, and `since` what your edit put out of reach. It does not know what you meant
   ([what it cannot do](testing.md#what-it-cannot-do)).
-- **A setting** outside its range moves to the range's end, and the reply gives the `value` it stored.
+- **A setting** outside its range moves to the range's end, and the reply gives the `value` it stored. In a 3D scene
+  `settings` also takes the numbers under `scene`, such as `sky.haze` and `look.exposure`.
+- **`changes` with `{"operation":"keep","change":27}`** writes a value into the source. The number is in the list that
+  `changes` with `{}` gives, and a value that somebody moved since has another one. `keep-again` says what else the
+  write would change: send it once more to mean it. `cannot-keep` names the line to edit yourself. `events` tells you
+  when somebody else changed, undid or kept a value.
 
 ### The tools used less often
 
@@ -97,6 +103,7 @@ A client reads the list of tools into every conversation, so that list leaves so
 
 | Tool | What it is for |
 |---|---|
+| `changes` | [What anybody changed by hand](tools.md#undo-or-keep-what-you-changed), with where the source says it. `undo` takes one back, and `keep` writes it into the source |
 | `inspect` | Look a model file over, with `picture` for [a sheet of it](view.md), or with `clip`, `time` and `out` for [a pose in numbers](view.md#read-a-pose-in-numbers) |
 | `takes` | [Keep, compare, mark and restore turns](compare.md#record-a-turn-as-motion), and [keep what was just played](compare.md#keep-what-was-just-played) |
 | `minds` | [What characters have in mind](minds.md#see-what-they-think-and-test-it), in words |

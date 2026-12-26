@@ -254,17 +254,7 @@ pub(crate) enum Request {
     },
     /// The sky, the camera and the look of the running 3D scene, as controls.
     SceneValues,
-    SetSceneValue {
-        key: String,
-        value: f32,
-        /// The scene that it is of, where that may not be the running one.
-        #[serde(default)]
-        scene: Option<String>,
-        /// Whether the scene has it again when it starts anew. The tool that wrote it into the source
-        /// lets it go.
-        #[serde(default = "yes")]
-        hold: bool,
-    },
+    SetSceneValue(SceneValue),
     /// The line that made an entity, or those that say how the running scene is seen.
     Made {
         #[serde(default)]
@@ -305,6 +295,20 @@ pub(crate) enum Request {
         library: String,
         pass: Value,
     },
+}
+
+/// A number of a scene's sky, camera or look that a tool sets.
+#[derive(Deserialize)]
+pub(crate) struct SceneValue {
+    pub(crate) key: String,
+    pub(crate) value: f32,
+    /// The scene that it is of, where that may not be the running one.
+    #[serde(default)]
+    pub(crate) scene: Option<String>,
+    /// Whether the scene has it again when it starts anew. The tool that wrote it into the source
+    /// lets it go.
+    #[serde(default = "yes")]
+    pub(crate) hold: bool,
 }
 
 const fn yes() -> bool {

@@ -6,11 +6,7 @@
 
 mod keeper;
 
-use std::{
-    collections::VecDeque,
-    path::PathBuf,
-    sync::Arc,
-};
+use std::{collections::VecDeque, path::PathBuf, sync::Arc};
 
 use serde_json::{Value, json};
 
@@ -26,9 +22,19 @@ const TOLD: usize = 32;
 pub(super) enum What {
     Setting(String),
     /// A number of a scene's sky, camera or look.
-    Scene { key: String, scene: Option<String> },
-    Component { entity: String, name: String, field: Vec<String> },
-    Resource { name: String, field: Vec<String> },
+    Scene {
+        key: String,
+        scene: Option<String>,
+    },
+    Component {
+        entity: String,
+        name: String,
+        field: Vec<String>,
+    },
+    Resource {
+        name: String,
+        field: Vec<String>,
+    },
 }
 
 impl What {
@@ -37,13 +43,28 @@ impl What {
         let text = |name: &str| request[name].as_str().map(str::to_owned);
         let field = || {
             let parts = request["field"].as_array()?;
-            Some(parts.iter().filter_map(|part| part.as_str().map(str::to_owned)).collect())
+            Some(
+                parts
+                    .iter()
+                    .filter_map(|part| part.as_str().map(str::to_owned))
+                    .collect(),
+            )
         };
         match request["request"].as_str()? {
             "set_setting" => Some(Self::Setting(text("key")?)),
-            "set_scene_value" => Some(Self::Scene { key: text("key")?, scene: text("scene") }),
-            "set_component" => Some(Self::Component { entity: text("entity")?, name: text("name")?, field: field()? }),
-            "set_resource" => Some(Self::Resource { name: text("name")?, field: field()? }),
+            "set_scene_value" => Some(Self::Scene {
+                key: text("key")?,
+                scene: text("scene"),
+            }),
+            "set_component" => Some(Self::Component {
+                entity: text("entity")?,
+                name: text("name")?,
+                field: field()?,
+            }),
+            "set_resource" => Some(Self::Resource {
+                name: text("name")?,
+                field: field()?,
+            }),
             _ => None,
         }
     }
@@ -55,7 +76,11 @@ impl What {
             Self::Scene { key, scene } => {
                 json!({"request": "set_scene_value", "key": key, "scene": scene, "value": value})
             }
-            Self::Component { entity, name, field } => {
+            Self::Component {
+                entity,
+                name,
+                field,
+            } => {
                 json!({"request": "set_component", "entity": entity, "name": name, "field": field, "value": value})
             }
             Self::Resource { name, field } => {
@@ -89,12 +114,18 @@ impl What {
     fn held(&self, read: &Value) -> (Value, Value) {
         let control = |key: &str| {
             let mut rows = read["controls"].as_array().into_iter().flatten();
-            rows.find(|row| row["key"] == key).cloned().unwrap_or_default()
+            rows.find(|row| row["key"] == key)
+                .cloned()
+                .unwrap_or_default()
         };
         let within = |whole: &Value, field: &[String]| {
             let mut at = whole;
             for part in field {
-                at = part.parse::<usize>().ok().filter(|_| at.is_array()).map_or_else(|| &at[part.as_str()], |index| &at[index]);
+                at = part
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|_| at.is_array())
+                    .map_or_else(|| &at[part.as_str()], |index| &at[index]);
             }
             at.clone()
         };
@@ -105,9 +136,9 @@ impl What {
                 (control, value)
             }
             // Another scene runs, and says nothing of this one.
-            Self::Scene { scene: Some(scene), .. } if read["scene"] != scene.as_str() => {
-                (Value::Null, Value::Null)
-            }
+            Self::Scene {
+                scene: Some(scene), ..
+            } if read["scene"] != scene.as_str() => (Value::Null, Value::Null),
             Self::Scene { key, .. } => {
                 let group = key.split('.').next().unwrap_or_default();
                 let rows = read["controls"].as_array().into_iter().flatten();
@@ -134,7 +165,11 @@ impl What {
         match self {
             Self::Setting(key) => json!({"setting": key}),
             Self::Scene { key, scene } => json!({"scene_value": key, "scene": scene}),
-            Self::Component { entity, name, field } => json!({"entity": entity, "component": name, "field": field}),
+            Self::Component {
+                entity,
+                name,
+                field,
+            } => json!({"entity": entity, "component": name, "field": field}),
             Self::Resource { name, field } => json!({"resource": name, "field": field}),
         }
     }
@@ -142,7 +177,10 @@ impl What {
     fn name(&self) -> String {
         let of = |name: &str, field: &[String]| {
             let short = name.rsplit("::").next().unwrap_or(name);
-            std::iter::once(short).chain(field.iter().map(String::as_str)).collect::<Vec<_>>().join(".")
+            std::iter::once(short)
+                .chain(field.iter().map(String::as_str))
+                .collect::<Vec<_>>()
+                .join(".")
         };
         match self {
             Self::Setting(key) | Self::Scene { key, .. } => key.clone(),
@@ -207,7 +245,11 @@ impl Change {
         match source {
             Some(Ok(spot)) => {
                 row["at"] = spot.at().into();
-                row["source_says"] = if spot.says.is_empty() { Value::Null } else { spot.says.clone().into() };
+                row["source_says"] = if spot.says.is_empty() {
+                    Value::Null
+                } else {
+                    spot.says.clone().into()
+                };
                 if let Some(also) = &spot.also {
                     row["also"] = also.clone().into();
                 }
@@ -300,11 +342,19 @@ impl Changes {
         if id > self.next || self.next == 0 {
             return format!("there is no change {id}. List them first");
         }
-        format!("change {id} is not as it was: somebody changed, kept or undid it since. List them again")
+        format!(
+            "change {id} is not as it was: somebody changed, kept or undid it since. List them again"
+        )
     }
 
     /// Somebody sets a value. Gives the requests that must reach the game before it, and the token that its own answer has.
-    pub(super) fn take(&mut self, client: &str, what: What, to: Value, undoes: bool) -> (Vec<(Value, Reading)>, Reading) {
+    pub(super) fn take(
+        &mut self,
+        client: &str,
+        what: What,
+        to: Value,
+        undoes: bool,
+    ) -> (Vec<(Value, Reading)>, Reading) {
         let token = self.token();
         let known = self.stand.iter().any(|change| change.what == what);
         let mut before = Vec::new();
@@ -354,7 +404,10 @@ impl Changes {
                 }
             }
             Reading::Set(token) => {
-                let at = self.taking.iter().position(|taking| taking.token == token)?;
+                let at = self
+                    .taking
+                    .iter()
+                    .position(|taking| taking.token == token)?;
                 let taking = self.taking.swap_remove(at);
                 if answer.get("error").is_none() {
                     return self.changed(taking);
@@ -366,8 +419,8 @@ impl Changes {
                     let now = change.what.held(result).1;
                     let to = &change.last().to;
                     let elsewhere = now.is_null() && matches!(change.what, What::Scene { .. });
-                    change.now =
-                        (answer.get("error").is_none() && !elsewhere && !same(&now, to)).then_some(now);
+                    change.now = (answer.get("error").is_none() && !elsewhere && !same(&now, to))
+                        .then_some(now);
                 }
                 if let Some(list) = self.listing.iter_mut().find(|list| list.token == listing) {
                     list.left -= 1;
@@ -379,7 +432,16 @@ impl Changes {
     }
 
     fn changed(&mut self, taking: Taking) -> Option<(String, Value)> {
-        let Taking { what, client, to, held, from, made, undoes, .. } = taking;
+        let Taking {
+            what,
+            client,
+            to,
+            held,
+            from,
+            made,
+            undoes,
+            ..
+        } = taking;
         let id = self.token();
         let at = self.stand.iter().position(|change| change.what == what);
         let mut row = what.json();
@@ -393,7 +455,11 @@ impl Changes {
             self.stand.push(Change {
                 id,
                 what,
-                steps: vec![Step { by: client.clone(), from, to }],
+                steps: vec![Step {
+                    by: client.clone(),
+                    from,
+                    to,
+                }],
                 held,
                 made,
                 now: None,
@@ -419,10 +485,18 @@ impl Changes {
             change.steps.last_mut().expect("a step").to = to;
         } else {
             let from = change.last().to.clone();
-            change.steps.push(Step { by: client.clone(), from, to });
+            change.steps.push(Step {
+                by: client.clone(),
+                from,
+                to,
+            });
         }
         // Back where it began, by whatever way.
-        if change.steps.last().is_none_or(|last| same(&change.steps[0].from, &last.to)) {
+        if change
+            .steps
+            .last()
+            .is_none_or(|last| same(&change.steps[0].from, &last.to))
+        {
             self.stand.remove(at);
         }
         if undoes {
@@ -437,24 +511,39 @@ impl Changes {
         // A long list says what was done, and leaves what became of it to the entities themselves.
         let mut reads: Vec<(Value, Reading)> = Vec::new();
         if ready && self.stand.len() <= 16 {
-            let each = self.stand.iter().map(|change| (change.what.read(), Reading::Now(token, change.id)));
+            let each = self
+                .stand
+                .iter()
+                .map(|change| (change.what.read(), Reading::Now(token, change.id)));
             reads.extend(each);
         }
-        self.listing.push(Listing { token, client: client.to_owned(), id, left: reads.len() });
+        self.listing.push(Listing {
+            token,
+            client: client.to_owned(),
+            id,
+            left: reads.len(),
+        });
         self.list_when_read();
         reads
     }
 
     fn list_when_read(&mut self) {
         for list in self.listing.extract_if(.., |list| list.left == 0) {
-            self.errands.push_back(Errand::List { client: list.client, id: list.id });
+            self.errands.push_back(Errand::List {
+                client: list.client,
+                id: list.id,
+            });
         }
     }
 
     /// Somebody keeps a change.
     pub(super) fn keep(&mut self, client: &str, id: u64, change: u64) -> Result<(), String> {
         self.at(change).ok_or_else(|| self.gone(change))?;
-        self.errands.push_back(Errand::Keep { client: client.to_owned(), id, change });
+        self.errands.push_back(Errand::Keep {
+            client: client.to_owned(),
+            id,
+            change,
+        });
         Ok(())
     }
 
@@ -470,7 +559,12 @@ impl Changes {
     /// The changes that no source has, in words, for somebody who closes the game.
     pub(super) fn left(&self) -> Vec<String> {
         let each = self.stand.iter().map(|change| {
-            format!("{} {} -> {}", change.what.name(), change.steps[0].from, change.last().to)
+            format!(
+                "{} {} -> {}",
+                change.what.name(),
+                change.steps[0].from,
+                change.last().to
+            )
         });
         each.collect()
     }

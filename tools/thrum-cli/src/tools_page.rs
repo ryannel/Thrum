@@ -154,9 +154,12 @@ impl Bridge {
         );
     }
 
-    /// The game was made from a copy of its files that is thrown away, so nothing can be kept there.
-    pub(super) fn without_source(&self) {
-        self.0.lock().expect("tools broker").changes.game = None;
+    /// Whether what somebody keeps goes into the files that the game was made from. A copy of them is
+    /// thrown away.
+    pub(super) fn writes_source(&self, writes: bool) {
+        if !writes {
+            self.0.lock().expect("tools broker").changes.game = None;
+        }
     }
 
     /// Say in the terminal which changes go with the game, since nobody kept them.
@@ -164,7 +167,10 @@ impl Bridge {
         let left = self.0.lock().expect("tools broker").changes.left();
         if !left.is_empty() {
             let left = left.join("\n  ");
-            let _told = writeln!(io::stderr().lock(), "changed by hand, and not in your source:\n  {left}");
+            let _told = writeln!(
+                io::stderr().lock(),
+                "changed by hand, and not in your source:\n  {left}"
+            );
         }
     }
 
@@ -172,7 +178,11 @@ impl Bridge {
     /// by the code that ran then.
     pub(super) fn source_built(&self, runs: bool) {
         let mut broker = self.0.lock().expect("tools broker");
-        let errand = if runs { changes::Errand::Running } else { changes::Errand::Building };
+        let errand = if runs {
+            changes::Errand::Running
+        } else {
+            changes::Errand::Building
+        };
         broker.changes.errands.push_back(errand);
         drop(broker);
         self.1.notify_all();
@@ -339,7 +349,7 @@ impl Server {
     pub(super) fn of(self, game: &Path) -> Self {
         let mut broker = self.bridge.0.lock().expect("tools broker");
         broker.sources = Some(crate::pointed::Sources::new(game));
-        broker.changes.game = None;
+        broker.changes.game = Some(game.to_owned());
         drop(broker);
         self
     }

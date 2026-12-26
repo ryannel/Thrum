@@ -65,7 +65,7 @@ impl From<Ending> for ExitCode {
 }
 
 /// The tool's own error codes and what each means. The SDK's are the book's T codes.
-pub(crate) const CODES: [(&str, &str); 27] = [
+pub(crate) const CODES: [(&str, &str); 30] = [
     (
         "refused",
         "The message says what was refused. It fits no other code.",
@@ -141,6 +141,18 @@ pub(crate) const CODES: [(&str, &str); 27] = [
     (
         "rewind-failed",
         "The game could not return to the marked tick. Check `status` before continuing.",
+    ),
+    (
+        "changed-since",
+        "Somebody changed, undid or kept that value since you listed it. List the changes again.",
+    ),
+    (
+        "keep-again",
+        "Writing the value would change more than it, or the source was edited meanwhile. The message says which. Keep it again to mean it.",
+    ),
+    (
+        "cannot-keep",
+        "No one number of the source gives that value. The message names the line that does, to edit yourself.",
     ),
     ("no-subscription", "No subscription of yours has that ID."),
     (

@@ -913,6 +913,18 @@ impl Looks {
         particles.settle(now, max_particles, amount, effects);
     }
 
+    /// Make room for the next picture of a world.
+    pub(crate) fn fit(&mut self, world: &thrum_core::sim::WorldRead<'_>) {
+        // A clip or a flash outlasts its picture, so its slot is freed with its entity;
+        // a slot only this picture dressed is freed at the next picture's start.
+        self.dressing.retain(|entity, dressing| {
+            dressing.playing.is_none() && dressing.flash.is_none()
+                || world.handle(entity.stable()).is_some()
+        });
+        // A scene can draw as many sprites in a picture as it can hold entities.
+        self.sprite_limit = world.capacity();
+    }
+
     /// The diagnostic to publish when this picture refused draws for the first
     /// time since a picture that refused none.
     pub(crate) fn limit_diagnostic(&mut self) -> Option<String> {

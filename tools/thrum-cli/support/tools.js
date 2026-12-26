@@ -724,7 +724,9 @@ function setting(control) {
         widget.type = "range";
         widget.min = control.min;
         widget.max = control.max;
-        widget.step = control.step > 0 ? control.step : "any";
+        // A hand on a slider means 10.5 and not 10.4997, which is what the source would get.
+        const fine = 10 ** Math.floor(Math.log10((control.max - control.min) / 100));
+        widget.step = control.step > 0 ? control.step : Number.isFinite(fine) && fine > 0 ? fine : "any";
         label.append(el("small", `${control.min}–${control.max} ${control.display?.unit || ""}`));
         // Keep the latest thumb position while a write is outstanding. Each admitted
         // edit can step the world, so don't queue every pointer sample.

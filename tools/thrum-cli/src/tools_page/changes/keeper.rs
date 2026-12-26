@@ -26,8 +26,15 @@ use crate::{
 pub(crate) enum Errand {
     /// What the source says of a value that has just been changed.
     Note(u64),
-    List { client: String, id: u64 },
-    Keep { client: String, id: u64, change: u64 },
+    List {
+        client: String,
+        id: u64,
+    },
+    Keep {
+        client: String,
+        id: u64,
+        change: u64,
+    },
     /// The source as it is now goes to the compiler.
     Building,
     /// What went to the compiler last is what runs.
@@ -48,7 +55,14 @@ struct Desk {
 
 impl Desk {
     fn new(game: PathBuf) -> Self {
-        Self { game, stamp: Vec::new(), sources: None, editions: Vec::new(), built: 0, runs: 0 }
+        Self {
+            game,
+            stamp: Vec::new(),
+            sources: None,
+            editions: Vec::new(),
+            built: 0,
+            runs: 0,
+        }
     }
 
     /// Read what was saved since the last time.
@@ -58,7 +72,8 @@ impl Desk {
             .into_iter()
             .map(|path| {
                 let meta = fs::metadata(&path).ok();
-                let (written, long) = meta.map_or((None, 0), |meta| (meta.modified().ok(), meta.len()));
+                let (written, long) =
+                    meta.map_or((None, 0), |meta| (meta.modified().ok(), meta.len()));
                 (path, written, long)
             })
             .collect();
@@ -69,10 +84,20 @@ impl Desk {
             let sources = Sources::read(&self.game).map_err(|why| why.to_string())?;
             let last = self.editions.last();
             let shared = |(path, text): (&Path, &str)| {
-                let before = last.and_then(|last| last.get(path)).filter(|before| ***before == *text);
-                (path.to_owned(), before.map_or_else(|| text.into(), Arc::clone))
+                let before = last
+                    .and_then(|last| last.get(path))
+                    .filter(|before| ***before == *text);
+                (
+                    path.to_owned(),
+                    before.map_or_else(|| text.into(), Arc::clone),
+                )
             };
-            let now: BTreeMap<_, Arc<str>> = sources.texts().map(shared).collect();
+            let mut now: BTreeMap<_, Arc<str>> = sources.texts().map(shared).collect();
+            if let Some(broken) = &sources.broken
+                && let Some(before) = last.and_then(|last| last.get(broken))
+            {
+                now.insert(broken.clone(), Arc::clone(before));
+            }
             if last != Some(&now) {
                 self.editions.push(now);
             }
@@ -85,17 +110,21 @@ impl Desk {
     /// earlier code is followed from every edition that code can have been.
     fn line(&self, file: &str, line: usize, earlier: bool) -> Option<usize> {
         let of = |edition: &BTreeMap<PathBuf, Arc<str>>| {
-            let known = edition.iter().find(|(path, _)| Path::new(file).ends_with(path));
+            let known = edition
+                .iter()
+                .find(|(path, _)| Path::new(file).ends_with(path));
             known.map(|(_, text)| Arc::clone(text))
         };
         let texts: Vec<_> = self.editions.iter().map(of).collect();
         // One save after another, since each of them changed less than all of them together.
         let now = |from: usize| {
-            texts[from..].windows(2).try_fold(line, |line, pair| match pair {
-                [Some(then), Some(now)] if Arc::ptr_eq(then, now) => Some(line),
-                [Some(then), Some(now)] => moved(then, now, line),
-                _ => None,
-            })
+            texts[from..]
+                .windows(2)
+                .try_fold(line, |line, pair| match pair {
+                    [Some(then), Some(now)] if Arc::ptr_eq(then, now) => Some(line),
+                    [Some(then), Some(now)] => moved(then, now, line),
+                    _ => None,
+                })
         };
         let from = if earlier { 0 } else { self.runs };
         let known = |at: &usize| texts.get(*at).is_some_and(Option::is_some);
@@ -122,11 +151,15 @@ fn moved(then: &str, now: &str, line: usize) -> Option<usize> {
     }
     // It is among those that changed. It may have moved as it is, or have another number now.
     let text = *then.get(line.checked_sub(1)?)?;
-    let [then_there, now_there] = [&then[before..then.len() - after], &now[before..now.len() - after]];
+    let [then_there, now_there] = [
+        &then[before..then.len() - after],
+        &now[before..now.len() - after],
+    ];
     let only = |like: &dyn Fn(&str) -> bool| {
         let mut there = now_there.iter().enumerate().filter(|(_, line)| like(line));
         let (at, _) = there.next()?;
-        let alone = there.next().is_none() && then_there.iter().filter(|line| like(line)).count() == 1;
+        let alone =
+            there.next().is_none() && then_there.iter().filter(|line| like(line)).count() == 1;
         alone.then_some(before + at + 1)
     };
     let wordy = without_numbers(text);
@@ -143,9 +176,8 @@ fn without_numbers(line: &str) -> String {
         let digit = |letter: &char| letter.is_ascii_digit();
         let inside = out.ends_with('0');
         match letter {
-            '0'..='9' if inside => {}
+            '0'..='9' | '_' if inside => {}
             '0'..='9' => out.push('0'),
-            '_' if inside => {}
             '.' if inside && letters.peek().is_some_and(digit) => {}
             _ => out.push(letter),
         }
@@ -184,10 +216,17 @@ pub(in crate::tools_page) fn keep_on(broker: &Mutex<Broker>, told: &Condvar, sto
 
 fn run(errand: Errand, broker: &Mutex<Broker>, mut desk: Option<&mut Desk>) {
     let lock = || broker.lock().expect("tools broker");
-    let find = |id: u64| lock().changes.stand.iter().find(|change| change.id == id).cloned();
+    let find = |id: u64| {
+        lock()
+            .changes
+            .stand
+            .iter()
+            .find(|change| change.id == id)
+            .cloned()
+    };
     let spot = |desk: &mut Option<&mut Desk>, change: &Change| match desk {
         Some(desk) => locate(desk, change),
-        None => Err("this game was made from a copy that is thrown away".into()),
+        None => Err("this game runs from a copy of your source, or plays a recording".into()),
     };
     match errand {
         Errand::Building | Errand::Running => {
@@ -205,7 +244,11 @@ fn run(errand: Errand, broker: &Mutex<Broker>, mut desk: Option<&mut Desk>) {
             let said = spot(&mut desk, &change).ok().map(Arc::new);
             let mut broker = lock();
             // Another step may have come meanwhile, of the same value.
-            let same = broker.changes.stand.iter_mut().find(|other| other.what == change.what);
+            let same = broker
+                .changes
+                .stand
+                .iter_mut()
+                .find(|other| other.what == change.what);
             if let Some(same) = same {
                 same.said = said;
             }
@@ -215,14 +258,21 @@ fn run(errand: Errand, broker: &Mutex<Broker>, mut desk: Option<&mut Desk>) {
                 let broker = lock();
                 (broker.changes.stand.clone(), broker.changes.kept.clone())
             };
-            let rows: Vec<_> = stand.iter().map(|change| change.told(&client, Some(&spot(&mut desk, change)))).collect();
+            let rows: Vec<_> = stand
+                .iter()
+                .map(|change| change.told(&client, Some(&spot(&mut desk, change))))
+                .collect();
             let kept: Vec<_> = kept
                 .iter()
                 .map(|kept| {
                     json!({"name": kept.what.name(), "by": who(&kept.by, &client), "from": kept.from, "to": kept.to, "at": kept.at})
                 })
                 .collect();
-            lock().reply(&client, id, &json!({"result": {"changes": rows, "kept": kept}}));
+            lock().reply(
+                &client,
+                id,
+                &json!({"result": {"changes": rows, "kept": kept}}),
+            );
         }
         Errand::Keep { client, id, change } => {
             let Some(asked) = find(change) else {
@@ -232,7 +282,10 @@ fn run(errand: Errand, broker: &Mutex<Broker>, mut desk: Option<&mut Desk>) {
                 return;
             };
             let kept = spot(&mut desk, &asked).map_err(|why| {
-                Refusal::new("cannot-keep", format!("{} cannot be kept: {why}", asked.what.name()))
+                Refusal::new(
+                    "cannot-keep",
+                    format!("{} cannot be kept: {why}", asked.what.name()),
+                )
             });
             let kept = kept.and_then(|spot| write(&asked, &spot, broker, desk.as_deref()));
             let mut broker = lock();
@@ -257,26 +310,52 @@ fn run(errand: Errand, broker: &Mutex<Broker>, mut desk: Option<&mut Desk>) {
 }
 
 /// Write a change into the source, unless it says something that whoever keeps it should know first.
-fn write(change: &Change, spot: &Spot, broker: &Mutex<Broker>, desk: Option<&Desk>) -> Result<Kept, Refusal> {
+fn write(
+    change: &Change,
+    spot: &Spot,
+    broker: &Mutex<Broker>,
+    desk: Option<&Desk>,
+) -> Result<Kept, Refusal> {
     let name = change.what.name();
     let cannot = |why: String| Refusal::new("cannot-keep", format!("{name} cannot be kept: {why}"));
     let to = &change.last().to;
-    let new = spot.write(to).map_err(|why| cannot(format!("{}: {why}", spot.at())))?;
-    let edited = change.said.as_ref().filter(|said| said.says != spot.says).map(|said| {
-        format!("{} says {} now, and said {} when {name} was changed", spot.at(), said_of(&spot.says), said_of(&said.says))
-    });
+    let new = spot
+        .write(to)
+        .map_err(|why| cannot(format!("{}: {why}", spot.at())))?;
+    let edited = change
+        .said
+        .as_ref()
+        .filter(|said| said.says != spot.says)
+        .map(|said| {
+            format!(
+                "{} says {} now, and said {} when {name} was changed",
+                spot.at(),
+                said_of(&spot.says),
+                said_of(&said.says)
+            )
+        });
     let warning: Vec<_> = edited.into_iter().chain(spot.also.clone()).collect();
     let warning = (!warning.is_empty()).then(|| warning.join(", and "));
     if let Some(warning) = warning.filter(|warning| change.warned.as_ref() != Some(warning)) {
         let mut broker = broker.lock().expect("tools broker");
-        if let Some(stands) = broker.changes.stand.iter_mut().find(|other| other.id == change.id) {
+        if let Some(stands) = broker
+            .changes
+            .stand
+            .iter_mut()
+            .find(|other| other.id == change.id)
+        {
             stands.warned = Some(warning.clone());
         }
-        return Err(Refusal::new("keep-again", format!("{warning}. Keep it once more to write {} there", new.trim())));
+        return Err(Refusal::new(
+            "keep-again",
+            format!("{warning}. Keep it once more to write {} there", new.trim()),
+        ));
     }
     let sources = desk.and_then(|desk| desk.sources.as_ref());
     let sources = sources.ok_or_else(|| cannot("its source is not here".into()))?;
-    sources.put(spot, &new).map_err(|why| cannot(why.to_string()))?;
+    sources
+        .put(spot, &new)
+        .map_err(|why| cannot(why.to_string()))?;
     let kept = Kept {
         what: change.what.clone(),
         by: change.last().by.clone(),
@@ -287,7 +366,11 @@ fn write(change: &Change, spot: &Spot, broker: &Mutex<Broker>, desk: Option<&Des
     let mut broker = broker.lock().expect("tools broker");
     let changes = &mut broker.changes;
     // Whoever changed it while it was written has a change of his own now, from here.
-    if let Some(at) = changes.stand.iter().position(|other| other.what == change.what) {
+    if let Some(at) = changes
+        .stand
+        .iter()
+        .position(|other| other.what == change.what)
+    {
         if changes.stand[at].id == change.id {
             changes.stand.remove(at);
         } else {
@@ -325,6 +408,12 @@ fn locate(desk: &mut Desk, change: &Change) -> Result<Spot, String> {
         Ok(Some((file.to_owned(), now)))
     };
     let sources = desk.sources.as_ref().ok_or("its source is not here")?;
+    if let Some(broken) = &sources.broken {
+        let broken = broken.display();
+        return Err(format!(
+            "{broken} does not read as Rust just now. Finish that edit first"
+        ));
+    }
     match &change.what {
         What::Setting(key) => sources.setting(key, &change.held),
         What::Scene { key, .. } => {
@@ -339,11 +428,18 @@ fn locate(desk: &mut Desk, change: &Change) -> Result<Spot, String> {
                 prefab: change.made["prefab"].as_str().map(str::to_owned),
                 of_prefab: count("of_prefab"),
             };
-            sources.component(&thing, name.rsplit("::").next().unwrap_or(name), field, &change.held)
+            sources.component(
+                &thing,
+                name.rsplit("::").next().unwrap_or(name),
+                field,
+                &change.held,
+            )
         }
-        What::Resource { name, field } => {
-            sources.resource(name.rsplit("::").next().unwrap_or(name), field, &change.held)
-        }
+        What::Resource { name, field } => sources.resource(
+            name.rsplit("::").next().unwrap_or(name),
+            field,
+            &change.held,
+        ),
     }
 }
 
@@ -354,13 +450,29 @@ mod tests {
     #[test]
     fn a_line_is_followed_through_what_was_put_in_and_taken_out() {
         let then = "a\nb\nc\nd\ne";
-        assert_eq!(moved(then, "a\nb\nC\nd\ne", 3), Some(3), "a number in it was kept");
+        assert_eq!(
+            moved(then, "a\nb\nC\nd\ne", 3),
+            Some(3),
+            "a number in it was kept"
+        );
         assert_eq!(moved(then, "a\nnew\nb\nc\nd\ne", 4), Some(5));
         assert_eq!(moved(then, "a\nnew\nb\nc\nd\ne", 1), Some(1));
         assert_eq!(moved(then, "a\nd\ne", 4), Some(2));
         assert_eq!(moved(then, "a\nd\ne", 2), None, "it is gone");
-        assert_eq!(moved("a\na\na", "a\na\na\na", 3), Some(3), "it may be either");
-        assert_eq!(moved("a\nb(8)\nc", "a\nnew\nb(9.5)\nc", 2), Some(3), "another number and another line");
-        assert_eq!(moved("b(8)\nb(9)", "b(9)\nb(8)", 1), Some(2), "they changed places");
+        assert_eq!(
+            moved("a\na\na", "a\na\na\na", 3),
+            Some(3),
+            "it may be either"
+        );
+        assert_eq!(
+            moved("a\nb(8)\nc", "a\nnew\nb(9.5)\nc", 2),
+            Some(3),
+            "another number and another line"
+        );
+        assert_eq!(
+            moved("b(8)\nb(9)", "b(9)\nb(8)", 1),
+            Some(2),
+            "they changed places"
+        );
     }
 }

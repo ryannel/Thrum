@@ -11,13 +11,13 @@ use serde_json::{Value, json};
 
 use super::TestGame;
 use crate::{
-    Camera3d, Error, Look, Result, Sky, frame::ScreenState, made::Made, runtime::collect_entities,
-    settings::Panel,
+    Camera3d, Error, Look, Result, Sky, dev::SceneValue, frame::ScreenState, made::Made,
+    runtime::collect_entities, scene::Program, settings::Panel,
 };
 
 /// One number of a scene that a slider turns.
 struct Dial {
-    key: &'static str,
+    field: &'static str,
     label: &'static str,
     range: [f32; 2],
     step: f32,
@@ -46,7 +46,7 @@ impl Of {
 
 const DIALS: [Dial; 11] = [
     Dial {
-        key: "sky.sun_height",
+        field: "sun_height",
         label: "Sun's height",
         range: [-30.0, 90.0],
         step: 0.5,
@@ -54,7 +54,7 @@ const DIALS: [Dial; 11] = [
         of: Of::Sky(|sky| &mut sky.sun_height),
     },
     Dial {
-        key: "sky.sun_bearing",
+        field: "sun_bearing",
         label: "Sun's bearing",
         range: [0.0, 360.0],
         step: 1.0,
@@ -62,7 +62,7 @@ const DIALS: [Dial; 11] = [
         of: Of::Sky(|sky| &mut sky.sun_bearing),
     },
     Dial {
-        key: "sky.haze",
+        field: "haze",
         label: "Haze",
         range: [0.0, 1.0],
         step: 0.01,
@@ -70,7 +70,7 @@ const DIALS: [Dial; 11] = [
         of: Of::Sky(|sky| &mut sky.haze),
     },
     Dial {
-        key: "sky.moon",
+        field: "moon",
         label: "Moon",
         range: [0.0, 1.0],
         step: 0.05,
@@ -78,7 +78,7 @@ const DIALS: [Dial; 11] = [
         of: Of::Sky(|sky| &mut sky.moon),
     },
     Dial {
-        key: "look.exposure",
+        field: "exposure",
         label: "Exposure",
         range: [-8.0, 8.0],
         step: 0.1,
@@ -86,7 +86,7 @@ const DIALS: [Dial; 11] = [
         of: Of::Exposure,
     },
     Dial {
-        key: "camera.distance",
+        field: "distance",
         label: "Camera's distance",
         range: [0.0, 60.0],
         step: 0.1,
@@ -94,7 +94,7 @@ const DIALS: [Dial; 11] = [
         of: Of::Camera(|camera| &mut camera.distance),
     },
     Dial {
-        key: "camera.height",
+        field: "height",
         label: "Camera's height",
         range: [-10.0, 30.0],
         step: 0.1,
@@ -102,7 +102,7 @@ const DIALS: [Dial; 11] = [
         of: Of::Camera(|camera| &mut camera.height),
     },
     Dial {
-        key: "camera.pitch",
+        field: "pitch",
         label: "Camera's pitch",
         range: [-90.0, 90.0],
         step: 0.5,
@@ -110,7 +110,7 @@ const DIALS: [Dial; 11] = [
         of: Of::Camera(|camera| &mut camera.pitch),
     },
     Dial {
-        key: "camera.yaw",
+        field: "yaw",
         label: "Camera's yaw",
         range: [-180.0, 180.0],
         step: 1.0,
@@ -118,7 +118,7 @@ const DIALS: [Dial; 11] = [
         of: Of::Camera(|camera| &mut camera.yaw),
     },
     Dial {
-        key: "camera.fov",
+        field: "fov",
         label: "Field of view",
         range: [10.0, 120.0],
         step: 1.0,
@@ -126,7 +126,7 @@ const DIALS: [Dial; 11] = [
         of: Of::Camera(|camera| &mut camera.fov),
     },
     Dial {
-        key: "camera.roll",
+        field: "roll",
         label: "Camera's roll",
         range: [-180.0, 180.0],
         step: 1.0,
@@ -155,9 +155,16 @@ impl Tuned {
     }
 
     /// Give a scene that has just started what was set in it by hand.
-    pub(in crate::game) fn again(&self, scene: &str, screen: &mut ScreenState, look: &mut Look) {
+    pub(in crate::game) fn again(
+        &self,
+        program: &Program,
+        scene: usize,
+        screen: &mut ScreenState,
+        look: &mut Look,
+    ) {
+        let scene = program.scene_label(scene);
         for turned in &self.0 {
-            if let Some(dial) = DIALS.iter().find(|dial| dial.key == turned.key)
+            if let Some(dial) = DIALS.iter().find(|dial| dial.key() == turned.key)
                 && (turned.scene == scene || matches!(dial.of, Of::Exposure))
             {
                 dial.turn(screen, look, turned.value);
@@ -174,6 +181,16 @@ pub(crate) struct Lines {
 }
 
 impl Dial {
+    /// The name that a tool has for it.
+    fn key(&self) -> String {
+        let group = match self.of {
+            Of::Sky(_) => "sky",
+            Of::Camera(_) => "camera",
+            Of::Exposure => "look",
+        };
+        format!("{group}.{}", self.field)
+    }
+
     fn read(&self, screen: &ScreenState, look: &Look) -> Option<f32> {
         match self.of {
             Of::Sky(at) => screen.value::<Sky>().map(|mut sky| *at(&mut sky)),
@@ -220,7 +237,7 @@ impl TestGame {
             // What the game itself chose may lie outside what a slider usually needs.
             let [low, high] = dial.range;
             let range = low.min(value)..=high.max(value);
-            panel.slider(dial.key, dial.label, range, value, dial.step, dial.unit)?;
+            panel.slider(&dial.key(), dial.label, range, value, dial.step, dial.unit)?;
             names.push(dial);
         }
         let mut document: Value = serde_json::from_str(&panel.controls.describe_json())
@@ -231,7 +248,9 @@ impl TestGame {
         for (row, dial) in rows.zip(names) {
             row["owner"] = "scene".into();
             row["editable"] = true.into();
-            let by = setters.iter().filter(|(kind, _)| *kind == dial.of.on_screen());
+            let by = setters
+                .iter()
+                .filter(|(kind, _)| *kind == dial.of.on_screen());
             let by: Vec<_> = by.map(|(_, name)| *name).collect();
             if !by.is_empty() {
                 row["set_by"] = json!(by);
@@ -241,29 +260,30 @@ impl TestGame {
     }
 
     fn dev_scene_name(&self) -> &str {
-        self.authority.program.scene_label(self.authority.state.scene)
+        self.authority
+            .program
+            .scene_label(self.authority.state.scene)
     }
 
     /// Set one of them, and hold it for as long as the tool says. Another scene than the running one
     /// has it when it is entered.
-    pub(super) fn dev_set_scene_value(
-        &mut self,
-        key: &str,
-        value: f32,
-        scene: Option<&str>,
-        hold: bool,
-    ) -> Result<Value> {
+    pub(super) fn dev_set_scene_value(&mut self, set: SceneValue) -> Result<Value> {
+        let SceneValue {
+            key,
+            value,
+            scene,
+            hold,
+        } = set;
         let running = self.dev_scene_name().to_owned();
-        let runs = scene.is_none_or(|scene| scene == running);
-        let scene = scene.map_or(running, str::to_owned);
-        let dial = DIALS.iter().find(|dial| dial.key == key);
-        let has = |dial: &&Dial| {
-            self.is_3d() && (!runs || dial.read(&self.screen, &self.look).is_some())
-        };
+        let runs = scene.as_ref().is_none_or(|scene| *scene == running);
+        let scene = scene.unwrap_or(running);
+        let dial = DIALS.iter().find(|dial| dial.key() == key);
+        let has =
+            |dial: &&Dial| self.is_3d() && (!runs || dial.read(&self.screen, &self.look).is_some());
         let dial = dial.filter(has);
         let dial = dial.ok_or_else(|| {
-            let known = DIALS.iter().map(|dial| dial.key);
-            crate::error::unknown_name("scene value", key, known)
+            let known: Vec<_> = DIALS.iter().map(Dial::key).collect();
+            crate::error::unknown_name("scene value", &key, known.iter().map(String::as_str))
         })?;
         if !value.is_finite() {
             return Err(Error::invalid(key, "expected a number"));
@@ -273,7 +293,7 @@ impl TestGame {
         if hold {
             held.push(Turned {
                 scene,
-                key: key.to_owned(),
+                key: key.clone(),
                 value,
             });
         }
@@ -300,13 +320,17 @@ impl TestGame {
         let pool = self.candidate.edit_pool.lock();
         let makers = &pool.expect("structural edit pool").makers;
         let made = makers.of(entity);
-        let of_line = live.iter().filter(|(other, _)| makers.of(*other).line() == made.line());
+        let of_line = live
+            .iter()
+            .filter(|(other, _)| makers.of(*other).line() == made.line());
         let prefab = self.dev_origin(&world, handle);
         let of_prefab = live
             .iter()
             .filter(|(_, other)| prefab.is_some() && self.dev_origin(&world, *other) == prefab);
         let mut keys = self.authority.program.prefabs.keys_and_names();
-        let name = keys.find(|(key, _)| Some(*key) == prefab).map(|(_, name)| name);
+        let name = keys
+            .find(|(key, _)| Some(*key) == prefab)
+            .map(|(_, name)| name);
         Ok(json!({
             "made": line(made),
             "of_line": made.line().map_or(0, |_| of_line.count()),
@@ -320,7 +344,7 @@ impl TestGame {
 mod tests {
     use serde_json::json;
 
-    use crate::{TestGame, prelude::*};
+    use crate::{TestGame, dev::SceneValue, prelude::*};
 
     fn hill() -> Game {
         Game::new("Hill").scene(|scene: &mut Scene| {
@@ -344,6 +368,15 @@ mod tests {
         Ok(next)
     }
 
+    fn turned(hold: bool) -> SceneValue {
+        SceneValue {
+            key: "sky.sun_height".into(),
+            value: 30.0,
+            scene: None,
+            hold,
+        }
+    }
+
     fn height(game: &TestGame) -> Result<f64> {
         let told = game.dev_scene_values()?;
         let rows = told["controls"].as_array().expect("controls");
@@ -356,11 +389,11 @@ mod tests {
         let mut game = hill().test()?;
         game.draw(1.0 / 60.0)?;
         assert_eq!(height(&game)?, 16.0);
-        game.dev_set_scene_value("sky.sun_height", 30.0, None, true)?;
+        game.dev_set_scene_value(turned(true))?;
         assert_eq!(height(&game)?, 30.0);
         let mut game = next(&mut game)?;
         assert_eq!(height(&game)?, 30.0, "the next build has it too");
-        game.dev_set_scene_value("sky.sun_height", 30.0, None, false)?;
+        game.dev_set_scene_value(turned(false))?;
         let mut game = next(&mut game)?;
         assert_eq!(height(&game)?, 16.0, "the source says it from here");
 

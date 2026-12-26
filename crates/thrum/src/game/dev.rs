@@ -1078,14 +1078,7 @@ impl TestGame {
                 Ok(Reply::Now(Value::Null))
             }
             Request::SceneValues => self.dev_scene_values().map(Reply::Now),
-            Request::SetSceneValue {
-                key,
-                value,
-                scene,
-                hold,
-            } => self
-                .dev_set_scene_value(&key, value, scene.as_deref(), hold)
-                .map(Reply::Now),
+            Request::SetSceneValue(set) => self.dev_set_scene_value(set).map(Reply::Now),
             Request::Made { entity } => self.dev_made(entity.as_deref()).map(Reply::Now),
             Request::Screen { hand } => {
                 Ok(self.ask_hands(id, hand)?.map_or(Reply::Defer, Reply::Now))

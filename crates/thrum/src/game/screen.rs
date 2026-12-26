@@ -680,20 +680,13 @@ impl TestGame {
         let screen = &mut self.screen;
         #[cfg(feature = "multiplayer")]
         screen.prediction.draw(dt);
-        let looks = screen.looks.get_mut();
-        // A clip or a flash outlasts its picture, so its slot is freed with its entity;
-        // a slot only this picture dressed is freed at the next picture's start.
-        looks.dressing.retain(|entity, dressing| {
-            dressing.playing.is_none() && dressing.flash.is_none()
-                || world.handle(entity.stable()).is_some()
-        });
-        // A scene can draw as many sprites in a picture as it can hold entities.
-        looks.sprite_limit = world.capacity();
+        screen.looks.get_mut().fit(&world);
         let effective_viewport = viewport.or(screen.test_window);
         if entering {
             self.views[state.scene].start(screen, effective_viewport);
             #[cfg(feature = "dev")]
-            self.tuned.again(self.authority.program.scene_label(state.scene), screen, &mut self.look);
+            self.tuned
+                .again(&self.authority.program, state.scene, screen, &mut self.look);
             self.shown_scene = Some(entry);
         } else if let Some(viewport) = effective_viewport
             && let Some(mut camera) = screen.value::<crate::Camera2d>()

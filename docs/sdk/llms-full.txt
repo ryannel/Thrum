@@ -12610,7 +12610,8 @@ Use **Review ticks** to look back through recent committed reads, then
 **Back to live** to resume watching. In the live view, change
 `Health.points` to `100` and press Enter. That fixes the running world
 at the tick that admits the edit, not your source or prefab. Fix the
-starting value in `populate` to keep it fixed next run. You can also
+starting value in `populate` to keep it fixed next run, or press
+[**Keep**](#undo-or-keep-what-you-changed) where one number of your source gives it. You can also
 edit a position. It is drawn between committed poses, just like a
 move made by a rule.
 
@@ -12668,13 +12669,49 @@ In the example, drag **Crowd speed** to zero to stop the drift, then
 raise it to see the crowd move again. This control is shared, so the
 rule reads the new value once the world admits it.
 
+Under them stand the light, the look and the camera of a 3D scene that runs: how high the sun is
+and where, the haze, the moon, the exposure, and how the camera stands. They are what the scene function
+gave with `sky`, `camera` and `look`, and moving one moves it for that scene until you undo it or keep it.
+A frame function that sets the same one sets it again in every picture, and the list below says so.
+
 These values are yours. `Game::settings` and `Game::local_settings` register
-what you tune, and every start takes the values in your source, so write a
-good one there when you have found it. An exported page or app has no
+what you tune, and every start takes the values in your source, so
+[keep a good one there](#undo-or-keep-what-you-changed) when you have found it. An exported page or app has no
 panel, no profiler and no way to change them. What a player should be able
 to change is an option: `Game::options` and `Game::local_options` take the
 same `#[derive(Settings)]`, keep the player's choice on their machine and put
 it in [the options menu](menus.md#offer-the-games-own-options).
+
+## Undo or keep what you changed
+
+As soon as you change a value, in **Settings** or of an entity, a list stands above the views. An agent at
+the same game has the same list, with what it changed too. Each line says what was changed, from what to
+what, by whom, and which line of your source gives that value now.
+
+- **Undo** puts the value back to what it was before the last person changed it. Press it again to
+  take back who came before.
+- **Keep** writes the number into that line, the way the line is written: `5.0` becomes `3.5`, a hexadecimal
+  colour stays one, and `const JUMP` changes where `JUMP` is. Nothing else in the file moves, and the
+  game takes the save as it takes any of yours. A height of the sun that your scene never named gets a call
+  of its own, as `.haze(0.3)`.
+
+| It is given by | What Keep changes |
+|---|---|
+| `#[slider(.., default = 5.0)]`, a toggle or a choice | The default |
+| `Transform3d::at(4, 5, -6)`, `Health { points: 51 }`, `.lumens(5_000)` where the entity is spawned | That argument, field or call |
+| `for [x, y, z] in LAMPS` | The one row of `LAMPS` that made this entity |
+| A constant or a function of your source | The constant, or the line inside the function |
+| Only the prefab | The prefab, after it has told you how many others are of it |
+
+Some lines ask before they are written, and **Keep** is then **Keep all the same**: you edited the
+number since you moved the slider, the constant is used elsewhere too, or the line made more than one
+entity. If somebody else moved the value while you looked at it, the button is refused and the list
+shows the new value first.
+
+What cannot be written back says why. A value that your code works out, such as `num(2.0) * 3`, has no one
+number to change, and the line names the file and the expression. The same goes for a position that a rule has moved
+since, and for a thing that a rule made from a number it was handed. Closing the game with changes that you
+neither undid nor kept lists them in the terminal, so you can still write them down.
 
 ## Draw over the game
 
@@ -12757,6 +12794,7 @@ Each tool describes its own arguments, and `docs` with `{"name":"tool:picture"}`
 | Stand at the moment that [a marker](compare.md#point-at-a-moment) names | `start` with `marker` |
 | Read the world | `status`, `entities`, `entity`, `resource` |
 | Change the running world, not the source | `edit`, `settings` |
+| See what a person or an agent changed by hand, take it back, or write it into the source | [`changes`](#the-tools-used-less-often) |
 | Hear what went wrong, and what the rules say | [`log`](#read-what-the-game-says) |
 | Play it a thousand times | [`playtest`](testing.md#play-it-a-thousand-times) |
 | Find what nobody thought to ask about | [`playtest`](testing.md#find-out-what-nobody-asked) with `{"explore":true}` |
@@ -12778,7 +12816,12 @@ Some answers worth knowing beforehand:
   player falls out or is shut in, each with a recording and a tick for `trace_input`. `levels` holds the parts nobody got to
   and a map to look at, and `since` what your edit put out of reach. It does not know what you meant
   ([what it cannot do](testing.md#what-it-cannot-do)).
-- **A setting** outside its range moves to the range's end, and the reply gives the `value` it stored.
+- **A setting** outside its range moves to the range's end, and the reply gives the `value` it stored. In a 3D scene
+  `settings` also takes the numbers under `scene`, such as `sky.haze` and `look.exposure`.
+- **`changes` with `{"operation":"keep","change":27}`** writes a value into the source. The number is in the list that
+  `changes` with `{}` gives, and a value that somebody moved since has another one. `keep-again` says what else the
+  write would change: send it once more to mean it. `cannot-keep` names the line to edit yourself. `events` tells you
+  when somebody else changed, undid or kept a value.
 
 ### The tools used less often
 
@@ -12787,6 +12830,7 @@ A client reads the list of tools into every conversation, so that list leaves so
 
 | Tool | What it is for |
 |---|---|
+| `changes` | [What anybody changed by hand](tools.md#undo-or-keep-what-you-changed), with where the source says it. `undo` takes one back, and `keep` writes it into the source |
 | `inspect` | Look a model file over, with `picture` for [a sheet of it](view.md), or with `clip`, `time` and `out` for [a pose in numbers](view.md#read-a-pose-in-numbers) |
 | `takes` | [Keep, compare, mark and restore turns](compare.md#record-a-turn-as-motion), and [keep what was just played](compare.md#keep-what-was-just-played) |
 | `minds` | [What characters have in mind](minds.md#see-what-they-think-and-test-it), in words |
@@ -16549,6 +16593,9 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `reload-refused` | The saved edit was refused, and the game keeps what it had. |
 | `experiment-refused` | The experiment stopped, and the game went back to where it began. |
 | `rewind-failed` | The game could not return to the marked tick. Check `status` before continuing. |
+| `changed-since` | Somebody changed, undid or kept that value since you listed it. List the changes again. |
+| `keep-again` | Writing the value would change more than it, or the source was edited meanwhile. The message says which. Keep it again to mean it. |
+| `cannot-keep` | No one number of the source gives that value. The message names the line that does, to edit yourself. |
 | `no-subscription` | No subscription of yours has that ID. |
 | `watch-unavailable` | The watcher's receipt expired, or this game has no watcher. |
 | `unsupported-format` | The cooker does not read that kind of file, or a pose was asked of one that is no model. The reply lists the kinds that fit. |

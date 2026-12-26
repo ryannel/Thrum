@@ -198,7 +198,10 @@ impl Definition {
     pub(crate) fn setters(&self) -> Vec<(TypeId, &'static str)> {
         let each = |frame: &crate::frame::FrameCallback| {
             let name = frame.name;
-            frame.screen_types().map(move |kind| (kind, name)).collect::<Vec<_>>()
+            frame
+                .screen_types()
+                .map(move |kind| (kind, name))
+                .collect::<Vec<_>>()
         };
         self.frames.iter().flat_map(each).collect()
     }

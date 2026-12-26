@@ -175,7 +175,8 @@ Use **Review ticks** to look back through recent committed reads, then
 **Back to live** to resume watching. In the live view, change
 `Health.points` to `100` and press Enter. That fixes the running world
 at the tick that admits the edit, not your source or prefab. Fix the
-starting value in `populate` to keep it fixed next run. You can also
+starting value in `populate` to keep it fixed next run, or press
+[**Keep**](#undo-or-keep-what-you-changed) where one number of your source gives it. You can also
 edit a position. It is drawn between committed poses, just like a
 move made by a rule.
 

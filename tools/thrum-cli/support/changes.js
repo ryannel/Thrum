@@ -79,7 +79,7 @@ export function changesStrip({ send, done }) {
         if (now === drawn) return;
         drawn = now;
         const many = rows.length;
-        $("changes-count").textContent = many === 1 ? "1 change" : `${many} changes`;
+        $("changes-count").textContent = many === 0 ? "Kept" : many === 1 ? "1 change" : `${many} changes`;
         $("changes-hint").textContent = many
             ? "Only in the running game. Keep writes it into your source."
             : "Everything you tuned is in your source.";

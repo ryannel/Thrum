@@ -15,11 +15,7 @@ use std::{
 };
 
 use serde_json::Value;
-use syn::{
-    Attribute, Expr, Fields, Meta, Token,
-    spanned::Spanned as _,
-    visit::Visit,
-};
+use syn::{Attribute, Expr, Fields, Meta, Token, spanned::Spanned as _, visit::Visit};
 
 use crate::{Result, catalog, fs};
 
@@ -27,6 +23,8 @@ use crate::{Result, catalog, fs};
 pub(crate) struct Sources {
     root: PathBuf,
     files: Vec<File>,
+    /// A file that is no Rust just now, such as one in the middle of an edit.
+    pub(crate) broken: Option<PathBuf>,
 }
 
 struct File {
@@ -54,18 +52,28 @@ pub(crate) struct Spot {
 
 #[derive(Clone, Debug)]
 enum Form {
-    Number { whole_only: bool },
+    Number {
+        whole_only: bool,
+    },
     /// One that a new call is given, whole or not.
     Fresh,
     Flag,
     /// A variant of an enum, by its name and the words that a player reads.
-    Named { path: String, choices: Vec<[String; 2]> },
+    Named {
+        path: String,
+        choices: Vec<[String; 2]>,
+    },
     /// One channel of `0xf0cf9a`.
-    Hex { channel: usize },
+    Hex {
+        channel: usize,
+    },
     /// One channel as a screen has it, such as those of `Color::srgb`.
     Curved,
     /// A colour that has a name, which another one takes the place of.
-    Colour { channel: usize, light: [f64; 3] },
+    Colour {
+        channel: usize,
+        light: [f64; 3],
+    },
 }
 
 /// What is known of the entity whose component was changed.
@@ -87,7 +95,11 @@ impl Spot {
 
     /// What it says for the value to be `to`.
     pub(crate) fn write(&self, to: &Value) -> std::result::Result<String, String> {
-        let old = if self.says.is_empty() { "1.0" } else { &self.says };
+        let old = if self.says.is_empty() {
+            "1.0"
+        } else {
+            &self.says
+        };
         let new = style::written(&self.form, old, to)?;
         Ok(format!("{}{new}{}", self.around[0], self.around[1]))
     }
@@ -100,28 +112,36 @@ pub(crate) fn near(one: f64, other: f64) -> bool {
 
 /// The shortest words for a number, as a person would write it.
 fn number_of(value: f64) -> String {
-    #[expect(clippy::cast_possible_truncation, reason = "a game's numbers fit an f32")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a game's numbers fit an f32"
+    )]
     let short = value as f32;
-    if short == 0.0 { "0".into() } else { short.to_string() }
+    if short == 0.0 {
+        "0".into()
+    } else {
+        short.to_string()
+    }
 }
 
 impl Sources {
     pub(crate) fn read(game: &Path) -> Result<Self> {
-        let mut files = Vec::new();
+        let (mut files, mut broken) = (Vec::new(), None);
         for path in catalog::files(&game.join("src"))? {
             if path.extension().is_none_or(|kind| kind != "rs") || path.ends_with("src/art.rs") {
                 continue;
             }
             let text = fs::read_to_string(&path)?;
-            // Half a save is read again when it is whole.
-            if let Ok(rust) = syn::parse_file(&text) {
-                let path = path.strip_prefix(game).unwrap_or(&path).to_owned();
-                files.push(File { path, text, rust });
+            let path = path.strip_prefix(game).unwrap_or(&path).to_owned();
+            match syn::parse_file(&text) {
+                Ok(rust) => files.push(File { path, text, rust }),
+                Err(_) => broken = Some(path),
             }
         }
         Ok(Self {
             root: game.to_owned(),
             files,
+            broken,
         })
     }
 
@@ -138,7 +158,8 @@ impl Sources {
             let mut structs = Structs(Vec::new());
             structs.visit_file(&file.rust);
             let of_group = |item: &&&syn::ItemStruct| {
-                item.ident.to_string().to_ascii_lowercase() == group && derives(&item.attrs, "Settings")
+                item.ident.to_string().to_ascii_lowercase() == group
+                    && derives(&item.attrs, "Settings")
             };
             found.extend(structs.0.iter().filter(of_group).map(|item| (at, *item)));
         }
@@ -151,10 +172,16 @@ impl Sources {
         let Fields::Named(fields) = &item.fields else {
             return Err(format!("{} has no named fields", item.ident));
         };
-        let field = fields.named.iter().find(|one| one.ident.as_ref().is_some_and(|name| name == field));
+        let field = fields
+            .named
+            .iter()
+            .find(|one| one.ident.as_ref().is_some_and(|name| name == field));
         let field = field.ok_or_else(|| format!("{} has no field {key}", item.ident))?;
         let kinds = ["slider", "toggle", "choice"];
-        let attr = field.attrs.iter().find(|attr| kinds.iter().any(|kind| attr.path().is_ident(kind)));
+        let attr = field
+            .attrs
+            .iter()
+            .find(|attr| kinds.iter().any(|kind| attr.path().is_ident(kind)));
         let attr = attr.ok_or_else(|| format!("{key} is shown and not set"))?;
         let form = if attr.path().is_ident("slider") {
             Form::Number { whole_only: false }
@@ -179,7 +206,10 @@ impl Sources {
                 let open = list.delimiter.span().open().byte_range().end;
                 (open, ["default = ".into(), ", ".into()])
             }
-            other => (other.span().byte_range().end, ["(default = ".into(), ")".into()]),
+            other => (
+                other.span().byte_range().end,
+                ["(default = ".into(), ")".into()],
+            ),
         };
         Spot {
             around,
@@ -211,7 +241,12 @@ impl Sources {
         let syn::Type::Path(path) = of else {
             return Err("its type is no enum of the game".into());
         };
-        let name = &path.path.segments.last().ok_or("its type has no name")?.ident;
+        let name = &path
+            .path
+            .segments
+            .last()
+            .ok_or("its type has no name")?
+            .ident;
         let mut enums = Enums(Vec::new());
         for file in &self.files {
             enums.visit_file(&file.rust);
@@ -221,7 +256,10 @@ impl Sources {
         let shown = control["choices"].as_array();
         let choices = found.variants.iter().enumerate().map(|(at, variant)| {
             let label = shown.and_then(|shown| shown.get(at)?.as_str());
-            [variant.ident.to_string(), label.unwrap_or_default().to_owned()]
+            [
+                variant.ident.to_string(),
+                label.unwrap_or_default().to_owned(),
+            ]
         });
         Ok(Form::Named {
             path: quote_path(&path.path),
@@ -233,14 +271,19 @@ impl Sources {
     pub(crate) fn put(&self, spot: &Spot, new: &str) -> Result<()> {
         let path = self.root.join(&spot.file);
         // An editor that writes through a link keeps the link.
-        let path = path.canonicalize()?;
+        let path = fs::canonicalize(&path)?;
         let text = fs::read_to_string(&path)?;
         let known = self.files.iter().find(|file| file.path == spot.file);
         if known.is_none_or(|known| known.text != text) {
-            return Err(format!("{} was saved while this was written. Keep it once more", spot.file.display()).into());
+            return Err(format!(
+                "{} was saved while this was written. Keep it once more",
+                spot.file.display()
+            )
+            .into());
         }
         let after = [&text[..spot.range.start], new, &text[spot.range.end..]].concat();
-        syn::parse_file(&after).map_err(|why| format!("{} would not be Rust with {new}: {why}", spot.at()))?;
+        syn::parse_file(&after)
+            .map_err(|why| format!("{} would not be Rust with {new}: {why}", spot.at()))?;
         let staged = path.with_extension(format!("rs-{}", std::process::id()));
         fs::write(&staged, &after)?;
         let same = fs::set_permissions(&staged, fs::metadata(&path)?.permissions());
@@ -253,15 +296,24 @@ impl Sources {
 }
 
 fn quote_path(path: &syn::Path) -> String {
-    let parts: Vec<_> = path.segments.iter().map(|part| part.ident.to_string()).collect();
+    let parts: Vec<_> = path
+        .segments
+        .iter()
+        .map(|part| part.ident.to_string())
+        .collect();
     parts.join("::")
 }
 
 fn derives(attrs: &[Attribute], name: &str) -> bool {
     let list = |attr: &&Attribute| attr.path().is_ident("derive");
     attrs.iter().filter(list).any(|attr| {
-        let paths = attr.parse_args_with(syn::punctuated::Punctuated::<syn::Path, Token![,]>::parse_terminated);
-        paths.is_ok_and(|paths| paths.iter().any(|path| path.segments.last().is_some_and(|part| part.ident == name)))
+        let paths = attr
+            .parse_args_with(syn::punctuated::Punctuated::<syn::Path, Token![,]>::parse_terminated);
+        paths.is_ok_and(|paths| {
+            paths
+                .iter()
+                .any(|path| path.segments.last().is_some_and(|part| part.ident == name))
+        })
     })
 }
 

@@ -403,7 +403,9 @@ impl Broker {
             return;
         }
         let reading = What::of(&message).map(|what| {
-            let (before, set) = self.changes.take(client, what, message["value"].clone(), false);
+            let (before, set) = self
+                .changes
+                .take(client, what, message["value"].clone(), false);
             for (request, reading) in before {
                 self.ask(request, reading);
             }
@@ -479,11 +481,22 @@ impl Broker {
             let told = json!({"event": "changed", "result": event});
             let what = |event: &Value| {
                 let result = &event["result"];
-                let parts = ["setting", "scene_value", "scene", "entity", "component", "resource", "field", "kept"];
+                let parts = [
+                    "setting",
+                    "scene_value",
+                    "scene",
+                    "entity",
+                    "component",
+                    "resource",
+                    "field",
+                    "kept",
+                ];
                 parts.map(|part| result[part].clone())
             };
             let last = observer.events.back_mut();
-            if let Some(last) = last.filter(|last| last["event"] == "changed" && what(last) == what(&told)) {
+            if let Some(last) =
+                last.filter(|last| last["event"] == "changed" && what(last) == what(&told))
+            {
                 let from = last["result"]["from"].clone();
                 *last = told;
                 last["result"]["from"] = from;
@@ -574,7 +587,9 @@ impl Broker {
         if retire {
             self.routes.remove(&id);
         }
-        if let Some((by, event)) = reading.and_then(|reading| self.changes.answered(reading, &answer)) {
+        if let Some((by, event)) =
+            reading.and_then(|reading| self.changes.answered(reading, &answer))
+        {
             self.changed(&by, event);
         }
     }

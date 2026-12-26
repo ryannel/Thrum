@@ -1,13 +1,9 @@
 //! A page and an agent at one game, with the broker between them and a made-up game behind it.
 
-use std::{
-    collections::BTreeMap,
-    thread,
-    time::{Duration, Instant},
-};
+use std::{collections::BTreeMap, time::Duration};
 
 use serde_json::{Value, json};
-use thrum_test_support::Scratch;
+use thrum_test_support::{Scratch, wait::until};
 
 use crate::{
     fs,
@@ -39,9 +35,16 @@ impl Table {
         fs::write(root.join("src/rules.rs"), RULES).unwrap();
         let server = Server::start(root.path(), true, &Browser::default()).unwrap();
         let values = [("feel.jump", 8.0), ("feel.speed", 3.0), ("lumens", 800.0)];
-        let values = values.map(|(key, value)| (key.to_owned(), json!(value))).into();
+        let values = values
+            .map(|(key, value)| (key.to_owned(), json!(value)))
+            .into();
         server.bridge.joined();
-        let table = Self { root, server, values, serial: 0 };
+        let table = Self {
+            root,
+            server,
+            values,
+            serial: 0,
+        };
         assert_eq!(table.server.bridge.exchange(&[]), "");
         table
     }
@@ -57,20 +60,26 @@ impl Table {
                     let rows = self.values.iter().filter(|(key, _)| key.contains('.'));
                     json!({"controls": rows.map(|(key, value)| json!({"key": key, "value": value})).collect::<Vec<_>>()})
                 }
-                "entity" => json!({"components": {"thrum::Light3d": {"lumens": self.values["lumens"], "reach": 8}}}),
-                "made" => json!({"made": {"file": "src/rules.rs", "line": 7}, "of_line": 1, "of_prefab": 0}),
+                "entity" => {
+                    json!({"components": {"thrum::Light3d": {"lumens": self.values["lumens"], "reach": 8}}})
+                }
+                "made" => {
+                    json!({"made": {"file": "src/rules.rs", "line": 7}, "of_line": 1, "of_prefab": 0})
+                }
                 "set_setting" => {
                     let key = request["key"].as_str().unwrap().to_owned();
                     self.values.insert(key, request["value"].clone());
                     Value::Null
                 }
                 "set_component" => {
-                    self.values.insert("lumens".into(), request["value"].clone());
+                    self.values
+                        .insert("lumens".into(), request["value"].clone());
                     Value::Null
                 }
                 other => panic!("{other}"),
             };
-            answers += &format!("{}\n", json!({"id": request["id"], "tick": 3, "result": result}));
+            answers += &json!({"id": request["id"], "tick": 3, "result": result}).to_string();
+            answers.push('\n');
         }
         if !answers.is_empty() {
             assert_eq!(bridge.exchange(answers.as_bytes()), "");
@@ -81,25 +90,26 @@ impl Table {
     fn ask(&mut self, client: &str, mut request: Value) -> Value {
         self.serial += 1;
         request["id"] = self.serial.into();
-        let until = Instant::now() + Duration::from_secs(5);
         let mut requests = vec![request];
-        loop {
+        until("an answer", Duration::from_secs(5), || {
             let poll = json!({"client": client, "requests": std::mem::take(&mut requests)});
-            let events = self.server.bridge.0.lock().unwrap().poll(&poll, client == "mcp").unwrap();
-            self.server.bridge.1.notify_all();
-            for event in events {
-                if event["id"] == self.serial {
-                    return event;
-                }
+            let Bridge(broker, told) = &self.server.bridge;
+            let events = broker.lock().unwrap().poll(&poll, client == "mcp");
+            told.notify_all();
+            let mut events = events.unwrap().into_iter();
+            let answer = events.find(|event| event["id"] == self.serial);
+            if answer.is_none() {
+                self.turn();
             }
-            self.turn();
-            assert!(Instant::now() < until, "no answer to {poll}");
-            thread::sleep(Duration::from_millis(1));
-        }
+            answer
+        })
     }
 
     fn set(&mut self, client: &str, key: &str, value: f64) {
-        let answer = self.ask(client, json!({"request": "set_setting", "key": key, "value": value}));
+        let answer = self.ask(
+            client,
+            json!({"request": "set_setting", "key": key, "value": value}),
+        );
         assert!(answer.get("error").is_none(), "{answer}");
     }
 
@@ -121,9 +131,17 @@ fn a_page_and_an_agent_see_the_same_changes_and_undo_them_step_by_step() {
     for value in [8.5, 9.0, 9.5] {
         table.set("page", "feel.jump", value);
     }
-    let [row] = &table.list("mcp")[..] else { panic!("one change") };
-    assert_eq!((&row["from"], &row["to"], &row["by"]), (&json!(8.0), &json!(9.5), &json!("the tools page")));
-    assert_eq!((&row["at"], &row["source_says"]), (&json!("src/rules.rs:3"), &json!("8.0")));
+    let [row] = &table.list("mcp")[..] else {
+        panic!("one change")
+    };
+    assert_eq!(
+        (&row["from"], &row["to"], &row["by"]),
+        (&json!(8.0), &json!(9.5), &json!("the tools page"))
+    );
+    assert_eq!(
+        (&row["at"], &row["source_says"]),
+        (&json!("src/rules.rs:3"), &json!("8.0"))
+    );
     let seen = row["change"].clone();
 
     // Another hand on it is another step, and whoever saw it before that has to look again.
@@ -133,13 +151,25 @@ fn a_page_and_an_agent_see_the_same_changes_and_undo_them_step_by_step() {
     let stale = table.ask("page", json!({"request": "keep_change", "change": seen}));
     assert_eq!(stale["error_code"], "changed-since");
     let row = table.list("page").remove(0);
-    assert_eq!((&row["by"], row["steps"].as_array().unwrap().len()), (&json!("an agent"), 2));
-    table.ask("page", json!({"request": "undo_change", "change": row["change"]}));
+    assert_eq!(
+        (&row["by"], row["steps"].as_array().unwrap().len()),
+        (&json!("an agent"), 2)
+    );
+    table.ask(
+        "page",
+        json!({"request": "undo_change", "change": row["change"]}),
+    );
     assert_eq!(table.values["feel.jump"], 9.5);
     let row = table.list("page").remove(0);
     assert_eq!((&row["by"], &row["to"]), (&json!("you"), &json!(9.5)));
-    table.ask("mcp", json!({"request": "undo_change", "change": row["change"]}));
-    assert_eq!((table.values["feel.jump"].clone(), table.list("page").len()), (json!(8.0), 0));
+    table.ask(
+        "mcp",
+        json!({"request": "undo_change", "change": row["change"]}),
+    );
+    assert_eq!(
+        (table.values["feel.jump"].clone(), table.list("page").len()),
+        (json!(8.0), 0)
+    );
 
     // Setting it back by hand is no change either.
     table.set("page", "feel.jump", 9.0);
@@ -156,19 +186,60 @@ fn a_change_is_kept_in_the_source_and_what_cannot_be_says_why() {
     let lamp = json!({"request": "set_component", "entity": "7", "name": "thrum::Light3d", "field": ["lumens"], "value": 1200});
     table.ask("page", lamp);
     let rows = table.list("page");
-    assert_eq!(rows.iter().map(|row| row["name"].as_str().unwrap()).collect::<Vec<_>>(), ["feel.jump", "feel.speed", "Light3d.lumens"]);
-    assert_eq!(rows[1]["cannot_keep"], "src/rules.rs:4 works it out: BASE * 2.0");
-    let keep = |table: &mut Table, at: usize| table.ask("page", json!({"request": "keep_change", "change": rows[at]["change"]}));
+    assert_eq!(
+        rows.iter()
+            .map(|row| row["name"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["feel.jump", "feel.speed", "Light3d.lumens"]
+    );
+    assert_eq!(
+        rows[1]["cannot_keep"],
+        "src/rules.rs:4 works it out: BASE * 2.0"
+    );
+    let keep = |table: &mut Table, at: usize| {
+        table.ask(
+            "page",
+            json!({"request": "keep_change", "change": rows[at]["change"]}),
+        )
+    };
     let kept = keep(&mut table, 0);
-    assert_eq!(kept["result"], json!({"kept": "feel.jump", "at": "src/rules.rs:3", "from": "8.0", "to": "9.5"}));
+    assert_eq!(
+        kept["result"],
+        json!({"kept": "feel.jump", "at": "src/rules.rs:3", "from": "8.0", "to": "9.5"})
+    );
     assert_eq!(keep(&mut table, 1)["error_code"], "cannot-keep");
 
+    // Half an edit is nobody's to write into.
+    let whole = table.source();
+    fs::write(
+        table.root.join("src/rules.rs"),
+        whole.replace("fn light(", "fn light(("),
+    )
+    .unwrap();
+    let broken = keep(&mut table, 2);
+    assert!(
+        broken["error"]
+            .as_str()
+            .unwrap()
+            .contains("does not read as Rust just now"),
+        "{broken}"
+    );
+    fs::write(table.root.join("src/rules.rs"), whole).unwrap();
+
     // The maker writes a line above the lamp and another number into it before it is kept.
-    let edited = table.source().replace("fn light", "// Lamps\nfn light").replace("lumens(800)", "lumens(500)");
+    let edited = table
+        .source()
+        .replace("fn light", "// Lamps\nfn light")
+        .replace("lumens(800)", "lumens(500)");
     fs::write(table.root.join("src/rules.rs"), edited).unwrap();
     let warned = keep(&mut table, 2);
     assert_eq!(warned["error_code"], "keep-again", "{warned}");
-    assert!(warned["error"].as_str().unwrap().contains("src/rules.rs:8 says 500 now, and said 800"));
+    assert!(
+        warned["error"]
+            .as_str()
+            .unwrap()
+            .contains("src/rules.rs:8 says 500 now, and said 800")
+    );
     assert!(table.source().contains("lumens(500)"));
     assert_eq!(keep(&mut table, 2)["result"]["to"], "1200");
     let wanted = RULES
