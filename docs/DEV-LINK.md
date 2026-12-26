@@ -51,7 +51,7 @@ list of nested field names.
 | `settings` | — | Control declarations and values with `owner` on each control |
 | `set_setting` | `key`, `value` | Acknowledgement at the admitting tick for shared values, immediate for local values |
 | `scene_values` | — | `scene`, and as `controls` the numbers of a running 3D scene's sky, camera and look. A frame function that takes the same value is named in `set_by` |
-| `set_scene_value` | `key`, `value`, `scene?`, `hold` | `key` and `value`. The scene has it again when it starts anew or the code is reloaded, unless `hold` is false. It is true if left out |
+| `set_scene_value` | `key`, `value`, `scene?`, `hold` | `key`, and the `value` that was stored: one outside its range moves to the end. The scene has it again when it starts anew or the code is reloaded, unless `hold` is false. It is true if left out |
 | `made` | `entity?` | The line that made an entity as `made`, how many came from it as `of_line`, its `prefab` and `of_prefab`. Without `entity`, the lines that gave the running scene its `sky`, `camera` and `look` |
 | `input` | `seat`, `map`, `field`, `edit`, `ticks?` | Acknowledgement that the input was queued |
 | `screen` | `click?`, `choose?`, `key?`, `pad?`, `with_pad?`, `left_stick?`, `right_stick?`, `triggers?`, `pointer?`, `ticks?` | What the screen says after the act, with what each press did |

@@ -145,6 +145,9 @@ struct Turned {
     scene: String,
     key: String,
     value: f32,
+    /// What the scene itself has there, where that is known. It may lie outside what a slider usually
+    /// needs, and the way back to it stays open.
+    own: Option<f32>,
 }
 
 impl Tuned {
@@ -156,20 +159,30 @@ impl Tuned {
 
     /// Give a scene that has just started what was set in it by hand.
     pub(in crate::game) fn again(
-        &self,
+        &mut self,
         program: &Program,
         scene: usize,
         screen: &mut ScreenState,
         look: &mut Look,
     ) {
         let scene = program.scene_label(scene);
-        for turned in &self.0 {
+        for turned in &mut self.0 {
             if let Some(dial) = DIALS.iter().find(|dial| dial.key() == turned.key)
                 && (turned.scene == scene || matches!(dial.of, Of::Exposure))
             {
+                // The scene has just said its sky and camera. The look is the game's, and stays turned.
+                if !matches!(dial.of, Of::Exposure) {
+                    turned.own = dial.read(screen, look);
+                }
                 dial.turn(screen, look, turned.value);
             }
         }
+    }
+
+    fn of(&self, dial: &Dial, scene: &str) -> Option<&Turned> {
+        let key = dial.key();
+        let mut held = self.0.iter();
+        held.find(|turned| turned.key == key && turned.scene == scene)
     }
 }
 
@@ -189,6 +202,12 @@ impl Dial {
             Of::Exposure => "look",
         };
         format!("{group}.{}", self.field)
+    }
+
+    /// How far it goes: as far as somebody usually needs, and to what the game itself chose.
+    fn reach(&self, own: Option<f32>) -> [f32; 2] {
+        let [low, high] = self.range;
+        own.map_or([low, high], |own| [low.min(own), high.max(own)])
     }
 
     fn read(&self, screen: &ScreenState, look: &Look) -> Option<f32> {
@@ -234,8 +253,9 @@ impl TestGame {
             let Some(value) = dial.read(&self.screen, &self.look) else {
                 continue;
             };
-            // What the game itself chose may lie outside what a slider usually needs.
-            let [low, high] = dial.range;
+            let turned = self.tuned.of(dial, self.dev_scene_name());
+            let [low, high] = dial.reach(turned.map_or(Some(value), |turned| turned.own));
+            // A frame function may have set it further still.
             let range = low.min(value)..=high.max(value);
             panel.slider(&dial.key(), dial.label, range, value, dial.step, dial.unit)?;
             names.push(dial);
@@ -266,7 +286,7 @@ impl TestGame {
     }
 
     /// Set one of them, and hold it for as long as the tool says. Another scene than the running one
-    /// has it when it is entered.
+    /// has it when it is entered. One outside its range moves to the end, as a setting does.
     pub(super) fn dev_set_scene_value(&mut self, set: SceneValue) -> Result<Value> {
         let SceneValue {
             key,
@@ -288,6 +308,13 @@ impl TestGame {
         if !value.is_finite() {
             return Err(Error::invalid(key, "expected a number"));
         }
+        let own = match self.tuned.of(dial, &scene) {
+            Some(turned) => turned.own,
+            None if runs => dial.read(&self.screen, &self.look),
+            None => None,
+        };
+        let [low, high] = dial.reach(own);
+        let value = value.clamp(low, high);
         let held = &mut self.tuned.0;
         held.retain(|turned| turned.key != key || turned.scene != scene);
         if hold {
@@ -295,6 +322,7 @@ impl TestGame {
                 scene,
                 key: key.clone(),
                 value,
+                own,
             });
         }
         if runs || matches!(dial.of, Of::Exposure) {
@@ -403,6 +431,33 @@ mod tests {
         let made = game.dev_made(Some(&format!("{:032x}", entity.0)))?;
         assert_eq!(made["of_line"], json!(3), "{made}");
         assert_eq!(made["made"]["before_reload"], json!(true), "{made}");
+        Ok(())
+    }
+
+    #[test]
+    fn a_value_outside_its_range_moves_to_the_end_and_the_way_back_stays_open() -> Result {
+        let far = Game::new("Far").scene(|scene: &mut Scene| {
+            scene.camera(Camera3d::default().distance(80.0));
+        });
+        let mut game = far.test()?;
+        game.draw(1.0 / 60.0)?;
+        let mut set = |key: &str, value: f32| {
+            let told = game.dev_set_scene_value(SceneValue {
+                key: key.into(),
+                value,
+                scene: None,
+                hold: true,
+            })?;
+            Ok::<_, Error>(told["value"].as_f64().expect("a number"))
+        };
+        assert_eq!(set("look.exposure", 40.0)?, 8.0);
+        assert_eq!(set("camera.fov", 0.0)?, 10.0);
+        assert_eq!(set("sky.sun_height", 1e30)?, 90.0);
+        assert_eq!(set("sky.haze", -3.0)?, 0.0);
+        // The scene stands farther off than its slider goes, and can again.
+        assert_eq!(set("camera.distance", 30.0)?, 30.0);
+        assert_eq!(set("camera.distance", 200.0)?, 80.0);
+        assert!(set("camera.distance", f32::NAN).is_err());
         Ok(())
     }
 }
