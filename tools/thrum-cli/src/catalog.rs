@@ -242,6 +242,10 @@ impl Assets {
                 .into());
             }
             put(&art, expected.as_bytes())?;
+            let mut told = io::stderr().lock();
+            let notes = alike(&inventory).into_iter();
+            // A closed terminal has nobody to tell.
+            notes.for_each(|note| drop(writeln!(told, "{note}")));
         }
         if has_models {
             scenery(directory, &root, check, json_mode)?;
@@ -1156,6 +1160,35 @@ fn rust_catalog(inventory: &Value) -> crate::Result<String> {
     Ok(output)
 }
 
+/// The marks and cameras of levels that have no constant, because Rust writes another's name alike.
+fn alike(inventory: &Value) -> Vec<String> {
+    let mut notes = Vec::new();
+    for record in inventory.as_array().into_iter().flatten() {
+        let Some(level) = record["level"].as_str() else {
+            continue;
+        };
+        let mut taken = BTreeMap::<String, &str>::new();
+        for (list, what, kind) in [
+            ("marks", "mark", "Mark::new("),
+            ("cameras", "camera", "LevelCamera::new(.., "),
+        ] {
+            let names = record[list].as_array().into_iter().flatten();
+            for object in names.filter_map(Value::as_str) {
+                let name = constant(object);
+                if let Some(first) = taken.get(&name) {
+                    notes.push(format!(
+                        "{level}: the {what} {object:?} has no constant, because {first:?} is \
+                         {name} already; rename one of them, or name it with {kind}{object:?})"
+                    ));
+                } else {
+                    taken.insert(name, object);
+                }
+            }
+        }
+    }
+    notes
+}
+
 /// A level's constant, and one for each of its marks and cameras in a module of its name.
 fn insert_level<'a>(root: &mut Module<'a>, record: &'a Value) -> crate::Result<()> {
     let level = record["level"].as_str().ok_or("a level has no name")?;
@@ -1503,6 +1536,22 @@ pub mod r#props {
         assert_ne!(read("art.world")?, world);
         assert_eq!(String::from_utf8(read("art.rs")?)?, art);
         Ok(())
+    }
+
+    #[test]
+    fn a_mark_whose_name_rust_writes_as_another_s_is_told() {
+        let told = alike(&json!([
+            {"level": "yard", "marks": ["Post 1", "Post-1", "Start"], "cameras": ["start"]},
+            {"level": "yard", "model": "yard#House"},
+        ]));
+        let [post, start] = &told[..] else {
+            panic!("two of them: {told:?}");
+        };
+        assert!(
+            post.contains(r#"the mark "Post-1""#) && post.contains(r#""Post 1" is POST_1"#),
+            "{post}"
+        );
+        assert!(start.contains(r#"the camera "start""#), "{start}");
     }
 
     #[test]

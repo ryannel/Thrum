@@ -213,7 +213,7 @@ impl Solids {
     /// and where those are too many the first of them is all.
     pub(super) fn collider(&self) -> Option<Collider3d> {
         let shape = |&(mut model, at): &(Model, Transform3d)| {
-            model.size = model.size * at.scale;
+            model.size *= at.scale;
             let Transform3d {
                 position, rotation, ..
             } = at;

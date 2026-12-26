@@ -295,7 +295,30 @@ fn what_nobody_takes_is_told() {
     }
 }
 
+fn a_recording_of_another_yard_says_so() -> Result {
+    told(first());
+    let record = || {
+        let mut game = started()?;
+        game.start_recording()?;
+        game.step_for(seconds(1))?;
+        Result::Ok(game.finish_recording().expect("a recording"))
+    };
+    let (same, run) = (record()?, record()?);
+    let play = |run| yard(PrefabDef::new(())).scene(scene).play_run(run);
+    play(same)?;
+    let mut second = first();
+    second[1].place.at[0] = 2.0;
+    told(second);
+    let said = play(run).err().expect("another yard").to_string();
+    assert!(
+        said.contains("begins otherwise") && said.contains("level file"),
+        "{said}"
+    );
+    Ok(())
+}
+
 pub(crate) fn play() -> Result {
+    a_recording_of_another_yard_says_so()?;
     a_chest_falls_with_its_lid()?;
     a_cart_is_as_solid_as_its_load()?;
     refusals();

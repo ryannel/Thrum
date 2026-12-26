@@ -104,6 +104,17 @@ pub fn game() -> thrum::Game {
         self.checking().output().expect("run checkout checker")
     }
 
+    /// What `thrum check` with these words notes for the maker of the game.
+    fn noted(&self, words: &str) -> [String; 2] {
+        let mut check = self.checking();
+        let output = check.env("THRUM_TEST_CHECK_GAME", words).output();
+        let output = output.expect("run checkout checker");
+        let said =
+            [output.stdout, output.stderr].map(|own| String::from_utf8_lossy(&own).into_owned());
+        assert!(output.status.success(), "{said:?}");
+        said
+    }
+
     /// `thrum check` in this game's folder.
     fn checking(&self) -> Command {
         let mut check = self.command(self.checker());
@@ -114,7 +125,7 @@ pub fn game() -> thrum::Game {
                 "rules_refusal::checked_game",
                 "--nocapture",
             ])
-            .env("THRUM_TEST_CHECK_GAME", "1");
+            .env("THRUM_TEST_CHECK_GAME", "--check");
         check
     }
 
@@ -141,9 +152,9 @@ pub fn game() -> thrum::Game {
 #[test]
 #[ignore = "long: build the real rules crate and game probe once for the table"]
 fn checked_game() -> ExitCode {
-    if std::env::var_os("THRUM_TEST_CHECK_GAME").is_some() {
+    if let Ok(words) = std::env::var("THRUM_TEST_CHECK_GAME") {
         return thrum_cli::entry(
-            ["--check".to_owned()],
+            words.split(' ').map(str::to_owned),
             Some(&checkout()),
             &thrum_cli::ProcessEnvironment::from_vars(std::env::vars_os()),
         );
@@ -193,7 +204,66 @@ fn checked_game() -> ExitCode {
     for &(source, name, advice) in CASES {
         game.check(source, Some((name, advice)));
     }
+    a_level_file_with_names_that_fit_nothing(&game);
     ExitCode::SUCCESS
+}
+
+/// Names of a scene that no object of its level file has, and a property that nobody takes.
+fn a_level_file_with_names_that_fit_nothing(game: &Game) {
+    let house = [(
+        "House",
+        vec![thrum_cook::demo::Part::cuboid([0.0, 1.0, 0.0], [1.0; 3])],
+    )];
+    let nodes = serde_json::json!([
+        {"name": "House", "mesh": 0}, {"name": "Chest", "mesh": 0, "extras": {"gold": 3}},
+    ]);
+    let level = thrum_cook::demo::level_glb(&house, &nodes, &serde_json::json!({}));
+    fs::create_dir(game.0.join("assets")).expect("create asset directory");
+    fs::write(game.0.join("assets/yard.level.glb"), level).expect("write the level");
+    fs::write(
+        game.0.join("src/rules.rs"),
+        r#"use thrum::prelude::*;
+prefabs! { pub const CHEST: Prefab = "chest"; }
+pub fn score() {}
+pub fn yard(scene: &mut Scene) {
+    let walls = Layer::new("walls");
+    let level = scene.level(crate::art::YARD, walls);
+    level.layer("Hosue*", walls).spawns("Chest", CHEST).spawns("Barrel*", CHEST);
+}
+"#,
+    )
+    .expect("write the rules");
+    fs::write(
+        game.0.join("src/lib.rs"),
+        r#"mod art;
+mod rules;
+pub fn game() -> thrum::Game {
+    thrum::Game::new("Checked").add(thrum::rules_module!(crate::rules))
+        .prefab(rules::CHEST, ())
+        .scene(rules::yard).add(|game: thrum::Game| game)
+}
+"#,
+    )
+    .expect("write game entry point");
+    let lines = [
+        r#"level "yard": no object is called "Hosue*"; the nearest is "House""#,
+        r#"level "yard": no object is called "Barrel*""#,
+        r#"object "Chest" of level "yard": its property "gold" is given to nothing"#,
+    ];
+    let [_, said] = game.noted("--check --cook");
+    for line in lines {
+        assert!(said.contains(&format!("note: {line}")), "{line} in {said}");
+    }
+    let [said, _] = game.noted("--check --message-format json");
+    let told = said.lines().find_map(|line| {
+        let told: serde_json::Value = serde_json::from_str(line).ok()?;
+        told["notes"].as_array().cloned()
+    });
+    let told = told.expect("the notes of the answer");
+    for line in lines {
+        let found = |own: &serde_json::Value| own.as_str().is_some_and(|own| own.starts_with(line));
+        assert!(told.iter().any(found), "{line} in {told:?}");
+    }
 }
 
 /// Hold the build folder that the games of these tests share.
@@ -371,7 +441,7 @@ fn screen_float_is_refused_in_rules() {
             "rules_refusal::checked_game",
             "--nocapture",
         ])
-        .env("THRUM_TEST_CHECK_GAME", "1")
+        .env("THRUM_TEST_CHECK_GAME", "--check")
         .output()
         .expect("run checkout checker");
     assert!(
