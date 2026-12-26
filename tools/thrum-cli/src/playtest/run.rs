@@ -4,13 +4,13 @@
 use crate::fs;
 use std::{
     io::{BufRead as _, BufReader},
-    path::{Path, PathBuf},
+    path::Path,
     time::{Duration, Instant},
 };
 
 use serde_json::Value;
 use thrum_playtest::{
-    LookAt, Report, Runner,
+    LookAt, Plays, Report, Runner,
     protocol::{FailureKind, Offered, Play, Record, Settings, Trial},
 };
 
@@ -18,7 +18,7 @@ use super::{build, watch::Watched};
 use crate::{
     ProcessEnvironment, Result,
     args::{GameCommand, Mode},
-    prepared_game,
+    own, prepared_game,
     refusal::{Refusal, nearest},
     rules::Cargo,
 };
@@ -159,7 +159,7 @@ pub(super) fn bad(field: &'static str, why: impl std::fmt::Display) -> Box<dyn s
 /// A game ready to play trials.
 pub(super) struct Ready<'a> {
     pub(super) cargo: &'a Cargo<'a>,
-    pub(super) worker: PathBuf,
+    pub(super) worker: own::Program,
     pub(super) offered: Offered,
     pub(super) scenario: String,
     /// What to call each variant. Its settings are `offered`'s at the same place.
@@ -285,7 +285,7 @@ pub(super) fn play(ready: &Ready<'_>, request: &Request, told: &dyn Fn(&str)) ->
     let (all, started) = (plays.len(), Instant::now());
     let heard = std::sync::Mutex::new(Instant::now());
     let (say, saying) = std::sync::mpsc::channel::<usize>();
-    let trials = std::thread::scope(|scope| {
+    let Plays { trials, printed } = std::thread::scope(|scope| {
         let running = scope.spawn(|| {
             let say = std::sync::Mutex::new(say);
             let trials = runner.run(&plays, |done| {
@@ -307,8 +307,7 @@ pub(super) fn play(ready: &Ready<'_>, request: &Request, told: &dyn Fn(&str)) ->
             ));
         }
         running.join().map_err(|_| "the plays did not finish")
-    })??
-    .trials;
+    })??;
     let mut report = Report::new(
         &ready.scenario,
         &ready.offered,
@@ -316,6 +315,7 @@ pub(super) fn play(ready: &Ready<'_>, request: &Request, told: &dyn Fn(&str)) ->
         request.first_seed,
         &trials,
     );
+    report.printed = Some(printed).filter(|printed| printed.lines > 0);
     let kept = build::kept(ready.cargo, &ready.scenario)?;
     if kept.exists() {
         // Recordings of other rules would open as refusals beside these.

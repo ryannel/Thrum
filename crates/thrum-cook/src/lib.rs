@@ -43,6 +43,7 @@ mod mesh;
 #[cfg(target_os = "macos")]
 pub mod metallib;
 mod nav;
+pub mod pose;
 mod ragdoll;
 #[expect(clippy::disallowed_methods, reason = "`ReleaseError` has the path")]
 mod release;
@@ -54,6 +55,7 @@ mod stat_cache;
 mod texture;
 pub mod tripwire;
 mod watch;
+mod weld;
 mod write;
 
 use std::fmt;
@@ -61,7 +63,7 @@ use std::fmt;
 pub use animation::AnimationCookReport;
 pub use appraisal::{Appraisal, BodyPart, Facing, Finding, Picture, Plays, Wears, appraise};
 pub use audio::{AudioKind, cook_audio};
-pub use cas::{Cas, Durability, Turn};
+pub use cas::{Cas, Durability, Turn, wait_for};
 pub use cloth::ClothFound;
 pub use cooker::{
     CookConfig, CookReport, Cooker, CookerCapabilities, ProductSpec, SourceSpec,

@@ -914,7 +914,7 @@ fn load_record<T: ContentType>(path: &Path, text: &str, catalog: &mut Catalog) -
         .to_owned();
     let data = T::decode(ContentInput::new(text)).map_err(|error| {
         let (code, location, cause) = match error {
-            Error::Invalid { object, cause } if !object.is_empty() => {
+            Error::Invalid { object, cause, .. } if !object.is_empty() => {
                 ("T0601", format!("{source} field {object}"), cause)
             }
             Error::Invalid { cause, .. } => ("T0601", source.clone(), cause),

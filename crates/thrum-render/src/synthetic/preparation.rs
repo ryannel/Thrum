@@ -325,7 +325,13 @@ impl PreparedSynthetic {
             .is_some()
             .then(|| device.push_error_scope(wgpu::ErrorFilter::OutOfMemory));
         let validation_scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let live_materials = LiveMaterials::new(device, queue, &scene.materials, classes.clone())?;
+        let live_materials = LiveMaterials::new(
+            device,
+            queue,
+            &scene.materials,
+            classes.clone(),
+            scene.laid.is_some(),
+        )?;
         let caster_boxes = meshes
             .map(|selection| {
                 selection
@@ -673,12 +679,24 @@ impl PreparedSynthetic {
             })
             .collect();
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor::default());
-        let materials = material_group(
-            device,
-            &material_layout,
-            live_materials.buffer(),
-            [&views[0], &views[1], &views[2], &views[3]],
-            &sampler,
+        let mut laid = scene
+            .laid
+            .clone()
+            .map(|pictures| super::laid::Grains::new(device, pictures, views.clone()));
+        if let Some(grains) = &mut laid {
+            grains.follow(device, queue, live_materials.rows());
+        }
+        let materials = laid.as_ref().map_or_else(
+            || {
+                material_group(
+                    device,
+                    &material_layout,
+                    live_materials.buffer(),
+                    [&views[0], &views[1], &views[2], &views[3]],
+                    &sampler,
+                )
+            },
+            |grains| grains.group(device, &material_layout, live_materials.buffer()),
         );
         let row_materials = scene
             .meshes
@@ -750,6 +768,7 @@ impl PreparedSynthetic {
                     probes_enabled,
                     translucent,
                     reflections_enabled,
+                    scene.laid.is_some(),
                 ),
                 fail_traced_pipeline,
                 atmosphere.as_ref(),
@@ -804,7 +823,7 @@ impl PreparedSynthetic {
                 }),
                 vertex: wgpu::VertexState {
                     module,
-                    entry_point: Some(vertex_entry),
+                    entry_point: Some(super::laid::entry(vertex_entry, scene.laid.is_some())),
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                     buffers: &[],
                 },
@@ -828,7 +847,7 @@ impl PreparedSynthetic {
                     entry_point: Some(if receiver {
                         raytrace::ambient::RECEIVER_ENTRY
                     } else {
-                        fragment_entry
+                        super::laid::entry(fragment_entry, scene.laid.is_some())
                     }),
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                     targets: if receiver {
@@ -1224,6 +1243,7 @@ impl PreparedSynthetic {
             light,
             map_light_layout,
             materials,
+            laid,
             row_materials,
             history,
             visibility,

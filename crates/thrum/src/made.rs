@@ -20,9 +20,21 @@ use crate::{Entity, runtime::State};
 #[cfg(feature = "dev")]
 const GONE: usize = 4096;
 
-/// The line that made something, where a `dev` build knows it.
+/// The line that made something, where a `dev` build knows it. A refused value keeps one, and two that differ
+/// in their lines alone are equal.
+/// ```
+/// use thrum::Error;
+/// let made = |error| match error {
+///     Error::Invalid { made, .. } => made,
+///     Error::Refused(_) => panic!("a value was refused"),
+/// };
+/// let here = made(Error::invalid("speed", "too high"));
+/// let there = made(Error::invalid("speed", "too high"));
+/// assert!(here == there);
+/// ```
+#[doc(hidden)]
 #[derive(Clone, Copy, Default)]
-pub(crate) struct Made(#[cfg(feature = "dev")] Option<Line>);
+pub struct Made(#[cfg(feature = "dev")] Option<Line>);
 
 /// A line of Rust, in the code that ran it.
 #[cfg(feature = "dev")]
@@ -30,6 +42,8 @@ pub(crate) struct Made(#[cfg(feature = "dev")] Option<Line>);
 struct Line {
     file: &'static str,
     number: u32,
+    /// None for a line that an image gives back.
+    column: Option<u32>,
     /// Whether the game's code has been loaded again since, so that the line may stand elsewhere.
     earlier: bool,
 }
@@ -40,6 +54,7 @@ impl From<&'static Location<'static>> for Line {
         Self {
             file: caller.file(),
             number: caller.line(),
+            column: Some(caller.column()),
             earlier: false,
         }
     }
@@ -86,9 +101,7 @@ impl From<&'static Location<'static>> for Made {
 impl Made {
     /// The line, or nothing for what the SDK itself made.
     fn own(self) -> Option<Line> {
-        let own = file!().trim_end_matches("made.rs");
-        self.0
-            .filter(|line| cfg!(test) || !line.file.starts_with(own))
+        self.0.filter(|line| is_the_games(line.file))
     }
 
     /// The game's own file and line, or nothing for what the SDK itself made.
@@ -105,6 +118,32 @@ impl Made {
         }
         Some(told)
     }
+
+    /// The game's own file, line and column, for a message about the code that runs now.
+    pub(crate) fn written(self) -> Option<String> {
+        let line = self.own().filter(|line| !line.earlier)?;
+        let column = line.column?;
+        Some(format!("{}:{}:{column}", line.file, line.number))
+    }
+}
+
+/// Whether this file is the game's own, and not one of the engine, the standard library or a package.
+#[cfg(feature = "dev")]
+pub(crate) fn is_the_games(file: &str) -> bool {
+    // The engine's packages lie side by side, and each is named after it.
+    let own = file!().trim_end_matches("thrum/src/made.rs");
+    let engine = file
+        .strip_prefix(own)
+        .is_some_and(|file| file.starts_with("thrum") && !file.contains("/tests/"));
+    let borrowed = [
+        "/rustc/",
+        "/library/core/",
+        "/library/std/",
+        "/.cargo/registry/",
+    ]
+    .iter()
+    .any(|other| file.contains(other));
+    !borrowed && (cfg!(test) || !engine)
 }
 
 /// The line that spawned each entity.
@@ -222,6 +261,7 @@ impl Carried {
             let made = Made(Some(Line {
                 file: kept(&of.file),
                 number: of.line,
+                column: None,
                 earlier: of.before_reload,
             }));
             for &entity in &of.entities {

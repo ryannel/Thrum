@@ -18,11 +18,12 @@ pub(crate) enum Action {
         section: Option<String>,
         name: Option<String>,
     },
-    Inspect(Option<PathBuf>),
+    Inspect(Option<PathBuf>, crate::inspect::pose::Ask),
     Trace(Vec<String>),
     New {
         folder: PathBuf,
-        template: String,
+        /// The template that was asked for, if one was.
+        template: Option<String>,
     },
     Game(GameCommand),
     Export(ExportCommand),
@@ -66,17 +67,19 @@ pub(crate) struct ExportCommand {
 fn new(mut input: impl Iterator<Item = String>) -> Result<Action, String> {
     let folder = argument(&mut input, "new")?.into();
     let template = match input.next().as_deref() {
-        None => "2d".to_owned(),
-        Some("--template") => argument(&mut input, "--template")?,
+        None => None,
+        Some("--template") => Some(argument(&mut input, "--template")?),
         Some(other) => return Err(format!("unexpected argument {other}")),
     };
     if let Some(other) = input.next() {
         return Err(format!("unexpected argument {other}"));
     }
-    if !crate::template::NAMES.contains(&template.as_str()) {
+    if let Some(template) = &template
+        && !crate::template::NAMES.contains(&template.as_str())
+    {
         return Err(format!(
-            "unknown template {template}. Templates: {}",
-            crate::template::NAMES.join(", ")
+            "unknown template {template}. The templates are:\n{}",
+            crate::template::list()
         ));
     }
     Ok(Action::New { folder, template })
@@ -128,17 +131,43 @@ fn names<const MOST: usize>(
     Ok(found)
 }
 
-/// `thrum inspect [<file>]`.
-fn inspect(table: &CommandTable, input: impl Iterator<Item = String>) -> Result<Action, String> {
+/// `thrum inspect [<file>] [--clip <name>] [--time <seconds>] [--out <folder>]`.
+fn inspect(
+    table: &CommandTable,
+    mut input: impl Iterator<Item = String>,
+) -> Result<Action, String> {
     let mut path = None;
-    for option in input {
+    let mut ask = crate::inspect::pose::Ask::default();
+    while let Some(option) = input.next() {
         table.check_cli_flag("inspect", &option)?;
+        match &*option {
+            "--clip" => {
+                ask.clip = Some(argument(&mut input, "--clip")?);
+                continue;
+            }
+            "--out" => {
+                ask.out = Some(argument(&mut input, "--out")?.into());
+                continue;
+            }
+            "--time" => {
+                let time = argument(&mut input, "--time")?;
+                let seconds = time.parse::<f32>().ok().filter(|time| time.is_finite());
+                ask.time = Some(seconds.ok_or_else(|| {
+                    format!("--time takes seconds, such as 0.4, and {time} is no number")
+                })?);
+                continue;
+            }
+            _ => {}
+        }
         if option.starts_with('-') || path.is_some() {
             return Err(format!("unexpected argument {option}"));
         }
         path = Some(PathBuf::from(option));
     }
-    Ok(Action::Inspect(path))
+    if let Some(why) = ask.fault(path.as_deref()) {
+        return Err(why);
+    }
+    Ok(Action::Inspect(path, ask))
 }
 
 /// Whether a command line asks for JSON, read even from one that is refused.
@@ -215,6 +244,7 @@ pub(crate) enum Mode {
 pub(crate) struct GameCommand {
     pub(crate) mode: Mode,
     pub(crate) mcp: bool,
+    pub(crate) saves: Saves,
     pub(crate) web_debug_names: bool,
     pub(crate) trace_size: Option<[u32; 2]>,
     pub(crate) json: bool,
@@ -233,6 +263,14 @@ pub(crate) struct GameCommand {
     pub(crate) shot: Option<PathBuf>,
     /// The folder of its own that a game keeps its files in, while another runs from the same place.
     pub(crate) apart: Option<&'static str>,
+}
+
+/// Whose saves, settings and controls an agent's game plays with.
+#[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum Saves {
+    #[default]
+    Own,
+    Player,
 }
 
 /// What a check does about assets that changed since they were cooked.

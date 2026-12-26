@@ -1,0 +1,25 @@
+# What the whole site says in one voice. The day Thrum is out is an edit here.
+
+# What Thrum is, in one sentence. It stands on the first picture.
+sentence = "Thrum is a game engine in Rust that an AI agent can use as well as you can."
+# The path the site is served from. The page for a missing file is the one that needs it.
+base = "/"
+repository = "https://github.com/thrum-engine/thrum"
+
+[out]
+# `true` on the day the packages are on crates.io. It changes the line above the commands and nothing else.
+yet = false
+not_yet = "Not out yet. These are the commands it will have. Until then you build the tool from its source."
+now = "On crates.io."
+commands = [
+  "cargo install thrum-cli",
+  "thrum new island --template 3d",
+  "cd island && thrum run",
+]
+
+[licence]
+line = "Thrum is free to use and to change, in games you sell too, under the MIT licence or Apache 2.0, whichever suits you."
+
+[checked]
+# Where every page and game here was last opened by a check.
+browser = "Chrome on a Mac"

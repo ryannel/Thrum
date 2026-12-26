@@ -31,7 +31,6 @@ struct Keys {
 }
 
 #[derive(Params)]
-#[params(frame)]
 struct ScreenParts<'a> {
     ui: Ui<'a>,
     offer: MyOffer<'a, Upgrade>,

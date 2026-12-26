@@ -31,6 +31,7 @@ thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_replaced_device_draws_th
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_replaced_device_draws_the_last_accepted_hook_and_retires_the_old_request_indirect	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::requests_before_the_first_frame_draw_the_newest_hook_on_each_path	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	cooked_view_gpu::model_instances::a_cloak_is_drawn_where_its_points_are	workspace
+thrum-asset-gpu::it	cooked_view_gpu::model_instances::a_large_skin_far_from_its_rest_is_whole_in_the_first_picture_of_it	workspace
 thrum-asset-gpu::it	cooked_view_gpu::model_instances::a_list_shows_each_copy_as_it_is_and_draws_a_thousand_at_once	workspace
 thrum-asset-gpu::it	cooked_view_gpu::model_materials::a_model_draws_the_materials_in_its_own_file	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	drawn_publication::remote_feed_reports_the_head_its_drawn_set_was_fetched_with	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
@@ -120,11 +121,14 @@ thrum-engine	game::play::hosted::drawn3d::tests::a_mark_in_the_floors_own_colour
 thrum-engine	game::play::hosted::drawn3d::tests::what_is_drawn_lies_on_a_wall_and_hides_behind_it	feature:thrum-engine:multiplayer,dev, workspace
 thrum-engine	game::play::hosted::lens_tests::a_ray_through_a_bent_picture_lands_on_what_it_covers	feature:thrum-engine:multiplayer,dev, workspace
 thrum-engine	game::play::hosted::lights_tests::lights_on_metal	feature:thrum-engine:multiplayer,dev, workspace
+thrum-engine	game::play::hosted::made::tests::a_scene_opens_with_every_made_shape	feature:thrum-engine:multiplayer,dev, workspace
+thrum-engine	game::play::hosted::made::tests::a_thin_wall_casts_the_shadow_of_what_it_goes_round	feature:thrum-engine:multiplayer,dev, workspace
 thrum-engine	game::play::hosted::particle_effects_tests::particle_effects_on_metal	feature:thrum-engine:multiplayer,dev, workspace
 thrum-engine	game::play::hosted::pick::tests::a_pixel_names_the_tree_of_a_wood	workspace
 thrum-engine	game::play::hosted::pick::tests::a_pixel_names_what_drew_it_in_2d	feature:thrum-engine:multiplayer,dev, workspace
 thrum-engine	game::play::hosted::pick::tests::a_pixel_names_what_drew_it_in_3d	feature:thrum-engine:multiplayer,dev, workspace
 thrum-engine	game::play::hosted::sprite_looks_tests::sprite_looks_on_metal	feature:thrum-engine:multiplayer,dev, workspace
+thrum-engine	game::play::hosted::surfaces::tests::a_wall_has_its_pattern_near_and_its_mean_far_off	feature:thrum-engine:multiplayer,dev, workspace
 thrum-land-gpu	among::tests::a_blade_ends_where_a_piece_of_the_level_begins	workspace
 thrum-land-gpu	grass::tests::a_blade_leans_in_the_gust_that_a_rule_reads_there	workspace
 thrum-land-gpu::it	drawn_gpu::a_change_of_level_does_not_show	workspace
@@ -496,6 +500,7 @@ thrum-render::it	scene_view_equal_gpu::terrain::vertical_displacement_and_texel_
 thrum-render::it	scene_view_frame_gpu::the_first_asked_frame_is_whole_after_discard_capture_cut_resize_and_device_replacement	feature:thrum-render:creation-counters, workspace
 thrum-render::it	scene_view_frame_gpu::worker_resize_preserves_legacy_secondary_slot_admission	feature:thrum-render:creation-counters, workspace
 thrum-render::it	scene_view_independent_gpu::turning_the_main_camera_does_not_change_the_held_view	feature:thrum-render:creation-counters, workspace
+thrum-render::it	scene_view_offscreen_gpu::a_view_shows_the_pattern_laid_on_a_box	feature:thrum-render:creation-counters, workspace
 thrum-render::it	scene_view_offscreen_gpu::views_draw_behind_the_main_camera_and_its_occluding_wall_on_both_routes	feature:thrum-render:creation-counters, workspace
 thrum-render::it	scene_view_optin_gpu::an_unopted_sibling_has_only_its_ordinary_pass	feature:thrum-render:creation-counters, workspace
 thrum-render::it	scene_view_pair_gpu::each_view_matches_its_alone_bytes_in_either_request_order	feature:thrum-render:creation-counters, workspace

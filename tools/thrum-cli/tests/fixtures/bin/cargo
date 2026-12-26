@@ -86,6 +86,7 @@ if [ -f "$THRUM_FIXTURE/use-test-host" ]; then
                 test -n "$THRUM_DEV_GAME_CODE" || exit 50
                 printf '%s\n' "$THRUM_DEV_GAME_CODE" >"$THRUM_FIXTURE/compiled-web"
                 printf '{"reason":"compiler-artifact","fresh":true,"package_id":"engine","target":{"name":"thrum","kind":["lib"]},"filenames":["%s/target/libthrum.rlib"]}\n' "$THRUM_FIXTURE"
+                : >"$THRUM_FIXTURE/target/game.wasm"
                 printf '{"reason":"compiler-artifact","fresh":false,"package_id":"game","target":{"name":"game","kind":["cdylib"]},"filenames":["%s/target/game.wasm"]}\n' "$THRUM_FIXTURE"
                 exit 0
             fi

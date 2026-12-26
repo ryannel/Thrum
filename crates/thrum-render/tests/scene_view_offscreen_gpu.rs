@@ -9,6 +9,7 @@ use thrum_render::{
     synthetic::{
         CullMode, FrameLighting, SyntheticLight, SyntheticMeshChoice, SyntheticMeshes,
         SyntheticScene, SyntheticView,
+        laid::{Body, Laid, Lie, Pattern, Pictures},
     },
 };
 
@@ -200,4 +201,80 @@ fn views_draw_behind_the_main_camera_and_its_occluding_wall_on_both_routes() {
             }
         }
     });
+}
+
+/// A view beside the picture draws a surface made by rule as the picture does: both colours of a striped box
+/// are in it, and not their mean.
+#[test]
+fn a_view_shows_the_pattern_laid_on_a_box() {
+    let Some(thrum_test_support::Opened {
+        gpu, device, queue, ..
+    }) = thrum_test_support::open(
+        "a laid surface in a view",
+        Some(wgpu::Backend::Metal),
+        thrum_test_support::Profile::Portable,
+        &thrum_test_support::Restriction::default(),
+    )
+    else {
+        return;
+    };
+    let capabilities = DeviceCapabilities::capture(&gpu.adapter, &device, 1);
+    let mut scene = SyntheticScene::grid(1).expect("scene");
+    scene.view = camera(0.0, 0.0);
+    scene.instances = vec![instance(0, 0, [0.0, 0.0, 6.0], [2.0; 3])];
+    let striped = Laid {
+        pattern: Pattern::Stripes,
+        colours: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+        size: 1.0,
+        turn: 0.0,
+        tall: 1.0,
+        age: 0.0,
+        layer: 0,
+        lie: Lie {
+            scale: [2.0; 3],
+            body: Body::Box,
+            ..Lie::default()
+        },
+    };
+    scene.materials[0] = striped.on(scene.materials[0]);
+    scene.laid = Some(Pictures::default());
+    let mut host = pollster::block_on(host_with_config(
+        &capabilities,
+        &queue,
+        scene,
+        FrameLighting::Diagnostic(SyntheticLight {
+            direction_to_light: [0.0, 1.0, 0.0],
+            irradiance: [1000.0; 3],
+        }),
+        thrum_render::runtime::FrameConfig {
+            render_extent: [64, 64],
+            surface: None,
+        },
+    ));
+    let (observer, control) = Observer::new(1);
+    host.set_scene_contribution(Box::new(SceneContributions::new(vec![Box::new(observer)])))
+        .expect("observer");
+    control.lock().expect("control").requests[0] = Some(
+        SecondaryViewRequest::new(
+            &aimed([0.0, 8.0, 0.0], [0.0, -8.0, 6.0]),
+            [64, 64],
+            None,
+            ViewAir::Camera,
+        )
+        .expect("request"),
+    );
+    host.capture_pixels().expect("asked");
+    let view = output(
+        &device,
+        &queue,
+        &control.lock().expect("control").outputs[0],
+    );
+    let pure = |one: usize, other: usize| {
+        let pixels = (0..4096).map(|at| pixel(&view, at).0);
+        pixels
+            .filter(|colour| colour[one] > 0.01 && colour[one] > colour[other] * 5.0)
+            .count()
+    };
+    let [red, green] = [pure(0, 1), pure(1, 0)];
+    assert!(red > 60 && green > 60, "{red} red and {green} green");
 }

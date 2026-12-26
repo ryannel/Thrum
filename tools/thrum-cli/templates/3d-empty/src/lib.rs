@@ -33,7 +33,7 @@ mod tests {
         game.step_for(seconds(5))?;
         let ball = game.find::<With<Body3d>>()[0];
         let height = game.get::<Transform3d>(ball)?.position.y;
-        assert!((height - num(0.5)).abs() < num(0.05), "{height:?}");
+        assert!((height - 0.5).abs() < 0.05, "{height:?}");
         Ok(())
     }
 }

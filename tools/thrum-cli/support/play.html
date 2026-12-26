@@ -30,7 +30,7 @@ output { color: white; position: absolute; top: 1rem; left: 1rem; }
 import init from "./game.js";
 window.thrumStore = __THRUM_ASSET_ORIGIN__;
 window.thrumToolsUrl = __THRUM_TOOLS_URL__;
-const generation = __THRUM_GENERATION__;
+const generation = window.thrumGeneration = __THRUM_GENERATION__;
 async function syncContent() {
     const response = await fetch("./__thrum/content.json", {cache: "no-store"});
     if (!response.ok) throw new Error("Missing development content");

@@ -26,6 +26,8 @@ use crate::{
 
 mod candidate;
 pub(super) mod dev_entry;
+mod loops;
+pub(super) use loops::LOOK;
 
 const PAGE: &str = include_str!("../../support/play.html");
 const ENTRY_LIMIT: usize = 512 * 1024;
@@ -64,7 +66,7 @@ pub(super) fn serve(
         {
             return Err("the game server stopped unexpectedly".into());
         }
-        if let Some(rebuilt) = edits.ready(cargo, output, options, watch)? {
+        if let Some(rebuilt) = edits.ready(cargo, output, options, watch, &session)? {
             let next = generation + 1;
             let root = session.0.join(next.to_string());
             let rebuilt = rebuilt.and_then(|(wasm, assets)| {
@@ -73,11 +75,15 @@ pub(super) fn serve(
                     &wasm,
                     &root,
                     tools.is_some() && !options.web_debug_names,
+                    tools.is_some(),
                 )?;
                 page.render(next, assets.has_sheets())
             });
             match rebuilt {
                 Ok(page) => {
+                    if let Some(tools) = &tools {
+                        tell_prints(cargo, &tools.bridge)?;
+                    }
                     let handoff = tools
                         .as_ref()
                         .filter(|tools| tools.bridge.ready())
@@ -187,10 +193,13 @@ fn initial(
             .map(|tools| tools.of(cargo.directory))
         })
         .transpose()?;
+    if let Some(tools) = &tools {
+        tell_prints(cargo, &tools.bridge)?;
+    }
     let tools_url =
         serde_json::to_string(&tools.as_ref().map(|server| format!("{}/", server.address)))?;
     let root = session.0.join("1");
-    bind(cargo, wasm, &root, dev && !options.web_debug_names)?;
+    bind(cargo, wasm, &root, dev && !options.web_debug_names, dev)?;
     let mut scene = String::new();
     let asked = [
         ("scene", &options.scene),
@@ -268,7 +277,26 @@ pub(super) fn development(
     Ok((tools.expect("MCP uses the dev link"), server))
 }
 
-fn bind(cargo: &Cargo<'_>, wasm: &Path, root: &Path, compact: bool) -> Result<()> {
+/// Tell the maker of lines that print, because what they print in a page is lost.
+pub(super) fn tell_prints(cargo: &Cargo<'_>, bridge: &tools_page::Bridge) -> Result<()> {
+    if let Some(note) = crate::rules::prints::note(cargo)? {
+        bridge.notice(note);
+    }
+    Ok(())
+}
+
+/// The names of the crates that a game's makers write: its own and those it has by path.
+fn own_crates(cargo: &Cargo<'_>) -> Vec<String> {
+    let packages = cargo.metadata["packages"].as_array().into_iter().flatten();
+    let own = packages.filter(|package| package["source"].is_null());
+    let targets = own.flat_map(|package| package["targets"].as_array().into_iter().flatten());
+    let names = targets.filter_map(|target| target["name"].as_str());
+    let names = names.filter(|name| *name != "thrum" && !name.starts_with("thrum_"));
+    names.map(str::to_owned).collect()
+}
+
+/// Make the page's module of this session's program, which then goes: the page loads what was made.
+fn bind(cargo: &Cargo<'_>, made: &Path, root: &Path, compact: bool, dev: bool) -> Result<()> {
     fs::create_dir_all(root)?;
     let version = crate::source::wasm_bindgen_version(cargo.metadata, cargo.game)?;
     let mut command = cargo
@@ -281,11 +309,23 @@ fn bind(cargo: &Cargo<'_>, wasm: &Path, root: &Path, compact: bool) -> Result<()
     if compact {
         command.args(["--no-typescript", "--no-demangle", "--remove-name-section"]);
     }
+    // A program that nobody edits here is played, and its loops stay as the compiler made them.
+    let counted = root.join("counted.wasm");
+    let program = fs::read(made).ok().filter(|_| dev);
+    let wasm = match program.and_then(|program| loops::counted(&program, &own_crates(cargo))) {
+        Some(program) => {
+            fs::write(&counted, program)?;
+            &counted
+        }
+        None => made,
+    };
     let status = command
         .args(["--target", "web", "--out-name", "game", "--out-dir"])
         .arg(root)
         .arg(wasm)
         .run()?;
+    let _used = fs::remove_file(&counted);
+    let _removed = fs::remove_file(made);
     if !status.success() {
         return Err("wasm-bindgen refused the game. See its error above".into());
     }
@@ -455,6 +495,18 @@ fn respond(
             "text/plain",
             b"Invalid report",
         );
+    }
+    if method == Some("POST")
+        && path == "/__thrum/told"
+        && let Some(tools) = tools
+        && let Some(length) = headers.length.filter(|_| headers.local_origin)
+    {
+        let mut line = vec![0; length];
+        reader.read_exact(&mut line)?;
+        if generation == Some(edition.lock().expect("game server edition").generation) {
+            tools.told(&line);
+        }
+        return response(reader.get_mut(), "204 No Content", "text/plain", b"");
     }
     if method == Some("POST") && path == "/entry" {
         return receive_entry(reader, edition, &headers, generation);

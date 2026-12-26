@@ -349,6 +349,8 @@ impl PartialEq for Resources {
 trait EventsBuffer: Send + Sync {
     #[cfg(feature = "dev")]
     fn read_new(&self, from: usize) -> Vec<serde_json::Value>;
+    #[cfg(feature = "sound")]
+    fn name(&self) -> &'static str;
     fn len(&self) -> usize;
     fn clear(&mut self);
     fn as_any(&self) -> &dyn Any;
@@ -357,7 +359,7 @@ trait EventsBuffer: Send + Sync {
     fn copy_from(&mut self, other: &dyn EventsBuffer, skip: usize);
     fn select(&self, keep: &mut dyn FnMut(usize) -> bool) -> Box<dyn EventsBuffer>;
     #[cfg(feature = "multiplayer")]
-    fn mark(&self, index: usize) -> u64;
+    fn mark(&self, index: usize, who: &dyn Fn(Entity) -> u128) -> u64;
     fn clone_box(&self, skip: usize) -> Box<dyn EventsBuffer>;
 }
 
@@ -365,6 +367,10 @@ impl<E: Event> EventsBuffer for Vec<E> {
     #[cfg(feature = "dev")]
     fn read_new(&self, from: usize) -> Vec<serde_json::Value> {
         self.iter().skip(from).map(Data::dev_read).collect()
+    }
+    #[cfg(feature = "sound")]
+    fn name(&self) -> &'static str {
+        type_name::<E>()
     }
     fn len(&self) -> usize {
         self.len()
@@ -395,10 +401,10 @@ impl<E: Event> EventsBuffer for Vec<E> {
         )
     }
     #[cfg(feature = "multiplayer")]
-    fn mark(&self, index: usize) -> u64 {
+    fn mark(&self, index: usize, who: &dyn Fn(Entity) -> u128) -> u64 {
         let mut digest = Digest::default();
         let mut writer = DataWriter::new(&mut digest);
-        writer.no_measures = true;
+        writer.who = Some(who);
         self[index].write(&mut writer);
         digest.finish()
     }
@@ -436,15 +442,23 @@ impl EventBuffers {
         )
     }
 
-    /// Who and what one event is of, without its measures: where, how fast, how much.
+    /// Who and what one event is of, without its measures: where, how fast, how much. `who` says what an entity in it
+    /// is called.
     #[cfg(feature = "multiplayer")]
-    pub(crate) fn mark(&self, kind: TypeId, index: usize) -> u64 {
+    pub(crate) fn mark(&self, kind: TypeId, index: usize, who: &dyn Fn(Entity) -> u128) -> u64 {
         let events = self.0.iter().find(|(id, _)| *id == kind);
-        events.map_or(0, |(_, events)| events.mark(index))
+        events.map_or(0, |(_, events)| events.mark(index, who))
     }
 
     pub(crate) fn lengths(&self) -> impl Iterator<Item = (TypeId, usize)> + '_ {
         self.0.iter().map(|(kind, events)| (*kind, events.len()))
+    }
+
+    /// Each type that has a buffer, its name and how many events are in it.
+    #[cfg(feature = "sound")]
+    pub(crate) fn named(&self) -> impl Iterator<Item = (TypeId, &'static str, usize)> + '_ {
+        let all = self.0.iter();
+        all.map(|(kind, events)| (*kind, events.name(), events.len()))
     }
 
     pub(crate) fn copy_events(&mut self, source: &Self, skip: impl Fn(TypeId) -> usize) {
@@ -1064,6 +1078,9 @@ pub(crate) struct Candidate {
     pub(crate) answered: Vec<crate::frame::events::Answer>,
     #[cfg(feature = "multiplayer")]
     pub(crate) control_emissions: Option<Vec<crate::game::multiplayer::prediction::EmissionRange>>,
+    /// What this tick made, on a machine that may play it again.
+    #[cfg(feature = "multiplayer")]
+    pub(crate) newborns: Option<crate::game::multiplayer::prediction::births::Newborns>,
     pub(crate) carried_arrivals: usize,
     pub(crate) outgoing_events: Vec<(TypeId, usize)>,
     pub(crate) offer_notices: Vec<crate::input::offer::OfferNotice>,
@@ -1168,6 +1185,22 @@ impl Candidate {
         made.give(state, &mut pool.makers);
     }
 
+    /// What is made from here on is this rule's work, for one player if the rule runs once for each.
+    #[cfg_attr(
+        not(feature = "multiplayer"),
+        expect(
+            unused_variables,
+            clippy::unused_self,
+            reason = "only a match plays a tick again"
+        )
+    )]
+    pub(crate) const fn made_by(&mut self, rule: usize, player: Option<crate::Player>) {
+        #[cfg(feature = "multiplayer")]
+        if let Some(newborns) = &mut self.newborns {
+            newborns.maker = crate::game::multiplayer::prediction::births::Maker { rule, player };
+        }
+    }
+
     /// A rule reads what a player did in this tick: what it sends is an answer that a hand waits for.
     pub(crate) fn hear_a_hand(&self) {
         self.answers
@@ -1232,6 +1265,10 @@ impl TickGame for Authority {
         #[cfg(feature = "multiplayer")]
         if let Some(emissions) = &mut candidate.control_emissions {
             emissions.clear();
+        }
+        #[cfg(feature = "multiplayer")]
+        if let Some(newborns) = &mut candidate.newborns {
+            newborns.clear();
         }
         candidate.end_motion();
         let (tiles, level_limit) = self.program.level(candidate.state.scene);

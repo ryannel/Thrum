@@ -78,6 +78,9 @@ folders ending in `-run` drive a simulation without a window, for the checks on 
 
 **`examples/v1-game` is not the V1 game.** It is test content that is kept from changing, so that a changed picture means a
 changed engine. The game lives in the games repository, and no engine crate or example holds a type of it.
+
+`site/` is [the website](../../site/README.md): its pages, the scripts that build and serve it, and in `site/games` three
+games that no check of the engine builds. After a change to the public SDK run `thrum check --cook` in each.
 `python3 scripts/game_gate.py v1-game` builds a copy of the game against this checkout and leaves both trees as they were
 ([where it looks for the game](GATE-TIME/DESIGN.md#games-outside-the-repository)).
 

@@ -39,6 +39,7 @@ pub(crate) use grass::Grown;
 pub use plants::Plants;
 pub(crate) use plants::Wood;
 pub(crate) use shapes::Placed;
+pub(crate) use soil::MadeOf;
 pub use soil::{MapAsset, Noise, Soil, SoilAsset};
 pub use terrain::Terrain;
 pub use water::{GroundPoint, Water, WaterAt};
@@ -504,7 +505,8 @@ impl Built {
                 return Err(refused(
                     "terrain",
                     "the scene's own ground is a Terrain already".to_owned(),
-                ));
+                )
+                .made_in(piece.made));
             }
             let bit = out.bit(layer)?;
             let inside = match &piece.solid {
@@ -526,9 +528,10 @@ impl Built {
                 None => match &wood {
                     Some(wood) => wood
                         .trunks(bit)
-                        .map_err(|error| refused("plants", error.to_string()))?,
-                    None => build(&solid, bit, inside.as_ref())?,
-                },
+                        .map_err(|error| refused("plants", error.to_string())),
+                    None => build(&solid, bit, inside.as_ref()),
+                }
+                .map_err(|error| error.made_in(piece.made))?,
             };
             let (min, max) = fixed.world_bounds();
             let reach = Bounds3d::new(
@@ -613,6 +616,7 @@ impl Built {
     }
 }
 
+#[cfg_attr(feature = "dev", track_caller)]
 pub(crate) fn full(limit: usize, what: &str) -> Error {
     Error::refused(
         "T0607",
@@ -992,6 +996,7 @@ impl<'t> Level3d<'t> {
     /// use thrum::prelude::*;
     /// fn buried(level: Level3d, at: Vec3) -> bool { level.solid_at(at).is_some() }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn solid_at(&self, point: Vec3) -> Option<Layer> {
         let mut first: Option<usize> = None;
         self.near(
@@ -1037,6 +1042,7 @@ impl<'t> Level3d<'t> {
     ///     if let Some(y) = level.ground_height(at.position.x, at.position.z) { at.position.y = y; }
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn ground_height(&self, x: impl Into<Num>, z: impl Into<Num>) -> Option<Num> {
         let (x, z) = (x.into(), z.into());
         match self.built.index.ground_height(x.0, z.0, u64::MAX) {
@@ -1062,6 +1068,7 @@ impl<'t> Level3d<'t> {
     /// const START: Mark = Mark::new("start");
     /// fn start(level: Level3d) -> Vec3 { level.mark(START) }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn mark(&self, mark: Mark) -> Vec3 {
         let mut marks = self.marks(mark);
         if let (Some(one), None) = (marks.next(), marks.next()) {
@@ -1128,13 +1135,14 @@ impl<'t> Level3d<'t> {
         self.recipe.pieces.len()
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     pub(crate) fn refuse(&self, error: Error) {
         if let Some(requests) = self.requests {
             requests
                 .lock()
                 .expect("level request")
                 .error
-                .get_or_insert(error);
+                .get_or_insert(error.here());
         }
     }
 
@@ -1324,6 +1332,7 @@ impl<'t> Level3d<'t> {
 
     /// Give each piece on these layers that a shape is near or whose inside holds its centre.
     /// A piece can be given more than once.
+    #[cfg_attr(feature = "dev", track_caller)]
     fn near(&self, shape: Shape, centre: Vec3, mask: u64, gap: Num, mut found: impl FnMut(usize)) {
         let index = &self.built.index;
         if let Err(error) = index.each_near(shape, gap.0, mask, |id| found(id.piece)) {
@@ -1637,14 +1646,16 @@ impl LevelMut3d<'_> {
         *self.recipe() = level;
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn refuse(&self, error: Error) {
         self.requests
             .lock()
             .expect("level edits")
             .error
-            .get_or_insert(error);
+            .get_or_insert(error.here());
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn full(&self, what: &str) {
         self.refuse(full(self.limit, what));
     }
@@ -1790,6 +1801,7 @@ impl LevelMut3d<'_> {
     /// const SHRINE: Mark = Mark::new("shrine");
     /// fn site(mut level: LevelMut3d) { level.set_mark(SHRINE, vec3(12, 0, -4)); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn set_mark(&mut self, mark: Mark, point: Vec3) {
         if !finite(point) {
             self.refuse(refused("mark", format!("point: {point:?} is not a place")));

@@ -176,7 +176,7 @@ the marker alone.
 of `status`, back or forward. The world is the one that was there, with the same digest, whatever you did
 since. From there `step` and `resume` play what happened then, and `status` tells under `turn` how much of
 it is left. An input or an edit of yours parts from it. `take_over` forgets what came after, so that the next step is a
-new one. A solo game remembers its last five minutes, or less when its world is very large. A match, a replay and a game
+new one. [Save slots](saves.md#saves-of-a-game-that-went-back) keep what they hold until then. A solo game remembers its last five minutes, or less when its world is very large. A match, a replay and a game
 started with `--record` can't go.
 
 Remembering costs a copy of the world every ten seconds, less often where the copy takes longer than 4 ms. On an M3 Max a
@@ -208,7 +208,8 @@ or `takes` `{"operation":"record","mode":"fixed","ticks":12}`, with
 `--set`, `--action` and `--read` for more. A recording starts its own game from
 the saved source, so you don't need `start`, and no open game is touched. `target` is `offscreen` or
 `chrome-webgpu`. For `fixed` it can also be `attach`, which records a paused
-`thrum run` from where it is and then puts it back. A realtime capture stops at
+`thrum run` from where it is and then puts it back. A game that saves is refused there, because the turn would write to
+its player's slots; in a game of its own a take begins with empty ones. A realtime capture stops at
 `frames` (`--frames`, up to 600) or `duration_ms` (`--duration-ms`, up to
 10000), whichever comes first. Off the screen, `rate` (`--rate`) asks for 30 or 120
 frames a second in place of 60. `actions` press what a map binds to a mouse button and steer an

@@ -85,6 +85,8 @@ pub(super) fn measure(
 /// Play a checked game, once what its program was started with is something it takes.
 pub(super) fn launch(game: Game) -> Result {
     let options = LaunchOptions::read()?;
+    #[cfg(feature = "dev")]
+    options.keep();
     check_or_launch(game, options)
 }
 
@@ -147,6 +149,29 @@ fn recorded(mut game: Game, options: &mut LaunchOptions) -> Result<crate::TestGa
     }
 }
 
+/// Start a game for one machine: a recording, a scene, or where the program before this one ended.
+fn play_alone(game: Game, options: &mut LaunchOptions, for_tool: bool) -> Result<crate::TestGame> {
+    if options.has_recording() {
+        return recorded(game, options);
+    }
+    #[cfg(feature = "dev")]
+    let game = match game.go_on()? {
+        Ok(game) => return Ok(game),
+        Err(game) => game,
+    };
+    if for_tool {
+        let resume = options
+            .entry_input
+            .as_ref()
+            .and_then(|path| super::scene_entry::read(path.as_os_str()));
+        return game.start_for_tool(options.scene.as_deref(), resume);
+    }
+    match options.scene.take() {
+        Some(scene) => game.start_authored(&scene),
+        None => game.test(),
+    }
+}
+
 fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
     let name = game.description.name.clone();
     #[cfg_attr(
@@ -205,18 +230,8 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         start_match(game, true)?
     } else if live_local == Some(false) {
         game.test()?
-    } else if options.has_recording() {
-        recorded(game, &mut options)?
-    } else if output.is_some() {
-        let resume = options
-            .entry_input
-            .as_ref()
-            .and_then(|path| super::scene_entry::read(path.as_os_str()));
-        game.start_for_tool(options.scene.as_deref(), resume)?
-    } else if let Some(scene) = options.scene.take() {
-        game.start_authored(&scene)?
     } else {
-        game.test()?
+        play_alone(game, &mut options, output.is_some())?
     };
     if let Some(tick) = options.replay_start {
         if game.playback.is_none() {
@@ -259,6 +274,7 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
             && live_local.is_none()
             && !game.replay_finished
             && !game.is_carrying()
+            && !game.is_stopped()
         {
             game.screen.tool_hold = Some(false);
             game.pause();
@@ -306,7 +322,7 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         &options.pad,
         !options.is_offscreen(),
     )));
-    let mut hosted = match offscreen(hosted, &mut options) {
+    let mut hosted = match ended(offscreen(hosted, &mut options)) {
         ControlFlow::Break(ran) => return ran.map_err(|error| Error::invalid(name, error)),
         ControlFlow::Continue(hosted) => hosted,
     };
@@ -349,6 +365,18 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
     Ok(())
 }
 
+/// A run without a window that drew with shader edits did so with all of them.
+fn ended<T>(
+    ran: ControlFlow<std::result::Result<(), String>, T>,
+) -> ControlFlow<std::result::Result<(), String>, T> {
+    match ran {
+        ControlFlow::Break(Ok(())) => {
+            ControlFlow::Break(costs::edited().map(drop).map_err(|error| error.to_string()))
+        }
+        ran => ran,
+    }
+}
+
 /// Run the game without a window when the launch asks for an offscreen run, or hand it back.
 fn offscreen(
     #[cfg_attr(
@@ -376,7 +404,13 @@ fn offscreen(
         );
     }
     #[cfg(feature = "sound")]
-    let listen = options.listen.take().inspect(|_| hosted.keep_heard());
+    let listen = options.listen.take();
+    #[cfg(feature = "sound")]
+    if listen.is_some()
+        && let Err(error) = hosted.keep_heard(options.listen_only.as_deref())
+    {
+        return ControlFlow::Break(Err(error));
+    }
     #[cfg(not(feature = "sound"))]
     let listen = None::<std::path::PathBuf>;
     if let Some(output) = options.capture.take() {
@@ -467,6 +501,8 @@ struct LaunchOptions {
     /// Where to write what a player would hear.
     #[cfg(feature = "sound")]
     listen: Option<std::path::PathBuf>,
+    #[cfg(feature = "sound")]
+    listen_only: Option<String>,
     slots: Option<std::path::PathBuf>,
     #[cfg(feature = "dev")]
     dev_link: Option<std::net::SocketAddr>,
@@ -476,6 +512,8 @@ struct LaunchOptions {
     dev_paused: bool,
     #[cfg(feature = "dev")]
     dev_offscreen: bool,
+    #[cfg(feature = "dev")]
+    keep: Option<std::path::PathBuf>,
     /// A recording to play as a turn of this game, whatever its rules are.
     #[cfg(feature = "dev")]
     turn: Option<std::path::PathBuf>,
@@ -590,6 +628,19 @@ impl LaunchOptions {
         Ok(options)
     }
 
+    /// Keep what the program is at where the tool says. One that plays also keeps its run there, and
+    /// tells the tool what the game says.
+    #[cfg(feature = "dev")]
+    fn keep(&self) {
+        let Some(folder) = &self.keep else {
+            return;
+        };
+        crate::fault::beat(&folder.join(thrum_link::pulse::FILE));
+        if self.check_candidate.is_none() {
+            super::super::recording::kept::keep_in(folder);
+        }
+    }
+
     /// Read one argument that the program was started with.
     fn take(&mut self, flag: &str, value: std::ffi::OsString) -> Result {
         let options = self;
@@ -634,6 +685,8 @@ impl LaunchOptions {
                 )?;
                 options.dev_link = Some(address);
             }
+            #[cfg(feature = "dev")]
+            "--thrum-keep" => options.keep = Some(value.into()),
             "--thrum-record" => options.record = Some(value.into()),
             #[cfg(feature = "dev")]
             "--thrum-trace-content" => options.trace_content = Some(value.into()),
@@ -661,6 +714,10 @@ impl LaunchOptions {
             "--thrum-pad-trace" => options.pad.trace = Some(value.into()),
             #[cfg(feature = "sound")]
             "--thrum-listen" => options.listen = Some(value.into()),
+            #[cfg(feature = "sound")]
+            "--thrum-listen-only" => {
+                options.listen_only = Some(value.to_string_lossy().into_owned());
+            }
             #[cfg(feature = "sound")]
             "--thrum-sound" => {
                 options.sound = Some(match value.to_str() {
@@ -811,6 +868,7 @@ fn shot(
             if image.sample.tick != report.tick {
                 return Err("the captured image came from another submission".into());
             }
+            costs::edited()?;
             let mut png = std::io::Cursor::new(Vec::new());
             image::write_buffer_with_format(
                 &mut png,

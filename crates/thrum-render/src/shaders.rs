@@ -580,6 +580,35 @@ pub(crate) struct SceneVariant {
     pub(crate) translucent: bool,
     /// LIGHTING's screen-space reflections, marched inside the forward light step.
     pub(crate) reflections: bool,
+    /// Surfaces made by rule, asked for before the light step.
+    pub(crate) laid: bool,
+}
+
+impl SceneVariant {
+    /// A composed forward source with its surfaces made by rule, where this variant has them, for the
+    /// picture or a view beside it.
+    pub(crate) fn laid(self, source: String, beside: bool) -> String {
+        if self.laid {
+            crate::synthetic::laid::compose(&source, beside)
+        } else {
+            source
+        }
+    }
+
+    /// The text that contributions are composed from. They bring their own materials, so it holds none
+    /// of the surfaces made by rule.
+    pub(crate) fn contributed(self, shader: fn(Self) -> Shader, own: String) -> String {
+        if self.laid {
+            shader(Self {
+                laid: false,
+                ..self
+            })
+            .source()
+            .into_owned()
+        } else {
+            own
+        }
+    }
 }
 
 /// The answer for a 3D shader in a program that holds the 2D ones alone.
@@ -869,6 +898,8 @@ shader_catalog! {
     ProbeVolumeWrite => crate::synthetic::probe_volume::step_wgsl(&[
         wgsl!("synthetic/probe_volume/write.wgsl"),
     ]);
+    LaidGrain => crate::synthetic::laid::grain_source();
+    LaidGrainHalving => wgsl!("synthetic/laid/halve.wgsl");
 }
 
 impl Shader {
@@ -1282,6 +1313,7 @@ fn recipes() -> Vec<(&'static str, Recipe)> {
                     probes: false,
                     translucent: false,
                     reflections: false,
+                    laid: false,
                 };
                 sources.push(("SecondaryScene", of(Shader::SecondaryScene(variant))));
                 for sun in [SunShadowMethod::Maps, SunShadowMethod::Traced] {
@@ -1374,6 +1406,7 @@ pub(crate) fn light_variants() -> [SceneVariant; 5] {
         probes: false,
         translucent: false,
         reflections: false,
+        laid: false,
     };
     [
         SceneVariant {

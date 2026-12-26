@@ -101,16 +101,21 @@ pub fn game() -> thrum::Game {
 
     fn checked(&self, rules: String) -> std::process::Output {
         fs::write(self.0.join("src/rules.rs"), rules).expect("write rules case");
-        self.command(self.checker())
+        self.checking().output().expect("run checkout checker")
+    }
+
+    /// `thrum check` in this game's folder.
+    fn checking(&self) -> Command {
+        let mut check = self.command(self.checker());
+        check
             .args([
                 "--ignored",
                 "--exact",
                 "rules_refusal::checked_game",
                 "--nocapture",
             ])
-            .env("THRUM_TEST_CHECK_GAME", "1")
-            .output()
-            .expect("run checkout checker")
+            .env("THRUM_TEST_CHECK_GAME", "1");
+        check
     }
 
     fn check(&self, addition: &str, expected: Option<(&str, &str)>) {
@@ -143,10 +148,7 @@ fn checked_game() -> ExitCode {
             &thrum_cli::ProcessEnvironment::from_vars(std::env::vars_os()),
         );
     }
-    let build = checkout().join("target/rules-refusal-build");
-    fs::create_dir_all(&build).expect("create shared build directory");
-    let lease = fs::File::create(build.join("suite.lock")).expect("open suite lock");
-    lease.lock().expect("lock shared build directory");
+    let _alone = shared_build();
     let game = Game::new();
     game.check("", None);
     game.check("static DATA: [u32; 2] = [1,2];", None);
@@ -192,6 +194,39 @@ fn checked_game() -> ExitCode {
         game.check(source, Some((name, advice)));
     }
     ExitCode::SUCCESS
+}
+
+/// Hold the build folder that the games of these tests share.
+fn shared_build() -> fs::File {
+    let build = checkout().join("target/rules-refusal-build");
+    fs::create_dir_all(&build).expect("create shared build directory");
+    let lease = fs::File::create(build.join("suite.lock")).expect("open suite lock");
+    lease.lock().expect("lock shared build directory");
+    lease
+}
+
+/// Every command links and runs a program of its own, however the builds of the others fall.
+#[test]
+#[ignore = "long: commands of the real tool that build one game together just after a save"]
+fn commands_started_together_after_a_save_do_not_take_each_others_programs() {
+    let _alone = shared_build();
+    let game = Game::named("rules-refusal-together");
+    for save in 0..5 {
+        let rules = format!("pub fn score() {{}}\npub const SAVE: u32 = {save};\n");
+        fs::write(game.0.join("src/rules.rs"), rules).expect("save the rules");
+        let commands = [(); 3].map(|()| {
+            game.checking()
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .expect("start a command")
+        });
+        for command in commands {
+            let ended = command.wait_with_output().expect("its end");
+            let said = String::from_utf8_lossy(&ended.stderr);
+            assert!(ended.status.success(), "save {save}: {said}");
+        }
+    }
 }
 
 const STATE: &str = "Keep changing state in game components";

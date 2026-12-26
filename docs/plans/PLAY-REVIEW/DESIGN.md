@@ -44,6 +44,12 @@ digest against the one recorded, and puts that world into the window between two
 that came after lie before it as a **carried turn**, which is also what a game that starts from a take plays. So stepping
 plays what happened, until an input parts from it or `take_over` drops the rest.
 
+**The slots of a game that went back** (`crates/thrum/src/game/save/gone_back.rs`) are written by no tick that was
+played before. The first that goes another way saves again, because whoever plays on for an hour wants that hour kept. A slot
+last written after the tick they parted at holds progress this play never made, so it is kept beside the new one as
+`best.later.save`. Refusing to go back would have cost every game with progress the strip, and keeping such a play's
+saves in memory would have lost the hour.
+
 **A take becomes play again.** Replay checks the rule set, starts the game from the start state, sends the recorded
 inputs and compares the world's digest at each captured tick. One game plays the whole take and stops on each captured
 tick for its picture. Restore stops at one marked frame.
@@ -85,8 +91,8 @@ store still reads the two formats before. Keep that up, or every pinned take and
   between ticks. A different picture size, view or camera leaves them unpaired with the reason. A difference in framing
   would otherwise read as a difference in the game. A 2D camera is its centre and scale. A 3D one is where it stands, how
   it looks and leans, and its field of view. The review page still shows two unpaired moments side by side, and says so.
-- **Keeping never stops the game.** Whoever keeps is another process or another thread, and the marker is of the tick that
-  was on the screen when they asked. A person's game is moved only by that person, or by an agent that attached to it.
+- **Keeping never stops the game.** Whoever keeps is another process or another thread. The marker is of the tick in the
+  picture taken for it, which is a few ticks after they asked, and one that waits for an agent's picture is a little later. A person's game is moved only by that person, or by an agent that attached to it.
 - **A play that is sent is a recording,** so every program that reads one reads it: a window, an exported page, a trace, a
   test. It is packed, rooted at its world image, ends at its tick, and names its game by package. It holds no picture and
   no source. Taking one in makes a new take, since a take's identity includes the project it is in.
@@ -123,7 +129,7 @@ settings, and every variant plays the same seeds.
 - **A miss and a failure are kept apart.** A hero who never reaches the end is an outcome. A rule that panicked, refused or
   hung is a failure, with its words, its line and its tick, and it counts in no average. Counting a crash as a loss would
   make a broken build look like a hard game.
-- **A hang is a tick that takes too long,** not a play that does. The worker tells the runner the tick it is on, and one
+- **A hang is a tick that takes too long,** not a play that does, and the rule that does not come back is named. The worker tells the runner the tick it is on, and one
   that stays there is stopped. After five of them the runner starts no more plays. The worker speaks four times a second,
   so the shortest wait is one second.
 - **A bot only works the controls.** One that sets, spawns or steps is refused, because a recording holds inputs alone. Its
@@ -176,9 +182,13 @@ to return, a Thrum world does by being put back.
 - **Every finding is played again** from the start of its world in a new game, as an ordinary recording. A play that comes to
   another world then, or to another than the world that was put back, is a finding itself.
 - **A tick that hangs or ends the program** cannot be caught inside it. The search is run again, which repeats it to that
-  tick, and goes on without that attempt. After six of them it stops in that round and tells what it has.
+  tick, and goes on without that attempt. After six of them it stops in that round and tells what it has. A frame function
+  is watched and caught like a tick. What the search itself cannot go on from, a panic in its own code too, ends it with
+  the reason and is not tried again.
 - **What broke since is asked of the old ways.** A search keeps the way to every place and word. Under other rules
-  the ways to what is missing are played again, then attempts begin beside it, and only then is it called lost.
+  the ways to what is missing are played again, then attempts begin beside it, and only then is it told. It is called lost
+  when the old way visibly goes otherwise. A game has no name for its levels that all games would have, so a level goes by
+  its size, and one that grew is matched with the new level in which a player stands in the same places.
 
 ## The wait for a change
 

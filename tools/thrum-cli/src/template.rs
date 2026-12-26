@@ -17,6 +17,20 @@ pub(crate) const NAMES: [&str; 8] = [
     "multiplayer",
 ];
 
+/// What a game from a template starts with, as the book's table says it.
+pub(crate) fn about(name: &str) -> Option<&'static str> {
+    let row = format!("--template {name}` |");
+    let mut table = crate::book::chapter("new")?.lines();
+    let (_, about) = table.find_map(|line| line.split_once(row.as_str()))?;
+    Some(about.trim().trim_end_matches('|').trim_end())
+}
+
+/// The templates one below another, each with what it starts with.
+pub(crate) fn list() -> String {
+    let lines = NAMES.map(|name| format!("  {name:<14}{}", about(name).unwrap_or_default()));
+    lines.join("\n")
+}
+
 /// A file of a template, which lies where a game has it.
 macro_rules! file {
     ($template:literal, $path:literal) => {
@@ -214,4 +228,18 @@ fn put(folder: &Path, name: &str, data: &[u8]) -> std::io::Result<()> {
     let path = folder.join(name);
     fs::create_dir_all(path.parent().expect("template file has a parent"))?;
     fs::write(path, data)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_book_says_what_each_template_starts_with() {
+        for name in NAMES {
+            let about = about(name).unwrap_or_default();
+            assert!(about.ends_with('.') && about.len() > 20, "{name}: {about}");
+        }
+        assert!(about("first-person").unwrap().contains("through the eyes"));
+    }
 }

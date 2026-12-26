@@ -55,7 +55,7 @@ fn refused_glyph_callback_reports_its_own_error_and_steps_again() -> Result {
             .expect_err("the callback's Single matches no hero");
         let text = error.to_string();
         assert_eq!(error.code(), "T0304", "attempt {attempt}: {text}");
-        for part in ["coin_beside_hero", "Single matched 0 entities"] {
+        for part in ["coin_beside_hero", "matches no entity"] {
             assert!(
                 text.contains(part),
                 "attempt {attempt}: missing {part:?} in {text}"

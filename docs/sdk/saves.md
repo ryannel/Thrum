@@ -363,6 +363,14 @@ the old contents move to a name beside it: `best.save` becomes `best.unreadable.
 and the name, and in a test the line is in `diagnostics`. To try the old save again, quit the game and
 give the file its first name back.
 
+## Saves of a game that went back
+
+On the tools page you can [send the open game back](tools.md#go-back-and-keep-what-just-happened) to a tick it has played.
+Going there, looking about and playing the same ticks again writes nothing: the slots keep what the later ticks saved.
+Once you play on another way the game saves from there, as ever. A slot that held something from a later tick then keeps it
+beside the new one, so `best.save` becomes `best.later.save`, or `best.later-2.save` if that is taken, and the game prints a line with
+the name. To have that progress back, quit the game and give the file its first name.
+
 ## Test a save
 
 A test keeps its slots in memory. `test_setup` puts a value in a slot before the game starts:
@@ -422,7 +430,8 @@ slot as a fixture and check that the conversion still reads it.
 
 On the Mac a game keeps its slots as files in `~/Library/Application Support/Thrum/<package>`, named
 after the slot with `.save` added. `thrum run --slot-directory fresh-saves` uses another folder, such as
-an empty one for a fresh start. A run without a window keeps its own in the project's `target/sdk/<package>/slots`.
+an empty one for a fresh start. A run without a window keeps its own in the project's `target/sdk/<package>/slots`, and
+[a game that an agent starts](agent.md) has an empty folder of its own each time.
 An iPhone keeps them in the app's `Documents/Thrum/<package>`. Chrome keeps
 the slots in the page's storage for that address. A test keeps them in memory and writes nothing.
 

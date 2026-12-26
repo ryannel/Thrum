@@ -389,6 +389,26 @@ fn sun_cascade_layout_cast_width_counts_a_box_whose_mouth_holds_a_sample() {
     assert!((width - 3.0).abs() < 1e-5, "cast width {width}");
 }
 
+/// A closed mesh with thin walls casts by what it holds. A plate holds nothing.
+#[test]
+fn sun_cascade_layout_cast_width_of_a_vessel_is_what_it_holds_and_not_its_wall() {
+    let wall = 0.02;
+    let mut crate_ = Geometry::default();
+    crate_.box_at(Vec3::Y * (wall / 2.0), Vec3::new(1.0, wall, 1.0));
+    for side in [-1.0, 1.0] {
+        let out = side * (0.5 - wall / 2.0);
+        crate_.box_at(Vec3::new(out, 0.5, 0.0), Vec3::new(wall, 1.0, 1.0));
+        crate_.box_at(Vec3::new(0.0, 0.5, out), Vec3::new(1.0, 1.0, wall));
+    }
+    let width = crate_.width();
+    assert!((0.8..=1.0).contains(&width), "crate {width}");
+
+    let mut plate = Geometry::default();
+    plate.box_at(Vec3::ZERO, Vec3::new(1.0, wall, 1.0));
+    let width = plate.width();
+    assert!(width <= wall, "plate {width}");
+}
+
 #[test]
 fn sun_cascade_layout_cast_width_uses_triangles_and_covers_texel_centres() {
     let mut box_mesh = Geometry::default();

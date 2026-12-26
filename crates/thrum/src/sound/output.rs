@@ -632,6 +632,26 @@ impl Output {
         }
     }
 
+    /// Hear one sound by itself from now on, or all of them again.
+    #[cfg(any(feature = "dev", target_os = "macos"))]
+    pub(crate) fn only(&mut self, sound: Option<&str>) -> Result<(), String> {
+        if let Some(sound) = sound {
+            let track = sound.split(": ").next().unwrap_or(sound);
+            if !self.names.values().any(|name| name == track) {
+                let mut names: Vec<&str> = self.names.values().map(String::as_str).collect();
+                names.sort_unstable();
+                let has = names.join(", ");
+                return Err(format!(
+                    "the game has no sound or track {sound}. It has {has}"
+                ));
+            }
+        }
+        if let Some(kept) = self.backend.kept() {
+            kept.only(sound);
+        }
+        Ok(())
+    }
+
     /// What a player would have heard in the last seconds, if it is kept: the sound, and what there
     /// is to say of it. `coming` are plays that are still on their way to the listener.
     pub(super) fn listen<'a>(
@@ -799,6 +819,22 @@ impl Output {
             self.timing.loads(),
             self.findings,
         )
+    }
+
+    /// The loop of a thing that did not come to be ends, and any other goes on.
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn renumber(
+        &mut self,
+        renumbered: &crate::game::multiplayer::prediction::births::Renumbered,
+    ) {
+        for (entity, (emitter, _)) in &self.emitters {
+            if renumbered.of(*entity).is_none()
+                && let Some(emitter) = *emitter
+            {
+                self.backend.end_emitter(emitter);
+            }
+        }
+        renumbered.keys(&mut self.emitters);
     }
 
     fn entities(&mut self, entities: &BTreeMap<Entity, EntityVoice>) {
@@ -1451,6 +1487,55 @@ mod tests {
         output.give(vec![track("music-fight.music")]);
         output.receive();
         assert_eq!((output.refused.len(), output.findings.len()), (0, 1));
+    }
+
+    /// The hum of a rocket that a guess fired goes on when the rocket gets another number, and that of one that was
+    /// never fired ends.
+    #[cfg(feature = "multiplayer")]
+    #[test]
+    fn a_loop_goes_with_its_thing_to_its_new_number() {
+        use super::super::EntityVoice;
+        use crate::{Entity, SoundAsset, game::multiplayer::prediction::births::Renumbered};
+
+        const HUM: SoundAsset = SoundAsset::new("sounds/hum");
+        let hum = super::Product {
+            name: "sounds/hum".to_owned(),
+            music: false,
+            bytes: std::fs::read(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("tests/fixtures/sound/sounds-hum.sound"),
+            )
+            .expect("a cooked fixture")
+            .into(),
+        };
+        let mut output = super::Output::new(
+            Box::new(super::Mixer::buffer().expect("a mix")),
+            Box::new(super::Given(vec![hum])),
+            &["sounds/hum".to_owned()],
+            &[],
+            false,
+        );
+        output.receive();
+        let voice = EntityVoice {
+            sound: HUM,
+            volume: 1.0,
+            pitch: 1.0,
+            place: None,
+            muffle: 0.0,
+            held: false,
+        };
+        let [own, stray, others] = [3, 4, 5].map(Entity);
+        output.entities(&[(own, voice), (stray, voice)].into());
+        let playing = |output: &super::Output, entity| output.emitters.get(&entity)?.0;
+        let hum = playing(&output, own);
+        assert!(hum.is_some());
+        let now = [(own, Some(others)), (stray, None)].into();
+        output.renumber(&Renumbered::new(now, &[own, others]));
+        assert_eq!(playing(&output, others), hum);
+        assert_eq!(output.emitters.len(), 1);
+        output.entities(&[(own, voice), (others, voice)].into());
+        assert_eq!(playing(&output, others), hum);
+        assert_ne!(playing(&output, own), hum);
     }
 
     /// A run without a window opens no device, and its mix keeps up with the screen's clock.

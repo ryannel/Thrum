@@ -97,7 +97,7 @@ impl TestGame {
                 let _absent = self.screen().click(label);
             }
             Shown::Any(draw) => {
-                let labels = self.offered_labels();
+                let labels = self.offered_labels()?;
                 if let Some(label) = usize::try_from(*draw)
                     .ok()
                     .and_then(|draw| labels.get(draw.checked_rem(labels.len())?))
@@ -121,14 +121,12 @@ impl TestGame {
     }
 
     /// What the screen offers to press.
-    pub(super) fn offered_labels(&mut self) -> Vec<String> {
-        if self.draw(0.0).is_err() {
-            return Vec::new();
-        }
+    pub(super) fn offered_labels(&mut self) -> Result<Vec<String>> {
+        self.draw(0.0)?;
         self.submit_screen_interface();
         let interface = self.screen.interface.get_mut();
         let labels = interface.controls().filter(|control| control.enabled);
-        labels.map(|control| control.label.clone()).collect()
+        Ok(labels.map(|control| control.label.clone()).collect())
     }
 }
 

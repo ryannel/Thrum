@@ -211,6 +211,10 @@ impl Grid {
         let ch = agent.cell_height();
         let radius = agent.cell_divisions;
         let border = radius + BORDER_CELLS;
+        // A stair of just the step, at a height that no number holds exactly, can come out a cell
+        // more than its two floors are apart.
+        let reach = (agent.step_height / ch + Number::ONE / n(16)).ceil();
+        let reach = reach.to_i32();
         Self {
             cs,
             ch,
@@ -218,8 +222,8 @@ impl Grid {
             border,
             width: TILE_CELLS + 2 * border,
             height: (agent.height / ch).ceil().to_i32(),
-            climb: (agent.step_height / ch).ceil().to_i32(),
-            lift: (agent.step_height / ch).ceil().to_i32(),
+            climb: reach,
+            lift: reach,
             slope: agent.slope_limit,
             step: agent.step_height,
         }

@@ -3853,6 +3853,7 @@ dependencies = [
  "thrum-engine",
  "thrum-hearing",
  "thrum-land",
+ "thrum-link",
  "thrum-playtest",
  "thrum-render",
  "thrum-review",
@@ -4100,6 +4101,7 @@ name = "thrum-link"
 version = "0.1.0"
 dependencies = [
  "image",
+ "memmap2",
  "serde",
  "serde_json",
 ]

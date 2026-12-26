@@ -1,0 +1,7 @@
+{"rate": 30, "seconds": 16, "script": [
+  {"at": 2, "for": 0.1, "key": "Enter"},
+  {"at": 7, "for": 1.6, "key": "W"},
+  {"at": 9, "for": 0.1, "key": "E"},
+  {"at": 10, "for": 0.9, "key": "W"},
+  {"at": 10.9, "for": 0.9, "move": [-690, 0]}
+]}

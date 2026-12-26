@@ -7,6 +7,7 @@ use crate::{
     command_table::CommandTable,
     describe, reach,
     refusal::{CODES, Refusal, nearest},
+    template,
 };
 
 /// The most bytes an answer holds unless the whole text was asked for.
@@ -22,7 +23,7 @@ pub(crate) struct Answer {
     pub(crate) also: Vec<String>,
 }
 
-/// Look `name` up among the chapters, SDK items, error codes, commands and tools.
+/// Look `name` up among the chapters, SDK items, error codes, commands, tools and templates.
 /// Without a name, the book's contents page or with `full` all of it.
 pub(crate) fn find(
     table: &CommandTable,
@@ -74,6 +75,7 @@ const KINDS: &[(&str, Open)] = &[
     ("item", |_, name, _| Ok(open_item(name))),
     ("command", |table, name, _| Ok(open_command(table, name))),
     ("tool", |table, name, _| Ok(open_tool(table, name))),
+    ("template", |_, name, _| Ok(open_template(name))),
 ];
 
 fn answer(kind: &'static str, name: impl Into<String>, text: impl Into<String>) -> Answer {
@@ -258,6 +260,15 @@ fn open_tool(table: &CommandTable, name: &str) -> Option<Answer> {
     Some(answer("tool", name, text))
 }
 
+fn open_template(name: &str) -> Option<Answer> {
+    let name = *template::NAMES.iter().find(|known| **known == name)?;
+    let text = format!(
+        "{name}, a template of `thrum new`\n\n{}\n\n```sh\nthrum new <folder> --template {name}\n```\n\nThe `new` chapter lists every template.",
+        template::about(name).unwrap_or_default()
+    );
+    Some(answer("template", name, text))
+}
+
 fn unknown(table: &CommandTable, name: &str) -> Refusal {
     let (paths, codes) = (items(), codes());
     let (types, members): (Vec<&str>, Vec<&str>) = paths
@@ -268,6 +279,7 @@ fn unknown(table: &CommandTable, name: &str) -> Refusal {
         .chain(types)
         .chain(codes.iter().map(|code| code.name))
         .chain(table.entries().iter().map(|entry| entry.name))
+        .chain(template::NAMES)
         .chain(members)
         .collect();
     let bare = name.rsplit([':', '.']).next().unwrap_or(name);
@@ -356,6 +368,12 @@ mod tests {
             ("trace_input", "tool", "trace_input", "`tick`"),
             ("tool:input", "tool", "input", "`edit.kind`"),
             (
+                "first-person",
+                "template",
+                "first-person",
+                "thrum new <folder> --template first-person",
+            ),
+            (
                 "each_frame",
                 "item",
                 "Scene::each_frame",
@@ -367,6 +385,11 @@ mod tests {
             assert!(found.text.contains(part), "{name}: {}", found.text);
         }
         assert!(open("run").also.contains(&"command:run".to_owned()));
+        assert!(
+            open("multiplayer")
+                .also
+                .contains(&"template:multiplayer".to_owned())
+        );
         assert!(open("input").also.contains(&"tool:input".to_owned()));
     }
 

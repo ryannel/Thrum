@@ -14,10 +14,24 @@ use super::{
 };
 
 mod asset;
+mod shape;
+mod surface;
 
 pub(crate) use asset::Name;
 pub use asset::{ModelAsset, ModelClip, Play};
 pub(crate) use asset::{Played, PlayedPose, Playing};
+#[cfg(all(
+    feature = "play",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+pub(crate) use shape::Shape;
+pub(crate) use shape::{Made, Stance};
+pub(crate) use surface::Cover;
+#[cfg(all(
+    feature = "play",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+pub(crate) use surface::{Laid, Pattern};
 
 #[derive(Data, Copy)]
 pub(crate) enum Solid {
@@ -27,6 +41,7 @@ pub(crate) enum Solid {
     Cylinder,
     Cone,
     Asset(ModelAsset),
+    Made(Made),
 }
 
 /// A 3D shape, or a model from the game's `assets/` folder, that an entity shows at its
@@ -49,7 +64,7 @@ pub(crate) enum Solid {
 pub struct Model {
     pub(crate) solid: Solid,
     pub(crate) size: Vec3,
-    pub(crate) standing: bool,
+    pub(crate) stance: Stance,
     /// How far the shape is turned from its own ahead to its entity's.
     pub(crate) turn: Angle,
     /// What the shape is made of. A rule can change it at any tick.
@@ -68,7 +83,7 @@ impl Model {
         Self {
             solid,
             size,
-            standing: false,
+            stance: Stance::default(),
             turn: Angle::ZERO,
             material: Material::matte(Color::WHITE),
             played: None,
@@ -114,6 +129,15 @@ impl Model {
         Self::round(Solid::Sphere, radius, radius * 2)
     }
 
+    /// A ball drawn out to a width, height and depth, such as a head, a pebble or a flame.
+    ///
+    /// ```
+    /// let _egg = thrum::Model::ellipsoid(0.05, 0.07, 0.05);
+    /// ```
+    pub fn ellipsoid(width: impl Into<Num>, height: impl Into<Num>, depth: impl Into<Num>) -> Self {
+        Self::solid(Solid::Sphere, vec3(width, height, depth))
+    }
+
     /// An upright capsule by its radius and full height, round caps included. A height under
     /// twice the radius shows a ball.
     ///
@@ -152,7 +176,7 @@ impl Model {
     /// ```
     #[must_use]
     pub const fn standing(mut self) -> Self {
-        self.standing = true;
+        self.stance.standing = true;
         self
     }
 
@@ -267,7 +291,8 @@ impl Model {
     }
 
     /// A collider that fits the model where it is drawn, so that rays, moves and queries meet
-    /// it: a ball or capsule for those shapes, and a box around anything else.
+    /// it: a ball or capsule for those shapes, up to eight solids that follow a made one, and a box
+    /// around anything else.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -281,6 +306,7 @@ impl Model {
         let shape = match self.solid {
             Solid::Sphere => Collider3d::sphere(x / 2),
             Solid::Capsule => Collider3d::capsule(x / 2, y),
+            Solid::Made(made) => self.made_collider(made),
             _ => Collider3d::cuboid(x, y, z),
         };
         let centre = self.centre();
@@ -291,10 +317,15 @@ impl Model {
 
     /// The turn from the shape's own axes to its entity's.
     pub(crate) fn facing(&self) -> Rot3 {
-        if self.turn == Angle::ZERO {
-            return Rot3::IDENTITY;
+        let turn = if self.turn == Angle::ZERO {
+            Rot3::IDENTITY
+        } else {
+            Rot3::about_y(self.turn)
+        };
+        if self.stance.tip == Angle::ZERO {
+            return turn;
         }
-        Rot3::about_y(self.turn)
+        turn * Rot3::about(-Vec3::X, self.stance.tip)
     }
 
     /// How far the size stretches an asset on each axis. An asset that is flat on an axis
@@ -312,12 +343,13 @@ impl Model {
     /// The middle of the model's box from its transform, on its entity's axes.
     pub(crate) fn centre(&self) -> Vec3 {
         match self.solid {
-            _ if self.standing => Vec3::UP * (self.size.y / 2),
+            _ if self.stance.standing => Vec3::UP * self.reaches_down(),
             Solid::Asset(asset) => {
                 let (middle, by) = (asset.middle(), self.stretch(asset));
                 self.facing()
                     .rotate(vec3(middle.x * by.x, middle.y * by.y, middle.z * by.z))
             }
+            Solid::Made(_) => self.facing().rotate(self.off_centre()),
             _ => Vec3::ZERO,
         }
     }
@@ -352,8 +384,7 @@ pub struct Material {
     pub(crate) roughness: Num,
     pub(crate) metal: bool,
     pub(crate) glow: Num,
-    /// An asset's own materials, with the colour multiplied over theirs.
-    pub(crate) own: bool,
+    pub(crate) cover: Cover,
 }
 
 impl Material {
@@ -368,7 +399,7 @@ impl Material {
             roughness: Num::ratio(17, 20),
             metal: false,
             glow: Num::ZERO,
-            own: false,
+            cover: Cover::Plain,
         }
     }
 
@@ -383,7 +414,7 @@ impl Material {
     /// ```
     pub fn own(color: Color) -> Self {
         Self {
-            own: true,
+            cover: Cover::Own,
             ..Self::matte(color)
         }
     }
@@ -437,8 +468,14 @@ impl Material {
     }
 
     fn tinted(mut self, tint: Color) -> Self {
-        for (channel, by) in self.color.0.iter_mut().zip(tint.0) {
-            *channel *= by;
+        let change = |color: &mut Color| {
+            for (channel, by) in color.0.iter_mut().zip(tint.0) {
+                *channel *= by;
+            }
+        };
+        change(&mut self.color);
+        if let Cover::Laid(laid) = &mut self.cover {
+            change(&mut laid.second);
         }
         self
     }
@@ -560,8 +597,14 @@ impl ModelDressing {
             Some(flash) => {
                 let by = crate::num(flash.strength);
                 let mut lit = shown.glow(shown.glow.max(by));
-                for channel in &mut lit.color.0[..3] {
-                    *channel += (Num::ONE - *channel) * by;
+                let whiten = |color: &mut Color| {
+                    for channel in &mut color.0[..3] {
+                        *channel += (Num::ONE - *channel) * by;
+                    }
+                };
+                whiten(&mut lit.color);
+                if let Cover::Laid(laid) = &mut lit.cover {
+                    whiten(&mut laid.second);
                 }
                 lit
             }
@@ -652,6 +695,20 @@ impl ModelDressings {
             blow.since = since;
             since < BLOW_SECONDS
         });
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn renumber(
+        &mut self,
+        renumbered: &crate::game::multiplayer::prediction::births::Renumbered,
+    ) {
+        renumbered.keys(&mut self.kicks);
+        renumbered.keys(&mut self.blows);
+        renumbered.keys(&mut self.slots);
+        self.index.clear();
+        for (slot, (entity, _)) in (0..).zip(&self.slots) {
+            self.index.insert(*entity, slot);
+        }
     }
 
     /// The blows that a figure still shows.
@@ -1014,13 +1071,13 @@ impl ModelDressings {
     pub(crate) fn look(
         &self,
         entity: Entity,
-        model: Model,
+        material: Material,
         at: Transform3d,
         pose: Option<PlayedPose>,
     ) -> ModelLook {
         let dressing = self.get(entity).copied().unwrap_or_default();
         ModelLook {
-            material: dressing.material(model.material),
+            material: dressing.material(material),
             scale: dressing.scale.map(|axis| axis * at.scale.float()),
             hidden: dressing.hidden,
             clip: pose.map(|pose| (pose.to.0, pose.to.1)),

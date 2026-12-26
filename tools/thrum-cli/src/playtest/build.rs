@@ -14,16 +14,14 @@ use thrum_playtest::{
 };
 
 use crate::{
-    Result,
+    Result, own,
     rules::{self, Cargo, probe, warm},
 };
 
 const MAIN: &str = include_str!("../../support/playtest-entry.rs.in");
 
 /// Build the game's worker from its checked rules, with the SDK's development parts in it.
-pub(super) fn worker(cargo: &Cargo<'_>, output: &Path) -> Result<PathBuf> {
-    let work = output.join("playtest");
-    crate::fs::create_dir_all(&work)?;
+pub(super) fn worker(cargo: &Cargo<'_>, output: &Path) -> Result<own::Program> {
     // A trial runs the game's rules far more often than they are compiled. Debug assertions and
     // overflow checks stay, so a play breaks where the running game would.
     let rules = cargo.rules_package()?.map(|(_, package)| package);
@@ -41,7 +39,7 @@ pub(super) fn worker(cargo: &Cargo<'_>, output: &Path) -> Result<PathBuf> {
             main: MAIN,
             options,
         };
-        probe::build(cargo, rules::target(cargo.game)?, &work, None, &program)
+        probe::build(cargo, rules::target(cargo.game)?, output, None, &program)
     };
     warm::start(
         cargo,

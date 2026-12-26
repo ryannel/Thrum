@@ -1,0 +1,110 @@
+# What the showcase shows, in this order. `site/build.py` reads this and nothing else about a game.
+#
+# kind     "export" for a folder that `thrum export --web` wrote, "scene" for one of `thrum-cook release-folder`
+# source   where its source is: a path in this repository
+# made     who made what is seen and heard, for the page of credits
+
+[[game]]
+slug = "coast"
+title = "The Coast"
+kind = "scene"
+line = "Stand on a beach while a squall comes in at sunset. The Sun, the cloud, the rain and the surf are all worked out as you watch."
+keys = [["Nothing", "Only watch. An hour passes in a few minutes"]]
+source = "examples/water"
+picture = "Sunset over the sea. A heavy grey cloud reaches in from the hills, and the orange light under it lies on the waves and the wet shore."
+made = "The coast, its rocks and its trees are made by scripts in the repository, and the clouds grow from noise volumes that the engine’s author made for an earlier project."
+
+[[game]]
+slug = "long-corridor"
+title = "The Long Corridor"
+kind = "export"
+line = "Three keys open the front door. Something else is walking the house tonight, and it hears you."
+keys = [["W A S D", "Walk"], ["Shift", "Run, and be heard"], ["E", "Use a door, take a key"], ["F", "Shut the lantern, and be harder to see"], ["Mouse", "Look"], ["Touch", "A stick and two buttons, and drag to look"]]
+source = "site/games/night"
+still = 15.6
+film = [8.8, 15.9]
+picture = "A dark corridor with red striped wallpaper, seen past a hand that holds up a lantern. A tall hooded figure with a pale face and holes for eyes is coming down the carpet."
+note = "An agent that had never seen Thrum made this in 102 minutes, from an empty folder and the book."
+made = "Everything seen is built from shapes in code, and every sound is synthesised by a script beside the game."
+
+[[game]]
+slug = "rollaway"
+title = "Rollaway"
+kind = "export"
+line = "A heavy ball, a course in the sky, and a clock. Knock the crates over, ride the plank and mind the corners."
+keys = [["W A S D", "Roll"], ["R", "Back to the last checkpoint"], ["Touch", "A stick and a button"]]
+source = "site/games/marble"
+still = 3.4
+film = [0.5, 8.8]
+picture = "A red and blue ball rolls toward a stack of crates on a pale course with red walls, high over a sea of white clouds."
+note = "An agent that had never seen Thrum made this in 36 minutes."
+made = "Its models and its sounds are written by a script beside the game."
+
+[[game]]
+slug = "evenfall"
+title = "Evenfall"
+kind = "export"
+line = "Six lanterns stand round a lake, and the Sun is going down. Walk to each and it lights."
+keys = [["W A S D", "Walk, wade and swim"], ["Mouse", "Look round"], ["Touch", "A stick, and drag to look round"]]
+source = "site/games/evenfall"
+still = 5.4
+film = [0.5, 8.5]
+picture = "Somebody in a green cloak stands beside a lit lantern on the shore of a lake at dusk, with a dark wood across the water."
+note = "Written for this page: a valley, a river, a lake, a wood and the evening in some three hundred lines of Rust."
+made = "The hills, the water, the trees and the light come from the engine and from shapes in code. The walker and the two sounds are those of the engine’s 3D template."
+
+[[game]]
+slug = "waterbearer"
+title = "Waterbearer"
+kind = "export"
+line = "You are a comet. Carry your ice down past the wells and the Sun to a world that has none."
+keys = [["W A S D or arrows", "Fire the jets that way"], ["Space", "Burst, which costs ice"]]
+source = ""
+demo = "systems-2d"
+still = 7
+film = [2, 12.5]
+scene = "Chapter(index: 2)"
+picture = "A blue comet trails ice across a star chart on cream paper, between grey rocks drawn in ink. A dotted red line shows where it is going."
+note = "It needs a keyboard or a gamepad. There is nothing to touch on a phone yet."
+made = "Every plate, sound and piece of music is drawn and played by scripts of the game’s own."
+
+[[game]]
+slug = "emberline"
+title = "Emberline"
+kind = "export"
+line = "The Sun has gone out and one ember is left. Walk it across a drowned valley with a thread of light that burns what crosses it."
+keys = [["Play alone", "Press it first"], ["W A S D", "Walk"], ["Space", "Flare"], ["Touch", "A stick and a button"]]
+source = ""
+demo = "swarm-redux"
+still = 18.6
+film = [14, 25.5]
+scene = "Night(act: 2)"
+picture = "A small lamplighter at night, joined by a bright thread to a brazier, while two eyes watch from the dark."
+note = "Up to four can carry the ember together. That needs one of them to host from a Mac, so on this page you walk alone."
+made = "Art, sound and music come from scripts of the game’s own. The letters are Cinzel by Natanael Gama, under the SIL Open Font License."
+
+[[game]]
+slug = "gull-point"
+title = "Last Light at Gull Point"
+kind = "export"
+line = "You are the hearth’s last ember on a storm night. Carry the light through the village and up to the lamp."
+keys = [["A D or ← →", "Move"], ["Space", "Jump, higher if you hold it"], ["X", "Flare"], ["Touch", "A stick and two buttons"]]
+source = ""
+demo = "story-2d"
+still = 4.2
+film = [0.8, 8.8]
+scene = "Chapter(def: \"lane\")"
+picture = "A small flame in a stone lane at night, in the rain, under two lit windows."
+made = "Every sheet, sound and piece of music is written by scripts of the game’s own."
+
+[[game]]
+slug = "island"
+title = "Island"
+kind = "export"
+line = "Climb, jump the gaps, gather the embers and light the beacon. This is what `thrum new --template 3d` gives you to change."
+keys = [["W A S D", "Run"], ["Space", "Jump"], ["Mouse", "Look round"], ["Touch", "A stick and a button, and drag to look round"]]
+source = "tools/thrum-cli/templates/3d"
+still = 1.9
+film = [0.3, 8.8]
+picture = "Somebody in a green cloak runs up pale steps in the sun, toward coral and teal towers and a stone gate by the sea."
+made = "The person, her clothes and her motion are written by a Python script in the template. The sounds are the template’s own."

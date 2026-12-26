@@ -35,12 +35,14 @@ use crate::{
 
 mod cloud_sea;
 pub(in crate::game) mod drawn3d;
+mod faults;
 mod flat;
 mod keys;
 mod lands;
 mod level_models;
 pub(super) mod loading;
 mod look;
+mod made;
 mod meshes;
 #[cfg(feature = "dev")]
 mod overlay;
@@ -61,6 +63,7 @@ pub(super) mod scene_state;
 mod sent;
 mod shapes;
 mod solids;
+mod surfaces;
 #[cfg(feature = "dev")]
 mod tools;
 #[cfg(all(feature = "sound", target_os = "macos"))]
@@ -245,6 +248,8 @@ impl Hosted {
     ) -> crate::Result<Self> {
         #[cfg(feature = "multiplayer")]
         let game = RunningGame::Solo(Box::new(game));
+        #[cfg(feature = "dev")]
+        crate::fault::said::often();
         Self::with_game(game, assets, cooked)
     }
 
@@ -1073,15 +1078,19 @@ impl TestGame {
 
     fn presentation_paused(&self) -> bool {
         #[cfg(feature = "dev")]
-        if self.carry_waits() {
+        if self.carry_waits() || self.is_stopped() {
             return true;
         }
         self.frozen_trace() || self.watched_to_the_end() || self.authority.state.paused()
     }
 
     /// Whether the clock stands still. A recording holds the ticks that were committed in a pause
-    /// too, such as those a tool stepped, so its pause does not stop it.
+    /// too, such as those a tool stepped, so its pause does not stop it. A failure does.
     fn clock_stands(&self) -> bool {
+        #[cfg(feature = "dev")]
+        if self.is_stopped() {
+            return true;
+        }
         self.playback.is_none() && self.presentation_paused()
     }
 }
@@ -1583,8 +1592,10 @@ impl FrameWorld for World {
                     if game.match_screen.is_some() {
                         continue;
                     }
-                    game.rewind(ticks)
-                        .map_err(|error| FrameError::World(error.to_string()))?;
+                    #[cfg(feature = "dev")]
+                    game.try_again();
+                    let rewound = game.rewind(ticks);
+                    faults::go_on(game, rewound)?;
                 }
             }
         }
@@ -1625,23 +1636,12 @@ impl FrameWorld for World {
             }
             #[cfg(not(feature = "ui"))]
             game.work_hands(&mut crate::game::dev::hands::Bare, now);
-            game.keep_tool_hold()
-                .map_err(|error| FrameError::World(error.to_string()))?;
+            let held = game.keep_tool_hold();
+            faults::go_on(game, held)?;
             #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
             {
-                let mut mail = frames.costs.lock().expect("frame costs");
-                if let Some(link) = &mut game.dev_link {
-                    let (armed, gpu) = (link.costs.armed(), link.costs.wants_gpu());
-                    if mail.armed && !armed {
-                        mail.disarm();
-                    }
-                    (mail.armed, mail.gpu) = (armed, gpu);
-                    mail.join(&mut link.costs);
-                }
-                let armed = mail.armed_picture;
-                drop(mail);
-                game.run_picture_steps(armed)
-                    .map_err(|error| FrameError::World(error.to_string()))?;
+                let armed = frames.costs.lock().expect("frame costs").armed_picture;
+                faults::step_for_picture(game, armed);
             }
             let active = game
                 .dev_link
@@ -1707,6 +1707,11 @@ impl FrameWorld for World {
             sync_clock_pause(&mut self.clock, game.clock_stands(), now)?;
         }
         self.held = opens_now;
+        // One that waits for a correction looks again too, whenever its maker made one.
+        #[cfg(feature = "dev")]
+        if game.is_stopped() {
+            self.held = true;
+        }
         if game.playback.is_some() || game.replay_finished {
             // The ticks that a tool stepped are heard as they were then.
             let stepped = game.playback.is_some() && game.screen.tool_hold.is_some();
@@ -1719,16 +1724,14 @@ impl FrameWorld for World {
         let request = !game.inputs.pause.is_empty();
         let mut completed = 0;
         let mut queued = 0;
-        if opens_now {
+        if self.held {
             // The next opportunity looks again.
         } else if game.playback.is_some() {
             let report = self
                 .clock
                 .advance(now, u32::MAX, || game.replay_commit())
                 .map_err(|error| FrameError::World(error.to_string()))?;
-            if let Some(error) = report.step_error {
-                return Err(FrameError::World(error.to_string()));
-            }
+            faults::go_on(game, report.step_error.map_or(Ok(()), Err))?;
             completed = report.completed;
             queued = report.queued;
             if game.watched_to_the_end() {
@@ -1740,21 +1743,18 @@ impl FrameWorld for World {
             && !tool_steps
             && (request || (paused && game.screen_waits()))
         {
-            game.step()
-                .map_err(|error| FrameError::World(error.to_string()))?;
+            let stepped = game.step();
             #[cfg(feature = "dev")]
-            game.keep_tool_hold()
-                .map_err(|error| FrameError::World(error.to_string()))?;
-            completed = 1;
+            let stepped = stepped.and_then(|()| game.keep_tool_hold());
+            completed = u32::from(stepped.is_ok());
+            faults::go_on(game, stepped)?;
             sync_clock_pause(&mut self.clock, game.authority.state.paused(), now)?;
         } else if !paused && !game.replay_finished {
             let report = self
                 .clock
                 .advance(now, u32::MAX, || game.step())
                 .map_err(|error| FrameError::World(error.to_string()))?;
-            if let Some(error) = report.step_error {
-                return Err(FrameError::World(error.to_string()));
-            }
+            faults::go_on(game, report.step_error.map_or(Ok(()), Err))?;
             completed = report.completed;
             queued = report.queued;
             if report.state == ClockState::Overloaded {
@@ -2054,7 +2054,7 @@ impl SceneSource<Arc<PublicationPage>> for Source {
 
     fn sample_materials(&self, _: SourceTick, _: f32, table: &mut [MaterialRecord]) {
         if let Some(solids) = &self.solids {
-            solids.materials(&self.game.borrow_mut(), table);
+            solids.materials(&self.game.borrow_mut(), &self.assets.catalog, table);
         }
     }
 

@@ -448,9 +448,9 @@ fn a_joint_needs_a_body_and_breaks_when_it_loses_one() -> Result {
     let error = game.step().expect_err("refused").to_string();
     for word in [
         "T0252",
-        &format!("{bad:?}"),
+        &format!("entity {bad}"),
         "Weld3d",
-        &format!("{mark:?}, which has no Body3d"),
+        &format!("entity {mark}, which has no Body3d"),
         "`to` names",
     ] {
         assert!(error.contains(word), "{word}: {error}");
