@@ -352,6 +352,8 @@ fn stored(colour: vec3<f32>, id: vec2<u32>, width: u32) -> vec3<f32> {
 fn behind(tags: vec4<f32>, nearest_tag: f32) -> bool {
     return all((tags == vec4(0.0)) | ((tags > vec4(0.0)) & (tags >= vec4(nearest_tag))));
 }
+// Whether a lamp that may reach this pixel has jumped since the last picture (`jumped` in cluster.rs).
+var<private> lamp_jumped: bool = false;
 // How far the light at a silhouette has changed since one frame ago, from 0 to 1. Any share of its two
 // colours is in reach of the current taps, so a mixture that was right before a lamp came on would stay for
 // as long as the history lasts, as a dark line round everything the lamp shines past. The middle one of the
@@ -370,7 +372,7 @@ fn silhouette_change(base: vec2<i32>, taps: vec3<f32>, ratio: f32) -> f32 {
     let bright = max(max(highest.x,highest.y),max(highest.z,highest.w));
     let dark = min(min(lowest.x,lowest.y),min(lowest.z,lowest.w));
     let black = 0.01*white_luminance();
-    let now = select(taps.zz,taps.xy,params.previous_extent.z != 0.0);
+    let now = select(taps.zz,taps.xy,lamp_jumped);
     let change = 1.0-vec2((now.x+black)/(dark+black),(bright+black)/(now.y+black));
     return smoothstep(0.35,0.7,max(change.x,change.y));
 }
@@ -611,6 +613,8 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     let extent = vec2<u32>(params.state.zw);
     let same_grid = FULL_SCALE || all(extent == output_extent);
     let output_pixel = vec2<f32>(id.xy);
+    let along = (output_pixel+0.5)/vec2<f32>(output_extent);
+    lamp_jumped = all(along >= params.lamps_jumped.xy) && all(along <= params.lamps_jumped.zw);
     let render_per_output = select(vec2<f32>(extent)/vec2<f32>(output_extent),vec2(1.0),FULL_SCALE);
     let input_pixel = select((output_pixel+0.5)*render_per_output-0.5,output_pixel,same_grid);
     let p = bounded(vec2<i32>(floor(input_pixel+0.5)),extent);
@@ -728,7 +732,6 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
 
     // In the picture in which a lamp jumps a crease is an edge wherever a tap lies past it. A pixel beside
     // one would else keep the light from before, which the darker surface holds in reach of the taps.
-    let lamp_jumped = params.previous_extent.z != 0.0;
     let opaque_edge = STATIONARY_COVERAGE != 0u && !has_sky_tap
         && curved_depth(around[0],around[1],around[2],
             front*select(select(1.0,0.10,undersampled),0.01,lamp_jumped),p,extent);
@@ -965,7 +968,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
             // Where the shadow of a lamp that is carried goes by, history that is held to the current taps is at
             // most a pixel behind, and without it the shadow has a ragged rim. A lamp that has just jumped
             // moves no shadow, and what it leaves in the history would stay.
-            let least = select(0.8,0.0,params.previous_extent.z != 0.0);
+            let least = select(0.8,0.0,lamp_jumped);
             let lost = smoothstep(0.0,max(0.001*luminance_scale,0.15*abs(ycocg(current).x)),deviation);
             weight *= mix(1.0,least,lost);
         }

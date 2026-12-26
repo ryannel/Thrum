@@ -446,7 +446,8 @@ impl TaauTarget {
         &self,
         queue: &wgpu::Queue,
         [view, previous]: [&SyntheticView; 2],
-        [valid, lamps_jumped]: [bool; 2],
+        valid: bool,
+        lamps_jumped: [f32; 4],
         extent: [u32; 2],
         output: [u32; 2],
     ) {
@@ -475,12 +476,8 @@ impl TaauTarget {
                 extent[0] as f32,
                 extent[1] as f32,
             ],
-            previous_extent: [
-                previous_width as f32,
-                previous_height as f32,
-                f32::from(lamps_jumped),
-                0.0,
-            ],
+            previous_extent: [previous_width as f32, previous_height as f32, 0.0, 0.0],
+            lamps_jumped,
             jitter: [
                 jx,
                 jy,

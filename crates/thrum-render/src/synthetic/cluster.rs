@@ -33,29 +33,57 @@ pub struct SyntheticPointLight {
     pub body: [[f32; 3]; 3],
 }
 
-/// Where a lamp shone, and how brightly.
-pub(super) type Shining = ([f32; 3], f32);
-
-/// Whether a lamp came, went or shines half as brightly or twice as since the last picture, whose lamps
-/// `last` holds and then these. A lamp that is carried or dims does neither from one picture to the next.
-/// Among hundreds nobody looks for the one.
-pub(super) fn jumped(last: &mut Vec<Shining>, lamps: &[SyntheticPointLight]) -> bool {
+/// The part of the picture reached by lamps that came, went or shine half as brightly or twice as since the last
+/// picture, whose lamps `last` holds and then these: its left, top, right and bottom, as shares of the picture,
+/// or nothing but zeros. A lamp that is carried or dims does neither from one picture to the next. Among
+/// hundreds nobody looks for the one.
+pub(super) fn jumped(
+    last: &mut Vec<SyntheticPointLight>,
+    lamps: &[SyntheticPointLight],
+    view: &SyntheticView,
+) -> [f32; 4] {
     const LOOKED_THROUGH: usize = 256;
-    let now = |lamp: &SyntheticPointLight| (lamp.position, lamp.candela.iter().sum::<f32>());
-    let goes_on = |&(place, before): &Shining, (at, light): Shining| {
-        Vec3::from(place).distance_squared(Vec3::from(at)) < 1.0
-            && (light - before).abs() <= 0.5 * light.max(before)
+    let light = |lamp: &SyntheticPointLight| lamp.candela.iter().sum::<f32>();
+    let goes_on = |a: &SyntheticPointLight, b: &SyntheticPointLight| {
+        let (before, now) = (light(a), light(b));
+        Vec3::from(a.position).distance_squared(Vec3::from(b.position)) < 1.0
+            && (now - before).abs() <= 0.5 * now.max(before)
     };
-    let same = lamps.len() > LOOKED_THROUGH
-        || last.len() == lamps.len()
-            && lamps.iter().enumerate().all(|(at, lamp)| {
-                let lamp = now(lamp);
+    let mut cells: Option<[usize; 4]> = None;
+    if lamps.len().max(last.len()) <= LOOKED_THROUGH {
+        for (these, others) in [(lamps, &**last), (&**last, lamps)] {
+            for (at, lamp) in these.iter().enumerate() {
                 // They mostly come in the order they came in, and are sorted anew as the camera moves.
-                goes_on(&last[at], lamp) || last.iter().any(|last| goes_on(last, lamp))
-            });
+                let stays = others.get(at).is_some_and(|other| goes_on(other, lamp))
+                    || others.iter().any(|other| goes_on(other, lamp));
+                if !stays
+                    && lamp.is_lit()
+                    && let Some((low, high)) = bounds(*lamp, view)
+                {
+                    let [left, low_row, right, high_row] =
+                        cells.unwrap_or([low[0], low[1], high[0], high[1]]);
+                    cells = Some([
+                        left.min(low[0]),
+                        low_row.min(low[1]),
+                        right.max(high[0]),
+                        high_row.max(high[1]),
+                    ]);
+                }
+            }
+        }
+    }
     last.clear();
-    last.extend(lamps.iter().map(now));
-    !same
+    last.extend(lamps);
+    cells.map_or([0.0; 4], |[left, low, right, high]| {
+        let share = |cells: usize, of: usize| cells as f32 / of as f32;
+        // Rows of cells count upwards.
+        [
+            share(left, X),
+            share(Y - 1 - high, Y),
+            share(right + 1, X),
+            share(Y - low, Y),
+        ]
+    })
 }
 
 /// The spread of a light that shines one way.
@@ -707,27 +735,49 @@ mod tests {
 
     #[test]
     fn a_lamp_jumps_when_it_is_switched_and_not_as_it_is_carried_or_sorted_anew() {
-        let lamp = |x: f32, light: f32| SyntheticPointLight {
-            position: [x, 2.0, 0.0],
+        let at = |x: f32, z: f32, light: f32| SyntheticPointLight {
+            position: [x, 2.0, z],
             radius: 5.0,
             candela: [light; 3],
             cone: None,
             body: [[0.0; 3]; 3],
         };
+        let lamp = |x, light| at(x, 0.0, light);
+        let view = SyntheticView::perspective(
+            [4.5, 2.0, 20.0],
+            [4.5, 2.0, 0.0],
+            [0.0, 1.0, 0.0],
+            1.0,
+            1.0,
+            0.1,
+            100.0,
+        )
+        .unwrap();
         let mut last = Vec::new();
-        assert!(jumped(&mut last, &[lamp(0.0, 4.0), lamp(9.0, 4.0)]));
-        assert!(!jumped(&mut last, &[lamp(9.0, 4.0), lamp(0.0, 4.0)]));
+        let mut reached = |lamps: &[SyntheticPointLight]| jumped(&mut last, lamps, &view);
+        assert!(reached(&[lamp(0.0, 4.0), lamp(9.0, 4.0)])[2] > 0.0);
+        let mut jumped = |lamps: &[SyntheticPointLight]| reached(lamps)[2] > 0.0;
+        assert!(!jumped(&[lamp(9.0, 4.0), lamp(0.0, 4.0)]));
         assert!(
-            !jumped(&mut last, &[lamp(9.1, 3.0), lamp(0.0, 4.4)]),
+            !jumped(&[lamp(9.1, 3.0), lamp(0.0, 4.4)]),
             "carried, dimmed"
         );
-        assert!(jumped(&mut last, &[lamp(9.1, 0.0), lamp(0.0, 4.4)]), "off");
+        assert!(jumped(&[lamp(9.1, 0.0), lamp(0.0, 4.4)]), "off");
+        assert!(!jumped(&[lamp(9.1, 0.0), lamp(0.0, 4.4)]), "it stays off");
+        assert!(jumped(&[lamp(9.1, 3.0), lamp(0.0, 4.4)]), "on");
+        assert!(jumped(&[lamp(0.0, 4.4)]), "gone");
+        let behind = |light| at(4.5, 40.0, light);
         assert!(
-            !jumped(&mut last, &[lamp(9.1, 0.0), lamp(0.0, 4.4)]),
-            "it stays off"
+            !jumped(&[lamp(0.0, 4.4), behind(9.0)]) && !jumped(&[behind(0.0), lamp(0.0, 4.4)]),
+            "one behind the camera lights nothing in the picture"
         );
-        assert!(jumped(&mut last, &[lamp(9.1, 3.0), lamp(0.0, 4.4)]), "on");
-        assert!(jumped(&mut last, &[lamp(0.0, 4.4)]), "gone");
+        // One 70 m away on the right, a little above the middle.
+        let [left, top, right, bottom] = reached(&[at(24.5, -50.0, 4.0)]);
+        assert!(left < 0.3 && right > 0.7, "the one near by goes too");
+        assert!(top < 0.3 && bottom > 0.7);
+        let [left, top, right, bottom] = reached(&[at(24.5, -50.0, 0.0)]);
+        assert!(0.5 < left && left < 0.76 && 0.76 < right && right < 0.95);
+        assert!(0.3 < top && top < 0.5 && 0.5 < bottom && bottom < 0.7);
     }
 
     /// A narrow cone takes its cells from the sphere round the cone, not from its whole reach.

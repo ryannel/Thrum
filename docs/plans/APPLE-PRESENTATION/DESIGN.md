@@ -99,8 +99,8 @@ nominal history weight of 0.97. These choices exist for reasons that are easy to
   holds the middle one of the new samples round an edge against the brightest and the darkest of the history there, and
   lets go of what is much too dark or too bright (`silhouette_change`). Something thinner than the jitter finds in each
   picture is never in the middle, and keeps its history. In the picture in which a lamp jumps (`jumped` in `cluster.rs`)
-  the outermost samples are asked, and the slightest crease counts as an edge: pixels that did neither stood as dark
-  dots along the foot of a wall.
+  the outermost samples are asked wherever that lamp may reach, and the slightest crease counts as an edge: pixels that
+  did neither stood as dark dots along the foot of a wall.
 - **The shadow of a lamp that is carried keeps four fifths of its history.** Held to the new picture's neighbourhood, that
   history is at most a pixel behind. Without it the shadow had a ragged rim. A lamp that jumps still drops all of it.
 - **Below full scale an edge keeps two layers.** A history texel holds either colour and a depth, or two depths and how much

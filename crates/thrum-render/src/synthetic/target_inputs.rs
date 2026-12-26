@@ -202,7 +202,8 @@ impl PreparedSynthetic {
             taau.update(
                 queue,
                 [view, &self.view_sample],
-                [history_valid, self.lamps_jumped],
+                history_valid,
+                self.lamps_jumped,
                 drawn,
                 output,
             );

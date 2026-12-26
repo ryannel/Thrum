@@ -261,7 +261,7 @@ records! {
     // Seconds since the last picture, then whether the eye takes its reading at once.
     EyeStep { seconds: f32, snap: f32, lifted: f32, padding: f32 }
     Eye { seen: f32, settled: f32, lifted: f32, ground_lux: f32, covered: f32, asked: f32, padding: [f32; 2] }
-    ReconstructionParams { inverse: Matrix, previous_view: Matrix, view: Matrix, state: [f32; 4], jitter: [f32; 4], previous_extent: [f32; 4] }
+    ReconstructionParams { inverse: Matrix, previous_view: Matrix, view: Matrix, state: [f32; 4], jitter: [f32; 4], previous_extent: [f32; 4], lamps_jumped: [f32; 4] }
     // One lane for each local light: where its map was traced from, and the map, or -1 for none.
     LampMaps { lamps: [[f32; 4]; 256] }
     // The same with the maps behind them, each texel the distance to what the lamp meets there.
