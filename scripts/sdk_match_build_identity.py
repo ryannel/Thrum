@@ -11,7 +11,10 @@ from sdk_outside_game import ROOT, process, wait_for
 from rust_compiler import CHANNEL
 
 SWEEP = "crates/thrum-sim2d/src/sweep.rs"
-BEFORE_SEGMENT_FIX = "66e4b487ca52cb8cf2a156313f817c31f0b5dfb1^"
+# The other build takes the normal at an entered segment from the place it touched, as every build did once. A segment's
+# lower side then answers for its upper one.
+FACE = "(radius == N::ZERO).then_some(normal)"
+NO_FACE = "None"
 TEST = "game::multiplayer::tests::build_identity::the_collision_build_is_part_of_negotiation"
 
 
@@ -21,8 +24,7 @@ def build(tree, target, binary):
                RUSTC_WRAPPER="")
     output = subprocess.check_output(
         ["rustup", "run", CHANNEL, "cargo", "test", "--locked", "--offline",
-         "-p", "thrum-engine", "--lib", "--no-default-features", "--features",
-         "multiplayer,dev", "--no-run", "--message-format=json"], cwd=tree, env=env, text=True)
+         "-p", "thrum-engine", "--lib", "--features", "multiplayer,dev", "--no-run", "--message-format=json"], cwd=tree, env=env, text=True)
     (executable,) = [row["executable"] for row in map(json.loads, output.splitlines())
                      if row["reason"] == "compiler-artifact" and row.get("executable")]
     shutil.copyfile(executable, binary)
@@ -56,8 +58,9 @@ def verify(work, evidence):
     target = work / "target"
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=tree, text=True).strip()
     stock = build(tree, target, work / "stock")
-    (tree / SWEEP).write_bytes(subprocess.check_output(
-        ["git", "show", f"{BEFORE_SEGMENT_FIX}:{SWEEP}"], cwd=ROOT))
+    sweep = (tree / SWEEP).read_text()
+    assert sweep.count(FACE) == 1, f"{SWEEP} no longer reads {FACE} once: choose another change to its answers"
+    (tree / SWEEP).write_text(sweep.replace(FACE, NO_FACE))
     alternate = build(tree, target, work / "alternate")
     host_log, denied_log, joined_log = (evidence / f"{name}.log" for name in
                                         ("collision-host", "collision-refused", "collision-matching"))
