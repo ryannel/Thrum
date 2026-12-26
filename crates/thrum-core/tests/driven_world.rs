@@ -171,12 +171,17 @@ fn resident_observer_uses_the_tick_due_time_to_select_its_pair() {
         .expect("before due time");
 
     assert_eq!(lane.poll(before_due).expect("refused pair").tick, 0);
-    assert_eq!(
-        lane.poll(due + Duration::from_millis(5))
-            .expect("eligible pair")
-            .tick,
-        1
-    );
+    // A poll never waits: one that meets the worker's lock keeps what it had.
+    let polled = Instant::now();
+    while lane
+        .poll(due + Duration::from_millis(5))
+        .expect("eligible pair")
+        .tick
+        != 1
+    {
+        assert!(polled.elapsed() < timeout, "the pair was never taken");
+        std::thread::yield_now();
+    }
     assert_eq!(lane.current_page(), Some(1));
     assert_eq!(lane.tick_duration(), TICK);
     assert_eq!(lane.tick_due_time(), Some(due));
