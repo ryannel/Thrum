@@ -242,12 +242,12 @@ impl Sound {
     /// level at any distance.
     ///
     /// ```
-    /// let _near = thrum::Sound::looping(thrum::SoundAsset::new("sounds/hum")).radius(14.0);
+    /// let _near = thrum::Sound::looping(thrum::SoundAsset::new("sounds/hum")).radius(14);
     /// ```
     #[must_use]
-    pub const fn radius(mut self, radius: f32) -> Self {
+    pub fn radius(mut self, radius: impl Into<Num>) -> Self {
         // The world keeps finite numbers only.
-        self.radius = Some(num(radius.min(f32::MAX)));
+        self.radius = Some(num(radius.into().float().min(f32::MAX)));
         self
     }
 
@@ -257,8 +257,8 @@ impl Sound {
     /// let _soft = thrum::Sound::looping(thrum::SoundAsset::new("sounds/hum")).volume(0.3);
     /// ```
     #[must_use]
-    pub const fn volume(mut self, volume: f32) -> Self {
-        self.volume = num(volume);
+    pub fn volume(mut self, volume: impl Into<Num>) -> Self {
+        self.volume = volume.into();
         self
     }
 
@@ -268,8 +268,8 @@ impl Sound {
     /// let _low = thrum::Sound::looping(thrum::SoundAsset::new("sounds/hum")).pitch(0.8);
     /// ```
     #[must_use]
-    pub const fn pitch(mut self, pitch: f32) -> Self {
-        self.pitch = num(pitch);
+    pub fn pitch(mut self, pitch: impl Into<Num>) -> Self {
+        self.pitch = pitch.into();
         self
     }
 
@@ -1066,6 +1066,18 @@ impl Speaker {
         }
         self.takes.insert(*line, take);
         take
+    }
+
+    /// How many sounds the frame functions of this picture have played so far.
+    #[cfg(feature = "sound")]
+    pub(crate) const fn plays(&self) -> usize {
+        self.queued.len()
+    }
+
+    /// Whether what a player would have heard is kept, for somebody to listen to.
+    #[cfg(feature = "sound")]
+    pub(crate) fn is_kept(&mut self) -> bool {
+        self.output.as_mut().is_some_and(output::Output::keeps)
     }
 
     /// What a player would have heard in the last seconds, if it is kept.

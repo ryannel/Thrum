@@ -22,7 +22,6 @@ use thrum::prelude::*;
 pub fn game() -> Game {
     Game::new("Dale")
         .add(rules_module!(crate::rules))
-        .component::<Runner>()
         .look(Look::standard())
         .scene(dale)
 }
@@ -59,7 +58,7 @@ fn film(
     place: Res<'_, Dale>,
     mut camera: Screen<'_, Camera3d>,
 ) {
-    let at = runner.into_inner().position;
+    let at = runner.position;
     let (back, up, ahead, down) = match (place.behind, place.above) {
         (true, _) => (9.0, 4.2, 14.0, 1.0),
         (_, 0) => (0.0, 1.7, 12.0, 0.9),

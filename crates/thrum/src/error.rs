@@ -1,4 +1,4 @@
-use crate::names::as_reached;
+use crate::{made::Made, names::as_reached};
 use std::{borrow::Cow, fmt};
 
 /// The reason a game description, rule or test operation was refused.
@@ -26,6 +26,14 @@ pub enum Error {
         /// }
         /// ```
         cause: String,
+        /// Where the game refused it. It prints the same in every build.
+        /// ```
+        /// if let thrum::Error::Invalid { made, .. } = thrum::Error::invalid("speed", "too high") {
+        ///     assert_eq!(format!("{made:?}"), "Made");
+        /// }
+        /// ```
+        #[doc(hidden)]
+        made: Box<Made>,
     },
     /// A game description or operation must be corrected before retrying.
     /// ```
@@ -60,10 +68,15 @@ pub enum Error {
 /// ```
 #[derive(Debug)]
 pub struct Diagnostic {
-    code: &'static str,
-    object: String,
-    cause: String,
-    remedy: Cow<'static, str>,
+    pub(crate) code: &'static str,
+    pub(crate) object: String,
+    pub(crate) cause: String,
+    pub(crate) remedy: Cow<'static, str>,
+    pub(crate) made: Box<Made>,
+    /// The line a panic names, which has no caller to track.
+    pub(crate) line: Option<Box<crate::fault::Written>>,
+    /// The rule or the frame function that this ended.
+    pub(crate) fault: Option<Box<crate::fault::Fault>>,
 }
 
 /// The outcome of a game operation.
@@ -78,10 +91,14 @@ impl Error {
     /// ```
     /// assert!(thrum::Error::invalid("score", "overflow").to_string().contains("overflow"));
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn invalid(object: impl Into<String>, cause: impl Into<String>) -> Self {
+        #[cfg(feature = "dev")]
+        crate::fault::refused();
         Self::Invalid {
             object: as_reached(object.into()),
             cause: as_reached(cause.into()),
+            made: Box::new(Made::here()),
         }
     }
 
@@ -96,9 +113,36 @@ impl Error {
         }
     }
 
+    /// The same error, made in this line of the game when it was the engine that made it.
+    #[cfg_attr(feature = "dev", track_caller)]
+    pub(crate) fn here(self) -> Self {
+        self.made_in(Made::here())
+    }
+
+    /// The same error, about something that this line of the game made.
+    #[cfg_attr(
+        not(feature = "dev"),
+        expect(
+            unused_mut,
+            unused_variables,
+            clippy::missing_const_for_fn,
+            reason = "only dev knows the line"
+        )
+    )]
+    pub(crate) fn made_in(mut self, line: Made) -> Self {
+        #[cfg(feature = "dev")]
+        {
+            let (Self::Invalid { made, .. } | Self::Refused(Diagnostic { made, .. })) = &mut self;
+            if made.line().is_none() {
+                **made = line;
+            }
+        }
+        self
+    }
+
     /// What was refused and why, for a message that has a code and a remedy of its own.
     pub(crate) fn why(&self) -> String {
-        let (Self::Invalid { object, cause } | Self::Refused(Diagnostic { object, cause, .. })) =
+        let (Self::Invalid { object, cause, .. } | Self::Refused(Diagnostic { object, cause, .. })) =
             self;
         if object.is_empty() {
             return cause.clone();
@@ -106,17 +150,23 @@ impl Error {
         format!("{object}: {cause}")
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     pub(crate) fn refused(
         code: &'static str,
         object: impl Into<String>,
         cause: impl Into<String>,
         remedy: impl Into<Cow<'static, str>>,
     ) -> Self {
+        #[cfg(feature = "dev")]
+        crate::fault::refused();
         Self::Refused(Diagnostic {
             code,
             object: as_reached(object.into()),
             cause: as_reached(cause.into()),
             remedy: remedy.into(),
+            made: Box::new(Made::here()),
+            line: None,
+            fault: None,
         })
     }
 }
@@ -124,7 +174,7 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Invalid { object, cause } => {
+            Self::Invalid { object, cause, .. } => {
                 write!(
                     output,
                     "{}: {object}: {cause}. Correct the value and retry.",
@@ -136,8 +186,17 @@ impl fmt::Display for Error {
                 object,
                 cause,
                 remedy,
+                fault,
+                ..
             }) => {
-                write!(output, "{code}: {object}: {cause}. {remedy}")
+                write!(output, "{code}: ")?;
+                if let Some(fault) = fault {
+                    write!(output, "{fault}: ")?;
+                }
+                if !object.is_empty() || fault.is_none() {
+                    write!(output, "{object}: ")?;
+                }
+                write!(output, "{cause}. {remedy}")
             }
         }
     }

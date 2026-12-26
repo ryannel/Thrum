@@ -656,6 +656,7 @@ impl<'t> Level2d<'t> {
     /// use thrum::prelude::*;
     /// fn start(tiles: Level2d) -> Vec2 { tiles.mark(Mark::new("start")) }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn mark(&self, mark: Mark) -> Vec2 {
         let marks = self.built.marks.get(&mark).map_or(&[][..], Vec::as_slice);
         if let &[one] = marks {
@@ -731,16 +732,18 @@ impl<'t> Level2d<'t> {
         self.count
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn refuse(&self, error: Error) {
         if let Some(requests) = self.requests {
             requests
                 .lock()
                 .expect("level request")
                 .error
-                .get_or_insert(error);
+                .get_or_insert(error.here());
         }
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     pub(crate) fn hits(&self, path: &BodyPath, filter: &Filter) -> Hits {
         if self.built.solids.is_empty() {
             return Hits::new();
@@ -1027,12 +1030,13 @@ impl LevelMut2d<'_> {
         self.edits.recipe.get_or_insert_with(|| self.prior.clone())
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn refuse(&self, error: Error) {
         self.requests
             .lock()
             .expect("level edits")
             .error
-            .get_or_insert(error);
+            .get_or_insert(error.here());
     }
 
     #[cfg_attr(feature = "dev", track_caller)]

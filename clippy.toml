@@ -7,8 +7,9 @@ allow-unwrap-in-tests = true
 allow-print-in-tests = true
 allow-dbg-in-tests = false
 
-# Values above this size should be borrowed, not copied, across calls.
-pass-by-value-size-limit = 256
+# Values above this size should be borrowed, not copied, across calls. The largest that a game hands over is
+# a `Model` with what lies on it.
+pass-by-value-size-limit = 320
 
 # A backstop against unbounded functions, not a target. Long match tables or state machines
 # that read best whole take `#[expect(clippy::too_many_lines, reason = "...")]`.

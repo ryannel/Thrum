@@ -201,6 +201,7 @@ fn with_game(root: &Path, compiler: &Path, path: &Path, check: impl FnOnce(&Carg
         assets: &assets,
         legacy: None,
         structured_findings: false,
+        agent: false,
         launch_jobs: None,
         web: None,
         compiler: compiler.into(),

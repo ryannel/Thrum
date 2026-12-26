@@ -31,7 +31,11 @@ impl Turn {
 pub(crate) fn held(folder: &Path, name: &str) -> Result<fs::File> {
     fs::create_dir_all(folder)?;
     let lock = fs::create(folder.join(name))?;
-    lock.lock()?;
+    let says = format!(
+        "thrum: waiting for another command that builds in {}",
+        folder.display()
+    );
+    thrum_cook::wait_for(&lock, &says, &mut io::stderr())?;
     Ok(lock)
 }
 

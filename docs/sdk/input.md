@@ -329,7 +329,8 @@ Notice:
   because 1 is what a zoom that nobody steers says.
 - To change weapons with the wheel, bind two buttons to `Mouse::WHEEL_UP` and `Mouse::WHEEL_DOWN`. Each notch is
   one press, and it is never held.
-- The player can't rebind a zoom in the pause menu.
+- In the pause menu the player chooses other keys or another stick for it. The wheel and the pinch go on
+  working beside those.
 
 ## Keep menu keys on the screen
 

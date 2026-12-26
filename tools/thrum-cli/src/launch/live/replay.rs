@@ -1,9 +1,9 @@
 //! A live MCP trace can use the accepted program without starting Cargo.
 //! Only the executable inputs and the publication are shared. The replay has
 //! its own tools marker, process, world, submission sequence and private output.
-use super::{AgentGame, GameCommand, Mode, Result, Running, native_two_part, request};
+use super::{AgentGame, GameCommand, Mode, Program, Result, native_two_part, request};
 use crate::{
-    launch::{Session, chrome},
+    launch::{Running, Session, chrome},
     tools_page,
 };
 use serde_json::json;
@@ -13,8 +13,8 @@ impl AgentGame {
     pub(crate) fn wait_for_link(&mut self) -> Result<()> {
         let started = Instant::now();
         while !self.tools.bridge.ready() {
-            if let Some(status) = self.exited()? {
-                return Err(format!("game exited before attaching: {status}").into());
+            if let Some(ended) = self.exited()? {
+                return Err(format!("game exited before attaching: {ended}").into());
             }
             if started.elapsed() > Duration::from_secs(45) {
                 return Err("no dev link from the launched game".into());
@@ -47,10 +47,10 @@ impl AgentGame {
             },
         )?
         .of(&live.base);
-        let (server, child) = if let Some(current) = &self.web {
+        let (server, child, program) = if let Some(current) = &self.web {
             let served = current.replay(&tools, live.assets.has_sheets(), file, size)?;
             let child = chrome(&session, &served.address)?;
-            (Some(served), child)
+            (Some(served), Some(child), None)
         } else {
             let parts = self.native.as_ref().ok_or("no accepted game library")?;
             let records = live
@@ -65,7 +65,7 @@ impl AgentGame {
                 "--thrum-trace-content".into(),
                 path.to_str().ok_or("non-UTF-8 trace path")?.to_owned(),
             ]);
-            let child = native_two_part(
+            let launch = native_two_part(
                 &live.base,
                 &live.assets,
                 &command,
@@ -73,16 +73,20 @@ impl AgentGame {
                 (&session.0.join("entry"), None),
                 tools.link.as_ref(),
             )?;
-            (None, child)
+            let keep = session.0.join("kept");
+            let program = Program::start(launch, &keep, false, &tools.bridge)?;
+            (None, None, Some(program))
         };
         let mut replay = Self {
-            child: Some(Running(child)),
+            program,
+            child: child.map(Running),
             web: server,
             tools,
             watch: std::sync::Arc::clone(&self.watch),
             native: None,
             code_unconfirmed: false,
             session,
+            slots: None,
             live: None,
         };
         replay.wait_for_link()?;

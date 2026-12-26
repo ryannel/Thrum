@@ -17,6 +17,7 @@ use crate::{
     ProcessEnvironment, Result,
     command_table::CommandTable,
     mcp::{Session, Value, json},
+    refusal::Refusal,
     review::capture,
 };
 
@@ -231,6 +232,14 @@ fn attempt(game: &Path, environment: &ProcessEnvironment, request: &Request) -> 
         .ok_or("the game's status has no tick_rate")?;
     let plan = request.plan(tick_hz)?;
     let mark = checked(session.wire("mark", json!({}))?)?;
+    if request.target == "attach" && mark["result"]["writes_slots"] == true {
+        return Err(Refusal::new(
+            "writes-slots",
+            "this game saves as it plays, and a take recorded in the open game would write to its player's slots. Leave out `target`, and the take has a game and slots of its own. `takes` with `keep` keeps what was just played here",
+        )
+        .with("field", "target")
+        .into());
+    }
     let tick = mark["tick"].as_u64().ok_or("missing committed tick")?;
     let anchor = json!({"tick": tick, "digest": mark["result"]["digest"]});
     let start = session.turn_start(tick, &anchor)?;

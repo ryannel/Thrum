@@ -69,7 +69,8 @@ run next in written order. Expiry, at most one scene or phase transition, and de
 
 - **After each rule its structural edits land**, so the next rule sees its spawns and despawns (`after_rule_edits`).
 - **A failed tick commits nothing.** A refusal or a panic (`T0307`) leaves the last committed world as it was, and the
-  error goes to the shell as a frame error. If a save was being restored, the tick is retried once without it, so a
+  error names the rule, its line and the entity in hand (`fault.rs`). A game with a tool attached waits at that tick
+  for a correction, and any other ends. If a save was being restored, the tick is retried once without it, so a
   bad save cannot stop the game.
 - **A pause still commits ticks.** The commit tick moves, the game's tick does not, and only rules marked
   `even_when_paused` run, on a paused tick that admits something. A paused solo game commits nothing while nobody asks
@@ -371,9 +372,9 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
   that names a `Camera3d` (`frame/camera3d.rs`) makes the whole game 3D: `is_3d` in `game.rs` picks the engine's
   3D frame host instead of the sprite one when the game is prepared, and never again. A reload that would
   change it is refused (`T0216`).
-- **The seam is the publication page.** Rules write `Transform3d`, and a rule may change a `Model`: a cuboid, sphere,
-  capsule, cylinder or cone with a plain material. Both columns are published at commit, the transform with its previous
-  value. `register_picture_columns` names them for both worlds a game can run: its own, and the one a match hands a
+- **The seam is the publication page.** Rules write `Transform3d`, and a rule may change a `Model`: a built-in shape or
+  one made from a few numbers, in a colour, a pattern or a picture. Both columns are published at commit, the transform
+  with its previous value. `register_picture_columns` names them for both worlds a game can run: its own, and the one a match hands a
   guest. `game/play/hosted/solids.rs` is the only code that turns them into renderer rows, and the renderer never reads
   the world.
 - **A row has a stable slot.** Row 0 is the ground, a slab under the camera that reaches past the horizon of the sky's
@@ -382,6 +383,13 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
   Each row brings its pose at the page's previous tick as well as at its last one, as a sprite's does, so it blends
   over that one tick however many a picture covers. A teleport gives the row a new life, so nothing blends or smears
   across it.
+- **A made shape is its numbers.** `frame/model/shape.rs` keeps each different shape once for as long as the program
+  runs, and a `Model` holds the place. A save and another machine get the numbers. `hosted/made.rs` builds its mesh for
+  how large it is in the picture. The meshes stand on a shelf of the scene's arena (`MeshRows::with_shelf`), which
+  says at once whether one fits, and whose newcomers are whole in the next picture. One that nothing shows gives
+  its room to another, and when all are shown every shape is drawn plainer. The patterns are worked out where a
+  pixel is lit (`thrum-render`'s `synthetic/laid`), so no mesh is unwrapped. `laid_look` there is the
+  one place that says what a pattern looks like, and a maker's own surface would be another case of it.
 - **One answer to where a thing stands.** `Standing` in `frame/standing.rs` composes an attached entity's place through
   its parents, 2D or 3D: at this tick through this tick's tree, and at the last tick through the last tick's. So
   attaching and letting go neither flicker nor slide. `Showing` is one picture between the two, with what this screen

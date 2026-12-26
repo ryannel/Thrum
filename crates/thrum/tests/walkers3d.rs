@@ -488,6 +488,71 @@ fn he_climbs_stairs_to_a_terrace() {
     assert!(last.distance(vec3(7, 1.5, 2)) < 0.15, "{last:?}");
 }
 
+const LEDGES: i32 = 60;
+
+/// Pairs of floors, one just a step above the other, each pair at a height of its own.
+fn ledges(mut level: LevelMut3d<'_>) {
+    for of in 0..LEDGES {
+        let (low, z) = (ledge(of), of * 3);
+        level.add_box(vec3(-2, low - 0.1, z), vec3(4, 0.2, 2), GROUND);
+        level.add_box(vec3(2, low + 0.3 - 0.1, z), vec3(4, 0.2, 2), GROUND);
+    }
+}
+
+fn ledge(of: i32) -> Num {
+    num(0.173) * (of + 3)
+}
+
+/// A step of just what a walk climbs is climbed whatever height it stands at.
+#[test]
+fn he_climbs_a_step_of_the_limit_at_any_height() {
+    let mut game = Game::new("Walkers")
+        .add(RulesModule::declared(
+            module_path!(),
+            "crate::walkers3d",
+            Some("walker rules"),
+            None,
+            (None, None, "it", None),
+        ))
+        .component::<Sent>()
+        .scene(|scene: &mut Scene| {
+            scene.on_enter(ledges);
+            scene.rules((orders, walkers3d::step, physics3d::step));
+        })
+        .test()
+        .expect("the game starts");
+    let sent: Vec<_> = (0..LEDGES)
+        .map(|of| {
+            let place = |x: f32, up: Num| vec3(num(x), ledge(of) + up, of * 3);
+            let from = place(-0.8, num(0.0));
+            let radius = [0.25, 0.3, 0.35, 0.4][usize::try_from(of % 4).unwrap()];
+            let body = Collider3d::capsule(num(radius), 1.8).standing();
+            let to = Sent(Some(place(0.8, num(0.3))));
+            game.spawn((Transform3d::from(from), body, Walker3d::new(), to))
+                .expect("a walker")
+        })
+        .collect();
+    for _ in 0..240 {
+        game.step().expect("a tick");
+    }
+    let below: Vec<_> = (0..LEDGES)
+        .filter(|&of| {
+            let who = sent[usize::try_from(of).unwrap()];
+            !walker(&game, who).arrived()
+        })
+        .map(|of| {
+            let who = sent[usize::try_from(of).unwrap()];
+            (
+                of % 4,
+                ledge(of),
+                at(&game, who) - vec3(0, ledge(of), of * 3),
+                walker(&game, who).going(),
+            )
+        })
+        .collect();
+    assert!(below.is_empty(), "{} stay below: {below:?}", below.len());
+}
+
 /// A crate thrown at him bounces off, and once it lies still he walks round it.
 #[test]
 fn a_crate_bounces_off_him_and_then_is_a_wall() -> Result {

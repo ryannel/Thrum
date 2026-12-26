@@ -524,7 +524,7 @@ allowed_workspace_dependencies = ["thrum-transport"]
 
 [packages.thrum-cli]
 manifest = "tools/thrum-cli/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-asset", "thrum-build-id", "thrum-cook", "thrum-engine", "thrum-hearing", "thrum-land", "thrum-playtest", "thrum-render", "thrum-review", "thrum-test-support"]
+allowed_workspace_dependencies = ["thrum-asset", "thrum-build-id", "thrum-cook", "thrum-engine", "thrum-hearing", "thrum-land", "thrum-link", "thrum-playtest", "thrum-render", "thrum-review", "thrum-test-support"]
 
 [packages.xtask]
 manifest = "tools/xtask/Cargo.toml"
@@ -902,8 +902,8 @@ target_cost = "Already transitive in the locked closure; derive macro at build t
 [external_dependencies.memmap2]
 requirement = "=0.9.12"
 license = "MIT OR Apache-2.0"
-purpose = "Read-only memory mapping of immutable G5 content-addressed products on native targets"
-target_cost = "Native-only; one mmap per product open, pages faulted on first touch during GPU upload; one narrow documented unsafe call"
+purpose = "Read-only memory mapping of immutable G5 content-addressed products on native targets, and the small file in which a development build notes the rule it is in, so that the tool reads it after a hang or a crash"
+target_cost = "Native-only; one mmap per product open, pages faulted on first touch during GPU upload; one mmap of a page in a development session, and none in a finished game; narrow documented unsafe calls"
 
 [external_dependencies.meshopt]
 requirement = "=0.7.0"

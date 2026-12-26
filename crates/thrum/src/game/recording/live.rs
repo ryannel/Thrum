@@ -30,6 +30,8 @@ pub(in crate::game) struct Live {
     history: history::History,
     transfer: Option<(u64, String)>,
     mark: Option<Mark>,
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(super) kept: Option<super::kept::Kept>,
 }
 
 struct Mark {
@@ -77,13 +79,6 @@ impl TestGame {
                 "pause before marking or rewinding",
             ));
         }
-        self.storage.check_rewind()?;
-        if !self.captures.is_empty() {
-            return Err(Error::invalid(
-                "rewind",
-                "a game with save callbacks cannot rewind through the dev link",
-            ));
-        }
         Ok(self.history_ticks.get().min(120))
     }
 
@@ -127,7 +122,8 @@ impl TestGame {
             bodies,
         });
         Ok(
-            json!({"mark":format!("{tick}-{digest:016x}"),"digest":format!("{digest:016x}"),"limit":limit}),
+            json!({"mark":format!("{tick}-{digest:016x}"),"digest":format!("{digest:016x}"),"limit":limit,
+                "writes_slots": self.storage.writes_slots() || !self.captures.is_empty()}),
         )
     }
 
@@ -181,6 +177,11 @@ impl TestGame {
         let live = self.trace_live.as_mut().expect("checked solo session");
         live.history.observations = observations;
         live.transfer = None;
+        #[cfg(all(feature = "play", target_os = "macos"))]
+        {
+            live.kept = None;
+            self.keep_run();
+        }
         if self.committed_tick() != tick || self.digest() != digest {
             return Err(Error::invalid(
                 "rewind",
@@ -202,6 +203,8 @@ impl TestGame {
             ..Live::default()
         }));
         self.know_the_turn();
+        #[cfg(all(feature = "play", target_os = "macos"))]
+        self.keep_run();
         Ok(())
     }
 

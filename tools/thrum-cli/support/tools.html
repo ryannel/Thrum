@@ -26,6 +26,7 @@
 </div>
 <nav aria-label="Game tools">
   <button data-view="entities" aria-current="page">Entities</button>
+  <button data-view="log">Log</button>
   <button data-view="minds" id="nav-minds" hidden>Minds</button>
   <button data-view="profile">Profile</button>
   <button data-view="settings">Settings</button>
@@ -60,6 +61,19 @@
         <div id="entity-detail" class="empty">Pick a row, or point at a thing in the game, to watch and edit its fields.</div>
       </aside>
     </div>
+  </section>
+  <section id="log" hidden>
+    <p class="intro">What the game's own code says with <code>log!(entity, "text {value}")</code>. Each line of its source has one row, with what it said last.</p>
+    <div class="toolbar">
+      <label>Rule <input id="log-rule" type="search" size="14"></label>
+      <label>Entity <input id="log-entity" type="search" size="6"></label>
+      <label>Tick <input id="log-tick" type="search" size="6" inputmode="numeric"></label>
+      <label>Words <input id="log-text" type="search" size="18"></label>
+    </div>
+    <div id="log-failed" hidden><div class="caption"><strong>What went wrong</strong></div><pre id="log-faults"></pre></div>
+    <div class="caption"><strong>Said</strong><span id="log-count"></span></div>
+    <table class="minds"><thead><tr><th>Where</th><th>Rule</th><th>Times</th><th>Last</th></tr></thead><tbody id="log-rows"></tbody></table>
+    <div id="log-plain" hidden><div class="caption"><strong>Printed</strong><span>Without a tick or a rule. <code>log!</code> has both</span></div><pre id="log-printed"></pre></div>
   </section>
   <section id="minds" hidden>
     <p class="intro">What each walker and watcher has in mind. While this view is open the game draws the ground, their ways, what each one sees (red when that is somebody) and the places they remember.</p>

@@ -19,6 +19,8 @@ use crate::{
 
 #[cfg(feature = "dev")]
 pub(super) mod carried;
+#[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+pub(super) mod kept;
 #[cfg(feature = "dev")]
 pub(super) mod live;
 pub(super) mod sent;
@@ -144,6 +146,26 @@ struct RecordedRun {
 }
 
 impl RecordedRun {
+    /// What a file of this run begins with.
+    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+    fn without_ticks(&self) -> Self {
+        Self {
+            format: self.format,
+            rules: self.rules.clone(),
+            start: self.start.clone(),
+            image: self.image.clone(),
+            ended_at_reload: self.ended_at_reload,
+            actions: self.actions.clone(),
+            restart: self.restart.clone(),
+            moved: self.moved.clone(),
+            initial_digest: self.initial_digest,
+            tool_hold: self.tool_hold,
+            ticks: Vec::new(),
+            cut_off: false,
+            sent: None,
+        }
+    }
+
     const fn initial_tick(&self) -> u64 {
         match &self.image {
             Some(image) => image.tick,
@@ -939,6 +961,8 @@ impl TestGame {
         }
         #[cfg(feature = "dev")]
         self.rotate_history(observations);
+        #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+        self.keep_run();
     }
 }
 

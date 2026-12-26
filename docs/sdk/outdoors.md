@@ -279,7 +279,7 @@ fn wade(pace: Vec3, at: Vec3, water: WaterAt) -> Vec3 {
 /// How fast a swimmer rises: up to 1.5 m a second, until 1.3 m of them are under water.
 fn lift(at: Vec3, water: WaterAt) -> Option<Num> {
     let under = water.height - at.y;
-    (under > num(1.3)).then(|| ((under - num(1.3)) * 3).min(num(1.5)))
+    (under > 1.3).then(|| ((under - 1.3) * 3).min(num(1.5)))
 }
 
 #[derive(Component)]

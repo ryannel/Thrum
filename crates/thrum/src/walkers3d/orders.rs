@@ -409,7 +409,7 @@ impl Walker3d {
     pub(super) fn no_mark(&self, entity: Entity, NoMark(mark): &NoMark) -> Error {
         Error::refused(
             "T0630",
-            format!("walkers3d::step, {entity:?}"),
+            format!("walkers3d::step, entity {entity}"),
             format!(
                 "{}walk_round names the mark {mark:?}, and the level has none",
                 self.notes.line()

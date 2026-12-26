@@ -218,7 +218,7 @@ fn docs_and_describe_answer_the_same_over_mcp() {
         // The book's contents have a line for every chapter, and the list of tasks one for each.
         let most = match index {
             2 => 8000,
-            8 => 7000,
+            8 => 7500,
             _ => 6500,
         };
         assert!(size < most, "{size}");
@@ -339,6 +339,14 @@ fn exit_codes_tell_a_missing_game_from_a_refused_one() {
         ("view a.glb b.jpg", 2, "invalid-command"),
         ("listen absent.wav", 1, "io-error"),
         ("inspect absent.glb", 1, "io-error"),
+        ("inspect absent.glb --clip Walk", 1, "io-error"),
+        ("inspect absent.glb --time 1", 2, "invalid-command"),
+        (
+            "inspect absent.glb --clip Walk --time soon",
+            2,
+            "invalid-command",
+        ),
+        ("inspect --clip Walk", 2, "invalid-command"),
         ("inspect", 0, ""),
         ("help", 0, ""),
     ] {

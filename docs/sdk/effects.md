@@ -5,6 +5,9 @@ tint over the whole scene. Effects belong to the screen, not the world. A rule s
 an event, and a frame function draws the effect, so an effect never changes play and two screens of one
 match may each draw their own.
 
+The bursts, sprites and shapes of this chapter are drawn in 2D with `Draw2d`. For smoke, sparks and flashes in 3D, read
+[Make a 3D game feel good](feel.md#show-a-burst-a-stream-and-a-flash-of-light). Screen effects and shaders serve both.
+
 ## Show a burst where something happened
 
 `Draw2d` draws short-lived marks in the 2D world from a frame function. `burst` starts one at a place
@@ -596,4 +599,4 @@ fn a_hit_sparks() -> Result {
 }
 ```
 
-[Light a scene at night](lights.md)
+[Light a 2D scene at night](lights.md)

@@ -93,6 +93,8 @@ pub enum Said {
     /// Why the search cannot go on, which playing it again would not change. The program ends after
     /// saying so.
     Failed(String),
+    /// A rule does not come back, in the words of its error.
+    Hangs(String),
     /// What it found.
     Explored(Box<Explored>),
 }

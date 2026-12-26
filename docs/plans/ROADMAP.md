@@ -17,9 +17,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   dear to play ahead shows the player's own character ahead and the rest as confirmed
   ([matches](../sdk/multiplayer.md#what-answers-at-once)).
 - **A 3D game can be written with the public crate.** `thrum new --template 3d`, `first-person` or `stealth` starts a
-  small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, built-in
-  shapes and materials, [glTF models](../sdk/models.md) with their materials and clips, [people who
-  walk](../sdk/figures.md) with planted feet as a rule moves them, [wave, carry, aim and
+  small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, [shapes and
+  surfaces made from a few numbers](../sdk/shapes.md), [glTF models](../sdk/models.md) with their materials and clips,
+  [people who walk](../sdk/figures.md) with planted feet as a rule moves them, [wave, carry, aim and
   fall](../sdk/acting.md), [cloaks that swing](../sdk/cloth.md), a look that
   turns with the mouse, a stick or a finger, levels, [hills with soils](../sdk/worlds.md) where grass stands by itself
   and [a wood](../sdk/worlds.md#plant-a-wood) by one call, characters that walk, climb steps and ride lifts, and
@@ -49,7 +49,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   use and a line of code, or no with what there is instead, and a check holds the names in both to the public crate. `thrum docs`
   answers a name or a question, and a wrong request is refused with the field at fault and what it may be.
 - **A model is seen before it is used.** `thrum view fox.glb` draws it as a game will, at four hours of the day, from every
-  side and in every clip, and says in words what is wrong with it ([look at a model](../sdk/view.md)).
+  side and in every clip, and says in words what is wrong with it ([look at a model](../sdk/view.md)). With
+  `--clip Walk --time 0.4`, `thrum inspect` writes where its joints and vertices are, in the order of the file, for a
+  maker's own checks.
 - **Point at a thing in a picture and know what it is.** `pixel` names the entity, its prefab, file and mesh and the line of
   Rust that made it, in 2D and 3D, on the Mac and in Chrome, in about a tenth of a second. A person points in the running
   game and an agent reads what they chose ([ask what a pixel is](../sdk/why.md#ask-what-a-pixel-is)). An engine scene names
@@ -100,9 +102,8 @@ designer, and as a player's machine. Their findings set this order.
 | Slice | What a game maker gets | Known by |
 |---|---|---|
 | Village | A model as solid as it looks, and a whole place from one Blender file | A guard walks through a modelled gate; a house moved in the file moves in the running game |
-| Made in code | Rings, tapers, shapes turned and swept, and brick, boards, tiles and paper on any shape, with no file | The second newcomer's house again, in fewer lines, looking papered and boarded |
 | Outdoors | Rain that falls and wets, boats and crates that float ([design](next/world.md)), beside the [woods](../sdk/worlds.md#plant-a-wood) that are there | A shed in a storm: dry floor, wet yard; a boat on a lake that climbs two metres |
-| Surfaces | A maker's own surface and picture shaders in 3D, textures on built-in shapes, and glass | A dissolve, an outline and a window at dusk, each in under thirty lines |
+| Surfaces | A maker's own surface and picture shaders in 3D, and glass | A dissolve, an outline and a window at dusk, each in under thirty lines |
 
 River Gun, which patches the engine today, then builds without its patches.
 
@@ -203,9 +204,9 @@ second on this Mac and never below 30. It is published only when [the owner has 
 In rough order, by what each does for the vision. Take one when the item before it needs it or a builder is free.
 
 - **People seen close** ([design](next/faces.md)). The character work asks for them in
-  [issues 6 to 12](https://github.com/ryannel/Thrum/issues), and not at once. First a command that writes any pose of a
-  model as numbers, which its own checks can use. Then a face that speaks and blinks from one file, shapes that follow a
-  joint, eyes, skin and hair, and pictures from cameras of one's own. Clothes in layers come
+  [issues 6 to 12](https://github.com/ryannel/Thrum/issues), and not at once. First a face that speaks and blinks from one
+  file, whose vertices its own checks can now [read in numbers](../sdk/view.md#read-a-pose-in-numbers). Then shapes that
+  follow a joint, eyes, skin and hair, and pictures from cameras of one's own. Clothes in layers come
   [with the cloth](next/cloth.md#slices).
 - **What meets what,** and shapes from models: layers that pass through each other, hulls for moving bodies, and in 2D the
   joints, sensors and compound shapes that 3D has.
@@ -229,7 +230,10 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **Characters with a mind** ([design](next/minds.md)): a herd that weighs what it wants, cover and ladders, in 2D
   too. In 3D hundreds already [find their own way](../sdk/minds.md), open [doors](../sdk/doors.md), and guards look,
   listen, remember and search.
-- **Water, clouds and wet ground worth travelling for:** breaking waves, falls, storms that arrive. What a look review of River
+- **The one sky, further.** `Weather` gives every game heaps with flat bases, banks, decks, high ice and a thunderhead that a
+  rule calls up. Still wanted, some of it from the water scene's storm line: relief in an overcast deck, a storm's rain seen
+  falling, crisp edges on the clouds overhead and moonlight on them.
+- **Water and wet ground worth travelling for:** breaking waves, falls, rain that falls. What a look review of River
   Bend and the starter asks for comes first.
 - **More cloth, and soft bodies** ([design](next/cloth.md)): anybody's skirt, hair and straps, many wearers at once, then flags,
   nets and things that squash.
