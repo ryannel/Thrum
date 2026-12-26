@@ -115,8 +115,8 @@ slices land, and then the design goes.
 ### 3. The full rate, for a game somebody makes
 
 *Ambition 4. With everything on, a yard takes this Mac's own full screen 7.8 ms, a town 8.8, a street 11.0 and a room 12.3,
-drawn at two thirds of its size, where 120 pictures a second leave 8.3. The yard holds them, timed off-screen. The other
-three settle at an even 60, for all that gives way ([where the time goes](APPLE-PRESENTATION/DESIGN.md#full-screen-runs-at-the-panels-own-rate)).*
+drawn at two thirds of its size, where 120 pictures a second leave 8.3. The yard holds them, timed off-screen on a quiet
+Mac. The other three settle at an even 60, for all that gives way ([where the time goes](APPLE-PRESENTATION/DESIGN.md#full-screen-runs-at-the-panels-own-rate)).*
 
 | Change | What it gives |
 |---|---|

@@ -271,7 +271,7 @@ pictures a second leave 8.3 milliseconds for each.
 
 | Scene | Only size given up, ms | Everything given up, ms | Pictures a second |
 | --- | --- | --- | --- |
-| Yard | 7.8 | 7.0 | 120 |
+| Yard | 7.8 | 7.0 | 120, with little to spare: not while the Mac compiles something beside it. |
 | 5,000 solids | 8.8 | 7.7 | 60. At 120 one refresh in 16 would get no picture of its own. |
 | Street | 11.0 | 8.3 | 60. At 120 it would be one in 16. |
 | Room | 12.3 | 9.9 | 60. At 120 it would be one in 6. |
