@@ -96,6 +96,8 @@ pub(super) fn replace(
     next.dev_link = current.dev_link.take();
     // It still knows what it holds.
     next.held_before.clear();
+    // The maker's hand is still on what it tuned.
+    next.tuned = std::mem::take(&mut current.tuned);
     // What it draws next owes nothing to the last game's pictures.
     #[cfg(target_os = "macos")]
     if let Some(link) = &mut next.dev_link {

@@ -19,6 +19,7 @@ mod point;
 )))]
 mod point_nowhere;
 pub(crate) mod stopped;
+pub(crate) mod tuned;
 mod world;
 
 use super::recording::DevEdit;
@@ -1076,6 +1077,9 @@ impl TestGame {
                 }
                 Ok(Reply::Now(Value::Null))
             }
+            Request::SceneValues => self.dev_scene_values().map(Reply::Now),
+            Request::SetSceneValue(set) => self.dev_set_scene_value(set).map(Reply::Now),
+            Request::Made { entity } => self.dev_made(entity.as_deref()).map(Reply::Now),
             Request::Screen { hand } => {
                 Ok(self.ask_hands(id, hand)?.map_or(Reply::Defer, Reply::Now))
             }

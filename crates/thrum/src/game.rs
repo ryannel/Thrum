@@ -41,7 +41,7 @@ mod camera;
 mod camera3d;
 mod checked;
 #[cfg(feature = "dev")]
-mod dev;
+pub(crate) mod dev;
 #[cfg(all(feature = "dev", feature = "play"))]
 pub(crate) use dev::stopped::refusal;
 #[cfg(test)]
@@ -144,6 +144,8 @@ struct Description {
     capacity: u32,
     /// How a 3D game says its scenes are drawn, if it does.
     look: Option<crate::Look>,
+    #[cfg(feature = "dev")]
+    look_made: crate::made::Made,
     theme: crate::Theme,
     /// How many may play at one machine, if the game says.
     local_players: Option<LocalPlayers>,
@@ -353,6 +355,8 @@ impl Game {
             shared_settings: Vec::new(),
             capacity: Self::DEFAULT_MAX_ENTITIES,
             look: None,
+            #[cfg(feature = "dev")]
+            look_made: crate::made::Made::default(),
             theme: crate::Theme::new(),
             local_players: None,
             rate: 60,
@@ -456,6 +460,8 @@ impl Game {
             resources,
             capacity,
             look,
+            #[cfg(feature = "dev")]
+            look_made,
             theme,
             local_players,
             rate,
@@ -617,6 +623,10 @@ impl Game {
                         .iter()
                         .any(|frame| frame.takes_screen(TypeId::of::<crate::Camera3d>())),
                 sky: scene.sky.unwrap_or_default(),
+                #[cfg(feature = "dev")]
+                lines: scene.lines,
+                #[cfg(feature = "dev")]
+                setters: scene.setters(),
                 ground: scene.ground.clone(),
                 acoustics: scene.acoustics.clone().unwrap_or_default(),
                 lens: scene.lens,
@@ -958,6 +968,10 @@ impl Game {
             level_behind: None,
             #[cfg(feature = "dev")]
             held_before: Vec::new(),
+            #[cfg(feature = "dev")]
+            tuned: dev::tuned::Tuned::default(),
+            #[cfg(feature = "dev")]
+            look_made,
             rules_digest: rules_module.and_then(RulesModule::digest),
             #[cfg(feature = "sound")]
             rules_module,
@@ -1279,8 +1293,13 @@ macro_rules! settings {
             }
 
             #[doc = example!("Choose how a 3D game's scenes are drawn. It has `Look::standard()` unless set, and a 2D game that sets one is refused.", concat!("# let builder = ", $builder, ";"), "let _builder = builder.look(Look::standard().reflections(false));")]
+            #[cfg_attr(feature = "dev", track_caller)]
             pub fn look(mut self, look: crate::Look) -> Self {
                 self.$description.look = Some(look);
+                #[cfg(feature = "dev")]
+                {
+                    self.$description.look_made = crate::made::Made::here();
+                }
                 self
             }
 
@@ -1470,6 +1489,12 @@ pub struct TestGame {
     /// What a tool held in the game before this one, until its link attaches here.
     #[cfg(feature = "dev")]
     held_before: Vec<dev::holds::Held>,
+    /// What a person or an agent set of the scenes' sky, camera and look.
+    #[cfg(feature = "dev")]
+    tuned: dev::tuned::Tuned,
+    /// The line that names the game's look.
+    #[cfg(feature = "dev")]
+    look_made: crate::made::Made,
     rules_digest: Option<&'static str>,
     /// Where the game's cooked sounds are found, for a test that listens.
     #[cfg(feature = "sound")]

@@ -175,7 +175,8 @@ Use **Review ticks** to look back through recent committed reads, then
 **Back to live** to resume watching. In the live view, change
 `Health.points` to `100` and press Enter. That fixes the running world
 at the tick that admits the edit, not your source or prefab. Fix the
-starting value in `populate` to keep it fixed next run. You can also
+starting value in `populate` to keep it fixed next run, or press
+[**Keep**](#undo-or-keep-what-you-changed) where one number of your source gives it. You can also
 edit a position. It is drawn between committed poses, just like a
 move made by a rule.
 
@@ -233,13 +234,55 @@ In the example, drag **Crowd speed** to zero to stop the drift, then
 raise it to see the crowd move again. This control is shared, so the
 rule reads the new value once the world admits it.
 
+Under them stand the light, the look and the camera of a 3D scene that runs: how high the sun is
+and where, the haze, the moon, the exposure, and how the camera stands. They are what the scene function
+gave with `sky`, `camera` and `look`, and moving one moves it for that scene until you undo it or keep it.
+A frame function that sets the same one sets it again in every picture, and the list below says so.
+
 These values are yours. `Game::settings` and `Game::local_settings` register
-what you tune, and every start takes the values in your source, so write a
-good one there when you have found it. An exported page or app has no
+what you tune, and every start takes the values in your source, so
+[keep a good one there](#undo-or-keep-what-you-changed) when you have found it. An exported page or app has no
 panel, no profiler and no way to change them. What a player should be able
 to change is an option: `Game::options` and `Game::local_options` take the
 same `#[derive(Settings)]`, keep the player's choice on their machine and put
 it in [the options menu](menus.md#offer-the-games-own-options).
+
+## Undo or keep what you changed
+
+As soon as you change a value, in **Settings** or of an entity, a list stands above the views. An agent at
+the same game has the same list, with what it changed too. Each line says what was changed, from what to
+what, by whom, and which line of your source gives that value now.
+
+- **Undo** puts the value back to what it was before the last person changed it. Press it again to
+  take back who came before.
+- **Keep** writes the number into that line, the way the line is written: `5.0` becomes `3.5`, a hexadecimal
+  colour stays one, and `const JUMP` changes where `JUMP` is. Nothing else in the file moves, and the
+  game takes the save as it takes any of yours. A haze that your scene never named gets a call of its own,
+  as `.haze(0.3)`. The exposure needs `.look(Look::standard())` on your `Game` to go into, and a sky or a camera
+  its line in the scene, so add that first where the list says so.
+
+| It is given by | What Keep changes |
+|---|---|
+| `#[slider(.., default = 5.0)]`, a toggle or a choice | The default |
+| `Transform3d::at(4, 5, -6)`, `Health { points: 51 }`, `.lumens(5_000)` where the entity is spawned | That argument, field or call |
+| `for [x, y, z] in LAMPS` | The one row of `LAMPS` that made this entity |
+| A constant or a function of your source | The constant, or the line inside the function |
+| `Health::full(100)`, which you wrote yourself | What `full` puts into that field: the `100`, or the number inside `full` |
+| Only the prefab | The prefab, after it has told you how many others are of it |
+
+Some lines ask before they are written, and **Keep** is then **Keep all the same**: you edited the
+number since you moved the slider, the constant, the `let` or the function is used elsewhere too, or the line
+made more than one entity. If somebody else moved the value while you looked at it, the button is refused and the list
+shows the new value first.
+
+An entity that is gone by now says so, and **Undo** takes its line off the list. **Keep** still writes the
+number for the next one that the line makes. The list holds 256 changes, and says so when it has to leave one out.
+
+What cannot be written back says why. A value that your code works out, such as `num(2.0) * 3`, has no one
+number to change, and the line names the file and the expression. A `const PERCH: i32` takes no `2.5`, and
+**Keep** writes no text. The same goes for a position that a rule has moved
+since, and for a thing that a rule made from a number it was handed. Closing the game with changes that you
+neither undid nor kept lists them in the terminal, so you can still write them down.
 
 ## Draw over the game
 

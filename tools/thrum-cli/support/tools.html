@@ -24,6 +24,10 @@
   <input id="time-marker" readonly aria-label="Marker of what was kept" hidden>
   <button id="time-copy" type="button" hidden>Copy marker</button>
 </div>
+<section id="changes" aria-label="What was changed by hand" hidden>
+  <div class="caption"><strong id="changes-count"></strong><span id="changes-hint"></span></div>
+  <ul id="changes-rows"></ul>
+</section>
 <nav aria-label="Game tools">
   <button data-view="entities" aria-current="page">Entities</button>
   <button data-view="log">Log</button>
@@ -89,7 +93,7 @@
     <div class="caption"><strong>Prefab counts</strong></div><div class="counts" id="profile-counts"></div>
   </section>
   <section id="settings" hidden>
-    <p class="intro">Shared controls change the world at a committed tick on every machine. Local controls change only this screen.</p>
+    <p class="intro">Shared controls change the world at a committed tick on every machine. Local controls change only this screen. What you change is listed above, to undo or to keep in your source.</p>
     <div id="layers" hidden>
       <div class="caption"><strong>Draw over the game</strong><span>In its own window, until you close it</span></div>
       <div class="controls">
@@ -99,6 +103,10 @@
     </div>
     <div class="caption"><strong>Game settings</strong><span id="settings-tick"></span></div>
     <div id="controls"></div>
+    <div id="scene-values" hidden>
+      <div class="caption"><strong>Light, look and camera</strong><span>Of the scene that runs, on this screen</span></div>
+      <div id="scene-controls" class="controls"></div>
+    </div>
   </section>
   <section id="review" hidden>
     <div id="take-tools" class="toolbar" hidden>

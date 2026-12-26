@@ -351,6 +351,10 @@ pub(crate) struct ReloadHandoff {
     #[cfg(feature = "dev")]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     held: Vec<super::dev::holds::Held>,
+    /// What was set by hand of how the scenes are seen.
+    #[cfg(feature = "dev")]
+    #[serde(default, skip_serializing_if = "super::dev::tuned::Tuned::is_empty")]
+    tuned: super::dev::tuned::Tuned,
     /// The save slots that hold something from after this tick, which the game went back to.
     #[cfg(feature = "dev")]
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
@@ -376,6 +380,8 @@ impl ReloadHandoff {
             #[cfg(feature = "dev")]
             held: Vec::new(),
             #[cfg(feature = "dev")]
+            tuned: super::dev::tuned::Tuned::NONE,
+            #[cfg(feature = "dev")]
             saved_later: BTreeSet::new(),
             seconds,
         }
@@ -398,6 +404,7 @@ impl ReloadHandoff {
             level_refused: None,
             made: Vec::new(),
             held: Vec::new(),
+            tuned: super::dev::tuned::Tuned::NONE,
             #[cfg(feature = "dev")]
             saved_later: BTreeSet::new(),
             seconds: 0.0,
@@ -572,6 +579,8 @@ impl TestGame {
             made: self.authority.state.resources.hand_over(&self.level3d()),
             #[cfg(feature = "dev")]
             held: self.held_by_the_tool(),
+            #[cfg(feature = "dev")]
+            tuned: self.tuned.clone(),
             #[cfg(feature = "dev")]
             saved_later: self.storage.saved_later(),
             seconds: self.screen.seconds_f64,
@@ -827,6 +836,8 @@ impl Game {
         #[cfg(feature = "dev")]
         let held = std::mem::take(&mut handoff.held);
         #[cfg(feature = "dev")]
+        let tuned = std::mem::take(&mut handoff.tuned);
+        #[cfg(feature = "dev")]
         let saved_later = std::mem::take(&mut handoff.saved_later);
         let mut game = self.start_with_entry(
             first,
@@ -842,6 +853,10 @@ impl Game {
             .reload_outcome
             .take()
             .expect("reload entry records outcome");
+        #[cfg(feature = "dev")]
+        {
+            game.tuned = tuned;
+        }
         if outcome.kept_world {
             game.screen.set_clock(seconds);
             #[cfg(feature = "dev")]
