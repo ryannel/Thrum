@@ -146,6 +146,7 @@ pub(crate) struct TimingRecord {
     cleared: Vec<Arc<str>>,
     effect_boundary: Option<f64>,
     timed_pass_span: Option<f64>,
+    timed_pass_start: Option<f64>,
 }
 
 /// Named pass execution, preserving the difference between a skip and a zero timestamp delta.
@@ -174,6 +175,7 @@ impl TimingRecord {
             cleared: Vec::with_capacity(graph_passes),
             effect_boundary: None,
             timed_pass_span: None,
+            timed_pass_start: None,
         }
     }
 
@@ -236,6 +238,7 @@ impl SceneGpuTimings {
             cleared: recorded.cleared,
             effect_boundary: None,
             timed_pass_span: recorded.timed_pass_span,
+            timed_pass_start: None,
         }))
     }
 
@@ -260,6 +263,12 @@ impl SceneGpuTimings {
     #[must_use]
     pub fn timed_pass_span_nanoseconds(&self) -> Option<f64> {
         self.0.timed_pass_span
+    }
+    /// When the first timed pass began by the device's clock, in nanoseconds. A segment that the platform
+    /// times for itself lies beside the passes by this.
+    #[must_use]
+    pub fn timed_pass_start_nanoseconds(&self) -> Option<f64> {
+        self.0.timed_pass_start
     }
     /// Upper bracket from the preceding timed pass's end through the first late pass.
     /// Includes a requested refraction copy, the pass boundary and that render pass's work.
@@ -1430,6 +1439,7 @@ pub(crate) struct Collected {
     owners: Vec<PassOwners>,
     preceding_gaps: Vec<Option<f64>>,
     timed_pass_span: Option<f64>,
+    timed_pass_start: Option<f64>,
 }
 
 impl Collected {
@@ -1440,6 +1450,7 @@ impl Collected {
             owners: Vec::with_capacity(capacity),
             preceding_gaps: Vec::with_capacity(capacity),
             timed_pass_span: None,
+            timed_pass_start: None,
         }
     }
 
@@ -1449,6 +1460,7 @@ impl Collected {
         self.owners.clear();
         self.preceding_gaps.clear();
         self.timed_pass_span = None;
+        self.timed_pass_start = None;
     }
 
     /// Read one batch's counters, two little-endian `u64` per reserved pair in reservation
@@ -1488,6 +1500,7 @@ impl Collected {
                 continue;
             }
             first_start.get_or_insert(start);
+            self.timed_pass_start = first_start.map(|ticks| ticks as f64 * period);
             if category == TimingCategory::Surface {
                 self.timed_pass_span = first_start
                     .and_then(|first| end.checked_sub(first))
@@ -1538,6 +1551,7 @@ impl Collected {
         record.cleared.extend(cleared.iter().cloned());
         record.effect_boundary = None;
         record.timed_pass_span = self.timed_pass_span;
+        record.timed_pass_start = self.timed_pass_start;
         std::mem::swap(&mut self.results, &mut record.passes);
         std::mem::swap(&mut self.endpoints, &mut record.endpoints);
         std::mem::swap(&mut self.owners, &mut record.owners);

@@ -14,7 +14,11 @@ use std::{
 };
 
 use thrum_app::offscreen::{Offscreen, open_device};
-use thrum_render::{capabilities::OpenedDevice, runtime::FrameSample, synthetic::RenderScale};
+use thrum_render::{
+    capabilities::OpenedDevice,
+    runtime::FrameSample,
+    synthetic::{NativeOutcome, RenderScale},
+};
 
 use super::Hosted;
 
@@ -160,6 +164,12 @@ pub(super) fn take_turns(hosted: Hosted) -> Result<(), Failure> {
                 .as_mut()
                 .ok_or_else(|| "draw came before prepare".into())
                 .and_then(|turns: &mut Turns| turns.draw(frame))
+        } else if let Some(refreshes) = request.get("run").and_then(serde_json::Value::as_u64) {
+            let rate = request["rate"].as_f64().unwrap_or(120.0);
+            stage
+                .as_mut()
+                .ok_or_else(|| "run came before prepare".into())
+                .and_then(|turns: &mut Turns| turns.run(refreshes, rate))
         } else {
             return Ok(());
         };
@@ -172,6 +182,8 @@ struct Turns {
     offscreen: Offscreen<Hosted>,
     rate: u64,
     output: [u32; 2],
+    /// Pictures that `run` has drawn, whose times the next must follow.
+    ran: u64,
     // The host's own handle does not keep the queue's submissions coming.
     _device: (wgpu::Device, wgpu::Queue),
 }
@@ -230,13 +242,79 @@ fn open_turns(
             offscreen,
             rate,
             output,
+            ran: 0,
             _device: (device, queue),
         },
         settings,
     ))
 }
 
+/// When each pass of a picture began and ended, in nanoseconds from the first one's beginning.
+fn pass_times(sample: &FrameSample) -> serde_json::Map<String, serde_json::Value> {
+    let Some(timing) = &sample.gpu_pass_ns else {
+        return serde_json::Map::new();
+    };
+    // Metal's own scaler has a command buffer of its own, and the system times it by the same clock.
+    let scaler = sample.native_segment.iter().filter_map(|segment| {
+        let NativeOutcome::Timed(at) = segment.outcome() else {
+            return None;
+        };
+        let start = timing.timed_pass_start_nanoseconds()?;
+        let at = at.map(|seconds| seconds * 1e9 - start);
+        Some((segment.pass_name().to_string(), serde_json::json!(at)))
+    });
+    (timing.passes().iter().zip(timing.pass_endpoints()))
+        .map(|(pass, at)| (pass.name.to_string(), serde_json::json!([at.begin, at.end])))
+        .chain(scaler)
+        .collect()
+}
+
 impl Turns {
+    /// Draw a picture for each refresh of a display that turns this many times a second, as play does:
+    /// one that finds both earlier pictures unfinished is not drawn. Answers with how many were not, and
+    /// with the milliseconds from each picture's refresh to its end.
+    fn run(&mut self, refreshes: u64, rate: f64) -> Result<serde_json::Value, Failure> {
+        let (mut skipped, mut woken_late, mut worked) = (Vec::new(), 0_u64, Vec::new());
+        let (mut asked, mut each) = (std::collections::VecDeque::new(), Vec::new());
+        let start = Instant::now();
+        for refresh in 0..refreshes {
+            let due = start + Duration::from_secs_f64(refresh as f64 / rate);
+            loop {
+                while self.offscreen.completed()?.is_some() {
+                    let from: Instant = asked.pop_front().ok_or("a picture nobody asked for")?;
+                    each.push(from.elapsed().as_secs_f64() * 1e3);
+                }
+                let left = due.saturating_duration_since(Instant::now());
+                if left.is_zero() {
+                    break;
+                }
+                std::thread::sleep(left.min(Duration::from_micros(200)));
+            }
+            woken_late += u64::from(due.elapsed() > Duration::from_millis(2));
+            if self.offscreen.pending_frames() >= 2 {
+                skipped.push(refresh);
+                continue;
+            }
+            let index = 2 * WARM + 1 + self.ran;
+            self.ran += 1;
+            let now = Duration::from_nanos(index * 1_000_000_000 / (2 * self.rate));
+            let began = Instant::now();
+            if !self.offscreen.step_at(now)?.submitted {
+                return Err(format!("refresh {refresh} did not submit").into());
+            }
+            worked.push(began.elapsed().as_secs_f64() * 1e3);
+            asked.push_back(due);
+        }
+        self.offscreen.finish_frames()?;
+        Ok(serde_json::json!({"ran": {
+            "refreshes": refreshes,
+            "skipped": skipped,
+            "woken_late": woken_late,
+            "each_ms": each,
+            "cpu_ms": worked,
+        }}))
+    }
+
     fn draw(&mut self, frame: u64) -> Result<serde_json::Value, Failure> {
         let mut drawn = None;
         let index = 2 * WARM + 1 + frame;
@@ -252,6 +330,7 @@ impl Turns {
             .ok_or("the picture came back without its GPU time")?;
         Ok(serde_json::json!({"finished": {
             "frame": frame,
+            "passes": pass_times(&sample),
             "pose": [sample.tick, sample.presentation_alpha],
             "output": self.output,
             "drawn": sample.render_extent,

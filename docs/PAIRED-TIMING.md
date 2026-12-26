@@ -185,6 +185,16 @@ A game made with the SDK is already such a program. Launch it with `--thrum-pair
 draws the first four seconds of that scene two pictures a tick, so one plan times two builds of any game, or one build at
 two sizes. `examples/town` and `examples/lamplight` are there to be timed this way.
 
+Its replies say more than the driver reads, for a script of your own that writes the lines above:
+
+- `finished` has `passes`: when each pass began and ended, in nanoseconds from the first one's beginning. Passes overlap,
+  so what one costs the picture is not its length but how far it moves the end.
+- `{"run":1200,"rate":120}`, after `prepare`, plays instead of measuring. A picture is started for each refresh of a
+  display that turns 120 times a second, as in play, with two at most under way. The reply `{"ran":{...}}` lists the
+  refreshes that got no picture of their own in `skipped`, each picture's time from its refresh to its end in `each_ms`,
+  and how often the program itself was more than 2 ms late in `woken_late`. It needs no display and shows whether a scene
+  keeps up, on a Mac where nothing else runs.
+
 **To compare what two versions draw,** set `THRUM_PAIRED_PICTURE` to a file. The river and the walks then write each frame
 they draw to it as rows of RGBA bytes, before they reply. Draw each version against itself first: the clouds, the
 exposure and the ray-traced light settle a little differently each time, and that difference is the least that counts.
