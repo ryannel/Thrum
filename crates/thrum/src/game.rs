@@ -1129,8 +1129,13 @@ fn register_picture_columns(
         Column::of::<crate::Sound>(),
         Column::of::<crate::Light2d>(),
     ];
-    // Only a game that steps them has a place for cars and for doors, which are heard shut.
-    let stepped = [Column::of::<crate::Car>(), Column::of::<crate::Door3d>()];
+    // Only a game that steps them has a place for cars, for doors, which are heard shut, and for walkers, who
+    // carry lamps.
+    let stepped = [
+        Column::of::<crate::Car>(),
+        Column::of::<crate::Door3d>(),
+        Column::of::<crate::Walker3d>(),
+    ];
     let stepped = stepped.map(|column| (deep && registry.holds(column.key)).then_some(column));
     let own = frame_columns
         .into_iter()

@@ -13,6 +13,8 @@ use thrum_asset_gpu::{
 };
 use thrum_cook::demo::{Keys, ModelWriter, Node, Part};
 use thrum_cook::{CookConfig, Cooker, Durability, Quality};
+use thrum_render::capabilities::HardwareRequest;
+use thrum_render::synthetic::{CarriedLight, Carrier, SyntheticPointLight};
 use thrum_test_support::{Opened, Scratch};
 
 use super::model_materials::{EXPOSURE, Models, Picture, SUN_LUX};
@@ -54,6 +56,7 @@ fn copy(at: [f32; 3], look: InstanceLook, pose: Option<InstancePose>) -> ModelIn
         pose,
         normals: None,
         casts_shadows: true,
+        of_carrier: false,
     }
 }
 
@@ -289,6 +292,128 @@ fn a_list_shows_each_copy_as_it_is_and_draws_a_thousand_at_once() {
     let (gate, wall, other) = kept(&mut models, &[1]);
     assert_eq!((gate, wall), ("blue", "blue"));
     assert_eq!(one + other, both, "each gives back what it took");
+}
+
+/// Somebody between a lamp and a wall throws a shadow on it, wherever the camera looks from, on a
+/// device that traces the lamps' shadows, whose rays know nobody who moves, and on one that draws
+/// them. The one who carries the lamp throws none.
+#[test]
+fn a_moving_copy_stops_a_lamps_light() {
+    let Some(gpu) = thrum_test_support::gpu("lamps and people", Some(wgpu::Backend::Metal)) else {
+        return;
+    };
+    let scratch = Scratch::new("lamps-and-people");
+    let store = cooked(&scratch, |source| {
+        gate().write_glb(&source.join("gate.glb")).expect("gate");
+        let mut wall = ModelWriter::default();
+        let white = wall
+            .material(r#"{"pbrMetallicRoughness":{"metallicFactor":0}}"#)
+            .expect("material");
+        wall.node(Node::new("wall", None, [0.0; 3]));
+        wall.part(
+            Part::panel([0.0; 3], [9.0, 0.0, 0.0], [0.0, 9.0, 0.0]),
+            Some(white),
+        );
+        wall.write_glb(&source.join("wall.glb")).expect("wall");
+    });
+    for hardware in ["ray-query", ""] {
+        let request = HardwareRequest::parse(hardware).expect("a request");
+        let restriction = thrum_test_support::Restriction::default();
+        let portable = thrum_test_support::Profile::Portable;
+        let Ok((_, queue, caps)) = gpu.device_with_hardware(portable, &restriction, 1, &request)
+        else {
+            thrum_test_support::skip("lamps and people", "Metal adapter has no ray queries");
+            continue;
+        };
+        let caps = caps.with_recipe_override("apple-tile").expect("a recipe");
+        let list = ModelInstances::new(
+            [("gate", vec!["Open".into()]), ("wall", Vec::new())]
+                .map(|(name, clips)| InstancedModel {
+                    name: name.into(),
+                    clips,
+                    walks: false,
+                    cloths: Vec::new(),
+                })
+                .into(),
+        );
+        let mut config = CookedConfig::new(store.root().to_path_buf(), Vec::new());
+        config.instances = Some(list.clone());
+        let lamp = |position: [f32; 3], carrier| SyntheticPointLight {
+            position,
+            radius: 60.0,
+            candela: [100_000.0; 3],
+            carried: Some(CarriedLight {
+                carrier,
+                ..CarriedLight::default()
+            }),
+            ..SyntheticPointLight::DARK
+        };
+        // Beside the camera, and far behind it.
+        let [near, behind] = [[6.0, 0.0, 6.0], [0.0, 0.0, 30.0]];
+        let mut models = Models::open_by_a_lamp(
+            &queue,
+            &caps,
+            [EXPOSURE * 3.0, 1.0],
+            config,
+            Some(lamp(near, None)),
+        );
+        assert_eq!(caps.take_ray_failure(), None, "the rays are ready");
+        let wall = ModelInstance {
+            model: 1,
+            key: 2,
+            ..copy([0.0; 3], OWN, None)
+        };
+        let mut lit = |lamp: SyntheticPointLight, stands: &[ModelInstance]| {
+            models.light_with(lamp);
+            list.show(std::iter::once(&wall).chain(stands).copied().collect());
+            models.picture([0.0; 3], 14.0).at([0.0; 3])[0]
+        };
+        // The gate's right half stands where the lamp looks at the middle of the wall.
+        let person = |[x, y, z]: [f32; 3], of_carrier| {
+            let pose = InstancePose::Clips(InstanceClips {
+                to: at(0, 0.0),
+                from: None,
+                blend: 1.0,
+            });
+            ModelInstance {
+                of_carrier,
+                ..copy([x - SHUT[0], y, z], OWN, Some(pose))
+            }
+        };
+        for (from, at) in [(near, [3.0, 0.0, 3.0]), (behind, [0.0, 0.0, 20.0])] {
+            let clear = lit(lamp(from, None), &[]);
+            let shaded = lit(lamp(from, None), &[person(at, true)]);
+            let carrier = Carrier {
+                foot: [at[0] - SHUT[0], at[1] - 1.0, at[2]],
+                radius: 0.5,
+                height: 2.0,
+            };
+            let own = lit(lamp(from, Some(carrier)), &[person(at, true)]);
+            // Another person, and a wall that no clip moves, with their origins at the carrier's feet.
+            let other = lit(lamp(from, Some(carrier)), &[person(at, false)]);
+            let still = |of_carrier| ModelInstance {
+                key: 3,
+                of_carrier,
+                transform: (Mat4::from_translation(carrier.foot.into())
+                    * Mat4::from_scale(Vec3::new(1.0 / 6.0, 1.0 / 6.0, 1.0)))
+                .to_cols_array_2d(),
+                ..wall
+            };
+            let house = lit(lamp(from, Some(carrier)), &[still(false)]);
+            let worn = lit(lamp(from, Some(carrier)), &[still(true)]);
+            println!(
+                "{hardware:?} from {from:?}: clear {clear}, shaded {shaded}, own {own}, other {other}, \
+                 house {house}, worn {worn}"
+            );
+            assert!(clear > 15.0, "{clear}");
+            for dark in [shaded, other, house] {
+                assert!(dark < 0.2 * clear, "{dark} of {clear}");
+            }
+            for through in [own, worn] {
+                assert!((through - clear).abs() < 3.0, "{through} of {clear}");
+            }
+        }
+    }
 }
 
 /// A clip holds its model forty metres from where the list puts it, and the model has more corners

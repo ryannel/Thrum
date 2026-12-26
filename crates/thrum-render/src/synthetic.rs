@@ -70,7 +70,7 @@ pub(crate) mod frame_stats;
 mod history_gpu;
 pub mod laid;
 mod lamp_shadows;
-pub(crate) use lamp_shadows::CASTER_BITS as LAMP_CASTER_BITS;
+pub(crate) use lamp_shadows::{CASTER_BITS as LAMP_CASTER_BITS, MAPS as LAMP_MAPS};
 mod lighting;
 use lighting::pack_frame_lighting;
 pub use lighting::{FrameLighting, PhotometricEnvironment, SyntheticLight};
@@ -137,7 +137,9 @@ pub(crate) use air_shadow::AIR_SHADOW_PASS;
 
 use air_shadow::AirShadowPrepared;
 use cluster::ClusterTable;
-pub use cluster::{LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS, SyntheticPointLight};
+pub use cluster::{
+    CarriedLight, Carrier, LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS, SyntheticPointLight,
+};
 use cluster_gpu::ClusterCompute;
 pub(crate) use contributed::CONTRIBUTION_COMPUTE;
 #[cfg(target_os = "macos")]
@@ -241,6 +243,8 @@ pub struct SyntheticScene {
     applied: Option<u64>,
     /// Slots the last picture placed for itself.
     pictured: Vec<u32>,
+    /// The slots that are somebody who carries a lamp in this picture, or are worn or held by them.
+    carried: Vec<u32>,
 }
 
 pub use mesh_arena::MeshVertex as SyntheticVertex;
@@ -369,6 +373,7 @@ impl SyntheticScene {
             aloft_mesh_rows: Vec::new(),
             applied: None,
             pictured: Vec::new(),
+            carried: Vec::new(),
         }
     }
 
@@ -508,6 +513,7 @@ impl SyntheticScene {
             aloft_mesh_rows: Vec::new(),
             applied: None,
             pictured: Vec::new(),
+            carried: Vec::new(),
             ray_structure: false,
             ray_hit_radiance: false,
         })
@@ -1549,7 +1555,7 @@ impl PreparedSynthetic {
         );
         self.display.look_through(queue, view.lens());
         if let Some(lamps) = &mut self.lamp_shadows {
-            lamps.update(queue, &scene.local_lights, view.eye());
+            lamps.update(queue, (&scene.local_lights, &scene.carried), view.eye());
         }
         if let Some(hits) = &mut self.hit_radiance {
             hits.lamps = cluster::hit_lamps(&scene.local_lights, view.eye());
@@ -1987,7 +1993,10 @@ impl PreparedSynthetic {
 }
 impl PreparedSynthetic {
     /// The casters that lamp maps draw, with the mesh each row draws now.
-    fn lamp_casters(&self) -> impl Iterator<Item = lamp_shadows::Caster<'_>> {
+    fn lamp_casters<'a>(
+        &'a self,
+        lamps: &'a lamp_shadows::LampShadows,
+    ) -> impl Iterator<Item = lamp_shadows::Caster<'a>> {
         let cube = &self.cube_draw;
         let cube = [
             cube.0.start,
@@ -2008,6 +2017,7 @@ impl PreparedSynthetic {
                     instance,
                     mesh,
                     bounds: caster_box(self.caster_boxes.as_deref(), slot as usize),
+                    carried: lamps.carries(slot),
                 })
             })
     }

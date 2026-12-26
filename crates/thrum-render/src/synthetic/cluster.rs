@@ -31,7 +31,73 @@ pub struct SyntheticPointLight {
     /// faces, in world units and square to one another. Nothing inside the box shades the light,
     /// so a lamp shines out of the model it is drawn with. All zero is a point.
     pub body: [[f32; 3]; 3],
+    /// Set for a lamp in somebody's hand, which is close to the eye or to a body all the time.
+    pub carried: Option<CarriedLight>,
 }
+
+/// What sets a lamp in somebody's hand apart from one that hangs in a room.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CarriedLight {
+    /// The light of a point grows without end as a surface comes up to it, and a lantern held up to
+    /// a wall burns a white hole in it. This one comes to no more than it gives at this distance,
+    /// in world units.
+    pub soft: f32,
+    /// Where the lamp is drawn in the hand of the player whose eye this is. What is drawn that close
+    /// ([`SyntheticView::with_hand`]) takes its light from there, and no shadow.
+    pub hand: Option<[f32; 3]>,
+    /// Where whoever carries it stands. They do not shade it, nor what they wear and hold.
+    pub carrier: Option<Carrier>,
+}
+
+impl CarriedLight {
+    pub(super) fn valid(self) -> bool {
+        (0.0..=MAX_LIGHT_RADIUS).contains(&self.soft)
+            && self.hand.is_none_or(|at| Vec3::from_array(at).is_finite())
+            && self.carrier.is_none_or(|carrier| carrier.valid())
+    }
+}
+
+/// The upright cylinder that somebody who carries a lamp stands in. It tells one carrier from another: what is
+/// left out of a lamp's shadows is what the picture says is carried ([`PictureRows::of_carrier`],
+/// [`RAY_OF_CARRIER`]) and stands here. A wall that has its origin here shades like any other.
+///
+/// [`PictureRows::of_carrier`]: super::PictureRows::of_carrier
+/// [`RAY_OF_CARRIER`]: crate::contribution::RAY_OF_CARRIER
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Carrier {
+    /// The middle of its lower end, in world space.
+    pub foot: [f32; 3],
+    /// Its radius, in world units.
+    pub radius: f32,
+    /// Its height, in world units.
+    pub height: f32,
+}
+
+impl Carrier {
+    /// Whether somebody who carries a lamp, or what they wear or hold, is the carrier of this one when it
+    /// stands at a place.
+    pub(crate) fn holds(&self, lamp: [f32; 3], at: [f32; 3]) -> bool {
+        let [x, y, z] = std::array::from_fn(|axis| at[axis] - self.foot[axis]);
+        x.hypot(z) <= self.radius && (-SOLE..=self.height).contains(&y)
+            || Vec3::from_array(lamp).distance(Vec3::from_array(at)) <= HELD_BY
+    }
+
+    fn valid(&self) -> bool {
+        Vec3::from_array(self.foot).is_finite()
+            && [self.radius, self.height]
+                .iter()
+                .all(|size| size.is_finite() && *size >= 0.0)
+    }
+}
+
+/// How far below the foot of a carrier what they wear may start, in world units.
+const SOLE: f32 = 0.05;
+/// How far from the flame the middle of what it is held by may be, in world units: the stick of a torch, or the
+/// frame of a lantern.
+const HELD_BY: f32 = 0.3;
+/// What is in the hand is drawn at no more than a quarter of its distance, so its light is as soft
+/// as if it stood this far from the lamp, in world units.
+const IN_HAND: f32 = 1.2;
 
 /// The spread of a light that shines one way.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -79,6 +145,7 @@ impl SyntheticPointLight {
         candela: [0.0; 3],
         cone: None,
         body: [[0.0; 3]; 3],
+        carried: None,
     };
 
     /// Whether it gives any light.
@@ -439,6 +506,7 @@ fn validate(light: SyntheticPointLight) -> Result<(), RenderError> {
         || !(0.0..=MAX_LIGHT_RADIUS).contains(&light.radius)
         || light.radius == 0.0
         || !light.has_valid_body()
+        || !light.carried.is_none_or(CarriedLight::valid)
         || !light.cone.is_none_or(LightCone::valid)
         || !light
             .candela
@@ -473,6 +541,7 @@ pub(super) fn hit_lamps(
             position_radius,
             candela,
             cone,
+            hand: _,
         } = local_source(**light);
         let [x, y, z] = light.body_lanes();
         *lanes = [position_radius, candela, cone, x, y, z];
@@ -485,12 +554,18 @@ fn pack_light(light: SyntheticPointLight, out: &mut Vec<u8>) {
 }
 
 fn local_source(light: SyntheticPointLight) -> LocalSource {
+    let carried = light.carried.unwrap_or_default();
     LocalSource {
         position_radius: Vec3::from_array(light.position)
             .extend(light.radius)
             .to_array(),
-        candela: Vec3::from_array(light.candela).extend(0.0).to_array(),
+        candela: Vec3::from_array(light.candela)
+            .extend(carried.soft.powi(2))
+            .to_array(),
         cone: light.cone.map_or([0.0, 0.0, 0.0, 1.0], LightCone::lane),
+        hand: carried.hand.map_or([0.0; 4], |at| {
+            Vec3::from_array(at).extend(IN_HAND * IN_HAND).to_array()
+        }),
     }
 }
 

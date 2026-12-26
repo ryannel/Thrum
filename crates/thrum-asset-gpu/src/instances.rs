@@ -54,6 +54,9 @@ pub struct ModelInstance {
     /// Whether it casts shadows and other surfaces' rays meet it. One drawn in front of the eye
     /// does not: it is not where it seems to be.
     pub casts_shadows: bool,
+    /// Whether it is somebody who carries a lamp, or is worn or held by them. The lamp they stand round
+    /// ([`Carrier`](thrum_render::synthetic::Carrier)) shines through it.
+    pub of_carrier: bool,
 }
 
 /// What one copy of a model wears.
@@ -441,6 +444,8 @@ pub(crate) trait BoundInstances: wgpu::WasmNotSend {
         pass: &mut wgpu::RenderPass<'_>,
     ) -> usize;
     fn shadow_bounds(&self) -> Option<ShadowBounds>;
+    /// Add the boxes of the copies that shade lamps and that no ray meets.
+    fn casters_beyond_rays(&self, boxes: &mut Vec<ShadowBounds>);
     /// Say which copies do not cast where the last submitted frame had them.
     fn caster_changes(&self, changes: &mut CasterChanges);
     fn ray_instances(&self, instances: &mut RayInstances<'_>);

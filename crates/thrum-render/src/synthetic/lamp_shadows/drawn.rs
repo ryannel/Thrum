@@ -8,31 +8,24 @@
 use std::sync::{Mutex, PoisonError};
 
 use bytemuck::Zeroable;
-use glam::{Mat4, Vec3, Vec4};
+use glam::Vec3;
 
-use super::super::shadow::{self, CasterBox};
+use super::super::shadow::CasterBox;
 use super::super::{InstanceRecord, RenderError, mesh_arena::MeshRow};
+use super::faces::{self, Faces};
 use super::{FACES_OWNER, GROUP, MAPS, SIDE};
 use crate::binding;
-use crate::contribution::{SceneContribution, SceneShadowSurface, SecondaryShadowCascade};
+use crate::contribution::SceneContribution;
 use crate::graph::{
-    Access, AccessKind, CompiledPass, FrameGraph, GraphDepthAttachment, PassBody, PassScope,
-    PipelineKey, ResourceDescriptor, ResourceId, ResourceScope,
+    Access, AccessKind, FrameGraph, PassBody, PassScope, PipelineKey, ResourceDescriptor,
+    ResourceId, ResourceScope,
 };
-use crate::pass_key::{PassKey, PipelineRole};
-use crate::records::{DrawnLampMaps, LampMapRefresh, ShadowView};
+use crate::pass_key::PassKey;
+use crate::records::{DrawnLampMaps, LampMapRefresh};
 use crate::runtime::{ComputePipeline, DeviceSite, RenderPipeline};
 
-/// The image all the faces are drawn in. It holds the faces of eight lamps at the size that makes
-/// a face as fine as the map, or of every lamp at half that.
-const FACES: [u32; 2] = [2048, 1536];
-const FACE_SIDES: [u32; 2] = [256, 128];
 /// Bits of a caster's entry that hold its row. The lamp's row has the rest.
 pub(crate) const CASTER_BITS: u32 = 27;
-/// No caster this near a lamp is drawn, whatever the lamp's own body is.
-const NEAREST: f32 = 0.01;
-/// Bytes from one face's view to the next: every device can bind a uniform there.
-const VIEW_STRIDE: usize = 256;
 /// Pictures a map is drawn again for after nothing round its lamp has changed. A recording that
 /// was never submitted cannot then leave an old map standing.
 const SETTLED: u8 = 4;
@@ -53,33 +46,14 @@ pub(in crate::synthetic) struct Caster<'a> {
     pub(in crate::synthetic) instance: &'a InstanceRecord,
     pub(in crate::synthetic) mesh: [u32; 3],
     pub(in crate::synthetic) bounds: CasterBox,
+    /// It is somebody who carries a lamp, or is worn or held by them.
+    pub(in crate::synthetic) carried: bool,
 }
 
 impl Caster<'_> {
     pub(in crate::synthetic) fn mesh_of(row: &MeshRow) -> [u32; 3] {
         [row.first_index, row.index_count, row.base_vertex]
     }
-}
-
-/// The directions one face of the cube looks in, across and up. `fold.wgsl` finds a direction's
-/// face and place on it by the same rule.
-fn face_axes(face: usize) -> [Vec3; 3] {
-    let axis = face / 2;
-    let towards = if face.is_multiple_of(2) { 1.0 } else { -1.0 };
-    let along = |step: usize| Vec3::AXES[(axis + step) % 3];
-    [towards * along(0), towards * along(2), along(1)]
-}
-
-fn face_view(face: usize, centre: Vec3, near: f32) -> Mat4 {
-    let [ahead, across, up] = face_axes(face);
-    let row = |axis: Vec3| axis.extend(-axis.dot(centre));
-    Mat4::from_cols(
-        row(across),
-        row(up),
-        Vec4::new(0.0, 0.0, 0.0, near),
-        row(ahead),
-    )
-    .transpose()
 }
 
 /// The low and high corners of the world box that holds a caster at both ends of its step.
@@ -105,7 +79,7 @@ fn faces_reached(caster: &Caster<'_>, centre: Vec3, swept: Option<f32>) -> u8 {
     let along = |axis: Vec3| caster.bounds.along(axis, caster.instance, swept);
     (0..6)
         .filter(|&face| {
-            let [ahead, across, up] = face_axes(face);
+            let [ahead, across, up] = faces::axes(face);
             [across, -across, up, -up].into_iter().all(|side| {
                 let (half, centres) = along(ahead + side);
                 centres
@@ -155,6 +129,8 @@ impl Recorded {
         self.casters.clear();
         for caster in casters {
             let swept = caster.bounds.swept(caster.instance);
+            let [x, y, z, _] = caster.instance.current[3];
+            let foot = [x, y, z];
             let filled = world_box(&caster, swept);
             let place = |pose: [[f32; 4]; 4]| pose[3].map(f32::to_bits);
             let moves = place(caster.instance.previous) != place(caster.instance.current)
@@ -163,7 +139,11 @@ impl Recorded {
                 let [x, y, z, reach] = lamp[0];
                 let centre = Vec3::new(x, y, z);
                 // Most casters are out of most lamps' reach.
-                if away_squared(filled, centre) > reach * reach {
+                if away_squared(filled, centre) > reach * reach
+                    || caster.carried
+                        && faces::carrier(lamp)
+                            .is_some_and(|(lamp, carrier)| carrier.holds(lamp, foot))
+                {
                     continue;
                 }
                 let faces = faces_reached(&caster, centre, swept);
@@ -185,12 +165,7 @@ impl Recorded {
         let mut kept = [None; MAPS];
         let mut refresh = LampMapRefresh::zeroed();
         for (row, (seen, changes)) in round.into_iter().enumerate() {
-            #[expect(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "the lane holds the number of a map"
-            )]
-            let map = due.maps[row][1][3] as usize;
+            let map = super::map_of(&due.maps[row]);
             let seen = seen.finish();
             let last = &mut self.round[map];
             if changes || last.seen != seen {
@@ -203,7 +178,7 @@ impl Recorded {
             let at = refresh.count[0];
             kept[row] = Some(at);
             refresh.maps[at as usize] = due.maps[row];
-            refresh.maps[at as usize][2][3] = near_plane(&due.maps[row]);
+            refresh.maps[at as usize][2][3] = faces::near_plane(&due.maps[row]);
             refresh.count[0] += 1;
         }
         self.casters.retain_mut(|placed| {
@@ -215,36 +190,17 @@ impl Recorded {
             true
         });
         self.casters.sort_unstable();
-        let side =
-            FACE_SIDES[usize::from(refresh.count[0] * 6 > FACES[0] / 256 * (FACES[1] / 256))];
-        refresh.count[1] = side;
-        refresh.count[2] = FACES[0] / side;
+        let count = refresh.count[0];
+        faces::lay_out(&mut refresh, count);
         refresh
     }
 }
 
-/// How near a lamp its faces see: as far as the largest cube that turns inside its body.
-fn near_plane(lamp: &[[f32; 4]; 4]) -> f32 {
-    // Each lane is the axis over its square, so the body's half size is one over its length.
-    let half = lamp[1..]
-        .iter()
-        .map(|axis| Vec4::from_array(*axis).truncate().length())
-        .fold(0.0, f32::max);
-    if half > 0.0 {
-        (half * 3.0_f32.sqrt()).recip().max(NEAREST)
-    } else {
-        NEAREST
-    }
-}
-
-/// The image of the faces, the pipelines and this picture's casters.
+/// The faces, the pipelines and this picture's casters.
 pub(in crate::synthetic) struct Drawn {
     device: DeviceSite,
     queue: wgpu::Queue,
-    faces: wgpu::TextureView,
-    views: wgpu::Buffer,
-    view_layout: crate::runtime::PipelineInput<wgpu::BindGroupLayout>,
-    view_groups: Vec<wgpu::BindGroup>,
+    pub(super) faces: Faces,
     refresh: wgpu::Buffer,
     entries_layout: wgpu::BindGroupLayout,
     casters: RenderPipeline,
@@ -261,31 +217,7 @@ impl Drawn {
         refresh: &wgpu::Buffer,
         instances: &wgpu::BindGroupLayout,
     ) -> Self {
-        let most = MAPS * 6;
-        let stride = VIEW_STRIDE as u64;
-        let views = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("lamp faces"),
-            size: stride * most as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let view_layout = shadow::caster_view_layout(device);
-        let view_groups = (0..most as u64)
-            .map(|face| {
-                device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("lamp face"),
-                    layout: &view_layout,
-                    entries: &[wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                            buffer: &views,
-                            offset: face * stride,
-                            size: wgpu::BufferSize::new(shadow::CASTER_VIEW_RANGE),
-                        }),
-                    }],
-                })
-            })
-            .collect();
+        let faces = Faces::new(device);
         let refresh_bytes = size_of::<LampMapRefresh>() as u64;
         let entries_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("lamp casters"),
@@ -301,7 +233,7 @@ impl Drawn {
                 &device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("lamp casters"),
                     bind_group_layouts: &[
-                        Some(&view_layout),
+                        Some(&faces.view_layout),
                         Some(instances),
                         Some(&entries_layout),
                     ],
@@ -317,7 +249,7 @@ impl Drawn {
             // A wall may be a single plane, and stops the light from either side.
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: Some(wgpu::DepthStencilState {
-                format: FACES_FORMAT,
+                format: faces::FORMAT,
                 depth_write_enabled: Some(true),
                 depth_compare: Some(wgpu::CompareFunction::Greater),
                 stencil: wgpu::StencilState::default(),
@@ -333,22 +265,6 @@ impl Drawn {
             multiview_mask: None,
             cache: None,
         });
-        let faces = device
-            .create_texture(&wgpu::TextureDescriptor {
-                label: Some("lamp faces"),
-                size: wgpu::Extent3d {
-                    width: FACES[0],
-                    height: FACES[1],
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: FACES_FORMAT,
-                usage: FACES_USAGE,
-                view_formats: &[],
-            })
-            .create_view(&wgpu::TextureViewDescriptor::default());
         let maps = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("lamp maps"),
             size: MAP_BYTES,
@@ -375,7 +291,7 @@ impl Drawn {
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&faces),
+                    resource: wgpu::BindingResource::TextureView(&faces.image),
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
@@ -405,9 +321,6 @@ impl Drawn {
             device: device.clone(),
             queue: queue.clone(),
             faces,
-            views,
-            view_layout,
-            view_groups,
             refresh: refresh.clone(),
             entries_layout: entries_layout.into_raw(),
             casters,
@@ -415,14 +328,6 @@ impl Drawn {
             fold_group,
             fold,
             recorded: Mutex::new(Recorded::default()),
-        }
-    }
-
-    pub(super) fn surface(&self) -> SceneShadowSurface<'_> {
-        SceneShadowSurface {
-            view_layout: &self.view_layout,
-            depth_format: FACES_FORMAT,
-            unclipped_depth: false,
         }
     }
 
@@ -437,19 +342,7 @@ impl Drawn {
         let refresh = recorded.place(due, casters, contributed);
         self.queue
             .write_buffer(&self.refresh, 0, bytemuck::bytes_of(&refresh));
-        let mut views = vec![[0; VIEW_STRIDE]; refresh.count[0] as usize * 6];
-        for (tile, view) in views.iter_mut().enumerate() {
-            let lamp = &refresh.maps[tile / 6];
-            let view_record = ShadowView {
-                light_view_proj: face_matrix(lamp, tile % 6).to_cols_array_2d(),
-                // Every caster counts, and one that crosses the near plane is cut there.
-                minimum_cast_width: [0.0, 0.0, 1.0, 0.0],
-                drawn_part: shadow::kept::Patch::WHOLE.corners(),
-            };
-            view[..size_of::<ShadowView>()].copy_from_slice(bytemuck::bytes_of(&view_record));
-        }
-        self.queue
-            .write_buffer(&self.views, 0, views.as_flattened());
+        self.faces.send(&self.queue, &refresh, refresh.count[0]);
         let entries: Vec<_> = recorded.casters.iter().map(|placed| placed.entry).collect();
         let bytes = size_of_val(entries.as_slice()) as u64;
         let held = recorded
@@ -484,26 +377,22 @@ impl Drawn {
         recorded.refresh = Some(refresh);
     }
 
-    fn draw(
+    pub(super) fn draw(
         &self,
-        recorded: &Recorded,
         refresh: &LampMapRefresh,
         pass: &mut wgpu::RenderPass<'_>,
         (instances, indices): (&wgpu::BindGroup, &wgpu::Buffer),
         contribution: Option<&dyn SceneContribution>,
     ) {
-        let [count, side, columns, _] = refresh.count;
+        let recorded = self.recorded.lock().unwrap_or_else(PoisonError::into_inner);
         let mut from = 0;
-        for tile in 0..count * 6 {
+        for tile in 0..refresh.count[0] * 6 {
             let end = from + recorded.casters[from..].partition_point(|placed| placed.tile == tile);
             let placed = &recorded.casters[from..end];
             if placed.is_empty() && contribution.is_none() {
                 continue;
             }
-            let [x, y] = [tile % columns * side, tile / columns * side];
-            pass.set_viewport(x as f32, y as f32, side as f32, side as f32, 0.0, 1.0);
-            pass.set_scissor_rect(x, y, side, side);
-            pass.set_bind_group(0, &self.view_groups[tile as usize], &[]);
+            self.faces.enter(pass, refresh, tile);
             pass.set_bind_group(1, instances, &[]);
             if let Some((_, entries)) = recorded.entries.as_ref().filter(|_| !placed.is_empty()) {
                 pass.set_pipeline(&self.casters);
@@ -523,172 +412,62 @@ impl Drawn {
             }
             from = end;
             if let Some(contribution) = contribution {
-                let lamp = &refresh.maps[(tile / 6) as usize];
-                let face = (tile % 6) as usize;
-                contribution.draw_lamp_shadow(
-                    &SecondaryShadowCascade::for_lamp(face_matrix(lamp, face), lamp[0][3]),
-                    pass,
-                );
+                contribution.draw_lamp_shadow(&faces::seen_from(refresh, tile, false), pass);
             }
         }
     }
 }
 
-fn face_matrix(lamp: &[[f32; 4]; 4], face: usize) -> Mat4 {
-    let [x, y, z, _] = lamp[0];
-    face_view(face, Vec3::new(x, y, z), lamp[2][3])
-}
-
-/// A face is a perspective, whose depth is finest beside the lamp: sixteen bits would leave
-/// centimetres between two casters across a room.
-pub(in crate::synthetic) const FACES_FORMAT: wgpu::TextureFormat =
-    wgpu::TextureFormat::Depth32Float;
-const FACES_USAGE: wgpu::TextureUsages =
-    wgpu::TextureUsages::RENDER_ATTACHMENT.union(wgpu::TextureUsages::TEXTURE_BINDING);
 pub(super) const MAP_BYTES: u64 = size_of::<DrawnLampMaps>() as u64;
 
-/// The graph's names for the faces and what draws them.
-pub(in crate::synthetic) struct DrawnReads<'a> {
-    /// The casters' rows, meshes and presentation time.
-    pub(in crate::synthetic) casters: Vec<Access>,
-    /// The simulation passes a contributed caster waits for.
-    pub(in crate::synthetic) after: &'a [usize],
-}
-
-/// Declare the pass that draws the faces and the pass that folds them into the maps.
+/// Declare the pass that folds the faces into the maps, and answer with those.
 pub(super) fn append_graph(
     graph: &mut FrameGraph,
-    prepared_keys: &mut std::collections::BTreeSet<PipelineKey>,
     base_key: PipelineKey,
-    reads: DrawnReads<'_>,
-) -> Result<(ResourceId, ResourceId), RenderError> {
-    let owned = |serial: u64| ResourceScope::History {
-        owner: FACES_OWNER + serial,
-        epoch: base_key.device_generation,
-        initialized: true,
-    };
-    let faces = graph.resource(
-        ResourceDescriptor::Texture {
-            dimension: crate::graph::TextureKind::D2,
-            width: FACES[0],
-            height: FACES[1],
-            layers: 1,
-            mips: 1,
-            samples: 1,
-            format: FACES_FORMAT,
-            usage: FACES_USAGE,
-        },
-        owned(0),
-    )?;
+    key: PipelineKey,
+    faces: ResourceId,
+) -> Result<ResourceId, RenderError> {
     let maps = graph.resource(
         ResourceDescriptor::Buffer {
             bytes: MAP_BYTES,
             usage: wgpu::BufferUsages::STORAGE,
         },
-        owned(1),
-    )?;
-    let key = PipelineRole::LampCasters.key(base_key);
-    prepared_keys.insert(key);
-    let mut accesses = reads.casters;
-    accesses.push(Access::new(
-        faces.clone(),
-        0..1,
-        AccessKind::AttachmentClear,
-    ));
-    let drawn = graph.declare(
-        PassKey::LampCasters,
-        PassBody {
-            scope: PassScope::View(1),
-            pipeline: Some(key),
-            accesses,
-            external_side_effect: true,
+        ResourceScope::History {
+            owner: FACES_OWNER + 1,
+            epoch: base_key.device_generation,
+            initialized: true,
         },
-    );
-    for &simulate in reads.after {
-        graph.dependency(simulate, drawn)?;
-    }
-    let key = PipelineRole::LampMaps.key(base_key);
-    prepared_keys.insert(key);
+    )?;
     graph.declare(
         PassKey::LampMaps,
         PassBody {
             scope: PassScope::View(1),
             pipeline: Some(key),
             accesses: vec![
-                Access::new(faces.clone(), 0..1, AccessKind::SampledRead),
+                Access::new(faces, 0..1, AccessKind::SampledRead),
                 Access::new(maps.clone(), 0..MAP_BYTES, AccessKind::StorageReadWrite),
             ],
             external_side_effect: true,
         },
     );
-    Ok((faces, maps))
+    Ok(maps)
 }
 
-impl super::super::SceneContext<'_> {
-    /// Draw the casters round the lamps that are due.
-    pub(in crate::synthetic) fn lamp_casters(
-        &mut self,
-        pass: &CompiledPass,
-    ) -> Result<(), RenderError> {
-        let prepared = self.prepared;
-        let lamps = prepared
-            .lamp_shadows
-            .as_ref()
-            .ok_or(RenderError::GraphPassMismatch)?;
-        let drawn = lamps.drawn().ok_or(RenderError::GraphPassMismatch)?;
-        let contribution = self
-            .contribution
-            .as_deref()
-            .filter(|contribution| contribution.shadow_bounds().is_some());
-        let mut recorded = drawn
-            .recorded
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        drawn.record(
-            &mut recorded,
-            &lamps.due,
-            prepared.lamp_casters(),
-            contribution.is_some(),
-        );
-        let refresh = recorded
+impl Drawn {
+    /// Choose the maps and casters of this picture. Answers with the maps whose faces have anything
+    /// to draw.
+    pub(super) fn take_up<'a>(
+        &self,
+        due: &LampMapRefresh,
+        casters: impl Iterator<Item = Caster<'a>>,
+        contributed: bool,
+    ) -> Option<LampMapRefresh> {
+        let mut recorded = self.recorded.lock().unwrap_or_else(PoisonError::into_inner);
+        self.record(&mut recorded, due, casters, contributed);
+        recorded
             .refresh
             .filter(|refresh| refresh.count[0] > 0)
-            .filter(|_| contribution.is_some() || !recorded.casters.is_empty());
-        // Tile-based GPUs write no trustworthy time for a pass that draws nothing.
-        let timings = self.timings.as_deref_mut().filter(|_| refresh.is_some());
-        let mut render = pass
-            .begin_render(
-                self.encoder,
-                [],
-                Some(GraphDepthAttachment {
-                    resource: self
-                        .graph_ids
-                        .lamp_faces
-                        .as_ref()
-                        .ok_or(RenderError::GraphPassMismatch)?,
-                    range: 0..1,
-                    view: &drawn.faces,
-                    clear: 0.0,
-                    renewed: false,
-                }),
-                self.generation,
-                timings,
-            )?
-            .ok_or(RenderError::GraphPassMismatch)?;
-        if let Some(refresh) = refresh {
-            let buffers = prepared
-                .mesh_arena
-                .buffers()
-                .ok_or(RenderError::GraphPassMismatch)?;
-            drawn.draw(
-                &recorded,
-                &refresh,
-                &mut render,
-                (prepared.history.read_group(), &buffers.indices),
-                contribution,
-            );
-        }
-        Ok(())
+            .filter(|_| contributed || !recorded.casters.is_empty())
     }
 }
 
@@ -711,7 +490,7 @@ mod tests {
 
     /// A unit cube that stood at `from` a tick ago and is at `to` now.
     fn cube(from: [f32; 3], to: [f32; 3]) -> InstanceRecord {
-        let place = |[x, y, z]: [f32; 3]| Mat4::from_translation(Vec3::new(x, y, z));
+        let place = |[x, y, z]: [f32; 3]| glam::Mat4::from_translation(Vec3::new(x, y, z));
         InstanceRecord {
             current: place(to).to_cols_array_2d(),
             previous: place(from).to_cols_array_2d(),
@@ -725,6 +504,7 @@ mod tests {
             instance,
             mesh: [0, 36, 0],
             bounds: CasterBox::UNIT,
+            carried: false,
         }
     }
 
@@ -789,6 +569,25 @@ mod tests {
             2,
             "nobody knows what an effect casts"
         );
+    }
+
+    #[test]
+    fn a_wall_at_the_feet_of_a_lamps_carrier_is_drawn_and_the_carrier_is_not() {
+        let mut due = lamps(&[0.0]);
+        due.maps[0][3][3] = 1.8;
+        due.maps[0][4] = [1.0, 0.0, 0.0, 0.4];
+        let here = cube([1.0, 0.0, 0.0], [1.0, 0.0, 0.0]);
+        let drawn = |carried: bool| {
+            let mut recorded = Recorded::default();
+            let caster = Caster {
+                carried,
+                ..caster(0, &here)
+            };
+            recorded.place(&due, std::iter::once(caster), false);
+            !recorded.casters.is_empty()
+        };
+        assert!(drawn(false), "a wall");
+        assert!(!drawn(true), "the carrier");
     }
 
     #[test]

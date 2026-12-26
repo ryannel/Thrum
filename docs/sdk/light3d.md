@@ -92,7 +92,8 @@ fn daylight(mut sky: Screen<Sky>, light: Res<Light>) {
 Every picture is exposed for its light, as an eye adapts. Noon and dusk both read well, and dusk still
 reads as dusk. Walk under a roof by day and the room opens up over about a second while the window
 goes bright; step out and the glare settles. A lamp at night does the opposite. A camera cut takes the
-new light at once. `Look::exposure` makes every picture brighter or darker than that, in stops, by at most 8.
+new light at once. A room lit by one lamp at night stays dark and can be read: more lumens carry the lamp's light
+further, and do not make the picture brighter. `Look::exposure` makes every picture brighter or darker than that, in stops, by at most 8.
 
 ## Lamps
 
@@ -146,15 +147,16 @@ use thrum::prelude::*;
 #[derive(Component)]
 struct Torch;
 
-fn flicker(torches: Query<Entity, With<Torch>>, mut shown: Shown<Light3d>, frame: Frame) {
+fn flicker(torches: Query<Entity, With<Torch>>, mut shown: Shown<Light3d>) {
     for torch in &torches {
-        shown.of(torch).strength(1.0 + 0.15 * (frame.seconds() * 11.0).sin());
+        shown.of(torch).flicker(0.2);
     }
 }
 ```
 
-`of` returns a `ShownLight3d`: `strength` multiplies the light, `reach` replaces the reach and `hide` puts
-the lamp out. In a test, `game.screen().lights3d()` returns the lamps the last picture showed, each a
+`of` returns a `ShownLight3d`. `flicker` wavers as a flame does, each lamp in its own time: 0.1 is a lantern
+behind glass and 0.4 a torch in the wind. `strength` multiplies the light, `reach` replaces the reach and
+`hide` puts the lamp out. In a test, `game.screen().lights3d()` returns the lamps the last picture showed, each a
 `LightLook3d` with its place `at`, its `lumens`, its `reach` and its `entity`, which is `None` for a flash
 from [`Draw3d::light`](feel.md#show-a-burst-a-stream-and-a-flash-of-light).
 
@@ -163,9 +165,79 @@ ones that matter least from the camera are left out, and the screen's diagnostic
 output name the scene. `Look::lamps` raises the limit to at most 256.
 
 The 32 that matter most cast shadows, on every device: a wall stops their light and a person who walks by
-throws a shadow. A lamp past those 32 shines through walls, so in a large building keep each lamp's reach
-inside its room. All of them may shine on one spot, but each pixel pays for every lamp that reaches it, so
-where many stand together give each a short reach.
+throws a shadow. [What shades and what is mirrored](#what-shades-and-what-is-mirrored) lists what throws one. A
+lamp past those 32 shines through walls, so in a large building keep each lamp's reach inside its room. All of
+them may shine on one spot, but each pixel pays for every lamp that reaches it, so where many stand together give
+each a short reach.
+
+## Carry a lamp
+
+Put one `Light3d::glow` on the flame, show the lantern in the hand and let the flame waver. There is no second
+light to place and nothing to take out of the shadows:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Lantern {
+    owner: Player,
+}
+
+#[derive(Component)]
+struct Flame;
+
+prefabs! {
+    const LANTERN: Prefab<Lantern> = "lantern";
+}
+
+fn prefabs(game: Game) -> Game {
+    let iron = Material::metal(Color::hex(0x6b5f50)).roughness(0.4);
+    let flame = Model::sphere(0.02).material(Material::glowing(Color::hex(0xffa050)));
+    let lantern = PrefabDef::new((Model::cone(0.06, 0.05).material(iron),))
+        .child((Transform3d::at(0, -0.16, 0), Model::cylinder(0.05, 0.02).material(iron)))
+        .child((Transform3d::at(0, -0.1, 0), flame, Light3d::glow(12).lumens(900), Flame));
+    game.prefab(LANTERN, lantern)
+}
+
+/// A rule puts it in somebody's hand, where everyone else sees it.
+fn take(entities: &mut Entities, owner: Player, character: Entity) {
+    let lantern = entities.spawn(LANTERN.with(Lantern { owner }).at_point(Vec3::ZERO));
+    entities.attach(lantern).to(character).keep_local(Transform3d::at(0.3, 1.2, -0.4));
+}
+
+/// Its owner sees it before the eye.
+fn hold(
+    me: Me,
+    lanterns: Query<(Entity, &Lantern)>,
+    flames: Query<Entity, With<Flame>>,
+    mut shown: Shown<Model>,
+    mut lights: Shown<Light3d>,
+) {
+    for (lantern, held) in &lanterns {
+        if held.owner == me.player() {
+            shown.of(lantern).hold_at([0.24, -0.12, -0.5]);
+        }
+    }
+    for flame in &flames {
+        lights.of(flame).flicker(0.12);
+    }
+}
+```
+
+A lamp counts as carried when it, or what it is attached to, is [held before the eye](feel.md#hold-something-in-first-person)
+or is attached, however deep, to a character that has a `Model` and a [`Figure`](figures.md) or a
+[`Walker3d`](minds.md). For one that is seen from outside, [put the torch in the hand](acting.md#hold-a-torch). Then:
+
+- **It does not shade itself.** Whoever carries it, what they wear and what holds the flame throw no shadow of its
+  light. They still throw one of every other lamp and of the Sun, and everything else throws one of this lamp: a
+  house around them, a door they lean on, the person beside them.
+- **A wall it is held up to does not burn white.** Within about a metre its light grows more slowly, and its glint on
+  varnish is wide and faint.
+- **The hand and the lantern are lit by the flame as they are seen**, gently, and the picture is exposed for the room.
+- **It lights the room a little to the side of the eye**, so what stands in the room throws shadows you can see.
+
+Give a candle about 200 lumens where it is all the light there is, a lantern 900 and a torch 1,500: a true candle is
+12, and lights only the hand.
 
 ## Light that bounces
 
@@ -183,9 +255,25 @@ that comes in at its door and is dark once the door is shut. There is nothing to
   what it shines on.
 - **It reaches 80 m from the camera to each side, and 40 m up and down.** Past that the sky lights the shade.
 
-It is the same on every device. Where the hardware traces rays it finds what each lights, and elsewhere, as in
+Bounced light is the same on every device. Where the hardware traces rays it finds what each lights, and elsewhere, as in
 Chrome, a shader does. A device that can trace rays and fails to make them ready draws as one that cannot, and
 the game's output then says that it goes on without rays and why.
+
+## What shades and what is mirrored
+
+| | Solids, levels and models that stand still | People, cloth and [planted trees](worlds.md#plant-a-wood) |
+| --- | --- | --- |
+| Shadows of the Sun and the Moon | yes | yes |
+| Shadows of lamps | yes | yes, but for a planted model of more than 24,000 triangles |
+| Shade in corners, `Contact::Screen` | yes | yes |
+| Shade in corners, `Contact::Traced` | yes | no, so somebody's feet have only their shadow |
+| Bounced light | yes | no |
+| Reflections | what the picture shows of it | what the picture shows of it |
+
+Grass shades nothing but itself, from the Sun as from a lamp, and light that bounces goes through it.
+
+It is the same on every device but for two things. `Contact::Traced` is `Contact::Screen` where the hardware traces no
+rays, and there a lamp also shines through the hills of a [`Terrain`](worlds.md).
 
 ## The look
 
@@ -211,16 +299,14 @@ four. A part's row is what the picture saves without it.
 
 | Part | Yard | Street | Room | Without it |
 | --- | --- | --- | --- | --- |
-| Everything | 8.9 | 12.1 | 13.5 | |
+| Everything | 8.9 | 13.1 | 14.8 | |
 | `bounce` | 2.4 | 3.1 | 3.5 | A room is lit only by its lamps and the sky. |
 | `reflections` | 0.5 | 2.5 | 1.8 | A smooth floor shows only the sky. |
 | `edges` | 1.5 | 1.2 | 1.7 | `Edges::Rough` is jagged. |
-| `lamp_shadows` | 0 | 0.6 | 0.7 | A lamp shines through walls. |
+| `lamp_shadows` | 0 | 1.6 | 2.3 | A lamp shines through walls. |
 | `bloom` | 0.5 | 0.5 | 0.5 | A lamp has no glow round it. |
 | `contact` | 0.1 | 0.4 | 0.6 | Things seem to float a little. |
 | `Look::plain()` | 3.1 | 4.0 | 5.1 | What is left with every part off. |
-
-Chrome on the same Mac takes 7.1, 9.1 and 11.0 ms for everything.
 
 What nobody sees costs little: a solid outside the picture is not drawn. The Sun's shadow maps are kept from one
 picture to the next, and only the part where something moved is drawn again. So a scene that mostly stands still
