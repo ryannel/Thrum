@@ -106,19 +106,12 @@ impl Made {
         }
         Some(told)
     }
-}
 
-impl Made {
     /// The game's own file, line and column, for a message about the code that runs now.
     pub(crate) fn written(self) -> Option<String> {
-        #[cfg(feature = "dev")]
-        {
-            let line = self.own().filter(|line| !line.earlier)?;
-            let column = line.column?;
-            Some(format!("{}:{}:{column}", line.file, line.number))
-        }
-        #[cfg(not(feature = "dev"))]
-        None
+        let line = self.own().filter(|line| !line.earlier)?;
+        let column = line.column?;
+        Some(format!("{}:{}:{column}", line.file, line.number))
     }
 }
 
