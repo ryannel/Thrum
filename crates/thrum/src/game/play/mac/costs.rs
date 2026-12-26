@@ -271,9 +271,11 @@ fn pass_times(sample: &FrameSample) -> serde_json::Map<String, serde_json::Value
 
 impl Turns {
     /// Draw a picture for each refresh of a display that turns this many times a second, as play does:
-    /// one that finds both earlier pictures unfinished is not drawn. Answers with how many were not, and
-    /// with the milliseconds from each picture's refresh to its end.
+    /// one that finds no slot free is not drawn. Answers with how many were not, and with the milliseconds
+    /// from each picture's refresh to its end. The pictures are not timed: a window's slot is free as soon as
+    /// its picture is drawn, and here a timed one is held until its times are read.
     fn run(&mut self, refreshes: u64, rate: f64) -> Result<serde_json::Value, Failure> {
+        self.offscreen.set_timing_requested(false);
         let (mut skipped, mut woken_late, mut worked) = (Vec::new(), 0_u64, Vec::new());
         let (mut asked, mut each) = (std::collections::VecDeque::new(), Vec::new());
         let start = Instant::now();
@@ -291,7 +293,7 @@ impl Turns {
                 std::thread::sleep(left.min(Duration::from_micros(200)));
             }
             woken_late += u64::from(due.elapsed() > Duration::from_millis(2));
-            if self.offscreen.pending_frames() >= 2 {
+            if !self.offscreen.host().has_free_slot() {
                 skipped.push(refresh);
                 continue;
             }
@@ -306,6 +308,7 @@ impl Turns {
             asked.push_back(due);
         }
         self.offscreen.finish_frames()?;
+        self.offscreen.set_timing_requested(true);
         Ok(serde_json::json!({"ran": {
             "refreshes": refreshes,
             "skipped": skipped,
