@@ -256,7 +256,9 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     var fine_width = 0.0;
     var previous_density = 0.0;
     let refine = WEATHER_SHARED_KEYS && sparse && cloud.density_profile.y == 0.0;
-    let jitter = cloud_ray_phase(texel, cloud.temporal.y);
+    // Where in its step a ray samples. The whole step hides every contour, and in a view that travels
+    // it shows billows thinner than a step as a stipple. A third of it hides the contours too.
+    let jitter = 0.5 + 0.35 * (cloud_ray_phase(texel, cloud.temporal.y) - 0.5);
     // A ray's step has doubled after this many samples.
     let lengthen = select(0.0, 1.0 / cloud.look.y, cloud.look.y > 0.0);
     for (var coarse = 0u; (coarse < cloud.sample_cap || remaining > 0u) &&
