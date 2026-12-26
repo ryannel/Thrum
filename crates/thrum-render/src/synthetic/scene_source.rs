@@ -691,8 +691,13 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
 }
 
 /// A forward source with the scene's light as operations for a draw over the finished picture, by what
-/// the scene has: Sun shadows, clouds that shade the ground, and light that bounces.
+/// the scene has: Sun shadows, clouds that shade the ground, and light that bounces. A particle is lit in
+/// its vertices and a mark only where it lies, so nothing there shares its work with a neighbour.
 pub(crate) fn late(forward: &str, shadowed: bool, cloud: bool) -> String {
+    let (before, after) = forward
+        .split_once(wgsl!("synthetic/forward/quad.wgsl"))
+        .expect("the light step holds what quads share");
+    let alone = wgsl!("synthetic/forward/quad_alone.wgsl");
     let probes = forward.contains("fn probe_irradiance(");
     let point_sun = if shadowed && !forward.contains("fn point_sun_visibility(") {
         wgsl!("synthetic/forward/point_sun.wgsl")
@@ -702,7 +707,7 @@ pub(crate) fn late(forward: &str, shadowed: bool, cloud: bool) -> String {
     let given =
         |has: bool, value: &'static str, without: &'static str| if has { value } else { without };
     format!(
-        "{forward}\n{point_sun}
+        "{before}{alone}{after}\n{point_sun}
 fn late_sun_seen(input: VertexOutput, receiver: ShadowReceiver) -> f32 {{ return {}; }}
 fn late_point_seen(at: vec3<f32>) -> f32 {{ return {}; }}
 fn late_cloud(at: vec3<f32>) -> f32 {{ return {}; }}
@@ -747,7 +752,14 @@ mod tests {
         for (at, scene) in scenes.into_iter().enumerate() {
             let shadowed = scene.shadows == SunShadows::Enabled;
             let cloud = !matches!(scene.cloud, CloudVariant::Absent);
-            let late = super::late(&Shader::Scene(scene).source(), shadowed, cloud);
+            // What hangs in the air is lit in its vertices, where no pixel has a neighbour to share with.
+            let late = format!(
+                "{}
+                @vertex fn hangs(@builtin(vertex_index) at: u32) -> @builtin(position) vec4<f32> {{
+                    return vec4(late_ambient(vec3(f32(at)), vec3(0.0, 1.0, 0.0), 1.0), 1.0);
+                }}",
+                super::late(&Shader::Scene(scene).source(), shadowed, cloud)
+            );
             let module = naga::front::wgsl::parse_str(&late)
                 .unwrap_or_else(|error| panic!("{at}: {}", error.emit_to_string(&late)));
             naga::valid::Validator::new(
