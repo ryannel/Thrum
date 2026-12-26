@@ -299,7 +299,12 @@ fn cloud_heap_light(point: vec3<f32>, light: CloudLowLight, solar: vec3<f32>, ph
         let low_sky = 0.10 * horizon_light.rgb;
         let most = 0.85 * dot(luminance, hemispheric);
         let side = low_sky * min(1.0, most / max(dot(luminance, low_sky), 1e-8));
-        let seen = exp(-0.26 * cloud_plume_sky_near(point, extinction, twilight, light.sky_far).x);
+        // A base sees the horizon from below, however much cloud there is above it. Without that light
+        // the thick parts of a cloud showed on its underside as dark stains.
+        let bases = weather_volume.far_bases;
+        let foot = max(0.0, point.y - mix(bases.x, bases.y, weather_volume.keys.x));
+        let seen = max(exp(-0.26 * cloud_plume_sky_near(point, extinction, twilight, light.sky_far).x),
+            0.55 * exp(-foot / 220.0));
         ambient += seen * horizon_light.w * side;
     }
     // After sunset no bank glows above the sky it stands in front of.

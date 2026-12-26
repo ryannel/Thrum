@@ -119,8 +119,9 @@ is kept to seven tenths of the band that heaps may fill, because the band sets h
 volume must fit the 128 MiB that a WebGPU device promises one storage binding.
 
 **One sky.** `OpenSky` (`clouds/src/open_sky.rs`) is what the SDK, the valley and the water scene build their field and their
-`Shade` from, so an improvement there reaches all three. High ice is one thin sheet at 7,800 m (`layer/ice.wgsl`), met
-once by a ray and shaded by nothing.
+`Shade` from, so an improvement there reaches all three. It holds 184 MB of graphics memory at 960 × 540, 120 of them
+the cache of local light. High ice is one thin sheet at 7,800 m (`layer/ice.wgsl`), met once by a ray and shaded by
+nothing.
 
 Heaped cloud and deck are joined with `max`, never added. Strength multiplies the profile *before* erosion, so a dying
 cloud frays from its edge instead of going grey. A clear column still carries the condensation height and type, with its
