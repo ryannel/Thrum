@@ -117,7 +117,7 @@ MetalFX temporal
   texture 64x48 Rgba16Float, history (retained/imported/history), here only
   texture 64x48 R32Float, history (retained/imported/history), here only
   texture 64x48 R32Float, history (retained/imported/history), here only
-  buffer 240 bytes, imported, here only
+  buffer 256 bytes, imported, here only
   buffer 32 bytes, history, here only
 synthetic tone encode
   texture 64x48 Rgba8Unorm, transient slot 5 (sampled/copied/native/storage input), to V1 surface present

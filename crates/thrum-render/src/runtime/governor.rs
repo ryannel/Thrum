@@ -430,7 +430,11 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     }
 
     /// Feed current platform facts and whether an extent candidate is being prepared or deferred.
-    pub fn governor_display(&mut self, display: DisplayRecord, preparing: bool) {
+    pub fn governor_display(&mut self, mut display: DisplayRecord, preparing: bool) {
+        // What is made up between two pictures takes the chip from the next one.
+        if let Some(between) = &self.making_up.by {
+            display.interval = display.interval.saturating_sub(between.took());
+        }
         if let Some(governor) = &mut self.governor {
             governor.display = display;
             governor.preparing = preparing;

@@ -158,6 +158,7 @@ fn gpu_sdr_ramps_match_f64_and_legacy_pixels_across_checked_gain_range() {
                 role: 1,
             },
             None,
+            false,
         );
         let original = legacy_pipeline(&device, &display.plain.layout);
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
@@ -272,6 +273,7 @@ fn gpu_exposure_zones_band_exposed_luminance_for_every_tone_map_and_gain() {
                 role: 1,
             },
             None,
+            false,
         );
         for inverse in [1.0_f32 / 16_000.0, 1.0, 2_500.0] {
             let gain = f64::from(PRE_EXPOSURE) * f64::from(inverse);

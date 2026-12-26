@@ -89,6 +89,8 @@ pub(crate) struct SurfacePresenter {
     extent_limit: u32,
     source_extent: [u32; 2],
     profile: SurfaceProfile,
+    /// See [`always_whole`](Self::always_whole).
+    whole: bool,
     owner: Arc<()>,
 }
 
@@ -140,6 +142,19 @@ fn record_present_resource(
 impl SurfacePresenter {
     pub(crate) fn profile(&self) -> SurfaceProfile {
         self.profile
+    }
+
+    /// Whether the pictures shown are always drawn at the surface's own size, so that nothing has to
+    /// enlarge them.
+    pub(crate) fn always_whole(&self) -> bool {
+        self.whole
+    }
+
+    /// This presenter, for pictures that are or are not [always whole](Self::always_whole).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn with_whole(mut self, whole: bool) -> Self {
+        self.whole = whole;
+        self
     }
 
     pub(crate) fn validate_output(
@@ -276,6 +291,7 @@ impl SurfacePresenter {
             extent_limit,
             source_extent,
             profile,
+            whole: false,
             owner: Arc::new(()),
         })
     }
@@ -395,6 +411,7 @@ impl PresenterInputs {
             extent_limit: self.extent_limit,
             source_extent,
             profile,
+            whole: false,
             owner: Arc::new(()),
         })
     }

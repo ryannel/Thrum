@@ -78,9 +78,23 @@ pub(super) fn display_selectors(tone_map: SdrToneMap, overlay: DisplayOverlay) -
     tone_map as u32 | (overlay as u32) << DISPLAY_OVERLAY_SHIFT
 }
 
-/// The text of a display pass, whose reads of the scene and film the last part says.
+/// The text of a display pass. `$picture` says how it reads the scene and what film that lands on, and
+/// `glow` that the lens's glow is added.
 macro_rules! display_text {
     ($picture:expr) => {
+        display_text!(@ $picture, wgsl!("synthetic/display/no_glow.wgsl"))
+    };
+    ($picture:expr, glow) => {
+        display_text!(
+            @ $picture,
+            concat!(
+                wgsl!("synthetic/camera_bloom/source.wgsl"),
+                "\n",
+                wgsl!("synthetic/display/glow.wgsl")
+            )
+        )
+    };
+    (@ $picture:expr, $glow:expr) => {
         concat!(
             wgsl!("synthetic/display/srgb.wgsl"),
             "\n",
@@ -92,6 +106,8 @@ macro_rules! display_text {
             "\n",
             wgsl!("synthetic_display.wgsl"),
             "\n",
+            $glow,
+            "\n",
             $picture
         )
     };
@@ -99,6 +115,8 @@ macro_rules! display_text {
 use display_text;
 
 pub(crate) const SHADER: &str = display_text!(wgsl!("synthetic/display/plain.wgsl"));
+/// The same for a picture with a glow.
+pub(crate) const GLOW_SHADER: &str = display_text!(wgsl!("synthetic/display/plain.wgsl"), glow);
 
 /// The uniform record a lens reads.
 const LENS_BYTES: u64 = 32;
@@ -193,6 +211,8 @@ impl DisplayReferredStage {
 #[derive(Clone)]
 pub(crate) struct SdrToneStage {
     key: PipelineKey,
+    /// Whether it adds a glow, which every input then has to hold.
+    glow: bool,
     plain: Tone,
     lens: Option<LensTone>,
     prepare_draws: bool,
@@ -232,6 +252,8 @@ pub(crate) struct PreToneInput {
     pub motion_extent: [u32; 2],
     /// Matching resolved exposure sample; never an independently derived gain.
     pub exposure: ResourceId,
+    /// What the lens's glow has gathered of the colour, at half its size.
+    pub glow: Option<ResourceId>,
     /// Source/output grid for this identity-preserving SDR stage.
     pub extent: [u32; 2],
 }
@@ -248,6 +270,8 @@ pub(crate) struct PreToneViews<'a> {
     pub motion: &'a wgpu::TextureView,
     /// Resolved exposure buffers, selected by the submitted frame's write side.
     pub exposure: &'a [wgpu::Buffer; 2],
+    /// The glow, for a stage that was prepared with one.
+    pub glow: Option<super::camera_bloom::Glow<'a>>,
 }
 
 /// Prepared input bindings retain the source resources for their GPU lifetime.
@@ -278,6 +302,14 @@ pub(crate) struct ToneOutput<'a> {
     pub exposure_side: usize,
 }
 
+impl PreToneInput {
+    /// The display's read of the glow.
+    pub(super) fn glow_read(&self) -> Option<Access> {
+        let glow = self.glow.clone()?;
+        Some(Access::new(glow, 0..1, AccessKind::SampledRead))
+    }
+}
+
 impl PreparedPreToneInput {
     /// Declared source identity for this binding; unchanged by surface resize.
     pub(crate) fn input(&self) -> &PreToneInput {
@@ -288,26 +320,32 @@ impl PreparedPreToneInput {
         pass: &CompiledPass,
         input: &PreToneInput,
     ) -> Result<(), RenderError> {
+        let reads = |resource: &ResourceId, kind| {
+            let mut reads = pass.reads.iter();
+            reads.any(|read| &read.resource == resource && read.kind == kind)
+        };
         for (resource, kind) in [
             (&input.colour, AccessKind::SampledRead),
             (&input.motion, AccessKind::SampledRead),
             (&input.exposure, AccessKind::UniformRead),
         ] {
-            if !pass
-                .reads
-                .iter()
-                .any(|a| &a.resource == resource && a.kind == kind)
-            {
+            if !reads(resource, kind) {
                 return Err(RenderError::GraphPassMismatch);
             }
+        }
+        if let Some(glow) = &input.glow
+            && !reads(glow, AccessKind::SampledRead)
+        {
+            return Err(RenderError::GraphPassMismatch);
         }
         Ok(())
     }
 }
 
 impl Tone {
-    /// `lens` is the text to draw through one, whose bindings follow the plain ones.
-    fn new(device: &crate::runtime::DeviceSite, lens: Option<&str>) -> Self {
+    /// `lens` is the text to draw through one. Its bindings follow the plain ones, and those of the glow
+    /// follow them.
+    fn new(device: &crate::runtime::DeviceSite, lens: Option<&str>, glow: bool) -> Self {
         let mut entries = vec![
             binding::texture(
                 0,
@@ -335,6 +373,9 @@ impl Tone {
                 binding::uniform(4, wgpu::ShaderStages::FRAGMENT, LENS_BYTES),
             ]);
         }
+        if glow {
+            entries.extend(super::camera_bloom::Glow::layout(5));
+        }
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("synthetic display layout"),
             entries: &entries,
@@ -354,6 +395,8 @@ impl Tone {
             crate::shaders::compile_lens(device, "display through a lens", text)
         } else if pattern {
             crate::shaders::Shader::DisplayPattern.compile(device, "synthetic authored SDR display")
+        } else if glow {
+            crate::shaders::Shader::DisplayGlow.compile(device, "synthetic authored SDR display")
         } else {
             crate::shaders::Shader::Display.compile(device, "synthetic authored SDR display")
         };
@@ -379,6 +422,8 @@ impl Tone {
         lens: &[wgpu::BindGroupEntry<'_>],
         record: bool,
     ) -> ToneInput {
+        let mut extra = lens.to_vec();
+        extra.extend(views.glow.iter().flat_map(|glow| glow.entries(5)));
         let groups = views.exposure.each_ref().map(|exposure| {
             prepare_group(
                 device,
@@ -386,7 +431,7 @@ impl Tone {
                 views.colour,
                 views.motion,
                 exposure,
-                lens,
+                &extra,
             )
         });
         let sdr_draws = record.then(|| {
@@ -419,12 +464,14 @@ impl SdrToneStage {
         device: &crate::runtime::DeviceSite,
         key: PipelineKey,
         lens: Option<LensShader>,
+        glow: bool,
     ) -> Self {
         Self {
             key,
-            plain: Tone::new(device, None),
+            glow,
+            plain: Tone::new(device, None, glow),
             lens: lens.map(|lens| LensTone {
-                tone: Tone::new(device, Some(&lens.source())),
+                tone: Tone::new(device, Some(&lens.source(glow)), glow),
                 filter: device.create_sampler(&wgpu::SamplerDescriptor {
                     label: Some("lens"),
                     // Blue is read from a little outside the picture at its edge.
@@ -526,6 +573,9 @@ impl SdrToneStage {
         }) {
             return Err(RenderError::GraphPassMismatch);
         }
+        if input.glow.is_some() != self.glow || views.glow.is_some() != self.glow {
+            return Err(RenderError::GraphPassMismatch);
+        }
         Ok(PreparedPreToneInput {
             colour: views.colour.clone(),
             plain: self.plain.bind(device, views, &[], self.prepare_draws),
@@ -603,6 +653,7 @@ impl SdrToneStage {
                     Access::new(output.clone(), 0..1, AccessKind::AttachmentClear),
                 ]
                 .into_iter()
+                .chain(input.glow_read())
                 .chain(
                     ray_structure.map(|resource| Access::new(resource, 0..1, AccessKind::RayQuery)),
                 )

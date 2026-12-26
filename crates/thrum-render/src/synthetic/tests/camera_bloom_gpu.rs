@@ -12,7 +12,7 @@ use crate::graph::{
 };
 use crate::pass_key::PassKey;
 use crate::present::{SurfacePresenter, SurfaceProfile};
-use crate::synthetic::camera_bloom::{BloomPipelines, BloomResources, BloomTarget};
+use crate::synthetic::camera_bloom::{BloomPipelines, BloomResources, BloomTarget, Glow};
 use crate::test_device::Opened;
 use wgpu::util::DeviceExt;
 
@@ -356,11 +356,7 @@ fn off_creates_nothing_and_matches_bytes_on_taau_and_metalfx_sdr_and_edr() {
             );
         }
         let report = gpu.capabilities.site().ledger().report();
-        for label in [
-            "camera bloom downsample",
-            "camera bloom upsample",
-            "camera bloom composite",
-        ] {
+        for label in ["camera bloom downsample", "camera bloom upsample"] {
             assert!(
                 report.named_pipelines.get(label).copied().unwrap_or(0) >= 1,
                 "expected DeviceSite pipeline '{label}' to be created when bloom is on"
@@ -383,6 +379,111 @@ fn off_creates_nothing_and_matches_bytes_on_taau_and_metalfx_sdr_and_edr() {
             "EDR output must be byte-identical on {reconstruction:?}"
         );
     }
+}
+
+/// The picture with its glow as the display pass reads it, before any tone.
+fn with_glow(
+    gpu: &Opened,
+    encoder: &mut wgpu::CommandEncoder,
+    input: &wgpu::Texture,
+    glow: Glow<'_>,
+) -> wgpu::Texture {
+    use crate::shaders::wgsl;
+    let device = &gpu.device;
+    let source = [
+        wgsl!("synthetic/camera_bloom/source.wgsl"),
+        wgsl!("synthetic/display/glow.wgsl"),
+        "@group(0) @binding(0) var scene: texture_2d<f32>;
+        @vertex fn vertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+            return vec4(f32((i << 1u) & 2u) * 2.0 - 1.0, f32(i & 2u) * 2.0 - 1.0, 0.0, 1.0);
+        }
+        @fragment fn fragment(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+            let colour = textureLoad(scene, vec2<i32>(at.xy), 0).rgb;
+            return vec4(picture_glow(colour, at.xy / vec2<f32>(textureDimensions(scene))), 1.0);
+        }",
+    ]
+    .concat();
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(source.into()),
+    });
+    let mut layout = vec![crate::binding::texture(
+        0,
+        wgpu::ShaderStages::FRAGMENT,
+        wgpu::TextureSampleType::Float { filterable: false },
+        wgpu::TextureViewDimension::D2,
+    )];
+    layout.extend(Glow::layout(5));
+    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: None,
+        entries: &layout,
+    });
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: None,
+        bind_group_layouts: &[Some(&layout)],
+        immediate_size: 0,
+    });
+    let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: None,
+        layout: Some(&pipeline_layout),
+        vertex: wgpu::VertexState {
+            module: &module,
+            entry_point: Some("vertex"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &[],
+        },
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &module,
+            entry_point: Some("fragment"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            targets: &[Some(SCENE_FORMAT.into())],
+        }),
+        multiview_mask: None,
+        cache: None,
+    });
+    let scene = input.create_view(&wgpu::TextureViewDescriptor::default());
+    let mut entries = vec![wgpu::BindGroupEntry {
+        binding: 0,
+        resource: wgpu::BindingResource::TextureView(&scene),
+    }];
+    entries.extend(glow.entries(5));
+    let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: None,
+        layout: &layout,
+        entries: &entries,
+    });
+    let output = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("camera bloom test picture"),
+        size: input.size(),
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: SCENE_FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
+    let view = output.create_view(&wgpu::TextureViewDescriptor::default());
+    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: None,
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: &view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations::default(),
+        })],
+        depth_stencil_attachment: None,
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    });
+    pass.set_pipeline(&pipeline);
+    pass.set_bind_group(0, &group, &[]);
+    pass.draw(0..3, 0..1);
+    drop(pass);
+    output
 }
 
 fn run_bloom_standalone(gpu: &Opened, input_pixels: &[[f32; 4]], intensity: f32) -> Vec<[f32; 4]> {
@@ -455,19 +556,22 @@ fn run_bloom_standalone(gpu: &Opened, input_pixels: &[[f32; 4]], intensity: f32)
         [w, h],
     )
     .unwrap();
-    let _readback_pass = graph.declare(
+    let shown = graph.declare(
         PassKey::Readback,
         PassBody {
             scope: PassScope::View(1),
             pipeline: None,
             accesses: vec![Access::new(
-                resources.output.clone(),
+                resources.mips[0].clone(),
                 0..1,
-                AccessKind::CopyRead,
+                AccessKind::SampledRead,
             )],
             external_side_effect: true,
         },
     );
+    graph
+        .select_producer(resources.last, shown, &resources.mips[0])
+        .unwrap();
     let compiled = graph.compile(generation, &keys).unwrap();
     let textures = GraphTextures::new(&gpu.device, &compiled, Recipe::Portable);
     let target = BloomTarget::new(
@@ -498,8 +602,8 @@ fn run_bloom_standalone(gpu: &Opened, input_pixels: &[[f32; 4]], intensity: f32)
                 .unwrap();
         }
     }
-    let out_tex = textures.texture(&resources.output).unwrap();
-    let raw = readback_rgba16f(&gpu.device, &gpu.queue, Vec::new(), encoder, out_tex);
+    let out_tex = with_glow(gpu, &mut encoder, &input_tex, target.glow());
+    let raw = readback_rgba16f(&gpu.device, &gpu.queue, Vec::new(), encoder, &out_tex);
     let words: &[u16] = bytemuck::cast_slice(&raw);
     words
         .as_chunks::<4>()

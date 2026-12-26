@@ -102,8 +102,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             &self.prepared,
             &self.queue,
             self.render_extent,
-            self.presenter.is_some(),
-            self.presenter.as_ref().map(SurfacePresenter::profile),
+            self.destination(),
             self.slots[0].target.capture_source(),
         )
         .and_then(|mut slots| {

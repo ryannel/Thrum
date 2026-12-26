@@ -595,15 +595,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             }
             let mut slots = super::preparation::TargetPreparation::new(&self.prepared)
                 .with_depth_copy(depth)
-                .prepare_slots(
-                    &self.queue,
-                    self.render_extent,
-                    self.presenter.is_some(),
-                    self.presenter.as_ref().map(SurfacePresenter::profile),
-                    source,
-                    None,
-                    Some(limits),
-                )?;
+                .shown_on(self.destination())
+                .prepare_slots(&self.queue, self.render_extent, source, None, Some(limits))?;
             super::preparation::bind_presenter(
                 &self.prepared,
                 &mut slots,

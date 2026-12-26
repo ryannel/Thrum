@@ -79,8 +79,7 @@ use the jittered matrix, and anything that computes motion the other one.
 
 Targets are allocated at the output extent, and a scale step moves the viewport, the scissor and some uniforms. So the
 governor can step on any frame without a new texture, bind group or pipeline. `dynamic_scale.rs` in `thrum-render/tests/`
-counts the created objects. In views with volumetric air TAAU has a faster pipeline for full scale, prepared beside the
-general one, so crossing 100 % compiles nothing either. The cost is memory: at 50 % the targets are still full size.
+counts the created objects. TAAU has a faster pipeline for full scale, prepared beside the general one, so crossing 100 % compiles nothing either. The cost is memory: at 50 % the targets are still full size.
 
 ### TAAU is the portable reconstructor, and it keeps coverage
 
@@ -95,6 +94,15 @@ nominal history weight of 0.97. These choices exist for reasons that are easy to
   there may hold any share of both surfaces. Only a surface in front of both, which has moved away, is refused. Matching the
   history to this frame's one sample threw it away on every other frame. History weighs 0.88 there once the picture moves,
   because each frame of movement resamples it.
+- **A lamp that comes on is seen at an edge too.** What an edge held in the dark is a possible mixture of the lit wall and
+  the dark pane before it, so nothing refused it, and a dark line stood round the pane for half a second. Now the pass
+  holds the middle one of the new samples round an edge against the brightest and the darkest of the history there, and
+  lets go of what is much too dark or too bright (`silhouette_change`). Something thinner than the jitter finds in each
+  picture is never in the middle, and keeps its history. In the picture in which a lamp jumps (`jumped` in `cluster.rs`)
+  the outermost samples are asked wherever that lamp may reach, and the slightest crease counts as an edge: pixels that
+  did neither stood as dark dots along the foot of a wall.
+- **The shadow of a lamp that is carried keeps four fifths of its history.** Held to the new picture's neighbourhood, that
+  history is at most a pixel behind. Without it the shadow had a ragged rim. A lamp that jumps still drops all of it.
 - **Below full scale an edge keeps two layers.** A history texel holds either colour and a depth, or two depths and how much
   the nearer covers. The sign of its alpha says which, so never filter it as plain colour. A thin post at half scale is
   missed by most jitters, and the pair lets it survive those frames.
@@ -120,6 +128,31 @@ MetalFX still sees the true exposure ratio between frames. It averages and clips
 white. The quarter keeps highlights apart up to about a thousand times white, and the glow takes little more than that from
 any texel. Do not raise the pre-exposure to reach brighter ones: at 428 the picture sat in the straight part of the curve,
 edges were twice as far from a supersampled picture, and a still one shimmered.
+
+### A picture drawn whole is rebuilt by TAAU
+
+A full screen that the governor has brought down to two thirds draws every pixel that it shows, and the layer stretches
+the picture. There is nothing to enlarge then, and MetalFX does no more than smooth edges. It needs a command buffer of its
+own for that, and the passes on either side wait for it. TAAU's full-scale pipeline takes 1.4 to 1.8 ms less of each
+picture (M3 Max, 2304 × 1490, 26 December 2026), and its edges lie nearer to a supersampled picture and move less
+(`still_edges_are_smooth_and_stay_still` in `tests/metalfx_reset.rs`). So such targets are built with the TAAU twin alone
+(`always_whole` in `governor.rs`, `TwinReason::AlwaysWhole`), and hold no history of MetalFX's.
+
+### Pictures made up between those that are drawn
+
+A player can have every second picture made up by MetalFX's frame interpolator, which gives a scene that takes 10 ms a
+picture on a 120 Hz panel every refresh. It is `makes_up` of a player's window settings, off to begin with, because a
+picture that lies between two others can only be shown once the second is drawn. So everything is seen a refresh later.
+
+- **It works on the finished picture without its interface,** so no word on the screen is bent. The drawn picture goes into
+  a texture, `MTLFXFrameInterpolator` makes the one before it from that and the last, and the interface is drawn over both
+  (`render/runtime/between.rs`, `apple_tile/metalfx/between.rs`).
+- **The two go to the screen as two presents.** The made-up one waits for the drawable of its refresh and the drawn one
+  for the next (`present_drawn` in `app/app/render_actor.rs`). The display link keeps the panel's rate while the game
+  draws at half of it.
+- **The governor plans with what is left.** The interpolator's time comes off the two refreshes that a drawn picture has.
+- **It runs where a Mac offers it:** macOS 26, a chip that MetalFX supports, a screen in extended range and a 3D game.
+  Anywhere else the setting does nothing.
 
 ### History is accepted when the frame is submitted
 
@@ -203,13 +236,24 @@ panel cannot be kept up with, it asks for half, because an uneven 80 frames a se
 fixed-rate view also refuses a target that has passed or an interval already served, so it never shows two frames in one
 interval and none in the next.
 
-The output scale is the size the picture is rebuilt for before the layer stretches it over the panel. MetalFX, bloom and the
-display pass all work at that size, whatever the picture is drawn at, so no render scale lowers what they cost. A full
+The output scale is the size the picture is rebuilt for before the layer stretches it over the panel. The rebuilder, bloom
+and the display pass all work at that size, whatever the picture is drawn at, so no render scale lowers what they cost. A full
 screen on a panel faster than 60 Hz starts with the whole panel. When the governor has drawn the picture at two thirds and
 the graphics chip is still too slow for half a second, the output comes down to two thirds as well
 (`FittedOutput` in `app/app/output_scale.rs`). The picture keeps every drawn pixel and loses only the scaler's sharpening.
-On an M3 Max with its 3456×2234 panel, drawn at 2304×1490 both times (24 December 2026), that took a yard from 19.0 to
-14.9 ms, a town of 5,000 solids from 20.2 to 15.9 ms and a street of 12 lamps from 22.7 to 19.4 ms. It stays down until the
+There an M3 Max takes these milliseconds for a picture with the standard look, at 2304×1490 (26 December 2026, in turns,
+nothing else drawing). A 120 Hz panel leaves 8.33, and the governor aims at 7.08.
+
+| Scene | Before quads shared their work | Now | Everything given up |
+|---|---|---|---|
+| Yard | 12.6 | 7.7 | 7.0 |
+| Town of 5,000 solids | 14.1 | 8.9 | 8.0 |
+| Street of 12 lamps | 18.2 | 12.0 | 9.1 |
+| Room of four lamps | 21.4 | 13.5 | 11.0 |
+
+Played at 120 a second for 20 s with everything given up and nothing else running, the yard got a picture for all
+but 4 of 2,400 refreshes. The town missed 297, the street 287 and the room 625, so those three settle at 60. The yard has a
+millisecond to spare: beside a Mac's other builds it missed 87 to 285. The output stays down until the
 full screen or the display is left, because new targets take a moment to build and going back would bring the load back. The
 owner's floor for the output scale is 67 %. v1-game's `THRUM_MAC_OUTPUT_SCALE` and `THRUM_MAC_FRAME_RATE` force either. A 2D
 view always uses 100 %. Below 100 % the interface is drawn at the output size too, and pointer positions, which are in
@@ -300,4 +344,5 @@ rail at half scale and a slow pan over foliage. `node scripts/check_v1_browser.m
   shimmer at 50 %.
 - Nothing here has run on a real iPhone. Its shell now sends the governor the screen's refresh and the phone's heat.
 - Only v1-game passes a store of cooked pipelines (`Config::metal_preparation`). Games made with the SDK compile from WGSL.
-- Full screen at 120 Hz has not been reached. [The roadmap](../ROADMAP.md) says when it matters.
+- Full screen at 120 Hz is reached by the yard alone, and only timed off-screen. Nobody has yet watched a panel for a
+  minute with `--thrum-full-screen 60`. [The roadmap](../ROADMAP.md) says when it matters.

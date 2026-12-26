@@ -478,7 +478,7 @@ impl SceneContext<'_> {
             return Ok(());
         }
         let (colour, colour_view) = if pre_tone {
-            super::camera_bloom::before_chain(self.graph_ids, self.target)
+            (&self.graph_ids.pre_tone.colour, &self.target.display.colour)
         } else {
             (&self.graph_ids.scene, &self.target.scene_view)
         };

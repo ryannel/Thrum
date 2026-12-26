@@ -23,7 +23,7 @@ pub struct VisualPrepareInputs {
     pub(super) capabilities: DeviceCapabilities,
     pub(super) scene: SyntheticScene,
     pub(super) retained_ray_meshes: Option<RetainedRayMeshes>,
-    pub(super) surface: bool,
+    pub(super) destination: preparation::Destination,
     pub(super) contribution_passes: ContributionPasses,
     pub(super) contribution_owners: crate::timing::ContributionOwners,
     pub(super) effect_graph: crate::contribution::EffectGraph,
@@ -99,7 +99,11 @@ impl VisualPrepareInputs {
                         lighting,
                         exposure,
                         self.render_extent,
-                        self.surface || surface_profile.is_some(),
+                        if surface_profile.is_some() {
+                            preparation::Destination::surface(true)
+                        } else {
+                            self.destination
+                        },
                         passes,
                         owners,
                         graph,

@@ -311,9 +311,10 @@ through an open hull.
 | `Standard` | It also mirrors land that the camera does not see, and the Sun draws a net of light on the bed. A game has this with nothing set. |
 | `Fine` | Every ripple, a sharper mirror and a finer net, for water that is looked at from near by. |
 
-In Chrome the net of light takes images that the rest of the scene needs. Beside a lake that the Sun lights, a
-smooth floor there mirrors only the sky, and the `status` tool says so. `WaterDetail::Simple` gives the floor its
-reflections back.
+A page has as many images for its light as its browser gives it. Chrome on a Mac gives 48, which is enough for
+everything. Every browser gives at least 16, and beside a lake that the Sun lights those run out: the net of light
+takes some, and a smooth floor there then mirrors only the sky. The `status` tool says so, and `WaterDetail::Simple`
+gives the floor its reflections back.
 
 ```rust
 use thrum::prelude::*;

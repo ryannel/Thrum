@@ -8,6 +8,8 @@ use crate::{
 };
 
 #[cfg(any(test, target_os = "macos", target_os = "ios"))]
+pub(crate) mod counted_loops;
+#[cfg(any(test, target_os = "macos", target_os = "ios"))]
 mod covered_edges;
 
 pub(crate) const CLUSTER_PROBE_WORKGROUP: u32 = 64;
@@ -192,6 +194,7 @@ macro_rules! wgsl {
             $crate::shaders::wgsl!("records/shadow_cascades.wgsl"),
             $crate::shaders::wgsl!(@file "records/cluster_head.wgsl"),
             $crate::shaders::wgsl!(@file "synthetic/plant_dissolve.wgsl"),
+            $crate::shaders::wgsl!(@file "synthetic/forward/quad.wgsl"),
             "\n// thrum-wgsl-source: synthetic.wgsl\n",
             $crate::shaders::wgsl!(@bytes "synthetic.wgsl"),
             $crate::shaders::wgsl!(@bytes "synthetic/forward/material_surface.wgsl"),
@@ -251,7 +254,7 @@ macro_rules! wgsl {
         concat!(
             "\n// thrum-wgsl-source: synthetic_environment.wgsl\n",
             $crate::shaders::wgsl!(@bytes "synthetic_environment.wgsl"),
-            $crate::shaders::wgsl!(@environment_terms $decode, "    if nov<=0.0 { return vec3(0.0); }\n"),
+            $crate::shaders::wgsl!(@environment_terms $decode, "    if nov<=0.0 || far_field.x>1e30 { return vec3(0.0); }\n"),
             "    return ",
             $crate::shaders::wgsl!(@unoccluded_environment),
             ";\n}\n",
@@ -265,7 +268,7 @@ macro_rules! wgsl {
     (@ambient_environment_terms $decode:literal) => {
         concat!(
             $crate::shaders::wgsl!(@bytes "synthetic/raytrace/ambient_environment_entry.wgsl"),
-            $crate::shaders::wgsl!(@environment_terms $decode, "    if nov<=0.0 { return AmbientResponse(vec3(0.0), vec3(0.0)); }\n"),
+            $crate::shaders::wgsl!(@environment_terms $decode, "    if nov<=0.0 || far_field.x>1e30 { return AmbientResponse(vec3(0.0), vec3(0.0)); }\n"),
             "\n    let unoccluded = ",
             $crate::shaders::wgsl!(@unoccluded_environment),
             ";\n",
@@ -705,6 +708,7 @@ macro_rules! shader_catalog {
 
 shader_catalog! {
     Present => wgsl!("present.wgsl");
+    Between => wgsl!("between.wgsl");
     Sprite => format!(
         "const SPRITE_MAX_MIP: f32 = {}.0;\nconst SPRITE_GUTTER: f32 = {}.0;\nconst SPRITE_PIXEL: u32 = {}u;\nconst SPRITE_DISC: u32 = {}u;\nconst SPRITE_BOX: u32 = {}u;\nconst SPRITE_PLATE: u32 = {}u;\nconst SPRITE_GLYPH: u32 = {}u;\nconst SPRITE_PIXEL_FILTER_RADIUS: f32 = {:?};\n{}{}",
         crate::sprite::SHEET_MAX_MIP,
@@ -770,15 +774,18 @@ shader_catalog! {
     ScreenOcclusion => concat!(
         wgsl!("synthetic/raytrace/ambient_common.wgsl"),
         wgsl!("synthetic/screen_occlusion.wgsl"),
-        "fn sample_contact(position: vec2<f32>, delta: vec3<f32>, falloff: f32, cosine: f32, sectors: u32) {}
-         fn store_contact(texel: vec2<i32>, value: vec4<f32>) { textureStore(gathered, texel, value); }",
+        "fn sample_contact(position: vec2<f32>, normal: vec3<f32>, delta: vec3<f32>, falloff: f32, cosine: f32, sectors: u32) {}
+         fn store_contact(texel: vec2<i32>, visibility: f32) { textureStore(gathered_out, texel, vec4(0.0, 0.0, 0.0, visibility)); }",
     );
     ScreenBounce => concat!(
         wgsl!("synthetic/raytrace/ambient_common.wgsl"),
         wgsl!("synthetic/screen_occlusion.wgsl"),
         wgsl!("synthetic/screen_bounce.wgsl"),
     );
-    CameraBloom => wgsl!("synthetic/camera_bloom.wgsl");
+    CameraBloom => concat!(
+        wgsl!("synthetic/camera_bloom/source.wgsl"),
+        wgsl!("synthetic/camera_bloom.wgsl"),
+    );
     CameraEye => concat!(
         wgsl!(@lighting_constants),
         include_str!(concat!(env!("OUT_DIR"), "/exposure_modes.wgsl")),
@@ -786,7 +793,10 @@ shader_catalog! {
         wgsl!("synthetic/exposure_light.wgsl"),
         wgsl!("synthetic/camera_eye.wgsl")
     );
-    ScreenReflectionCopy => wgsl!("synthetic/screen_reflection/copy.wgsl");
+    ScreenReflectionCopy => concat!(
+        wgsl!("synthetic/screen_reflection/kept.wgsl"),
+        wgsl!("synthetic/screen_reflection/copy.wgsl"),
+    );
     CopyMarker => wgsl!("synthetic/readback/copy_marker.wgsl");
     Visibility => visibility_source();
     Pyramid => concat!(
@@ -805,6 +815,7 @@ shader_catalog! {
     Reference => wgsl!("synthetic/reference.wgsl");
     DisplayReferred => crate::synthetic::display::DISPLAY_REFERRED_SHADER;
     Display => crate::synthetic::display::SHADER;
+    DisplayGlow => crate::synthetic::display::GLOW_SHADER;
     DisplayPattern => wgsl!("synthetic/display/capture_pattern.wgsl");
     Stars => crate::synthetic::stars::shader_source();
     VolumeStars => format!(
@@ -1063,7 +1074,10 @@ impl crate::runtime::DeviceSite {
             _ => None,
         });
         #[cfg(any(target_os = "macos", target_os = "ios"))]
-        let desc = self.without_masks(desc);
+        let shader = self.create_metal_module(desc);
+        #[cfg(target_arch = "wasm32")]
+        let shader = wgpu::Device::create_shader_module(self, for_browser(desc));
+        #[cfg(not(any(target_os = "macos", target_os = "ios", target_arch = "wasm32")))]
         let shader = wgpu::Device::create_shader_module(self, desc);
         #[cfg(native_pinned_metal)]
         if let (Some(preparation), Some(source)) = (preparation, source) {
@@ -1081,30 +1095,51 @@ impl crate::runtime::DeviceSite {
         wgpu::Device::create_shader_module(self, desc)
     }
 
-    /// On Metal, keep the edges of an opaque shader's triangles by its barycentric coordinates and
-    /// not by a sample mask, so that what lies behind it isn't shaded.
+    /// Leave out what a shader does not need on Metal: the sample mask that keeps the edges of an
+    /// opaque entry's triangles, which hides nothing behind it, and a count in loops that end anyway.
     #[cfg(any(target_os = "macos", target_os = "ios"))]
-    fn without_masks<'a>(
-        &self,
-        desc: wgpu::ShaderModuleDescriptor<'a>,
-    ) -> wgpu::ShaderModuleDescriptor<'a> {
-        if !self
-            .features()
-            .contains(wgpu::Features::SHADER_BARYCENTRICS)
-        {
-            return desc;
-        }
+    #[expect(
+        unsafe_code,
+        reason = "wgpu takes a shader without its loop counts only on the caller's word"
+    )]
+    fn create_metal_module(&self, desc: wgpu::ShaderModuleDescriptor<'_>) -> wgpu::ShaderModule {
         let wgpu::ShaderSource::Wgsl(source) = &desc.source else {
-            return desc;
+            return wgpu::Device::create_shader_module(self, desc);
         };
-        let Some(module) = covered_edges::without_masks(source) else {
-            return desc;
+        // What doesn't parse is refused below, in its own words.
+        let Ok(mut module) = wgpu::naga::front::wgsl::parse_str(source) else {
+            return wgpu::Device::create_shader_module(self, desc);
         };
-        wgpu::ShaderModuleDescriptor {
-            label: desc.label,
-            source: wgpu::ShaderSource::Naga(Cow::Owned(module)),
-        }
+        let mut checks = wgpu::ShaderRuntimeChecks::checked();
+        checks.force_loop_bounding = !counted_loops::all_end(&module);
+        let barycentrics = self
+            .features()
+            .contains(wgpu::Features::SHADER_BARYCENTRICS);
+        let desc = if barycentrics && covered_edges::without_masks(&mut module) {
+            wgpu::ShaderModuleDescriptor {
+                label: desc.label,
+                source: wgpu::ShaderSource::Naga(Cow::Owned(module)),
+            }
+        } else {
+            desc
+        };
+        // SAFETY: Every check stays but the one that ends endless loops, and each loop here counts to a
+        // bound or follows a ray query to its end.
+        unsafe { self.create_shader_module_trusted(desc, checks) }
     }
+}
+
+/// A browser refuses a slope that it cannot prove every pixel of a quad to ask for. The shaders whose quads
+/// share work (`forward/quad.wgsl`) say themselves which pixels come by, so there it need not.
+#[cfg(any(target_arch = "wasm32", test))]
+fn for_browser(mut desc: wgpu::ShaderModuleDescriptor<'_>) -> wgpu::ShaderModuleDescriptor<'_> {
+    if let wgpu::ShaderSource::Wgsl(source) = &mut desc.source
+        && source.contains("fn quad_sum(")
+    {
+        // On the first line, which keeps the numbers of the others.
+        *source = format!("diagnostic(off, derivative_uniformity); {source}").into();
+    }
+    desc
 }
 
 /// Create a native module from the stage record and Metal library from the local cook.
@@ -1410,6 +1445,24 @@ mod tests {
         AERIAL_WORKGROUP_EDGE, ATMOSPHERE_EXTENTS, HISTORY_WORKGROUP, LUT_WORKGROUP_EDGE,
         PYRAMID_WORKGROUP_EDGE, RECONSTRUCTION_WORKGROUP_EDGE,
     };
+
+    #[test]
+    fn a_browser_is_told_only_of_shaders_whose_quads_share_work() {
+        let told = |source: &'static str| {
+            let desc = super::for_browser(wgpu::ShaderModuleDescriptor {
+                label: None,
+                source: wgpu::ShaderSource::Wgsl(source.into()),
+            });
+            match desc.source {
+                wgpu::ShaderSource::Wgsl(source) => source.into_owned(),
+                _ => unreachable!("it stays text"),
+            }
+        };
+        assert_eq!(told("fn alone() {}"), "fn alone() {}");
+        let quad = told(super::wgsl!("synthetic/forward/quad.wgsl"));
+        assert!(quad.starts_with("diagnostic(off, derivative_uniformity); "));
+        wgpu::naga::front::wgsl::parse_str(&quad).expect("a directive that a parser knows");
+    }
 
     #[test]
     fn a_band_less_receiver_keeps_its_field_and_storage_charts() {

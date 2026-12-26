@@ -294,17 +294,20 @@ assert!(witness > 40, "its shadow must fall on visible ground");
 assert_eq!(mismatch, 0, "normal selection must reproduce the bypassed shadow");
 
 // C. Caster edge: the tree is off screen and its still-air shadow stops short of the visible
-// ground; the gale bends the crown toward the frame and its shadow tip reaches it.
+// ground; the gale bends the crown toward the frame and its shadow tip reaches it. The ground's own
+// shadow has an edge in view, where four pixels decide together what is dark. A tree that stands
+// elsewhere can tip one of them by 8 steps of 255, which is no shadow of the tree.
+let arrived = |pixels: usize| pixels > 4;
 let mut caster = None;
 for step in 0..24 {
     let pose = looking_down("caster-edge-shadow", 11.0 + 0.25 * step as f32);
     let (rest, _, draws) = check([&mut normal, &mut bypassed, &mut bare], pose, still);
     assert_eq!(draws.instances, 0, "the caster-edge tree must be off screen");
-    if rest > 0 {
+    if arrived(rest) {
         continue;
     }
     let (bent, mismatch, _) = check([&mut normal, &mut bypassed, &mut bare], pose, gale);
-    if bent > 0 {
+    if arrived(bent) {
         assert_eq!(mismatch, 0, "normal selection must keep the bent tip's shadow");
         caster = Some(pose.offset);
         break;

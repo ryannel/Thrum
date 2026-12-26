@@ -11,6 +11,18 @@ fn caster_gap(index: u32, receiver: CascadeReceiver, texel: vec2<i32>, size: f32
     return gap / receiver.metres_to_depth;
 }
 
+// How much light four neighbouring texels let by, from the upper left one, row by row.
+fn filter_cell(layer: u32, receiver: CascadeReceiver, first: vec2<f32>, size: f32,
+    lower: f32, upper: f32, phase: vec2<f32>) -> vec4<f32> {
+    var lit = vec4(0.0);
+    for (var corner = 0u; corner < 4u; corner++) {
+        let at = clamp(first + vec2(f32(corner & 1u), f32(corner >> 1u)), vec2(0.0), vec2(size - 1.0));
+        let gap = caster_gap(layer, receiver, vec2<i32>(at), size, phase);
+        lit[corner] = select(0.0, 1.0, gap <= lower || gap > upper);
+    }
+    return lit;
+}
+
 // For the minimum footprint each map texel is integrated once. Fractional
 // footprint coverage keeps the ramp continuous across the snapped raster.
 fn contact_filter(layer: u32, receiver: CascadeReceiver, size: f32, lower: f32, upper: f32,

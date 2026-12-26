@@ -1,6 +1,6 @@
-//! Camera chain HDR lens bloom (Jimenez 2014): halving 13-tap downsample chain,
-//! additive 9-tap tent upsample chain, and energy-preserving mix into scene-linear
-//! colour at output extent, between reconstruction and the display pass.
+//! Camera chain HDR lens bloom (Jimenez 2014): halving 13-tap downsample chain and additive
+//! 9-tap tent upsample chain between reconstruction and the display pass, which adds the glow
+//! to the picture as it reads it and keeps the picture's summed light.
 
 use std::collections::BTreeSet;
 
@@ -21,12 +21,12 @@ use crate::timing::GpuTimings;
 /// Maximum halving mip levels in the bloom pyramid.
 pub(crate) const MAX_MIPS: usize = 8;
 
-const COMPOSITE_BYTES: u64 = size_of::<BloomCompositeParams>() as u64;
+const GLOW_BYTES: u64 = size_of::<GlowParams>() as u64;
 
-/// Uniform parameters for the bloom composite pass.
+/// How much glow the display pass adds.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
-pub(crate) struct BloomCompositeParams {
+pub(crate) struct GlowParams {
     pub intensity: f32,
     pub inv_weight: f32,
     pub padding0: f32,
@@ -41,8 +41,6 @@ pub(crate) enum BloomStage {
     Downsample(u32),
     /// 9-tap tent upsample of the sum so far from `level + 1`, added to `level`.
     Upsample(u32),
-    /// Energy-preserving mix of `mip[0]` with the input scene-linear image.
-    Composite,
 }
 
 const DOWNSAMPLE_NAMES: [&str; MAX_MIPS] = [
@@ -72,17 +70,15 @@ impl BloomStage {
         match self {
             Self::Downsample(level) => DOWNSAMPLE_NAMES[level as usize],
             Self::Upsample(level) => UPSAMPLE_NAMES[level as usize],
-            Self::Composite => "camera bloom composite",
         }
     }
 
     /// Pipeline role slot within `PipelineRole::CameraBloom`.
     pub(crate) const fn slot(self) -> u32 {
         match self {
-            Self::Downsample(0) => 3,
+            Self::Downsample(0) => 2,
             Self::Downsample(_) => 0,
             Self::Upsample(_) => 1,
-            Self::Composite => 2,
         }
     }
 }
@@ -116,9 +112,7 @@ pub(crate) struct BloomPipelines {
     prefilter: crate::runtime::RenderPipeline,
     downsample: crate::runtime::RenderPipeline,
     upsample: crate::runtime::RenderPipeline,
-    composite: crate::runtime::RenderPipeline,
     filter_layout: PipelineInput<wgpu::BindGroupLayout>,
-    composite_layout: PipelineInput<wgpu::BindGroupLayout>,
     sampler: wgpu::Sampler,
 }
 
@@ -141,37 +135,9 @@ impl BloomPipelines {
                 ),
             ],
         });
-        let composite_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("camera bloom composite layout"),
-            entries: &[
-                binding::texture(
-                    0,
-                    wgpu::ShaderStages::FRAGMENT,
-                    wgpu::TextureSampleType::Float { filterable: true },
-                    wgpu::TextureViewDimension::D2,
-                ),
-                binding::sampler(
-                    1,
-                    wgpu::ShaderStages::FRAGMENT,
-                    wgpu::SamplerBindingType::Filtering,
-                ),
-                binding::texture(
-                    2,
-                    wgpu::ShaderStages::FRAGMENT,
-                    wgpu::TextureSampleType::Float { filterable: false },
-                    wgpu::TextureViewDimension::D2,
-                ),
-                binding::uniform(3, wgpu::ShaderStages::FRAGMENT, COMPOSITE_BYTES),
-            ],
-        });
         let filter_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("camera bloom filter"),
             bind_group_layouts: &[Some(&filter_layout)],
-            immediate_size: 0,
-        });
-        let composite_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("camera bloom composite"),
-            bind_group_layouts: &[Some(&composite_layout)],
             immediate_size: 0,
         });
         let prefilter = render_pipeline(
@@ -205,14 +171,6 @@ impl BloomPipelines {
                 alpha: wgpu::BlendComponent::REPLACE,
             }),
         );
-        let composite = render_pipeline(
-            device,
-            &shader,
-            &composite_pl,
-            "camera bloom composite",
-            "composite_fragment",
-            None,
-        );
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("camera bloom linear sampler"),
             // Mirrored edges hand back exactly the light a symmetric filter would lose past the
@@ -229,9 +187,7 @@ impl BloomPipelines {
             prefilter,
             downsample,
             upsample,
-            composite,
             filter_layout,
-            composite_layout,
             sampler,
         }
     }
@@ -239,16 +195,14 @@ impl BloomPipelines {
 
 /// Graph resource IDs owned by one compiled bloom stage.
 pub(crate) struct BloomResources {
-    /// The image the chain reads, on which effects before tone are drawn.
-    pub input: ResourceId,
     pub mips: Vec<ResourceId>,
-    pub output: ResourceId,
-    pub composite_pass: usize,
+    /// The pass that leaves the whole glow in the first of `mips`.
+    pub last: usize,
 }
 
 impl BloomResources {
-    /// Declare bloom's downsample, upsample and composite passes between `input`
-    /// and the display pass. Returns the resources including `output` and `composite_pass`.
+    /// Declare bloom's downsample and upsample passes between `input` and the display pass, which
+    /// reads the first of the returned `mips` beside `input`.
     pub(crate) fn append_graph(
         graph: &mut FrameGraph,
         prepared_keys: &mut BTreeSet<PipelineKey>,
@@ -261,13 +215,11 @@ impl BloomResources {
         let first_key = PipelineRole::CameraBloom(BloomStage::Downsample(0).slot()).key(base_key);
         let down_key = PipelineRole::CameraBloom(BloomStage::Downsample(1).slot()).key(base_key);
         let up_key = PipelineRole::CameraBloom(BloomStage::Upsample(0).slot()).key(base_key);
-        let comp_key = PipelineRole::CameraBloom(BloomStage::Composite.slot()).key(base_key);
         prepared_keys.insert(first_key);
         if extents.len() > 1 {
             prepared_keys.insert(down_key);
             prepared_keys.insert(up_key);
         }
-        prepared_keys.insert(comp_key);
 
         let mut mips = Vec::with_capacity(extents.len());
         for [w, h] in &extents {
@@ -286,22 +238,6 @@ impl BloomResources {
                 ResourceScope::Transient,
             )?);
         }
-
-        let output = graph.resource(
-            ResourceDescriptor::Texture {
-                dimension: TextureKind::D2,
-                width: extent[0],
-                height: extent[1],
-                layers: 1,
-                mips: 1,
-                samples: 1,
-                format: SCENE_FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING
-                    | wgpu::TextureUsages::COPY_SRC,
-            },
-            ResourceScope::Transient,
-        )?;
 
         // Downsample passes: input -> mip[0] -> mip[1] -> ... -> mip[M-1]
         let mut prev_pass = input_producer;
@@ -353,40 +289,53 @@ impl BloomResources {
             prev_pass = pass;
         }
 
-        // Composite pass: mix(input, tent(mip[0]) / levels, intensity) -> output
-        let composite_pass = graph.declare(
-            PassKey::CameraBloom(BloomStage::Composite),
-            PassBody {
-                scope: PassScope::View(1),
-                pipeline: Some(comp_key),
-                accesses: vec![
-                    Access::new(input.clone(), 0..1, AccessKind::SampledRead),
-                    Access::new(mips[0].clone(), 0..1, AccessKind::SampledRead),
-                    Access::new(output.clone(), 0..1, AccessKind::AttachmentClear),
-                ],
-                external_side_effect: false,
-            },
-        );
-        graph.select_producer(input_producer, composite_pass, input)?;
-        graph.dependency(prev_pass, composite_pass)?;
-
         Ok(Self {
-            input: input.clone(),
             mips,
-            output,
-            composite_pass,
+            last: prev_pass,
         })
+    }
+}
+
+/// The glow as the display pass reads it.
+#[derive(Clone, Copy)]
+pub(crate) struct Glow<'a> {
+    view: &'a wgpu::TextureView,
+    filter: &'a wgpu::Sampler,
+    params: &'a wgpu::Buffer,
+}
+
+impl Glow<'_> {
+    /// Its bindings, from `first` on.
+    pub(super) fn layout(first: u32) -> [wgpu::BindGroupLayoutEntry; 3] {
+        const STAGE: wgpu::ShaderStages = wgpu::ShaderStages::FRAGMENT;
+        [
+            binding::texture(
+                first,
+                STAGE,
+                wgpu::TextureSampleType::Float { filterable: true },
+                wgpu::TextureViewDimension::D2,
+            ),
+            binding::sampler(first + 1, STAGE, wgpu::SamplerBindingType::Filtering),
+            binding::uniform(first + 2, STAGE, GLOW_BYTES),
+        ]
+    }
+
+    pub(super) fn entries(&self, first: u32) -> [wgpu::BindGroupEntry<'_>; 3] {
+        let entry = |binding, resource| wgpu::BindGroupEntry { binding, resource };
+        [
+            entry(first, wgpu::BindingResource::TextureView(self.view)),
+            entry(first + 1, wgpu::BindingResource::Sampler(self.filter)),
+            entry(first + 2, self.params.as_entire_binding()),
+        ]
     }
 }
 
 /// Extent-bound textures, bind groups and params buffer for bloom on one target.
 pub(crate) struct BloomTarget {
-    input_view: wgpu::TextureView,
     mip_views: Vec<wgpu::TextureView>,
-    output_view: wgpu::TextureView,
     downsample_groups: Vec<wgpu::BindGroup>,
     upsample_groups: Vec<wgpu::BindGroup>,
-    composite_group: wgpu::BindGroup,
+    sampler: wgpu::Sampler,
     params_buffer: wgpu::Buffer,
     levels: usize,
 }
@@ -405,20 +354,15 @@ impl BloomTarget {
             let tex = textures.texture(id).ok_or(RenderError::GraphPassMismatch)?;
             mip_views.push(tex.create_view(&wgpu::TextureViewDescriptor::default()));
         }
-        let output_tex = textures
-            .texture(&resources.output)
-            .ok_or(RenderError::GraphPassMismatch)?;
-        let output_view = output_tex.create_view(&wgpu::TextureViewDescriptor::default());
-
         let levels = mip_views.len();
-        let initial = BloomCompositeParams {
+        let initial = GlowParams {
             intensity: initial_intensity,
             inv_weight: inv_weight(levels),
             padding0: 0.0,
             padding1: 0.0,
         };
         let params_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("camera bloom composite params"),
+            label: Some("camera bloom glow"),
             contents: bytemuck::bytes_of(&initial),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
@@ -456,55 +400,27 @@ impl BloomTarget {
             upsample_groups.push(make_filter_group(&mip_views[level + 1]));
         }
 
-        let composite_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("camera bloom composite"),
-            layout: &pipelines.composite_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&mip_views[0]),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&pipelines.sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(input_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                        buffer: &params_buffer,
-                        offset: 0,
-                        size: wgpu::BufferSize::new(COMPOSITE_BYTES),
-                    }),
-                },
-            ],
-        });
-
         Ok(Self {
-            input_view: input_view.clone(),
             mip_views,
-            output_view,
             downsample_groups,
             upsample_groups,
-            composite_group,
+            sampler: pipelines.sampler.clone(),
             params_buffer,
             levels,
         })
     }
 
-    pub(crate) fn input_view(&self) -> &wgpu::TextureView {
-        &self.input_view
-    }
-
-    pub(crate) fn output_view(&self) -> &wgpu::TextureView {
-        &self.output_view
+    /// What the display pass reads.
+    pub(crate) fn glow(&self) -> Glow<'_> {
+        Glow {
+            view: &self.mip_views[0],
+            filter: &self.sampler,
+            params: &self.params_buffer,
+        }
     }
 
     pub(crate) fn update(&self, queue: &wgpu::Queue, intensity: f32) {
-        let params = BloomCompositeParams {
+        let params = GlowParams {
             intensity,
             inv_weight: inv_weight(self.levels),
             padding0: 0.0,
@@ -564,12 +480,6 @@ impl BloomTarget {
                         .ok_or(RenderError::GraphPassMismatch)?,
                 )
             }
-            BloomStage::Composite => (
-                &resources.output,
-                &self.output_view,
-                &pipelines.composite,
-                &self.composite_group,
-            ),
         };
         let mut rpass = pass
             .begin_render(
@@ -589,18 +499,6 @@ impl BloomTarget {
         rpass.set_bind_group(0, group, &[]);
         rpass.draw(0..3, 0..1);
         Ok(())
-    }
-}
-
-/// The image before the camera chain's first stage: what effects drawn before tone land on, so
-/// that every stage treats them as part of the picture.
-pub(super) fn before_chain<'a>(
-    ids: &'a super::TargetResources,
-    target: &'a super::OffscreenTarget,
-) -> (&'a ResourceId, &'a wgpu::TextureView) {
-    match (&ids.bloom, &target.bloom) {
-        (Some(resources), Some(bloom)) => (&resources.input, &bloom.input_view),
-        _ => (&ids.pre_tone.colour, &target.display.colour),
     }
 }
 
@@ -822,7 +720,7 @@ mod camera_chain_selection {
         );
 
         let selection = CameraChainSelection::resolve(request);
-        let (display_input, bloom_output, pre_tone_last) = if selection.bloom {
+        let glow = if selection.bloom {
             let bloom = BloomResources::append_graph(
                 &mut graph,
                 &mut keys,
@@ -832,10 +730,9 @@ mod camera_chain_selection {
                 [1280, 720],
             )
             .unwrap();
-            let out = bloom.output.clone();
-            (out.clone(), Some(out), bloom.composite_pass)
+            Some((bloom.mips[0].clone(), bloom.last))
         } else {
-            (reconstructed.clone(), None, taau_pass)
+            None
         };
 
         let display_output = graph
@@ -858,17 +755,21 @@ mod camera_chain_selection {
             PassBody {
                 scope: PassScope::View(1),
                 pipeline: Some(display_key),
-                accesses: vec![
-                    Access::new(display_input.clone(), 0..1, AccessKind::SampledRead),
+                accesses: [
+                    Access::new(reconstructed.clone(), 0..1, AccessKind::SampledRead),
                     Access::new(display_output, 0..1, AccessKind::AttachmentClear),
-                ],
+                ]
+                .into_iter()
+                .chain(
+                    glow.iter()
+                        .map(|(glow, _)| Access::new(glow.clone(), 0..1, AccessKind::SampledRead)),
+                )
+                .collect(),
                 external_side_effect: true,
             },
         );
-        if pre_tone_last != taau_pass {
-            graph
-                .select_producer(pre_tone_last, display_pass, &display_input)
-                .unwrap();
+        if let Some((glow, last)) = &glow {
+            graph.select_producer(*last, display_pass, glow).unwrap();
         }
         let compiled = graph.compile(1, &keys).unwrap();
         // Verify every declared bloom pass has View(1) scope (presented view only, never secondary).
@@ -881,7 +782,12 @@ mod camera_chain_selection {
                 );
             }
         }
-        (compiled, reconstructed, bloom_output, secondary_colour)
+        (
+            compiled,
+            reconstructed,
+            glow.map(|(glow, _)| glow),
+            secondary_colour,
+        )
     }
 
     #[test]
@@ -931,11 +837,7 @@ mod camera_chain_selection {
                 _ => None,
             })
             .collect();
-        assert_eq!(
-            bloom_positions.len(),
-            8 + 7 + 1,
-            "8 down + 7 up + 1 composite"
-        );
+        assert_eq!(bloom_positions.len(), 8 + 7, "8 down + 7 up");
         let expected_stages = vec![
             BloomStage::Downsample(0),
             BloomStage::Downsample(1),
@@ -952,7 +854,6 @@ mod camera_chain_selection {
             BloomStage::Upsample(2),
             BloomStage::Upsample(1),
             BloomStage::Upsample(0),
-            BloomStage::Composite,
         ];
         let actual_stages: Vec<BloomStage> = bloom_positions.iter().map(|(_, s)| *s).collect();
         assert_eq!(actual_stages, expected_stages);
@@ -973,61 +874,14 @@ mod camera_chain_selection {
                 .reads
                 .iter()
                 .any(|a| a.resource == bloom_output && a.kind == AccessKind::SampledRead),
-            "display pass must read bloom output"
+            "display pass must read the glow"
         );
         assert!(
-            !on_display
+            on_display
                 .reads
                 .iter()
                 .any(|a| a.resource == on_reconstructed),
-            "display pass must not read raw reconstructed image when bloom is active"
-        );
-    }
-
-    #[test]
-    fn bloom_wgsl_uniform_layout_matches_rust_struct() {
-        let source = include_str!("camera_bloom.wgsl");
-        let module = wgpu::naga::front::wgsl::parse_str(source).expect("parse camera_bloom.wgsl");
-        let mut validator = wgpu::naga::valid::Validator::new(
-            wgpu::naga::valid::ValidationFlags::all(),
-            wgpu::naga::valid::Capabilities::all(),
-        );
-        validator
-            .validate(&module)
-            .expect("validate camera_bloom.wgsl");
-        let (_, ty) = module
-            .types
-            .iter()
-            .find(|(_, ty)| ty.name.as_deref() == Some("BloomCompositeParams"))
-            .expect("BloomCompositeParams struct in WGSL");
-        let wgpu::naga::TypeInner::Struct { members, span } = &ty.inner else {
-            panic!("BloomCompositeParams must be a struct");
-        };
-        assert_eq!(*span as usize, size_of::<BloomCompositeParams>());
-        let offsets: Vec<(&str, u32)> = members
-            .iter()
-            .map(|m| (m.name.as_deref().unwrap_or(""), m.offset))
-            .collect();
-        assert_eq!(
-            offsets,
-            vec![
-                (
-                    "intensity",
-                    u32::try_from(std::mem::offset_of!(BloomCompositeParams, intensity)).unwrap()
-                ),
-                (
-                    "inv_weight",
-                    u32::try_from(std::mem::offset_of!(BloomCompositeParams, inv_weight)).unwrap()
-                ),
-                (
-                    "padding0",
-                    u32::try_from(std::mem::offset_of!(BloomCompositeParams, padding0)).unwrap()
-                ),
-                (
-                    "padding1",
-                    u32::try_from(std::mem::offset_of!(BloomCompositeParams, padding1)).unwrap()
-                ),
-            ]
+            "display pass must read the picture that the glow lands on"
         );
     }
 }

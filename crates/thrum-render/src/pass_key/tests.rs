@@ -67,7 +67,6 @@ pub(crate) fn fixed() -> impl Iterator<Item = PassKey> {
             crate::synthetic::BloomStage::Upsample(2),
             crate::synthetic::BloomStage::Upsample(1),
             crate::synthetic::BloomStage::Upsample(0),
-            crate::synthetic::BloomStage::Composite,
         ]
         .map(PassKey::CameraBloom),
     )

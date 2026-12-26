@@ -1,10 +1,13 @@
 // The light the probes hold at a point on a surface. Both the forward light step and the light at a
 // ray's hit call `probe_irradiance(world_position, normal, seen_from, fallback_sky)`.
 //
-// Expects `probe_volume` and `atlas.wgsl` (`read_wgsl`).
+// Expects `probe_volume`, `atlas.wgsl` and `alone.wgsl` or `in_quad.wgsl`, which hold that function and say how
+// many of the eight probes round a place one invocation reads (`read_wgsl`).
 
 const PROBE_STATE_NEW: u32 = 0u;
 const PROBE_STATE_ACTIVE: u32 = 1u;
+// The weight that says a new volume has no light yet. It outweighs whatever else the probes add up to.
+const PROBE_NONE_YET: f32 = -1e6;
 
 fn probe_rem_euclid(a: i32, b: i32) -> u32 {
     let r = a % b;
@@ -98,8 +101,10 @@ struct ProbeLight {
 // open space it has on the side it speaks for: one close to a thing holds the light of that thing. The sum
 // of the weights is below 0 where a probe of a new volume has no light yet. `unseen` is what a probe out of
 // sight or behind the surface keeps of its weight. At 0 it costs little, and most places have some that
-// are. A coarse grid also asks who sees `further`.
+// are. A coarse grid also asks who sees `further`. Invocations that share a place each read some of its
+// probes, and all have the sum.
 fn probe_gather(
+    together: bool,
     cascade_idx: u32,
     world_position: vec3<f32>,
     normal: vec3<f32>,
@@ -114,7 +119,10 @@ fn probe_gather(
     let both = cascade_idx >= PROBE_COARSE && unseen == 0.0;
     let facing = probe_oct_encode(normal);
     var sum = ProbeLight(vec4<f32>(0.0), vec4<f32>(0.0));
-    for (var i = 0u; i < 8u; i = i + 1u) {
+    let share = probe_share(together);
+    let turns = 8u / share.y;
+    for (var turn = 0u; turn < turns; turn++) {
+        let i = share.x + turn * share.y;
         let off = vec3<i32>(i32(i & 1u), i32((i >> 1u) & 1u), i32((i >> 2u) & 1u));
         let storage = select(around.first, around.next, off == vec3<i32>(1));
         let number = probe_number(storage);
@@ -123,7 +131,8 @@ fn probe_gather(
         if kind != PROBE_STATE_ACTIVE {
             // The first of a new volume's probes to fill may stand in the daylight round a closed room.
             if new_volume && kind == PROBE_STATE_NEW {
-                return ProbeLight(vec4<f32>(0.0, 0.0, 0.0, -1.0), vec4<f32>(0.0));
+                sum.at.w = PROBE_NONE_YET;
+                break;
             }
             continue;
         }
@@ -148,10 +157,15 @@ fn probe_gather(
         sum.at += light * weights.x;
         sum.further += light * weights.y;
     }
+    sum.at = probe_whole(together, sum.at);
+    if both {
+        sum.further = probe_whole(together, sum.further);
+    }
     return sum;
 }
 
 fn probe_sample_cascade(
+    together: bool,
     cascade_idx: u32,
     world_position: vec3<f32>,
     normal: vec3<f32>,
@@ -172,19 +186,25 @@ fn probe_sample_cascade(
     let on_the_way = min(vec3<f32>(PROBE_TOWARDS_EYE, PROBE_FURTHER * c.spacing, c.spacing), vec3<f32>(0.5 * away));
     let steps = on_the_way / max(away, 1e-6);
 
+    let outer_blend = clamp(1.0 - min_margin, 0.0, 1.0);
     let coarse = cascade_idx >= PROBE_COARSE;
     let found = probe_gather(
-        cascade_idx, world_position, normal, biased, biased + to_eye * steps.x, biased + to_eye * steps.y, 0.0);
+        together, cascade_idx, world_position, normal, biased, biased + to_eye * steps.x, biased + to_eye * steps.y, 0.0);
     if found.at.w < 0.0 {
-        return ProbeCascadeSample(vec3<f32>(0.0), true, clamp(1.0 - min_margin, 0.0, 1.0));
+        return ProbeCascadeSample(vec3<f32>(0.0), true, outer_blend);
     }
     var sum = select(found.at, found.further, coarse);
     let hardly = PROBE_HARDLY_SEEN * c.spacing;
-    if sum.w < hardly {
+    if probe_any(together, sum.w < hardly) {
         // Nothing stands between a place and the eye, so the probes a step nearer to it are on the lit side.
         let nearer = biased + to_eye * steps.z;
-        let around = probe_gather(cascade_idx, world_position, normal, nearer, nearer, nearer, PROBE_UNSEEN_SHARE);
-        sum += max(around.at, vec4<f32>(0.0)) * (1.0 - sum.w / hardly);
+        let around = probe_gather(together, cascade_idx, world_position, normal, nearer, nearer, nearer, PROBE_UNSEEN_SHARE);
+        sum += max(around.at, vec4<f32>(0.0)) * max(1.0 - sum.w / hardly, 0.0);
+        if probe_any(together, sum.w < 1e-30) {
+            // The next grid has the light where every probe is inside a thing. In a volume that is new as a
+            // whole that grid is as empty, and a point is dark until its own probes have light.
+            return ProbeCascadeSample(vec3<f32>(0.0), false, outer_blend);
+        }
     }
     if coarse && found.at.w >= hardly {
         let luminance = vec3<f32>(0.2126, 0.7152, 0.0722);
@@ -192,12 +212,6 @@ fn probe_sample_cascade(
         let sure = sum / max(sum.w, 1e-30);
         let ratio = dot(lit.rgb, luminance) / max(dot(sure.rgb, luminance), 1e-6);
         sum = mix(lit, sure, smoothstep(PROBE_LEAKS.x, PROBE_LEAKS.y, ratio));
-    }
-    let outer_blend = clamp(1.0 - min_margin, 0.0, 1.0);
-    if sum.w < 1e-30 {
-        // The next grid has the light where every probe is inside a thing. In a volume that is new as a
-        // whole that grid is as empty, and a point is dark until its own probes have light.
-        return ProbeCascadeSample(vec3<f32>(0.0), false, outer_blend);
     }
     let encoded = sum.rgb / sum.w;
     return ProbeCascadeSample(encoded * encoded, true, outer_blend);
@@ -214,8 +228,10 @@ fn probe_open_sky(far_field: vec3<f32>, sky: vec3<f32>) -> f32 {
 }
 
 // The light that reaches a surface from everywhere but the Sun and the lamps. `seen_from` is the eye, or
-// where the ray started that met the surface.
-fn probe_irradiance(
+// where the ray started that met the surface. `together` is whether other invocations read some of the probes.
+// It is written out at each call and never handed on from a value, so that each has a loop of its own length.
+fn probe_irradiance_by(
+    together: bool,
     world_position: vec3<f32>,
     normal: vec3<f32>,
     seen_from: vec3<f32>,
@@ -228,7 +244,7 @@ fn probe_irradiance(
 
     // The lookup is written once, for the cascade that holds the point and for the one past it.
     for (var c = 0u; c < 4u; c = c + 1u) {
-        let sample = probe_sample_cascade(c, world_position, normal, seen_from);
+        let sample = probe_sample_cascade(together, c, world_position, normal, seen_from);
         if found {
             result = mix(result, select(fallback_sky, sample.irradiance, sample.valid), outer_share);
             outer_share = 0.0;

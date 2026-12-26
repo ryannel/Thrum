@@ -364,6 +364,7 @@ impl<'a> Options<'a> {
                 let mut rows = of(TypeId::of::<PictureOptions>(), &|field| match field {
                     "full_screen" => window.full_screen.is_some(),
                     "pace" => window.paces,
+                    "makes_up" => window.makes_up,
                     _ => window.lit,
                 });
                 rows.extend(of(TypeId::of::<super::particle::Particles>(), &|_| true));

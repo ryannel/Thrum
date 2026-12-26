@@ -1,21 +1,9 @@
-//! HDR lens bloom (Jimenez 2014): limited source, 13-tap downsample, 9-tap tent
-//! upsample, and energy-preserving mix into scene-linear colour at output extent.
-
-struct BloomCompositeParams {
-    intensity: f32,
-    inv_weight: f32,
-    padding0: f32,
-    padding1: f32,
-}
-
-/// Luminance, in pre-exposed scene-linear units where white is about 1, that a texel's light
-/// into the glow approaches however bright the texel is.
-const GLOW_SOURCE_LIMIT: f32 = 800.0;
+//! HDR lens bloom (Jimenez 2014): the picture's light, limited and halved, then a chain of 13-tap
+//! downsamples and one of 9-tap tent upsamples. The display pass adds what they gather to the picture.
+//! Follows `camera_bloom/source.wgsl`.
 
 @group(0) @binding(0) var src_tex: texture_2d<f32>;
 @group(0) @binding(1) var linear_sampler: sampler;
-@group(0) @binding(2) var scene_tex: texture_2d<f32>;
-@group(0) @binding(3) var<uniform> params: BloomCompositeParams;
 
 struct VertexOut {
     @builtin(position) position: vec4<f32>,
@@ -32,55 +20,44 @@ fn vertex(@builtin(vertex_index) index: u32) -> VertexOut {
     return out;
 }
 
-fn sanitize_rgb(c: vec3<f32>) -> vec3<f32> {
-    let finite = (c == c) & (c <= vec3<f32>(65504.0));
-    return max(select(vec3<f32>(0.0), c, finite), vec3<f32>(0.0));
-}
+// Below this luminance the limit takes next to nothing, even from the brightest texel that can hide in
+// an average of sixteen.
+const GLOW_PLAIN: f32 = GLOW_SOURCE_LIMIT / 400.0;
 
-/// Light a texel gives the glow: its own colour with luminance rolled off toward
-/// `GLOW_SOURCE_LIMIT`. A Sun's disc is stored thousands of times brighter than white; spread
-/// whole, its glow is itself brighter than white and draws as a solid disc, and a highlight a
-/// few texels wide pulses as its samples cross the texel grid.
-fn glow_source(c: vec3<f32>) -> vec3<f32> {
-    let colour = sanitize_rgb(c);
-    let luminance = dot(colour, vec3<f32>(0.2126, 0.7152, 0.0722));
-    return colour / (1.0 + luminance / GLOW_SOURCE_LIMIT);
-}
-
-/// One axis of the 13-tap filter at `d` texels from its centre. The filter is the mean of two
-/// separable ones, each a row of bilinear taps: `x` has taps at -1 and 1, `y` at -2, 0 and 2.
-fn axis_weights(d: f32) -> vec2<f32> {
-    let tap = max(vec3<f32>(0.0), 1.0 - abs(abs(d) - vec3<f32>(1.0, 0.0, 2.0)));
-    return vec2<f32>(0.5 * tap.x, 0.5 * tap.y + 0.25 * tap.z);
-}
-
-/// The 13-tap downsample of the full picture, texel by texel, so each texel is limited before
-/// it is averaged and the composite can take back exactly what the pyramid received.
+/// The full picture at half its size: four texels a side, weighed 1, 3, 3 and 1. Four filtered samples
+/// give that at once. Where one of them is bright each texel is read and limited before it is averaged,
+/// so the display can take back exactly what the glow received.
 @fragment
 fn prefilter_fragment(in: VertexOut) -> @location(0) vec4<f32> {
-    let size = vec2<i32>(textureDimensions(src_tex));
-    let centre = in.uv * vec2<f32>(size) - 0.5;
-    let first = vec2<i32>(floor(centre)) - 2;
-    var columns: array<vec2<f32>, 6>;
-    for (var x = 0; x < 6; x++) {
-        columns[x] = 0.5 * axis_weights(f32(first.x + x) - centre.x);
-    }
-    let border = any(first < vec2<i32>(0)) || any(first + 5 >= size);
+    let extent = textureDimensions(src_tex);
+    let texel = 1.0 / vec2<f32>(extent);
     var sum = vec3<f32>(0.0);
-    for (var y = 0; y < 6; y++) {
-        let row = axis_weights(f32(first.y + y) - centre.y);
-        for (var x = 0; x < 6; x++) {
-            var source = first + vec2<i32>(x, y);
-            if border {
-                // Mirror past the border, as the sampler does for the other levels.
-                let low = select(source, -1 - source, source < vec2<i32>(0));
-                let inside = select(low, 2 * size - 1 - low, low >= size);
-                source = clamp(inside, vec2<i32>(0), size - 1);
-            }
-            sum += dot(row, columns[x]) * glow_source(textureLoad(src_tex, source, 0).rgb);
-        }
+    var brightest = 0.0;
+    for (var i = 0; i < 4; i++) {
+        let side = vec2<f32>(f32(i & 1), f32(i >> 1u)) * 1.5 - 0.75;
+        let light = sanitize_rgb(textureSampleLevel(src_tex, linear_sampler, in.uv + side * texel, 0.0).rgb);
+        brightest = max(brightest, dot(light, vec3<f32>(0.2126, 0.7152, 0.0722)));
+        sum += glow_source(light);
     }
-    return vec4<f32>(sum, 1.0);
+    if brightest < GLOW_PLAIN {
+        return vec4<f32>(sum * 0.25, 1.0);
+    }
+    let size = vec2<i32>(extent);
+    let centre = in.uv * vec2<f32>(size) - 0.5;
+    let first = vec2<i32>(floor(centre)) - 1;
+    sum = vec3<f32>(0.0);
+    var weights = 0.0;
+    for (var i = 0; i < 16; i++) {
+        let at = first + vec2<i32>(i & 3, i >> 2u);
+        let away = max(vec2<f32>(0.0), 2.0 - abs(vec2<f32>(at) - centre));
+        // Mirror past the border, as the sampler does.
+        let low = select(at, -1 - at, at < vec2<i32>(0));
+        let inside = select(low, 2 * size - 1 - low, low >= size);
+        let weight = away.x * away.y;
+        sum += weight * glow_source(textureLoad(src_tex, clamp(inside, vec2<i32>(0), size - 1), 0).rgb);
+        weights += weight;
+    }
+    return vec4<f32>(sum / weights, 1.0);
 }
 
 @fragment
@@ -138,18 +115,4 @@ fn tent_sample(uv: vec2<f32>) -> vec3<f32> {
 @fragment
 fn upsample_fragment(in: VertexOut) -> @location(0) vec4<f32> {
     return vec4<f32>(tent_sample(in.uv), 1.0);
-}
-
-@fragment
-fn composite_fragment(in: VertexOut) -> @location(0) vec4<f32> {
-    let coord = vec2<i32>(in.position.xy);
-    let scene = textureLoad(scene_tex, coord, 0);
-    if params.intensity <= 0.0 {
-        return scene;
-    }
-    // Trade what the pyramid took from this texel for what it brings back, so the frame's summed
-    // light is the input's.
-    let bloom = tent_sample(in.uv) * params.inv_weight;
-    let rgb = max(scene.rgb + (bloom - glow_source(scene.rgb)) * params.intensity, vec3<f32>(0.0));
-    return vec4<f32>(rgb, scene.a);
 }

@@ -81,8 +81,8 @@ fn resolve_skyline(p: vec2<i32>, extent: vec2<u32>, occupied: bool, local: bool)
     var strongest = -1.0;
     var selected = p;
     let radius = select(1,2,!local);
-    for (var y = -radius; y <= radius; y++) {
-        for (var x = -radius; x <= radius; x++) {
+    for (var y = -radius; y < radius + 1; y++) {
+        for (var x = -radius; x < radius + 1; x++) {
             let d = vec2<f32>(f32(x),f32(y))-params.jitter.xy;
             let w = coverage_filter(d.x,!local)*coverage_filter(d.y,!local);
             let at = bounded(p+vec2(x,y),extent);

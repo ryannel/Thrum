@@ -20,6 +20,10 @@ const SHORTEST_WAIT: Duration = Duration::from_secs(1);
 /// The longest one, after such steps have failed.
 const LONGEST_WAIT: Duration = Duration::from_secs(64);
 const PANIC_FRAMES: u8 = 3;
+/// How many of the last 64 pictures of an untimed chip come late before quality gives way, where never
+/// three in a row do. A chip at the edge of the refresh is late every third time, and a page only
+/// learns of the times it was. One picture in ten is somebody else's.
+const EDGE_FRAMES: u32 = 10;
 const RECOVERY_FRAMES: u32 = 12;
 /// How many of the last 128 pictures miss a refresh before every second refresh is given up. That
 /// takes a quarter of a second when all of them do, and a second when every fourth does. Longer than
@@ -378,6 +382,8 @@ pub struct Governor {
     held: bool,
     last_order: Option<u64>,
     over: u8,
+    /// Which of the last pictures the graphics chip held up, where only their lateness says so.
+    edge: u64,
     headroom: u16,
     /// Which of the last pictures missed a refresh while something of the game held them up.
     late: u128,
@@ -417,6 +423,7 @@ impl Governor {
             held: false,
             last_order: None,
             over: 0,
+            edge: 0,
             headroom: 0,
             late: 0,
             quick: 0,
@@ -682,6 +689,11 @@ impl Governor {
         };
         self.see(limit);
         self.over = if over { self.over.saturating_add(1) } else { 0 };
+        let untimed = over && cost.source == TimingSource::AnimationFrame;
+        self.edge = (self.edge << 1) | u64::from(untimed);
+        if self.edge.count_ones() >= EDGE_FRAMES {
+            self.limit = Limit::Graphics;
+        }
         self.headroom = (self.headroom << 1) | u16::from(under);
         // A picture that something else held up is not the game's to make even.
         let late = limit != Limit::Nothing && (self.skipped || self.misses(&cost));
@@ -815,7 +827,9 @@ impl Governor {
         let reason = if hot {
             self.heat += 1;
             ChangeReason::Thermal
-        } else if (self.over >= PANIC_FRAMES || inferred) && !self.spent() {
+        } else if (self.over >= PANIC_FRAMES || self.edge.count_ones() >= EDGE_FRAMES || inferred)
+            && !self.spent()
+        {
             self.give(before);
             self.quality.down(now, self.quality.wait * 4);
             ChangeReason::OverBudget
@@ -918,6 +932,7 @@ impl Governor {
     fn clear_window(&mut self, now: Duration) {
         self.revision = self.revision.wrapping_add(1);
         self.over = 0;
+        self.edge = 0;
         self.headroom = 0;
         self.late = 0;
         self.quick = 0;
@@ -928,6 +943,13 @@ impl Governor {
         self.lately = (self.limit, 0);
         self.recovery_since = now;
     }
+}
+
+/// Whether a picture shown at this share of the display's size is always drawn at the size it is
+/// shown, because there is nothing smaller left to draw it at.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn always_whole(output: RenderScale) -> bool {
+    least_scale(output.percent()) == RenderScale::Native
 }
 
 /// The smallest prepared size of a picture that is shown at `output_percent` of the display's.

@@ -48,7 +48,7 @@ and this device can really offer:
 |---|---|
 | Sound | The three volumes of [`Mix`](sound.md#let-the-player-set-the-volume), in a game with sound |
 | Controls | How fast each look turns and which way, then every action with its key and its button. The player chooses one and presses the new one; a clash names the other action |
-| Picture | Full screen, brightness in a lit scene, how many particles, and on a Mac with a fast display 60 pictures a second to save power |
+| Picture | Full screen, brightness in a lit scene, how many particles, and on a Mac with a fast display 60 pictures a second to save power, or [every second picture made up](light3d.md#make-up-every-second-picture) |
 | Accessibility | The size of the words, how much shakes and flashes, and pressing once instead of holding |
 | Game | [The game's own options](#offer-the-games-own-options) |
 

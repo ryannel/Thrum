@@ -474,3 +474,128 @@ fn the_ground_darkens_towards_a_round_foot_gpu() {
         );
     }
 }
+/// What two cubes, a light one and a dark one, show `lit` pictures after a lamp came on over them, when `dark`
+/// pictures had passed before that.
+fn after_a_lamp_came_on(
+    gpu: &crate::test_device::Opened,
+    [eye, target]: [[f32; 3]; 2],
+    [light, dark_one]: [(Vec3, Vec3); 2],
+    [dark, lit]: [usize; 2],
+) -> Vec<f32> {
+    let mut scene = base_scene(eye, target, false);
+    // Turned a little, so that every edge crosses pixels.
+    scene.view = SyntheticView::perspective(eye, target, [0.13, 1.0, 0.0], 0.5, 1.0, 0.05, 80.0)
+        .unwrap()
+        .with_exposure(1.0)
+        .unwrap()
+        .with_jitter_sequence(0, [EXTENT; 2])
+        .with_reconstruction(true);
+    scene.materials = [[0.8, 0.8, 0.8, 1.0], [0.02, 0.02, 0.02, 1.0]]
+        .map(|base_rgba| MaterialRecord {
+            base_rgba,
+            ..Default::default()
+        })
+        .to_vec();
+    scene.instances = vec![
+        cube(0, 0, light.0, light.1),
+        cube(1, 1, dark_one.0, dark_one.1),
+    ];
+    let lamp = |candela| SyntheticPointLight {
+        position: [0.5, 0.4, 0.0],
+        radius: 20.0,
+        candela: [candela; 3],
+        cone: None,
+        body: [[0.0; 3]; 3],
+        carried: None,
+    };
+    scene.local_lights = vec![lamp(0.3)];
+    let mut room = Draw::new(gpu, scene, sky_light(sun_at(-40.0, 20.0), 0.0));
+    for _ in 0..dark {
+        room.frame(false);
+    }
+    room.scene.local_lights = vec![lamp(12.0)];
+    let shown = (0..lit).map(|_| room.frame(true)).last().unwrap();
+    let pixels = shown.as_chunks::<4>().0;
+    pixels
+        .iter()
+        .map(|&[r, g, b, _]| linear_lum([r, g, b]))
+        .collect()
+}
+
+/// A lamp comes on beside a dark pane that hangs in front of a wall. At the pane's edge each pixel holds some
+/// of both, and what it held in the dark is no less than the pane shows and no more than the wall does. It
+/// has to go all the same, or a dark line stands round the pane for half a second.
+#[test]
+fn a_lamp_that_comes_on_leaves_no_dark_line_round_a_pane_gpu() {
+    let Some(gpu) = portable_device("a lamp comes on behind an edge") else {
+        return;
+    };
+    let edges = |pictures| {
+        after_a_lamp_came_on(
+            &gpu,
+            [[0.0, 0.0, 2.0], [0.0, 0.0, -3.0]],
+            [
+                (Vec3::new(0.0, 0.0, -3.1), Vec3::new(4.0, 4.0, 0.1)),
+                (Vec3::new(0.0, 0.0, -2.9), Vec3::new(0.6, 0.6, 0.05)),
+            ],
+            pictures,
+        )
+    };
+    let settled = edges([0, 48]);
+    let switched = edges([24, 3]);
+    // The pixels that hold some of the wall and some of the pane.
+    let side = EXTENT as usize;
+    let mut shares = Vec::new();
+    for at in (side..side * (side - 1)).filter(|at| (1..side - 1).contains(&(at % side))) {
+        let around = [at - side, at - 1, at + 1, at + side].map(|at| settled[at]);
+        let wall = around.into_iter().fold(settled[at], f32::max);
+        let pane = around.into_iter().fold(settled[at], f32::min);
+        if pane < 0.1 * wall && (0.3..0.8).contains(&(settled[at] / wall)) {
+            shares.push(switched[at] / settled[at]);
+        }
+    }
+    let held = shares.len();
+    let share = shares.iter().sum::<f32>() / held as f32;
+    println!(
+        "{held} pixels at the pane's edge, with {share:.2} of their light three pictures after the lamp"
+    );
+    assert!(held > 60, "the pane has an edge: {held} pixels");
+    assert!(
+        (0.85..1.15).contains(&share),
+        "a dark line stays round the pane: {share:.2}"
+    );
+}
+
+/// Where a wall stands on a dark floor its depth bends only a little. A pixel of the wall right above the
+/// floor has some of it among the taps, so the wall's light from before the lamp came on is in reach of them.
+/// In the lamp's first picture such pixels stood as dark dots along the foot of the wall.
+#[test]
+fn a_lamp_that_comes_on_leaves_no_dots_along_the_foot_of_a_wall_gpu() {
+    let Some(gpu) = portable_device("a lamp comes on over a crease") else {
+        return;
+    };
+    let shown = after_a_lamp_came_on(
+        &gpu,
+        [[0.0, 0.0, 2.0], [0.0, -0.8, -3.0]],
+        [
+            (Vec3::new(0.0, 1.0, -3.1), Vec3::new(4.0, 2.0, 0.1)),
+            (Vec3::new(0.0, -1.1, -1.0), Vec3::new(4.0, 0.1, 4.0)),
+        ],
+        [24, 1],
+    );
+    let side = EXTENT as usize;
+    let inside = (side..side * (side - 1)).filter(|at| (1..side - 1).contains(&(at % side)));
+    let wall = shown.iter().copied().fold(0.0, f32::max);
+    let (mut foot, mut dots) = (0, 0);
+    for at in inside {
+        foot += usize::from(shown[at] > 0.3 * wall && shown[at + side] < 0.15 * wall);
+        let brighter = [at - side, at - 1, at + 1, at + side]
+            .iter()
+            .filter(|&&beside| shown[beside] > 1.6 * shown[at] && shown[beside] > 0.3 * wall)
+            .count();
+        dots += usize::from(brighter >= 3);
+    }
+    println!("{dots} dots along {foot} pixels of the wall's foot");
+    assert!(foot > 60, "the wall stands on the floor: {foot} pixels");
+    assert_eq!(dots, 0, "dark dots along the foot of the wall");
+}

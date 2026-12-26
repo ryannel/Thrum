@@ -18,6 +18,7 @@ use thrum_render::{
         SyntheticView,
     },
 };
+use thrum_test_support::readback;
 
 const EDGE: usize = 64;
 const FRAMES: u16 = 24;
@@ -114,7 +115,6 @@ fn arm(
     factor: u32,
     held: Option<f64>,
 ) -> Vec<Vec<u8>> {
-    let device = caps.site();
     let mut scene = SyntheticScene::grid(1).expect("translating cube");
     if held.is_some() {
         scene.view = SyntheticView::perspective(
@@ -133,16 +133,31 @@ fn arm(
         Reconstruction::Taau => scene.view.with_reconstruction(true),
         _ => scene.view,
     };
+    let source = Source {
+        view: scene.view,
+        held,
+    };
     let extent = [u32::try_from(EDGE).expect("fixture extent") * factor; 2];
+    let frames = if held.is_some() { HELD_FRAMES } else { FRAMES };
+    film(caps, queue, mode, scene, source, extent, frames)
+}
+
+/// So many pictures of a scene, drawn at the size they are shown, one tick apart.
+pub(super) fn film(
+    caps: &DeviceCapabilities,
+    queue: &wgpu::Queue,
+    mode: Reconstruction,
+    scene: SyntheticScene,
+    source: impl SceneSource<SourceTick>,
+    extent: [u32; 2],
+    frames: u16,
+) -> Vec<Vec<u8>> {
+    let device = caps.site();
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let texture = support::drawable(device, format, extent);
     let surface = SurfaceOutput {
         view: &texture,
         extent,
-    };
-    let source = Source {
-        view: scene.view,
-        held,
     };
     let mut host = pollster::block_on(Box::pin(FrameHost::new(
         caps,
@@ -160,12 +175,11 @@ fn arm(
     assert_eq!(host.reconstruction(), mode);
     host.enable_submitted_capture_from(0, CaptureLimits::default(), CaptureSource::Sdr)
         .expect("submitted SDR tap");
-    let frames = if held.is_some() { HELD_FRAMES } else { FRAMES };
     (1..=frames)
         .map(|tick| {
             let report = host
                 .drive(Duration::from_millis(u64::from(tick)), Some(&surface))
-                .expect("translating frame");
+                .expect("fixture frame");
             assert!(report.surface_presented);
             thrum_test_support::wait::until("fixture image", Duration::from_secs(10), || {
                 device.poll(wgpu::PollType::Poll).expect("poll fixture");
@@ -180,7 +194,7 @@ fn arm(
 }
 
 /// The light the display gives off for a stored step, and the step that gives off that light.
-fn light(step: u8) -> f64 {
+pub(super) fn light(step: u8) -> f64 {
     let value = f64::from(step) / 255.0;
     if value <= 0.04045 {
         value / 12.92
@@ -395,4 +409,149 @@ pub(super) fn metalfx_motion_and_jitter_signs_match_translating_edges() {
             "TAAU must reject the sign control: {errors:?}"
         );
     }
+}
+
+/// Where the light of a picture lies on average, in pixels, and how much of it there is.
+fn centre_of_light(gpu: &wgpu::Device, queue: &wgpu::Queue, picture: &wgpu::Texture) -> [f64; 3] {
+    let [width, height] = [picture.width(), picture.height()];
+    let bytes = readback::texture(gpu, queue, picture, readback::Mip::default(), ..);
+    let green = |x: u32, y: u32| {
+        let at = ((y * width + x) * 8 + 2) as usize;
+        f64::from(half::f16::from_le_bytes([bytes[at], bytes[at + 1]]).to_f32())
+    };
+    let dark = green(0, 0);
+    let mut sum = [0.0; 3];
+    for y in 0..height {
+        for x in 0..width {
+            let light = (green(x, y) - dark).max(0.0);
+            sum[0] += light * f64::from(x);
+            sum[1] += light * f64::from(y);
+            sum[2] += light;
+        }
+    }
+    [sum[0] / sum[2], sum[1] / sum[2], sum[2]]
+}
+
+/// A cube that travels stands halfway in each picture that is made up between two, which is shown first.
+pub(super) fn a_made_up_picture_lies_between_two_that_are_drawn() {
+    const EXTENT: [u32; 2] = [320, 200];
+    const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+    let Some(opened) = thrum_test_support::open(
+        "made-up pictures",
+        Some(wgpu::Backend::Metal),
+        thrum_test_support::Profile::Native,
+        &thrum_test_support::Restriction::default(),
+    ) else {
+        return;
+    };
+    let caps = opened
+        .capabilities
+        .with_recipe_override("apple-tile")
+        .expect("Apple tile recipe");
+    let mut scene = SyntheticScene::grid(1).expect("translating cube");
+    scene.view = SyntheticView::perspective(
+        [0.0, 0.0, -4.0],
+        [0.0, 0.0, 0.5],
+        [0.0, 1.0, 0.0],
+        0.6,
+        1.6,
+        0.1,
+        50.0,
+    )
+    .expect("a camera on the cube")
+    .with_reconstruction(true);
+    let shown = [(); 2].map(|()| {
+        opened.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("a drawable"),
+            size: wgpu::Extent3d {
+                width: EXTENT[0],
+                height: EXTENT[1],
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        })
+    });
+    let views =
+        [0, 1].map(|at: usize| shown[at].create_view(&wgpu::TextureViewDescriptor::default()));
+    let surface = |at: usize| SurfaceOutput {
+        view: &views[at],
+        extent: EXTENT,
+    };
+    let source = Source {
+        view: scene.view,
+        held: None,
+    };
+    let mut host = pollster::block_on(Box::pin(FrameHost::new(
+        &caps,
+        &opened.queue,
+        FrameConfig {
+            render_extent: EXTENT,
+            surface: Some(SurfaceProfile {
+                format: FORMAT,
+                extent: EXTENT,
+            }),
+        },
+        World(0),
+        source,
+        scene,
+        1.0,
+    )))
+    .expect("prepared fixture");
+    assert!(host.can_make_up(), "this chip has a frame interpolator");
+    host.make_up(true);
+    let mut last: Option<[f64; 3]> = None;
+    for tick in 1..=12_u16 {
+        let report = host
+            .drive(Duration::from_millis(u64::from(tick)), Some(&surface(0)))
+            .expect("translating frame");
+        assert!(report.surface_presented);
+        assert_eq!(report.made_up, tick > 1, "nothing comes before the first");
+        let first = centre_of_light(&opened.device, &opened.queue, &shown[0]);
+        let drawn = if report.made_up {
+            host.show_drawn(&surface(1))
+                .expect("the drawn picture waits");
+            centre_of_light(&opened.device, &opened.queue, &shown[1])
+        } else {
+            first
+        };
+        assert!(host.show_drawn(&surface(1)).is_err(), "it is shown once");
+        thrum_test_support::wait::until("a finished frame", Duration::from_secs(10), || {
+            host.poll_completed().expect("completed fixture")
+        });
+        if let Some(last) = last {
+            let moved = drawn[0] - last[0];
+            let halfway = (first[0] - last[0]) / moved;
+            writeln!(
+                std::io::stdout().lock(),
+                "picture {tick}: moved {moved:.2} pixels, made up at {halfway:.2} of the way with {:.2} of the light",
+                first[2] / drawn[2]
+            )
+            .expect("write target proof");
+            assert!(moved.abs() > 3.0, "the cube travels");
+            if tick > 3 {
+                assert!(
+                    (0.35..0.65).contains(&halfway),
+                    "made up at {halfway:.2} of the way"
+                );
+                assert!(
+                    (0.9..1.1).contains(&(first[2] / drawn[2])),
+                    "it keeps its light"
+                );
+            }
+        }
+        last = Some(drawn);
+    }
+    let held = |host: &FrameHost<_, _>| {
+        let accounts = host.memory();
+        let mut parts = accounts.iter().flat_map(|account| &account.parts);
+        parts.any(|(part, _)| part == "made-up pictures")
+    };
+    assert!(held(&host), "memory says what they take");
+    host.make_up(false);
+    assert!(!held(&host), "nothing stays once the player turns them off");
 }

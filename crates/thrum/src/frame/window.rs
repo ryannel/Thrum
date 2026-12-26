@@ -11,6 +11,8 @@ pub(crate) struct Window {
     pub(crate) full_screen: Option<bool>,
     /// Whether the display shows more than sixty pictures a second, and can show fewer.
     pub(crate) paces: bool,
+    /// Whether a picture can be made up between each two that are drawn.
+    pub(crate) makes_up: bool,
     /// Whether the player closes the game from its menu.
     pub(crate) closes: bool,
     /// Whether the picture has a brightness of its own: that of a 3D game.

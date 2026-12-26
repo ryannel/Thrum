@@ -10,6 +10,8 @@
 @group(0) @binding(9) var<uniform> params: ReconstructionParams;
 @group(0) @binding(10) var<uniform> exposure: ExposureSample;
 @group(0) @binding(11) var<uniform> previous_exposure: ExposureSample;
+@group(0) @binding(12) var between: sampler;
+@group(0) @binding(13) var single: sampler;
 
 // Specialized only when the submitted and displayed extents match.
 // The generic pipeline handles every scale including a 1:1 grid.
@@ -63,15 +65,19 @@ fn history_at(p: vec2<f32>) -> vec4<f32> {
 }
 fn depth_at(p: vec2<f32>, expected: f32, extent: vec2<u32>) -> vec4<f32> {
     let base = vec2<i32>(floor(p));
-    let a = textureLoad(previous_depth,bounded(base,extent),0).r;
-    let b = textureLoad(previous_depth,bounded(base+vec2(1,0),extent),0).r;
-    let c = textureLoad(previous_depth,bounded(base+vec2(0,1),extent),0).r;
-    let d = textureLoad(previous_depth,bounded(base+vec2(1,1),extent),0).r;
-    let depths = vec4(a,b,c,d);
+    var depths: vec4<f32>;
+    if FULL_SCALE && all(extent == textureDimensions(previous_depth)) {
+        depths = textureGather(0,previous_depth,single,vec2<f32>(base+1)/vec2<f32>(extent)).wzxy;
+    } else {
+        depths = vec4(textureLoad(previous_depth,bounded(base,extent),0).r,
+            textureLoad(previous_depth,bounded(base+vec2(1,0),extent),0).r,
+            textureLoad(previous_depth,bounded(base+vec2(0,1),extent),0).r,
+            textureLoad(previous_depth,bounded(base+vec2(1,1),extent),0).r);
+    }
     let f = fract(p);
     let weights = vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y);
-    let low = min(min(a,b),min(c,d));
-    let high = max(max(a,b),max(c,d));
+    let low = min(min(depths.x,depths.y),min(depths.z,depths.w));
+    let high = max(max(depths.x,depths.y),max(depths.z,depths.w));
     // Reciprocal view depth is affine on a projected plane. Interpolate it
     // instead of accepting every depth between unrelated foreground/background
     // taps; the latter admits stale occluder colour at a disocclusion.
@@ -82,6 +88,24 @@ fn depth_at(p: vec2<f32>, expected: f32, extent: vec2<u32>) -> vec4<f32> {
     // footprint. One matching tap must not fully admit mixed colour history.
     let support = dot(weights,select(vec4(0.0),vec4(1.0),errors <= vec4(tolerance)));
     return vec4(low,high,select(projected,0.0,high == 0.0),support);
+}
+// The nine depths round a pixel, a row to a column of the matrix. At full scale four reads bring them.
+fn depths_around(p: vec2<i32>, extent: vec2<u32>) -> mat3x3<f32> {
+    if FULL_SCALE {
+        let size = vec2<f32>(extent);
+        let at = vec2<f32>(p)/size;
+        let next = vec2<f32>(p+1)/size;
+        let a = textureGather(depth,single,at);
+        let b = textureGather(depth,single,vec2(next.x,at.y));
+        let c = textureGather(depth,single,vec2(at.x,next.y));
+        let d = textureGather(depth,single,next);
+        return mat3x3(vec3(a.wz,b.z),vec3(a.xy,b.y),vec3(c.xy,d.y));
+    }
+    var found: mat3x3<f32>;
+    for (var y = 0; y < 3; y++) {
+        for (var x = 0; x < 3; x++) { found[y][x] = textureLoad(depth,bounded(p+vec2(x,y)-1,extent),0); }
+    }
+    return found;
 }
 fn depth_confidence(old: vec4<f32>, expected: f32, sky: bool) -> f32 {
     if sky { return select(0.0,1.0,old.y == 0.0); }
@@ -147,6 +171,14 @@ fn matches_depth(tag: f32, expected: f32) -> bool {
     if tag <= 0.0 || expected <= 0.0 { return tag == 0.0 && expected == 0.0; }
     return abs(tag_depth(tag)-expected) <= max(0.01,0.025*expected);
 }
+// The tags that `matches_depth` accepts, from the first to the last. A tag grows with the depth it
+// stands for, so many taps are held against one depth without working out the depth of each.
+fn depth_band(expected: f32) -> vec2<f32> {
+    if expected <= 0.0 { return vec2(0.0); }
+    let slack = max(0.01,0.025*expected);
+    return vec2(depth_tag(max(expected-slack,1e-9)),depth_tag(expected+slack));
+}
+fn in_band(tag: f32, band: vec2<f32>) -> bool { return tag >= band.x && tag <= band.y; }
 fn coverage_filter(distance: f32, wide: bool) -> f32 {
     let x = abs(distance);
     // A held reduced draw grid needs a flatter response to phase as its
@@ -239,13 +271,48 @@ fn layer_history(p: vec2<f32>, expected: vec2<f32>, extent: vec2<u32>) -> vec4<f
     }
     return amount;
 }
-fn surface_history(p: vec2<f32>, expected: f32, extent: vec2<u32>) -> vec4<f32> {
+// The tags of the sixteen texels round a place, four to a row of the matrix in no order of note.
+fn tags_around(base: vec2<i32>) -> mat4x4<f32> {
+    let size = vec2<f32>(textureDimensions(history));
+    let low = vec2<f32>(base)/size;
+    let high = vec2<f32>(base+2)/size;
+    return mat4x4(textureGather(3,history,between,low),textureGather(3,history,between,vec2(high.x,low.y)),
+        textureGather(3,history,between,vec2(low.x,high.y)),textureGather(3,history,between,high));
+}
+// Those sixteen under the weights of `history_filter`, in five reads that each blend up to four of them.
+// The corners weigh a two-hundredth at most and are left out. Only for sixteen texels of one surface.
+fn cubic_around(base: vec2<i32>, f: vec2<f32>) -> vec3<f32> {
+    let before = f*(f*(1.0-0.5*f)-0.5);
+    let after = f*f*(0.5*f-0.5);
+    let second = f*(f*(2.0-1.5*f)+0.5);
+    let inner = 1.0-before-after;
+    let size = vec2<f32>(textureDimensions(history));
+    let centre = vec2<f32>(base)+0.5;
+    let at = (centre+second/inner)/size;
+    let low = (centre-1.0)/size;
+    let high = (centre+2.0)/size;
+    let sides = vec4(before.x*inner.y,after.x*inner.y,inner.x*before.y,inner.x*after.y);
+    let middle = inner.x*inner.y;
+    let sum = middle*textureSampleLevel(history,between,at,0.0).rgb
+        +sides.x*textureSampleLevel(history,between,vec2(low.x,at.y),0.0).rgb
+        +sides.y*textureSampleLevel(history,between,vec2(high.x,at.y),0.0).rgb
+        +sides.z*textureSampleLevel(history,between,vec2(at.x,low.y),0.0).rgb
+        +sides.w*textureSampleLevel(history,between,vec2(at.x,high.y),0.0).rgb;
+    return sum/(middle+dot(sides,vec4(1.0)));
+}
+fn surface_history(p: vec2<f32>, expected: f32, extent: vec2<u32>, whole: bool) -> vec4<f32> {
     let base = vec2<i32>(floor(p));
     let f = fract(p);
+    if whole { return vec4(cubic_around(base,f),1.0); }
     let centre = textureLoad(history,bounded(base,extent),0);
+    let band = depth_band(expected);
     if all(f == vec2(0.0)) {
-        return select(vec4(0.0),vec4(centre.rgb,1.0),matches_depth(centre.a,expected));
+        return select(vec4(0.0),vec4(centre.rgb,1.0),in_band(centre.a,band));
     }
+    let tags = tags_around(base);
+    let lowest = min(min(tags[0],tags[1]),min(tags[2],tags[3]));
+    let highest = max(max(tags[0],tags[1]),max(tags[2],tags[3]));
+    if all(lowest >= vec4(band.x)) && all(highest <= vec4(band.y)) { return vec4(cubic_around(base,f),1.0); }
     var sum = vec4(0.0);
     var cubic = vec3(0.0);
     var complete = true;
@@ -258,7 +325,7 @@ fn surface_history(p: vec2<f32>, expected: f32, extent: vec2<u32>) -> vec4<f32> 
             let weight = history_filter(f32(x)-f.x)*wy;
             if weight == 0.0 { continue; }
             let tap = textureLoad(history,bounded(base+vec2(x,y),extent),0);
-            if matches_depth(tap.a,expected) {
+            if in_band(tap.a,band) {
                 cubic += (tap.rgb-centre.rgb)*weight;
                 let linear = max(0.0,1.0-abs(f32(x)-f.x))*max(0.0,1.0-abs(f32(y)-f.y));
                 sum += linear*vec4(tap.rgb,1.0);
@@ -281,13 +348,47 @@ fn stored(colour: vec3<f32>, id: vec2<u32>, width: u32) -> vec3<f32> {
     let seed = id.x+id.y*width+bitcast<u32>(params.jitter.x)*1664525u+bitcast<u32>(params.jitter.y)*1013904223u;
     return vec3(history_round(colour.r,seed),history_round(colour.g,seed+374761393u),history_round(colour.b,seed+668265263u));
 }
+// Whether four texels hold colour of the sky, or of a surface that lies no nearer than this tag says.
+fn behind(tags: vec4<f32>, nearest_tag: f32) -> bool {
+    return all((tags == vec4(0.0)) | ((tags > vec4(0.0)) & (tags >= vec4(nearest_tag))));
+}
+// Whether a lamp that may reach this pixel has jumped since the last picture (`jumped` in cluster.rs).
+var<private> lamp_jumped: bool = false;
+// How far the light at a silhouette has changed since one frame ago, from 0 to 1. Any share of its two
+// colours is in reach of the current taps, so a mixture that was right before a lamp came on would stay for
+// as long as the history lasts, as a dark line round everything the lamp shines past. The middle one of the
+// taps is of the surface that has most of them, and that one also stood by itself in the history, a texel or
+// two away. The outermost may be of something thinner, such as the shade in a crease, which the history only
+// ever holds mixed. They are asked in the picture in which a lamp jumps. `taps` are the lowest, the highest
+// and the middle green.
+fn silhouette_change(base: vec2<i32>, taps: vec3<f32>, ratio: f32) -> f32 {
+    let size = vec2<f32>(textureDimensions(history));
+    let first = vec2<f32>(base)/size;
+    let last = vec2<f32>(base+2)/size;
+    let green = mat4x4(textureGather(1,history,between,first),textureGather(1,history,between,vec2(last.x,first.y)),
+        textureGather(1,history,between,vec2(first.x,last.y)),textureGather(1,history,between,last))*ratio;
+    let highest = max(max(green[0],green[1]),max(green[2],green[3]));
+    let lowest = min(min(green[0],green[1]),min(green[2],green[3]));
+    let bright = max(max(highest.x,highest.y),max(highest.z,highest.w));
+    let dark = min(min(lowest.x,lowest.y),min(lowest.z,lowest.w));
+    let black = 0.01*white_luminance();
+    let now = select(taps.zz,taps.xy,lamp_jumped);
+    let change = 1.0-vec2((now.x+black)/(dark+black),(bright+black)/(now.y+black));
+    return smoothstep(0.35,0.7,max(change.x,change.y));
+}
 // What a silhouette showed one frame ago: colour that already holds a share of both surfaces, or of
 // either one. Only a tap that stood in front of the nearer surface is refused, as something that has
 // moved away. A quarter is slack for ground seen edge on, whose depth runs far within one pixel.
 // A held skyline keeps shares instead of colour, which this picture's two colours give back.
-fn silhouette_history(p: vec2<f32>, front: f32, extent: vec2<u32>, near: vec3<f32>, far: vec3<f32>) -> vec4<f32> {
+fn silhouette_history(p: vec2<f32>, front: f32, extent: vec2<u32>, near: vec3<f32>, far: vec3<f32>,
+    taps: vec3<f32>, ratio: f32) -> vec4<f32> {
     let base = vec2<i32>(floor(p));
     let f = fract(p);
+    let nearest_tag = depth_tag(0.75*front);
+    let tags = tags_around(base);
+    if behind(tags[0],nearest_tag) && behind(tags[1],nearest_tag) && behind(tags[2],nearest_tag) && behind(tags[3],nearest_tag) {
+        return vec4(max(vec3(0.0),cubic_around(base,f)),1.0)*(1.0-silhouette_change(base,taps,ratio));
+    }
     var sum = vec4(0.0);
     var cubic = vec4(0.0);
     var complete = true;
@@ -298,7 +399,7 @@ fn silhouette_history(p: vec2<f32>, front: f32, extent: vec2<u32>, near: vec3<f3
             if VOLUME_RECONSTRUCTION && is_skyline(tap.a) {
                 tap = vec4(blend_shown(far,near,skyline_fraction(tap)),0.0);
             }
-            if tap.a == 0.0 || (tap.a > 0.0 && tag_depth(tap.a) >= 0.75*front) {
+            if tap.a == 0.0 || (tap.a > 0.0 && tap.a >= nearest_tag) {
                 cubic += vec4(tap.rgb,1.0)*(history_filter(f32(x)-f.x)*wy);
                 let linear = max(0.0,1.0-abs(f32(x)-f.x))*max(0.0,1.0-abs(f32(y)-f.y));
                 sum += linear*vec4(tap.rgb,1.0);
@@ -343,7 +444,7 @@ struct CoverageMatch {
 fn guide_coverage(p: vec2<i32>, extent: vec2<u32>, phase: vec2<f32>,
     output_pixel: vec2<f32>, render_per_output: vec2<f32>, output_extent: vec2<u32>, nearest_motion: vec2<f32>,
     prior: vec4<f32>, anchor: f32, invalid: f32,
-    local_colour: array<vec3<f32>,9>, local_depth: array<vec3<f32>,3>) -> CoverageMatch {
+    local_colour: array<vec3<f32>,9>, local_depth: mat3x3<f32>) -> CoverageMatch {
     var layers: array<vec4<f32>,2>;
     var broad_mass = vec2(0.0);
     var unmodelled = vec4(0.0);
@@ -512,12 +613,16 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     let extent = vec2<u32>(params.state.zw);
     let same_grid = FULL_SCALE || all(extent == output_extent);
     let output_pixel = vec2<f32>(id.xy);
+    let along = (output_pixel+0.5)/vec2<f32>(output_extent);
+    lamp_jumped = all(along >= params.lamps_jumped.xy) && all(along <= params.lamps_jumped.zw);
     let render_per_output = select(vec2<f32>(extent)/vec2<f32>(output_extent),vec2(1.0),FULL_SCALE);
     let input_pixel = select((output_pixel+0.5)*render_per_output-0.5,output_pixel,same_grid);
     let p = bounded(vec2<i32>(floor(input_pixel+0.5)),extent);
     let phase_offset = input_pixel-vec2<f32>(p);
     var nearest = p;
-    var front = textureLoad(depth,p,0);
+    let around = depths_around(p,extent);
+    let source_depth = around[1][1];
+    var front = source_depth;
     var back = front;
     var furthest = p;
     var low = vec3(1e30);
@@ -525,37 +630,40 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     let centre = textureLoad(colour,p,0).rgb;
     var lower_rgb = vec3(1e30);
     var upper_rgb = vec3(-1e30);
+    var green: mat3x3<f32>;
     var has_sky_tap = false;
     var local_colour: array<vec3<f32>,9>;
     var local_weights: array<f32,9>;
-    var local_depth: array<vec3<f32>,3>;
     var local_y: array<vec3<f32>,3>;
     var source = vec3(0.0);
     var source_weight = 0.0;
+    let centred = -params.jitter.xy-phase_offset;
+    let across = vec3(reconstruction_filter(centred.x-1.0),reconstruction_filter(centred.x),reconstruction_filter(centred.x+1.0));
+    let down = vec3(reconstruction_filter(centred.y-1.0),reconstruction_filter(centred.y),reconstruction_filter(centred.y+1.0));
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
             let at = bounded(p+vec2(x,y),extent);
-            let z = textureLoad(depth,at,0);
+            let z = around[y+1][x+1];
             if z > front { front = z; nearest = at; }
             let sample = textureLoad(colour,at,0).rgb;
             lower_rgb = min(lower_rgb,sample);
             if STATIONARY_COVERAGE != 0u {
                 if z < back { back = z; furthest = at; }
                 upper_rgb = max(upper_rgb,sample);
+                green[y+1][x+1] = sample.g;
                 has_sky_tap = has_sky_tap || z == 0.0;
             }
-            let offset = vec2<f32>(f32(x),f32(y))-params.jitter.xy-phase_offset;
-            let filter_weight = reconstruction_filter(offset.x)*reconstruction_filter(offset.y);
+            let filter_weight = across[x+1]*down[y+1];
             source += (sample-centre)*filter_weight;
             source_weight += filter_weight;
             let c = ycocg(sample);
             low = min(low,c); high = max(high,c);
-            if STATIONARY_COVERAGE != 0u {
+            // At full scale the one history of a silhouette does without them.
+            if STATIONARY_COVERAGE != 0u && !FULL_SCALE {
                 let index = (y+1)*3+x+1;
                 local_colour[index] = sample;
-                let d = abs(offset);
+                let d = abs(vec2<f32>(f32(x),f32(y))+centred);
                 local_weights[index] = max(0.0,1.55-d.x)*max(0.0,1.55-d.y);
-                local_depth[y+1][x+1] = z;
                 local_y[y+1][x+1] = c.x;
             }
         }
@@ -563,7 +671,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     // Held silhouettes reconstruct visibility first. Current cloud and
     // surface colours never enter one another's temporal history.
     if VOLUME_RECONSTRUCTION && STATIONARY_COVERAGE != 0u && same_grid && params.state.y != 0.0 {
-        let z = textureLoad(depth,p,0);
+        let z = source_depth;
         let edge = resolve_skyline(p,extent,z > 0.0,has_sky_tap && front > 0.0);
         if edge.state.a < 0.0 {
             textureStore(output,p,vec4(edge.colour,1.0));
@@ -577,7 +685,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     // A negative Mitchell lobe at the solar limb can remove the entire
     // background. In views with spatial air keep a supported sky sample.
     let spatial = centre+source/source_weight;
-    let undershoot = VOLUME_RECONSTRUCTION && textureLoad(depth,p,0) == 0.0 && ycocg(spatial).x < low.x;
+    let undershoot = VOLUME_RECONSTRUCTION && source_depth == 0.0 && ycocg(spatial).x < low.x;
     let filtered = max(vec3(0.0),select(spatial,centre,undershoot));
     let velocity = textureLoad(motion,nearest,0).xy;
     let screen = abs(velocity/render_per_output);
@@ -590,13 +698,12 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     // lobes at that boundary, and keep the original local colour bound.
     var edge_filtered = filtered;
     if STATIONARY_COVERAGE != 0u && has_sky_tap && front > 0.0 {
-        if undersampled {
+        if undersampled && !FULL_SCALE {
             edge_filtered = mix(filtered,mixed_sky_spatial(p,extent,params.jitter.xy+phase_offset,local_colour),slow);
         }
         edge_filtered = clamp(edge_filtered,lower_rgb,upper_rgb);
     }
     let previous = output_pixel+velocity/render_per_output;
-    let source_depth = textureLoad(depth,p,0);
     let world = world_at(p,source_depth);
     let expected = abs((params.previous_view*world).z);
     // Colour history is resolved on the output grid. Depth history is a jittered raster
@@ -623,16 +730,18 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     var retained = vec4(0.0);
     var resolved = bounded_spatial;
 
+    // In the picture in which a lamp jumps a crease is an edge wherever a tap lies past it. A pixel beside
+    // one would else keep the light from before, which the darker surface holds in reach of the taps.
     let opaque_edge = STATIONARY_COVERAGE != 0u && !has_sky_tap
-        && curved_depth(local_depth[0],local_depth[1],local_depth[2],
-            front*select(1.0,0.10,undersampled),p,extent);
+        && curved_depth(around[0],around[1],around[2],
+            front*select(select(1.0,0.10,undersampled),0.01,lamp_jumped),p,extent);
     var guided = CoverageMatch(vec3(0.0),vec4(0.0));
-    if STATIONARY_COVERAGE != 0u && undersampled && slow == 1.0 && !has_sky_tap && history_valid && disocclusion < 1.0 {
+    if STATIONARY_COVERAGE != 0u && !FULL_SCALE && undersampled && slow == 1.0 && !has_sky_tap && history_valid && disocclusion < 1.0 {
         let prior = textureLoad(history,vec2<i32>(id.xy),0);
         if is_fine_history(prior.a) && prior.r != prior.g {
             let anchor = max(median9(local_y[0],local_y[1],local_y[2]),0.001*luminance_scale);
             guided = guide_coverage(p,extent,params.jitter.xy+phase_offset,
-                output_pixel,render_per_output,output_extent,velocity,prior,anchor,disocclusion,local_colour,local_depth);
+                output_pixel,render_per_output,output_extent,velocity,prior,anchor,disocclusion,local_colour,around);
         }
     }
     let storage_ratio = exposure.values.x/max(previous_exposure.values.x,1e-20);
@@ -644,7 +753,8 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
         var old = vec4(0.0);
         if history_valid {
             old = silhouette_history(previous,abs((params.previous_view*near_world).z),output_extent,
-                textureLoad(colour,nearest,0).rgb,textureLoad(colour,furthest,0).rgb);
+                textureLoad(colour,nearest,0).rgb,textureLoad(colour,furthest,0).rgb,
+                vec3(lower_rgb.g,upper_rgb.g,median9(green[0],green[1],green[2])),storage_ratio);
         }
         let mask = max(disocclusion,textureLoad(reactive,nearest,0).r);
         // Each picture of movement resamples the history, and a long one would blur the edge it holds.
@@ -656,7 +766,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     } else if guided.state.a < 0.0 {
         resolved = guided.colour;
         retained = guided.state;
-    } else if opaque_edge {
+    } else if opaque_edge && !FULL_SCALE {
         // Find the two depths and the support of each tap. Retain only
         // the weights across the split. Rereading this small neighbourhood
         // avoids a private array of 25 RGBA taps and 25 probe depths per
@@ -834,7 +944,11 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
             let delta = abs(own_motion-velocity/render_per_output);
             let position = output_pixel+own_motion;
             if history_position(position,output_extent) {
-                let old = surface_history(position,select(expected,0.0,sky),output_extent);
+                // Where neither this picture nor the last has an edge, all that the filter reads is one surface.
+                let whole = FULL_SCALE && !sky && !has_sky_tap && old_depth.w == 1.0
+                    && all(abs(old_depth.xy-expected) <= vec2(max(0.01,0.01*expected)))
+                    && abs(1.0/front-1.0/back) <= 0.01/source_depth;
+                let old = surface_history(position,select(expected,0.0,sky),output_extent,whole);
                 rescaled = old.rgb/max(old.a,1e-20)*storage_ratio;
                 weight *= old.a*(1.0-smoothstep(0.125,0.5,max(delta.x,delta.y)));
             } else { weight = 0.0; }
@@ -847,9 +961,16 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
         // Rectify luminance and chroma independently. Drop confidence on
         // coherent colour changes outside the current neighbourhood.
         if STATIONARY_COVERAGE != 0u {
-            let change = abs(retained_ycocg-bounded_ycocg);
+            // Beside an edge the cubic filter goes past both sides of it by up to a fourteenth of the step.
+            // That is no change of the light, and an edge that dropped its history for it came out in stairs.
+            let change = max(vec3(0.0),abs(retained_ycocg-bounded_ycocg)-(high-low)/14.0);
             let deviation = max(change.x,max(change.y,change.z));
-            weight *= 1.0-smoothstep(0.0,max(0.001*luminance_scale,0.15*abs(ycocg(current).x)),deviation);
+            // Where the shadow of a lamp that is carried goes by, history that is held to the current taps is at
+            // most a pixel behind, and without it the shadow has a ragged rim. A lamp that has just jumped
+            // moves no shadow, and what it leaves in the history would stay.
+            let least = select(0.8,0.0,lamp_jumped);
+            let lost = smoothstep(0.0,max(0.001*luminance_scale,0.15*abs(ycocg(current).x)),deviation);
+            weight *= mix(1.0,least,lost);
         }
         let clipped = select(rgb(bounded_ycocg),rescaled,all(retained_ycocg == bounded_ycocg));
         resolved = blend_shown(current,clipped,weight);

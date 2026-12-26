@@ -13,5 +13,7 @@ pub use segment::{
 mod metal;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub(crate) use metal::{CommandBuffer, Texture, texture};
+#[cfg(target_os = "macos")]
+pub(crate) use metal::{Receipt, record_after};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub(crate) mod witness;

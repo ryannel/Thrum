@@ -4,10 +4,8 @@
 // and the occlusion value written beside it is the value without the bounce.
 @group(0) @binding(9) var bounce_colour: texture_2d<f32>;
 @group(0) @binding(10) var<uniform> bounce_exposure: vec4<f32>;
-@group(0) @binding(11) var bounce_gathered: texture_storage_2d<rgba32float, write>;
 @group(0) @binding(12) var bounce_previous: texture_2d<f32>;
-@group(0) @binding(13) var bounce_history_out: texture_storage_2d<rgba32float, write>;
-@group(0) @binding(14) var bounce_input: texture_2d<f32>;
+@group(0) @binding(13) var bounce_history_out: texture_storage_2d<rgba16float, write>;
 
 // How bright a sample may be, over the exposure's white, before it counts as a lamp's body.
 const BRIGHTEST_BOUNCE: f32 = 2.0;
@@ -24,16 +22,18 @@ fn bounce_point(at: vec2<i32>) -> vec3<f32> {
 // One blocking sector's share of the horizon. The blocker's radiance is the
 // frame's lit opaque colour at the sample, divided by the storage scale it was
 // written with. A blocker that faces away from the receiver adds darkness.
-fn sample_contact(position: vec2<f32>, delta: vec3<f32>, falloff: f32, cosine: f32, sectors: u32) {
+fn sample_contact(position: vec2<f32>, normal: vec3<f32>, delta: vec3<f32>, falloff: f32, cosine: f32, sectors: u32) {
     // Weighted in a different order from the occlusion's own sum, so the
     // compiler keeps that sum's arithmetic exactly as it is without the bounce.
     let share = f32(countOneBits(sectors)) * (cosine * falloff);
     if share <= 0.0 { return; }
     let at = vec2<i32>(position);
-    let here = bounce_point(at);
-    let across = bounce_point(at + vec2(1, 0)) - here;
-    let below = bounce_point(at + vec2(0, 1)) - here;
-    let surface = cross(below, across);
+    // A sample close by has no normal yet.
+    var surface = normal;
+    if all(normal == vec3(0.0)) {
+        let here = bounce_point(at);
+        surface = cross(bounce_point(at + vec2(0, 1)) - here, bounce_point(at + vec2(1, 0)) - here);
+    }
     let length_squared = dot(surface, surface);
     var facing = 1.0;
     if length_squared > 1e-20 {
@@ -55,87 +55,64 @@ fn sample_contact(position: vec2<f32>, delta: vec3<f32>, falloff: f32, cosine: f
 
 // The blocked directions' light, already weighted by how much the occlusion
 // value removes: the light step adds it where the far field was taken away.
-fn store_contact(texel: vec2<i32>, value: vec4<f32>) {
-    textureStore(gathered, texel, value);
+fn store_contact(texel: vec2<i32>, visibility: f32) {
     var light = vec3(0.0);
     if bounce_weight > 0.0 {
-        light = bounce_sum / bounce_weight * (1.0 - value.x);
+        light = bounce_sum / bounce_weight * (1.0 - visibility);
     }
-    textureStore(bounce_gathered, texel, vec4(light, 0.0));
+    textureStore(gathered_out, texel, vec4(min(light, vec3(65504.0)), visibility));
 }
 
+// Settle the occlusion and the bounce together. They lie on the same surfaces, and move with them.
 @compute @workgroup_size(8, 8)
 fn resolve_bounce(@builtin(global_invocation_id) id: vec3<u32>) {
     let extent = ambient_extent(frame);
     if any(id.xy >= extent) { return; }
     let texel = vec2<i32>(id.xy);
-    let centre = textureLoad(geometry, texel, 0);
-    if centre.y == 0.0 {
+    let surface = surface_at(texel, 0);
+    if surface.depth == 0.0 {
+        textureStore(history_out, texel, vec4(1.0, 0.0, 0.0, 0.0));
         textureStore(bounce_history_out, texel, vec4(0.0));
         return;
     }
-    let raster_pixel = ambient_sample_pixel(texel, frame);
-    let pixel = vec2<f32>(raster_pixel) + 0.5;
-    let point = point_at(pixel, centre.y);
-    let normal = oct_decode(centre.zw);
-    let own = textureLoad(bounce_input, texel, 0).rgb;
-    var minimum = own;
-    var maximum = own;
-    var sum = own;
-    var total = 1.0;
-    // The bounce varies more slowly than contact. Filter it over a wider
-    // footprint on the same surface, with the occlusion's plane test.
+    let point = point_at(surface.pixel, surface.depth);
+    var minimum = vec4(1e30);
+    var maximum = vec4(0.0);
+    var sum = vec4(0.0);
+    var total = vec2(0.0);
+    // The bounce varies more slowly than contact. Filter it over a wider footprint on the same surface,
+    // with the occlusion's plane test, and over the places that looked around in this picture.
     for (var y = -2; y <= 2; y++) {
-        for (var x = -2; x <= 2; x++) {
-            if x == 0 && y == 0 { continue; }
+        for (var x = -2 + ((texel.x + gathered_first(texel.y + y)) & 1); x <= 2; x += 2) {
             let at = texel + vec2(x, y);
             if !ambient_in_bounds(at, extent) { continue; }
-            let tap = textureLoad(geometry, at, 0);
-            if tap.y <= 0.0 { continue; }
-            let d = point_at(vec2<f32>(ambient_sample_pixel(at, frame)) + 0.5, tap.y) - point;
-            let across = abs(dot(normal, d));
-            let alignment = smoothstep(0.7, 0.95, dot(normal, oct_decode(tap.zw)));
-            let weight = alignment * (1.0 - smoothstep(0.035, 0.2, across / max(1e-5, length(d))));
+            let weight = same_surface(surface, point, at);
             if weight < 0.01 { continue; }
-            let colour = textureLoad(bounce_input, at, 0).rgb;
-            if abs(x) <= 1 && abs(y) <= 1 {
-                minimum = min(minimum, colour);
-                maximum = max(maximum, colour);
-            }
-            sum += colour * weight;
-            total += weight;
+            let tap = textureLoad(gathered, at, 0);
+            let beside = abs(x) <= 1 && abs(y) <= 1;
+            minimum = min(minimum, vec4(tap.rgb, select(1.0, tap.a, beside)));
+            maximum = max(maximum, vec4(tap.rgb, select(0.0, tap.a, beside)));
+            let share = vec2(weight, select(0.0, weight, beside));
+            sum += tap * share.xxxy;
+            total += share;
         }
     }
-    var result = sum / total;
-    minimum = min(minimum, result);
-    maximum = max(maximum, result);
-    if frame.valid != 0u {
-        let previous = frame.previous * vec4(point + frame.camera.xyz, 1.0);
-        let motion_at = textureLoad(motion, raster_pixel, 0).xy;
-        let previous_pixel = ambient_previous_pixel(pixel, motion_at, frame);
-        let previous_extent = (frame.written_extent + 1u) / 2u;
-        let index = (previous_pixel - 1.5) / 2.0;
-        let first = vec2<i32>(floor(index));
-        let fraction = fract(index);
-        var history = vec3(0.0);
-        var weights = 0.0;
-        if previous.w > 0.0 {
-            for (var y = 0; y <= 1; y++) {
-                for (var x = 0; x <= 1; x++) {
-                    let at = first + vec2(x, y);
-                    if !ambient_in_bounds(at, previous_extent) { continue; }
-                    let tap = textureLoad(bounce_previous, at, 0);
-                    let spatial = mix(1.0 - fraction, fraction, vec2<f32>(f32(x), f32(y)));
-                    let weight = spatial.x * spatial.y * ambient_depth_weight(tap.w, previous.z / previous.w);
-                    history += tap.rgb * weight;
-                    weights += weight;
-                }
-            }
-        }
-        if weights > 0.001 {
-            let old = clamp(history / weights, minimum, maximum);
-            result = mix(old, result, 2.0 / f32(frame.settle + 1u));
-        }
+    let known = total > vec2(0.0);
+    var result = select(vec4(vec3(0.0), 1.0), sum / max(total.xxxy, vec4(1e-6)), known.xxxy);
+    let before = history_taps(surface, point);
+    var history = vec4(0.0);
+    var weights = 0.0;
+    for (var i = 0; i < 4; i++) {
+        let at = before.first + vec2(i & 1, i >> 1u);
+        let tap = textureLoad(previous_history, at, 0).xy;
+        let weight = before.weights[i] * ambient_depth_weight(tap.y, before.depth);
+        history += vec4(textureLoad(bounce_previous, at, 0).rgb, tap.x) * weight;
+        weights += weight;
     }
-    textureStore(bounce_history_out, texel, vec4(result, centre.y));
+    if weights > 0.001 {
+        let old = history / weights;
+        result = select(old, mix(clamp(old, minimum, maximum), result, 2.0 / f32(frame.settle + 1u)), known.xxxy);
+    }
+    textureStore(history_out, texel, vec4(result.a, surface.depth, 0.0, 0.0));
+    textureStore(bounce_history_out, texel, vec4(result.rgb, surface.depth));
 }

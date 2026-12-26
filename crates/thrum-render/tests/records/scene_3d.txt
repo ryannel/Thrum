@@ -332,7 +332,7 @@ synthetic tone encode
 +   texture 32x32 Rgba16Float, history (retained/imported/history), here only
 +   texture 32x32 R32Float, history (retained/imported/history), here only
 +   texture 32x32 R32Float, history (retained/imported/history), here only
-+   buffer 240 bytes, imported, here only
++   buffer 256 bytes, imported, here only
 +   buffer 32 bytes, history, here only
 @ synthetic tone encode
 -   texture 32x32 Rgba8Unorm, transient slot 5 (explicit store), here only
@@ -406,7 +406,7 @@ synthetic tone encode
 +   texture 32x32 Rgba16Float, transient slot 5 (sampled/copied/native/storage input), to synthetic tone encode
 +   texture 32x32 Rgba32Float, history (retained/imported/history), here only
 +   texture 32x32 Rgba32Float, history (retained/imported/history), here only
-+   buffer 240 bytes, imported, here only
++   buffer 256 bytes, imported, here only
 @ synthetic tone encode
 -   texture 32x32 Rgba8Unorm, transient slot 5 (explicit store), here only
 +   texture 32x32 Rgba8Unorm, transient slot 6 (explicit store), here only

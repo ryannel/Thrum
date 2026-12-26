@@ -299,14 +299,18 @@ four. A part's row is what the picture saves without it.
 
 | Part | Yard | Street | Room | Without it |
 | --- | --- | --- | --- | --- |
-| Everything | 8.9 | 13.1 | 14.8 | |
-| `bounce` | 2.4 | 3.1 | 3.5 | A room is lit only by its lamps and the sky. |
-| `reflections` | 0.5 | 2.5 | 1.8 | A smooth floor shows only the sky. |
-| `edges` | 1.5 | 1.2 | 1.7 | `Edges::Rough` is jagged. |
-| `lamp_shadows` | 0 | 1.6 | 2.3 | A lamp shines through walls. |
-| `bloom` | 0.5 | 0.5 | 0.5 | A lamp has no glow round it. |
-| `contact` | 0.1 | 0.4 | 0.6 | Things seem to float a little. |
-| `Look::plain()` | 3.1 | 4.0 | 5.1 | What is left with every part off. |
+| Everything | 6.4 | 9.5 | 10.4 | |
+| `bounce` | 1.7 | 2.1 | 2.2 | A room is lit only by its lamps and the sky. |
+| `reflections` | 0.5 | 1.9 | 1.6 | A smooth floor shows only the sky. |
+| `edges` | 1.9 | 1.8 | 2.2 | `Edges::Rough` is jagged. |
+| `lamp_shadows` | 0.1 | 1.3 | 1.8 | A lamp shines through walls. |
+| `bloom` | 0.9 | 1.4 | 1.1 | A lamp has no glow round it. |
+| `contact` | 0.1 | 0.1 | 0.1 | Things seem to float a little. |
+| `Look::plain()` | 1.5 | 1.5 | 1.9 | What is left with every part off. |
+
+Chrome on the same Mac takes 6.0, 9.2 and 11.9 ms for everything. It rebuilds the picture with TAAU, where a
+window on the Mac takes MetalFX for 0.8 to 1 ms more, and it draws maps for the shadows of lamps, which the Mac traces
+with rays.
 
 What nobody sees costs little: a solid outside the picture is not drawn. The Sun's shadow maps are kept from one
 picture to the next, and only the part where something moved is drawn again. So a scene that mostly stands still
@@ -348,10 +352,32 @@ fn game() -> Game {
 
 A slow rule or a slow frame function costs no quality, because a plainer picture would not make it
 quicker. When nothing is left to give and pictures still miss refreshes of a screen of more than 90 Hz,
-the game shows every second refresh, evenly, until its pictures would fit again. That is what an M3 Max
-does today on its own screen with `Look::standard()`. A yard, a street and a scene of 5,000 solids take it
-13 to 20 milliseconds at 67 parts of that screen's size, and 120 pictures a second leave 8.3 for each. Most
-of the time goes to `bounce` and then `reflections`: without both, a yard takes about 11.
+the game shows every second refresh, evenly, until its pictures would fit again.
+
+This is where an M3 Max stands on its own screen with `Look::standard()`, at 67 parts of that screen's size. 120
+pictures a second leave 8.3 milliseconds for each.
+
+| Scene | Only size given up, ms | Everything given up, ms | Pictures a second |
+| --- | --- | --- | --- |
+| Yard | 7.7 | 7.0 | 120, with little to spare: not while the Mac compiles something beside it. |
+| 5,000 solids | 8.9 | 8.0 | 60. At 120 one refresh in 8 would get no picture of its own. |
+| Street | 12.0 | 9.1 | 60. At 120 it would be one in 8. |
+| Room | 13.5 | 11.0 | 60. At 120 it would be one in 4. |
+
+`bounce` is about a quarter of each of these, and the most that a game or its player can save by leaving one part out.
+
+#### Make up every second picture
+
+In [the settings](menus.md) a player can have every second picture made up from the two on either side of it. A game that
+settles at 60 pictures a second then shows 120. It is off to begin with, for two reasons:
+
+- **Everything is seen one refresh later**, 8 ms at 120 a second, because what lies between two pictures can only be shown
+  once the second is drawn.
+- **It guesses.** Behind something quick the edge of the background can wobble. Texts and menus are drawn over it and stay
+  as they are.
+
+It needs macOS 26, a screen of more than 90 Hz that can show light brighter than white, and a chip that offers it, as an
+M3 Max does. The settings leave the option out elsewhere.
 
 The `status` tool of `thrum mcp` says what gave way. In its `look`, `rate` has the screen's rate, the
 `order`, what `gave_way` and how far, what the pictures are `limited_by` (the graphics chip, the rules,

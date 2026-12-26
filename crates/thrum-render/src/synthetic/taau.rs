@@ -17,6 +17,8 @@ const PARAM_BYTES: u64 = size_of::<crate::records::ReconstructionParams>() as u6
 pub(super) struct Taau {
     pipeline: crate::runtime::ComputePipeline,
     full_scale: Option<crate::runtime::ComputePipeline>,
+    /// One that blends between the texels of the history, and one for depths, which never blend.
+    samplers: [wgpu::Sampler; 2],
     reference: bool,
 }
 
@@ -57,7 +59,7 @@ impl Taau {
         reference: bool,
         view_volume: bool,
     ) -> Self {
-        let entries: Vec<_> = (0..=11)
+        let entries: Vec<_> = (0..=13)
             .filter(|binding| !reference || [0, 4, 6, 7, 9].contains(binding))
             .map(|binding| {
                 let visibility = wgpu::ShaderStages::COMPUTE;
@@ -82,13 +84,24 @@ impl Taau {
                             super::exposure::SAMPLE_BYTES
                         },
                     ),
+                    12 | 13 => binding::sampler(
+                        binding,
+                        visibility,
+                        if binding == 12 {
+                            wgpu::SamplerBindingType::Filtering
+                        } else {
+                            wgpu::SamplerBindingType::NonFiltering
+                        },
+                    ),
                     _ => binding::texture(
                         binding,
                         visibility,
                         if binding == 1 {
                             wgpu::TextureSampleType::Depth
                         } else {
-                            wgpu::TextureSampleType::Float { filterable: false }
+                            wgpu::TextureSampleType::Float {
+                                filterable: binding == 4 && !reference,
+                            }
                         },
                         wgpu::TextureViewDimension::D2,
                     ),
@@ -134,7 +147,15 @@ impl Taau {
         };
         Self {
             pipeline: compile(&[]),
-            full_scale: (view_volume && !reference).then(|| compile(&[("FULL_SCALE", 1.0)])),
+            full_scale: (!reference).then(|| compile(&[("FULL_SCALE", 1.0)])),
+            samplers: [wgpu::FilterMode::Linear, wgpu::FilterMode::Nearest].map(|filter| {
+                device.create_sampler(&wgpu::SamplerDescriptor {
+                    label: Some("TAAU history"),
+                    mag_filter: filter,
+                    min_filter: filter,
+                    ..Default::default()
+                })
+            }),
             reference,
         }
     }
@@ -246,6 +267,12 @@ impl Taau {
                     binding: 11,
                     resource: exposure[1 - write].as_entire_binding(),
                 });
+                for (binding, sampler) in (12..).zip(&self.samplers) {
+                    entries.push(wgpu::BindGroupEntry {
+                        binding,
+                        resource: wgpu::BindingResource::Sampler(sampler),
+                    });
+                }
             }
             device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("TAAU submitted sides"),
@@ -418,9 +445,9 @@ impl TaauTarget {
     pub(super) fn update(
         &self,
         queue: &wgpu::Queue,
-        view: &SyntheticView,
-        previous: &SyntheticView,
+        [view, previous]: [&SyntheticView; 2],
         valid: bool,
+        lamps_jumped: [f32; 4],
         extent: [u32; 2],
         output: [u32; 2],
     ) {
@@ -450,6 +477,7 @@ impl TaauTarget {
                 extent[1] as f32,
             ],
             previous_extent: [previous_width as f32, previous_height as f32, 0.0, 0.0],
+            lamps_jumped,
             jitter: [
                 jx,
                 jy,

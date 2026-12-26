@@ -1034,6 +1034,7 @@ impl PreparedSynthetic {
                 device,
                 PipelineRole::Display.pipeline_key(generation, SYNTHETIC_REVISION),
                 scene.lens,
+                camera_chain.bloom,
             )
             .with_prepared_draws(prepared_draws)
         };
@@ -1254,6 +1255,8 @@ impl PreparedSynthetic {
             secondary: Vec::new(),
             secondary_handles: Vec::new(),
             secondary_sources: Vec::new(),
+            last_lamps: Vec::new(),
+            lamps_jumped: [0.0; 4],
             exposure: exposure_resolve,
             history_source: None,
             instance_upload,

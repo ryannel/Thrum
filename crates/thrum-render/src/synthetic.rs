@@ -664,6 +664,10 @@ pub struct PreparedSynthetic {
     secondary: Vec<secondary::SecondaryPrepared>,
     secondary_handles: Vec<crate::contribution::SecondaryView>,
     secondary_sources: Vec<SyntheticPointLight>,
+    /// The lamps of the last picture, and the part of this one that is reached by those which have jumped since,
+    /// as a lamp does when it is switched on.
+    last_lamps: Vec<SyntheticPointLight>,
+    lamps_jumped: [f32; 4],
 }
 
 struct SceneFamily;
@@ -1435,6 +1439,7 @@ impl PreparedSynthetic {
             return Err(RenderError::InstanceCountMismatch);
         }
         let (light_data, background, clamps) = pack_frame_lighting(lighting)?;
+        self.lamps_jumped = cluster::jumped(&mut self.last_lamps, &scene.local_lights, &view);
         if self.cluster_compute.is_some() {
             self.clusters.repack_gpu(&scene.local_lights, &view)?;
         } else {
@@ -2213,6 +2218,18 @@ impl OffscreenTarget {
         self.motion_view.texture()
     }
 
+    /// What the last picture, of `view`, was drawn from.
+    pub(crate) fn drawn_from(&self, view: &SyntheticView) -> crate::runtime::Drawn<'_> {
+        crate::runtime::Drawn {
+            depth: &self.depth,
+            motion: &self.motion_view,
+            extent: self.drawn,
+            camera: view.lens_angles(),
+            seconds: view.picture_seconds(),
+            reset: view.history_reset(),
+        }
+    }
+
     /// Air-shadow height field, when CPU readback was requested at preparation.
     #[cfg(all(feature = "creation-counters", target_os = "macos"))]
     #[must_use]
@@ -2412,34 +2429,12 @@ impl OffscreenTarget {
             [&scene_view, &depth, &motion_view, &reactive_view],
             native.as_deref(),
         )?;
-        let bloom = prepared.prepare_bloom_target(
-            device,
-            &textures,
-            &ids,
-            &scene_view,
-            &temporal,
-            native.as_deref(),
-            taau.as_ref(),
-        )?;
-        let eye = prepared.prepare_eye_target(
-            device,
-            [
-                bloom.as_ref().map(camera_bloom::BloomTarget::input_view),
-                native.as_deref().map(NativeBinding::output_view),
-                taau.as_ref().map(|taau| &taau.output),
-            ],
-            &scene_view,
-        );
-        let display = prepared.prepare_target_display(
-            device,
-            &ids,
-            &scene_view,
-            &motion_view,
-            &temporal,
-            native.as_deref(),
-            taau.as_ref(),
-            bloom.as_ref(),
-        )?;
+        let picture =
+            ids.pre_tone_view(&scene_view, &temporal, native.as_deref(), taau.as_ref())?;
+        let bloom = prepared.prepare_bloom_target(device, &textures, &ids, picture)?;
+        let eye = prepared.prepare_eye_target(device, picture);
+        let display =
+            prepared.prepare_target_display(device, &ids, picture, &motion_view, bloom.as_ref())?;
         let aux = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("synthetic target view aux"),
             contents: &prepared

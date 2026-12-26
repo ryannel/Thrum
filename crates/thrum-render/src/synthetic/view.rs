@@ -727,6 +727,16 @@ impl SyntheticView {
         self.discontinuity.resets_history()
     }
 
+    /// How near the camera sees, its view from top to bottom in degrees and how much wider than high that is.
+    pub(crate) fn lens_angles(&self) -> Option<[f32; 3]> {
+        match self.projection {
+            Projection::Perspective { fx, fy, near, .. } => {
+                Some([near, 2.0 * (1.0 / fy).atan().to_degrees(), fy / fx])
+            }
+            Projection::OrthographicFixture => None,
+        }
+    }
+
     pub(super) fn projection(&self) -> Projection {
         self.projection
     }

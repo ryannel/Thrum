@@ -125,8 +125,20 @@ something moves or the light changes: 128,000 to 136,000 rays, whatever the reso
 in `probe_volume/math.rs`, and its shaders get them from there. The method is Majercik and others' dynamic diffuse
 probes, with the 2021 paper's probe relocation and scrolling grids.
 
-- **One storage buffer and one image hold all that is read**, because a browser's pass reads no more than sixteen images
-  and twelve uniform buffers. A probe's place takes four bytes there. What only its own updates need, 48 bytes, is in a
+- **A picture's own step comes before its surfaces are lit.** Behind them it runs beside the passes that finish the
+  picture and costs less, but then all bounced light comes a picture late: in a film of a door that opens, every wall
+  followed 1.0 pictures after the door.
+- **The four pixels of a quad read two of the eight probes each** and add up what they found by the slopes between them
+  (`forward/quad.wgsl`, `probe_volume/in_quad.wgsl`). They share where they lie within 10 cm of their middle and face
+  one way, and otherwise each reads all eight. A wider limit let daylight into a closed room: at the end of a wall the
+  middle of a quad lies past it. The Sun's shadow is filtered by the same four. A call that shares may stand behind no
+  branch that a single pixel decides, so such a branch asks `quad_any` first. A browser can't prove that and is told not
+  to try (`for_browser` in `shaders.rs`).
+- **Every pixel follows its own ray to what it mirrors**, also where the surface blurs it. One ray for a quad took up to
+  0.4 ms more at 2304 × 1490, not less. It met what lies close by from one of the four pixels and missed it from the next,
+  so brushed metal pulsed as the ray went from pixel to pixel, and what a floor reflects ended in steps.
+- **One storage buffer and one image hold all that is read**, because a browser's pass may read no more than sixteen
+  images and twelve uniform buffers. A probe's place takes four bytes there. What only its own updates need, 48 bytes, is in a
   buffer that no drawing pass binds. The distances of four probes share a tile, one to a channel
   (`probe_volume/records.wgsl`). A step updates the four together, so none is written without the others.
 - **Grids move by whole cells**, so a probe stays where it is in the world. Light that slid with the camera would swim.
@@ -236,9 +248,13 @@ roughness limit and where things moved.
 
 - **It marches in the light step and reads the last frame.** Resolving after the opaque pass would use this frame's
   picture, but it needs normals and roughness stored for every pixel, and there is no such target.
-- **The kept picture carries depth and motion with it**, in one texture of 32-bit floats. The motion rejects a mover's
-  old image, which otherwise trails it. Per-tile nearest and furthest depths, in rows below the picture, let the march
-  skip empty space.
+- **The kept picture carries depth and motion with it**, in eight bytes a pixel (`screen_reflection/kept.wgsl`): a
+  32-bit depth, and a colour with a shared exponent beside how far the surface moved. A ray waits for memory more than it
+  works, so half the bytes are worth more than fewer steps. The motion rejects a mover's old image, which otherwise
+  trails it.
+- **Nearest and furthest depths let the march skip empty space**, for each tile of 8 × 8 pixels and each block of 8 × 8
+  tiles, in rows below the picture. It looks into a block only where the ray could meet it, and into a tile the same.
+  Every pixel along the rest is read, so nothing falls between two steps.
 - **A thin thing is assumed 0.45 m deep.** A ray that passes further behind it is a miss, so a post does not smear.
 - **A ray starts off its surface** by at least 3 cm or a pixel and a half, or open ground reflects itself.
 
@@ -290,8 +306,9 @@ shown. [C08](../../design/CONTRACTS.md#c08-light-materials-and-transport--v3-wit
   wrote. Most panic at preparation when the line is missing. The traced Sun (`traced`) uses a plain replace for some of its
   lines, which vanish with no error. Change a line and its searches together.
 - **Take a slot in `light_group.rs`.** One table lists every binding of the light group with its owner.
-- **Count sampled textures.** Chrome allows 16, and the standard look takes 15. Clouds and wet ground take one each and
-  water's Sun path two, so a lake under clouds asks for too many. The mist's ground band gives way first, then the bounce,
+- **Count sampled textures.** WebGPU promises 16, and the standard look takes 15. Clouds and wet ground take one each and
+  water's Sun path two, so a lake under clouds asks for too many. A page asks for as many as its browser offers
+  (`DeviceProfile::Page`), 48 in Chrome on a Mac, and has room for them all. Where there are only 16 the mist's ground band gives way first, then the bounce,
   then the reflections (`fit_lights` in `synthetic/preparation.rs`), and the probes only where that is not enough. The
   look says so.
 - **Off means absent.** An unselected feature adds no text, pass or resource, and draws the same bytes.

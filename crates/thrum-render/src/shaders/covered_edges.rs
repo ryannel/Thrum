@@ -10,29 +10,23 @@
 use wgpu::naga::{
     BinaryOperator, Binding, BuiltIn, EntryPoint, Expression, Function, FunctionArgument,
     FunctionResult, Handle, Literal, Module, Scalar, ShaderStage, Span, Statement, StructMember,
-    Type, TypeInner, VectorSize, front::wgsl,
+    Type, TypeInner, VectorSize,
 };
 
-/// How an opaque entry says that it keeps its edges, in WGSL.
-const MASK: &str = "@builtin(sample_mask)";
 const NOWHERE: Span = Span::UNDEFINED;
 
-/// `source` with every mask that a fragment entry writes replaced by a read of its barycentric
-/// coordinates. `None` when it writes none, or doesn't parse and has to be refused in its own words.
-pub(super) fn without_masks(source: &str) -> Option<Module> {
-    if !source.contains(MASK) {
-        return None;
-    }
-    let mut module = wgsl::parse_str(source).ok()?;
+/// Replace every mask that a fragment entry writes by a read of its barycentric coordinates, and say
+/// whether there was one.
+pub(super) fn without_masks(module: &mut Module) -> bool {
     let mut entries = std::mem::take(&mut module.entry_points);
     let mut changed = false;
     for entry in &mut entries {
         if entry.stage == ShaderStage::Fragment {
-            changed |= read_barycentrics(&mut module, entry);
+            changed |= read_barycentrics(module, entry);
         }
     }
     module.entry_points = entries;
-    changed.then_some(module)
+    changed
 }
 
 fn is_mask(member: &StructMember) -> bool {

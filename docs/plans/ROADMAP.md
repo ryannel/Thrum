@@ -119,13 +119,13 @@ slices land, and then the design goes.
 
 ### 3. The full rate, for a game somebody makes
 
-*Ambition 4. A new 3D game with everything on takes 13 to 20 ms on this Mac's own full screen, drawn at two thirds of its
-size, where 120 pictures a second leave 8.3. So it settles at an even 60. The same scene costs the Mac more than it costs
-Chrome beside it (8.9, 12.1 and 13.5 ms against 7.1, 9.1 and 11.0), which nobody has explained.*
+*Ambition 4. With everything on, a yard takes this Mac's own full screen 7.7 ms, a town 8.9, a street 12.0 and a room 13.5,
+drawn at two thirds of its size, where 120 pictures a second leave 8.3. The yard holds them, timed off-screen on a quiet
+Mac. The other three settle at an even 60, for all that gives way ([where the time goes](APPLE-PRESENTATION/DESIGN.md#full-screen-runs-at-the-panels-own-rate)).*
 
 | Change | What it gives |
 |---|---|
-| Bounced light is read for fewer pixels, half precision where it does, one pass where there are several | The yard, the street, the room and the town at 120 over the whole screen |
+| Lamps, mirrors and bounced light cost each surface less, with half precision where it does | The street, the room and the town at 120 over the whole screen too |
 | A lake's surface is found without a search in each pixel, which takes a third of its time | 2 ms of the 9.5 that a lake and a river add at 1920 by 1080 ([costs](next/world.md)) |
 | The clouds keep their light in a cache behind ground mist too, as they do without it | The 1.5 ms by which the river looking up still costs more than walking, with the same picture |
 | Plant shadows use cheaper distant shapes and solid trunks | 5 ms or more in the forest |

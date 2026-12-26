@@ -77,6 +77,34 @@ fn texture_compression_request_bits_for_every_offer_and_option() {
     }
 }
 
+/// A page asks for all the images and buffers that its browser gives a stage, and for nothing else past
+/// WebGPU's defaults. Where the browser has only those, it is a portable request.
+#[test]
+fn a_page_asks_for_what_its_browser_offers_a_stage() {
+    let least = wgpu::Limits::default();
+    let planned = |offered: &wgpu::Limits| {
+        let recipe = DeviceRecipe {
+            profile: DeviceProfile::Page,
+            ..Default::default()
+        };
+        let (descriptor, _) = recipe.plan_offer(ALWAYS, offered.clone()).expect("a page");
+        assert_eq!(descriptor.required_features, BASE);
+        descriptor.required_limits
+    };
+    assert_eq!(planned(&least), least);
+    // Chrome 143 on an M3 Max.
+    let chrome = wgpu::Limits {
+        max_sampled_textures_per_shader_stage: 48,
+        max_storage_buffers_per_shader_stage: 10,
+        ..least.clone()
+    };
+    let larger = wgpu::Limits {
+        max_texture_dimension_2d: 16_384,
+        ..chrome.clone()
+    };
+    assert_eq!(planned(&larger), chrome);
+}
+
 #[test]
 fn texture_compression_restrictions_apply_after_the_offer() {
     let both = offers()[3].1;

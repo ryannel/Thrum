@@ -33,8 +33,9 @@ rays a 3D game made with the SDK runs `AppleTile` with MetalFX, and `status` in 
 
 1. The scene passes draw colour, motion, reactive coverage and depth, with whatever the contributions add.
 2. Reconstruction runs: a compute pass, or a native segment.
-3. The result, bloom applied, is the `PreToneInput`: linear colour, motion, exposure and extent.
-4. The display pass tones it, and the interface draws over that. Then it reaches the drawable.
+3. The result, with the glow that bloom gathered from it, is the `PreToneInput`: linear colour, motion, exposure and
+   extent.
+4. The display pass adds the glow and tones it, and the interface draws over that. Then it reaches the drawable.
 
 ### Who owns each kind of state
 
@@ -81,7 +82,9 @@ The rules it lives by:
 - **It initialises its outputs through wgpu first.** wgpu cannot see a raw write. It would clear the texture before the
   next read.
 - **It always has a prepared portable twin** with the same inputs and outputs. The twin runs when the recipe is portable,
-  when preparation is refused or the provider is rejected between frames, or on request, and the report gives the `TwinReason`.
+  when preparation is refused or the provider is rejected between frames, on request, or where pictures are always drawn
+  whole ([why](../APPLE-PRESENTATION/DESIGN.md#a-picture-drawn-whole-is-rebuilt-by-taau)), and the report gives the
+  `TwinReason`.
 - A refused or rejected provider stays on its twin until its targets are rebuilt, not frame by frame, because switching back
   and forth would flash. A Metal error on its command buffer does not select the twin. It is handled as a lost device.
 - Its history becomes invalid when a frame is encoded and then dropped. Metal may already have advanced it. The exception is
@@ -95,7 +98,7 @@ ordering, refusal, reset and replacement without MetalFX.
 
 ### Everything before tone is one replaceable input
 
-`PreToneInput` is the only way into the display pass. TAAU, MetalFX, bloom and 2D sprites each hand over the same few
+`PreToneInput` is the only way into the display pass. TAAU, MetalFX and 2D sprites each hand over the same few
 fields, so a new reconstructor needs no change to toning, capture or the interface.
 
 An 8-bit picture is made in two passes. The first writes encoded sRGB into `Rgba8Unorm` with a small dither that leaves pure
@@ -152,5 +155,6 @@ read them so far: no [capture](../../CAPTURE.md) does.
 
 - Tile shaders and Metal's newer command queue are not used. The recipe's own gains are memoryless targets and the native
   segment.
-- A MetalFX generation holds its TAAU twin's histories too. That is the price of falling back without a stall.
+- A MetalFX generation holds its TAAU twin's histories too, unless pictures are always drawn whole and the twin rebuilds
+  them all. That is the price of falling back without a stall.
 - The recipe is fixed for a device's life. Changing it means a new device.

@@ -104,12 +104,8 @@ impl PreparedDevice {
         let presenter = presenter
             .refit(extent, extent)
             .map_err(|error| FrameError::gpu("replacement scene resize", error))?;
-        let mut slots = preparation::prepare_slots(
-            &scene.prepared,
-            &self.queue,
-            extent,
-            Some(presenter.profile()),
-        )?;
+        let mut slots =
+            preparation::prepare_slots(&scene.prepared, &self.queue, extent, (&presenter).into())?;
         preparation::bind_presenter(&scene.prepared, &mut slots, Some(&presenter))?;
         scene.slots = slots;
         self.presenter = Some(presenter);
@@ -158,7 +154,7 @@ impl DevicePrepareInputs {
                                 inputs.lighting,
                                 inputs.exposure,
                                 extent,
-                                surface.is_some(),
+                                preparation::Destination::surface(surface.is_some()),
                                 inputs.contribution_passes,
                                 crate::timing::ContributionOwners::default(),
                                 crate::contribution::EffectGraph::default(),

@@ -12,7 +12,8 @@ kept apart from effects of the light.
 ## The shape
 
 ```text
-reconstruction -> effects drawn before tone -> bloom -> display pass: exposure, curve, encoding -> interface
+reconstruction -> effects drawn before tone -> display pass: glow, exposure, curve, encoding -> interface
+                                            \-> bloom's smaller images -^
 ```
 
 | Part | What it is | Where |
@@ -21,6 +22,7 @@ reconstruction -> effects drawn before tone -> bloom -> display pass: exposure, 
 | `CameraChainRequest` | Which camera stages to prepare: bloom and the eye | `capabilities.rs` |
 | `CameraEffects` | Their strengths, which may change every frame | `capabilities.rs` |
 | The bloom passes | A chain of smaller images and back | `camera_bloom.rs`, `camera_bloom.wgsl` |
+| The glow | What the display pass adds of it | `display/glow.wgsl`, `camera_bloom/source.wgsl` |
 | The eye | An exposure that follows how bright the picture is | `camera_eye.rs`, `camera_eye.wgsl` |
 | `SdrToneMap` | The curve, chosen for each view | `display.rs`, `display/` |
 
@@ -57,7 +59,10 @@ on. A threshold lost: small highlights flicker as they cross it.
 - **A single texel's light is limited to 800 times white before it is averaged** (`GLOW_SOURCE_LIMIT`). The Sun is stored
   thousands of times brighter than white. Without the limit it became a flat white plate, and highlights a few texels wide
   pulsed.
-- **The first pass reads texel by texel, 36 reads.** Hardware filtering would average before the limit could act.
+- **The first pass halves the picture with four filtered reads,** and reads texel by texel only where one of them is
+  bright, because filtering averages before the limit can act.
+- **The display pass adds the glow.** A pass of its own read the whole picture and wrote it again, which at full screen
+  took longer than all the smaller images.
 
 ### One curve for every display
 
@@ -116,4 +121,4 @@ reading is taken off first, or that sky would darken the ground under it. After 
   fixed white on a bright display.
 - **`Look::standard()` has no eye**, so in an engine scene walking from sunlight into a dark room does not open the exposure.
   The SDK adds it.
-- Bloom costs one of the larger fixed amounts at full screen. Turn it off to compare.
+- Bloom's cost follows the output's size and nothing in the scene. Turn it off to compare.

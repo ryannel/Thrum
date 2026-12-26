@@ -1,6 +1,6 @@
 // Test-only entry point appended to the production TAAU module.
-@group(0) @binding(12) var<storage, read_write> probe_output: array<vec4<f32>, 25>;
-@group(0) @binding(13) var<storage, read> probe_cases: array<vec4<f32>, 5>;
+@group(0) @binding(14) var<storage, read_write> probe_output: array<vec4<f32>, 25>;
+@group(0) @binding(15) var<storage, read> probe_cases: array<vec4<f32>, 5>;
 
 @compute @workgroup_size(1)
 fn probe_depth(@builtin(global_invocation_id) id: vec3<u32>) {

@@ -47,7 +47,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                         frame.lighting,
                         exposure,
                         extent,
-                        self.presenter.is_some(),
+                        self.destination(),
                         crate::contribution::ContributionPasses::default(),
                         crate::timing::ContributionOwners::default(),
                         crate::contribution::EffectGraph::default(),

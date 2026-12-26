@@ -47,15 +47,20 @@ fn depth_probe_pipeline(device: &wgpu::Device) -> wgpu::ComputePipeline {
             count: None,
         })
         .collect();
+    entries.push(crate::binding::sampler(
+        13,
+        wgpu::ShaderStages::COMPUTE,
+        wgpu::SamplerBindingType::NonFiltering,
+    ));
     entries.extend(
-        [12, 13]
+        [14, 15]
             .into_iter()
             .map(|binding| wgpu::BindGroupLayoutEntry {
                 binding,
                 visibility: wgpu::ShaderStages::COMPUTE,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Storage {
-                        read_only: binding == 13,
+                        read_only: binding == 15,
                     },
                     has_dynamic_offset: false,
                     min_binding_size: None,
@@ -177,6 +182,7 @@ fn taau_depth_reprojection_rejects_mixed_surfaces_on_metal() {
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         });
+        let single = device.create_sampler(&wgpu::SamplerDescriptor::default());
         let colour_view = colour.create_view(&wgpu::TextureViewDescriptor::default());
         let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -192,11 +198,15 @@ fn taau_depth_reprojection_rejects_mixed_surfaces_on_metal() {
                     resource: wgpu::BindingResource::TextureView(&depth_view),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 12,
+                    binding: 13,
+                    resource: wgpu::BindingResource::Sampler(&single),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 14,
                     resource: output.as_entire_binding(),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 13,
+                    binding: 15,
                     resource: inputs.as_entire_binding(),
                 },
             ],

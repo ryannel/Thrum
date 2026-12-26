@@ -1,10 +1,10 @@
 // LIGHTING WP1: the light step reads the last gather's bounce by reprojection,
 // checked against depth, exactly as it reads occlusion. After a camera cut or
 // a reset it reads no earlier frame and the bounce is zero.
+@group(1) @binding(33) var<uniform> bounce_frame: AmbientFrame;
 @group(1) @binding(34) var bounce_history: texture_2d<f32>;
 
 fn screen_bounce(input: VertexOutput) -> vec3<f32> {
-    let bounce_frame = contact_frame();
     if bounce_frame.valid == 0u || input.history_valid == 0u { return vec3(0.0); }
     let previous = input.current_clip + input.clip_delta;
     if previous.w <= 0.0 { return vec3(0.0); }
