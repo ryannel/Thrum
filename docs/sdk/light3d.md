@@ -308,7 +308,7 @@ four. A part's row is what the picture saves without it.
 | `contact` | 0.1 | 0.1 | 0.1 | Things seem to float a little. |
 | `Look::plain()` | 1.5 | 1.5 | 1.9 | What is left with every part off. |
 
-Chrome on the same Mac takes 5.5, 6.6 and 7.6 ms for everything. It rebuilds the picture with TAAU, where a
+Chrome on the same Mac takes 6.0, 9.2 and 11.9 ms for everything. It rebuilds the picture with TAAU, where a
 window on the Mac takes MetalFX for 0.8 to 1 ms more, and it draws maps for the shadows of lamps, which the Mac traces
 with rays.
 
