@@ -613,12 +613,18 @@ mod tests {
             let (_, refresh) = plan.update(&lights, Vec3::ZERO, 4);
             assert_eq!(refresh.count[0], 4);
             for row in &refresh.maps[..4] {
-                let which = lights.iter().position(|light| light.position[0] == row[0][0]);
+                let at = row[0][0].to_bits();
+                let which = lights
+                    .iter()
+                    .position(|light| light.position[0].to_bits() == at);
                 turns[which.expect("a lamp")] += 1;
             }
         }
         assert_eq!(turns[..2], [16, 16], "the nearest lamps every time");
-        assert!(turns[2..].is_sorted_by(|near, far| near >= far), "{turns:?}");
+        assert!(
+            turns[2..].is_sorted_by(|near, far| near >= far),
+            "{turns:?}"
+        );
         assert!(turns[2] >= 2 * turns[9] && turns[9] >= 1, "{turns:?}");
     }
 
