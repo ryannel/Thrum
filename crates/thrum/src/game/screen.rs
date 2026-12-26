@@ -2262,6 +2262,7 @@ impl TestGame {
                 eye: screen.view3d.map_or([0.0; 3], |view| view.eye),
                 limit: self.look.lamps as usize,
                 models: &looks.models,
+                level: &state.level3d.recipe,
                 place: &place,
             },
             drawn.map_or(&[], |drawn| &drawn.shown_lights),

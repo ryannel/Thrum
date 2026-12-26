@@ -67,8 +67,11 @@ impl Game {
     pub fn __unread(&self) -> Vec<String> {
         let game = &self.description;
         let scenes = game.scenes.iter().filter_map(|scene| scene.as_ref().ok());
-        crate::scene::check::unread::notes(
-            &scenes.collect::<Vec<_>>(),
+        let scenes = scenes.collect::<Vec<_>>();
+        let files = scenes.iter().flat_map(|(_, scene)| &scene.files);
+        let mut notes: Vec<_> = files.flat_map(|file| file.unread()).collect();
+        notes.extend(crate::scene::check::unread::notes(
+            &scenes,
             &crate::scene::check::unread::Kept {
                 resources: game
                     .resources
@@ -109,7 +112,8 @@ impl Game {
                 #[cfg(not(feature = "multiplayer"))]
                 lobby: false,
             },
-        )
+        ));
+        notes
     }
 
     /// The canonical receipt checked by the installed command.

@@ -1,12 +1,13 @@
-use std::mem::size_of;
+use std::{mem::size_of, sync::Arc};
 
 use thrum_core::profile::{StateDecodeError, StateReader};
 
 use thrum_land::Map;
 
 use super::{
-    BOX, FEEL, Feel, Floor, Held, MADE_TERRAIN, MODEL, PLANTS, Piece, Recipe, SOIL_TERRAIN, Soil,
-    SoilAsset, Solid, TERRAIN, Terrain, WATER, Water, plants::Plants,
+    BOX, FEEL, FILE, FROM_FILE, Feel, Floor, FromFile, Held, Known, LAMP, MADE_TERRAIN, MODEL,
+    PLANTS, Piece, Recipe, SOIL_TERRAIN, Soil, SoilAsset, Solid, TERRAIN, Terrain, WATER, Water,
+    file::Taken, plants::Plants,
 };
 use crate::{
     Data, LevelPiece, Num,
@@ -21,7 +22,16 @@ impl Recipe {
         self.next.write(writer);
         (self.pieces.len() as u64).write(writer);
         for piece in &self.pieces {
-            piece.write(writer);
+            if let Some(from) = piece.from {
+                piece.id.write(writer);
+                FROM_FILE.write(writer);
+                from.object.write(writer);
+                from.print.write(writer);
+            }
+            piece.write_whole(writer);
+            if let Solid::File(known) = &piece.solid {
+                known.write_image(writer);
+            }
             if let Solid::Terrain(terrain, _) = &piece.solid {
                 terrain.cell().write(writer);
                 (terrain.size().0 as u64).write(writer);
@@ -44,8 +54,9 @@ impl Recipe {
     ) -> Result<Self, StateDecodeError> {
         let mut input = DataReader::new(reader);
         let next = word(&mut input)?;
-        let held = count::<Piece>(&mut input, limit)?;
-        let mut pieces = Vec::with_capacity(held);
+        // What a level file brought takes none of the scene's own.
+        let held = count::<Piece>(&mut input, limit.saturating_add(FILE_PIECES))?;
+        let mut pieces: Vec<Piece> = Vec::with_capacity(held);
         let mut last = 0;
         for _ in 0..held {
             let id: LevelPiece = value(&mut input)?;
@@ -55,6 +66,15 @@ impl Recipe {
             last = id.0;
             let made = crate::made::Made::default();
             let mut kind = value(&mut input)?;
+            let mut from = None;
+            if kind == FROM_FILE {
+                let (object, print) = (word(&mut input)?, word(&mut input)?);
+                from = Some(FromFile { object, print });
+                if value::<LevelPiece>(&mut input)? != id {
+                    return Err(StateDecodeError::Invalid);
+                }
+                kind = value(&mut input)?;
+            }
             let mut feel = Feel::default();
             if kind == FEEL {
                 feel = value(&mut input)?;
@@ -69,7 +89,11 @@ impl Recipe {
                 solid,
                 made,
                 feel,
+                from,
             });
+        }
+        if pieces.iter().filter(|piece| piece.coded()).count() > limit {
+            return Err(StateDecodeError::Limit);
         }
         let held = count::<(crate::Mark, crate::Vec3)>(&mut input, limit)?;
         let mut marks = Vec::with_capacity(held);
@@ -132,10 +156,61 @@ impl Solid {
             BOX => Self::Box(value(input)?, value(input)?, value(input)?),
             WATER => Self::Water(Water::read(input)?),
             PLANTS => Self::Plants(Plants::read(input)?),
+            LAMP => Self::Lamp(value(input)?, value(input)?),
+            FILE => Self::File(Arc::new(Known::read_image(input)?)),
             _ => return Err(StateDecodeError::Invalid),
         })
     }
 }
+
+impl Known {
+    /// Write what its digest names by one number.
+    fn write_image(&self, writer: &mut DataWriter<'_, '_>) {
+        (self.marks.len() as u64).write(writer);
+        for (mark, pose) in &self.marks {
+            mark.write(writer);
+            pose.write(writer);
+        }
+        (self.objects.len() as u64).write(writer);
+        for taken in &self.objects {
+            taken.object.write(writer);
+            taken.spawned.write(writer);
+            taken.place.write(writer);
+            taken.rest.write(writer);
+        }
+    }
+
+    fn read_image(input: &mut DataReader<'_, '_>) -> Result<Self, StateDecodeError> {
+        let (level, print) = (value(input)?, word(input)?);
+        let held = count::<(crate::Mark, crate::Transform3d)>(input, FILE_PIECES)?;
+        let marks = (0..held)
+            .map(|_| Ok((value(input)?, value(input)?)))
+            .collect::<Result<_, StateDecodeError>>()?;
+        let held = count::<Taken>(input, FILE_PIECES)?;
+        let objects = (0..held)
+            .map(|_| {
+                Ok(Taken {
+                    object: word(input)?,
+                    spawned: value(input)?,
+                    place: word(input)?,
+                    rest: word(input)?,
+                })
+            })
+            .collect::<Result<Vec<_>, StateDecodeError>>()?;
+        if !objects.is_sorted_by_key(|taken| taken.object) {
+            return Err(StateDecodeError::Invalid);
+        }
+        Ok(Self {
+            level,
+            print,
+            marks,
+            objects,
+        })
+    }
+}
+
+/// The most objects of a level file that an image is read with.
+const FILE_PIECES: usize = 1 << 17;
 
 /// Write each soil, and the picture of one that is painted.
 fn write_soils(soils: &[Soil], writer: &mut DataWriter<'_, '_>) {
@@ -232,6 +307,7 @@ mod tests {
                         friction: Num::from(id.min(1)) / 2,
                         bounce: Num::ZERO,
                     },
+                    from: None,
                 })
                 .collect(),
             marks: vec![(Mark::new("start"), vec3(4, 0, 1))],
@@ -290,11 +366,67 @@ mod tests {
         let next = Built::compile(&fewer, floor, &here).unwrap();
         for source in &next.sources {
             let kept = here
-                .kept(&source.solid, source.bit, None, &mut 0)
+                .kept(
+                    &source.solid,
+                    source.bit,
+                    None,
+                    source.inside.as_ref(),
+                    &mut 0,
+                )
                 .expect("unchanged piece");
             assert_eq!(kept.world_bounds(), source.fixed.world_bounds());
         }
         assert_eq!(next.sources.len(), 3);
+    }
+
+    #[test]
+    fn what_a_file_brought_is_whole_in_an_image_and_one_number_in_a_digest() {
+        let house = Solid::Model(Model::cuboid(1, 1, 1), Transform3d::ORIGIN, None);
+        let lamp = crate::Light3d::point(Color::WHITE, 4);
+        let known = Known {
+            level: crate::LevelAsset::new("yard"),
+            print: 5,
+            marks: vec![(Mark::new("start"), Transform3d::at(1, 0, 0))],
+            objects: vec![Taken {
+                object: 7,
+                spawned: true,
+                place: 8,
+                rest: 9,
+            }],
+        };
+        let solids = [
+            Solid::File(Arc::new(known)),
+            house,
+            Solid::Lamp(lamp, Transform3d::at(0, 3, 0)),
+        ];
+        let pieces = solids.into_iter().zip(1..);
+        let level = Recipe {
+            next: 3,
+            pieces: pieces
+                .map(|(solid, id)| Piece {
+                    id: LevelPiece(id),
+                    solid,
+                    made: crate::made::Made::default(),
+                    feel: Feel::default(),
+                    from: (id > 1).then_some(FromFile {
+                        object: id,
+                        print: 11,
+                    }),
+                })
+                .collect(),
+            marks: Vec::new(),
+        };
+        let written = |write: &dyn Fn(&mut DataWriter<'_, '_>)| {
+            let mut bytes = StateBytes::new(4_096);
+            bytes.record(|digest| write(&mut DataWriter::new(digest)));
+            bytes.into_bytes().unwrap()
+        };
+        let image = written(&|writer| level.write_image(writer));
+        // The limit is on what the scene's own rules add.
+        let read = Recipe::read_image(&mut StateReader::new(&image, 4_096).unwrap(), 0);
+        assert_eq!(read.unwrap(), level);
+        let digest = written(&|writer| level.encode(writer));
+        assert_eq!(digest.len(), 16 + (8 + 1 + 16 + 8) + 2 * (8 + 1 + 16) + 8);
     }
 
     #[test]
@@ -307,6 +439,7 @@ mod tests {
                     id: LevelPiece(1),
                     solid: Solid::Water(Water::river([(Num::ZERO, Num::ZERO), (far, far)])),
                     feel: Feel::default(),
+                    from: None,
                 }],
                 marks: Vec::new(),
             };
@@ -347,6 +480,7 @@ mod tests {
                 solid: Solid::Terrain(hill, Layer::new("rock")),
                 made: crate::made::Made::default(),
                 feel: Feel::default(),
+                from: None,
             }],
             marks: Vec::new(),
         };

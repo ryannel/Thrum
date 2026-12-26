@@ -116,6 +116,10 @@ impl Subject {
                                 pose: clip.map(|(_, clip)| (*clip, seconds(f64::from(moment)))),
                             }
                         }
+                        "solid" => What::Solid {
+                            turn: read.num(),
+                            moves: read.next() > 0.0,
+                        },
                         "person" => What::Person,
                         "rule" => What::Measure {
                             stripe: read.num(),
@@ -135,6 +139,8 @@ impl Subject {
         Self {
             sheet: Sheet {
                 model: ModelAsset::new(name, low, high),
+                stands: ModelAsset::new("thrum-stands", low, high),
+                moves: ModelAsset::new("thrum-moves", low, high),
                 pages: pages.len() as u32,
                 ticks,
                 rows,

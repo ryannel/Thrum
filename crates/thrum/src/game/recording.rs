@@ -1156,6 +1156,15 @@ impl TestGame {
 
 fn verify(game: &TestGame, compare: bool, tick: u64, expected: u64) -> Result {
     if compare && game.digest() != expected {
+        if tick == 0 {
+            // No input was taken yet, so what the world is made of is not what it was.
+            return Err(Error::refused(
+                "T0401",
+                "recording",
+                "the world begins otherwise than the recorded one did",
+                "A level file, a model, a setting or content was saved since. Bring back the one that it was recorded with, or record it again.",
+            ));
+        }
         return Err(Error::invalid(
             "recording",
             format!("digest mismatch at committed tick {tick}"),

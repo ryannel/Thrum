@@ -175,7 +175,14 @@ fn transform(shown: &Shown<'_>, file: &CatalogModel, own: crate::ModelAsset) -> 
     if shown.model.stance.standing {
         // The box is the file's as it was last cooked, so an edited model still stands.
         let [low, high] = [file.low, file.high].map(Vec3::from_array);
-        let foot = ((low + high) * 0.5).with_y(low.y) * by;
+        let mut foot = ((low + high) * 0.5).with_y(low.y);
+        if shown.model.stance.tip != crate::Angle::ZERO {
+            // One that leans stands on its lowest corner, as its collider does.
+            foot = (low + high) * 0.5;
+            let up = Vec3::from_array(shown.pose.rotation.axes()[1].f32());
+            origin += up * (shown.model.reaches_down().float() * shown.scale[1]);
+        }
+        let foot = foot * by;
         origin -= axes[0] * foot.x + axes[1] * foot.y + axes[2] * foot.z;
     }
     Mat4::from_cols(

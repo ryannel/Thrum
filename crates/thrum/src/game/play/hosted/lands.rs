@@ -106,7 +106,8 @@ impl Lands {
         let known = |clear_of: &Arc<Recipe>| Arc::ptr_eq(clear_of, &level.recipe);
         if self.has_grass() && !self.clear_of.as_ref().is_some_and(known) {
             self.clear_of = Some(Arc::clone(&level.recipe));
-            self.feed.build(level.shapes().map(meadow::piece).collect());
+            let pieces = level.shapes().map(|placed| meadow::piece(&placed));
+            self.feed.build(pieces.collect());
         }
     }
 

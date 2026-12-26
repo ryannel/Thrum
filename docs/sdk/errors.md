@@ -155,7 +155,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0316 | Settings or controls can't be written, or the browser keeps nothing for the page. | Free some disk space, or allow the page to store data. |
 | T0317 | A level shows more tiles than the scene can draw. | Show fewer tiles at once or raise `Game::max_entities`. |
 | T0318 | A rule, a frame function or `game()` does not come back. | Find the loop in it whose end never comes, and [save the correction](#when-a-rule-fails-hangs-or-crashes). |
-| T0401 | A rule returned `Error::invalid` for one of its values. | Correct the value the message names. |
+| T0401 | A rule returned `Error::invalid` for one of its values, or a recording is played in a world that begins otherwise than the recorded one did. | Correct the value the message names. For a recording, bring back the level file, the models and the settings that it was made with, or record it again. |
 
 ### In a test: T05
 
@@ -207,6 +207,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0632 | The height function of a `Terrain` gave two heights at one point. | Use its arguments and constants alone: no counter, clock or other value that changes ([worlds](worlds.md)). |
 | T0633 | A scene has a `Door3d` and its rules do not name the doors' step. | Add `doors3d::step` after the rules that open doors and before `walkers3d::step` ([a door](doors.md)). |
 | T0634 | A `Door3d` has no collider, which says how large the leaf is. | Give it a box as large as its model: `Collider3d::cuboid(0.9, 2.1, 0.05).standing()`. |
+| T0636 | A scene's level file is not in `src/art.world`, or an object in it cannot be spawned: it names a prefab there is none of, or has a property that the component cannot take or the prefab has no component for, or its prefab has a `Body3d` and neither has a shape. Or a solid object reaches further than 32,768 m from the origin. | The message names the object as Blender does. Correct the object or its custom property and export again, or change what the scene says of it ([level files](levelfiles.md#people-and-chests)). |
 
 ### Matches: T08
 

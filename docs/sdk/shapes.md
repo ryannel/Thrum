@@ -90,7 +90,7 @@ A shape has as many triangles as its size in the picture needs, and nobody has t
 the shape with up to eight boxes or bars: somebody can walk through an arch and up the stairs, and drop a
 ball in a hollow box. Make a stair's steps lower than 0.3 m, which is as high as a walk climbs by itself. Stairs
 steeper than 45 degrees with more than eight steps are climbed only in a [level](levels3d.md), which is solid as
-it is drawn.
+it is drawn. With `.as_box()` a shape is as solid as [the box around it](models.md#say-how-solid-it-is) and no more.
 
 A scene draws up to 384 different shapes at once. Other numbers make another shape, so a box with rounded edges
 in two sizes is two, while `.size(..)` and an entity's scale stretch one. Beyond that, or with many that are large

@@ -70,6 +70,9 @@ pub(crate) fn ray_validated(start: Vector3, motion: Vector3, shape: Shape) -> Op
 }
 
 fn exact(start: Vector3, motion: Vector3, shape: Shape) -> Option<RayHit> {
+    if let Shape::Hull { hull, center, axes } = shape {
+        return crate::convex::ray(start, motion, (hull, center, axes));
+    }
     if let Shape::Cuboid { center, half_edges } = shape
         && half_edges
             .into_iter()

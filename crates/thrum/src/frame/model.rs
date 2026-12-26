@@ -180,6 +180,23 @@ impl Model {
         self
     }
 
+    /// Make it only as solid as the box around it, where a level holds it and in its
+    /// [`collider`](Self::collider). Without this a model from a file and a made shape are as solid as
+    /// they look.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const SHELF: ModelAsset = ModelAsset::new("shelf", [-1.0, 0.0, -0.2], [1.0, 2.0, 0.2]);
+    /// // Nothing is to fall between its boards.
+    /// let shelf = Model::new(SHELF).as_box();
+    /// assert_eq!(shelf.collider(), Collider3d::cuboid(2, 2, 0.4).standing());
+    /// ```
+    #[must_use]
+    pub const fn as_box(mut self) -> Self {
+        self.stance.boxed = true;
+        self
+    }
+
     /// Turn the model about its own upright axis on its entity, to the left for a positive angle.
     /// An entity's ahead is `-z`, and so is its model's: this turns a file made to face another
     /// way. A [`Figure`](crate::Figure) finds the front of its file by itself and leaves this out.
@@ -290,9 +307,14 @@ impl Model {
         self.played.is_some_and(|played| played.finished(tick))
     }
 
-    /// A collider that fits the model where it is drawn, so that rays, moves and queries meet
-    /// it: a ball or capsule for those shapes, up to eight solids that follow a made one, and a box
-    /// around anything else.
+    /// A collider that fits the model where it is drawn, for a body that moves and for the rays,
+    /// moves and queries that meet it. A ball, a capsule and a box have their own shape, and a made
+    /// shape has up to eight solids that follow it. A model of a file has the hulls that the tool
+    /// worked out from it, at most eight, so a barrel rolls and a chair stands on its legs.
+    /// [`as_box`](Self::as_box) gives it the box around it, which is also what a cylinder, a cone and
+    /// a model that has no hull take.
+    ///
+    /// What stands still belongs in the level, where a model is solid by its own surface.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -303,7 +325,22 @@ impl Model {
     /// ```
     pub fn collider(&self) -> Collider3d {
         let Vec3 { x, y, z } = self.size;
+        if let Solid::Asset(asset) = self.solid
+            && !self.stance.boxed
+            && let Some(own) = crate::scenery::solid(asset)
+            && !own.is_box(asset)
+            && !own.hulls().is_empty()
+        {
+            let hulls = Collider3d::hulls(own.hulls(), self.stretch(asset)).turned(self.facing());
+            // The middle of its box is where it is drawn, whether or not it is on its foot.
+            let by = self.stretch(asset);
+            let middle = asset.middle();
+            let middle = vec3(middle.x * by.x, middle.y * by.y, middle.z * by.z);
+            let shift = self.centre() - self.facing().rotate(middle);
+            return hulls.offset(shift.x, shift.y, shift.z);
+        }
         let shape = match self.solid {
+            _ if self.stance.boxed => Collider3d::cuboid(x, y, z),
             Solid::Sphere => Collider3d::sphere(x / 2),
             Solid::Capsule => Collider3d::capsule(x / 2, y),
             Solid::Made(made) => self.made_collider(made),

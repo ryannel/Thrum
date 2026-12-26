@@ -1681,8 +1681,14 @@ pub(crate) fn steps(scene: &crate::scene::Definition, settings: TypeId) -> bool 
 
 /// Whether a rule is one of the SDK's own that a scene names.
 pub(crate) fn is_own(rule: &str) -> bool {
-    is_step(rule) || rule == WALKERS3D_NAME || rule == crate::doors3d::STEP_NAME
+    is_step(rule)
+        || rule == WALKERS3D_NAME
+        || rule == crate::doors3d::STEP_NAME
+        || rule == BRING_NAME
 }
+
+/// The rule that brings in what a level file holds.
+pub(crate) const BRING_NAME: &str = "thrum::level3d::bring_in";
 
 /// Where a rigid-body step goes among a scene's rules.
 const PLACE: &str =

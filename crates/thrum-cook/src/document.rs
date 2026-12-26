@@ -17,6 +17,15 @@ use crate::CookError;
 /// How deep nodes may hang below each other. The walks over them recurse.
 const DEEPEST: usize = 512;
 
+/// Extensions that a file may require and this cook reads, for which the `gltf` crate has no reader
+/// here and refuses the file. Blender requires its lamps.
+const READ_HERE: [&str; 4] = [
+    "KHR_lights_punctual",
+    "EXT_mesh_gpu_instancing",
+    "KHR_texture_transform",
+    "KHR_materials_emissive_strength",
+];
+
 /// The document in `bytes`, with a note for what was taken out of it.
 pub(crate) fn parse(bytes: &[u8]) -> Result<(gltf::Gltf, Vec<String>), CookError> {
     let import = |source| CookError::MeshImport { path: None, source };
@@ -28,8 +37,10 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<(gltf::Gltf, Vec<String>), CookError
         }
         Err(source) => return Err(import(source)),
     };
-    let root = read.document.into_json();
+    let mut root = read.document.into_json();
     readable_images(&root)?;
+    let required = &mut root.extensions_required;
+    required.retain(|name| !READ_HERE.contains(&&**name));
     let document = gltf::Document::from_json(root).map_err(import)?;
     sound(document.as_json())?;
     let blob = read.blob;

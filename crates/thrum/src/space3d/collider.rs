@@ -1,11 +1,13 @@
 use std::fmt;
 
 use thrum_core::profile::{Number, StateEncode};
-use thrum_sim3d::{Shape, Vector3};
+use thrum_sim3d::{ConvexHull, Shape, Vector3};
 
+use super::hull::HullPart;
 use crate::{
     Data, Layer, Num, Rot3, Transform3d, Vec3,
     data::{DataReader, DataWriter, InvalidData, schema_id},
+    physics3d::turn_of,
     vec3,
 };
 
@@ -19,6 +21,8 @@ pub(crate) enum Solid {
     Capsule(Num, Num),
     /// Half the width, height and depth.
     Cuboid(Vec3),
+    /// One hull of a model.
+    Hull(HullPart),
 }
 
 /// One solid of a collider, placed about the entity.
@@ -51,6 +55,10 @@ impl Part {
                 center: point(centre),
                 half_edges: edges(half * size).map(|edge| point(turn.rotate(edge))),
             },
+            Solid::Hull(hull) => {
+                let turn = turn_of(turn).to_unit_turn();
+                hull.scaled(size).place(point(centre), turn)
+            }
         }
     }
 
@@ -64,6 +72,7 @@ impl Part {
             Solid::Sphere(radius) => radius,
             Solid::Capsule(radius, half) => radius + half,
             Solid::Cuboid(half) => half.length(),
+            Solid::Hull(hull) => hull.reach(),
         }
     }
 
@@ -73,6 +82,7 @@ impl Part {
             Solid::Sphere(radius) => ("the radius of a sphere", [radius; 3]),
             Solid::Capsule(radius, half) => ("the radius of a capsule", [radius, half, half]),
             Solid::Cuboid(half) => ("a side of a cuboid", [half.x, half.y, half.z]),
+            Solid::Hull(hull) => ("a side of a model", hull.sides()),
         };
         let bad = |size: &&Num| !size.0.is_finite() || **size < 0;
         let size = sizes.iter().find(bad)?;
@@ -94,6 +104,7 @@ impl Part {
             Solid::Cuboid(half) => edges(half)
                 .into_iter()
                 .fold(Num::ZERO, |sum, edge| sum + turn.rotate(edge).y.abs()),
+            Solid::Hull(hull) => hull.height(turn)[1],
         };
         (self.centre(pose) - pose.position).y + up * size
     }
@@ -105,6 +116,7 @@ impl Part {
             Solid::Cuboid(half) => edges(half)
                 .into_iter()
                 .fold(Num::ZERO, |sum, edge| sum + self.turn.rotate(edge).y.abs()),
+            Solid::Hull(hull) => -hull.height(self.turn)[0],
         };
         self.offset.y - down
     }
@@ -168,10 +180,28 @@ impl PartialEq for Parts {
     }
 }
 
+/// What a part was before there were hulls. One without a hull is still written as it was, so a
+/// collider keeps the name it had, and every run that was kept of a game with one still holds.
+const BEFORE_HULLS: u128 = {
+    let solid = schema_id(
+        concat!(
+            module_path!(),
+            "::SolidSphere(Num) Capsule(Num, Num) Cuboid(Vec3)"
+        ),
+        &[
+            Num::SCHEMA_ID,
+            Num::SCHEMA_ID,
+            Num::SCHEMA_ID,
+            Vec3::SCHEMA_ID,
+        ],
+    );
+    schema_id(Part::SCHEMA, &[solid, Vec3::SCHEMA_ID, Rot3::SCHEMA_ID])
+};
+
 // Only the parts in use are written, so a plain collider costs a plain collider's bytes.
 impl Data for Parts {
     const SCHEMA: &'static str = "thrum::space3d::Parts(u8, [Part])";
-    const SCHEMA_ID: u128 = schema_id(Self::SCHEMA, &[Part::SCHEMA_ID]);
+    const SCHEMA_ID: u128 = schema_id(Self::SCHEMA, &[BEFORE_HULLS]);
     const MAX_ENCODED_BYTES: usize = 1 + MAX_PARTS * Part::MAX_ENCODED_BYTES;
 
     fn same_encoding(&self, other: &Self) -> bool {
@@ -260,6 +290,18 @@ impl Collider3d {
     /// ```
     pub fn cuboid(x: impl Into<Num>, y: impl Into<Num>, z: impl Into<Num>) -> Self {
         Self::new(Solid::Cuboid(vec3(x, y, z) / 2))
+    }
+
+    /// The hulls of a model that is sized by `size`, about its own origin.
+    pub(crate) fn hulls(hulls: &[&'static ConvexHull], size: Vec3) -> Self {
+        Self::of(&Parts::new(hulls.iter().map(|hull| {
+            let (hull, offset) = HullPart::new(hull, size);
+            Part {
+                solid: Solid::Hull(hull),
+                offset,
+                turn: Rot3::IDENTITY,
+            }
+        })))
     }
 
     /// One shape made of up to eight others, each placed about the entity. The whole is on one

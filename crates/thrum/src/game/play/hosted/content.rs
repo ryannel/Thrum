@@ -136,6 +136,8 @@ pub(super) fn reply(source: &Source, id: u64, result: crate::Result<Value>) {
 fn prepare(source: &Source) -> crate::Result<(TestGame, ReloadOutcome)> {
     let mut current = source.game.borrow_mut();
     let handoff = current.take_content_handoff()?;
+    // The scenes ask it for their models and cameras as they are described again.
+    crate::scenery::refresh()?;
     let entry = current
         .dev_entry
         .ok_or_else(|| crate::Error::invalid("content", "a development entry is required"))?;
@@ -154,9 +156,11 @@ pub(super) fn apply(host: &mut FrameHost<World, Source>) {
         .as_mut()
         .and_then(|link| link.pending_content.take());
     let Some(id) = id else { return };
+    let scenery = crate::scenery::Held::now();
     let (next, outcome) = match prepare(host.source()) {
         Ok(value) => value,
         Err(error) => {
+            scenery.put_back();
             reply(host.source(), id, Err(error));
             return;
         }

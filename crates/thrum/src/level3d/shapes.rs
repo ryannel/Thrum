@@ -1,10 +1,13 @@
-//! The collision of a placed model: a box as it is, a round solid by its triangles, and
-//! an asset as the box around it.
+//! The collision of a placed model: a box as it is, a round solid by its triangles, and an asset by
+//! the surface its catalog gives for it. An asset the catalog says nothing about, and one that asks
+//! for it, is the box around it.
 
-use thrum_sim3d::{MeshPlacement, MeshSource, Piece, PieceBuilder, SourceError};
+use std::sync::Arc;
+
+use thrum_sim3d::{MeshPlacement, MeshShape, MeshSource, Piece, PieceBuilder, SourceError};
 
 use crate::{
-    Angle, Model, Num, Transform3d, Vec3,
+    Angle, Model, ModelAsset, Num, Transform3d, Vec3,
     frame::model::{Made, Solid},
     num,
     space3d::{finite, point},
@@ -14,10 +17,20 @@ use crate::{
 /// A round solid's sides stand within this many metres of the round, up to the most sides.
 const MOST_SIDES: i32 = 64;
 
+/// The surface of an asset, and where it stands.
+#[derive(Clone)]
+pub(crate) struct Surface {
+    pub(super) of: Arc<MeshShape>,
+    placement: MeshPlacement,
+}
+
 /// A solid model where a level holds it.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) struct Placed {
+    /// What it is. An asset that is a box here says so.
     pub(crate) solid: Solid,
+    /// The surface of an asset that is no box.
+    pub(crate) surface: Option<Surface>,
     /// Half the width, height and depth, scaled.
     pub(crate) half: Vec3,
     /// Where its middle is, and how its own axes are turned.
@@ -28,15 +41,66 @@ impl Placed {
     pub(super) fn new(model: &Model, mut pose: Transform3d) -> Self {
         pose.position += pose.rotation.rotate(model.centre() * pose.scale);
         pose.rotation = pose.rotation * model.facing();
+        let surface = Self::surface_of(model).map(|(asset, of)| {
+            let by = model.stretch(asset) * pose.scale;
+            let axis = |along: Vec3| pose.rotation.rotate(along);
+            let axes = [
+                axis(vec3(by.x, 0, 0)),
+                axis(vec3(0, by.y, 0)),
+                axis(vec3(0, 0, by.z)),
+            ];
+            // The middle of the box is where it was put above, whichever part of it stands there.
+            let middle = asset.middle();
+            let origin =
+                pose.position - axes[0] * middle.x - axes[1] * middle.y - axes[2] * middle.z;
+            Surface {
+                of,
+                placement: MeshPlacement {
+                    origin: point(origin),
+                    axes: axes.map(point),
+                },
+            }
+        });
         Self {
-            // An asset is as solid as the box around it.
             solid: match model.solid {
-                Solid::Asset(_) => Solid::Cuboid,
+                Solid::Asset(_) if surface.is_none() => Solid::Cuboid,
+                _ if model.stance.boxed => Solid::Cuboid,
                 solid => solid,
             },
+            surface,
             half: model.size * pose.scale.abs() / 2,
             pose,
         }
+    }
+
+    /// Whether its maker said in the file that nothing of it is solid.
+    pub(super) fn is_air(model: &Model) -> bool {
+        let Solid::Asset(asset) = model.solid else {
+            return false;
+        };
+        let known = || crate::scenery::solid(asset);
+        !model.stance.boxed && known().is_some_and(|solid| solid.from.surface.is_none())
+    }
+
+    /// Whether this has the same surface as another, for two models that are alike otherwise.
+    pub(super) fn same_surface(&self, other: &Self) -> bool {
+        match (&self.surface, &other.surface) {
+            (Some(own), Some(other)) => Arc::ptr_eq(&own.of, &other.of),
+            (None, None) => true,
+            _ => false,
+        }
+    }
+
+    /// The surface of an asset that is as solid as it looks.
+    pub(super) fn surface_of(model: &Model) -> Option<(ModelAsset, Arc<MeshShape>)> {
+        let Solid::Asset(asset) = model.solid else {
+            return None;
+        };
+        if model.stance.boxed {
+            return None;
+        }
+        let surface = crate::scenery::solid(asset)?.surface()?;
+        Some((asset, Arc::clone(surface)))
     }
 
     /// Why nothing can stand on this model, naming the argument at fault.
@@ -44,14 +108,25 @@ impl Placed {
         let placed = [self.pose.position, self.half, self.pose.rotation.forward()];
         if !placed.into_iter().all(finite) {
             Some("the place, turn or scale of its pose is not finite")
-        } else if [self.half.x, self.half.y, self.half.z]
-            .iter()
-            .any(|half| *half <= 0)
-        {
+        } else if self.flat() {
             Some("every size and the scale must be more than zero")
         } else {
             None
         }
+    }
+
+    /// Whether a side of it has no length. A street that was made flat is flat.
+    fn flat(&self) -> bool {
+        let made = match (self.solid, &self.surface) {
+            (Solid::Asset(asset), Some(_)) => asset.size(),
+            _ => vec3(1, 1, 1),
+        };
+        let sides = [
+            (self.half.x, made.x),
+            (self.half.y, made.y),
+            (self.half.z, made.z),
+        ];
+        sides.iter().any(|&(half, made)| half <= 0 && made > 0)
     }
 
     /// Its middle, and from there to the middle of three of its sides.
@@ -64,6 +139,9 @@ impl Placed {
 
     pub(super) fn piece(&self, layer: u8) -> Result<Piece, SourceError> {
         let mut builder = PieceBuilder::default();
+        if let Some(Surface { of, placement }) = &self.surface {
+            return builder.placed(layer, of, *placement);
+        }
         let axis = |along: Vec3| point(self.pose.rotation.rotate(along));
         if self.solid == Solid::Cuboid {
             let (middle, sides) = self.reach();
@@ -87,6 +165,27 @@ impl Placed {
     /// Whether a point is inside. A round solid's triangles say only where its surface is.
     pub(super) fn holds(&self, at: Vec3) -> bool {
         let local = self.pose.rotation.inverse().rotate(at - self.pose.position);
+        if let Some(Surface { of, .. }) = &self.surface {
+            let Solid::Asset(asset) = self.solid else {
+                return false;
+            };
+            let (middle, size) = (asset.middle(), asset.size());
+            // From the middle of the box out, as a share of its half.
+            let own = |local: Num, half: Num, middle: Num, size: Num| {
+                middle
+                    + if half > 0 {
+                        local / half * (size / 2)
+                    } else {
+                        Num::ZERO
+                    }
+            };
+            let half = self.half;
+            return of.holds(point(vec3(
+                own(local.x, half.x, middle.x, size.x),
+                own(local.y, half.y, middle.y, size.y),
+                own(local.z, half.z, middle.z, size.z),
+            )));
+        }
         let (radius, tall) = (self.half.x, self.half.y);
         // As deep as it is wide, whatever its depth.
         let deep = local.z * (radius / self.half.z);
@@ -250,7 +349,7 @@ mod tests {
     use super::*;
     use crate::Rot3;
 
-    fn level(placed: Placed) -> FixedLevel {
+    fn level(placed: &Placed) -> FixedLevel {
         FixedLevel::assemble(&[placed.piece(0).unwrap()])
     }
 
@@ -273,7 +372,7 @@ mod tests {
 
     #[test]
     fn an_asset_is_solid_as_its_box_about_its_own_origin() {
-        let shelf = crate::ModelAsset::new("shelf", [0.0, 1.0, 0.0], [4.0, 1.5, 1.0]);
+        let shelf = ModelAsset::new("shelf", [0.0, 1.0, 0.0], [4.0, 1.5, 1.0]);
         let placed = Placed::new(&Model::new(shelf), Transform3d::at(10, 0, 0).scaled(2));
         assert_eq!(placed.half, vec3(4, 0.5, 1));
         for (at, inside) in [
@@ -284,7 +383,7 @@ mod tests {
         ] {
             assert_eq!(placed.holds(at), inside, "{at:?}");
         }
-        let level = level(placed);
+        let level = level(&placed);
         assert!(gap(&level, vec3(14, 3, 1)) <= num(0.007));
     }
 
@@ -301,7 +400,7 @@ mod tests {
         ] {
             let placed = Placed::new(&model, pose);
             assert!(placed.fault().is_none());
-            let level = level(placed);
+            let level = level(&placed);
             let half = placed.half;
             for (local, wall) in [
                 (vec3(0, half.y, 0), vec3(0, 1, 0)),
@@ -327,7 +426,7 @@ mod tests {
     fn a_standing_cone_narrows_from_its_foot_to_its_point() {
         let pose = Transform3d::at(1, 0, 0).scaled(2);
         let placed = Placed::new(&Model::cone(1, 2).standing(), pose);
-        let level = level(placed);
+        let level = level(&placed);
         for [out, up] in [[0, 4], [1, 2], [0, 0], [2, 0]] {
             assert!(
                 gap(&level, vec3(1 + out, up, 0)) <= num(0.007),
