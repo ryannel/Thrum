@@ -232,7 +232,8 @@ In rough order, by what each does for the vision. Take one when the item before 
   listen, remember and search.
 - **The one sky, further.** `Weather` gives every game heaps with flat bases, banks, decks, high ice and a thunderhead that a
   rule calls up. Still wanted, some of it from the water scene's storm line: relief in an overcast deck, a storm's rain seen
-  falling, crisp edges on the clouds overhead and moonlight on them.
+  falling, crisp edges on the clouds overhead, moonlight on them, and the 2 to 3 ms that a sunset seen while turning costs
+  over the old sky at 960 × 540.
 - **Water and wet ground worth travelling for:** breaking waves, falls, rain that falls. What a look review of River
   Bend and the starter asks for comes first.
 - **More cloth, and soft bodies** ([design](next/cloth.md)): anybody's skirt, hair and straps, many wearers at once, then flags,

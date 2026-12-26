@@ -393,6 +393,9 @@ form's sources, so a picture can be tied to the form that drew it.
   tap. It is kept there as a knob. A mask of candidates for each ray saved nothing.
 
 **Light**
+- *Wider samples in the Sun path at low Sun.* Under banks with the Sun at 6°, in a view that turns, the middle and far
+  levels take 1.2 and 1.3 ms more than those of the sky before. Samples of up to 720 m, also shared across slices, saved at
+  most half a millisecond of it. What makes them dearer isn't known.
 - *Fixed extra scattering orders with set weights.* They return 4 to 22% of the Sun's light where a real layer returns
   58 to 92%, so thick cloud goes grey.
 - *One wide forward lobe (g = 0.86).* Three to four times too bright 5° to 10° from the Sun and too dark elsewhere: a
