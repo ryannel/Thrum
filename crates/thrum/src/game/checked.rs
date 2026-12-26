@@ -20,10 +20,14 @@ impl Game {
 
     /// Keep what the game is at in this file, where the tool that started the program reads it.
     ///
-    /// ```no_run
+    /// ```
     /// use thrum::{Game, Scene};
-    /// let sketch = Game::new("Sketch").scene(|_: &mut Scene| {});
-    /// let _watched = sketch.__watched_in(std::path::Path::new("pulse"));
+    /// let file = std::env::temp_dir().join(format!("thrum-pulse-{}", std::process::id()));
+    /// let sketch = Game::new("Sketch").scene(|_: &mut Scene| {}).__watched_in(&file);
+    /// sketch.test()?;
+    /// // Only a `dev` build writes one.
+    /// std::fs::remove_file(&file).ok();
+    /// # thrum::Result::Ok(())
     /// ```
     #[doc(hidden)]
     pub fn __watched_in(self, file: &std::path::Path) -> Self {
