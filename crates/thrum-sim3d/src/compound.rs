@@ -7,7 +7,9 @@ use thrum_core::{
     profile::{Digest, Number, StateDecode, StateDecodeError, StateEncode, StateReader},
 };
 
-use crate::{BuildError, Collider, ColliderIndex, ConvexHull, QueryError, Shape, Vector3, n};
+use crate::{
+    BuildError, Collider, ColliderIndex, ConvexHull, Hulls, QueryError, Shape, Vector3, n,
+};
 
 /// Tolerance on `|norm - 1|` for accepting a unit quaternion in the rules profile.
 const UNIT_TURN_TOLERANCE_DENOMINATOR: i32 = 1 << 16;
@@ -312,9 +314,8 @@ impl StateDecode for PartShape {
             2 => Self::Cuboid {
                 half_extents: decode_vec(reader)?,
             },
-            // Every program of a game keeps the hulls of its models before it reads a world.
             3 => Self::Hull {
-                hull: ConvexHull::find(u64::decode(reader)?).ok_or(StateDecodeError::Invalid)?,
+                hull: Hulls::read(reader)?,
                 size: decode_vec(reader)?,
             },
             _ => return Err(StateDecodeError::Invalid),

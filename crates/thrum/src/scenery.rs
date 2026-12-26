@@ -15,7 +15,7 @@ use std::{
 };
 
 use thrum_scenery::{Level, Scenery, Solids};
-use thrum_sim3d::{ConvexHull, MeshShape, MeshSource};
+use thrum_sim3d::{ConvexHull, Hulls, MeshShape, MeshSource, Vector3};
 
 use crate::{Error, ModelAsset, Result, Vec3, data::schema_id, space3d::point, vec3};
 
@@ -306,22 +306,33 @@ pub(crate) fn solid(asset: ModelAsset) -> Option<&'static Solid> {
     table(|table| table.solids.get(&id).copied())
 }
 
-/// Keep the hulls of every model, which a kept world names by their numbers.
-pub(crate) fn keep_hulls() {
+/// Every hull that was made of a model, in this run of the program or before a reload.
+static HULLS: LazyLock<RwLock<Arc<Hulls>>> = LazyLock::new(RwLock::default);
+
+/// The hull of these corners and faces, or none for one that no body can be made of.
+pub(crate) fn keep_hull(corners: &[Vector3], faces: &[Vec<u8>]) -> Option<&'static ConvexHull> {
+    let mut hulls = HULLS.write().unwrap_or_else(PoisonError::into_inner);
+    Arc::make_mut(&mut hulls).keep(corners, faces).ok()
+}
+
+/// The hulls of all the game's models, which a kept world names by their numbers.
+pub(crate) fn hulls() -> Arc<Hulls> {
     table(|table| {
         for solid in table.solids.values() {
             solid.hulls();
         }
     });
+    made()
+}
+
+fn made() -> Arc<Hulls> {
+    Arc::clone(&HULLS.read().unwrap_or_else(PoisonError::into_inner))
 }
 
 /// A hull of one of the game's models, by its number.
 pub(crate) fn hull(id: u64) -> Option<&'static ConvexHull> {
-    ConvexHull::find(id).or_else(|| {
-        // Nothing has asked for the hulls of that model yet.
-        keep_hulls();
-        ConvexHull::find(id)
-    })
+    // Nothing may have asked for the hulls of that model yet.
+    made().find(id).or_else(|| hulls().find(id))
 }
 
 /// What stands in a level.

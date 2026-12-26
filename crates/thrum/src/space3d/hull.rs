@@ -12,7 +12,7 @@ use crate::{
     vec3,
 };
 
-/// A solid with flat faces about the middle of its mass, which the program keeps once.
+/// A solid with flat faces about the middle of its mass, which the program keeps for good.
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct HullPart {
     hull: &'static ConvexHull,
@@ -25,7 +25,7 @@ impl HullPart {
     pub(crate) fn of(hull: &Hull) -> Option<&'static ConvexHull> {
         let corner = |&corner: &[f32; 3]| point(crate::scenery::place(corner));
         let corners: Vec<_> = hull.corners.iter().map(corner).collect();
-        ConvexHull::keep(&corners, &hull.faces).ok()
+        crate::scenery::keep_hull(&corners, &hull.faces)
     }
 
     /// The part, and where its middle is from the model's origin.

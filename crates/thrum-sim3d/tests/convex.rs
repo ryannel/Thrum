@@ -1,22 +1,21 @@
 //! Hulls against the shapes that are known to be right.
 
-#![allow(
-    clippy::disallowed_methods,
-    reason = "what is expected is worked out in plain floats, beside the numbers under test"
-)]
-
-use thrum_core::profile::Number as N;
+use thrum_core::profile::{Number as N, Vector, rotate_vector};
 use thrum_sim3d::{
-    ConvexHull, HullError, PartShape, Shape, SweepGap, UnitTurn, Vector3, contact_manifold, depth,
-    distance, face_contact_manifold, ray, sweep,
+    ConvexHull, HullError, Hulls, PartShape, Shape, SweepGap, UnitTurn, Vector3, contact_manifold,
+    depth, distance, face_contact_manifold, ray, sweep,
 };
 
-fn v(x: f32, y: f32, z: f32) -> Vector3 {
-    Vector3::new(N::literal(x), N::literal(y), N::literal(z))
+fn n(x: f32) -> N {
+    N::literal(x)
 }
 
-fn f(value: N) -> f32 {
-    f32::from_bits(value.to_bits())
+fn v(x: f32, y: f32, z: f32) -> Vector3 {
+    Vector3::new(n(x), n(y), n(z))
+}
+
+fn keep(corners: &[Vector3], faces: &[Vec<u8>]) -> Result<&'static ConvexHull, HullError> {
+    Hulls::default().keep(corners, faces)
 }
 
 const CUBE: [[u8; 4]; 6] = [
@@ -33,24 +32,29 @@ fn cube(at: Vector3, half: [f32; 3]) -> &'static ConvexHull {
         .map(|corner| {
             let side = |axis: usize| {
                 if corner >> axis & 1 == 0 {
-                    -half[axis]
+                    -n(half[axis])
                 } else {
-                    half[axis]
+                    n(half[axis])
                 }
             };
-            at + v(side(0), side(1), side(2))
+            at + Vector3::new(side(0), side(1), side(2))
         })
         .collect();
-    ConvexHull::keep(&corners, &CUBE.map(Vec::from)).expect("a cube")
+    keep(&corners, &CUBE.map(Vec::from)).expect("a cube")
 }
 
 /// A drum on its end: `sides` corners round each lid.
 fn drum(sides: u8, radius: f32, half: f32) -> &'static ConvexHull {
     let mut corners = Vec::new();
-    for height in [-half, half] {
+    let radius = Vector {
+        x: n(radius),
+        y: N::ZERO,
+    };
+    for height in [-n(half), n(half)] {
         for side in 0..sides {
-            let (sin, cos) = (f32::from(side) * std::f32::consts::TAU / f32::from(sides)).sin_cos();
-            corners.push(v(cos * radius, height, -sin * radius));
+            let share = N::from_i32(side.into()) / N::from_i32(sides.into());
+            let Vector { x, y } = rotate_vector(share, radius);
+            corners.push(Vector3::new(x, height, -y));
         }
     }
     let mut faces = vec![
@@ -61,30 +65,32 @@ fn drum(sides: u8, radius: f32, half: f32) -> &'static ConvexHull {
         let next = (side + 1) % sides;
         vec![side, next, next + sides, side + sides]
     }));
-    ConvexHull::keep(&corners, &faces).expect("a drum")
+    keep(&corners, &faces).expect("a drum")
 }
 
 /// Turns and places that a small generator picks.
 struct Dice(u32);
 
 impl Dice {
-    fn next(&mut self) -> f32 {
+    /// From -1 to 1.
+    fn next(&mut self) -> N {
         self.0 = self.0.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        (self.0 >> 8) as f32 / 8_388_608.0 - 1.0
+        let drawn = i32::try_from(self.0 >> 8).expect("24 bits");
+        N::from_i32(drawn) / N::from_i32(1 << 23) - N::ONE
     }
 
     fn point(&mut self, far: f32) -> Vector3 {
-        v(self.next() * far, self.next() * far, self.next() * far)
+        Vector3::new(self.next(), self.next(), self.next()) * n(far)
     }
 
     fn turn(&mut self) -> UnitTurn {
-        let [w, x, y, z] = [0; 4].map(|_| N::literal(self.next()));
+        let [w, x, y, z] = [0; 4].map(|_| self.next());
         UnitTurn::new(w, x, y, z).expect("a turn")
     }
 }
 
 fn close(a: Vector3, b: Vector3, within: f32) -> bool {
-    f((a - b).length()) <= within
+    (a - b).length() <= n(within)
 }
 
 #[test]
@@ -92,19 +98,15 @@ fn a_hull_knows_its_middle_and_its_mass_wherever_it_was_drawn() {
     let hull = cube(v(10.0, -3.0, 4.0), [0.5, 1.0, 1.5]);
     assert!(close(hull.middle(), v(10.0, -3.0, 4.0), 1e-5));
     let one = v(1.0, 1.0, 1.0);
-    assert!((f(hull.volume(one)) - 6.0).abs() < 1e-4);
+    assert!((hull.volume(one) - n(6.0)).abs() < n(1e-4));
     // A solid box: a third of its half length squared, for each unit of mass.
-    let moments = hull.moments(one).map(f);
-    for (moment, half) in moments.iter().zip([0.5_f32, 1.0, 1.5]) {
-        assert!(
-            (moment - 6.0 * half * half / 3.0).abs() < 1e-3,
-            "{moments:?}"
-        );
+    let moments = hull.moments(one);
+    for (&moment, known) in moments.iter().zip([0.5, 2.0, 4.5]) {
+        assert!((moment - n(known)).abs() < n(1e-3), "{moments:?}");
     }
-    assert!(moments[3..].iter().all(|product| product.abs() < 1e-4));
-    let twice = hull.moments(v(2.0, 1.0, 1.0)).map(f);
-    assert!((twice[0] - moments[0] * 8.0).abs() < 1e-3);
-    assert_eq!(ConvexHull::find(hull.id()), Some(hull));
+    assert!(moments[3..].iter().all(|product| product.abs() < n(1e-4)));
+    let twice = hull.moments(v(2.0, 1.0, 1.0));
+    assert!((twice[0] - moments[0] * n(8.0)).abs() < n(1e-3));
 }
 
 #[test]
@@ -116,20 +118,17 @@ fn faces_that_do_not_close_are_no_hull() {
         v(0.0, 0.0, 1.0),
     ];
     let mut faces = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]].map(Vec::from);
-    ConvexHull::keep(&corners, &faces).expect("a cube");
-    assert_eq!(
-        ConvexHull::keep(&corners[..3], &faces),
-        Err(HullError::Corners)
-    );
+    let mut hulls = Hulls::default();
+    let hull = hulls.keep(&corners, &faces).expect("a corner of a cube");
+    assert!(std::ptr::eq(hull, hulls.keep(&corners, &faces).unwrap()));
+    assert!(std::ptr::eq(hull, hulls.find(hull.id()).unwrap()));
+    assert_eq!(keep(&corners[..3], &faces), Err(HullError::Corners));
     faces[3] = vec![1, 2, 9];
-    assert_eq!(ConvexHull::keep(&corners, &faces), Err(HullError::Face));
+    assert_eq!(keep(&corners, &faces), Err(HullError::Face));
     faces[3] = vec![3, 2, 1];
-    assert_eq!(ConvexHull::keep(&corners, &faces), Err(HullError::Open));
+    assert_eq!(keep(&corners, &faces), Err(HullError::Open));
     let inside_out = [[1, 2, 0], [3, 1, 0], [2, 3, 0], [3, 2, 1]].map(Vec::from);
-    assert_eq!(
-        ConvexHull::keep(&corners, &inside_out),
-        Err(HullError::Open)
-    );
+    assert_eq!(keep(&corners, &inside_out), Err(HullError::Open));
 }
 
 /// A hull that is a box answers every question as the box does.
@@ -161,17 +160,20 @@ fn a_hull_that_is_a_box_meets_what_the_box_meets() {
             }
             .place(dice.point(1.0), dice.turn()),
         };
-        let [gap, known] = [own, same].map(|shape| f(distance(other, shape).unwrap()));
+        let [gap, known] = [own, same].map(|shape| distance(other, shape).unwrap());
         // The closest points that were found are points of the two, so the way between them is never
         // too short.
-        assert!(gap < known + 2e-3, "{round}: {gap} is not {known}");
-        shorter += usize::from(gap < known - 2e-3);
+        assert!(gap < known + n(2e-3), "{round}: {gap:?} is not {known:?}");
+        shorter += usize::from(gap < known - n(2e-3));
         let [deep, known_deep] = [own, same].map(|shape| depth(other, shape).unwrap());
-        if known == 0.0 && gap == 0.0 {
+        if known == N::ZERO && gap == N::ZERO {
             met[0] += 1;
-            let [deep, known] = [deep, known_deep].map(|way| f(way.depth));
-            assert!(deep > known - 4e-3, "{round}: {deep} deep, not {known}");
-            shorter += usize::from(deep > known + 4e-3);
+            let [deep, known] = [deep, known_deep].map(|way| way.depth);
+            assert!(
+                deep > known - n(4e-3),
+                "{round}: {deep:?} deep, not {known:?}"
+            );
+            shorter += usize::from(deep > known + n(4e-3));
         }
         if !matches!(other, Shape::Triangle { .. }) {
             let motion = dice.point(4.0);
@@ -179,7 +181,7 @@ fn a_hull_that_is_a_box_meets_what_the_box_meets() {
                 let hit = sweep(other, motion, shape, SweepGap::Tolerance).unwrap()?;
                 let stopped = other.translated(motion * hit.fraction);
                 assert!(
-                    f(distance(stopped, shape).unwrap()) <= 0.0157,
+                    distance(stopped, shape).unwrap() <= n(0.0157),
                     "{round}: {hit:?}"
                 );
                 Some(hit)
@@ -187,7 +189,7 @@ fn a_hull_that_is_a_box_meets_what_the_box_meets() {
             missed += usize::from(hits[0].is_none() && hits[1].is_some());
         }
         let start = dice.point(4.0);
-        let motion = (at + dice.point(0.9) - start) * N::literal(1.0 + dice.next());
+        let motion = (at + dice.point(0.9) - start) * (N::ONE + dice.next());
         let [own, same] = [own, same].map(|shape| ray(start, motion, shape).unwrap());
         assert_eq!(
             own.is_some(),
@@ -196,7 +198,7 @@ fn a_hull_that_is_a_box_meets_what_the_box_meets() {
         );
         if let (Some(own), Some(same)) = (own, same) {
             met[1] += 1;
-            assert!((f(own.fraction) - f(same.fraction)).abs() < 1e-4);
+            assert!((own.fraction - same.fraction).abs() < n(1e-4));
             assert!(
                 close(own.normal, same.normal, 1e-3),
                 "{own:?} is not {same:?}"
@@ -219,12 +221,12 @@ fn a_hull_that_is_a_box_stands_on_the_points_the_box_stands_on() {
         // Nearly upright, a little over the ground or in it.
         let lean = UnitTurn::new(
             N::ONE,
-            N::literal(dice.next() * 0.02),
-            N::literal(dice.next()),
-            N::literal(dice.next() * 0.02),
+            dice.next() * n(0.02),
+            dice.next(),
+            dice.next() * n(0.02),
         )
         .unwrap();
-        let at = v(0.2, 0.5 + dice.next() * 0.03, 0.1);
+        let at = Vector3::new(n(0.2), n(0.5) + dice.next() * n(0.03), n(0.1));
         let own = PartShape::Hull { hull, size }.place(at, lean);
         let same = PartShape::Cuboid {
             half_extents: v(0.5, 0.5, 0.5),
@@ -253,7 +255,7 @@ fn a_hull_that_is_a_box_stands_on_the_points_the_box_stands_on() {
             let near = |other: &&thrum_sim3d::ManifoldPoint| close(point.point, other.point, 3e-3);
             let other = same.points().iter().find(near);
             let other = other.unwrap_or_else(|| panic!("{round}: {own:?} is not {same:?}"));
-            assert!((f(point.separation) - f(other.separation)).abs() < 1e-3);
+            assert!((point.separation - other.separation).abs() < n(1e-3));
         }
     }
     assert_eq!(most, 4);
@@ -279,16 +281,14 @@ fn a_drum_stands_on_its_lid_lies_on_its_side_and_is_told_from_the_floor() {
             .flat_map(|a| points.iter().map(|b| (a.point - b.point).length()));
         far.fold(N::ZERO, N::max)
     };
-    assert!(f(spread(standing.points())) > 0.95);
+    assert!(spread(standing.points()) > n(0.95));
     // On its side it rests on one of its long faces, or on the edge between two.
-    let quarter = std::f32::consts::FRAC_PI_4;
-    let (sin, cos) = quarter.sin_cos();
-    let lying = UnitTurn::new(N::literal(cos), N::literal(sin), N::ZERO, N::ZERO).unwrap();
-    let inner = 0.5 * (std::f32::consts::PI / 16.0).cos();
+    let half = n(std::f32::consts::FRAC_1_SQRT_2);
+    let lying = UnitTurn::new(half, half, N::ZERO, N::ZERO).unwrap();
     let side = PartShape::Hull { hull, size }.place(v(0.0, 0.5, 0.0), lying);
     let rests = face_contact_manifold(side, &floor, 0, N::literal(0.03)).unwrap();
     assert!((2..=4).contains(&rests.count), "{rests:?}");
-    assert!(f(side.inner_radius()) > inner - 1e-3);
+    assert!(side.inner_radius() > n(0.489));
     // Two drums, one on the other.
     let above = PartShape::Hull { hull, size }.place(v(0.1, 2.39, 0.0), UnitTurn::IDENTITY);
     let stacked = contact_manifold(up, above, margin).unwrap();
@@ -298,6 +298,6 @@ fn a_drum_stands_on_its_lid_lies_on_its_side_and_is_told_from_the_floor() {
         stacked
             .points()
             .iter()
-            .all(|point| (f(point.separation) + 0.01).abs() < 1e-3)
+            .all(|point| (point.separation + n(0.01)).abs() < n(1e-3))
     );
 }

@@ -21,7 +21,7 @@ pub use compound::{
     CompoundBuildError, CompoundError, CompoundIndex, CompoundPlacement, CompoundShape, PartShape,
     PartSlot, PlacedPart, ShapePart, UnitTurn,
 };
-pub use convex::{ConvexHull, HullError, MAX_HULL_CORNERS};
+pub use convex::{ConvexHull, HullError, Hulls, MAX_HULL_CORNERS};
 pub use fixed::{
     FixedHit, FixedLevel, FixedNeighbor, FixedPrimitive, HeightTiles, Heightfield, MeshPlacement,
     MeshShape, MeshSource, Piece, PieceBuilder, PrimitiveId, SourceError, TILE_CELLS,

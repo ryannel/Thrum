@@ -817,7 +817,7 @@ impl Data for PhysicsContacts3d {
 
     fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
         // A body at rest is kept with its shape.
-        crate::scenery::keep_hulls();
+        reader.0.give(crate::scenery::hulls());
         let contacts = Contacts::decode(reader.0).map_err(|_| InvalidData)?;
         Ok(Self {
             contacts,

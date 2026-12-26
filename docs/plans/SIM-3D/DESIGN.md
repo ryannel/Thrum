@@ -63,8 +63,9 @@ steps and breaks ties by order in the list. Rays are closed forms.
 **A `ConvexHull` has a routine of its own** (`convex/`), because a list of axes grows with the square of its edges. A
 first guess by the closest points of the two solids (GJK) finds how far apart they are. Where they overlap, the axes
 are the faces of both and only those pairs of edges whose cones of normals meet. The older shapes keep the first
-routine and with it every kept answer. A hull has at most 32 corners, and equal hulls are one in the program, named by
-a number of their corners and faces, so a world keeps the number.
+routine and with it every kept answer. A hull has at most 32 corners, and a world keeps only a number worked out from
+its corners and faces. Whoever reads the world brings the `Hulls` that it knows, because a rule package keeps nothing
+between two calls.
 
 **Parry lost** because it computes in raw `f32`, outside the profile's guard and its rules for ties.
 

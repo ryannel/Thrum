@@ -1,18 +1,19 @@
 //! Solids with flat faces and no hollow, which a body shaped by a model is made of.
 //!
-//! A hull is known to a program once, by a number worked out from its corners and faces, and lives
-//! for as long as the program does. A shape names it by reference, so a body made of one is as cheap
-//! to copy as a box.
+//! A hull lives for as long as the program does, and a shape names it by reference, so a body made
+//! of one is as cheap to copy as a box. Bytes name it by a number worked out from its corners and
+//! faces, and whoever reads them brings the [`Hulls`] that it knows.
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
 
-use thrum_core::profile::{Number, StateEncode as _};
+use thrum_core::profile::{
+    Number, StateDecode as _, StateDecodeError, StateEncode as _, StateReader,
+};
 
 use crate::{Vector3, n};
 
-mod kept;
 mod near;
 mod solid;
 
@@ -114,26 +115,50 @@ impl fmt::Display for HullError {
 
 impl std::error::Error for HullError {}
 
-impl ConvexHull {
-    /// The hull of these corners and faces, which this program keeps from now on. Each face names
+/// The hulls that a program knows, each kept for good. A [`StateReader`] that is
+/// [given](StateReader::give) them reads the shapes that name one.
+#[derive(Clone, Debug, Default)]
+pub struct Hulls(BTreeMap<u64, &'static ConvexHull>);
+
+impl Hulls {
+    /// The hull of these corners and faces, the one that is known if there is one. Each face names
     /// its corners anticlockwise as seen from outside.
     ///
     /// # Errors
     /// Refuses too few or too many corners, a face that names none, and faces that do not close.
-    pub fn keep(corners: &[Vector3], faces: &[Vec<u8>]) -> Result<&'static Self, HullError> {
+    pub fn keep(
+        &mut self,
+        corners: &[Vector3],
+        faces: &[Vec<u8>],
+    ) -> Result<&'static ConvexHull, HullError> {
         let id = print(corners, faces);
-        if let Some(hull) = Self::find(id) {
+        if let Some(hull) = self.find(id) {
             return Ok(hull);
         }
-        Ok(kept::keep(Self::new(id, corners, faces)?))
+        let hull = Box::leak(Box::new(ConvexHull::new(id, corners, faces)?));
+        self.0.insert(id, hull);
+        Ok(hull)
     }
 
-    /// A hull that this program keeps, by its number.
+    /// The hull with this number.
     #[must_use]
-    pub fn find(id: u64) -> Option<&'static Self> {
-        kept::find(id)
+    pub fn find(&self, id: u64) -> Option<&'static ConvexHull> {
+        self.0.get(&id).copied()
     }
 
+    /// The one whose number comes next in the bytes.
+    pub(crate) fn read(
+        reader: &mut StateReader<'_>,
+    ) -> Result<&'static ConvexHull, StateDecodeError> {
+        let id = u64::decode(reader)?;
+        let known: Option<&Self> = reader.given();
+        known
+            .and_then(|hulls| hulls.find(id))
+            .ok_or(StateDecodeError::Invalid)
+    }
+}
+
+impl ConvexHull {
     fn new(id: u64, corners: &[Vector3], faces: &[Vec<u8>]) -> Result<Self, HullError> {
         if !(4..=MAX_HULL_CORNERS).contains(&corners.len()) {
             return Err(HullError::Corners);
