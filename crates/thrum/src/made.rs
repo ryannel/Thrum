@@ -20,7 +20,19 @@ use crate::{Entity, runtime::State};
 #[cfg(feature = "dev")]
 const GONE: usize = 4096;
 
-/// The line that made something, where a `dev` build knows it.
+/// The line that made something, where a `dev` build knows it. A refused value keeps one, and two that differ
+/// in their lines alone are equal.
+/// ```
+/// use thrum::Error;
+/// let made = |error| match error {
+///     Error::Invalid { made, .. } => made,
+///     Error::Refused(_) => panic!("a value was refused"),
+/// };
+/// let here = made(Error::invalid("speed", "too high"));
+/// let there = made(Error::invalid("speed", "too high"));
+/// assert!(here == there);
+/// ```
+#[doc(hidden)]
 #[derive(Clone, Copy, Default)]
 pub struct Made(#[cfg(feature = "dev")] Option<Line>);
 
