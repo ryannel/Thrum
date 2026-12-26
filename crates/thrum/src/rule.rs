@@ -1,7 +1,6 @@
 use std::{
     any::{Any, TypeId},
     collections::HashMap,
-    panic::{AssertUnwindSafe, catch_unwind, resume_unwind},
     sync::{Arc, Mutex},
 };
 
@@ -227,7 +226,7 @@ where
             identity: RuleIdentity::of::<F>(),
             stream: 0,
             signature: Signature::default(),
-            invoke: Box::new(move |_, _| Ok(self())),
+            invoke: Box::new(move |_, _| crate::fault::caught(&mut self)),
         }
     }
 }
@@ -297,7 +296,7 @@ macro_rules! functions {
                         }
                         let read = ReadContext { loans: Some(&loans), ..read };
                         let tracks_paths = writes_paths && read.candidate.tracks_paths();
-                        let output = catch_unwind(AssertUnwindSafe(|| {
+                        let output = crate::fault::caught(|| {
                             let mut call = || {
                                 $(let $value = $parameter::item(&mut state.$index, &read);)*
                                 self($($value),*)
@@ -307,14 +306,14 @@ macro_rules! functions {
                             } else {
                                 call()
                             }
-                        }));
+                        });
                         loans.clear();
                         let journal = Ok(());
                         $(let journal = journal.and($parameter::journal(&mut state.$index, context));)*
                         if tracks_paths {
                             context.candidate.path_writes.clear();
                         }
-                        let output = output.unwrap_or_else(|panic| resume_unwind(panic));
+                        let output = output?;
                         journal?;
                         $($parameter::write(&mut state.$index, context)?;)*
                         Ok(output)

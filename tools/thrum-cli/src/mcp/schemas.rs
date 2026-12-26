@@ -342,7 +342,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "reload",
-            "Bring saved Rust, content, shader and art edits into the solo game. Says what was kept and each step's time.",
+            "Bring saved code, content, shaders and art into the solo game. Says what was kept and each step's time.",
             vec![],
             &[],
         ),
@@ -354,7 +354,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "experiment",
-            "See what a save changed: brings it in, shows the picture before and after and names the fields that differ. `frames` and `actions` play on from the paused tick, and it goes back. Send {} after each save. Solo games only.",
+            "Bring a save in, show the picture before and after and name the fields that differ. `frames` and `actions` play on from the paused tick, and it goes back. Send {} after each save. Solo games only.",
             vec![
                 (
                     "frames",
@@ -382,7 +382,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "check",
-            "Check the game's rules without running it. A failure lists findings with files, lines and fixes.",
+            "Check the game's rules without running it. A failure lists files, lines and fixes.",
             vec![(
                 "cook",
                 flag("First cook new and changed assets and write their names into src/art.rs."),
@@ -417,7 +417,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "describe",
-            "Whether a game can do something: any words as name, such as split screen, get yes with code, or no with what there is instead. With a section, one of its entries. Default: the index.",
+            "Whether a game can do something: any words as name, such as split screen, get yes with code, or no with what there is instead. With a section, one entry. Default: the index.",
             vec![
                 (
                     "section",
@@ -445,7 +445,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "catalog",
-            "The running game's names: scenes, phases, prefabs, components with entity counts and fields, actions with their edits, settings with ranges.",
+            "The game's names: scenes, phases, prefabs, components with entity counts and fields, actions with their edits, settings with ranges.",
             vec![
                 (
                     "section",
@@ -593,7 +593,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
 fn time_tool() -> (&'static str, McpEntry) {
     tool(
         "time",
-        "Pause, resume, step, or go to any tick of the last minutes. In a paused solo game, mark a tick and rewind to it. A reload drops it.",
+        "Pause, resume, step, or go to any tick of the last minutes. A paused solo game can mark a tick and rewind to it, until a reload.",
         vec![
             (
                 "operation",
@@ -642,7 +642,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
             "screen",
-            "Play as a player does: click, press or steer, through the game's menus, bindings and pauses. Gives the screen's texts and controls. With no arguments, only reads.",
+            "Play as a player does, through the game's own menus, bindings and pauses. Gives the screen's texts and controls. Without arguments it only reads.",
             vec![
                 ("click", text("A button's label."), false),
                 (
@@ -694,7 +694,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "input",
-            "Queue one player's input for the next tick. A closed map, such as play under a menu, ignores it.",
+            "Queue a player's input for the next tick. A closed map, such as play under a menu, ignores it.",
             vec![
                 (
                     "seat",
@@ -905,6 +905,15 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
             vec![("wait_ms", whole("Wait this long for the first row. Default 0.", 0, Some(3000)), false)],
             &[],
         ),
-        tool("log", "The game's errors since the last call, and files an engine scene refuses.", vec![], &[]),
+        tool(
+            "log",
+            "What went wrong, and what the code said since the last call.",
+            vec![(
+                "about",
+                text("Search all that was said: a rule, an entity's ID or words."),
+                false,
+            )],
+            &[],
+        ),
     ]
 }

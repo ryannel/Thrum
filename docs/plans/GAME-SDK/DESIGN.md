@@ -69,7 +69,8 @@ run next in written order. Expiry, at most one scene or phase transition, and de
 
 - **After each rule its structural edits land**, so the next rule sees its spawns and despawns (`after_rule_edits`).
 - **A failed tick commits nothing.** A refusal or a panic (`T0307`) leaves the last committed world as it was, and the
-  error goes to the shell as a frame error. If a save was being restored, the tick is retried once without it, so a
+  error names the rule, its line and the entity in hand (`fault.rs`). A game with a tool attached waits at that tick
+  for a correction, and any other ends. If a save was being restored, the tick is retried once without it, so a
   bad save cannot stop the game.
 - **A pause still commits ticks.** The commit tick moves, the game's tick does not, and only rules marked
   `even_when_paused` run, on a paused tick that admits something. A paused solo game commits nothing while nobody asks

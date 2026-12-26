@@ -42,12 +42,17 @@ mod camera3d;
 mod checked;
 #[cfg(feature = "dev")]
 mod dev;
+#[cfg(all(feature = "dev", feature = "play"))]
+pub(crate) use dev::stopped::refusal;
 #[cfg(test)]
 mod event_tests;
 #[cfg(test)]
 mod wheel_tests;
 #[cfg(feature = "dev")]
-pub(crate) use dev::hands::{Hand, Hands};
+pub(crate) use dev::{
+    hands::{Hand, Hands},
+    stopped::Stopped,
+};
 mod idle;
 mod input;
 mod labels;
@@ -1799,6 +1804,8 @@ impl TestGame {
         }
         stepped.map_err(history_error)?;
         #[cfg(feature = "dev")]
+        self.worked();
+        #[cfg(feature = "dev")]
         if samples_dev_actions {
             self.count_dev_action_tick();
             #[cfg(feature = "play")]
@@ -2199,9 +2206,8 @@ impl TestGame {
                 "cannot rewind a live recording",
             ));
         }
-        self.history
-            .rewind(&mut self.runtime, &mut self.authority, ticks)
-            .map_err(history_error)?;
+        let back = || (self.history).rewind(&mut self.runtime, &mut self.authority, ticks);
+        crate::fault::quietly(back).map_err(history_error)?;
         let tick = self.runtime.tick();
         if let Some(recording) = &mut self.recording {
             if recording.first_tick() > tick {
@@ -2341,7 +2347,7 @@ impl TestGame {
                     handle,
                     |stored| stored.0,
                 )
-                .map_err(|error| Error::invalid(format!("{entity:?}"), error.to_string()));
+                .map_err(|error| Error::invalid(format!("entity {entity}"), error.to_string()));
         }
         if self.is_unread(column) {
             let subject = format!("{entity:?} and {}", crate::scene::check::short(column.name));
@@ -2349,7 +2355,7 @@ impl TestGame {
         }
         Err(Error::refused(
             "T0502",
-            format!("{entity:?} and {}", type_name::<T>()),
+            format!("entity {entity} and {}", type_name::<T>()),
             "entity is gone or lacks the component",
             "Use a live entity that holds the requested component.",
         ))

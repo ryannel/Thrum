@@ -127,9 +127,7 @@ pub(super) fn reply(source: &Source, id: u64, result: crate::Result<Value>) {
     if let Some(link) = &mut game.dev_link {
         link.send(&match result {
             Ok(value) => json!({"id":id,"tick":tick,"result":value}),
-            Err(error) => {
-                json!({"id":id,"tick":tick,"error":error.to_string(),"error_code":error.code()})
-            }
+            Err(error) => crate::game::refusal(id, tick, &error),
         });
         link.flush();
     }

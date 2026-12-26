@@ -504,6 +504,12 @@ impl Interface {
         self.eased.pass(dt);
     }
 
+    /// The function that described a part of a menu ended early.
+    #[cfg(feature = "dev")]
+    pub(crate) fn leave_part(&mut self) {
+        self.within = None;
+    }
+
     /// The game's menu stands alone. What the scene says beside it waits until it is closed.
     pub(crate) fn settle(&mut self) {
         let has = |alone: fn(&Group) -> bool| self.draft.iter().any(alone);

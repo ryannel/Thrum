@@ -415,7 +415,7 @@ impl Engine {
 /// The function the host calls. `engine` is the crate that reaches the engine, or its shared library.
 fn entry_source(library: &str, engine: &str) -> String {
     format!(
-        "extern crate {engine};\n#[unsafe(no_mangle)]\npub extern \"C\" fn __thrum_dev_build_game() {{\n    {engine}::__dev_deliver_game({library}::game());\n}}\n"
+        "extern crate {engine};\n#[unsafe(no_mangle)]\npub extern \"C\" fn __thrum_dev_build_game() {{\n    {engine}::__dev_deliver_game({library}::game);\n}}\n"
     )
 }
 
@@ -597,17 +597,24 @@ impl Linker {
 
 // A changed engine needs its own host. Validate the candidate there with
 // no device before retiring the running process.
-pub(super) fn preflight(cargo: &Cargo<'_>, parts: &MacParts, pass: &Value) -> Result<()> {
+pub(super) fn preflight(
+    cargo: &Cargo<'_>,
+    session: &Session,
+    parts: &MacParts,
+    pass: &Value,
+) -> Result<()> {
     let mut check = Command::new(&parts.host);
     cargo.assets.apply(&mut check);
     if let Some(library) = &parts.game_dylib {
         check.env("THRUM_DEV_GAME_DYLIB", library);
     }
-    let output = check
+    check
         .current_dir(cargo.directory)
         .arg("--thrum-check-candidate")
         .arg(pass.to_string())
-        .run_and_read()?;
+        .arg("--thrum-keep")
+        .arg(&session.0);
+    let output = crate::starts::run(&mut check, cargo, &session.0)?;
     if output.status.success() {
         let mut notes = crate::rules::probe::notes(&output.stderr);
         notes.extend(crate::rules::layers::notes(cargo)?);

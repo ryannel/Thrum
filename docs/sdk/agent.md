@@ -67,7 +67,7 @@ Each tool describes its own arguments, and `docs` with `{"name":"tool:picture"}`
 | Stand at the moment that [a marker](compare.md#point-at-a-moment) names | `start` with `marker` |
 | Read the world | `status`, `entities`, `entity`, `resource` |
 | Change the running world, not the source | `edit`, `settings` |
-| Read the game's errors | `log` |
+| Hear what went wrong, and what the rules say | [`log`](#read-what-the-game-says) |
 | Play it a thousand times | [`playtest`](testing.md#play-it-a-thousand-times) |
 | Find what nobody thought to ask about | [`playtest`](testing.md#find-out-what-nobody-asked) with `{"explore":true}` |
 | Learn why | [`trace_input`](why.md#trace-a-key-press-or-touch) for a tick, [`pixel`](why.md#ask-what-a-pixel-is) for what a place in the picture is, or what the person points at |
@@ -115,6 +115,30 @@ on the code: `invalid-arguments` names the `field`, as in `group.by`, with
 `allowed` or `expected` beside it, an unknown name has `nearest`, and a build or
 rules refusal has `findings` or a `file`, `line` and `suggested_fix`. Look a
 code up with `docs`. The [error chapter](errors.md) lists them all.
+
+## Read what the game says
+
+`log` with `{}` answers with everything since the last call: `errors`, what the rules said with
+[`log!`](rules.md#say-something-from-a-rule) under `said`, and under `printed` what came from a `println!` or
+a `dbg!`. Each line of the source has one row, however often it spoke:
+
+```text
+{"errors":[],"said":[{"at":"src/rules.rs:11:9","rule":"casks::rules::leak","times":180,"ticks":[1,90],
+ "last":[{"tick":90,"entity":"1","text":"holds 4"},{"tick":90,"entity":"c","text":"holds 7"}]}]}
+```
+
+`log` with `{"about":"c"}` searches all that is kept for what an entity said, and `log` with `{"about":"leak"}` for a
+rule or for words. `matched` says which of the three it found. [`trace_input`](why.md#trace-a-key-press-or-touch) lists what one tick said, under `log`.
+
+A rule or a frame function that fails answers the call that ran it. `fault` holds its `rule` or
+`frame_function`, its `tick`, the line `at` which it failed and the `entities` in hand. The game then waits
+at the tick before: `status` says `paused` and why under `stopped`, and a picture has `stopped` too. Save a
+correction and `reload`, and it goes on from that tick. `time` runs the same tick again.
+
+A rule that never comes back is told as `T0318` to whoever asks for anything, within two seconds. Correct
+the file and call `reload` as always: the game goes on at the tick before
+([what happens meanwhile](errors.md#when-a-rule-fails-hangs-or-crashes)). `start` and `check` are refused in the
+same way when the first tick or `game()` itself does not come back.
 
 ## Play as a player does
 
