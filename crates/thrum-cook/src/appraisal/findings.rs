@@ -101,6 +101,7 @@ impl Seen<'_> {
         let (first, reach) = far.first()?;
         let others = match far.len() - 1 {
             0 => String::new(),
+            1 => ", and so does another".to_owned(),
             more => format!(", and so do {more} more"),
         };
         Some(Finding {
