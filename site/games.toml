@@ -21,9 +21,9 @@ kind = "export"
 line = "Three keys open the front door. Something else is walking the house tonight, and it hears you."
 keys = [["W A S D", "Walk"], ["Shift", "Run, and be heard"], ["E", "Use a door, take a key"], ["F", "Shut the lantern, and be harder to see"], ["Mouse", "Look"], ["Touch", "A stick and two buttons, and drag to look"]]
 source = "site/games/night"
-still = 10.7
-film = [6.5, 13.8]
-picture = "A hand holds up a lantern in a dark corridor with red striped wallpaper. Its light falls on a portrait in a gold frame, and a door is shut beside it."
+still = 15.6
+film = [8.8, 15.9]
+picture = "A dark corridor with red striped wallpaper, seen past a hand that holds up a lantern. A tall hooded figure with a pale face and holes for eyes is coming down the carpet."
 note = "An agent that had never seen Thrum made this in 102 minutes, from an empty folder and the book."
 made = "Everything seen is built from shapes in code, and every sound is synthesised by a script beside the game."
 
