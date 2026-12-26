@@ -37,12 +37,13 @@ of its own instead, for the light at a hit alone.
 
 1. The `RayStructureBuild` pass writes one instance for each entity at the pose this frame draws, asks every
    contribution for its placements through `ray_instances`, and rebuilds the scene structure whole.
-2. Where the scene's light probes hold no light yet, their batches are traced to fill them.
+2. The probe volume traces its batch, if the scene has one: the step of this picture, or all those that fill it
+   where it holds no light yet.
 3. Compute traces the maps round the lamps that are due one.
 4. The light step shades. Hard Sun traces here, lamps read their maps, and soft Sun and occlusion read what the last frame
    published.
 5. After the opaque pass, compute traces and filters this frame's Sun and occlusion for the next frame to read. When
-   both run they share one trace pass, `combined_visibility.wgsl`. The probe volume traces the batch of its next step.
+   both run they share one trace pass, `combined_visibility.wgsl`.
 
 ### Who owns each kind of state
 
