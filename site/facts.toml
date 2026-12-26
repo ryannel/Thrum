@@ -10,7 +10,7 @@ repository = "https://github.com/thrum-engine/thrum"
 # `true` on the day the packages are on crates.io. It changes the line above the commands and nothing else.
 yet = false
 not_yet = "Not out yet. These are the commands it will have. Until then you build the tool from its source."
-now = "On crates.io since today."
+now = "On crates.io."
 commands = [
   "cargo install thrum-cli",
   "thrum new island --template 3d",
@@ -18,7 +18,6 @@ commands = [
 ]
 
 [licence]
-settled = false
 line = "The licence isn’t settled yet, so for now you may read the source and play what is here, and no more than that."
 
 [checked]

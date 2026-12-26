@@ -18,6 +18,7 @@ import re
 import shutil
 from string import Template
 import sys
+import tempfile
 import tomllib
 from urllib.parse import unquote, urlsplit
 
@@ -155,10 +156,10 @@ def picture(name, up, alt, sizes, eager=False):
             f'width="1600" height="900" alt="{esc(alt)}" {how}></picture>')
 
 
-def stage(game, up, cover, sizes="100vw", name=None):
+def stage(game, up, cover):
     film = f' data-film="{up}films/{game["slug"]}.mp4"' if game["film"] else ""
     return f"""<div class="stage" data-game="{up}games/{game['slug']}/index.html" data-title="{esc(game['title'])}"{film}>
-{picture(name or game['slug'], up, game['picture'], sizes, eager=True)}
+{picture(game['slug'], up, game['picture'], '100vw', eager=True)}
 <div class="cover">
 {cover}
 </div>
@@ -167,15 +168,14 @@ def stage(game, up, cover, sizes="100vw", name=None):
 
 
 def play_button(game, text="Play"):
-    return (f'<button class="play" type="button">{text} <small>{megabytes(game["bytes"])} MB</small></button>'
+    return (f'<button class="play" type="button">{text} <small>{megabytes(game["bytes"])} MB, unpacks to {megabytes(game["unpacked"])}</small></button>'
             f'<p class="told" role="status"></p><noscript><p class="told">The game needs JavaScript.</p></noscript>')
 
 
 def cards(chosen, up, shapes):
     out = []
     for game, shape in zip(chosen, shapes):
-        sizes = {"wide": "(min-width: 48rem) 90vw, 100vw", "third": "(min-width: 48rem) 30vw, 100vw"}.get(
-            shape, "(min-width: 48rem) 45vw, 100vw")
+        sizes = f"(min-width: 48rem) {90 if shape == 'wide' else 45}vw, 100vw"
         keys = ", ".join(key for key, _ in game["keys"])
         out.append(f"""<li{f' class="{shape}"' if shape else ''}><a href="{up}play/{game['slug']}/">
 <span class="shot">{picture(game['slug'], up, game['picture'], sizes)}</span>
@@ -204,7 +204,7 @@ def first_page(found):
     body = page.substitute(
         stage=stage(hero, "", f"""<h1>{esc(FACTS['sentence'])}</h1>
 <div class="act">{play_button(hero, 'Play this evening')}
-<a href="play/">Or choose a game</a></div>""", name=hero["slug"]),
+<a href="play/">Or choose a game</a></div>"""),
         games=cards(chosen, "", ["wide", "", ""]), count=count(len(found)), commands=commands(),
         exchange=read("pages/exchange.html"))
     return shell(title="Thrum, a game engine in Rust", up="", body=body, about=FACTS["sentence"], scripts=["play.js"],
@@ -412,11 +412,30 @@ def check(out):
     return len(asked)
 
 
+def earlier(folder):
+    """Whether a folder holds nothing but a site that this wrote."""
+    return ((folder / "book/search.json").is_file() and (folder / "llms-full.txt").is_file()
+            and not (folder / ".git").exists())
+
+
 def build(out, exported, some=False):
+    """Write the site beside `out` and move it into place whole, over an earlier one and nothing else."""
+    out = out.resolve()
+    if out.exists() and not (out.is_dir() and (earlier(out) or not any(out.iterdir()))):
+        sys.exit(f"{out} already holds something that is not a site this wrote. Choose another folder with --out, or empty it")
     found = games(exported, some)
-    if out.exists():
-        shutil.rmtree(out)
-    out.mkdir(parents=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=f".{out.name}-", dir=out.parent) as scratch:
+        whole = Path(scratch) / "site"
+        whole.mkdir()
+        links = write(whole, found, exported)
+        if out.exists():
+            shutil.rmtree(out)
+        whole.rename(out)
+    return links
+
+
+def write(out, found, exported):
     for name in ("style.css", "play.js", "book.js", "icon.svg"):
         shutil.copyfile(SITE / name, out / name)
     for name in ("fonts", "pictures", "films"):

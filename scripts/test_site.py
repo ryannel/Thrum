@@ -5,6 +5,7 @@ from importlib import import_module
 import io
 import json
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 import threading
@@ -47,6 +48,26 @@ class SiteTests(unittest.TestCase):
     def test_the_same_input_gives_the_same_bytes(self):
         build.build(self.work / "again", self.work / "games")
         self.assertEqual(built(self.work / "site"), built(self.work / "again"))
+
+    def test_only_an_empty_folder_or_an_earlier_site_is_written_over(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            folder = Path(scratch) / "somebody's"
+            kept = folder / "keep/file.txt"
+            kept.parent.mkdir(parents=True)
+            kept.write_text("mine")
+            with self.assertRaisesRegex(SystemExit, "already holds something"):
+                build.build(folder, self.work / "games")
+            self.assertEqual(built(folder), {"keep/file.txt": b"mine"})
+            shutil.rmtree(folder / "keep")
+            build.build(folder, self.work / "games")
+            (folder / "stale.html").write_text("from before")
+            build.build(folder, self.work / "games")
+            self.assertEqual(built(folder), built(self.work / "site"))
+            # A site that somebody keeps in Git has a history beside it.
+            (folder / ".git").mkdir()
+            with self.assertRaisesRegex(SystemExit, "already holds something"):
+                build.build(folder, self.work / "games")
+            self.assertEqual([path.name for path in Path(scratch).iterdir()], [folder.name])
 
     def test_every_chapter_has_a_page_and_a_place_in_the_search(self):
         chapters = {file[:-3] + ".html" for file, _, _ in build.sdk_book.chapters()}
