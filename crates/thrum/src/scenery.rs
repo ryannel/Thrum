@@ -199,7 +199,7 @@ impl Table {
                 "T0612",
                 FILE,
                 error.to_string(),
-                "Run thrum check --cook, which writes it again from the files in assets/.",
+                "Run thrum check --cook to cook assets/ again, which writes the file.",
             )
         })?;
         for model in models {
