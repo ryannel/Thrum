@@ -217,7 +217,8 @@ deck. Before, each reader had its own light, and a card got a fifth of what the 
 - The relief is thickness: billows make the deck thicker and thinner, so a deck has shape without a second light. A
   storm's varies most, and a bank in a broken deck is brighter at its rim.
 - A low Sun shines under a broken deck and in at its gaps, so there its banks take part of a heap's light
-  (`cloud_deck_share`).
+  (`cloud_deck_share`). The same share gives the heaps of a closing sky the deck's light little by little. When they
+  changed over a short stretch of the type, they stood before a white deck as dark rags and then turned grey in steps.
 - The deck comes down to the horizon, and under a closed one the haze has the deck's colour. The clear sky once showed
   below the last clouds as a bright band.
 - Past 10 km a broken deck closes, because one bank stands behind the gap in another (`cloud_far_banks`), and past 5 km
@@ -376,6 +377,8 @@ form's sources, so a picture can be tied to the form that drew it.
   was a shelf, a lens or a skirt. Changing erosion, pitch, depth, taper or noise length kept the cap.
 - *Rounding the union of spheres, a fade for each sphere, a shorter base fade.* Each looked worse than plain spheres.
 - *Moving a plume up and down through the base with its life.* The cloud bobs. (Puffs still do this.)
+- *A plume that thins by its age alone.* A third of its profile was left at its last moment, so whole clouds went out
+  within half a second. Its strength now falls to nothing over the last eighth of its life.
 - *Profiles of 17³.* A cell was about 300 m across, so erosion broke a bank into floating lumps. A finer weather volume
   cannot restore it.
 

@@ -142,7 +142,7 @@ fn sample(device: &DeviceSite, queue: &wgpu::Queue, noise: &Noise, plumes: bool)
                 let read = format!("shape, noise_sampler, phase{count}, {STRENGTH}");
                 let threshold = if plumes {
                     format!(
-                        "plume_thresholds(p{count}, p{count}.y - {BASE:.1}, {read}, {width:.1}, true).x"
+                        "plume_thresholds(p{count}, p{count}.y - {BASE:.1}, {read}, {width:.1}, true, vec2(0.0, 1.0)).x"
                     )
                 } else {
                     format!("weather_threshold(p{count}, {read}, 0.5, true)")
