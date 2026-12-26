@@ -165,12 +165,7 @@ impl Recorded {
         let mut kept = [None; MAPS];
         let mut refresh = LampMapRefresh::zeroed();
         for (row, (seen, changes)) in round.into_iter().enumerate() {
-            #[expect(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "the lane holds the number of a map"
-            )]
-            let map = due.maps[row][1][3] as usize;
+            let map = super::map_of(&due.maps[row]);
             let seen = seen.finish();
             let last = &mut self.round[map];
             if changes || last.seen != seen {

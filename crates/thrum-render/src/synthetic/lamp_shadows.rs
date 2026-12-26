@@ -446,6 +446,16 @@ impl LampShadows {
     }
 }
 
+/// The number of the map that a lamp of a refresh has.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the lane holds the number of a map"
+)]
+fn map_of(lamp: &[[f32; 4]; 5]) -> usize {
+    lamp[1][3] as usize
+}
+
 /// The things that each lamp shines through, in the row of its map.
 fn shone_through(due: &LampMapRefresh, carried: &[(u32, [f32; 3])]) -> LampCarriers {
     let mut carriers = LampCarriers {
@@ -455,12 +465,7 @@ fn shone_through(due: &LampMapRefresh, carried: &[(u32, [f32; 3])]) -> LampCarri
         let Some((at, carrier)) = faces::carrier(lamp) else {
             continue;
         };
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "the lane holds the number of a map"
-        )]
-        let row = carriers.things[lamp[1][3] as usize].as_flattened_mut();
+        let row = carriers.things[map_of(lamp)].as_flattened_mut();
         let own = carried.iter().filter(|(_, foot)| carrier.holds(at, *foot));
         // Somebody who wears more than a row has places for is shaded by the rest.
         for (place, (thing, _)) in row.iter_mut().zip(own) {
@@ -703,7 +708,7 @@ mod tests {
         assert!(
             carried_by(0.0)
                 .carried
-                .is_some_and(|carried| carried.valid())
+                .is_some_and(crate::synthetic::CarriedLight::valid)
         );
         let lights = [carried_by(0.0), lamp(4.0), carried_by(8.0)];
         let (_, due) = Plan::default().update(&lights, Vec3::ZERO, 4);
@@ -715,7 +720,7 @@ mod tests {
                 .iter()
                 .find(|row| row[0][0].to_bits() == light.position[0].to_bits())
                 .expect("a map");
-            let things = carriers.things[row[1][3] as usize].as_flattened();
+            let things = carriers.things[map_of(row)].as_flattened();
             let shone: Vec<_> = things.iter().filter(|thing| **thing != u32::MAX).collect();
             assert_eq!(shone, own.iter().collect::<Vec<_>>());
         }
