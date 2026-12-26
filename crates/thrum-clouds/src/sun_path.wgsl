@@ -20,7 +20,7 @@ fn density(point: vec3<f32>, footprint: f32) -> f32 {
     let uv = point / 6400.0 + vec3(p.erosion.y, 0.0, p.erosion.z);
     var thresholds = vec2(0.0);
     if WEATHER_SHARED_KEYS {
-        thresholds = weather_thresholds(point, shape_noise, noise_sampler, p.puff_noise, p.volume.z, footprint, false);
+        thresholds = weather_thresholds(point, shape_noise, noise_sampler, p.puff_noise, p.volume.z, footprint, false, vec2(0.0, 1.0));
     } else {
         thresholds.x = weather_threshold(point, shape_noise, noise_sampler, p.puff_noise, p.volume.z, p.erosion.x, false);
     }
@@ -66,8 +66,8 @@ fn path(@builtin(global_invocation_id) id:vec3<u32>) {
     // features along each ray, then blend neighbouring rays at lookup.
     let footprint = p.erosion.w * 0.60;
     let high_sun = smooth_unit((p.direction.y - 0.35) / 0.20);
-    let sample_width = clamp(footprint * mix(0.60, 1.75, high_sun),
-                             mix(45.0, 160.0, high_sun), mix(180.0, 720.0, high_sun));
+    let sample_width = clamp(footprint * mix(1.20, 1.75, high_sun),
+                             mix(45.0, 160.0, high_sun), mix(360.0, 720.0, high_sun));
     // At high Sun, a fine stored height interval is narrower than the
     // filtered middle and far samples. Reuse an occupied sample across
     // those boundaries, retaining the original integration at low Sun.

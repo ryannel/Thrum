@@ -198,14 +198,14 @@ fn weather_heaped(point: vec3<f32>, thresholds: vec2<f32>) -> vec2<f32> {
 // a turn of the weather moves the base from the older key's to the newer one's.
 fn weather_thresholds(
     point: vec3<f32>, shape: texture_3d<f32>, noise: sampler,
-    phase: vec4<f32>, strength: f32, footprint: f32, coarse_only: bool,
+    phase: vec4<f32>, strength: f32, footprint: f32, coarse_only: bool, held: vec2<f32>,
 ) -> vec2<f32> {
     let bases = weather_volume.far_bases;
     let height = point.y - mix(bases.x, bases.y, weather_volume.keys.x);
     // The march attribution's no-erosion arm: a mean threshold, with no read.
     if strength < 0.0 { return vec2(-0.15 * strength, plume_base_share(height)); }
     let rolled = vec3(point.x, point.y - bases.w, point.z);
-    return plume_thresholds(rolled, height, shape, noise, phase, strength, footprint, !coarse_only);
+    return plume_thresholds(rolled, height, shape, noise, phase, strength, footprint, !coarse_only, held);
 }
 
 // Whether the profiles that a sample needs lie deeper than any crease. The noise says nothing there,
@@ -253,8 +253,11 @@ fn weather_heaped_lazy(
             if single_key { need = vec2(!use_new, use_new); }
             if any(select(vec2(0.0), pair, need) > vec2(0.0)) {
                 if !have_thresholds && !weather_solid(pair, need, point.y, strength, &thresholds) {
-                    thresholds = weather_thresholds(point, shape, noise, phase, strength, footprint, coarse_only);
-                    have_thresholds = true;
+                    let held = vec2(min(select(1.0, pair.x, need.x), select(1.0, pair.y, need.y)),
+                                    max(select(0.0, pair.x, need.x), select(0.0, pair.y, need.y)));
+                    thresholds = weather_thresholds(point, shape, noise, phase, strength, footprint, coarse_only, held);
+                    // Another level of the volume may hold another profile here, and it takes these too.
+                    have_thresholds = weight >= 1.0;
                 }
                 if single_key {
                     let ext = select(material.y, material.z, use_new);
@@ -289,8 +292,11 @@ fn weather_heaped_lazy(
             let pair = weather_level_pair(level, atlas, y, f, slots, need);
             if any(select(vec2(0.0), pair, need) > vec2(0.0)) {
                 if !have_thresholds && !weather_solid(pair, need, point.y, strength, &thresholds) {
-                    thresholds = weather_thresholds(point, shape, noise, phase, strength, footprint, coarse_only);
-                    have_thresholds = true;
+                    let held = vec2(min(select(1.0, pair.x, need.x), select(1.0, pair.y, need.y)),
+                                    max(select(0.0, pair.x, need.x), select(0.0, pair.y, need.y)));
+                    thresholds = weather_thresholds(point, shape, noise, phase, strength, footprint, coarse_only, held);
+                    // Another level of the volume may hold another profile here, and it takes these too.
+                    have_thresholds = weight >= 1.0;
                 }
                 if single_key {
                     let ext = select(material.y, material.z, use_new);
@@ -424,18 +430,18 @@ fn weather_far_heaped_lazy(
         let ext = select(k.y, k.z, k.x > 0.5);
         let v = far_cloud_profile(far_cloud_range(bin, key), local, footprint);
         if v <= 0.0 { return 0.0; }
-        let thresholds = weather_thresholds(point, shape, noise, phase, strength, footprint, coarse_only);
+        let thresholds = weather_thresholds(point, shape, noise, phase, strength, footprint, coarse_only, vec2(0.0, 1.0));
         return ext * weather_firm(v, thresholds);
     }
     let older = far_cloud_profile(far_cloud_range(bin, 0u), local, footprint);
     if k.x == 0.0 {
         if older <= 0.0 { return 0.0; }
-        let thresholds = weather_thresholds(point, shape, noise, phase, strength, footprint, coarse_only);
+        let thresholds = weather_thresholds(point, shape, noise, phase, strength, footprint, coarse_only, vec2(0.0, 1.0));
         return k.y * weather_firm(older, thresholds);
     }
     let newer = far_cloud_profile(far_cloud_range(bin, 1u), local, footprint);
     if older <= 0.0 && newer <= 0.0 { return 0.0; }
-    let thresholds = weather_thresholds(point, shape, noise, phase, strength, footprint, coarse_only);
+    let thresholds = weather_thresholds(point, shape, noise, phase, strength, footprint, coarse_only, vec2(0.0, 1.0));
     return mix(k.y * weather_firm(older, thresholds), k.z * weather_firm(newer, thresholds), k.x);
 }
 

@@ -29,7 +29,14 @@ struct CloudBelow {
 fn cloud_below(up: f32) -> CloudBelow {
     if up >= 0.0 { return CloudBelow(vec4(0.0, 0.0, 0.0, 1.0), 0.0); }
     let land = vec4(0.0, 0.0, 0.0, cloud_ground_share());
-    if !cloud_sky_is_open() { return CloudBelow(land, 1.0); }
+    if !cloud_sky_is_open() {
+        // From high up the last of the land lies behind haze, which has the light of this sky. Only a
+        // closed deck darkens the haze as well.
+        let away = max(atmosphere.camera_altitude.y, 0.0) / -up;
+        let closed = select(0.0, smoothstep(0.8, 1.0, environment_light.sky_diffuse[4].w),
+            SHARED_LIGHT && environment_light.sky_diffuse[2].w != 0.0);
+        return CloudBelow(land, max(closed, exp(-away / 30000.0)));
+    }
     if any(atmosphere.ground.rgb != vec3(0.0)) { return CloudBelow(land, smoothstep(0.0, FLOOR_HAZE, -up)); }
     var closed = 0.0;
     if environment_light.sky_diffuse[2].w != 0.0 {

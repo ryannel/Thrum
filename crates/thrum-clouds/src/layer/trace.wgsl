@@ -290,7 +290,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
             // lengthen with the samples a ray has spent, which are its far ones.
             let lengthened = 1.0 + f32(coarse) * lengthen;
             step = min(occupied_until - distance, min(step * lengthened,
-                max(42.0, distance * 0.0018) * lengthened));
+                max(30.0, distance * 0.004) * lengthened));
         }
         if GROUND_STOPS && in_cloud {
             step = min(end - distance, step * cloud_step_share(

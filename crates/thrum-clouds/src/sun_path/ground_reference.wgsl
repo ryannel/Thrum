@@ -14,7 +14,7 @@ fn extinction_at(point: vec3<f32>) -> f32 {
     let uv = point / 6400.0 + vec3(p.erosion.y, 0.0, p.erosion.z);
     var thresholds = vec2(0.0);
     if WEATHER_SHARED_KEYS {
-        thresholds = weather_thresholds(point, shape, noise_sampler, p.puff_noise, p.volume.z, p.erosion.w, false);
+        thresholds = weather_thresholds(point, shape, noise_sampler, p.puff_noise, p.volume.z, p.erosion.w, false, vec2(0.0, 1.0));
     } else {
         thresholds.x = weather_threshold(point, shape, noise_sampler, p.puff_noise, p.volume.z, p.erosion.x, false);
     }

@@ -6,6 +6,9 @@ fn plume_domes(noise: vec3<f32>) -> vec3<f32> {
     return 1.0 - far * far;
 }
 
+const PLUME_DOME_LEAST: f32 = 1.0 - 0.85 * 0.85;
+const PLUME_DOME_MOST: f32 = 1.0 - 0.17 * 0.17;
+
 // How far the creases between billows raise the threshold, from the broad, middle and small domes.
 fn plume_crease(domes: vec3<f32>) -> f32 {
     return clamp((1.0 - dot(PLUME_BILLOWS, domes) - PLUME_CREASE.x) / PLUME_CREASE.y, 0.0, 1.0);
