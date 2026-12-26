@@ -203,7 +203,8 @@ against turning, in newton metres. Past `breaks_at` or `breaks_at_torque` it hol
 `Broke3d` names the entity, the place, the load and the torque. `mend()` takes hold again from where things stand then.
 What is still falling fast when it is mended breaks it again.
 
-Despawning the other body breaks a joint too, and the event says so. A joint goes without an event when the entity that
+Despawning the other body breaks a joint too, and the event says so. So does a [fall](acting.md#fall-and-get-up-again): a joint
+lets go of somebody who falls, and one made to him before he is up again lets go at once. A joint goes without an event when the entity that
 has it is despawned.
 
 ## See what holds what

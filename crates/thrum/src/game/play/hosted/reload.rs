@@ -196,7 +196,10 @@ pub(super) fn install_program(
     let solids = solids.map(|solids| Solid::new(solids.reloaded(&new_test_game, new_capacity)));
     let (mut outside, mut parts) = (None, None);
     if let Some(solids) = &solids {
-        solids.read_soils(&new_test_game, soils);
+        let lease = contribution
+            .as_ref()
+            .map(thrum_asset_gpu::CookedAssets::lease);
+        solids.read_assets(&new_test_game, soils, lease);
         let mut scene = solids.scene().map_err(FrameError::Render)?;
         (outside, parts) = outdoors::prepare(&new_test_game, &mut scene)?.unzip();
         pollster::block_on(host.replace_scene(scene, new_interface_config))

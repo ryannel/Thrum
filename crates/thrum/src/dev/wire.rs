@@ -215,6 +215,14 @@ pub(crate) enum Request {
         /// The ticks that were stepped for it, which it tells of when no seconds are named.
         #[serde(default)]
         ticks: u32,
+        /// Tell of the sound that `listen_to` named, by itself.
+        #[serde(default)]
+        only: bool,
+    },
+    /// Hear one sound by itself from now on, until the next `listen`.
+    #[cfg(all(feature = "sound", feature = "play"))]
+    ListenTo {
+        sound: String,
     },
     WatchProfile,
     /// Draw what they have in mind over the running game until this is stopped.

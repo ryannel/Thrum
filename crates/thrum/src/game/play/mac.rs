@@ -322,7 +322,7 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         &options.pad,
         !options.is_offscreen(),
     )));
-    let mut hosted = match offscreen(hosted, &mut options) {
+    let mut hosted = match ended(offscreen(hosted, &mut options)) {
         ControlFlow::Break(ran) => return ran.map_err(|error| Error::invalid(name, error)),
         ControlFlow::Continue(hosted) => hosted,
     };
@@ -365,6 +365,18 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
     Ok(())
 }
 
+/// A run without a window that drew with shader edits did so with all of them.
+fn ended<T>(
+    ran: ControlFlow<std::result::Result<(), String>, T>,
+) -> ControlFlow<std::result::Result<(), String>, T> {
+    match ran {
+        ControlFlow::Break(Ok(())) => {
+            ControlFlow::Break(costs::edited().map(drop).map_err(|error| error.to_string()))
+        }
+        ran => ran,
+    }
+}
+
 /// Run the game without a window when the launch asks for an offscreen run, or hand it back.
 fn offscreen(
     #[cfg_attr(
@@ -392,7 +404,13 @@ fn offscreen(
         );
     }
     #[cfg(feature = "sound")]
-    let listen = options.listen.take().inspect(|_| hosted.keep_heard());
+    let listen = options.listen.take();
+    #[cfg(feature = "sound")]
+    if listen.is_some()
+        && let Err(error) = hosted.keep_heard(options.listen_only.as_deref())
+    {
+        return ControlFlow::Break(Err(error));
+    }
     #[cfg(not(feature = "sound"))]
     let listen = None::<std::path::PathBuf>;
     if let Some(output) = options.capture.take() {
@@ -483,6 +501,8 @@ struct LaunchOptions {
     /// Where to write what a player would hear.
     #[cfg(feature = "sound")]
     listen: Option<std::path::PathBuf>,
+    #[cfg(feature = "sound")]
+    listen_only: Option<String>,
     slots: Option<std::path::PathBuf>,
     #[cfg(feature = "dev")]
     dev_link: Option<std::net::SocketAddr>,
@@ -695,6 +715,10 @@ impl LaunchOptions {
             #[cfg(feature = "sound")]
             "--thrum-listen" => options.listen = Some(value.into()),
             #[cfg(feature = "sound")]
+            "--thrum-listen-only" => {
+                options.listen_only = Some(value.to_string_lossy().into_owned());
+            }
+            #[cfg(feature = "sound")]
             "--thrum-sound" => {
                 options.sound = Some(match value.to_str() {
                     Some("on") => true,
@@ -844,6 +868,7 @@ fn shot(
             if image.sample.tick != report.tick {
                 return Err("the captured image came from another submission".into());
             }
+            costs::edited()?;
             let mut png = std::io::Cursor::new(Vec::new());
             image::write_buffer_with_format(
                 &mut png,

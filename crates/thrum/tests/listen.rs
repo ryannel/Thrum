@@ -279,3 +279,110 @@ fn a_game_that_is_stepped_keeps_its_loops() -> Result {
     assert!(told["result"]["wav"].is_string(), "{told}");
     Ok(())
 }
+
+#[derive(Event)]
+struct Landed;
+#[derive(Event)]
+struct Opened;
+#[derive(Event)]
+struct Spilled;
+
+/// Somebody lands twice, a door opens three times and a cup is spilled.
+fn happenings(
+    tick: Tick,
+    mut landed: Emit<'_, Landed>,
+    mut opened: Emit<'_, Opened>,
+    mut spilled: Emit<'_, Spilled>,
+) {
+    let now = |ticks: &[u64]| {
+        ticks
+            .iter()
+            .any(|&at| tick.number() == Tick::test(at).number())
+    };
+    if now(&[10, 20]) {
+        landed.send(Landed);
+    }
+    if now(&[12, 24, 36]) {
+        opened.send(Opened);
+    }
+    if now(&[15]) {
+        spilled.send(Spilled);
+    }
+}
+
+/// An event that a frame function reads and plays nothing for is named, and one that none reads.
+#[test]
+fn an_event_that_nothing_is_played_for_is_named() -> Result {
+    let mut game = Game::new("Room")
+        .scene(|scene: &mut Scene| {
+            scene.rules(happenings);
+            scene.each_frame(
+                |landed: Events<'_, Landed>, opened: Events<'_, Opened>, mut audio: Audio<'_>| {
+                    for _ in landed.read() {
+                        audio.play(DOOR);
+                    }
+                    let _forgotten = opened.read().len();
+                },
+            );
+        })
+        .test()?;
+    game.__listen_to(products())?;
+    game.step_for(seconds(1))?;
+    let told = game.heard().to_string();
+    assert!(
+        told.contains("no frame function played a sound for them: Opened x3, Spilled\n"),
+        "{told}"
+    );
+    Ok(())
+}
+
+/// One sound by itself: nothing else is in the file, and what the distance, the volume and the wall
+/// take of it is told.
+#[cfg(feature = "dev")]
+#[test]
+fn one_sound_is_heard_by_itself_with_what_takes_from_it() -> Result {
+    let mut game = Game::new("Lamps")
+        .scene(|scene: &mut Scene| {
+            scene.camera(Camera3d::looking_at([0.0, 1.6, 0.0], [0.0, 1.6, -1.0]));
+            scene.on_enter(|mut entities: Entities<'_>| {
+                entities.spawn((Transform3d::at(0, 3, -2), Sound::looping(RAIN).everywhere()));
+            });
+            let mut picture = 0;
+            scene.each_frame(move |mut audio: Audio<'_>| {
+                picture += 1;
+                if picture == 40 {
+                    let bell = audio.play(BELL).at(vec3(0, 1.6, -5)).radius(10.0);
+                    bell.volume(0.5).muffled(0.5);
+                }
+            });
+        })
+        .test()?;
+    game.__listen_to(products())?;
+    let mut link = super::frame_costs::Link::to(game);
+    link.request(serde_json::json!({"request": "pause"}));
+    link.request(serde_json::json!({"request": "step", "ticks": 30}));
+    let wrong = link.request(serde_json::json!({"request": "listen_to", "sound": "sounds/bel"}));
+    let why = wrong["error"].to_string();
+    assert!(why.contains("sounds/bell"), "{wrong}");
+    link.request(serde_json::json!({"request": "listen_to", "sound": "sounds/bell"}));
+    link.request(serde_json::json!({"request": "step", "ticks": 60}));
+    let heard = link.game.heard();
+    let told = heard.to_string();
+    assert!(told.starts_with("sounds/bell by itself"), "{told}");
+    assert!(!told.contains("sounds/rain all"), "{told}");
+    // Half of its volume is 6 dB and half of its radius 12. Half a wall takes 4, and treble.
+    assert!(
+        told.contains("its volume takes 6 dB, its distance takes 12 dB, the walls between take"),
+        "{told}"
+    );
+    assert!(
+        told.contains("Silent from"),
+        "the rain is not in it: {told}"
+    );
+    let answer = link.request(serde_json::json!({"request": "listen", "ticks": 60, "only": true}));
+    assert!(answer["result"]["wav"].is_string(), "{answer}");
+    // And after that all of them again, from the beginning.
+    let all = link.game.heard().to_string();
+    assert!(all.contains("sounds/rain all the time"), "{all}");
+    Ok(())
+}

@@ -51,12 +51,17 @@ pub(crate) fn command() -> (&'static str, CliEntry) {
                     "<file.wav>",
                     "Where the sound goes, with the picture beside it as <file>.listen.png (default target/listen/heard.wav)",
                 ),
+                Flag::taking(
+                    "--only",
+                    "<sound>",
+                    "Hear this sound by itself, as loud as it is in the game, such as sounds/step",
+                ),
                 Flag::new("--all", "Tell of every play and every sound"),
                 FORMAT,
             ]
         },
         &[
-            "thrum listen [--for <seconds>|--plan <file.json>|--replay <file>|--take <take>] [--scene <name>] [--out <file.wav>] [--all]",
+            "thrum listen [--for <seconds>|--plan <file.json>|--replay <file>|--take <take>] [--scene <name>] [--only <sound>] [--out <file.wav>] [--all]",
             "thrum listen <file.wav|file.ogg> [--all]",
         ],
         run,
@@ -78,6 +83,7 @@ struct Asked {
     take: Option<String>,
     scene: Option<String>,
     out: Option<String>,
+    only: Option<String>,
     all: bool,
 }
 
@@ -99,6 +105,7 @@ fn asked(words: &[String]) -> std::result::Result<Asked, String> {
             "--take" => asked.take = Some(value()?),
             "--scene" => asked.scene = Some(value()?),
             "--out" => asked.out = Some(value()?),
+            "--only" => asked.only = Some(value()?),
             flag if flag.starts_with('-') => return Err(format!("unexpected argument {flag}")),
             _ if asked.file.is_some() => return Err(format!("unexpected argument {word}")),
             _ => asked.file = Some(word),
@@ -113,7 +120,10 @@ fn asked(words: &[String]) -> std::result::Result<Asked, String> {
     if ways.into_iter().filter(|given| *given).count() > 1 {
         return Err("choose one of --for, --plan, --replay and --take".into());
     }
-    let plays = ways.contains(&true) || asked.scene.is_some() || asked.out.is_some();
+    let plays = ways.contains(&true)
+        || [&asked.scene, &asked.out, &asked.only]
+            .iter()
+            .any(|own| own.is_some());
     if asked.file.is_some() && plays {
         return Err("a recording is told of as it is. Leave out its name to play the game, whose sound --out names".into());
     }
@@ -176,6 +186,9 @@ fn play(context: &CliContext<'_>, asked: &Asked) -> Result<Told> {
     };
     if let Some(scene) = &asked.scene {
         give("--thrum-scene", scene.clone());
+    }
+    if let Some(sound) = &asked.only {
+        give("--thrum-listen-only", sound.clone());
     }
     let mut replay = asked
         .replay

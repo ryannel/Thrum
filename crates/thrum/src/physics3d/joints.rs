@@ -133,6 +133,15 @@ impl Held {
                 self.joint.break_apart();
                 return Ok(());
             }
+            if (bodies.away)(Entity(missing.0)) {
+                // It lets go of him as it would have when he fell, and the step says so and where.
+                if let Some(own) = own {
+                    joint.frames[1].at = point(self.point) * own.scale;
+                }
+                self.joint = joint;
+                self.made = Made::Yes;
+                return Ok(());
+            }
             let whose = if missing == id(owner) {
                 String::from("its own entity")
             } else {
@@ -231,6 +240,8 @@ struct Bodies<'a> {
     entries: &'a [BodyEntry],
     /// Each body's identity, its place in `entries` and its scale, in the order of identities.
     order: &'a [(StableId, usize, N)],
+    /// Whether an entity's body is out of the world for now, because he is down or gets up.
+    away: &'a dyn Fn(Entity) -> bool,
 }
 
 #[derive(Clone, Copy)]
@@ -305,6 +316,9 @@ pub(super) struct Scratch {
 /// What to do about a joint that cannot be.
 const REMEDY: &str = "A joint needs a Body3d with a Collider3d on its own entity, or on the one that `of` names, and on the one that `to` names. Its axis is not zero, its stops go from the lower to the higher, and no length, strength or friction is below zero.";
 
+/// The scale of the body at a place in the step, and whether an entity's body is out of the world.
+type Of<'a> = (&'a dyn Fn(usize) -> N, &'a dyn Fn(Entity) -> bool);
+
 impl Scratch {
     /// Take in every joint, in the order that `write` gives them back.
     pub(super) fn gather(
@@ -312,17 +326,18 @@ impl Scratch {
         joints: &Joints<'_>,
         bodies: &[BodyEntry],
         scale: impl Fn(usize) -> N,
+        away: impl Fn(Entity) -> bool,
     ) -> crate::Result {
         self.entries.clear();
         self.held.clear();
         self.order.clear();
-        let scale = &scale;
+        let of: Of<'_> = (&scale, &away);
         let gathered = self
-            .gather_kind(&joints.hinges, bodies, scale)
-            .and_then(|()| self.gather_kind(&joints.slides, bodies, scale))
-            .and_then(|()| self.gather_kind(&joints.balls, bodies, scale))
-            .and_then(|()| self.gather_kind(&joints.welds, bodies, scale))
-            .and_then(|()| self.gather_kind(&joints.tethers, bodies, scale));
+            .gather_kind(&joints.hinges, bodies, of)
+            .and_then(|()| self.gather_kind(&joints.slides, bodies, of))
+            .and_then(|()| self.gather_kind(&joints.balls, bodies, of))
+            .and_then(|()| self.gather_kind(&joints.welds, bodies, of))
+            .and_then(|()| self.gather_kind(&joints.tethers, bodies, of));
         gathered.map_err(|(entity, why)| refused(STEP3D_NAME, Some(entity), &why, REMEDY))
     }
 
@@ -342,7 +357,7 @@ impl Scratch {
         &mut self,
         joints: &Query<'_, (Entity, &mut J)>,
         bodies: &[BodyEntry],
-        scale: &impl Fn(usize) -> N,
+        (scale, away): Of<'_>,
     ) -> Result<(), (Entity, String)> {
         for (entity, joint) in joints {
             if self.order.is_empty() {
@@ -354,6 +369,7 @@ impl Scratch {
             let bodies = Bodies {
                 entries: bodies,
                 order: &self.order,
+                away,
             };
             let mut held = *joint.held();
             let refuse = |why: String| (entity, format!("its {}: {why}", J::NAME));

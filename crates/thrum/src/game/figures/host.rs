@@ -365,7 +365,7 @@ fn placed(model: &Model, scale: f32) -> Option<(u128, Mat4)> {
     };
     let by = Vec3::from_array(model.stretch(asset).f32()) * scale;
     let mut placed = Mat4::from_scale(by);
-    if model.standing {
+    if model.stance.standing {
         let [low, high] = [asset.low, asset.high].map(|corner| Vec3::from_array(corner.f32()));
         let foot = ((low + high) * 0.5).with_y(low.y);
         placed *= Mat4::from_translation(-foot);

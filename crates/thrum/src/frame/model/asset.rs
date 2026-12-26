@@ -541,7 +541,8 @@ mod tests {
     #[test]
     fn a_model_stays_small_enough_to_copy() {
         let bytes = size_of::<crate::Model>();
-        assert!(bytes <= 256, "a model is {bytes} bytes");
+        // Half of it is what an asset plays, and a fifth what a surface lays on it.
+        assert!(bytes <= 320, "a model is {bytes} bytes");
     }
 
     fn near(a: f32, b: f32) {

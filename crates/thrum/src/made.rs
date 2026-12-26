@@ -20,7 +20,19 @@ use crate::{Entity, runtime::State};
 #[cfg(feature = "dev")]
 const GONE: usize = 4096;
 
-/// The line that made something, where a `dev` build knows it.
+/// The line that made something, where a `dev` build knows it. A refused value keeps one, and two that differ
+/// in their lines alone are equal.
+/// ```
+/// use thrum::Error;
+/// let made = |error| match error {
+///     Error::Invalid { made, .. } => made,
+///     Error::Refused(_) => panic!("a value was refused"),
+/// };
+/// let here = made(Error::invalid("speed", "too high"));
+/// let there = made(Error::invalid("speed", "too high"));
+/// assert!(here == there);
+/// ```
+#[doc(hidden)]
 #[derive(Clone, Copy, Default)]
 pub struct Made(#[cfg(feature = "dev")] Option<Line>);
 
@@ -106,19 +118,12 @@ impl Made {
         }
         Some(told)
     }
-}
 
-impl Made {
     /// The game's own file, line and column, for a message about the code that runs now.
     pub(crate) fn written(self) -> Option<String> {
-        #[cfg(feature = "dev")]
-        {
-            let line = self.own().filter(|line| !line.earlier)?;
-            let column = line.column?;
-            Some(format!("{}:{}:{column}", line.file, line.number))
-        }
-        #[cfg(not(feature = "dev"))]
-        None
+        let line = self.own().filter(|line| !line.earlier)?;
+        let column = line.column?;
+        Some(format!("{}:{}:{column}", line.file, line.number))
     }
 }
 

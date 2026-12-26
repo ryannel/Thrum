@@ -121,6 +121,26 @@ struct Sounding {
     hops: Box<[[[f32; 2]; HOP]; 2]>,
     /// Whether anything but silence is in the two.
     heard: [bool; 2],
+    /// It is what somebody hears by itself.
+    alone: bool,
+}
+
+/// One sound by itself, as loud as it is in the mix, from the moment somebody asked for it.
+struct Alone {
+    name: String,
+    frames: Vec<[f32; 2]>,
+    /// What has come of the frame that is being mixed.
+    now: [f32; 2],
+}
+
+/// Whether a source is the sound that is asked for by this name, or a layer of the track.
+fn is_of(fact: Option<&Fact>, asked: &str) -> bool {
+    fact.is_some_and(|fact| names(&fact.name, asked))
+}
+
+fn names(name: &str, asked: &str) -> bool {
+    let rest = name.strip_prefix(asked);
+    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(": "))
 }
 
 /// Keeps the last stretch of a mix, or all of it.
@@ -140,6 +160,7 @@ pub struct Recorder {
     next: usize,
     tracks: BTreeMap<u64, Track>,
     missed: VecDeque<(u64, Missed)>,
+    alone: Option<Alone>,
 }
 
 impl Recorder {
@@ -158,7 +179,37 @@ impl Recorder {
             next: 0,
             tracks: BTreeMap::new(),
             missed: VecDeque::new(),
+            alone: None,
         }
+    }
+
+    /// Hear this sound by itself from now on, or all of the mix again. A track's name is all of its
+    /// layers.
+    pub fn only(&mut self, name: Option<&str>) {
+        self.alone = name.map(|name| Alone {
+            name: name.to_owned(),
+            frames: Vec::new(),
+            now: [0.0; 2],
+        });
+        for own in &mut self.sounding {
+            let fact = self
+                .tracks
+                .get(&own.key)
+                .and_then(|track| track.fact.as_ref());
+            own.alone = name.is_some_and(|name| is_of(fact, name));
+        }
+    }
+
+    /// Whether a report tells of a sound of this name now.
+    #[must_use]
+    pub fn tells_of(&self, name: &str) -> bool {
+        let alone = self.alone.as_ref();
+        alone.is_none_or(|alone| names(name, &alone.name))
+    }
+
+    fn is_alone(&self, fact: Option<&Fact>) -> bool {
+        let alone = self.alone.as_ref();
+        alone.is_some_and(|alone| is_of(fact, &alone.name))
     }
 
     /// Forget nothing from now on. A minute takes some 25 MB.
@@ -170,6 +221,12 @@ impl Recorder {
     /// anything else was asked for in this moment.
     pub fn tell(&mut self, key: u64, fact: Fact) {
         let until = (fact.kind != Kind::Loop).then_some(self.hop);
+        if self.alone.is_some() {
+            let alone = self.is_alone(Some(&fact));
+            for own in self.sounding.iter_mut().filter(|own| own.key == key) {
+                own.alone = alone;
+            }
+        }
         let track = self.track(key);
         track.until = until;
         track.fact = Some(fact);
@@ -218,10 +275,13 @@ impl Recorder {
                     return;
                 }
                 self.next = self.sounding.len();
+                let fact = self.tracks.get(&key).and_then(|track| track.fact.as_ref());
+                let alone = self.is_alone(fact);
                 self.sounding.push(Sounding {
                     key,
                     hops: Box::new([[[0.0; 2]; HOP]; 2]),
                     heard: [false; 2],
+                    alone,
                 });
             }
         }
@@ -230,12 +290,20 @@ impl Recorder {
         let slot = &mut own.hops[1][self.at];
         *slot = [slot[0] + frame[0], slot[1] + frame[1]];
         own.heard[1] |= !is_nothing(frame);
+        if own.alone
+            && let Some(alone) = &mut self.alone
+        {
+            alone.now = [alone.now[0] + frame[0], alone.now[1] + frame[1]];
+        }
         self.next += 1;
     }
 
     /// The whole mix in this frame, before its limiter.
     pub fn whole(&mut self, frame: [f32; 2]) {
         self.next = 0;
+        if let Some(alone) = &mut self.alone {
+            alone.frames.push(std::mem::take(&mut alone.now));
+        }
         let high = frame[0].abs().max(frame[1].abs());
         self.highest_now = self.highest_now.max(high);
         self.at += 1;
@@ -323,21 +391,31 @@ impl Recorder {
         self.first as f64 * HOP as f64 / f64::from(RATE) + self.seconds()
     }
 
-    /// The frame kept that the last `seconds` begin at.
+    /// The frame kept that the last `seconds` begin at, or the first that a sound was alone in.
     fn from(&self, seconds: f64) -> usize {
+        let most = self.alone.as_ref().map(|alone| alone.frames.len());
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
             reason = "at most what is kept"
         )]
         let last = (seconds.max(0.0) * f64::from(RATE)).round() as usize;
+        let last = last.min(most.unwrap_or(usize::MAX));
         self.frames.len().saturating_sub(last)
     }
 
-    /// The last `seconds` of the mix, or all that is kept.
+    /// The last `seconds` of the mix, or all that is kept. Of a sound that is heard by itself, they
+    /// are that sound's.
     #[must_use]
     pub fn last(&self, seconds: f64) -> Vec<[f32; 2]> {
-        self.frames.range(self.from(seconds)..).copied().collect()
+        let from = self.from(seconds);
+        match &self.alone {
+            Some(alone) => {
+                let count = self.frames.len() - from;
+                alone.frames[alone.frames.len() - count..].to_vec()
+            }
+            None => self.frames.range(from..).copied().collect(),
+        }
     }
 
     /// The sources that were asked for in the last `seconds`, or in all that is kept, and made no
@@ -353,7 +431,7 @@ impl Recorder {
             .filter(|track| !within(track, begins, self.hop).any(|(_, told)| told.is_heard()))
             .filter_map(|track| {
                 let fact = track.fact.clone().filter(|fact| fact.kind != Kind::Echo)?;
-                Some(Soundless {
+                self.tells_of(&fact.name).then_some(Soundless {
                     fact,
                     at: second(track.begun),
                     since: second(self.hop - track.begun),
@@ -371,7 +449,7 @@ impl Recorder {
         let stretch = Stretch {
             from: (heard - kept + from as f64 / f64::from(RATE)) as f32,
             left_out: (seconds.min(heard) - kept).max(0.0) as f32,
-            frames: self.frames.range(from..).copied().collect(),
+            frames: self.last(seconds),
             begins: self.first + (from / HOP) as u64,
             ends: self.hop,
             highest: &self.highest,
@@ -379,7 +457,16 @@ impl Recorder {
             tracks: &self.tracks,
             missed: &self.missed,
         };
-        crate::report::of(&stretch)
+        let mut report = crate::report::of(&stretch);
+        if let Some(alone) = &self.alone {
+            // How it came through is told as the whole mix had it.
+            report.sounds.retain(|own| names(&own.name, &alone.name));
+            report.missed.retain(|own| names(&own.name, &alone.name));
+            report.limited = None;
+            report.left_out = 0.0;
+            report.alone = Some(alone.name.clone());
+        }
+        report
     }
 }
 

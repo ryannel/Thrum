@@ -88,7 +88,7 @@ pub(super) fn piece(placed: Placed) -> Piece {
         half: placed.half.f32(),
         axes: [Vec3::X, Vec3::Y, Vec3::Z].map(|axis| turn.rotate(axis).f32()),
         shape: match placed.solid {
-            Solid::Cuboid | Solid::Asset(_) => PieceShape::Box,
+            Solid::Cuboid | Solid::Asset(_) | Solid::Made(_) => PieceShape::Box,
             Solid::Sphere => PieceShape::Ball,
             // What of a cone or a capsule stands in the grass is as wide as it is.
             Solid::Capsule | Solid::Cylinder | Solid::Cone => PieceShape::Cylinder,
@@ -100,7 +100,7 @@ pub(super) fn piece(placed: Placed) -> Piece {
 fn under(model: &Model) -> f32 {
     match model.solid {
         Solid::Asset(_) => 0.0,
-        _ if model.standing => 0.0,
+        _ if model.stance.standing => 0.0,
         _ => 0.5 * model.size.y.float(),
     }
 }
@@ -457,12 +457,12 @@ mod tests {
     }
 
     /// What a model presses aside where it stands and is not turned.
-    fn body(model: Model, walks: bool) -> Option<Body> {
+    fn body(model: &Model, walks: bool) -> Option<Body> {
         let stall = |scene: &mut Scene| {
             scene.camera(crate::Camera3d::default());
         };
         let mut game = Game::new("Stall").scene(stall).test().expect("a game");
-        let one = game.spawn((Transform3d::ORIGIN, model)).expect("one");
+        let one = game.spawn((Transform3d::ORIGIN, *model)).expect("one");
         game.step().expect("a tick");
         let page = game.runtime.latest().expect("a page");
         let shown = game.shown_model(game.standing(&page).showing(1.0, None), one);
@@ -471,16 +471,16 @@ mod tests {
 
     #[test]
     fn a_model_parts_the_grass_as_wide_and_as_long_as_it_is() {
-        let man = body(Model::capsule(0.35, 1.8).standing(), true).expect("a man");
+        let man = body(&Model::capsule(0.35, 1.8).standing(), true).expect("a man");
         assert_eq!((man.wide, man.long), (0.5, [0.0; 2]));
         // Half a metre at the least, for all that a file says of arms.
         let file = |x, y, z| Model::new(crate::ModelAsset::new("it", [0.0; 3], [x, y, z]));
-        let arms = body(file(1.7, 1.8, 0.3), true).expect("a man");
+        let arms = body(&file(1.7, 1.8, 0.3), true).expect("a man");
         assert_eq!((arms.wide, arms.long), (0.4, [0.0; 2]));
-        let car = body(file(1.8, 1.4, 4.4), true).expect("a car");
+        let car = body(&file(1.8, 1.4, 4.4), true).expect("a car");
         assert!((car.wide - 0.9).abs() < 1e-5 && (car.long[1] - 1.3).abs() < 1e-5);
         // A house that never moved parts none, or its middle would lie in a crater.
-        assert_eq!(body(Model::cuboid(8, 3, 8), false), None);
-        assert!(body(Model::cuboid(1, 1, 1), false).is_some());
+        assert_eq!(body(&Model::cuboid(8, 3, 8), false), None);
+        assert!(body(&Model::cuboid(1, 1, 1), false).is_some());
     }
 }

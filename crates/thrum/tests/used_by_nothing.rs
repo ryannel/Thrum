@@ -639,7 +639,8 @@ fn a_clip_that_the_model_does_not_have_is_told_of_once() {
     const FOX: ModelAsset = ModelAsset::new("fox", [-0.5, 0.0, -0.5], [0.5, 1.0, 0.5]);
     const BITE: ModelClip = ModelClip::new("fox", "Bite", 0.5);
     const WALK: ModelClip = ModelClip::new("person", "Walk", 0.5);
-    fn stands(model: Model) -> impl FnOnce(&mut Scene) {
+    fn stands(model: &Model) -> impl FnOnce(&mut Scene) + use<> {
+        let model = *model;
         move |scene| {
             scene.camera(deep());
             scene.rules(tagged);
@@ -650,13 +651,13 @@ fn a_clip_that_the_model_does_not_have_is_told_of_once() {
     }
     told(
         &["T0614", "an entity with Tag", "model fox has no clip Walk"],
-        stands(Model::new(FOX).playing(WALK)),
+        stands(&Model::new(FOX).playing(WALK)),
     );
     told(
         &["plays the clip Bite on a plain shape"],
-        stands(Model::cuboid(1, 1, 1).playing(BITE)),
+        stands(&Model::cuboid(1, 1, 1).playing(BITE)),
     );
-    assert_eq!(said(stands(Model::new(FOX).playing(BITE))), [""; 0]);
+    assert_eq!(said(stands(&Model::new(FOX).playing(BITE))), [""; 0]);
 }
 
 #[derive(Content)]

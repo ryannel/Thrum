@@ -15,7 +15,7 @@ const STEP: f64 = 1.1;
 /// How much larger a key or a stick held all the way over makes things in a second.
 const HELD: f64 = 2.0;
 
-const WHEEL: &str = "Mouse::wheel()";
+pub(super) const WHEEL: &str = "Mouse::wheel()";
 const PINCH: &str = "Touch::pinch()";
 /// What a pinch on a trackpad changes. Whoever follows the wheel means this too, as a page does.
 const PINCHED: [&str; 2] = [WHEEL, PINCH];

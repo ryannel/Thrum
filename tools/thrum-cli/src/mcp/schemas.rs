@@ -180,7 +180,7 @@ const SELDOM: [&str; 11] = [
 fn more() -> (&'static str, McpEntry) {
     tool(
         "more",
-        "Call a tool left out of this list. takes keeps, replays and compares recorded turns. minds says what 3D people think, figure how they walk. frame_costs reads a picture's costs again. profile times every rule, watch_entity follows an entity, events drains their rows and unsubscribe ends them. network reads or worsens a match's link. inspect reports on a model's file. scenes lists engine scenes.",
+        "Call a tool left out of this list. takes keeps, replays and compares recorded turns. minds says what 3D people think, figure how they walk. frame_costs reads a picture's costs again. profile times every rule, watch_entity follows an entity, events drains their rows and unsubscribe ends them. network reads or worsens a match's link. inspect reads a model's file. scenes lists engine scenes.",
         vec![
             ("tool", choice("Which tool.", &SELDOM), true),
             (
@@ -285,7 +285,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 (
                     "slots",
                     text(
-                        "The folder for saves. Default: the player's own in a window, else one under target.",
+                        "Folder for saves, `player` for the player's own. Default: a new one, gone after.",
                     ),
                     false,
                 ),
@@ -445,7 +445,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "catalog",
-            "The game's names: scenes, phases, prefabs, components with entity counts and fields, actions with their edits, settings with ranges.",
+            "The game's names: scenes, phases, prefabs, components with counts and fields, actions with their edits, settings with ranges.",
             vec![
                 (
                     "section",
@@ -841,11 +841,12 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "listen",
-            "What a player hears, in words, a picture and a WAV file: what clips, what hid what and what was not heard.",
+            "What a player hears, in words, a picture and a WAV: what clips, hides or goes unheard.",
             vec![
                 ("ticks", whole("First step a paused solo game this many.", 0, Some(7200)), false),
-                ("seconds", json!({"type": "number", "description": "Tell of the last ones."}), false),
+                ("seconds", json!({"type": "number", "description": "Tell of so many."}), false),
                 ("all", flag("Tell of every play."), false),
+                ("only", text("A sound to hear alone."), false),
             ],
             &[],
         ),
@@ -864,11 +865,11 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "pixel",
-            "What a pixel of the picture is: entity, prefab, asset, mesh, the Rust line that made it, what is behind it, its lamps. Without x and y, what the person points at.",
+            "What a pixel is: entity, prefab, asset, mesh, the Rust line that made it, what is behind it, its lamps. Without x and y, what the person points at.",
             vec![
                 ("x", whole("Pixels from the left.", 0, None), false),
                 ("y", whole("Pixels from the top.", 0, None), false),
-                ("parts", flag("In a paused 3D game off screen: false adds its light, exposure and depth, true what each part of the look does to them, in half a minute."), false),
+                ("parts", flag("In a paused 3D game off screen: false adds its light, exposure and depth, true also each part of the look, in half a minute."), false),
                 ("show", flag("Mark it in the person's window."), false),
                 ("entity", text("Mark this entity instead."), false),
             ],

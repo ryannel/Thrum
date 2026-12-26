@@ -78,6 +78,12 @@ impl Kept {
         self.recorder.keep_all();
     }
 
+    /// Hear one sound by itself from now on, or all of them again.
+    #[cfg(feature = "dev")]
+    pub(super) fn only(&mut self, sound: Option<&str>) {
+        self.recorder.only(sound);
+    }
+
     /// The screen is at this second.
     pub(super) fn begins(&mut self, seconds: f64) {
         self.reached = Some(seconds);
@@ -216,9 +222,13 @@ impl Kept {
         }
         for (fact, why) in others {
             self.know(&fact.name);
+            if !self.recorder.tells_of(&fact.name) {
+                continue;
+            }
             report.miss(missed(fact, report.from + report.seconds, why));
         }
         report.never = names
+            .filter(|_| report.alone.is_none())
             // A track is known by its layers, `music/night: calm`.
             .filter(|name| {
                 let of = |known: &String| known.split(": ").next() == Some(*name);

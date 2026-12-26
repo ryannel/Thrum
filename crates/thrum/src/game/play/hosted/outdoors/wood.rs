@@ -15,7 +15,7 @@ use thrum_asset_gpu::{
 };
 use thrum_render::{contribution::ScenePlace, extract::SourceTick, synthetic::SyntheticMesh};
 
-use super::super::{super::hosted_assets::AssetReader, lands, meshes::Mesh, props, solids};
+use super::super::{super::hosted_assets::AssetReader, lands, made, meshes::Mesh, props, solids};
 use crate::{LevelPiece, Model, Pose3d, TestGame, Transform3d, frame::model::Solid, level3d};
 
 /// The plants that a picture shows.
@@ -136,18 +136,23 @@ fn form(wood: &level3d::Wood, assets: &AssetReader) -> Option<PlantForm> {
     }
     let first = (*model, Transform3d::ORIGIN);
     let shapes = std::iter::once(&first).chain(wood.more());
-    let shapes = shapes.map(|(model, at)| (shape(*model, *at), props::look(model.material)));
+    let shapes = shapes.map(|(model, at)| (shape(model, *at), props::look(model.material)));
     Some(PlantForm::Shapes(shapes.collect()))
 }
 
 /// A model of a shape as one mesh in metres, with the plant's foot at the origin.
-fn shape(model: Model, at: Transform3d) -> PlantShape {
+fn shape(model: &Model, at: Transform3d) -> PlantShape {
     static MESHES: OnceLock<Vec<SyntheticMesh>> = OnceLock::new();
     let meshes = MESHES.get_or_init(|| Mesh::ALL.map(Mesh::build).into());
+    let made = match model.solid {
+        Solid::Made(made) => Some(made::planted(made)),
+        _ => None,
+    };
     let pose = Pose3d::sample(at, None, 1.0, false, false);
     let mut shape = PlantShape::default();
     for part in solids::parts(model, pose, [at.scale.float(); 3]) {
-        let mesh = &meshes[part.mesh() as usize];
+        let engines = || &meshes[part.engines_mesh() as usize];
+        let mesh = made.as_ref().unwrap_or_else(engines);
         let basis = Mat3::from_cols_array_2d(&part.basis);
         let facing = basis.inverse().transpose();
         let first = u32::try_from(shape.positions.len()).unwrap_or(0);
@@ -171,26 +176,29 @@ mod tests {
 
     #[test]
     fn a_plant_of_shapes_stands_on_its_foot_and_turns_as_its_place_does() {
-        let crown = shape(Model::cone(2, 6).standing(), Transform3d::at(0, 1, 0));
-        let heights = crown.positions.iter().map(|at| at[1]);
-        let (low, high) = heights.fold((9.0_f32, 0.0_f32), |(low, high), y| {
-            (low.min(y), high.max(y))
-        });
-        assert!(
-            (low - 1.0).abs() < 1e-4 && (high - 7.0).abs() < 1e-4,
-            "{low} to {high}"
-        );
-        assert!(
-            crown
-                .indices
-                .iter()
-                .all(|at| (*at as usize) < crown.positions.len())
-        );
-        for corner in crown.indices.chunks(3) {
-            let [a, b, c] = [0, 1, 2].map(|at| Vec3::from(crown.positions[corner[at] as usize]));
-            let normal = Vec3::from(crown.normals[corner[0] as usize]);
-            let faces = (b - a).cross(c - a);
-            assert!(faces.dot(normal) >= -1e-5, "a triangle faces in");
+        for model in [Model::cone(2, 6), Model::cylinder(2, 6).tapered(0.5)] {
+            let crown = shape(&model.standing(), Transform3d::at(0, 1, 0));
+            let heights = crown.positions.iter().map(|at| at[1]);
+            let (low, high) = heights.fold((9.0_f32, 0.0_f32), |(low, high), y| {
+                (low.min(y), high.max(y))
+            });
+            assert!(
+                (low - 1.0).abs() < 1e-4 && (high - 7.0).abs() < 1e-4,
+                "{low} to {high}"
+            );
+            assert!(
+                crown
+                    .indices
+                    .iter()
+                    .all(|at| (*at as usize) < crown.positions.len())
+            );
+            for corner in crown.indices.chunks(3) {
+                let [a, b, c] =
+                    [0, 1, 2].map(|at| Vec3::from(crown.positions[corner[at] as usize]));
+                let normal = Vec3::from(crown.normals[corner[0] as usize]);
+                let faces = (b - a).cross(c - a);
+                assert!(faces.dot(normal) >= -1e-5, "a triangle faces in");
+            }
         }
 
         let place = Transform3d::at(3, 0, 5)
