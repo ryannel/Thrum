@@ -168,7 +168,8 @@ def stage(game, up, cover):
 
 
 def play_button(game, text="Play"):
-    return (f'<button class="play" type="button">{text} <small>{megabytes(game["bytes"])} MB, unpacks to {megabytes(game["unpacked"])}</small></button>'
+    return (f'<button class="play" type="button"><span>{text} <small>{megabytes(game["bytes"])} MB, unpacks to '
+            f'{megabytes(game["unpacked"])}</small></span></button>'
             f'<p class="told" role="status"></p><noscript><p class="told">The game needs JavaScript.</p></noscript>')
 
 

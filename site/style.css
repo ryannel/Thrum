@@ -43,10 +43,11 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
 .stage picture, .stage img, .stage video, .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; }
 .stage[data-state=playing] .cover { display: none; }
 .stage .cover { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; }
-.play { display: inline-flex; align-items: center; gap: .7em; min-height: 3.1rem; padding: .7rem 1.5rem .7rem 1.25rem; border: 0; border-radius: .3rem; background: #fff; color: #10171b; font: 600 1.0625rem/1.2 var(--sans); text-decoration: none; cursor: pointer; }
+.play { display: inline-flex; align-items: center; gap: .7em; min-height: 3.1rem; padding: .7rem 1.5rem .7rem 1.25rem; border: 0; border-radius: .3rem; background: #fff; color: #10171b; font: 600 1.0625rem/1.2 var(--sans); text-align: left; text-decoration: none; cursor: pointer; }
 .play::before { content: ""; flex: none; border-left: .72em solid var(--go, #08646b); border-block: .45em solid transparent; }
 .play:hover { background: #dff1f0; }
-.play small { font-size: inherit; font-weight: 400; color: #48545b; }
+.play small { margin-left: .45em; font-size: inherit; font-weight: 400; color: #48545b; white-space: nowrap; }
+@media (max-width: 26rem) { .first .play small { display: block; margin: .15rem 0 0; } }
 .stage :focus-visible { outline-color: #fff; }
 .stage .told { max-width: 34rem; margin: 0; font: 1rem/1.5 var(--sans); text-shadow: 0 1px 8px #000a; }
 .stage .told:empty { display: none; }
