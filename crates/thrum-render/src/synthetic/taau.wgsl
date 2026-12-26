@@ -354,10 +354,11 @@ fn behind(tags: vec4<f32>, nearest_tag: f32) -> bool {
 }
 // How far the light at a silhouette has changed since one frame ago, from 0 to 1. Any share of its two
 // colours is in reach of the current taps, so a mixture that was right before a lamp came on would stay for
-// as long as the history lasts, as a dark line round everything the lamp shines past. Whichever surface
-// has most of the taps also stood by itself in the history, a texel or two away. Something thinner than
-// that never does, and is left to its history, unless a lamp has just jumped. `taps` are the lowest, the
-// highest and the mean green.
+// as long as the history lasts, as a dark line round everything the lamp shines past. The middle one of the
+// taps is of the surface that has most of them, and that one also stood by itself in the history, a texel or
+// two away. The outermost may be of something thinner, such as the shade in a crease, which the history only
+// ever holds mixed. They are asked in the picture in which a lamp jumps. `taps` are the lowest, the highest
+// and the middle green.
 fn silhouette_change(base: vec2<i32>, taps: vec3<f32>, ratio: f32) -> f32 {
     let size = vec2<f32>(textureDimensions(history));
     let first = vec2<f32>(base)/size;
@@ -368,11 +369,10 @@ fn silhouette_change(base: vec2<i32>, taps: vec3<f32>, ratio: f32) -> f32 {
     let lowest = min(min(green[0],green[1]),min(green[2],green[3]));
     let bright = max(max(highest.x,highest.y),max(highest.z,highest.w));
     let dark = min(min(lowest.x,lowest.y),min(lowest.z,lowest.w));
-    let share = (taps.z-taps.x)/max(taps.y-taps.x,1e-20);
     let black = 0.01*white_luminance();
-    let change = 1.0-vec2((taps.x+black)/(dark+black),(bright+black)/(taps.y+black));
-    let speaks = select(vec2(share <= 0.5,share > 0.5),vec2(true),params.previous_extent.z != 0.0);
-    return smoothstep(0.35,0.7,max(select(0.0,change.x,speaks.x),select(0.0,change.y,speaks.y)));
+    let now = select(taps.zz,taps.xy,params.previous_extent.z != 0.0);
+    let change = 1.0-vec2((now.x+black)/(dark+black),(bright+black)/(now.y+black));
+    return smoothstep(0.35,0.7,max(change.x,change.y));
 }
 // What a silhouette showed one frame ago: colour that already holds a share of both surfaces, or of
 // either one. Only a tap that stood in front of the nearer surface is refused, as something that has
@@ -626,7 +626,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     let centre = textureLoad(colour,p,0).rgb;
     var lower_rgb = vec3(1e30);
     var upper_rgb = vec3(-1e30);
-    var green = 0.0;
+    var green: mat3x3<f32>;
     var has_sky_tap = false;
     var local_colour: array<vec3<f32>,9>;
     var local_weights: array<f32,9>;
@@ -646,7 +646,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
             if STATIONARY_COVERAGE != 0u {
                 if z < back { back = z; furthest = at; }
                 upper_rgb = max(upper_rgb,sample);
-                green += sample.g;
+                green[y+1][x+1] = sample.g;
                 has_sky_tap = has_sky_tap || z == 0.0;
             }
             let filter_weight = across[x+1]*down[y+1];
@@ -726,9 +726,12 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     var retained = vec4(0.0);
     var resolved = bounded_spatial;
 
+    // In the picture in which a lamp jumps a crease is an edge wherever a tap lies past it. A pixel beside
+    // one would else keep the light from before, which the darker surface holds in reach of the taps.
+    let lamp_jumped = params.previous_extent.z != 0.0;
     let opaque_edge = STATIONARY_COVERAGE != 0u && !has_sky_tap
         && curved_depth(around[0],around[1],around[2],
-            front*select(1.0,0.10,undersampled),p,extent);
+            front*select(select(1.0,0.10,undersampled),0.01,lamp_jumped),p,extent);
     var guided = CoverageMatch(vec3(0.0),vec4(0.0));
     if STATIONARY_COVERAGE != 0u && !FULL_SCALE && undersampled && slow == 1.0 && !has_sky_tap && history_valid && disocclusion < 1.0 {
         let prior = textureLoad(history,vec2<i32>(id.xy),0);
@@ -748,7 +751,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
         if history_valid {
             old = silhouette_history(previous,abs((params.previous_view*near_world).z),output_extent,
                 textureLoad(colour,nearest,0).rgb,textureLoad(colour,furthest,0).rgb,
-                vec3(lower_rgb.g,upper_rgb.g,green/9.0),storage_ratio);
+                vec3(lower_rgb.g,upper_rgb.g,median9(green[0],green[1],green[2])),storage_ratio);
         }
         let mask = max(disocclusion,textureLoad(reactive,nearest,0).r);
         // Each picture of movement resamples the history, and a long one would blur the edge it holds.

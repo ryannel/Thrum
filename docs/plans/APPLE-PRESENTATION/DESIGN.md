@@ -96,10 +96,11 @@ nominal history weight of 0.97. These choices exist for reasons that are easy to
   because each frame of movement resamples it.
 - **A lamp that comes on is seen at an edge too.** What an edge held in the dark is a possible mixture of the lit wall and
   the dark pane before it, so nothing refused it, and a dark line stood round the pane for half a second. Now the pass
-  compares the brightest and the darkest of the history round an edge with those of the new picture, and lets go of what
-  is much too dark or too bright (`silhouette_change`). Something thinner than the jitter finds in each picture would be
-  lost with that, so it is asked only where one side has most of the samples, or in the picture in which a lamp jumps
-  (`jumped` in `cluster.rs`).
+  holds the middle one of the new samples round an edge against the brightest and the darkest of the history there, and
+  lets go of what is much too dark or too bright (`silhouette_change`). Something thinner than the jitter finds in each
+  picture is never in the middle, and keeps its history. In the picture in which a lamp jumps (`jumped` in `cluster.rs`)
+  the outermost samples are asked, and the slightest crease counts as an edge: pixels that did neither stood as dark
+  dots along the foot of a wall.
 - **The shadow of a lamp that is carried keeps four fifths of its history.** Held to the new picture's neighbourhood, that
   history is at most a pixel behind. Without it the shadow had a ragged rim. A lamp that jumps still drops all of it.
 - **Below full scale an edge keeps two layers.** A history texel holds either colour and a depth, or two depths and how much
