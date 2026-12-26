@@ -37,6 +37,8 @@ const NO_TEST_FOLDERS: &[&str] = &[
     "scripts/",
     ".config/",
     "tests/fixtures/",
+    // The website, which `scripts/test_site.py` builds. Its games are no members of the workspace.
+    "site/",
     // The two crates of a release, which are in no workspace.
     "crates/sdk/",
     "tools/thrum-start/",

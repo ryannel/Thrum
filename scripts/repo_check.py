@@ -335,7 +335,7 @@ def check_manifest_inventory(root, metadata):
         if not owned.exists():
             continue
         for directory, names, files in os.walk(owned):
-            names[:] = [n for n in names if n not in {"target", "tmp", ".git"}]
+            names[:] = [n for n in names if n not in {"target", "target.noindex", "tmp", ".git"}]
             if "Cargo.toml" in files:
                 discovered.add((Path(directory) / "Cargo.toml").resolve())
     errors = check_crates_apart(root)
@@ -444,7 +444,7 @@ def code_lines(lines):
 
 def rust_under(folder):
     for directory, names, files in os.walk(folder):
-        names[:] = [n for n in names if n not in {"target", "tmp"}]
+        names[:] = [n for n in names if n not in {"target", "target.noindex", "tmp"}]
         yield from (Path(directory) / f for f in files if f.endswith(".rs"))
 
 
@@ -953,7 +953,7 @@ def markdown_files(root):
         # A nested checkout owns its own checks, including in-progress docs.
         # Worktrees use a .git file; ordinary clones use a directory.
         names[:] = [n for n in names
-                    if n not in {".git", "target", "tmp", "__pycache__"}
+                    if n not in {".git", "target", "target.noindex", "tmp", "__pycache__"}
                     and not (Path(directory) / n / ".git").exists()]
         result.extend(Path(directory) / f for f in files if f.endswith(".md"))
     return sorted(result)

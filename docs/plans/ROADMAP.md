@@ -17,9 +17,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   dear to play ahead shows the player's own character ahead and the rest as confirmed
   ([matches](../sdk/multiplayer.md#what-answers-at-once)).
 - **A 3D game can be written with the public crate.** `thrum new --template 3d`, `first-person` or `stealth` starts a
-  small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, built-in
-  shapes and materials, [glTF models](../sdk/models.md) with their materials and clips, [people who
-  walk](../sdk/figures.md) with planted feet as a rule moves them, [wave, carry, aim and
+  small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, [shapes and
+  surfaces made from a few numbers](../sdk/shapes.md), [glTF models](../sdk/models.md) with their materials and clips,
+  [people who walk](../sdk/figures.md) with planted feet as a rule moves them, [wave, carry, aim and
   fall](../sdk/acting.md), [cloaks that swing](../sdk/cloth.md), a look that
   turns with the mouse, a stick or a finger, levels, [hills with soils](../sdk/worlds.md) where grass stands by itself
   and [a wood](../sdk/worlds.md#plant-a-wood) by one call, characters that walk, climb steps and ride lifts, and
@@ -35,7 +35,7 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   and its book, each went from an empty folder to a finished game on a Mac that other builds kept busy. The first made a
   marble course in 36 minutes, with rigid bodies, sound, checkpoints and a saved best time. The second made a
   first-person night in a dark house in 102, playable after 16: a lantern, three keys, doors, and a thing that hears, sees,
-  hunts and loses you.
+  hunts and loses you. The small stones they wrote down are gone, and nobody new has tried since.
 - **A new engine scene looks good with nothing set.** `Look::standard()` holds every choice of how a scene is drawn, and a
   glTF model is drawn with its own materials.
 - **A game names one crate, and the engine is compiled once for every game on a Mac.** One line in `Cargo.toml` names a
@@ -60,6 +60,10 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   once for both. One key keeps the last half minute as a marker, and the agent stands on that tick with the same digest. The
   open game goes back to any tick of its last five minutes, and a play goes to another copy, or an exported page, as one
   small file ([go back](../sdk/tools.md#go-back-and-keep-what-just-happened)).
+- **A failure says where it came from.** A panic, a refusal or a rule that never comes back names the rule, the tick, the line
+  and the entity it was at, within about a second, and the game goes on with its world
+  ([when a rule fails](../sdk/errors.md#when-a-rule-fails-hangs-or-crashes)). `log!` says a line of a rule's own. Nobody has
+  yet searched a game for planted faults with nothing else to go by.
 - **An agent plays as a player does.** The `screen` tool reads the texts and buttons on the screen and presses them, and keys and
   a pad, with no window, no sound and none of the player's own saves.
 - **An agent hears a game as a player does.** `thrum listen` plays a stretch and answers with a sound file, its loudness, what
@@ -91,9 +95,7 @@ designer, and as a player's machine. Their findings set this order.
 | Slice | What they get | Known by |
 |---|---|---|
 | Keep | What is tuned by hand is listed, undone, or written into the source. A changed number shows in a tenth of a second with no compile | Five things tuned on the page, two undone and three kept, with the diff |
-| Say | A rule can write a line to the log. A panic, a refusal and a loop that never ends name the rule, the file and the line, and the session goes on | An agent finds three planted faults from the answers alone |
 | See | What is solid is drawn over the picture, in 2D and 3D. A late picture is remembered with its cause | A collider half a metre too wide found from one picture, and planted hitches named afterwards |
-| First hour | The small stones two newcomers wrote down are gone: templates that name themselves, one kind of parameter in rules and frame functions, a place that is never answered wrongly | The second newcomer's game, shorter, with its tests passing |
 
 ### 2. What an ambitious 3D game misses
 
@@ -102,9 +104,8 @@ designer, and as a player's machine. Their findings set this order.
 | Slice | What a game maker gets | Known by |
 |---|---|---|
 | Village | A model as solid as it looks, and a whole place from one Blender file | A guard walks through a modelled gate; a house moved in the file moves in the running game |
-| Made in code | Rings, tapers, shapes turned and swept, and brick, boards, tiles and paper on any shape, with no file | The second newcomer's house again, in fewer lines, looking papered and boarded |
 | Outdoors | Rain that falls and wets, boats and crates that float ([design](next/world.md)), beside the [woods](../sdk/worlds.md#plant-a-wood) that are there | A shed in a storm: dry floor, wet yard; a boat on a lake that climbs two metres |
-| Surfaces | A maker's own surface and picture shaders in 3D, textures on built-in shapes, and glass | A dissolve, an outline and a window at dusk, each in under thirty lines |
+| Surfaces | A maker's own surface and picture shaders in 3D, and glass | A dissolve, an outline and a window at dusk, each in under thirty lines |
 
 River Gun, which patches the engine today, then builds without its patches.
 
@@ -139,6 +140,7 @@ from a registry fetches the engine compiled, with its source beside it. What is 
 
 - **Versions.** Two side by side, and forward and back by the one line in a game's manifest.
 - **Chrome and the iPhone.** Their engines arrive compiled too.
+- **The website and its showcase** of eight games are built from [site/](../../site/README.md) and switched off.
 - **One command makes a release** and stops at what must not go out. Nothing goes out before
   [its name, licence, home and keys are agreed](#waiting-for-the-owner).
 - **A finished game too:** its icon, name and version, signed and notarised with the maker's own identity, and a page that

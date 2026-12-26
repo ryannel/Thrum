@@ -340,6 +340,7 @@ fn prove_replacement_camera(
         queue,
         [320, 160],
     )?;
+    super::super::mac::settle(&mut host, Duration::ZERO)?;
     host.enable_capture(1)?;
     for millis in [0, 100, 200, 300, 400, 500, 600, 750] {
         assert!(host.step_at(Duration::from_millis(millis))?.submitted);
@@ -462,6 +463,7 @@ fn prove_full_tile_pool(
         queue,
         [160, 80],
     )?;
+    super::super::mac::settle(&mut host, Duration::ZERO)?;
     for tick in 0..4 {
         assert!(host.step_at(Duration::from_millis(tick * 100))?.submitted);
         super::super::mac::wait_frames(&mut host)?;
@@ -502,6 +504,7 @@ fn prove_sparse_extraction(
         queue,
         [160, 80],
     )?;
+    super::super::mac::settle(&mut host, Duration::ZERO)?;
     for (tick, expected) in [
         (0, [3, 2, 2]),
         (1, [1, 2, 0]),

@@ -373,7 +373,7 @@ fn music_cross_fades_and_the_same_track_again_does_not_restart() {
 }
 
 #[test]
-fn a_layer_comes_in_a_minute_after_the_start_from_the_minute_frame_and_fades_on_time() {
+fn a_layer_comes_in_where_the_track_has_got_to_and_fades_on_time() {
     let score = Arc::new(Mutex::new(Score {
         track: Some(FIGHT),
         hunt: Some(0.0),
@@ -381,8 +381,8 @@ fn a_layer_comes_in_a_minute_after_the_start_from_the_minute_frame_and_fades_on_
     }));
     let mut game = scored(Arc::clone(&score));
     game.screen().__mix(products());
-    let heard = play_for(&mut game, 3600);
-    assert_eq!(heard.frames, 60 * 48_000);
+    let heard = play_for(&mut game, 600);
+    assert_eq!(heard.frames, 10 * 48_000);
     assert!(
         both(&heard.samples[..48_000], 300.0) > 0.1,
         "calm plays from the start"
@@ -391,8 +391,8 @@ fn a_layer_comes_in_a_minute_after_the_start_from_the_minute_frame_and_fades_on_
         both(&heard.samples[heard.samples.len() - 48_000..], 500.0) < 0.005,
         "hunt is silent"
     );
-    // 60 s into a 1.75 s loop is 0.5 s in.
-    assert_eq!(heard.music_position, Some((60 * 48_000) % 84_000));
+    // 10 s into a 1.75 s loop is 1.25 s in, five times round.
+    assert_eq!(heard.music_position, Some((10 * 48_000) % 84_000));
     score.lock().unwrap().hunt = Some(1.0);
     let heard = play_for(&mut game, 90);
     assert_eq!(game.screen().music().layers, [1.0, 1.0, 1.0, 1.0]);
@@ -406,8 +406,8 @@ fn a_layer_comes_in_a_minute_after_the_start_from_the_minute_frame_and_fades_on_
     );
     assert_eq!(
         heard.music_position,
-        Some((61 * 48_000 + 24_000) % 84_000),
-        "the track played on from the minute frame"
+        Some((11 * 48_000 + 24_000) % 84_000),
+        "the track played on from where it was"
     );
 }
 

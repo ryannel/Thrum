@@ -325,7 +325,7 @@ impl Broker {
                 | "trace_recording" | "input" | "pause" | "resume" | "step" | "mark" | "rewind"
                 | "moment" | "go" | "take_over" | "say" | "set_resource" | "spawn" | "despawn"
                 | "network" | "set_network" | "frame_costs" | "pixel" | "saves" | "screen" | "show"
-                | "world" | "listen",
+                | "world" | "listen" | "listen_to",
             ) => false,
             // An experiment keeps the world its turn starts from. Reading it changes nothing.
             Some("take_reload_handoff")
@@ -777,7 +777,7 @@ mod tests {
     }
 
     #[test]
-    fn whatever_the_page_asks_is_let_through() {
+    fn whatever_the_page_and_the_tools_ask_is_let_through() {
         let page = concat!(
             include_str!("../../support/tools.js"),
             include_str!("../../support/time.js")
@@ -792,7 +792,11 @@ mod tests {
                 && asked.contains(&"take_over")
                 && asked.contains(&"watch_minds")
         );
-        for request in asked {
+        let tools = include_str!("../mcp.rs")
+            .split("self.wire(\"")
+            .skip(1)
+            .filter_map(|rest| rest.split_once('"').map(|(request, _)| request));
+        for request in asked.into_iter().chain(tools) {
             let mut broker = Broker::default();
             broker.heard();
             let poll = json!({"client":"page","requests":[{"id":1,"request":request}]});

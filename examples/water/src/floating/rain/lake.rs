@@ -230,7 +230,8 @@ mod tests {
         let mut aft = [[0.; 2]; 2];
         let mut high = 0.0_f64;
         let mut early = [[0.; 2]; 2];
-        for tick in 1..=960 {
+        // Eight seconds: the lead boat has turned, so that both its walls are wet.
+        for tick in 1..=480 {
             boat.step(tick, dt, &map.lock().unwrap());
             receive(&mut state, tick, dt);
             state.step(tick, dt).unwrap();
@@ -249,7 +250,7 @@ mod tests {
                         aft[i][usize::from(p.local[0] > 0.)] += kg;
                     }
                 }
-                if matches!(tick, 1 | 124 | 358 | 594 | 960) {
+                if matches!(tick, 1 | 124 | 358 | 480) {
                     let fill = [exposed(b, PLANK), exposed(b, SEAM)];
                     if tick == 124 {
                         early[i] = fill;

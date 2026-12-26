@@ -120,6 +120,7 @@ pub(super) fn record(hosted: Hosted, output: &Path, extent: [u32; 2]) -> Result<
         }
     }
     let record = serde_json::json!({
+        "shaders_edited": edited()?,
         "target": "mac-metal",
         "adapter": format!("{:?}", capabilities.adapter()),
         "extent": extent,
@@ -177,16 +178,26 @@ struct Turns {
 }
 
 /// How many shaders each edit of `--thrum-shader-edits` changed. One that no shader of the scene holds is
-/// refused, because its time would be the time without it.
-#[cfg(feature = "dev")]
-fn edited() -> Result<Option<String>, Failure> {
-    let shaders = thrum_render::live_shaders::edited().map_err(|error| error.to_string())?;
-    if let Some(unused) = shaders.iter().position(|&shaders| shaders == 0) {
-        let edit = unused + 1;
-        return Err(format!("edit {edit} finds its text in none of the scene's shaders").into());
+/// refused, because its time and its picture would be those without it.
+#[cfg_attr(
+    not(feature = "dev"),
+    expect(clippy::unnecessary_wraps, reason = "a finished game edits no shader")
+)]
+pub(super) fn edited() -> Result<Option<String>, Failure> {
+    #[cfg(feature = "dev")]
+    {
+        let shaders = thrum_render::live_shaders::edited().map_err(|error| error.to_string())?;
+        if let Some(unused) = shaders.iter().position(|&shaders| shaders == 0) {
+            let edit = unused + 1;
+            return Err(
+                format!("edit {edit} finds its text in none of the scene's shaders").into(),
+            );
+        }
+        let shaders: Vec<_> = shaders.iter().map(ToString::to_string).collect();
+        Ok((!shaders.is_empty()).then(|| shaders.join(", ")))
     }
-    let shaders: Vec<_> = shaders.iter().map(ToString::to_string).collect();
-    Ok((!shaders.is_empty()).then(|| shaders.join(", ")))
+    #[cfg(not(feature = "dev"))]
+    Ok(None)
 }
 
 fn open_turns(
@@ -258,5 +269,26 @@ impl Turns {
             "gpu_ms": gpu / 1e6,
             "cpu_ms": sample.wall.as_secs_f64() * 1e3,
         }}))
+    }
+}
+
+#[cfg(all(test, feature = "dev"))]
+mod tests {
+    use std::ops::ControlFlow;
+
+    /// Every run without a window ends here, whatever it was asked to make.
+    #[test]
+    fn an_edit_that_no_shader_holds_is_refused_by_every_run() {
+        let ends = || super::super::ended(ControlFlow::<_, ()>::Break(Ok(())));
+        assert!(matches!(ends(), ControlFlow::Break(Ok(()))));
+        thrum_render::live_shaders::try_edits("no shader says this\0nor this").unwrap();
+        let ControlFlow::Break(Err(refused)) = ends() else {
+            panic!("it was accepted");
+        };
+        assert_eq!(
+            refused,
+            "edit 1 finds its text in none of the scene's shaders"
+        );
+        thrum_render::live_shaders::try_edits("").unwrap();
     }
 }

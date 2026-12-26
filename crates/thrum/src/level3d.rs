@@ -39,6 +39,7 @@ pub(crate) use grass::Grown;
 pub use plants::Plants;
 pub(crate) use plants::Wood;
 pub(crate) use shapes::Placed;
+pub(crate) use soil::MadeOf;
 pub use soil::{MapAsset, Noise, Soil, SoilAsset};
 pub use terrain::Terrain;
 pub use water::{GroundPoint, Water, WaterAt};
