@@ -241,14 +241,10 @@ impl Error {
         {
             diagnostic.object = rest.to_owned();
         }
-        diagnostic.fault = Some(Box::new(Fault {
-            at,
-            line: match diagnostic.line.take() {
-                Some(line) => Some(line.0),
-                None => diagnostic.made.written(),
-            },
-            hands,
-        }));
+        let line = diagnostic.line.take().map(|line| line.0);
+        #[cfg(feature = "dev")]
+        let line = line.or_else(|| diagnostic.made.written());
+        diagnostic.fault = Some(Box::new(Fault { at, line, hands }));
         Self::Refused(diagnostic)
     }
 

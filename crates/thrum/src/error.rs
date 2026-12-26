@@ -26,7 +26,12 @@ pub enum Error {
         /// }
         /// ```
         cause: String,
-        /// Where the game refused it.
+        /// Where the game refused it. It prints the same in every build.
+        /// ```
+        /// if let thrum::Error::Invalid { made, .. } = thrum::Error::invalid("speed", "too high") {
+        ///     assert_eq!(format!("{made:?}"), "Made");
+        /// }
+        /// ```
         #[doc(hidden)]
         made: Box<Made>,
     },
