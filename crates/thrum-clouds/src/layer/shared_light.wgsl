@@ -130,11 +130,12 @@ fn cloud_heap_source(point: vec3<f32>, world: vec3<f32>, solar: vec3<f32>, phase
         dot(ray, path), twilight, distance, horizon, vec4(0.0));
 }
 
-// How far this sky's cloud is a deck. The last heaps of a sky that closes into banks are lit with them.
+// How far this sky's cloud is a deck. The heaps of a sky that closes take the deck's light little by
+// little, so that they go into it and do not stand before it as dark rags.
 // A low Sun shines under a broken deck and in at its gaps, so its banks have a heap's light too.
 fn cloud_deck_share(share: f32) -> f32 {
     if !SHARED_LIGHT { return share; }
-    let deck = mix(share, 1.0, smoothstep(0.7, 0.8, cloud.physical.z));
+    let deck = mix(share, 1.0, smoothstep(0.2, 0.8, cloud.physical.z));
     let low = 1.0 - smoothstep(0.05, 0.25, atmosphere.sun_lux.y);
     let gaps = 1.0 - smoothstep(0.88, 0.95, cloud.physical.z);
     return deck * (1.0 - 0.6 * low * gaps);

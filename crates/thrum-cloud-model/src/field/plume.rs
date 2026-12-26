@@ -222,7 +222,11 @@ impl Field {
                 height: (width * rise).min(0.7 * depth[1]),
                 heading: [cos, sin],
                 profile: (random(304) * PROFILE_COUNT as f64) as usize,
-                strength: smooth(age / 0.10) * mix(0.7, 1.0, vigour) * share,
+                // The last of an old heap goes with its strength. It once went all at once.
+                strength: smooth(age / 0.10)
+                    * smooth((1.0 - age) / 0.12)
+                    * mix(0.7, 1.0, vigour)
+                    * share,
                 age,
             });
         }
@@ -416,6 +420,25 @@ pub(super) mod tests {
                     .iter()
                     .any(|&at| at == 0 || at + 1 == SIDE);
                 assert!(!edge || value == 0);
+            }
+        }
+    }
+
+    #[test]
+    fn a_heap_has_gone_before_its_time_is_up() {
+        let left = |age: f64| {
+            let strength = smooth((1.0 - age) / 0.12);
+            plume_life(1.0, 0.0, age, strength)
+        };
+        assert!(left(0.8) > 0.4);
+        assert!(left(0.97) < 0.02, "{}", left(0.97));
+        let field = weather();
+        for i in -6..=6 {
+            for step in 0..60 {
+                let time = f64::from(step) * 60.0;
+                field.visit_heaped_plumes([i, 0], time, at(0.6), 1.0, |heap| {
+                    assert!(heap.age < 0.99 || heap.strength < 0.03, "{heap:?}");
+                });
             }
         }
     }
