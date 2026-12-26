@@ -11,7 +11,7 @@ kind = "scene"
 line = "Stand on a beach while a squall comes in at sunset. The Sun, the cloud, the rain and the surf are all worked out as you watch."
 keys = [["Nothing", "Only watch. An hour passes in a few minutes"]]
 source = "examples/water"
-picture = "A squall over the sea at sunset, with the Sun low under the cloud and rain falling to the left."
+picture = "Sunset over the sea. A heavy grey cloud reaches in from the hills, and the orange light under it lies on the waves and the wet shore."
 made = "The coast, its rocks and its trees are made by scripts in the repository, and the clouds grow from noise volumes that the engine’s author made for an earlier project."
 
 [[game]]
@@ -36,7 +36,7 @@ keys = [["W A S D", "Roll"], ["R", "Back to the last checkpoint"], ["Touch", "A 
 source = "site/games/marble"
 still = 3.4
 film = [0.5, 8.8]
-picture = "A blue and orange ball on a wooden course with red walls, high over a bank of white clouds."
+picture = "A red and blue ball rolls toward a stack of crates on a pale course with red walls, high over a sea of white clouds."
 note = "An agent that had never seen Thrum made this in 36 minutes."
 made = "Its models and its sounds are written by a script beside the game."
 
@@ -49,7 +49,7 @@ keys = [["W A S D", "Walk, wade and swim"], ["Mouse", "Look round"], ["Touch", "
 source = "site/games/evenfall"
 still = 5.4
 film = [0.5, 8.5]
-picture = "Somebody in a green cloak on the shore of a lake at sunset, with pines, a river and a lit lantern."
+picture = "Somebody in a green cloak stands beside a lit lantern on the shore of a lake at dusk, with a dark wood across the water."
 note = "Written for this page: a valley, a river, a lake, a wood and the evening in some three hundred lines of Rust."
 made = "The hills, the water, the trees and the light come from the engine and from shapes in code. The walker and the two sounds are those of the engine’s 3D template."
 
@@ -94,7 +94,7 @@ demo = "story-2d"
 still = 4.2
 film = [0.8, 8.8]
 scene = "Chapter(def: \"lane\")"
-picture = "A small flame on a wet stone wall at night, in the rain, with two lit windows behind it."
+picture = "A small flame in a stone lane at night, in the rain, under two lit windows."
 made = "Every sheet, sound and piece of music is written by scripts of the game’s own."
 
 [[game]]
@@ -106,5 +106,5 @@ keys = [["W A S D", "Run"], ["Space", "Jump"], ["Mouse", "Look round"], ["Touch"
 source = "tools/thrum-cli/templates/3d"
 still = 1.9
 film = [0.3, 8.8]
-picture = "Somebody in a green cloak on a sunny terrace, with coral and teal towers and a stone arch over the sea."
+picture = "Somebody in a green cloak runs up pale steps in the sun, toward coral and teal towers and a stone gate by the sea."
 made = "The person, her clothes and her motion are written by a Python script in the template. The sounds are the template’s own."
