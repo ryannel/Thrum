@@ -199,6 +199,14 @@ pub struct Report {
     /// The player's volumes: the master, the music's and the effects'.
     #[serde(default)]
     pub volumes: Option<[f32; 3]>,
+    /// The one sound that the stretch is of, taken out of the mix. How it came through is told as the
+    /// whole mix had it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alone: Option<String>,
+    /// The events of the game that were sent and that no frame function ever played a sound for, with
+    /// how often, since it started.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unsounded: Vec<(String, u32)>,
 }
 
 /// How far what is loud in one band is heard into the others: 25 decibels less for each band under

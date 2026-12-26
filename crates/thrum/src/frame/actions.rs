@@ -4,6 +4,7 @@
 use super::{
     input::{InputContext, ScreenActions, ScreenInput, axis_keys, stick_keys},
     pad::{AXES, Binding, Device, FieldBinding, Pad, field_key, source_device},
+    zoom::WHEEL,
 };
 use crate::Key;
 
@@ -47,7 +48,7 @@ impl Row {
     /// Whether a player binds it to keys or buttons. A look has a sensitivity instead, and what only
     /// a finger does has its place on the screen.
     pub(crate) fn rebinds(&self) -> bool {
-        self.field.kind & (BUTTON | AXIS | STICK | PULL) != 0
+        self.field.kind & (BUTTON | AXIS | STICK | PULL | ZOOM) != 0
             && self
                 .field
                 .bindings
@@ -91,6 +92,7 @@ pub(crate) const BUTTON: u8 = 1;
 const AXIS: u8 = 2;
 const STICK: u8 = 4;
 const PULL: u8 = 32;
+const ZOOM: u8 = 64;
 
 /// Every action the game reads from a device, in the order its maps declare them.
 pub(crate) fn rows(input: &ScreenInput) -> Vec<Row> {
@@ -134,6 +136,7 @@ fn parts(source: &str) -> Vec<String> {
             "Mouse::LEFT" => keys(&["MouseLeft"]),
             "Mouse::RIGHT" => keys(&["MouseRight"]),
             "Mouse::MIDDLE" => keys(&["MouseMiddle"]),
+            WHEEL => keys(&["WheelUp", "WheelDown"]),
             "Mouse::WHEEL_UP" => keys(&["WheelUp"]),
             "Mouse::WHEEL_DOWN" => keys(&["WheelDown"]),
             _ => vec![source.to_owned()],
@@ -192,6 +195,8 @@ impl Catch {
             &["up", "left", "down", "right"]
         } else if self.field.kind & (BUTTON | PULL) != 0 {
             &[]
+        } else if self.field.kind & ZOOM != 0 {
+            &["out", "in"]
         } else if self.field.bindings.iter().any(upright) {
             &["down", "up"]
         } else {
@@ -250,9 +255,8 @@ impl Catch {
                     self.keys.get(at).map(|key| format!("{key:?}"))
                 };
                 // As `axis_keys` and `stick_keys` read them: from the lesser to the greater.
-                let order: &[&str] = match self.ways() {
-                    ["left", "right"] => &["left", "right"],
-                    ["down", "up"] => &["down", "up"],
+                let order: &[&str] = match self.ways().len() {
+                    2 => self.ways(),
                     _ => &["left", "right", "down", "up"],
                 };
                 let keys: Option<Vec<String>> = order.iter().map(|way| at(way)).collect();

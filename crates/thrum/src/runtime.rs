@@ -349,6 +349,8 @@ impl PartialEq for Resources {
 trait EventsBuffer: Send + Sync {
     #[cfg(feature = "dev")]
     fn read_new(&self, from: usize) -> Vec<serde_json::Value>;
+    #[cfg(feature = "sound")]
+    fn name(&self) -> &'static str;
     fn len(&self) -> usize;
     fn clear(&mut self);
     fn as_any(&self) -> &dyn Any;
@@ -365,6 +367,10 @@ impl<E: Event> EventsBuffer for Vec<E> {
     #[cfg(feature = "dev")]
     fn read_new(&self, from: usize) -> Vec<serde_json::Value> {
         self.iter().skip(from).map(Data::dev_read).collect()
+    }
+    #[cfg(feature = "sound")]
+    fn name(&self) -> &'static str {
+        type_name::<E>()
     }
     fn len(&self) -> usize {
         self.len()
@@ -446,6 +452,13 @@ impl EventBuffers {
 
     pub(crate) fn lengths(&self) -> impl Iterator<Item = (TypeId, usize)> + '_ {
         self.0.iter().map(|(kind, events)| (*kind, events.len()))
+    }
+
+    /// Each type that has a buffer, its name and how many events are in it.
+    #[cfg(feature = "sound")]
+    pub(crate) fn named(&self) -> impl Iterator<Item = (TypeId, &'static str, usize)> + '_ {
+        let all = self.0.iter();
+        all.map(|(kind, events)| (*kind, events.name(), events.len()))
     }
 
     pub(crate) fn copy_events(&mut self, source: &Self, skip: impl Fn(TypeId) -> usize) {

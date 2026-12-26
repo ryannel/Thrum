@@ -3,6 +3,7 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 use thrum_asset::{AssetStore, ContentHash, Head};
 
@@ -38,6 +39,32 @@ pub struct Cas {
 #[derive(Debug)]
 pub struct Turn(#[expect(dead_code, reason = "the open file holds the lock")] fs::File);
 
+/// How long somebody waits for another's work without a word.
+const QUIET: Duration = Duration::from_secs(1);
+
+/// Take a lock that other programs take in turn, and write `says` to `out` if that takes long enough
+/// to be taken for a program that hangs.
+///
+/// # Errors
+/// I/O failure taking the lock.
+pub fn wait_for(lock: &fs::File, says: &str, out: &mut impl Write) -> std::io::Result<()> {
+    let asked = Instant::now();
+    loop {
+        match lock.try_lock() {
+            Ok(()) => return Ok(()),
+            Err(std::fs::TryLockError::Error(why)) => return Err(why),
+            Err(std::fs::TryLockError::WouldBlock) if asked.elapsed() < QUIET => {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Err(std::fs::TryLockError::WouldBlock) => {
+                // Nobody has to hear it.
+                let _told = writeln!(out, "{says}");
+                return lock.lock();
+            }
+        }
+    }
+}
+
 static TEMPORARY: AtomicU64 = AtomicU64::new(0);
 
 impl Cas {
@@ -69,7 +96,11 @@ impl Cas {
             self.store.root().join("LOCK"),
             fs::File::options().create(true).truncate(false).write(true),
         )?;
-        lock.lock()?;
+        let said = format!(
+            "thrum: waiting for another command that cooks the assets in {}",
+            self.store.root().display()
+        );
+        wait_for(&lock, &said, &mut std::io::stderr())?;
         Ok(Turn(lock))
     }
 
@@ -179,5 +210,44 @@ impl Cas {
             fs::remove_file(&temporary).ok();
         }
         result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Cas, Durability, fs, wait_for};
+
+    #[test]
+    fn a_second_writer_waits_for_its_turn_and_says_so() {
+        let scratch = thrum_test_support::Scratch::new("store-turn");
+        let open = || Cas::open(scratch.path(), Durability::Process).expect("a store");
+        let [first, second] = [(); 2].map(|()| open());
+        let turn = first.turn().expect("the first turn");
+        std::thread::scope(|scope| {
+            let waiting = scope.spawn(|| second.turn().map(drop));
+            let lock = fs::open(scratch.path().join("LOCK")).expect("the lock");
+            let mut told = Vec::new();
+            // It speaks while the turn is still held, and only then is the turn given back.
+            let mut turn = Some(turn);
+            let mut out = Told(&mut told, || drop(turn.take()));
+            wait_for(&lock, "waiting", &mut out).expect("a turn");
+            drop(lock);
+            assert_eq!(told, b"waiting\n");
+            waiting.join().expect("a writer").expect("a turn");
+        });
+    }
+
+    /// Does something once it is written to.
+    struct Told<'a, F>(&'a mut Vec<u8>, F);
+
+    impl<F: FnMut()> std::io::Write for Told<'_, F> {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            (self.1)();
+            self.0.write(bytes)
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
     }
 }

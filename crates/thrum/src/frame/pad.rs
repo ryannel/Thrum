@@ -690,7 +690,12 @@ impl Remap {
         );
         let mut next: Vec<String> = current
             .into_iter()
-            .filter(|other| source_device(other) != Some(device) || theirs(other))
+            .filter(|other| {
+                source_device(other) != Some(device)
+                    || theirs(other)
+                    // Keys for a zoom are beside the wheel, which has nothing better to do.
+                    || other == super::zoom::WHEEL
+            })
             .collect();
         next.push(source);
         if self.binding(&key) == Some(next.as_slice()) {

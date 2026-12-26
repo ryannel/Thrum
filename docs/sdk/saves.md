@@ -430,7 +430,8 @@ slot as a fixture and check that the conversion still reads it.
 
 On the Mac a game keeps its slots as files in `~/Library/Application Support/Thrum/<package>`, named
 after the slot with `.save` added. `thrum run --slot-directory fresh-saves` uses another folder, such as
-an empty one for a fresh start. A run without a window keeps its own in the project's `target/sdk/<package>/slots`.
+an empty one for a fresh start. A run without a window keeps its own in the project's `target/sdk/<package>/slots`, and
+[a game that an agent starts](agent.md) has an empty folder of its own each time.
 An iPhone keeps them in the app's `Documents/Thrum/<package>`. Chrome keeps
 the slots in the page's storage for that address. A test keeps them in memory and writes nothing.
 

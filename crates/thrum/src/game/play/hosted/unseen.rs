@@ -20,13 +20,16 @@ pub(in crate::game::play) struct Unseen {
 }
 
 impl Hosted {
-    /// Keep all that a player would have heard of this run, for whoever listens to it.
-    pub(in crate::game::play) fn keep_heard(&mut self) {
+    /// Keep all that a player would have heard of this run, or of one sound in it, for whoever
+    /// listens to it.
+    pub(in crate::game::play) fn keep_heard(&mut self, only: Option<&str>) -> Result<(), String> {
         if let Some(game) = &mut self.game
             && let Some(output) = &mut game.screen.speaker.get_mut().output
         {
             output.keep_all();
+            output.only(only)?;
         }
+        Ok(())
     }
 
     /// Play this game without drawing it, for pictures of this size.

@@ -48,6 +48,10 @@ impl Scratch {
             // Every other Cargo on this computer takes turns with the person's own.
             .env("CARGO_HOME", self.0.join("cargo"))
             .env("RUSTC_WRAPPER", "")
+            // Nobody debugs these, and nothing is compiled a second time where it was.
+            .env("CARGO_INCREMENTAL", "0")
+            .env("CARGO_PROFILE_DEV_DEBUG", "0")
+            .env("CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_DEBUG", "0")
             .env_remove("CARGO_MAKEFLAGS");
         command
     }

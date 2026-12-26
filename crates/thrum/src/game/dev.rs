@@ -1004,7 +1004,13 @@ impl TestGame {
                 self.dev_figure(entity.as_deref(), worst).map(Reply::Now)
             }
             #[cfg(all(feature = "sound", feature = "play"))]
-            Request::Listen { seconds, ticks } => self.dev_listen(seconds, ticks).map(Reply::Now),
+            Request::Listen {
+                seconds,
+                ticks,
+                only,
+            } => self.dev_listen(seconds, ticks, only).map(Reply::Now),
+            #[cfg(all(feature = "sound", feature = "play"))]
+            Request::ListenTo { sound } => self.dev_listen_to(&sound).map(Reply::Now),
             Request::WatchMinds => Ok(self.watch(|link| &mut link.minds, id)),
             Request::Resource { name, field } => self
                 .authority

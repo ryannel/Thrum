@@ -1299,7 +1299,8 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
     // The types of the fields decide who can take the struct, and never what they are called: an
     // alias hides a write, and a game may have a `Session` of its own. So it serves a rule where
     // every field does and a frame function where every field does. The lifetime of each bound lets
-    // it name a type that never meets it.
+    // it name a type that never meets it. A bound that isn't met leaves functions that nothing can
+    // call, and a shared library has every function that isn't inline: the compiler fails on them.
     let lent: Vec<_> = field_types
         .iter()
         .map(|ty| lent(quote!(#ty), lifetime))
@@ -1431,4 +1432,35 @@ pub fn settings(input: TokenStream) -> TokenStream {
 pub fn simulation_build(_: TokenStream) -> TokenStream {
     let build = env!("THRUM_SIMULATION_BUILD");
     quote::quote!(#build).into()
+}
+
+#[cfg(test)]
+mod tests {
+    use syn::{ImplItem, Item, parse_quote};
+
+    /// A struct that only a rule can take has the functions of a frame parameter all the same, whose
+    /// bounds are never met. The compiler stops with a fault of its own on such a function in the
+    /// shared library of an engine or a game, unless it is inline.
+    #[test]
+    fn no_function_of_a_parameter_struct_goes_into_a_shared_library() {
+        let input = parse_quote!(
+            struct Doorposts<'t> {
+                level: Level3d<'t>,
+                used: Emit<'t, Used>,
+            }
+        );
+        let written = super::expand_params(&input).expect("a struct of parameters");
+        let file: syn::File = syn::parse2(written).expect("Rust");
+        let mut functions = 0;
+        for item in &file.items {
+            let Item::Impl(item) = item else { continue };
+            for own in &item.items {
+                let ImplItem::Fn(own) = own else { continue };
+                functions += 1;
+                let inline = own.attrs.iter().any(|attr| attr.path().is_ident("inline"));
+                assert!(inline, "{}", own.sig.ident);
+            }
+        }
+        assert_eq!(functions, 12);
+    }
 }

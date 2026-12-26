@@ -180,10 +180,11 @@ an action by its name past the screen, on any seat, and `time` to step even a ga
 
 ## Leave no trace on the player
 
-An `offscreen` run opens no window, no sound output and no game pad. Its saves, settings and changed controls go
-in `target/sdk/<game>/slots` inside the project, where the next run finds them, and never among the player's own. Give
-`start` `"slots":"fresh"` for another folder of the game, such as an empty one to play as a new player, and
-`"sound":true` to hear it. Games that agents play at the same time share that folder, so give each one its own.
+An `offscreen` run opens no window, no sound output and no game pad. Every game you start has slots of its own for
+saves, settings and changed controls, however many agents play at once. They begin empty, as for a new player, and go
+when the game stops. The answer of `start` names the folder under `slots`. To go on from what an earlier game saved, give
+`start` a folder of the project that stays, such as `"slots":"saves"`. `"slots":"player"` plays with the player's own, which
+the game then changes. `"sound":true` lets you hear it.
 The mix runs without sound too, so [`listen`](sound.md#listen-to-the-game) tells what a player would have heard. A shot
 and a trace keep their saves in memory.
 
