@@ -165,9 +165,10 @@ ones that matter least from the camera are left out, and the screen's diagnostic
 output name the scene. `Look::lamps` raises the limit to at most 256.
 
 The 32 that matter most cast shadows, on every device: a wall stops their light and a person who walks by
-throws a shadow. Whatever is drawn throws one: solids, models, people, cloth and trees. A lamp past those 32 shines through walls, so in a large building keep each lamp's reach
-inside its room. All of them may shine on one spot, but each pixel pays for every lamp that reaches it, so
-where many stand together give each a short reach.
+throws a shadow. [What shades and what is mirrored](#what-shades-and-what-is-mirrored) lists what throws one. A
+lamp past those 32 shines through walls, so in a large building keep each lamp's reach inside its room. All of
+them may shine on one spot, but each pixel pays for every lamp that reaches it, so where many stand together give
+each a short reach.
 
 ## Carry a lamp
 
@@ -228,7 +229,8 @@ or is attached, however deep, to a character that has a `Model` and a [`Figure`]
 [`Walker3d`](minds.md). For one that is seen from outside, [put the torch in the hand](acting.md#hold-a-torch). Then:
 
 - **It does not shade itself.** Whoever carries it, what they wear and what holds the flame throw no shadow of its
-  light. They still throw one of every other lamp and of the Sun.
+  light. They still throw one of every other lamp and of the Sun, and everything else throws one of this lamp: a
+  house around them, a door they lean on, the person beside them.
 - **A wall it is held up to does not burn white.** Within about a metre its light grows more slowly, and its glint on
   varnish is wide and faint.
 - **The hand and the lantern are lit by the flame as they are seen**, gently, and the picture is exposed for the room.
@@ -259,16 +261,19 @@ the game's output then says that it goes on without rays and why.
 
 ## What shades and what is mirrored
 
-| | Solids, levels and models that stand still | People, cloth, grass and trees in the wind |
+| | Solids, levels and models that stand still | People, cloth and [planted trees](worlds.md#plant-a-wood) |
 | --- | --- | --- |
 | Shadows of the Sun and the Moon | yes | yes |
-| Shadows of lamps | yes | yes |
+| Shadows of lamps | yes | yes, but for a planted model of more than 24,000 triangles |
 | Shade in corners, `Contact::Screen` | yes | yes |
 | Shade in corners, `Contact::Traced` | yes | no, so somebody's feet have only their shadow |
 | Bounced light | yes | no |
 | Reflections | what the picture shows of it | what the picture shows of it |
 
-It is the same on every device but for `Contact::Traced`, which is `Contact::Screen` where the hardware traces no rays.
+Grass shades nothing but itself, from the Sun as from a lamp, and light that bounces goes through it.
+
+It is the same on every device but for two things. `Contact::Traced` is `Contact::Screen` where the hardware traces no
+rays, and there a lamp also shines through the hills of a [`Terrain`](worlds.md).
 
 ## The look
 
@@ -302,8 +307,6 @@ four. A part's row is what the picture saves without it.
 | `bloom` | 0.5 | 0.5 | 0.5 | A lamp has no glow round it. |
 | `contact` | 0.1 | 0.4 | 0.6 | Things seem to float a little. |
 | `Look::plain()` | 3.1 | 4.0 | 5.1 | What is left with every part off. |
-
-Chrome on the same Mac takes 7.1, 9.1 and 11.0 ms for everything.
 
 What nobody sees costs little: a solid outside the picture is not drawn. The Sun's shadow maps are kept from one
 picture to the next, and only the part where something moved is drawn again. So a scene that mostly stands still

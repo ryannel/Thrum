@@ -186,10 +186,9 @@ model](models.md) of your own, foot at its origin, or shapes put together with `
   off by it. There is no simpler model to make, and none is ever left out: a wooded hill is wooded from the next one.
   So what costs is the leaves close to you, not how far the wood goes on. The pictures of one sort take 25 MB of
   graphics memory, so ten sorts take a quarter of a gigabyte.
-- **The Sun throws their shadows, and a lamp may not.** Where the hardware traces rays, as on a Mac, the light of a
-  lamp or a campfire goes through a planted tree. Elsewhere it is stopped, but not by a model of more than 24,000
-  triangles. [Light that bounces](light3d.md#light-that-bounces) goes through one everywhere. Where a tree's shadow by
-  firelight matters, spawn those round the fire as entities, as below.
+- **They throw shadows** of the Sun and, on every device, of a lamp or a campfire. The light of a lamp goes through a
+  planted model of more than 24,000 triangles, so give those round a fire fewer, or spawn them as entities, as below.
+  [Light that bounces](light3d.md#light-that-bounces) goes through every planted tree.
 - **At most 20,000** stand in one planting. `plant` returns one `LevelPiece`, and `level.remove` takes the whole wood away.
 
 A planted tree is scenery: no rule can name it. For trees that can be felled, ask where they would stand and spawn them:

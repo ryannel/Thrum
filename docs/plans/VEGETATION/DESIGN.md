@@ -207,7 +207,7 @@ file and plants it while the scene runs.
 - **It gives way** by one control, `wood-detail-percent`: how large a plant is on the screen when the card takes over.
 
 What it does not do: a card in the reflection of a lake is a card for a near tree too, a lamp's shadow leaves out models of
-more than 24,000 triangles, and rays do not meet a plant, so where lamps or bounced light are traced a tree is not in them.
+more than 24,000 triangles, and rays do not meet a plant, so bounced light goes through a tree. A traced lamp's map has the plants drawn over it.
 
 ## Known limits
 

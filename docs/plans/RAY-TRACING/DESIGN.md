@@ -166,9 +166,11 @@ and that they are in reach of, and the nearer of the ray and the drawing is kept
 without people draws nothing. The other way is to skin each of them in compute and build a ray structure of it for every
 picture, near a lamp or not: worth it once reflections or bounced light want people too.
 
-**Whoever carries a lamp does not shade it.** `SyntheticPointLight::carried` names the upright cylinder they stand in. What has
-its origin there, or within 30 cm of the flame, is left out of the lamp's drawing, and a ray goes on through it, up to
-eight times. A carried lamp is also softened: its light falls as 1/(d² + 0.7²) and the glint it makes is as wide as such a
+**Whoever carries a lamp does not shade it.** The picture says which rows and copies are somebody who carries a lamp, or are
+attached to them (`PictureRows::of_carrier`, `ModelInstance::of_carrier`), and `SyntheticPointLight::carried` names the
+upright cylinder that a lamp's own carrier stands in. What is said to be carried and has its origin there, or within 30 cm
+of the flame, is left out of the lamp's drawing. The trace gets those things by their numbers in the ray scene, and a ray
+goes on through them, up to eight times. A wall is never said to be carried, wherever its origin is. A carried lamp is also softened: its light falls as 1/(d² + 0.7²) and the glint it makes is as wide as such a
 lamp would be. What is drawn in the hand takes its light from where the flame is drawn, and reads no map.
 
 A new lamp's map is traced before its first picture. After that the `lamp maps` setting, four by default, says how many
