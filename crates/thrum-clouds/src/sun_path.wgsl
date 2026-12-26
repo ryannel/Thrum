@@ -9,6 +9,14 @@ fn smooth_unit(x:f32)->f32 {let a=clamp(x,0.0,1.0);return a*a*(3.0-2.0*a);}
 @group(0) @binding(13) var<storage, read_write> clear_columns: array<u32>;
 
 fn density(point: vec3<f32>, footprint: f32) -> f32 {
+    if WEATHER_SHARED_KEYS && !weather_may_have_deck(point.y, p.bank_noise.w) {
+        let volume_point = point + vec3(p.volume.x, 0.0, p.volume.y);
+        let heap = weather_heaped_lazy(point, volume_point, shape_noise, noise_sampler, p.puff_noise,
+            p.volume.z, footprint, true, true);
+        if heap.y >= 1.0 || !weather_formation_walk() { return heap.x; }
+        return heap.x + (1.0 - heap.y) * weather_far_heaped_lazy(point, volume_point, shape_noise,
+            noise_sampler, p.puff_noise, p.volume.z, footprint, true, true);
+    }
     let uv = point / 6400.0 + vec3(p.erosion.y, 0.0, p.erosion.z);
     var thresholds = vec2(0.0);
     if WEATHER_SHARED_KEYS {

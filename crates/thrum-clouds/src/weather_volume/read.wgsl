@@ -208,6 +208,18 @@ fn weather_thresholds(
     return plume_thresholds(rolled, height, shape, noise, phase, strength, footprint, !coarse_only);
 }
 
+// Whether the profiles that a sample needs lie deeper than any crease. The noise says nothing there,
+// so it is not read, and the thresholds are those of solid cloud.
+fn weather_solid(pair: vec2<f32>, need: vec2<bool>, y: f32, strength: f32, thresholds: ptr<function, vec2<f32>>) -> bool {
+    if !WEATHER_SHARED_KEYS || strength < 0.0 { return false; }
+    let bases = weather_volume.far_bases;
+    let height = y - mix(bases.x, bases.y, weather_volume.keys.x);
+    let shallow = pair < vec2(strength * plume_foot(height) + PLUME_EDGE.x);
+    if any(need & shallow) { return false; }
+    *thresholds = vec2(0.0, plume_base_share(height));
+    return true;
+}
+
 fn weather_heaped_lazy(
     point: vec3<f32>, volume_point: vec3<f32>,
     shape: texture_3d<f32>, noise: sampler, phase: vec4<f32>, strength: f32,
@@ -240,7 +252,7 @@ fn weather_heaped_lazy(
             var need = vec2((material.x < 1.0), (material.x > 0.0));
             if single_key { need = vec2(!use_new, use_new); }
             if any(select(vec2(0.0), pair, need) > vec2(0.0)) {
-                if !have_thresholds {
+                if !have_thresholds && !weather_solid(pair, need, point.y, strength, &thresholds) {
                     thresholds = weather_thresholds(point, shape, noise, phase, strength, footprint, coarse_only);
                     have_thresholds = true;
                 }
@@ -276,7 +288,7 @@ fn weather_heaped_lazy(
             if single_key { need = vec2(!use_new, use_new); }
             let pair = weather_level_pair(level, atlas, y, f, slots, need);
             if any(select(vec2(0.0), pair, need) > vec2(0.0)) {
-                if !have_thresholds {
+                if !have_thresholds && !weather_solid(pair, need, point.y, strength, &thresholds) {
                     thresholds = weather_thresholds(point, shape, noise, phase, strength, footprint, coarse_only);
                     have_thresholds = true;
                 }

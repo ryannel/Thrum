@@ -103,12 +103,24 @@ births make the sky pulse (`model/tests/births.rs`). `HeapedForm` chooses what f
 Set the same one on the game's `Field` and on `Shade` (`with_heaped_form`). `Shade::agreeing_with(&field)` refuses a
 shade whose seed, model, types or form is another, so call it wherever the rules ask a field about the same clouds:
 
-- **`Puffs`**, the default: 10 to 16 thermals, each a leaning stack of spheres, sharing a condensation base
+- **`Plumes`** fill every sky a player sees: the SDK's, the V1 valley's and the water scene's. They are seven baked 33³
+  profiles of one connected body each (`model/src/field/plume.rs`, baked by `model/tools/bake_plumes.py`). A profile is
+  the depth under a hull, and three sizes of rounded billow raise the threshold that it must beat
+  (`model/src/field/billow.rs`), so tops bulge and the core stays solid. All condense at one height, which makes the
+  base flat, and their billows roll upward. A plume's life changes its density in place. Its half-width is at most
+  1.12 pitches, and the neighbour search relies on it. Banks are the same plumes, wider and lower.
+- **`Puffs`**, still the default of a bare `Shade` and of the storm front: 10 to 16 thermals, each a leaning stack of spheres, sharing a condensation base
   (`model/src/field/puff.rs`). A thermal's first sphere is at most twice the fade length. Larger ones read as a dome,
   whatever erodes them.
-- **`Plumes`**, used by the valley sky and the forest mist: seven baked 33³ profiles of one connected body each
-  (`model/src/field/plume.rs`, baked by `model/tools/bake_plumes.py`). A plume is fixed at the condensation height and
-  its life changes its density in place. Its half-width is at most 1.12 pitches, and the neighbour search relies on it.
+
+**A thunderhead is one more source.** A rule calls it up, and it lies in the state's parameters (`Tower`,
+`model/src/field/tower.rs`): twelve tiers of plume that grow in turn, under an anvil that the wind draws out. Its height
+is kept to seven tenths of the band that heaps may fill, because the band sets how large the weather volume is, and the
+volume must fit the 128 MiB that a WebGPU device promises one storage binding.
+
+**One sky.** `OpenSky` (`clouds/src/open_sky.rs`) is what the SDK, the valley and the water scene build their field and their
+`Shade` from, so an improvement there reaches all three. High ice is one thin sheet at 7,800 m (`layer/ice.wgsl`), met
+once by a ray and shaded by nothing.
 
 Heaped cloud and deck are joined with `max`, never added. Strength multiplies the profile *before* erosion, so a dying
 cloud frays from its edge instead of going grey. A clear column still carries the condensation height and type, with its
@@ -183,9 +195,9 @@ reference light is `Light::coefficients` in `model/src/medium.rs`:
 The lit plane that orients the diffuse field is one direction for the whole cloud, set by type. A segment is integrated
 with the energy-conserving step in `layer/transport.wgsl`, with a series for tiny depths so thin edges hold.
 
-**Plume skies use other lights.** Without ground, and with `light_samples` 0, the valley sky uses
-`cloud_daylight_source` and `cloud_valley_low_source` (`layer/trace_library.wgsl`): the beam, plus exponentials tuned by
-eye, plus sky probes. They do not conserve energy. With ground, the forest mist keeps the reference light and adjusts it
+**Plume skies use other lights.** Without ground, and with `light_samples` 0, an open sky uses `cloud_heap_light`
+(`layer/trace_library.wgsl`) at every height of the Sun: the beam, plus exponentials tuned by eye, plus sky probes. It does
+not conserve energy. With ground, the forest mist keeps the reference light and adjusts it
 (`ground_plume_path` in `layer/trace.wgsl`). The shared shader also narrows the middle lobe, turns the lit plane less
 and opens the back boundary at low Sun, and dims the sparse sky's ambient at high Sun (`layer/scattering.wgsl`,
 `layer/source_light.wgsl`). None of that is in the CPU reference, so look at the picture after a change there.
@@ -193,7 +205,7 @@ They return about a third of the sunlight that a real cloud does, so with the Su
 grey. `Shade::with_sunlight` raises it by day; the SDK's sky uses 250%.
 
 **A deck lights the ground with the light it is drawn with.** `Shade::with_shared_light` (`layer/shared_light.wgsl`; the
-SDK's sky has it, V1 does not) gives a deck one light, and the trace and the sky overlay call the same function for it. It
+SDK's sky and V1's `OpenSky` have it) gives a deck one light, and the trace and the sky overlay call the same function for it. It
 is diffusion between two open faces with nothing lost: Sun on the top, sky above and ground below. So the light that
 leaves the base is the light that reaches the ground, and a white card that lies under a deck is about as bright as the
 deck. Before, each reader had its own light, and a card got a fifth of what the deck showed. What makes it hold:
@@ -350,7 +362,8 @@ together.
 | Map and Sun path work with WebGPU's default limits | `clouds/tests/portable_limits_gpu.rs` |
 
 The `*_gpu.rs` files in `clouds/tests/` compare the GPU with the CPU model. Change a density function in Rust and WGSL
-together: erosion is in `model/src/field/puff.rs`, `weather_volume/threshold.wgsl` and `weather_volume/material.wgsl`.
+together: erosion is in `model/src/field/billow.rs` and `puff.rs`, and in `weather_volume/billow.wgsl`, `threshold.wgsl`
+and `material.wgsl`.
 Rust's erosion constants reach WGSL through `clouds/src/noise.rs`, and every reader uses those: the view, the light cache,
 the Sun path, the overlay and the view volume. The view had numbers of its own until 25 December 2026. The shade was then
 up to six times as dense at a cloud's edge as the cloud that cast it. `form_digest` (`clouds/src/lib.rs`) hashes the
