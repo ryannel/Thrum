@@ -24,9 +24,12 @@ impl TestGame {
 
     /// Tell the person at the screen something.
     pub(super) fn tell_person(&mut self, text: String) -> Value {
+        #[cfg(feature = "play")]
         if let Some(link) = &mut self.dev_link {
             link.pointing.say(text);
         }
+        #[cfg(not(feature = "play"))]
+        let _ = text;
         json!({"said": self.hosted})
     }
 
