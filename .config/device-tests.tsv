@@ -431,6 +431,7 @@ thrum-render::it	mesh_stage_request_gpu::metal_launch_and_preference_retry	featu
 thrum-render::it	metalfx_fallback::rejection_uses_prepared_taau_and_reports_why	feature:thrum-render:creation-counters, workspace
 thrum-render::it	metalfx_reset::a_made_up_picture_lies_between_two_that_are_drawn	feature:thrum-render:creation-counters, workspace
 thrum-render::it	metalfx_reset::acquisition_and_submission_reset_native_history	feature:thrum-render:creation-counters, workspace
+thrum-render::it	metalfx_reset::brushed_metal_keeps_its_light_beside_what_it_mirrors	feature:thrum-render:creation-counters, workspace
 thrum-render::it	metalfx_reset::device_replacement_resets_native_history	feature:thrum-render:creation-counters, workspace
 thrum-render::it	metalfx_reset::metalfx_motion_and_jitter_signs_match_translating_edges	feature:thrum-render:creation-counters, workspace
 thrum-render::it	metalfx_reset::still_edges_are_smooth_and_stay_still	feature:thrum-render:creation-counters, workspace

@@ -115,7 +115,6 @@ fn arm(
     factor: u32,
     held: Option<f64>,
 ) -> Vec<Vec<u8>> {
-    let device = caps.site();
     let mut scene = SyntheticScene::grid(1).expect("translating cube");
     if held.is_some() {
         scene.view = SyntheticView::perspective(
@@ -134,16 +133,31 @@ fn arm(
         Reconstruction::Taau => scene.view.with_reconstruction(true),
         _ => scene.view,
     };
+    let source = Source {
+        view: scene.view,
+        held,
+    };
     let extent = [u32::try_from(EDGE).expect("fixture extent") * factor; 2];
+    let frames = if held.is_some() { HELD_FRAMES } else { FRAMES };
+    film(caps, queue, mode, scene, source, extent, frames)
+}
+
+/// So many pictures of a scene, drawn at the size they are shown, one tick apart.
+pub(super) fn film(
+    caps: &DeviceCapabilities,
+    queue: &wgpu::Queue,
+    mode: Reconstruction,
+    scene: SyntheticScene,
+    source: impl SceneSource<SourceTick>,
+    extent: [u32; 2],
+    frames: u16,
+) -> Vec<Vec<u8>> {
+    let device = caps.site();
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let texture = support::drawable(device, format, extent);
     let surface = SurfaceOutput {
         view: &texture,
         extent,
-    };
-    let source = Source {
-        view: scene.view,
-        held,
     };
     let mut host = pollster::block_on(Box::pin(FrameHost::new(
         caps,
@@ -161,12 +175,11 @@ fn arm(
     assert_eq!(host.reconstruction(), mode);
     host.enable_submitted_capture_from(0, CaptureLimits::default(), CaptureSource::Sdr)
         .expect("submitted SDR tap");
-    let frames = if held.is_some() { HELD_FRAMES } else { FRAMES };
     (1..=frames)
         .map(|tick| {
             let report = host
                 .drive(Duration::from_millis(u64::from(tick)), Some(&surface))
-                .expect("translating frame");
+                .expect("fixture frame");
             assert!(report.surface_presented);
             thrum_test_support::wait::until("fixture image", Duration::from_secs(10), || {
                 device.poll(wgpu::PollType::Poll).expect("poll fixture");
@@ -181,7 +194,7 @@ fn arm(
 }
 
 /// The light the display gives off for a stored step, and the step that gives off that light.
-fn light(step: u8) -> f64 {
+pub(super) fn light(step: u8) -> f64 {
     let value = f64::from(step) / 255.0;
     if value <= 0.04045 {
         value / 12.92

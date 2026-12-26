@@ -134,9 +134,9 @@ probes, with the 2021 paper's probe relocation and scrolling grids.
   middle of a quad lies past it. The Sun's shadow is filtered by the same four. A call that shares may stand behind no
   branch that a single pixel decides, so such a branch asks `quad_any` first. A browser can't prove that and is told not
   to try (`for_browser` in `shaders.rs`).
-- **Mirrors that blur by more than two pixels follow one ray for a quad.** It leaves from another of the four pixels in
-  each picture. A pixel whose own ray meets another surface at that distance follows its own. Without both, what a floor
-  reflects ends in steps of two pixels.
+- **Every pixel follows its own ray to what it mirrors**, also where the surface blurs it. One ray for a quad took up to
+  0.4 ms more at 2304 × 1490, not less. It met what lies close by from one of the four pixels and missed it from the next,
+  so brushed metal pulsed as the ray went from pixel to pixel, and what a floor reflects ended in steps.
 - **One storage buffer and one image hold all that is read**, because a browser's pass may read no more than sixteen
   images and twelve uniform buffers. A probe's place takes four bytes there. What only its own updates need, 48 bytes, is in a
   buffer that no drawing pass binds. The distances of four probes share a tile, one to a channel
