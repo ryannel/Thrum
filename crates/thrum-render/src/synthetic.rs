@@ -2395,34 +2395,12 @@ impl OffscreenTarget {
             [&scene_view, &depth, &motion_view, &reactive_view],
             native.as_deref(),
         )?;
-        let bloom = prepared.prepare_bloom_target(
-            device,
-            &textures,
-            &ids,
-            &scene_view,
-            &temporal,
-            native.as_deref(),
-            taau.as_ref(),
-        )?;
-        let eye = prepared.prepare_eye_target(
-            device,
-            [
-                bloom.as_ref().map(camera_bloom::BloomTarget::input_view),
-                native.as_deref().map(NativeBinding::output_view),
-                taau.as_ref().map(|taau| &taau.output),
-            ],
-            &scene_view,
-        );
-        let display = prepared.prepare_target_display(
-            device,
-            &ids,
-            &scene_view,
-            &motion_view,
-            &temporal,
-            native.as_deref(),
-            taau.as_ref(),
-            bloom.as_ref(),
-        )?;
+        let picture =
+            ids.pre_tone_view(&scene_view, &temporal, native.as_deref(), taau.as_ref())?;
+        let bloom = prepared.prepare_bloom_target(device, &textures, &ids, picture)?;
+        let eye = prepared.prepare_eye_target(device, picture);
+        let display =
+            prepared.prepare_target_display(device, &ids, picture, &motion_view, bloom.as_ref())?;
         let aux = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("synthetic target view aux"),
             contents: &prepared

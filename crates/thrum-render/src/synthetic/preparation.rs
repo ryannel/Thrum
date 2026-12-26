@@ -1011,6 +1011,7 @@ impl PreparedSynthetic {
                 device,
                 PipelineRole::Display.pipeline_key(generation, SYNTHETIC_REVISION),
                 scene.lens,
+                camera_chain.bloom,
             )
             .with_prepared_draws(prepared_draws)
         };

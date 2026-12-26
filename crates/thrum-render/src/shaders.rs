@@ -749,7 +749,10 @@ shader_catalog! {
         wgsl!("synthetic/screen_occlusion.wgsl"),
         wgsl!("synthetic/screen_bounce.wgsl"),
     );
-    CameraBloom => wgsl!("synthetic/camera_bloom.wgsl");
+    CameraBloom => concat!(
+        wgsl!("synthetic/camera_bloom/source.wgsl"),
+        wgsl!("synthetic/camera_bloom.wgsl"),
+    );
     CameraEye => concat!(
         wgsl!(@lighting_constants),
         include_str!(concat!(env!("OUT_DIR"), "/exposure_modes.wgsl")),
@@ -776,6 +779,7 @@ shader_catalog! {
     Reference => wgsl!("synthetic/reference.wgsl");
     DisplayReferred => crate::synthetic::display::DISPLAY_REFERRED_SHADER;
     Display => crate::synthetic::display::SHADER;
+    DisplayGlow => crate::synthetic::display::GLOW_SHADER;
     DisplayPattern => wgsl!("synthetic/display/capture_pattern.wgsl");
     Stars => crate::synthetic::stars::shader_source();
     VolumeStars => format!(

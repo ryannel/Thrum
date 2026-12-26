@@ -59,6 +59,7 @@ fn identity_pre_tone_rebind_preserves_exact_linear_and_sdr_bytes_and_rejects_for
                         colour: &target.scene_view,
                         motion: &target.motion_view,
                         exposure: &prepared.exposure.samples,
+                        glow: None,
                     },
                 )
                 .unwrap();
@@ -77,6 +78,7 @@ fn identity_pre_tone_rebind_preserves_exact_linear_and_sdr_bytes_and_rejects_for
                         colour: &foreign.scene_view,
                         motion: &foreign.motion_view,
                         exposure: &prepared.exposure.samples,
+                        glow: None,
                     },
                 )
                 .unwrap();
@@ -184,6 +186,7 @@ fn prepared_reconstruction_texture_uses_declared_copy_to_tone_hazard_and_same_sd
             motion,
             motion_extent: [65, 37],
             exposure,
+            glow: None,
             extent: [65, 37],
         };
         let (output, consumer) = stage.append_graph(&mut graph, &input, None, true).unwrap();
@@ -215,6 +218,7 @@ fn prepared_reconstruction_texture_uses_declared_copy_to_tone_hazard_and_same_sd
                     colour: &colour_view,
                     motion: &linear.motion_view,
                     exposure: &prepared.exposure.samples,
+                    glow: None,
                 },
             )
             .unwrap();

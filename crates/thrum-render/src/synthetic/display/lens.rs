@@ -17,7 +17,7 @@ const ROUGH: f32 = 0.1;
 
 /// The text a display pass draws a lens with.
 #[derive(Clone, Copy, Debug)]
-pub struct LensShader(fn() -> String);
+pub struct LensShader(fn(bool) -> String);
 
 impl LensShader {
     /// The engine's lens. Naming it is what links its text.
@@ -26,15 +26,20 @@ impl LensShader {
         Self(source)
     }
 
-    pub(super) fn source(self) -> String {
-        (self.0)()
+    pub(super) fn source(self, glow: bool) -> String {
+        (self.0)(glow)
     }
 }
 
-pub(crate) fn source() -> String {
+/// The text of a display through the lens, of a picture with a glow or without one.
+pub(crate) fn source(glow: bool) -> String {
+    let display = if glow {
+        display_text!(wgsl!("synthetic/display/lens.wgsl"), glow)
+    } else {
+        display_text!(wgsl!("synthetic/display/lens.wgsl"))
+    };
     format!(
-        "const LENS_BEND: f32 = {BEND:?};\nconst LENS_FRINGE: f32 = {FRINGE:?};\nconst LENS_GRAIN: f32 = {GRAIN:?};\nconst LENS_ROUGH: f32 = {ROUGH:?};\n{}",
-        display_text!(wgsl!("synthetic/display/lens.wgsl")),
+        "const LENS_BEND: f32 = {BEND:?};\nconst LENS_FRINGE: f32 = {FRINGE:?};\nconst LENS_GRAIN: f32 = {GRAIN:?};\nconst LENS_ROUGH: f32 = {ROUGH:?};\n{display}",
     )
 }
 

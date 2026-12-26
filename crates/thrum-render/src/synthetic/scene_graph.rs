@@ -964,8 +964,7 @@ impl super::SyntheticTargetInputs {
                 pre_tone_last,
                 pre_tone.extent,
             )?;
-            pre_tone.colour = bloom.output.clone();
-            pre_tone_last = bloom.composite_pass;
+            pre_tone.glow = bloom.mips.first().cloned();
             Some(bloom)
         } else {
             None
@@ -981,6 +980,23 @@ impl super::SyntheticTargetInputs {
         )?;
         if let Some(eye) = eye {
             graph.dependency(eye, display_pass)?;
+        }
+        // What only the next picture reads comes after all that this one still computes, and then runs
+        // beside its last passes, which draw. Water and glass read this picture's contact shade, so with
+        // them it comes before.
+        let shade = screen_occlusion
+            .iter()
+            .filter(|_| late.first.is_none())
+            .flat_map(|(_, passes)| *passes);
+        let for_the_next: Vec<_> = shade.chain(screen_reflection_copy).collect();
+        for pass in &for_the_next {
+            let computed = [taau.as_ref().map(|taau| taau.pass), eye, early_stars];
+            for before in computed.into_iter().flatten() {
+                graph.dependency(before, *pass)?;
+            }
+        }
+        if let (Some(bloom), Some(glow)) = (&bloom, &pre_tone.glow) {
+            graph.select_producer(bloom.last, display_pass, glow)?;
         }
         if pre_tone_last != colour_producer {
             graph.select_producer(pre_tone_last, display_pass, &pre_tone.colour)?;
@@ -1219,6 +1235,7 @@ impl super::SyntheticTargetInputs {
             motion: motion.clone(),
             motion_extent: extent,
             exposure: exposure.clone(),
+            glow: None,
             extent: native.map_or(extent, |provider| provider.extent),
         })
     }
@@ -1274,6 +1291,7 @@ impl super::SyntheticTargetInputs {
                             AccessKind::UniformRead,
                         ),
                     ]);
+                    pass.accesses.extend(pre_tone.glow_read());
                     pass.accesses.extend_from_slice(interface_reads);
                 }
                 Ok((surface, pass))

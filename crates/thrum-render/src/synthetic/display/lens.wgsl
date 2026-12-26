@@ -4,7 +4,8 @@
 @group(0) @binding(4) var<uniform> lens: array<vec4<f32>, 2>;
 
 fn lens_read(from_middle: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
-    return textureSampleLevel(scene, lens_filter, from_middle / size + 0.5, 0.0).rgb;
+    let uv = from_middle / size + 0.5;
+    return picture_glow(textureSampleLevel(scene, lens_filter, uv, 0.0).rgb, uv);
 }
 
 // The scene's colour for a point of the picture, in pixels. A bent picture keeps its corners, so
