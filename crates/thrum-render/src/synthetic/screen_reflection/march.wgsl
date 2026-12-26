@@ -7,8 +7,8 @@
 //
 // Where a surface blurs what it reflects by more than two pixels lie apart, the four pixels of a quad
 // follow one ray between them, a quarter of its way each, and each then looks up what its own ray
-// meets at that distance. A mirror's pixels each follow their own ray. Expects `forward/quad.wgsl` and
-// `kept.wgsl`.
+// meets at that distance. A mirror's pixels each follow their own ray, and so does a pixel that finds
+// another surface there. Expects `forward/quad.wgsl` and `kept.wgsl`.
 struct ScreenReflectionFrame {
     // World to the kept frame's raster clip space, and back.
     kept_view_proj: mat4x4<f32>,
@@ -356,6 +356,7 @@ fn screen_reflection(
     let budget = reflection_frame.params.y;
     let to_eye = normalize(quad_sum(vec4<f32>(v, 0.0)).xyz);
     let along = reflect(-to_eye, surface.normal);
+    // Whether the pixels of the quad share what they met, and whether this one searches by itself.
     var divided = quad_shares;
     if divided {
         if !quad_any(wanted) {
@@ -363,8 +364,16 @@ fn screen_reflection(
         }
         divided = reflection_blurs(roughness, ray, along);
     }
+    var alone = !divided;
+    // How far from the eye along the view lies what the pixel meets.
+    var view_depth = 0.0;
     if divided {
-        met = reflection_march(surface.position, surface.normal, along,
+        // The ray leaves from another of the four pixels in each picture. From their middle it would always
+        // find, or always miss, what ends inside the quad, and the end would run in steps of two pixels.
+        let mine = select(0.0, 1.0, quad_number() == ((3u * reflection_frame.extent_phase_valid.z) & 3u));
+        let beside = quad_sum(mine * vec4<f32>(world_position - surface.position, 0.0)).xyz;
+        let start = surface.position + quad_first(round(beside * QUAD_STEPS)) / QUAD_STEPS;
+        met = reflection_march(start, surface.normal, along,
             0.25 * quad_sum(reflection_own_motion), f32(quad_number()), 4.0, u32(ceil(REFLECTION_QUARTER * budget)));
         // The first part that met something speaks for all.
         let who = u32(round(quad_sum(vec4<f32>(select(0.0, f32(1u << quad_number()), met.found))).x));
@@ -375,7 +384,23 @@ fn screen_reflection(
         let where_met = quad_sum(speaks * vec4<f32>(met.place, met.texel));
         let how_met = quad_sum(speaks * vec4<f32>(met.travelled, met.spent, select(0.0, 1.0, met.behind), 0.0));
         met = ReflectionMeeting(true, how_met.z > 0.5, round(where_met.zw), where_met.xy, how_met.x, how_met.y);
-    } else {
+        view_depth = reflection_view_depth(kept_depth(textureLoad(reflection_image, vec2<i32>(met.texel), 0).xy));
+        // Each pixel looks as far along its own ray. Where it finds another surface there, the end of one
+        // runs between the two rays, and the pixel follows its own.
+        let theirs = reflection_frame.kept_view_proj * vec4<f32>(start + along * met.travelled, 1.0);
+        let own = reflection_frame.kept_view_proj * vec4<f32>(world_position + ray * met.travelled, 1.0);
+        if min(theirs.w, own.w) > 0.05 {
+            let turned = (own.xy / own.w - theirs.xy / theirs.w) * vec2<f32>(0.5, -0.5) * extent;
+            let place = clamp(met.place + turned, vec2<f32>(0.0), extent - 0.001);
+            let there = kept_depth(textureLoad(reflection_image, vec2<i32>(place), 0).xy);
+            view_depth = max(view_depth + own.w - theirs.w, 0.01);
+            alone = there <= 0.0
+                || abs(reflection_view_depth(there) - view_depth) > max(reflection_frame.params.z, 0.05 * view_depth);
+            met.place = place;
+        }
+        divided = !quad_any(alone);
+    }
+    if alone {
         if !wanted {
             return vec4<f32>(0.0);
         }
@@ -386,25 +411,16 @@ fn screen_reflection(
     }
 
     let kept = textureLoad(reflection_image, vec2<i32>(met.texel), 0).xy;
-    var view_depth = reflection_view_depth(kept_depth(kept));
+    if alone {
+        view_depth = reflection_view_depth(kept_depth(kept));
+    }
     let blur_px = min(roughness * roughness * met.travelled / (view_depth * reflection_frame.pixel.x),
         REFLECTION_MAX_BLUR * extent.y);
-    // The pixels of a quad met one place between them. Each looks as far along its own ray.
-    var place = met.place;
-    if divided {
-        let theirs = reflection_frame.kept_view_proj * vec4<f32>(surface.position + along * met.travelled, 1.0);
-        let own = reflection_frame.kept_view_proj * vec4<f32>(world_position + ray * met.travelled, 1.0);
-        if min(theirs.w, own.w) > 0.05 {
-            let turned = (own.xy / own.w - theirs.xy / theirs.w) * vec2<f32>(0.5, -0.5) * extent;
-            place = clamp(place + turned, vec2<f32>(0.0), extent - 0.001);
-            view_depth = max(view_depth + own.w - theirs.w, 0.01);
-        }
-    }
     let fade = own_fade * (1.0 - kept_moved(kept)) * (1.0 - smoothstep(0.75, 1.0, met.spent))
         * screen_reflection_fade(met.place / extent, roughness, roughness_limit, dot(ray, v),
             met.travelled / reflection_frame.params.w);
     let stored = reflection_sample_colour(
-        kept_colour(kept), place, view_depth, blur_px, met.behind, floor(pixel_position.xy), divided);
+        kept_colour(kept), met.place, view_depth, blur_px, met.behind, floor(pixel_position.xy), divided);
     let radiance = stored.rgb / max(reflection_exposure.x, 1e-30);
     // One ray that lands on a lamp's body stands for a whole lobe on a rougher surface, and draws a
     // speck there. The lamp's own highlight already shows its light, so only a smooth surface

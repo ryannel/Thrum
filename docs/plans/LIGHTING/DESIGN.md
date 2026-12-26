@@ -131,9 +131,12 @@ probes, with the 2021 paper's probe relocation and scrolling grids.
 - **The four pixels of a quad read two of the eight probes each** and add up what they found by the slopes between them
   (`forward/quad.wgsl`, `probe_volume/in_quad.wgsl`). They share where they lie within 10 cm of their middle and face
   one way, and otherwise each reads all eight. A wider limit let daylight into a closed room: at the end of a wall the
-  middle of a quad lies past it. The Sun's shadow is filtered by the same four, and mirrors that blur by more than two
-  pixels follow one ray between them. A call that shares may stand behind no branch that a single pixel decides, so
-  such a branch asks `quad_any` first. A browser can't prove that and is told not to try (`for_browser` in `shaders.rs`).
+  middle of a quad lies past it. The Sun's shadow is filtered by the same four. A call that shares may stand behind no
+  branch that a single pixel decides, so such a branch asks `quad_any` first. A browser can't prove that and is told not
+  to try (`for_browser` in `shaders.rs`).
+- **Mirrors that blur by more than two pixels follow one ray for a quad.** It leaves from another of the four pixels in
+  each picture. A pixel whose own ray meets another surface at that distance follows its own. Without both, what a floor
+  reflects ends in steps of two pixels.
 - **One storage buffer and one image hold all that is read**, because a browser's pass may read no more than sixteen
   images and twelve uniform buffers. A probe's place takes four bytes there. What only its own updates need, 48 bytes, is in a
   buffer that no drawing pass binds. The distances of four probes share a tile, one to a channel
