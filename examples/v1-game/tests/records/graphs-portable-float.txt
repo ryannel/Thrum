@@ -269,7 +269,7 @@ V1 surface present
 +   texture 32x24 4 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect before tone 4: cloud internal field
 +   volume 64x64x64 7 mips Rgba8Unorm, imported (transient descriptor requires one layer and mip), here only
 +   buffer 16400 bytes, imported, here only
-+   buffer 448 bytes, imported, to effect before tone 4: cloud internal field
++   buffer 464 bytes, imported, to effect before tone 4: cloud internal field
 +   texture 32x24 4 layers Rgba16Float, history (transient descriptor requires one layer and mip), to effect after 2: cloud resolve
 +   texture 32x24 4 layers Rgba16Float, history (transient descriptor requires one layer and mip), to effect after 2: cloud resolve
 +   buffer 4 bytes, history, to effect after 2: cloud resolve
