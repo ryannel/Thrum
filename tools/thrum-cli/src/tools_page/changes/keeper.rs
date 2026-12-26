@@ -255,7 +255,16 @@ fn run(errand: Errand, broker: &Mutex<Broker>, mut desk: Option<&mut Desk>) {
             };
             let rows: Vec<_> = stand
                 .iter()
-                .map(|change| change.told(&client, Some(&spot(&mut desk, change))))
+                .map(|change| {
+                    // A place that does not take this value says so before anybody presses Keep.
+                    let source = spot(&mut desk, change).and_then(|spot| {
+                        let written = spot.write(&change.last().to);
+                        written
+                            .map_err(|why| format!("{}: {why}", spot.at()))
+                            .map(|_| spot)
+                    });
+                    change.told(&client, Some(&source))
+                })
                 .collect();
             let kept: Vec<_> = kept
                 .iter()

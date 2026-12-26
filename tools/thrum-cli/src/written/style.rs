@@ -4,18 +4,22 @@ use serde_json::Value;
 
 use super::{Form, Whole, number_of};
 
+const SUFFIXES: [&str; 14] = [
+    "f32", "f64", "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128",
+    "isize",
+];
+
 /// Whether a whole number is one that the integer type of this name holds.
 fn fits(number: &str, of: &str) -> bool {
     let Ok(number) = number.parse::<i128>() else {
         return false;
     };
     let (least, most) = match of {
-        "" => return true,
+        "" | "i128" => return true,
         "i8" => (i8::MIN.into(), i8::MAX.into()),
         "i16" => (i16::MIN.into(), i16::MAX.into()),
         "i32" => (i32::MIN.into(), i32::MAX.into()),
         "i64" | "isize" => (i64::MIN.into(), i64::MAX.into()),
-        "i128" => return true,
         "u8" => (0, u8::MAX.into()),
         "u16" => (0, u16::MAX.into()),
         "u32" => (0, u32::MAX.into()),
@@ -30,17 +34,19 @@ fn fits(number: &str, of: &str) -> bool {
 /// `new` in place of `old`: with its suffix, its separators and its decimal point.
 fn number(old: &str, new: &str, whole: &Whole) -> Result<String, String> {
     let bare = old.trim_start_matches(['-', ' ']);
-    let literal =
-        syn::parse_str::<syn::Lit>(bare).map_err(|_| "it is no number that can be read")?;
-    let (suffix, float) = match &literal {
-        syn::Lit::Int(whole) => (whole.suffix(), whole.suffix().starts_with('f')),
-        syn::Lit::Float(part) => (part.suffix(), true),
-        _ => return Err("the source has no number there".into()),
-    };
+    // It is read by hand and not as Rust, whose reader keeps every text that it is given.
+    let of_two = bare
+        .get(..2)
+        .is_some_and(|start| matches!(start, "0x" | "0b" | "0o"));
+    let suffix = SUFFIXES
+        .into_iter()
+        .find(|suffix| !(of_two && suffix.starts_with('f')) && bare.ends_with(suffix))
+        .unwrap_or_default();
     let digits = &bare[..bare.len() - suffix.len()];
     // `1.0_f32` keeps the line before its suffix.
     let tail = &bare[digits.trim_end_matches('_').len()..];
     let digits = digits.trim_end_matches('_');
+    let float = suffix.starts_with('f') || !of_two && digits.contains(['.', 'e', 'E']);
     let point = new.contains('.');
     let of = match whole {
         _ if float => None,

@@ -408,6 +408,7 @@ fn yard(mut entities: Entities) {
 
 /// What the line of the yard that has this in it becomes when a field is kept, and what is said before.
 fn yard(like: &str, of: &str, held: Value, to: Value) -> Result<(String, Option<String>), String> {
+    let [held, to] = &[held, to];
     let root = Scratch::new("yard");
     fs::create_dir_all(root.join("src")).unwrap();
     fs::write(root.join("src/rules.rs"), YARD).unwrap();
@@ -420,9 +421,9 @@ fn yard(like: &str, of: &str, held: Value, to: Value) -> Result<(String, Option<
         of_line: 1,
         ..Thing::default()
     };
-    let spot = sources.component(&thing, component, &field, &held)?;
-    spot.write(&to)?;
-    Ok((kept(&root, &sources, &spot, &to), spot.also))
+    let spot = sources.component(&thing, component, &field, held)?;
+    spot.write(to)?;
+    Ok((kept(&root, &sources, &spot, to), spot.also))
 }
 
 fn at(x: f64, y: f64, z: f64) -> Value {

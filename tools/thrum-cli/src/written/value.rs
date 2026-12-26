@@ -273,7 +273,7 @@ impl Sources {
         for (within, bundle) in from_line.chain(prefab) {
             match self.search(within, bundle, &asked, 0)? {
                 Some(Found::Said(within, said, rest)) => {
-                    return self.value(within, said, &asked, rest);
+                    return self.value(&within, said, &asked, rest);
                 }
                 Some(Found::Unsaid(within, made)) => unsaid = unsaid.or(Some((within, made))),
                 None => {}
@@ -306,6 +306,11 @@ impl Sources {
             ),
             _ => ("Look", "look", ".look(Look::standard())"),
         };
+        let place = if component == "Look" {
+            "to the game"
+        } else {
+            "to the scene"
+        };
         let field = [field.to_owned()];
         let asked = Asked {
             component,
@@ -314,7 +319,7 @@ impl Sources {
         };
         let Some((file, line)) = line else {
             return Err(format!(
-                "no line of src names it. Write `{usual}` there, and it has a place"
+                "no line of src names it. Add `{usual}` {place}, and it has one"
             ));
         };
         let at = self
@@ -329,7 +334,7 @@ impl Sources {
             return Err(format!("{file}:{line} no longer has the call that says it"));
         };
         match self.search(Within::new(at, *body), said, &asked, 0)? {
-            Some(Found::Said(within, said, rest)) => self.value(within, said, &asked, rest),
+            Some(Found::Said(within, said, rest)) => self.value(&within, said, &asked, rest),
             Some(Found::Unsaid(within, made)) => self.addition(&within, made, &asked),
             None => Err(format!(
                 "{}:{line} says {}",
@@ -367,7 +372,7 @@ impl Sources {
                     "{many} lines of src give {name}, and this is the first of them"
                 ));
             }
-            return self.value(within, said, &asked, rest);
+            return self.value(&within, said, &asked, rest);
         }
         Err(format!(
             "no line of src that gives {name} says {} of it",
@@ -459,7 +464,7 @@ impl Sources {
         let place = matches!(asked.component, "Transform2d" | "Transform3d") && field == "position";
         let taking = within.taking(taken(asked.component));
         let said = |arg: Option<&&'a Expr>, followed| {
-            Ok(arg.map(|arg| Found::Said(taking.clone(), *arg, followed)))
+            Ok(arg.map(|arg| Found::Said(taking.clone(), arg, followed)))
         };
         // The last call has the last word.
         for call in calls.iter().rev() {
@@ -711,7 +716,7 @@ impl Sources {
     /// Follow an expression to the number that it is.
     fn value<'a>(
         &'a self,
-        within: Within<'a>,
+        within: &Within<'a>,
         said: &'a Expr,
         asked: &Asked<'_>,
         followed: usize,
@@ -735,7 +740,7 @@ impl Sources {
     }
 
     /// The number that an expression in a file is, for a setting.
-    pub(super) fn scalar<'a>(&'a self, within: Within<'a>, said: &'a Expr) -> Told<Spot> {
+    pub(super) fn scalar<'a>(&'a self, within: &Within<'a>, said: &'a Expr) -> Told<Spot> {
         let asked = Asked {
             component: "",
             field: &[],
@@ -864,31 +869,31 @@ fn only<'a>(args: &[&'a Expr], asked: &Asked<'_>) -> Option<&'a Expr> {
 impl Sources {
     fn to<'a>(
         &'a self,
-        within: Within<'a>,
+        within: &Within<'a>,
         expr: &'a Expr,
         asked: &Asked<'_>,
         rest: &[String],
         depth: usize,
     ) -> Told<Spot> {
         let expr = bare(expr);
-        let refused = || self.works_out(&within, expr);
+        let refused = || self.works_out(within, expr);
         if depth > 16 {
             return Err(refused());
         }
         if rest.is_empty() && number(expr).is_some() {
             let whole = within.whole.clone();
-            return Ok(self.found(&within, expr, Form::Number { whole }));
+            return Ok(self.found(within, expr, Form::Number { whole }));
         }
         if rest.is_empty()
             && let Expr::Lit(lit) = expr
             && matches!(lit.lit, Lit::Bool(_))
         {
-            return Ok(self.found(&within, expr, Form::Flag));
+            return Ok(self.found(within, expr, Form::Flag));
         }
         let part = rest.first().map(String::as_str);
         // One part of it is what is asked for, which stands where a number without a point is this.
         let on = |said: Option<&'a Expr>, whole: Whole| match said {
-            Some(said) => self.to(within.taking(whole), said, asked, &rest[1..], depth + 1),
+            Some(said) => self.to(&within.taking(whole), said, asked, &rest[1..], depth + 1),
             None => Err(refused()),
         };
         match expr {
@@ -898,12 +903,12 @@ impl Sources {
             {
                 if two(&path.path).0 == "Color" {
                     let form = colour(asked, part).ok_or_else(refused)?;
-                    return Ok(self.found(&within, expr, form));
+                    return Ok(self.found(within, expr, form));
                 }
-                if let Some((there, said)) = self.behind(&within, &path.path)? {
-                    return self.to(there, said, asked, rest, depth + 1);
+                if let Some((there, said)) = self.behind(within, &path.path)? {
+                    return self.to(&there, said, asked, rest, depth + 1);
                 }
-                self.row(&within, &last(&path.path), asked, rest, depth)
+                self.row(within, &last(&path.path), asked, rest, depth)
                     .unwrap_or_else(|| Err(refused()))
             }
             Expr::Struct(made) => {
@@ -928,7 +933,7 @@ impl Sources {
                         if call.args.len() == 1 =>
                     {
                         let there = within.taking(Whole::Any);
-                        self.to(there, &call.args[0], asked, rest, depth + 1)
+                        self.to(&there, &call.args[0], asked, rest, depth + 1)
                     }
                     ("", "vec2" | "vec3", Some(part))
                     | ("Vec2" | "Vec3", "lit" | "new", Some(part)) => {
@@ -948,14 +953,14 @@ impl Sources {
                         let (Some(channel), Some(said)) = (channel, said) else {
                             return Err(refused());
                         };
-                        Ok(self.found(&within, bare(said), Form::Hex { channel }))
+                        Ok(self.found(within, bare(said), Form::Hex { channel }))
                     }
                     _ => Err(refused()),
                 }
             }
             Expr::MethodCall(call) if call.method == "into" => {
                 let there = within.taking(Whole::Any);
-                self.to(there, &call.receiver, asked, rest, depth + 1)
+                self.to(&there, &call.receiver, asked, rest, depth + 1)
             }
             _ => Err(refused()),
         }
@@ -1011,7 +1016,7 @@ impl Sources {
         };
         // The row is this thing's alone, whatever else the line made.
         there.others = None;
-        Some(self.to(there, within_row(row, &at)?, asked, rest, depth + 1))
+        Some(self.to(&there, within_row(row, &at)?, asked, rest, depth + 1))
     }
 }
 

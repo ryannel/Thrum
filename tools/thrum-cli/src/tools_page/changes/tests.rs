@@ -67,7 +67,8 @@ impl Table {
                 }
                 "entity" | "set_component" if !self.lamp_lives => {
                     let gone = json!({"id": request["id"], "error": "entity is no longer alive"});
-                    answers += &format!("{gone}\n");
+                    answers += &gone.to_string();
+                    answers.push('\n');
                     continue;
                 }
                 "entity" => {

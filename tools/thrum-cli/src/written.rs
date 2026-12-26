@@ -232,7 +232,7 @@ impl Sources {
         if !attr.path().is_ident("slider") {
             return Ok(self.spot(at, &default, form));
         }
-        self.scalar(value::Within::file(at), &default)
+        self.scalar(&value::Within::file(at), &default)
     }
 
     /// Where a `default = ..` goes in an attribute that has none.
