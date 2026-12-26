@@ -93,7 +93,7 @@ synthetic forward opaque
   buffer 144 bytes, imported, here only
   buffer 208 bytes, imported, here only
   buffer 1008 bytes, imported, here only
-  buffer 192 bytes, imported, here only
+  buffer 256 bytes, imported, here only
   texture 1x1 Rgba8UnormSrgb, imported (retained/imported/history), here only
   texture 1x1 Rgba8Unorm, imported (retained/imported/history), here only
   texture 1x1 Rgba8Unorm, imported (retained/imported/history), here only
@@ -301,8 +301,8 @@ V1 surface present
 +   buffer 480 bytes, imported, here only
 +   buffer 8041040 bytes, history, here only
 @ synthetic forward opaque
--   buffer 192 bytes, imported, here only
-+   buffer 48 bytes, imported, here only
+-   buffer 256 bytes, imported, here only
++   buffer 64 bytes, imported, here only
 +   buffer 8 bytes, imported, here only
 +   buffer 4 bytes, imported, here only
 @ synthetic forward opaque
@@ -475,7 +475,7 @@ V1 surface present
 +   texture 64x48 Rgba16Float, history (retained/imported/history), here only
 +   texture 64x48 R32Float, history (retained/imported/history), here only
 +   texture 64x48 R32Float, history (retained/imported/history), here only
-+   buffer 240 bytes, imported, here only
++   buffer 256 bytes, imported, here only
 +   buffer 32 bytes, history, here only
 
 == valley reference resolved=Reference: as valley stars resolved=Off, but
@@ -492,7 +492,7 @@ V1 surface present
 +   texture 64x48 Rgba16Float, transient slot 5 (sampled/copied/native/storage input), to V1 surface present
 +   texture 64x48 Rgba32Float, history (retained/imported/history), here only
 +   texture 64x48 Rgba32Float, history (retained/imported/history), here only
-+   buffer 240 bytes, imported, here only
++   buffer 256 bytes, imported, here only
 
 == exit cooked entities resolved=Off: as valley stars resolved=Off, but
 @ atmosphere transmittance
@@ -579,8 +579,8 @@ V1 surface present
 -   buffer 288 bytes, imported, here only
 +   buffer 1920 bytes, imported, here only
 @ synthetic forward opaque
--   buffer 192 bytes, imported, here only
-+   buffer 48 bytes, imported, here only
+-   buffer 256 bytes, imported, here only
++   buffer 64 bytes, imported, here only
 +   buffer 8 bytes, imported, here only
 +   buffer 4 bytes, imported, here only
 @ camera culling stats
