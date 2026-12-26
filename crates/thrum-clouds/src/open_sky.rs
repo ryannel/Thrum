@@ -19,7 +19,7 @@ const LIGHT_SECONDS: u32 = 16;
 
 /// A ray's step has doubled after this many samples. The few rays that pass many distant clouds
 /// set the time of all of them.
-const STEPS_TO_DOUBLE: u32 = 12;
+const STEPS_TO_DOUBLE: u32 = 8;
 
 /// The percentage of the usual sunlight that lit clouds return, so that a heap with the Sun behind
 /// the viewer is white beside sunlit ground.

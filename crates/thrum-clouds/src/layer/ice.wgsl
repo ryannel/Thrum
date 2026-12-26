@@ -10,12 +10,14 @@ const ICE_PERIOD: f32 = 52000.0;
 fn cloud_ice_depth(at: vec2<f32>, footprint: f32) -> f32 {
     let p = at / ICE_PERIOD;
     let level = erosion_mip(footprint, ICE_PERIOD / 128.0);
+    // Half of the sky has no ice, and its first read says so.
+    let broad = textureSampleLevel(shape_noise, noise_sampler, vec3(p.x, 0.11, p.y), level).r;
+    let share = smoothstep(0.42, 0.78, broad);
+    if share <= 0.0 { return 0.0; }
     let bend = textureSampleLevel(shape_noise, noise_sampler, vec3(p.x * 2.0, 0.37, p.y * 2.0), level + 1.0).ar - 0.5;
     let q = p + 0.045 * bend;
-    let broad = textureSampleLevel(shape_noise, noise_sampler, vec3(q.x, 0.11, q.y), level).r;
     let comb = textureSampleLevel(shape_noise, noise_sampler, vec3(q.x * 2.0, 0.63, q.y * 9.0), level + 1.5).r;
     let fray = textureSampleLevel(shape_noise, noise_sampler, vec3(q.x * 7.0, 0.27, q.y * 25.0), level + 3.0).r;
-    let share = smoothstep(0.42, 0.78, broad);
     let fibre = smoothstep(0.30, 0.85, 0.62 * comb + 0.38 * fray);
     return cloud.high.x * share * (0.10 + 0.90 * fibre);
 }
