@@ -11,11 +11,31 @@ const RAIN: f32 = 40.0;
 const REACH: [f32; 2] = [1400.0, 2600.0];
 
 /// The thunderhead that a rule called up, as it is now.
+/// ```
+/// use thrum::{Thunderhead, prelude::*};
+/// let mut weather = Weather::fair();
+/// assert!(weather.thunderhead().is_none());
+/// weather.call_thunderhead(vec3(900, 0, 0), seconds(60));
+/// let thunderhead: Thunderhead = weather.thunderhead().expect("one was called");
+/// assert!(thunderhead.grown < 1);
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Thunderhead {
     /// The place on the ground under its middle. The height is zero.
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut weather = Weather::fair();
+    /// weather.call_thunderhead(vec3(900, 40, 0), seconds(60));
+    /// assert_eq!(weather.thunderhead().expect("one was called").position.y, 0);
+    /// ```
     pub position: Vec3,
     /// How far it has grown, from 0 to 1. It falls again as the cloud thins away.
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut weather = Weather::fair();
+    /// weather.call_thunderhead(vec3(900, 0, 0), seconds(60));
+    /// assert_eq!(weather.thunderhead().expect("one was called").grown, 0);
+    /// ```
     pub grown: Num,
 }
 

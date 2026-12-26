@@ -45606,6 +45606,14 @@ pub struct Thunderhead {
 ```
 
 The thunderhead that a rule called up, as it is now.
+```rust
+use thrum::{Thunderhead, prelude::*};
+let mut weather = Weather::fair();
+assert!(weather.thunderhead().is_none());
+weather.call_thunderhead(vec3(900, 0, 0), seconds(60));
+let thunderhead: Thunderhead = weather.thunderhead().expect("one was called");
+assert!(thunderhead.grown < 1);
+```
 
 Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
 
