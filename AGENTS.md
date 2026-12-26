@@ -1,5 +1,10 @@
 # Thrum — contributor instructions
 
+**Thrum has moved.** Work goes on in [thrum-engine/thrum](https://github.com/thrum-engine/thrum), whose `AGENTS.md` says where to
+pick up: the vision, the state, what is in hand and what waits for the owner. On the owner's Mac its clone is
+`/Users/ryannel/Workspace/thrum-engine`. Change nothing here. This repository keeps what came before 26 December 2026, and the
+rest of this page was true until then.
+
 Thrum is an AI-first, native-first Rust 2D and 3D game engine. These pages say what to work on and where it is:
 
 - [The vision](docs/plans/VISION.md) holds the goal. Only the owner changes it, and every decision is held against it.
