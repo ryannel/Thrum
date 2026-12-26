@@ -633,6 +633,7 @@ impl Output {
     }
 
     /// Hear one sound by itself from now on, or all of them again.
+    #[cfg(feature = "dev")]
     pub(crate) fn only(&mut self, sound: Option<&str>) -> Result<(), String> {
         if let Some(sound) = sound {
             let track = sound.split(": ").next().unwrap_or(sound);

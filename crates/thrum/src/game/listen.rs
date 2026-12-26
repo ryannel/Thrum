@@ -175,7 +175,7 @@ impl TestGame {
     }
 
     /// Hear one sound by itself from now on, or all of them again.
-    #[cfg(feature = "play")]
+    #[cfg(all(feature = "dev", feature = "play"))]
     pub(super) fn hear_only(&mut self, sound: Option<&str>) -> Result {
         let output = self.screen.speaker.get_mut().output.as_mut();
         let heard = output.map_or(Ok(()), |output| output.only(sound));

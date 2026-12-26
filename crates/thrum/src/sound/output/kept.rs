@@ -79,6 +79,7 @@ impl Kept {
     }
 
     /// Hear one sound by itself from now on, or all of them again.
+    #[cfg(feature = "dev")]
     pub(super) fn only(&mut self, sound: Option<&str>) {
         self.recorder.only(sound);
     }
