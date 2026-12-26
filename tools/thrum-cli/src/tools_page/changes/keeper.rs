@@ -242,21 +242,16 @@ fn run(errand: Errand, broker: &Mutex<Broker>, mut desk: Option<&mut Desk>) {
         Errand::Note(id) => {
             let Some(change) = find(id) else { return };
             let said = spot(&mut desk, &change).ok().map(Arc::new);
-            let mut broker = lock();
-            // Another step may have come meanwhile, of the same value.
-            let same = broker
-                .changes
-                .stand
-                .iter_mut()
-                .find(|other| other.what == change.what);
-            if let Some(same) = same {
-                same.said = said;
-            }
+            note(&mut lock().changes.stand, &change.what, said);
         }
         Errand::List { client, id } => {
-            let (stand, kept) = {
-                let broker = lock();
-                (broker.changes.stand.clone(), broker.changes.kept.clone())
+            let (stand, kept, unlisted) = {
+                let changes = &lock().changes;
+                (
+                    changes.stand.clone(),
+                    changes.kept.clone(),
+                    changes.unlisted(),
+                )
             };
             let rows: Vec<_> = stand
                 .iter()
@@ -268,11 +263,11 @@ fn run(errand: Errand, broker: &Mutex<Broker>, mut desk: Option<&mut Desk>) {
                     json!({"name": kept.what.name(), "by": who(&kept.by, &client), "from": kept.from, "to": kept.to, "at": kept.at})
                 })
                 .collect();
-            lock().reply(
-                &client,
-                id,
-                &json!({"result": {"changes": rows, "kept": kept}}),
-            );
+            let mut list = json!({"changes": rows, "kept": kept});
+            if let Some(unlisted) = unlisted {
+                list["unlisted"] = unlisted.into();
+            }
+            lock().reply(&client, id, &json!({"result": list}));
         }
         Errand::Keep { client, id, change } => {
             let Some(asked) = find(change) else {
@@ -287,7 +282,19 @@ fn run(errand: Errand, broker: &Mutex<Broker>, mut desk: Option<&mut Desk>) {
                     format!("{} cannot be kept: {why}", asked.what.name()),
                 )
             });
+            // What the source says nothing of yet may be said by what is written for this one: the sun's
+            // height is written with its bearing. That is nobody's edit to be warned of.
+            let mut unsaid = lock().changes.stand.clone();
+            unsaid.retain(|other| {
+                other.id != change && spot(&mut desk, other).is_ok_and(|spot| spot.says.is_empty())
+            });
             let kept = kept.and_then(|spot| write(&asked, &spot, broker, desk.as_deref()));
+            if kept.is_ok() {
+                for other in unsaid {
+                    let said = spot(&mut desk, &other).ok().map(Arc::new);
+                    note(&mut lock().changes.stand, &other.what, said);
+                }
+            }
             let mut broker = lock();
             match kept {
                 Ok(kept) => {
@@ -306,6 +313,13 @@ fn run(errand: Errand, broker: &Mutex<Broker>, mut desk: Option<&mut Desk>) {
                 Err(refused) => broker.reply(&client, id, &document(&refused)),
             }
         }
+    }
+}
+
+/// Remember what the source says of a value. Another step of it may have come meanwhile.
+fn note(stand: &mut [Change], what: &What, said: Option<Arc<Spot>>) {
+    if let Some(same) = stand.iter_mut().find(|other| other.what == *what) {
+        same.said = said;
     }
 }
 

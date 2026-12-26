@@ -25,6 +25,7 @@ struct Table {
     root: Scratch,
     server: Server,
     values: BTreeMap<String, Value>,
+    lamp_lives: bool,
     serial: u64,
 }
 
@@ -43,6 +44,7 @@ impl Table {
             root,
             server,
             values,
+            lamp_lives: true,
             serial: 0,
         };
         assert_eq!(table.server.bridge.exchange(&[]), "");
@@ -58,7 +60,15 @@ impl Table {
             let result = match request["request"].as_str().unwrap() {
                 "settings" => {
                     let rows = self.values.iter().filter(|(key, _)| key.contains('.'));
-                    json!({"controls": rows.map(|(key, value)| json!({"key": key, "value": value})).collect::<Vec<_>>()})
+                    let rows = rows.map(|(key, value)| {
+                        json!({"key": key, "value": value, "min": 1.0, "max": 14.0, "step": 0.5})
+                    });
+                    json!({"controls": rows.collect::<Vec<_>>()})
+                }
+                "entity" | "set_component" if !self.lamp_lives => {
+                    let gone = json!({"id": request["id"], "error": "entity is no longer alive"});
+                    answers += &format!("{gone}\n");
+                    continue;
                 }
                 "entity" => {
                     json!({"components": {"thrum::Light3d": {"lumens": self.values["lumens"], "reach": 8}}})
@@ -74,6 +84,12 @@ impl Table {
                 "set_component" => {
                     self.values
                         .insert("lumens".into(), request["value"].clone());
+                    Value::Null
+                }
+                "resource" => json!({"lit": self.values.get("lit")}),
+                "set_resource" => {
+                    let field = request["field"][0].as_str().unwrap().to_owned();
+                    self.values.insert(field, request["value"].clone());
                     Value::Null
                 }
                 other => panic!("{other}"),
@@ -250,4 +266,96 @@ fn a_change_is_kept_in_the_source_and_what_cannot_be_says_why() {
     let after = table.ask("mcp", json!({"request": "changes"}));
     assert_eq!(after["result"]["changes"].as_array().unwrap().len(), 1);
     assert_eq!(after["result"]["kept"][1]["by"], "the tools page");
+}
+
+#[test]
+fn a_thing_that_is_gone_says_so_and_undo_takes_it_off_the_list() {
+    let mut table = Table::new();
+    let lamp = json!({"request": "set_component", "entity": "7", "name": "thrum::Light3d", "field": ["lumens"], "value": 1200});
+    table.ask("page", lamp);
+    assert_eq!(table.list("page")[0].get("gone"), None);
+    table.lamp_lives = false;
+    let row = table.list("page").remove(0);
+    assert_eq!(
+        (&row["gone"], &row["at"]),
+        (&json!(true), &json!("src/rules.rs:7"))
+    );
+    let undone = table.ask(
+        "mcp",
+        json!({"request": "undo_change", "change": row["change"]}),
+    );
+    assert_eq!(
+        undone["result"],
+        json!({"undone": "Light3d.lumens", "gone": true}),
+        "{undone}"
+    );
+    assert_eq!(table.list("page").len(), 0);
+}
+
+#[test]
+fn a_change_is_what_the_game_took_and_an_empty_value_is_one_too() {
+    let mut table = Table::new();
+    table.set("page", "feel.jump", 40.0);
+    assert_eq!(table.list("page")[0]["to"], 14.0, "the end of its range");
+    table.set("page", "feel.jump", 9.6);
+    assert_eq!(table.list("page")[0]["to"], 9.5, "the next of its steps");
+    let lit =
+        json!({"request": "set_resource", "name": "game::Climb", "field": ["lit"], "value": 3});
+    table.ask("mcp", lit);
+    let row = table.list("mcp").remove(1);
+    assert_eq!(
+        (&row["name"], &row["from"], &row["to"]),
+        (&json!("Climb.lit"), &Value::Null, &json!(3))
+    );
+    assert!(row["cannot_keep"].is_string());
+    table.ask(
+        "mcp",
+        json!({"request": "undo_change", "change": row["change"]}),
+    );
+    assert_eq!(
+        (table.values["lit"].clone(), table.list("mcp").len()),
+        (Value::Null, 1)
+    );
+}
+
+#[test]
+fn a_full_list_says_that_it_misses_the_next_change() {
+    let mut table = Table::new();
+    for at in 0..super::MOST {
+        let what = super::What::Resource {
+            name: "game::Climb".into(),
+            field: vec![at.to_string()],
+        };
+        let mut broker = table.server.bridge.0.lock().unwrap();
+        broker.changes.stand.push(super::Change {
+            id: 0,
+            what,
+            steps: vec![super::Step {
+                by: "mcp".into(),
+                from: 1.into(),
+                to: 2.into(),
+            }],
+            held: Value::Null,
+            made: Value::Null,
+            now: None,
+            gone: false,
+            said: None,
+            warned: None,
+        });
+    }
+    let answer = table.ask(
+        "mcp",
+        json!({"request": "set_setting", "key": "feel.jump", "value": 9}),
+    );
+    assert!(
+        answer["unlisted"].as_str().unwrap().contains("is full"),
+        "{answer}"
+    );
+    let list = table.ask("page", json!({"request": "changes"}));
+    let list = &list["result"];
+    assert_eq!(list["changes"].as_array().unwrap().len(), super::MOST);
+    assert!(
+        list["unlisted"].as_str().unwrap().contains("misses 1"),
+        "{list}"
+    );
 }

@@ -6,7 +6,11 @@
 
 mod keeper;
 
-use std::{collections::VecDeque, path::PathBuf, sync::Arc};
+use std::{
+    collections::{HashSet, VecDeque},
+    path::PathBuf,
+    sync::Arc,
+};
 
 use serde_json::{Value, json};
 
@@ -16,9 +20,11 @@ pub(super) use keeper::{Errand, keep_on};
 /// The most changes that stand at once, and the most kept ones that are still told of.
 const MOST: usize = 256;
 const TOLD: usize = 32;
+/// How many of them the game is asked about for one list, in turn, so that its link stays free.
+const LOOKS: usize = 16;
 
 /// One value of the running game that a person or an agent can change.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(super) enum What {
     Setting(String),
     /// A number of a scene's sky, camera or look.
@@ -110,8 +116,9 @@ impl What {
         }
     }
 
-    /// What holds it, and the value itself, in what [`Self::read`] brought.
-    fn held(&self, read: &Value) -> (Value, Value) {
+    /// What holds it, and the value itself, in what [`Self::read`] brought. A game that has no such thing
+    /// says no value, which is not the same as one that is `null`.
+    fn held(&self, read: &Value) -> (Value, Option<Value>) {
         let control = |key: &str| {
             let mut rows = read["controls"].as_array().into_iter().flatten();
             rows.find(|row| row["key"] == key)
@@ -121,24 +128,23 @@ impl What {
         let within = |whole: &Value, field: &[String]| {
             let mut at = whole;
             for part in field {
-                at = part
-                    .parse::<usize>()
-                    .ok()
-                    .filter(|_| at.is_array())
-                    .map_or_else(|| &at[part.as_str()], |index| &at[index]);
+                at = match at {
+                    Value::Array(all) => all.get(part.parse::<usize>().ok()?)?,
+                    other => other.get(part)?,
+                };
             }
-            at.clone()
+            (!whole.is_null()).then(|| at.clone())
         };
         match self {
             Self::Setting(key) => {
                 let control = control(key);
-                let value = control["value"].clone();
+                let value = control.get("value").cloned();
                 (control, value)
             }
             // Another scene runs, and says nothing of this one.
             Self::Scene {
                 scene: Some(scene), ..
-            } if read["scene"] != scene.as_str() => (Value::Null, Value::Null),
+            } if read["scene"] != scene.as_str() => (Value::Null, None),
             Self::Scene { key, .. } => {
                 let group = key.split('.').next().unwrap_or_default();
                 let rows = read["controls"].as_array().into_iter().flatten();
@@ -150,7 +156,7 @@ impl What {
                     .collect();
                 let control = control(key);
                 whole.insert("set_by".into(), control["set_by"].clone());
-                (whole.into(), control["value"].clone())
+                (whole.into(), control.get("value").cloned())
             }
             Self::Component { name, field, .. } => {
                 let whole = read["components"][name.as_str()].clone();
@@ -209,6 +215,8 @@ pub(super) struct Change {
     made: Value,
     /// What it is in the game now, where that is not what it was set to.
     now: Option<Value>,
+    /// Whether the game has no such entity, component or resource any more.
+    gone: bool,
     /// What the source said when it was changed.
     said: Option<Arc<Spot>>,
     /// What keeping it was put off for, so that the next time it is meant.
@@ -238,6 +246,9 @@ impl Change {
         }
         if let Some(now) = &self.now {
             row["now"] = now.clone();
+        }
+        if self.gone {
+            row["gone"] = true.into();
         }
         if self.held["set_by"].is_array() {
             row["set_by"] = self.held["set_by"].clone();
@@ -288,7 +299,8 @@ struct Taking {
     client: String,
     to: Value,
     held: Value,
-    from: Value,
+    /// Nothing until it is read, and for a value that the game does not have.
+    from: Option<Value>,
     made: Value,
     undoes: bool,
 }
@@ -318,8 +330,12 @@ struct Listing {
 pub(super) struct Changes {
     stand: Vec<Change>,
     kept: VecDeque<Kept>,
+    /// What was changed while no more could stand, so that no list has it.
+    unlisted: HashSet<What>,
     taking: Vec<Taking>,
     listing: Vec<Listing>,
+    /// The change that the next list asks the game about first.
+    looks_from: usize,
     next: u64,
     /// What the keeper's thread has still to do.
     pub(super) errands: VecDeque<Errand>,
@@ -358,8 +374,11 @@ impl Changes {
         let token = self.token();
         let known = self.stand.iter().any(|change| change.what == what);
         let mut before = Vec::new();
-        if !known {
+        // What is taken back may be of something that is gone, which this tells.
+        if !known || undoes {
             before.push((what.read(), Reading::Before(token)));
+        }
+        if !known {
             before.extend(what.made().map(|request| (request, Reading::Made(token))));
         }
         self.taking.push(Taking {
@@ -368,7 +387,7 @@ impl Changes {
             client: client.to_owned(),
             to,
             held: Value::Null,
-            from: Value::Null,
+            from: None,
             made: Value::Null,
             undoes,
         });
@@ -388,8 +407,13 @@ impl Changes {
         Ok((change.what.clone(), request, from))
     }
 
-    /// Take an answer of the game. Gives an event for everybody else when a value has changed.
-    pub(super) fn answered(&mut self, reading: Reading, answer: &Value) -> Option<(String, Value)> {
+    /// Take an answer of the game, before whoever asked has it. Gives an event for everybody else when a
+    /// value has changed.
+    pub(super) fn answered(
+        &mut self,
+        reading: Reading,
+        answer: &mut Value,
+    ) -> Option<(String, Value)> {
         let result = &answer["result"];
         match reading {
             Reading::Nothing => {}
@@ -408,19 +432,37 @@ impl Changes {
                     .taking
                     .iter()
                     .position(|taking| taking.token == token)?;
-                let taking = self.taking.swap_remove(at);
+                let mut taking = self.taking.swap_remove(at);
+                if taking.undoes && taking.from.is_none() && answer.get("error").is_some() {
+                    // There is nothing left to give the value back to, so this is all there is to undo.
+                    self.stand.retain(|change| change.what != taking.what);
+                    if let Some(answer) = answer.as_object_mut() {
+                        answer.retain(|field, _| field == "id" || field == "tick");
+                        let result = json!({"undone": taking.what.name(), "gone": true});
+                        answer.insert("result".into(), result);
+                    }
+                    return None;
+                }
                 if answer.get("error").is_none() {
-                    return self.changed(taking);
+                    // A scene says what it took of the value.
+                    if let (What::Scene { .. }, Some(took)) = (&taking.what, result.get("value")) {
+                        taking.to = took.clone();
+                    }
+                    let what = taking.what.clone();
+                    let changed = self.changed(taking);
+                    if self.unlisted.contains(&what) {
+                        answer["unlisted"] = full().into();
+                    }
+                    return changed;
                 }
             }
             Reading::Now(listing, id) => {
                 if let Some(at) = self.at(id) {
                     let change = &mut self.stand[at];
                     let now = change.what.held(result).1;
-                    let to = &change.last().to;
-                    let elsewhere = now.is_null() && matches!(change.what, What::Scene { .. });
-                    change.now = (answer.get("error").is_none() && !elsewhere && !same(&now, to))
-                        .then_some(now);
+                    // Another scene may run now, and this one's numbers wait for it.
+                    change.gone = now.is_none() && !matches!(change.what, What::Scene { .. });
+                    change.now = now.filter(|now| !same(now, &change.last().to));
                 }
                 if let Some(list) = self.listing.iter_mut().find(|list| list.token == listing) {
                     list.left -= 1;
@@ -435,7 +477,7 @@ impl Changes {
         let Taking {
             what,
             client,
-            to,
+            mut to,
             held,
             from,
             made,
@@ -444,10 +486,16 @@ impl Changes {
         } = taking;
         let id = self.token();
         let at = self.stand.iter().position(|change| change.what == what);
+        if let What::Setting(_) = what {
+            let control = at.map_or(&held, |at| &self.stand[at].held);
+            to = taken(control, to);
+        }
         let mut row = what.json();
         let Some(at) = at else {
             // What the value was is not known, so there is nothing to go back to.
-            if undoes || from.is_null() || same(&from, &to) || self.stand.len() >= MOST {
+            let from = from.filter(|from| !undoes && !same(from, &to))?;
+            if self.stand.len() >= MOST {
+                self.unlisted.insert(what);
                 return None;
             }
             row["from"] = from.clone();
@@ -463,6 +511,7 @@ impl Changes {
                 held,
                 made,
                 now: None,
+                gone: false,
                 said: None,
                 warned: None,
             });
@@ -508,14 +557,15 @@ impl Changes {
     /// Somebody asks for the list. Gives the reads that say what each value is by now.
     pub(super) fn list(&mut self, client: &str, id: u64, ready: bool) -> Vec<(Value, Reading)> {
         let token = self.token();
-        // A long list says what was done, and leaves what became of it to the entities themselves.
         let mut reads: Vec<(Value, Reading)> = Vec::new();
-        if ready && self.stand.len() <= 16 {
-            let each = self
-                .stand
-                .iter()
-                .map(|change| (change.what.read(), Reading::Now(token, change.id)));
-            reads.extend(each);
+        if ready {
+            let (before, first) = self.stand.split_at(self.looks_from.min(self.stand.len()));
+            let each = first.iter().chain(before).take(LOOKS);
+            reads.extend(each.map(|change| (change.what.read(), Reading::Now(token, change.id))));
+            self.looks_from += LOOKS;
+            if self.looks_from >= self.stand.len() {
+                self.looks_from = 0;
+            }
         }
         self.listing.push(Listing {
             token,
@@ -556,6 +606,12 @@ impl Changes {
         self.list_when_read();
     }
 
+    /// Why the list is not all that was changed, where it is not.
+    fn unlisted(&self) -> Option<String> {
+        let many = self.unlisted.len();
+        (many > 0).then(|| format!("{}. It misses {many} so far", full()))
+    }
+
     /// The changes that no source has, in words, for somebody who closes the game.
     pub(super) fn left(&self) -> Vec<String> {
         let each = self.stand.iter().map(|change| {
@@ -566,12 +622,34 @@ impl Changes {
                 change.last().to
             )
         });
-        each.collect()
+        each.chain(self.unlisted()).collect()
     }
+}
+
+/// What is said of a change that comes when no more can stand.
+fn full() -> String {
+    format!(
+        "The list holds {MOST} changes and is full. Undo or keep some to have the next ones in it"
+    )
+}
+
+/// What a setting makes of a number that it is given: it stays in its range, and on its steps.
+fn taken(control: &Value, to: Value) -> Value {
+    let number = |name: &str| control[name].as_f64();
+    let (Some(min), Some(max), Some(given)) = (number("min"), number("max"), to.as_f64()) else {
+        return to;
+    };
+    let step = number("step").filter(|step| *step > 0.0);
+    let on = step.map_or(given, |step| min + ((given - min) / step).round() * step);
+    let on = on.clamp(min, max);
+    if same(&json!(on), &to) { to } else { json!(on) }
 }
 
 /// A fixed-point number and a slider's do not end alike.
 fn same(one: &Value, other: &Value) -> bool {
+    if one.is_i64() && other.is_i64() {
+        return one == other;
+    }
     match (one.as_f64(), other.as_f64()) {
         (Some(one), Some(other)) => crate::written::near(one, other),
         _ => one == other,

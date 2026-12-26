@@ -181,6 +181,7 @@ impl Broker {
         for (_, route) in asked {
             self.answer(&route.client, route.id, fault);
         }
+        self.changes.lost();
         self.outgoing.clear();
     }
 
@@ -449,7 +450,7 @@ impl Broker {
         let change = message["change"].as_u64().unwrap_or_default();
         let refused = match message["request"].as_str() {
             Some("changes") => {
-                let ready = self.ready();
+                let ready = self.ready() && self.hang.is_none();
                 for (request, reading) in self.changes.list(client, id, ready) {
                     self.ask(request, reading);
                 }
@@ -470,8 +471,8 @@ impl Broker {
         }
     }
 
-    /// Tell everybody but whoever did it that a value was changed, undone or kept. A slider that is
-    /// dragged is one event, with where it is now.
+    /// Tell everybody but whoever did it that a value was changed, undone or kept. The steps of a slider
+    /// that is dragged are one event for as long as nobody has read it, with where it is now.
     pub(super) fn changed(&mut self, by: &str, mut event: Value) {
         for (client, observer) in &mut self.clients {
             if client == by || client == "reload" {
@@ -572,8 +573,8 @@ impl Broker {
         // A replay's report of the tick it has reached comes before its answer.
         let retire =
             message.get("error").is_some() || !route.watch && message.get("progress").is_none();
-        let answer = message.clone();
         let reading = route.reading.filter(|_| retire);
+        let changed = reading.and_then(|reading| self.changes.answered(reading, &mut message));
         message["id"] = route.id.into();
         if let Some(sources) = &mut self.sources {
             sources.fill(&mut message);
@@ -587,9 +588,7 @@ impl Broker {
         if retire {
             self.routes.remove(&id);
         }
-        if let Some((by, event)) =
-            reading.and_then(|reading| self.changes.answered(reading, &answer))
-        {
+        if let Some((by, event)) = changed {
             self.changed(&by, event);
         }
     }

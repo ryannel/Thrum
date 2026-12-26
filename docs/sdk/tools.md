@@ -257,8 +257,9 @@ what, by whom, and which line of your source gives that value now.
   take back who came before.
 - **Keep** writes the number into that line, the way the line is written: `5.0` becomes `3.5`, a hexadecimal
   colour stays one, and `const JUMP` changes where `JUMP` is. Nothing else in the file moves, and the
-  game takes the save as it takes any of yours. A height of the sun that your scene never named gets a call
-  of its own, as `.haze(0.3)`.
+  game takes the save as it takes any of yours. A haze that your scene never named gets a call of its own,
+  as `.haze(0.3)`. The exposure needs `.look(Look::standard())` on your `Game` to go into, and a sky or a camera
+  its line in the scene, so add that first where the list says so.
 
 | It is given by | What Keep changes |
 |---|---|
@@ -266,15 +267,20 @@ what, by whom, and which line of your source gives that value now.
 | `Transform3d::at(4, 5, -6)`, `Health { points: 51 }`, `.lumens(5_000)` where the entity is spawned | That argument, field or call |
 | `for [x, y, z] in LAMPS` | The one row of `LAMPS` that made this entity |
 | A constant or a function of your source | The constant, or the line inside the function |
+| `Health::full(100)`, which you wrote yourself | What `full` puts into that field: the `100`, or the number inside `full` |
 | Only the prefab | The prefab, after it has told you how many others are of it |
 
 Some lines ask before they are written, and **Keep** is then **Keep all the same**: you edited the
-number since you moved the slider, the constant is used elsewhere too, or the line made more than one
-entity. If somebody else moved the value while you looked at it, the button is refused and the list
+number since you moved the slider, the constant, the `let` or the function is used elsewhere too, or the line
+made more than one entity. If somebody else moved the value while you looked at it, the button is refused and the list
 shows the new value first.
 
+An entity that is gone by now says so, and **Undo** takes its line off the list. **Keep** still writes the
+number for the next one that the line makes. The list holds 256 changes, and says so when it has to leave one out.
+
 What cannot be written back says why. A value that your code works out, such as `num(2.0) * 3`, has no one
-number to change, and the line names the file and the expression. The same goes for a position that a rule has moved
+number to change, and the line names the file and the expression. A `const PERCH: i32` takes no `2.5`, and
+**Keep** writes no text. The same goes for a position that a rule has moved
 since, and for a thing that a rule made from a number it was handed. Closing the game with changes that you
 neither undid nor kept lists them in the terminal, so you can still write them down.
 

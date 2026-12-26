@@ -93,8 +93,9 @@ Some answers worth knowing beforehand:
   `settings` also takes the numbers under `scene`, such as `sky.haze` and `look.exposure`.
 - **`changes` with `{"operation":"keep","change":27}`** writes a value into the source. The number is in the list that
   `changes` with `{}` gives, and a value that somebody moved since has another one. `keep-again` says what else the
-  write would change: send it once more to mean it. `cannot-keep` names the line to edit yourself. `events` tells you
-  when somebody else changed, undid or kept a value.
+  write would change: send it once more to mean it. `cannot-keep` names the line to edit yourself. A change with
+  `gone` is of something that is no longer there, and `undo` takes it off the list. `events` tells you when somebody
+  else changed, undid or kept a value.
 
 ### The tools used less often
 

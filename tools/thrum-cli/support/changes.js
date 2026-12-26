@@ -10,7 +10,7 @@ const el = (tag, text, cls) => {
 
 /** Work the strip. `send` asks the game's tools, `done` hears that a value was undone. */
 export function changesStrip({ send, done }) {
-    let rows = [], kept = [], pending = false, again = false, live = false, drawn = "", busy = null;
+    let rows = [], kept = [], unlisted, pending = false, again = false, live = false, drawn = "", busy = null;
     // What came of the last press, by the name of the value, for as long as it says something new.
     let told = new Map();
 
@@ -21,7 +21,7 @@ export function changesStrip({ send, done }) {
         pending = true;
         send("changes", {}, ({ result }) => {
             pending = false;
-            if (result) ({ changes: rows, kept } = result);
+            if (result) ({ changes: rows, kept, unlisted } = result);
             draw();
             if (again) { again = false; read(); }
         });
@@ -52,7 +52,7 @@ export function changesStrip({ send, done }) {
         const by = el("span", row.by === "you" ? "by you" : `by ${row.by}`, "by");
         const undo = el("button", "Undo"), keep = el("button", said?.again ? "Keep all the same" : "Keep");
         undo.type = keep.type = "button";
-        undo.title = row.steps
+        undo.title = row.gone ? "Take it off this list" : row.steps
             ? `Back to ${number(row.steps.at(-1).from)}, as it was before ${row.by} changed it`
             : `Back to ${number(row.from)}`;
         keep.title = row.at ? `Write ${number(row.to)} into ${row.at}` : "Write it into your source";
@@ -64,6 +64,7 @@ export function changesStrip({ send, done }) {
         keep.onclick = () => press(row, "keep_change");
         item.append(name, values, by, source(row), undo, keep);
         const notes = [];
+        if (row.gone) notes.push("The game no longer has it. Undo takes it off this list");
         if (said) notes.push(said.note);
         else if (row.also) notes.push(row.also);
         if ("now" in row) notes.push(row.set_by
@@ -75,12 +76,12 @@ export function changesStrip({ send, done }) {
     function draw() {
         $("changes").hidden = !live || !(rows.length || kept.length);
         // What has not changed keeps its buttons under the pointer.
-        const now = JSON.stringify([rows, kept, busy, [...told]]);
+        const now = JSON.stringify([rows, kept, unlisted, busy, [...told]]);
         if (now === drawn) return;
         drawn = now;
         const many = rows.length;
         $("changes-count").textContent = many === 0 ? "Kept" : many === 1 ? "1 change" : `${many} changes`;
-        $("changes-hint").textContent = many
+        $("changes-hint").textContent = unlisted ? `${unlisted}.` : many
             ? "Only in the running game. Keep writes it into your source."
             : "Everything you tuned is in your source.";
         $("changes-rows").replaceChildren(
