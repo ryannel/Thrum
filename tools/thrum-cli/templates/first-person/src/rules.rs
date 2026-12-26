@@ -165,7 +165,9 @@ pub fn prefabs(game: Game) -> Game {
         PrefabDef::new((glass, Collider3d::sphere(0.55).on(LANTERNS)))
             .child((
                 Transform3d::at(0, 0.2, 0),
-                Model::cone(0.26, 0.22).standing().material(brass),
+                Model::lathe([[0.26, 0.0], [0.24, 0.03], [0.06, 0.16], [0.04, 0.24]])
+                    .standing()
+                    .material(brass),
             ))
             .child((
                 Transform3d::at(0, -0.26, 0),
@@ -176,24 +178,23 @@ pub fn prefabs(game: Game) -> Game {
         LIGHTER,
         // The origin is where the hand is, and the pipe points ahead, along -z.
         PrefabDef::new((
-            Model::cuboid(0.028, 0.11, 0.036).material(Color::hex(0x5a3423)),
+            Model::cuboid(0.028, 0.11, 0.036)
+                .rounded(0.008)
+                .material(Material::wood(Color::hex(0x5a3423))),
             Light3d::point(FIRE, 3).lumens(30),
         ))
-        .child((lying(-0.1), Model::cylinder(0.014, 0.3).material(brass)))
-        .child((lying(0.03), Model::cylinder(0.02, 0.05).material(brass)))
-        .child((lying(-0.24), Model::cylinder(0.022, 0.03).material(brass)))
         .child((
-            lying(-0.265),
+            Transform3d::at(0, 0.065, -0.1),
+            Model::lathe([[0.02, 0.0], [0.014, 0.05], [0.014, 0.27], [0.022, 0.3]])
+                .hollow(0.004)
+                .lying()
+                .material(brass),
+        ))
+        .child((
+            Transform3d::at(0, 0.065, -0.265),
             Model::sphere(0.032).material(Material::glowing(FIRE).glow(0.5)),
         )),
     )
-}
-
-/// A part of the lighter's pipe, whose shape stands up and is laid along the pipe.
-fn lying(along: f32) -> Transform3d {
-    let mut place = Transform3d::at(0, 0.065, along);
-    place.rotation = Rot3::facing(Vec3::UP);
-    place
 }
 
 /// The rules of the cloister.
@@ -209,18 +210,16 @@ fn build(mut level: LevelMut3d) {
     for ([x, y, z], [width, height, depth], color) in BLOCKS {
         let block = Model::cuboid(width, height, depth)
             .standing()
-            .material(color);
+            .material(Material::plaster(color).aged(0.4));
         level.add(block, vec3(x, y, z), STONE);
     }
     // Steps up to the terrace. A walk climbs steps of up to 0.3 m.
-    for step in 1..=5 {
-        let tread = Model::cuboid(3, num(0.3) * step, 0.5)
-            .standing()
-            .material(CLAY);
-        level.add(tread, vec3(9.5, 0, num(4.0) - num(0.5) * step), STONE);
-    }
+    let steps = Model::stairs(3, 1.5, 2.5, 6).standing();
+    let clay = Material::stone(CLAY).aged(0.4);
+    level.add(steps.material(clay), vec3(9.5, 0, 2.5), STONE);
     for ([x, y, z], height) in COLUMNS {
-        let column = Model::cylinder(0.36, height).standing().material(SAND);
+        let column = Model::cylinder(0.36, height).tapered(0.85).standing();
+        let column = column.material(Material::plaster(SAND).aged(0.4));
         level.add(column, vec3(x, y, z), STONE);
     }
     for ([x, y, z], height) in TREES {
@@ -236,15 +235,12 @@ fn build(mut level: LevelMut3d) {
         );
     }
     // The fountain in the middle.
-    let basin = Model::cylinder(2.4, 0.5).standing().material(CLAY);
-    level.add(basin, Vec3::ZERO, STONE);
+    let basin = Model::cylinder(2.4, 0.5).hollow(0.3).rounded(0.08);
+    level.add(basin.standing().material(clay), Vec3::ZERO, STONE);
     let water = Material::matte(Color::hex(0x2b8c96)).roughness(0.05);
-    level.place(Model::cylinder(2.1, 0.02).material(water), vec3(0, 0.5, 0));
-    level.add(
-        Model::cylinder(0.5, 1.5).standing().material(SAND),
-        Vec3::ZERO,
-        STONE,
-    );
+    level.place(Model::cylinder(2.1, 0.02).material(water), vec3(0, 0.42, 0));
+    let foot = Model::lathe([[0.7, 0.0], [0.35, 0.5], [0.3, 1.1], [0.55, 1.5]]).smooth();
+    level.add(foot.standing().material(SAND), Vec3::ZERO, STONE);
     level.add(
         Model::sphere(0.55).material(Material::metal(Color::GOLD)),
         vec3(0, 2, 0),

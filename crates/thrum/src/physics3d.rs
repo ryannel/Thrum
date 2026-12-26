@@ -1128,7 +1128,10 @@ pub fn step(
         scratch.gather(&bodies, &settings)?;
         let shapes = &scratch.shapes;
         let scale = |rank: usize| shapes[rank].1.0;
-        scratch.joints.gather(&joints, &scratch.entries, scale)?;
+        let away = |entity| scratch.ragdolls.has(entity) && joints.bodied.get(entity).is_some();
+        scratch
+            .joints
+            .gather(&joints, &scratch.entries, scale, away)?;
         let placed = &scratch.placed;
         scratch
             .cars

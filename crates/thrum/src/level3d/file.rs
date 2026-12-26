@@ -621,9 +621,9 @@ impl Says {
                         Wish::AsItLooks => {}
                         Wish::Box => model = model.as_box(),
                         Wish::Nothing => on = None,
-                        Wish::Unseen => model.standing.unseen = true,
+                        Wish::Unseen => model.stance.unseen = true,
                     }
-                    if on.is_none() && model.standing.unseen {
+                    if on.is_none() && model.stance.unseen {
                         continue;
                     }
                     Solid::Model(model, posed(thing.place, false), on)

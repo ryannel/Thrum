@@ -698,9 +698,13 @@ fn model_told(told: &mut Value, model: &Model) {
         Solid::Capsule => "capsule",
         Solid::Cylinder => "cylinder",
         Solid::Cone => "cone",
+        Solid::Made(made) => made.0.called(),
     };
     told["kind"] = "shape".into();
     told["shape"] = shape.into();
+    if let Some(laid) = model.material.cover.laid() {
+        told["surface"] = format!("{:?}", laid.pattern).to_lowercase().into();
+    }
 }
 
 fn piece_told(game: &TestGame, names: &Names, piece: u64, of: &Picked) -> Value {

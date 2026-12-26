@@ -2,67 +2,79 @@
 
 use std::{collections::VecDeque, sync::Arc};
 
-use super::{MeshRowError, MeshRowGeometry, MeshRowStatus, MeshRows, Publication, ROW_WRITE_BYTES};
+use super::{
+    MeshRowError, MeshRowGeometry, MeshRowStatus, MeshRows, Publication, ROW_WRITE_BYTES,
+    shelf::LiveShelf, space::Space,
+};
 use crate::synthetic::mesh_arena::{
     ArenaBuffers, ArenaLimits, MeshArena, MeshId, MeshRow, VERTEX_BYTES,
 };
 use crate::synthetic::raytrace::{MeshStructure, RayShape};
 
-#[derive(Default)]
-struct Space {
-    end: u32,
-    free: Vec<std::ops::Range<u32>>,
-}
-
-impl Space {
-    fn take(&mut self, count: u32, limit: u32) -> Result<u32, MeshRowError> {
-        if let Some(index) = self.free.iter().position(|r| r.end - r.start >= count) {
-            let start = self.free[index].start;
-            self.free[index].start += count;
-            if self.free[index].is_empty() {
-                self.free.remove(index);
-            }
-            return Ok(start);
-        }
-        // A free range at the end extends into the space no row has used yet.
-        let tail = self.free.last().filter(|range| range.end == self.end);
-        let start = tail.map_or(self.end, |range| range.start);
-        let end = start
-            .checked_add(count)
-            .filter(|end| *end <= limit)
-            .ok_or(MeshRowError::Capacity)?;
-        if start < self.end {
-            self.free.pop();
-        }
-        self.end = end;
-        Ok(start)
-    }
-
-    fn release(&mut self, start: u32, count: u32) {
-        self.free.push(start..start + count);
-        self.free.sort_unstable_by_key(|r| r.start);
-        let mut merged: Vec<std::ops::Range<u32>> = Vec::new();
-        for range in self.free.drain(..) {
-            if let Some(last) = merged.last_mut()
-                && last.end == range.start
-            {
-                last.end = range.end;
-            } else {
-                merged.push(range);
-            }
-        }
-        self.free = merged;
-    }
-}
-
-struct Replacement {
-    id: MeshId,
-    geometry: MeshRowGeometry,
-    row: MeshRow,
+pub(super) struct Replacement {
+    pub(super) id: MeshId,
+    pub(super) geometry: MeshRowGeometry,
+    pub(super) row: MeshRow,
     old: Option<MeshRow>,
     ray: Option<MeshStructure>,
     build_ray: bool,
     shape: Option<RayShape>,
+}
+
+impl Replacement {
+    /// The geometry of the mesh `id`, whose first vertex and first index have these places in the arena.
+    pub(super) fn new(
+        id: MeshId,
+        geometry: MeshRowGeometry,
+        [base_vertex, first_index]: [u32; 2],
+    ) -> Result<Self, MeshRowError> {
+        let [vertex_count, index_count] = geometry.counts()?;
+        Ok(Self {
+            id,
+            row: MeshRow {
+                first_index,
+                index_count,
+                base_vertex,
+                vertex_count,
+                bounds: geometry.bounds,
+                cast_width: geometry.cast_width,
+            },
+            geometry,
+            old: None,
+            ray: None,
+            build_ray: false,
+            shape: None,
+        })
+    }
+
+    /// Write all of it and have its row draw it from this recording on.
+    pub(super) fn show(
+        &mut self,
+        arena: &mut MeshArena,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+    ) -> Result<(), MeshRowError> {
+        let buffers = arena.buffers().ok_or(MeshRowError::Capacity)?.clone();
+        write_geometry(queue, &buffers, self, 0, u64::MAX)?;
+        self.switch_in(arena, device)
+    }
+
+    /// Have its row draw what was written.
+    fn switch_in(
+        &mut self,
+        arena: &mut MeshArena,
+        device: &wgpu::Device,
+    ) -> Result<(), MeshRowError> {
+        arena.switch(self.id, self.row)?;
+        if arena.ray_demand() {
+            let structure = ray_structure(arena, device, self)?;
+            arena.install_mesh_structure(self.id, structure);
+        }
+        if arena.ray_shapes().is_some() {
+            arena.install_ray_shape(self.id, ray_shape(self));
+        }
+        Ok(())
+    }
 }
 
 fn geometry_bytes(geometry: &MeshRowGeometry) -> u64 {
@@ -148,6 +160,7 @@ pub(in crate::synthetic) struct LiveRows {
     recorded: u64,
     switching: bool,
     additions: Additions,
+    shelf: Option<LiveShelf>,
 }
 
 /// Meshes on their way into spare rows, first come first served. Nothing drew
@@ -203,17 +216,14 @@ impl LiveRows {
     pub(in crate::synthetic) fn new(updates: MeshRows, arena: &mut MeshArena) -> Self {
         updates.fix_places(arena.selected_count());
         let (vertices, indices, limits) = arena.extents();
+        let shelf = LiveShelf::new(&updates, [vertices, indices]);
+        let [vertices, indices] = shelf.as_ref().map_or([vertices, indices], LiveShelf::end);
         Self {
             current: arena.take_geometry(),
             updates,
-            vertices: Space {
-                end: vertices,
-                ..Space::default()
-            },
-            indices: Space {
-                end: indices,
-                ..Space::default()
-            },
+            vertices: Space::up_to(vertices),
+            indices: Space::up_to(indices),
+            shelf,
             limits,
             generation: None,
             serial: None,
@@ -233,9 +243,17 @@ impl LiveRows {
         self.switching
     }
 
-    /// Whether this recording changed a row of the arena.
-    pub(super) fn geometry_switched(&self) -> bool {
-        (self.switching && !self.rows.is_empty()) || self.additions.finished != 0
+    /// The rows of the arena that this recording gave other geometry.
+    pub(super) fn switched(&self) -> std::collections::BTreeSet<MeshId> {
+        let published = self.rows.iter().filter(|_| self.switching);
+        published.chain(self.arrived()).map(|row| row.id).collect()
+    }
+
+    /// The meshes that this recording was the first to draw, or to draw again in another's place.
+    fn arrived(&self) -> impl Iterator<Item = &Replacement> {
+        let added = self.additions.rows.iter().take(self.additions.finished);
+        let shelved = self.shelf.iter().flat_map(LiveShelf::written);
+        added.flatten().chain(shelved)
     }
 
     fn retire(&mut self, row: MeshRow) {
@@ -261,10 +279,7 @@ impl LiveRows {
         if arena.row(id).is_none() {
             return Err(MeshRowError::UnknownMesh);
         }
-        let vertex_count =
-            u32::try_from(geometry.mesh.vertices.len()).map_err(|_| MeshRowError::Capacity)?;
-        let index_count =
-            u32::try_from(geometry.mesh.indices.len()).map_err(|_| MeshRowError::Capacity)?;
+        let [vertex_count, index_count] = geometry.counts()?;
         let base_vertex = self.vertices.take(vertex_count, self.limits.vertices)?;
         let first_index = match self.indices.take(index_count, self.limits.indices) {
             Ok(index) => index,
@@ -273,22 +288,7 @@ impl LiveRows {
                 return Err(error);
             }
         };
-        Ok(Replacement {
-            id,
-            row: MeshRow {
-                first_index,
-                index_count,
-                base_vertex,
-                vertex_count,
-                bounds: geometry.bounds,
-                cast_width: geometry.cast_width,
-            },
-            geometry,
-            old: None,
-            ray: None,
-            build_ray: false,
-            shape: None,
-        })
+        Replacement::new(id, geometry, [base_vertex, first_index])
     }
 
     /// Take space for a new publication's changed rows. A refusal names its row
@@ -332,6 +332,9 @@ impl LiveRows {
     ) -> Result<bool, MeshRowError> {
         let switched = self.record_publication(arena, device, queue)?;
         self.record_additions(arena, device, queue)?;
+        if let Some(shelf) = &mut self.shelf {
+            shelf.record(&self.updates, arena, device, queue)?;
+        }
         Ok(switched)
     }
 
@@ -369,14 +372,7 @@ impl LiveRows {
                     self.additions.next_cursor = submitted + written;
                     break;
                 }
-                arena.switch(addition.id, addition.row)?;
-                if arena.ray_demand() {
-                    let structure = ray_structure(arena, device, addition)?;
-                    arena.install_mesh_structure(addition.id, structure);
-                }
-                if arena.ray_shapes().is_some() {
-                    arena.install_ray_shape(addition.id, ray_shape(addition));
-                }
+                addition.switch_in(arena, device)?;
             }
             submitted = 0;
             self.additions.finished += 1;
@@ -447,17 +443,19 @@ impl LiveRows {
     }
 
     pub(in crate::synthetic) fn pending_ray_builds(&self) -> impl Iterator<Item = &MeshStructure> {
-        let added = self.additions.rows.iter().take(self.additions.finished);
         self.rows
             .iter()
             .filter(|row| row.build_ray)
-            .chain(added.flatten())
+            .chain(self.arrived())
             .filter_map(|row| row.ray.as_ref())
     }
 
     pub(in crate::synthetic) fn submitted(&mut self) {
         self.submitted_publication();
         self.submitted_additions();
+        if let Some(shelf) = &mut self.shelf {
+            shelf.submitted();
+        }
     }
 
     fn submitted_additions(&mut self) {

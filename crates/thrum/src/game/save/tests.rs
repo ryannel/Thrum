@@ -198,3 +198,67 @@ fn a_tick_does_not_wait_for_the_disk() {
         bytes(&Records(4))
     );
 }
+
+/// A take marks a tick, plays from it and may go back, in a game with progress too.
+#[cfg(feature = "dev")]
+#[test]
+fn a_game_with_slots_can_be_marked_and_sent_back() {
+    let folder = Scratch::new("marked-slot");
+    let mut game = Game::new("Marked")
+        .add(crate::RulesModule::declared(
+            module_path!(),
+            "crate::game::save::tests",
+            Some("marked"),
+            None,
+            (None, None, "thrum", None),
+        ))
+        .saved::<Records>(RECORDS)
+        .save(capture)
+        .scene(|scene: &mut Scene| scene.rules(bank));
+    game.description.save_setup.backend = Backend::native(folder.path().to_owned());
+    let mut game = game.test().unwrap();
+    game.retain_inputs().unwrap();
+    game.step().unwrap();
+    game.pause();
+    game.step().unwrap();
+    let start = game.digest();
+    let mark = game.dev_mark().unwrap();
+    assert_eq!(mark["writes_slots"], true);
+    game.unpause();
+    game.step_ticks(3).unwrap();
+    let after = game.digest();
+    let waves = game.saved::<Records>().unwrap().0;
+    game.pause();
+    game.step().unwrap();
+    // The disk is not waited for, and only what it holds can be kept beside the new.
+    let writing = |game: &TestGame| {
+        let mut slots = [RECORDS, RUN].into_iter();
+        slots.any(|slot| game.save_status(slot) == SaveStatus::Writing)
+    };
+    for _ in 0..60 {
+        if !writing(&game) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        game.step().unwrap();
+    }
+    game.dev_rewind(mark["mark"].as_str()).unwrap();
+    assert_eq!(game.digest(), start);
+    // The slot keeps the later progress beside the new.
+    game.unpause();
+    game.step_ticks(3).unwrap();
+    assert_eq!(
+        (game.digest(), waves),
+        (after, game.saved::<Records>().unwrap().0)
+    );
+    drop(game);
+    assert_eq!(
+        names(folder.path()),
+        [
+            "records.later.save",
+            "records.save",
+            "run.later.save",
+            "run.save"
+        ]
+    );
+}

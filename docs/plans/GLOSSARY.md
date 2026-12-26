@@ -186,9 +186,10 @@ A named tier (`Low`, `Medium`, `High`, `Ultra`) setting all of a module's qualit
 World-state time of day with a configurable rate driving physical sky, Sun, and lighting.
 
 ### Cast width
-Diameter of the largest inscribed sphere in a mesh (scaled per instance), used to omit thin casters from coarse Sun
-shadow cascades. A curved mesh that is not watertight takes the largest ball its triangles nearly close around, or the
-middle side of its bounding box when they enclose nothing that closely.
+Diameter of the largest sphere that a mesh fills or holds (scaled per instance), used to omit thin casters from coarse
+Sun shadow cascades. A cup holds one far wider than its wall, and casts by it. A curved mesh that is not watertight takes
+the largest ball its triangles nearly close around, or the middle side of its bounding box when they enclose nothing that
+closely.
 
 ### Profile choice
 The ordered texture/volume compression profiles a device generation's loader can sample (`thrum_asset::ProfileChoice`).

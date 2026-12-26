@@ -597,8 +597,19 @@ impl Storage {
                 .any(|index| self.unsaved(index, state, false, local).is_some())
     }
 
+    /// Whether playing this game writes what somebody keeps.
+    #[cfg(feature = "dev")]
+    pub(super) fn writes_slots(&self) -> bool {
+        !self.persisted.is_empty() && self.is_live()
+    }
+
+    fn is_live(&self) -> bool {
+        !matches!(self.backend, Backend::Memory | Backend::Replay)
+    }
+
     pub(super) fn check_rewind(&self) -> Result {
-        if self.persisted.is_empty() || matches!(self.backend, Backend::Memory | Backend::Replay) {
+        // With the tools, slots that were written keep what they hold, as `gone_back` has it.
+        if cfg!(feature = "dev") || self.persisted.is_empty() || !self.is_live() {
             Ok(())
         } else {
             Err(Error::invalid(
@@ -610,6 +621,12 @@ impl Storage {
 
     pub(super) fn rewind(&mut self, state: &State, tick: u64) -> Result {
         self.check_rewind()?;
+        #[cfg(feature = "dev")]
+        if self.is_live() {
+            self.go_over(state, tick);
+            self.play_on();
+            return Ok(());
+        }
         while self.undo.last().is_some_and(|undo| undo.tick > tick) {
             let undo = self.undo.pop().expect("last undo");
             if let Some(bytes) = undo.before {

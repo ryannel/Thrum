@@ -14,12 +14,24 @@ use super::{
 };
 
 mod asset;
-mod stand;
+mod shape;
+mod surface;
 
 pub(crate) use asset::Name;
 pub use asset::{ModelAsset, ModelClip, Play};
 pub(crate) use asset::{Played, PlayedPose, Playing};
-pub(crate) use stand::Stand;
+#[cfg(all(
+    feature = "play",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+pub(crate) use shape::Shape;
+pub(crate) use shape::{Made, Stance};
+pub(crate) use surface::Cover;
+#[cfg(all(
+    feature = "play",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+pub(crate) use surface::{Laid, Pattern};
 
 #[derive(Data, Copy)]
 pub(crate) enum Solid {
@@ -29,6 +41,7 @@ pub(crate) enum Solid {
     Cylinder,
     Cone,
     Asset(ModelAsset),
+    Made(Made),
 }
 
 /// A 3D shape, or a model from the game's `assets/` folder, that an entity shows at its
@@ -51,8 +64,7 @@ pub(crate) enum Solid {
 pub struct Model {
     pub(crate) solid: Solid,
     pub(crate) size: Vec3,
-    #[data(was = bool)]
-    pub(crate) standing: Stand,
+    pub(crate) stance: Stance,
     /// How far the shape is turned from its own ahead to its entity's.
     pub(crate) turn: Angle,
     /// What the shape is made of. A rule can change it at any tick.
@@ -71,7 +83,7 @@ impl Model {
         Self {
             solid,
             size,
-            standing: Stand::default(),
+            stance: Stance::default(),
             turn: Angle::ZERO,
             material: Material::matte(Color::WHITE),
             played: None,
@@ -164,12 +176,13 @@ impl Model {
     /// ```
     #[must_use]
     pub const fn standing(mut self) -> Self {
-        self.standing.on_foot = true;
+        self.stance.standing = true;
         self
     }
 
     /// Make it only as solid as the box around it, where a level holds it and in its
-    /// [`collider`](Self::collider). A model from a file is as solid as it looks without this.
+    /// [`collider`](Self::collider). Without this a model from a file and a made shape are as solid as
+    /// they look.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -180,7 +193,7 @@ impl Model {
     /// ```
     #[must_use]
     pub const fn as_box(mut self) -> Self {
-        self.standing.boxed = true;
+        self.stance.boxed = true;
         self
     }
 
@@ -295,10 +308,11 @@ impl Model {
     }
 
     /// A collider that fits the model where it is drawn, for a body that moves and for the rays,
-    /// moves and queries that meet it. A ball, a capsule and a box have their own shape. A model of a
-    /// file has the hulls that the tool worked out from it, at most eight, so a barrel rolls and a
-    /// chair stands on its legs. [`as_box`](Self::as_box) gives it the box around it, which is also
-    /// what a cylinder, a cone and a model that has no hull take.
+    /// moves and queries that meet it. A ball, a capsule and a box have their own shape, and a made
+    /// shape has up to eight solids that follow it. A model of a file has the hulls that the tool
+    /// worked out from it, at most eight, so a barrel rolls and a chair stands on its legs.
+    /// [`as_box`](Self::as_box) gives it the box around it, which is also what a cylinder, a cone and
+    /// a model that has no hull take.
     ///
     /// What stands still belongs in the level, where a model is solid by its own surface.
     ///
@@ -312,7 +326,7 @@ impl Model {
     pub fn collider(&self) -> Collider3d {
         let Vec3 { x, y, z } = self.size;
         if let Solid::Asset(asset) = self.solid
-            && !self.standing.boxed
+            && !self.stance.boxed
             && let Some(own) = crate::scenery::solid(asset)
             && !own.is_box(asset)
             && !own.hulls().is_empty()
@@ -326,8 +340,10 @@ impl Model {
             return hulls.offset(shift.x, shift.y, shift.z);
         }
         let shape = match self.solid {
+            _ if self.stance.boxed => Collider3d::cuboid(x, y, z),
             Solid::Sphere => Collider3d::sphere(x / 2),
             Solid::Capsule => Collider3d::capsule(x / 2, y),
+            Solid::Made(made) => self.made_collider(made),
             _ => Collider3d::cuboid(x, y, z),
         };
         let centre = self.centre();
@@ -338,10 +354,15 @@ impl Model {
 
     /// The turn from the shape's own axes to its entity's.
     pub(crate) fn facing(&self) -> Rot3 {
-        if self.turn == Angle::ZERO {
-            return Rot3::IDENTITY;
+        let turn = if self.turn == Angle::ZERO {
+            Rot3::IDENTITY
+        } else {
+            Rot3::about_y(self.turn)
+        };
+        if self.stance.tip == Angle::ZERO {
+            return turn;
         }
-        Rot3::about_y(self.turn)
+        turn * Rot3::about(-Vec3::X, self.stance.tip)
     }
 
     /// How far the size stretches an asset on each axis. An asset that is flat on an axis
@@ -359,12 +380,13 @@ impl Model {
     /// The middle of the model's box from its transform, on its entity's axes.
     pub(crate) fn centre(&self) -> Vec3 {
         match self.solid {
-            _ if self.standing.on_foot => Vec3::UP * (self.size.y / 2),
+            _ if self.stance.standing => Vec3::UP * self.reaches_down(),
             Solid::Asset(asset) => {
                 let (middle, by) = (asset.middle(), self.stretch(asset));
                 self.facing()
                     .rotate(vec3(middle.x * by.x, middle.y * by.y, middle.z * by.z))
             }
+            Solid::Made(_) => self.facing().rotate(self.off_centre()),
             _ => Vec3::ZERO,
         }
     }
@@ -399,8 +421,7 @@ pub struct Material {
     pub(crate) roughness: Num,
     pub(crate) metal: bool,
     pub(crate) glow: Num,
-    /// An asset's own materials, with the colour multiplied over theirs.
-    pub(crate) own: bool,
+    pub(crate) cover: Cover,
 }
 
 impl Material {
@@ -415,7 +436,7 @@ impl Material {
             roughness: Num::ratio(17, 20),
             metal: false,
             glow: Num::ZERO,
-            own: false,
+            cover: Cover::Plain,
         }
     }
 
@@ -430,7 +451,7 @@ impl Material {
     /// ```
     pub fn own(color: Color) -> Self {
         Self {
-            own: true,
+            cover: Cover::Own,
             ..Self::matte(color)
         }
     }
@@ -484,8 +505,14 @@ impl Material {
     }
 
     fn tinted(mut self, tint: Color) -> Self {
-        for (channel, by) in self.color.0.iter_mut().zip(tint.0) {
-            *channel *= by;
+        let change = |color: &mut Color| {
+            for (channel, by) in color.0.iter_mut().zip(tint.0) {
+                *channel *= by;
+            }
+        };
+        change(&mut self.color);
+        if let Cover::Laid(laid) = &mut self.cover {
+            change(&mut laid.second);
         }
         self
     }
@@ -607,8 +634,14 @@ impl ModelDressing {
             Some(flash) => {
                 let by = crate::num(flash.strength);
                 let mut lit = shown.glow(shown.glow.max(by));
-                for channel in &mut lit.color.0[..3] {
-                    *channel += (Num::ONE - *channel) * by;
+                let whiten = |color: &mut Color| {
+                    for channel in &mut color.0[..3] {
+                        *channel += (Num::ONE - *channel) * by;
+                    }
+                };
+                whiten(&mut lit.color);
+                if let Cover::Laid(laid) = &mut lit.cover {
+                    whiten(&mut laid.second);
                 }
                 lit
             }
@@ -1075,13 +1108,13 @@ impl ModelDressings {
     pub(crate) fn look(
         &self,
         entity: Entity,
-        model: Model,
+        material: Material,
         at: Transform3d,
         pose: Option<PlayedPose>,
     ) -> ModelLook {
         let dressing = self.get(entity).copied().unwrap_or_default();
         ModelLook {
-            material: dressing.material(model.material),
+            material: dressing.material(material),
             scale: dressing.scale.map(|axis| axis * at.scale.float()),
             hidden: dressing.hidden,
             clip: pose.map(|pose| (pose.to.0, pose.to.1)),

@@ -107,10 +107,10 @@ Leave your game open. Any other command works in the same folder meanwhile: `thr
 `thrum takes --record fixed`, `thrum playtest`, `thrum view`, a second `thrum run`, and every agent's own
 `thrum mcp`, with a game of its own or two [side by side](compare.md#play-two-versions-side-by-side). They share what is
 already compiled and cooked, so a file you save is cooked once however many of them are running. Those that start
-together after a save compile it in turn, and each runs what it compiled. None of
-them stops your game or moves it.
+together after a save cook and compile it in turn, and each runs what it compiled. One that waits longer than a second for
+its turn says so. None of them stops your game or moves it.
 
-`thrum takes --record` refuses a game that uses save slots, whether one is open or not. `takes --keep` keeps a play of any.
+`thrum takes --record` plays a game of its own from empty save slots, so your progress neither shows in the take nor changes.
 
 `thrum tools`, `thrum trace --live --tick 42` and an agent's `start` with `target` of `attach` mean the game in your window. They
 mean an agent's own game only while you have none open.

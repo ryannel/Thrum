@@ -1666,7 +1666,8 @@ Notice:
   because 1 is what a zoom that nobody steers says.
 - To change weapons with the wheel, bind two buttons to `Mouse::WHEEL_UP` and `Mouse::WHEEL_DOWN`. Each notch is
   one press, and it is never held.
-- The player can't rebind a zoom in the pause menu.
+- In the pause menu the player chooses other keys or another stick for it. The wheel and the pinch go on
+  working beside those.
 
 ## Keep menu keys on the screen
 
@@ -3912,7 +3913,8 @@ makes it [a lamp](light3d.md#lamps) that lights what is round it.
 Rules can change a `Model` as they change any component. Its colour, shape and size show from the
 next tick.
 
-A model from a glTF file is a `Model` too, with its own materials and clips:
+Rounded edges, rings, cups, pipes and arches, and walls of brick, paper, tiles or boards, are a word each:
+[make things without an artist](shapes.md). A model from a glTF file is a `Model` too, with its own materials and clips:
 [show models from files](models.md).
 
 ## Change a look on the screen alone
@@ -4159,6 +4161,194 @@ look off.
 Sprites, shapes, tile levels and 2D lights do not show in a 3D scene. A scene setting or a frame function
 that is only for them, such as `scene.background` or `Draw2d`, is refused in a 3D game with
 [T0221](errors.md), and an entity with a `Sprite` is named once in the game's log.
+
+# Make things without an artist
+
+A scene made of plain boxes looks like boxes. This chapter makes a cup, a lantern, a bent pipe, a rag and
+a papered wall, each in a line or two and with no file. All of it works in rules, in prefabs and in a
+[level](levels3d.md), and lights, shadows, colliders and saves know it as they know any model.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+
+fn cellar(mut level: LevelMut3d) {
+    let brick = Material::brick(Color::hex(0x8a4634)).aged(0.5);
+    let boards = Material::planks(Color::hex(0x6b4a2f)).aged(0.4);
+    level.add(Model::cuboid(6, 3, 0.2).standing().material(brick), vec3(0, 0, -3), GROUND);
+    level.add(Model::cuboid(6, 0.1, 6).material(boards), vec3(0, -0.05, 0), GROUND);
+
+    let cup = Model::lathe([[0.03, 0.0], [0.04, 0.09]]).hollow(0.004).standing();
+    level.place(cup.material(Color::hex(0xb8c4bd)), vec3(1, 0, -1));
+
+    let iron = Material::rust(Color::GREY).aged(0.4);
+    let pipe = Model::pipe([[0, 0, 0], [0, 2, 0], [3, 2, 0]], 0.05);
+    level.add(pipe.material(iron), vec3(-2.5, 0, -2.8), GROUND);
+}
+```
+
+## Shapes
+
+| Call | What it is for |
+| --- | --- |
+| `Model::ring(radius, thickness)` | A ring that lies flat: a handle, a hoop, a tyre. The radius is to its outside. |
+| `Model::lathe(outline)` | Anything turned: a cup, a vase, a bottle, a lamp, a chess piece. Each point is how far out it is and how high, from one end to the other. |
+| `Model::pipe(points, radius)` | A round bar bent at each point: a pipe, a rail, a hose, a branch. |
+| `Model::band(points, width, thickness)` | A strip that curves through its points: a rag, a banner, a rug, a strap. |
+| `Model::arch(width, height, depth, side)` | A block with a round-headed way through it: a gate, a window, a bridge. |
+| `Model::stairs(width, height, depth, steps)` | Steps that climb ahead, solid to the ground. |
+| `Model::ellipsoid(width, height, depth)` | A ball with three sizes: an egg, a pebble, a cushion. |
+
+These words change a shape, and more than one can follow another:
+
+| Call | What it does |
+| --- | --- |
+| `.rounded(0.01)` | Rounds the edges by a radius. An edge with none never catches the light, and real things have none. |
+| `.tapered(0.7)` | Narrows it toward its top, to that share of its foot. A box with 0 is a pyramid, and 1.3 makes a bucket. |
+| `.hollow(0.004)` | Opens the top and leaves a wall and a floor that thick. |
+| `.smooth()` | Curves a lathe or a pipe through its points. |
+| `.lying()` | Lays it down, its top toward ahead. |
+| `.leaning(angle)` | Leans it that far from upright, its top toward ahead. |
+| `.turned_y(angle)` | Turns it, and so points where it lies or leans. |
+
+`.rounded`, `.tapered` and `.hollow` work on a box, a cylinder, a cone and a lathe. Whatever way a shape lies,
+`.standing()` puts its lowest point on its entity, so a log lies on the ground with no sum:
+
+```rust
+use thrum::prelude::*;
+
+fn log() -> Model {
+    let bark = Material::wood(Color::hex(0x4a3524)).aged(0.8);
+    Model::cylinder(0.2, 3).lying().standing().turned_y(Angle::degrees(30)).material(bark)
+}
+
+/// A rag over a rail, which its points are counted from.
+fn rag() -> Model {
+    let over = [[0.0, -0.3, 0.05], [0.0, 0.0, 0.03], [0.0, 0.0, -0.03], [0.0, -0.4, -0.06]];
+    Model::band(over, 0.3, 0.004).material(Material::cloth(Color::hex(0x9c8560)))
+}
+```
+
+A thing of several parts is a [prefab](prefabs.md). This lantern hangs from its ring:
+
+```rust
+use thrum::prelude::*;
+
+fn lantern() -> PrefabDef {
+    let iron = Material::rust(Color::hex(0x6b5f50)).aged(0.3);
+    let cap = Model::lathe([[0.05, 0.0], [0.05, 0.01], [0.014, 0.05], [0.014, 0.08]]).rounded(0.003);
+    let foot = Model::cylinder(0.05, 0.02).rounded(0.004);
+    PrefabDef::new((Model::ring(0.03, 0.01).lying().material(iron),))
+        .child((Transform3d::at(0, -0.07, 0), cap.material(iron)))
+        .child((Transform3d::at(0, -0.21, 0), foot.material(iron)))
+        .child((
+            Transform3d::at(0, -0.15, 0),
+            Model::ellipsoid(0.02, 0.05, 0.02).material(Material::glowing(Color::hex(0xffb060))),
+            Light3d::glow(6),
+        ))
+}
+```
+
+A shape has as many triangles as its size in the picture needs, and nobody has to choose. `.collider()` fits
+the shape with up to eight boxes or bars: somebody can walk through an arch and up the stairs, and drop a
+ball in a hollow box. Make a stair's steps lower than 0.3 m, which is as high as a walk climbs by itself. Stairs
+steeper than 45 degrees with more than eight steps are climbed only in a [level](levels3d.md), which is solid as
+it is drawn. With `.as_box()` a shape is as solid as [the box around it](models.md#say-how-solid-it-is) and no more.
+
+A scene draws up to 384 different shapes at once. Other numbers make another shape, so a box with rounded edges
+in two sizes is two, while `.size(..)` and an entity's scale stretch one. Beyond that, or with many that are large
+and finely bent, shapes are drawn with fewer sides or as boxes, and the log says so. A scene that ends gives its
+room to the next. The program remembers each different shape for as long as it runs, so make a shape where a
+scene begins and not a new one in every tick.
+
+## Surfaces
+
+Each of these is a [`Material`](scenes3d.md#shapes-and-materials), so it goes wherever a colour does. It lies on
+the shape at its true size in metres, whatever the shape and however it is stretched, and it has a relief that
+takes the light.
+
+| Call | What it is | Its second colour |
+| --- | --- | --- |
+| `Material::paper(color, second)` | Wallpaper with a figure of flowers | the figure |
+| `Material::stripes(color, second)` | Upright stripes | every other stripe |
+| `Material::checks(color, second)` | Polished squares, as in a hall | every other square |
+| `Material::planks(color)` | Boards, each with its own tone and grain | the gaps |
+| `Material::wood(color)` | One piece of wood, its grain along the longest side | the dark of the grain |
+| `Material::tiles(color)` | Glazed tiles | the joints |
+| `Material::brick(color)` | Bricks | the mortar |
+| `Material::stone(color)` | Hewn stones of many sizes | the mortar |
+| `Material::plaster(color)` | Plaster as a trowel left it | the bricks where it came away |
+| `Material::cloth(color)` | A weave, and checked with a second colour | the other squares |
+| `Material::rust(color)` | Metal that rusts | the rust |
+
+Four words fit any of them:
+
+- `.and(color)` sets the second colour.
+- `.sized(0.3)` sets how wide a stripe, a board or a tile is, and how long a brick or a stone, in metres.
+- `.aged(0.6)` goes from new at 0 to worn out at 1: stains, scratches, worn edges, open joints, cracks and rust. A
+  plain material ages too.
+- `.turned(Angle::degrees(90))` turns it on its shape. Boards lie level until then.
+
+`.roughness(0.3)` and `.glow(..)` work as on any material.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+
+/// A papered wall over a panelled one, in pieces that read as one wall.
+fn wall(level: &mut LevelMut3d) {
+    let paper = Material::paper(Color::hex(0x5c2f33), Color::hex(0x8f5a45)).aged(0.2);
+    let panels = Material::planks(Color::hex(0x3b2417)).turned(Angle::degrees(90));
+    for i in 0..4 {
+        let at = vec3(i * 3, 0, -4);
+        level.add(Model::cuboid(3, 3, 0.2).standing().material(paper), at, GROUND);
+        level.place(Model::cuboid(3, 0.9, 0.24).standing().material(panels), at);
+    }
+}
+```
+
+In a level a pattern belongs to the place and not to the piece: two pieces side by side go on from each other,
+and a wall round a door needs no thought. On an entity the pattern belongs to the shape, starts at its foot and
+moves with it. Pieces of a level that turn against each other meet at a corner as real walls do.
+
+From far off a pattern becomes its mean colour, so a long wall neither speckles nor crawls. A room of them
+that fills a picture of 1920 by 1080 costs an M3 Max two milliseconds more than the same room in plain colours. The
+room in plain colours takes no longer to draw because patterns could have been there.
+
+The [soils](worlds.md) that Thrum makes lie on shapes too: `Model::sphere(1).material(SoilAsset::ROCK)` is a
+boulder. `Ground::flat()` takes any of these surfaces for its floor.
+
+## A picture of your own
+
+A frame of a [sheet](sprites.md) hangs on a shape at its true size, and nothing is unwrapped:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+fn gallery(mut level: LevelMut3d) {
+    let portrait = Material::picture(art::paintings::PORTRAIT).sized(0.6).and(Color::hex(0xc79a45));
+    level.place(Model::cuboid(0.7, 0.9, 0.04).rounded(0.01).material(portrait), vec3(0, 1.6, -3));
+
+    let vines = Material::picture(art::paintings::VINES).sized(0.5).repeated();
+    level.place(Model::cuboid(6, 3, 0.2).standing().material(vines), vec3(0, 0, -4));
+}
+```
+
+`.sized(..)` is the picture's width in metres, and its height follows from the file. It hangs once in the middle of each
+side that is large enough, and the second colour is what is round it and where the file is clear.
+`.repeated()` lays it over and over, as a paper or a tile of your own. A picture is kept at 1,024 pixels a side,
+and 64 different ones show at once.
+
+## What is not built
+
+A shape has one material. Words cut in relief, a shape with a hole anywhere and one shape taken from another are
+not there: put parts beside each other, or write a [model](models.md) to a file. A mirror and glass are not
+surfaces. An asset's model takes the colour of a surface and not its pattern, because its file says how pictures
+lie on it. So does a [planted](worlds.md#plant-a-wood) tree.
 
 # Show models from files
 
@@ -6625,7 +6815,8 @@ against turning, in newton metres. Past `breaks_at` or `breaks_at_torque` it hol
 `Broke3d` names the entity, the place, the load and the torque. `mend()` takes hold again from where things stand then.
 What is still falling fast when it is mended breaks it again.
 
-Despawning the other body breaks a joint too, and the event says so. A joint goes without an event when the entity that
+Despawning the other body breaks a joint too, and the event says so. So does a [fall](acting.md#fall-and-get-up-again): a joint
+lets go of somebody who falls, and one made to him before he is up again lets go at once. A joint goes without an event when the entity that
 has it is despawned.
 
 ## See what holds what
@@ -7556,10 +7747,10 @@ Leave your game open. Any other command works in the same folder meanwhile: `thr
 `thrum takes --record fixed`, `thrum playtest`, `thrum view`, a second `thrum run`, and every agent's own
 `thrum mcp`, with a game of its own or two [side by side](compare.md#play-two-versions-side-by-side). They share what is
 already compiled and cooked, so a file you save is cooked once however many of them are running. Those that start
-together after a save compile it in turn, and each runs what it compiled. None of
-them stops your game or moves it.
+together after a save cook and compile it in turn, and each runs what it compiled. One that waits longer than a second for
+its turn says so. None of them stops your game or moves it.
 
-`thrum takes --record` refuses a game that uses save slots, whether one is open or not. `takes --keep` keeps a play of any.
+`thrum takes --record` plays a game of its own from empty save slots, so your progress neither shows in the take nor changes.
 
 `thrum tools`, `thrum trace --live --tick 42` and an agent's `start` with `target` of `attach` mean the game in your window. They
 mean an agent's own game only while you have none open.
@@ -12145,7 +12336,8 @@ slot as a fixture and check that the conversion still reads it.
 
 On the Mac a game keeps its slots as files in `~/Library/Application Support/Thrum/<package>`, named
 after the slot with `.save` added. `thrum run --slot-directory fresh-saves` uses another folder, such as
-an empty one for a fresh start. A run without a window keeps its own in the project's `target/sdk/<package>/slots`.
+an empty one for a fresh start. A run without a window keeps its own in the project's `target/sdk/<package>/slots`, and
+[a game that an agent starts](agent.md) has an empty folder of its own each time.
 An iPhone keeps them in the app's `Documents/Thrum/<package>`. Chrome keeps
 the slots in the page's storage for that address. A test keeps them in memory and writes nothing.
 
@@ -12663,10 +12855,11 @@ an action by its name past the screen, on any seat, and `time` to step even a ga
 
 ## Leave no trace on the player
 
-An `offscreen` run opens no window, no sound output and no game pad. Its saves, settings and changed controls go
-in `target/sdk/<game>/slots` inside the project, where the next run finds them, and never among the player's own. Give
-`start` `"slots":"fresh"` for another folder of the game, such as an empty one to play as a new player, and
-`"sound":true` to hear it. Games that agents play at the same time share that folder, so give each one its own.
+An `offscreen` run opens no window, no sound output and no game pad. Every game you start has slots of its own for
+saves, settings and changed controls, however many agents play at once. They begin empty, as for a new player, and go
+when the game stops. The answer of `start` names the folder under `slots`. To go on from what an earlier game saved, give
+`start` a folder of the project that stays, such as `"slots":"saves"`. `"slots":"player"` plays with the player's own, which
+the game then changes. `"sound":true` lets you hear it.
 The mix runs without sound too, so [`listen`](sound.md#listen-to-the-game) tells what a player would have heard. A shot
 and a trace keep their saves in memory.
 
@@ -12916,7 +13109,8 @@ or `takes` `{"operation":"record","mode":"fixed","ticks":12}`, with
 `--set`, `--action` and `--read` for more. A recording starts its own game from
 the saved source, so you don't need `start`, and no open game is touched. `target` is `offscreen` or
 `chrome-webgpu`. For `fixed` it can also be `attach`, which records a paused
-`thrum run` from where it is and then puts it back. A realtime capture stops at
+`thrum run` from where it is and then puts it back. A game that saves is refused there, because the turn would write to
+its player's slots; in a game of its own a take begins with empty ones. A realtime capture stops at
 `frames` (`--frames`, up to 600) or `duration_ms` (`--duration-ms`, up to
 10000), whichever comes first. Off the screen, `rate` (`--rate`) asks for 30 or 120
 frames a second in place of 60. `actions` press what a map binds to a mouse button and steer an
@@ -14807,10 +15001,12 @@ Heard, the loudest first (LUFS):
   -17.3  music/night: calm all the time, in the middle: clear
   -25.4  sounds/heavy_2 x6 from 2.5 to 15.7 s, a little right: clear  [creature_sounds, src/view.rs:254]
   -35.2  sounds/breath for 4.7 s, in the middle (14 off, ahead) on thing: HIDDEN by music/night, 5 % comes through, 9 dB under it
-         its recording is -20.1 LUFS: its volume takes 6 dB, the way here takes 9 dB
+         its recording is -20.1 LUFS: its volume takes 6 dB, its distance takes 9 dB
 
 Played and not heard:
   sounds/bell: it was out of range. It was 40 off, ahead, and it carries 12  [bells, src/view.rs:31]
+
+Sent since the game started, and no frame function played a sound for them: Landed x6
 
 Nothing has asked for these since the game started: sounds/growl, sounds/key
 ```
@@ -14823,7 +15019,10 @@ Nothing has asked for these since the game started: sounds/growl, sounds/key
   itself. Under half is `mostly hidden`, and the sound that hides most of it is named. A sound may be under another and
   still be `clear`, if its pitch is one the other leaves free.
 - **What takes it** is told of a sound that comes through badly: how loud its recording is, and what its volume, the
-  player's own and the way to the listener take of that. Mend the part that takes the most.
+  player's own, its distance and the walls between take of that. Mend the part that takes the most.
+- **An event no sound was played for** is one that the game sent and that no frame function played a sound for in the
+  picture in which it read it. A step without a sound shows here first. A thing that sounds because a rule spawned it, or
+  a change of the music, doesn't count.
 - **A loop that clicks** or falls still each time it goes round is told of, music and a thing's own sound alike, however
   short the run was: the end of its recording doesn't lead to its beginning.
 - **Where** is what the ears got, and in brackets where the thing was for the camera. A sound that is played at a place
@@ -14836,13 +15035,25 @@ Nothing has asked for these since the game started: sounds/growl, sounds/key
 The files are `heard.wav` and `heard.listen.png` in `target/listen`, or where `--out` says. A run beside another one has a
 name of its own, such as `heard-2.wav`, so read the name it prints.
 
+**One sound by itself:** `thrum listen --only sounds/step` writes that sound alone, as loud as it is in the game, and says
+what each of these takes of it however well it comes through. How it comes through is still told as the whole mix has it.
+A track's name is all its layers, and `"music/night: calm"` is one. The echo of the place isn't in it.
+
+```text
+sounds/step by itself, as loud as it is in the game.
+...
+  -49.2  sounds/step x8 from 0.5 to 9.1 s, on the left (5.0 off, to the left): HIDDEN by sounds/rain, 4 % comes through
+         its recording is -31.2 LUFS: its volume takes 2 dB, its distance takes 5 dB, the walls between take 11 dB
+```
+
 `--all` tells of each play, with its place and its level. The picture has the loudness, what was in the sound at each
 pitch with the names on it, and a line for each sound that is green where it comes through and red where it is hidden.
 
 `thrum mcp` has the same for the game that is running. `listen` with `{"ticks":300}` plays a paused game on and tells of
 those five seconds. `listen` with `{"seconds":20}` tells of the last twenty of a game that somebody is playing, and
-`"all":true` is `--all`. Its first line says which seconds of the run these are, and every other time is counted from the
-run's beginning too. Of a running game the last two minutes are kept: ask for more, and that line says what is missing.
+`"all":true` is `--all`. `listen` with `{"ticks":300,"only":"sounds/step"}` plays on and hears that sound by itself. The
+first line of an answer says which seconds of the run these are, and every other time is counted from the run's beginning
+too. Of a running game the last two minutes are kept: ask for more, and that line says what is missing.
 
 ### Make a sound come through
 
@@ -15579,6 +15790,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Build a level from a text map | A `Tilemap` in a content record | [Levels and character moves in 2D](levels.md) |
 | Move a character without passing through walls | `Move2d` and its `Moved2d` result | [Levels and character moves in 2D](levels.md) |
 | Make a small whole 3D game | `thrum new dale --template 3d`, or piece by piece: a level, a walk, a camera, a Sun and a test | [Put a 3D game together](first3d.md) |
+| Make a cup, a pipe, a rag or an arch with no model file | `Model::lathe`, `Model::pipe`, `Model::band`, `Model::arch` | [Make things without an artist](shapes.md) |
+| Paper, tile, brick or board a wall in one word | `.material(Material::brick(color))` | [Make things without an artist](shapes.md#surfaces) |
 | Draw ground, walls and steps that are solid too | `LevelMut3d::add` with a `Model` | [Levels and character moves in 3D](levels3d.md) |
 | Make hills with grass, rock and snow | `Terrain::shaped` and `Soil` in `scene.ground` | [Hills with soils](worlds.md) |
 | Make a meadow: taller or shorter grass, dry grass, flowers, or none | `.grass(0.9)`, `.dry`, `.thick` and `.flowers` on a `Soil` | [Let grass stand on it](worlds.md#let-grass-stand-on-it) |
@@ -15772,6 +15985,9 @@ shows its section first.
 | instancing, GPU instancing, MultiMesh, batching, draw call batching, static batching, instanced mesh | `Model`: things that show the same one are drawn together by themselves | [Make a 3D scene](scenes3d.md) |
 | physics interpolation, frame interpolation, interpolation between ticks, jitter | `Pose3d`, `Pose2d`: every picture is drawn between two ticks by itself | [Make a 3D scene](scenes3d.md#read-where-a-thing-is-drawn) |
 | mesh, primitive, cube, sphere, shape, box, cylinder, capsule, cone, 3D shape, primitive shape | `Model::cuboid`, `Model::sphere` and the like | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
+| torus, ring, lathe, revolve, turned shape, tapered cylinder, pyramid, ellipsoid, rounded box, bevel, chamfer, sweep, extrude along a path, tube, pipe, hose, banner, arch, staircase | `Model::ring`, `Model::lathe`, `Model::pipe`, `Model::band`, `.rounded`, `.tapered`, `.hollow` | [Make things without an artist](shapes.md#shapes) |
+| wallpaper, brick, bricks, brick wall, floor boards, planks, wood grain, floor tiles, stripes, checkerboard, stone wall, plaster, fabric, rust, dirt, grunge, worn edges, procedural texture, procedural material, triplanar, box mapping, UV mapping, unwrap | `Material::paper`, `Material::brick`, `Material::planks` and the like, with `.aged` | [Make things without an artist](shapes.md#surfaces) |
+| texture on a shape, image texture, poster, painting on a wall, picture on a wall, sign, albedo texture, texture tiling | `Material::picture` | [Make things without an artist](shapes.md#a-picture-of-your-own) |
 | material, emissive, emission, glowing material, metal, color, color of an object, roughness, gold, shiny surface, PBR material, StandardMaterial3D, neon sign | `Material::matte`, `Material::metal`, `Material::glowing` | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
 | playerprefs, persistence, serialize | `#[derive(Save)]` | [Save progress and replays](saves.md#choose-what-a-save-keeps) |
 | particle, particle system, GPUParticles3D, CPUParticles2D, Niagara, VFX, spark, smoke, explosion, fire, emitter, dust, muzzle flash, confetti, embers, visual effect, effects, magic effect, spray | `Draw3d::burst` and `Draw3d::emit`, in 2D `Draw2d::burst` | [Make a 3D game feel good](feel.md#show-a-burst-a-stream-and-a-flash-of-light) |
@@ -15936,7 +16152,7 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 | ocean, sea, ocean waves, breaking waves, beach, waterfall, underwater, underwater view, wet ground, puddles, wave, waves, water waves, surf, splash, wet asphalt, wet street | Lakes and rivers with `Water::lake` and `Water::river` | [Weather, lakes and rivers](outdoors.md#pour-a-lake) |
 | changing water level, flood, tide, fluid simulation, liquid, pouring liquid, lava, rising water, moving water level, water level that rises, sinking | A lake's brim stands still. Pour another by loading the level again | [Weather, lakes and rivers](outdoors.md) |
 | sprites in 3D, billboard, 2.5D, 3D text, words painted on a wall | Particles always face the eye. `ui.over` keeps words, bars and pictures over a thing of the world, and walls can hide them | [Show a game's interface](interface.md#put-names-over-heads) |
-| mesh from code, procedural mesh, ArrayMesh, mesh builder, CSG, boolean | Shapes such as `Model::cuboid` and a `Terrain::shaped` ground. Write a mesh of your own to a `.glb` in `assets/` | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
+| mesh from code, procedural mesh, ArrayMesh, mesh builder, CSG, boolean | Shapes turned with `Model::lathe` or drawn along points with `Model::pipe` and `Model::band`, and a `Terrain::shaped` ground. Write a mesh of your own to a `.glb` in `assets/` | [Make things without an artist](shapes.md) |
 | y sort, depth sorting by foot, shadow in 2D, 2D shadow, LightOccluder2D, sprite mask, stencil, clipping mask, clipping, overflow | `Sprite::layer` sets who is in front. Lamps in 2D pass through everything | [Light a 2D scene at night](lights.md) |
 | parallax, parallax background, tilemap layers that scroll apart, isometric tiles, hexagonal tiles, autotile, hex grid, hexagon, hexagonal grid, hex map, isometric tilemap, rule tile, backdrop, background layers, background image | One plane of square tiles. A frame function may move sprites against the camera | [Levels and character moves in 2D](levels.md) |
 | Spine, skeletal animation in 2D, bones in 2D, cutout animation | Frames from a sheet, with parts attached to one another | [Add your first sprite](sprites.md) |
@@ -15947,7 +16163,7 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 |---|---|---|
 | active ragdoll, keep balance after a push, stagger | `Ragdoll` falls limp and gets up again. A blow that fells nobody is `ShownModel::flinch` | [Have people act](acting.md#take-a-blow) |
 | flag, curtain, sail, skirt, cloth on a line | `ClothPart`, for a cloak that a person wears | [Give somebody a cloak](cloth.md) |
-| rope, cable, soft body, jelly, squash physics, spring bones, hair physics | `Tether3d` holds a thing within a length, short links with `Ball3d` make a chain, and a cloak swings | [Doors, chains and cranes](joints.md) |
+| rope, cable, soft body, jelly, squash physics, spring bones, hair physics | `Tether3d` holds a thing within a length, short links with `Ball3d` make a chain, a cloak swings, and `Model::pipe` with `.smooth()` draws a rope that hangs still | [Doors, chains and cranes](joints.md) |
 | destruction, destructible mesh, fracture, breakable walls, shatter | Joints that break, or a rule that puts pieces in the place of the whole | [Doors, chains and cranes](joints.md) |
 | joint in 2D, HingeJoint2D, hinge 2D, PinJoint2D, spring 2D, rope 2D, vehicle in 2D, car 2D, joints 2D, car in 2D | Joints and cars are 3D. In 2D a rule moves the parts | [Rigid bodies](bodies.md#what-is-not-built) |
 | particle collision, particles that collide | Particles pass through everything. A `Body3d` for each piece that must land | [Make a 3D game feel good](feel.md#show-a-burst-a-stream-and-a-flash-of-light) |
@@ -29016,7 +29232,240 @@ use thrum::prelude::*;
 let _wet_stone = Material::matte(Color::hex(0x55585c)).roughness(0.3);
 ```
 
-Implements `Clone`, `Copy`, `Data`, `Debug`, `From<Color>`, `From<Material>`, `PartialEq`.
+Implements `Clone`, `Copy`, `Data`, `Debug`, `From<Color>`, `From<Material>`, `From<SoilAsset>`, `PartialEq`.
+
+### `Material::stripes`
+
+```rust
+pub fn stripes(first: Color, second: Color) -> Self
+```
+
+Upright stripes of two colours, a tenth of a metre wide each.
+
+```rust
+use thrum::prelude::*;
+let _wall = Model::cuboid(6, 3, 0.2)
+    .material(Material::stripes(Color::hex(0x6d7f6a), Color::hex(0x87967f)));
+```
+
+### `Material::checks`
+
+```rust
+pub fn checks(first: Color, second: Color) -> Self
+```
+
+Smooth squares of two colours, 0.4 m wide each, as a stone floor has.
+
+```rust
+use thrum::prelude::*;
+let _hall = Model::cuboid(6, 0.1, 6).material(Material::checks(Color::WHITE, Color::hex(0x22201f)));
+```
+
+### `Material::paper`
+
+```rust
+pub fn paper(first: Color, second: Color) -> Self
+```
+
+Wallpaper with a figure of flowers in the second colour, which comes again every 0.4 m.
+
+```rust
+use thrum::prelude::*;
+let _wall = Model::cuboid(6, 3, 0.2)
+    .material(Material::paper(Color::hex(0x5c2f33), Color::hex(0x9a7550)));
+```
+
+### `Material::wood`
+
+```rust
+pub fn wood(color: Color) -> Self
+```
+
+One piece of wood, its grain along its longest side: a table's top, a post or a door.
+
+```rust
+use thrum::prelude::*;
+let _leg = Model::cuboid(0.08, 0.7, 0.08).material(Material::wood(Color::hex(0x7a5233)));
+```
+
+### `Material::planks`
+
+```rust
+pub fn planks(color: Color) -> Self
+```
+
+Boards of many lengths and tones, side by side and 0.14 m wide.
+
+```rust
+use thrum::prelude::*;
+let floor = Material::planks(Color::hex(0x7a5233)).aged(0.4);
+let _upright = floor.turned(Angle::degrees(90));
+```
+
+### `Material::tiles`
+
+```rust
+pub fn tiles(color: Color) -> Self
+```
+
+Glazed square tiles of 0.15 m, with joints of the second colour.
+
+```rust
+use thrum::prelude::*;
+let _bath = Material::tiles(Color::hex(0xdfe6e2)).and(Color::hex(0x7d8480)).sized(0.1);
+```
+
+### `Material::brick`
+
+```rust
+pub fn brick(color: Color) -> Self
+```
+
+Bricks 0.22 m long, in mortar of the second colour.
+
+```rust
+use thrum::prelude::*;
+let _cellar = Material::brick(Color::hex(0x8a4634)).aged(0.6);
+```
+
+### `Material::stone`
+
+```rust
+pub fn stone(color: Color) -> Self
+```
+
+Hewn stones of many sizes, about half a metre long, in mortar of the second colour.
+
+```rust
+use thrum::prelude::*;
+let _tower = Material::stone(Color::hex(0x8c877c)).sized(0.7);
+```
+
+### `Material::plaster`
+
+```rust
+pub fn plaster(color: Color) -> Self
+```
+
+Plaster as a trowel left it. As it ages it cracks and comes away from bricks of the
+second colour.
+
+```rust
+use thrum::prelude::*;
+let _ceiling = Material::plaster(Color::hex(0xd8cfbf)).aged(0.5);
+```
+
+### `Material::cloth`
+
+```rust
+pub fn cloth(color: Color) -> Self
+```
+
+Woven cloth. With a second colour it is checked, in squares of 0.05 m.
+
+```rust
+use thrum::prelude::*;
+let _sack = Material::cloth(Color::hex(0x9c8560));
+let _tablecloth = Material::cloth(Color::RED).and(Color::WHITE);
+```
+
+### `Material::rust`
+
+```rust
+pub fn rust(metal: Color) -> Self
+```
+
+Metal that half rusted away: less of it with a smaller [`aged`](Self::aged), more with a larger. The
+second colour is the rust's.
+
+```rust
+use thrum::prelude::*;
+let _pipe = Material::rust(Color::GREY).aged(0.3);
+```
+
+### `Material::picture`
+
+```rust
+pub fn picture(picture: SpriteAsset) -> Self
+```
+
+A picture of the game's own, one metre wide in the middle of each side of the shape and as high as
+its file has it: a poster, a painting, a sign. [`sized`](Self::sized) sets its width, and
+[`repeated`](Self::repeated) lays it over and over instead. What it does not cover is of the second
+colour, and so is what its file leaves clear.
+
+```rust
+use thrum::prelude::*;
+let _portrait = Model::cuboid(0.6, 0.8, 0.03).material(Material::picture(art::PORTRAIT).sized(0.6));
+```
+
+### `Material::repeated`
+
+```rust
+pub fn repeated(self) -> Self
+```
+
+Lay a [`picture`](Self::picture) over and over, as a paper that the game brings.
+
+```rust
+use thrum::prelude::*;
+let _wall = Material::picture(art::VINES).sized(0.5).repeated();
+```
+
+### `Material::and`
+
+```rust
+pub fn and(self, second: Color) -> Self
+```
+
+Set a surface's second colour: the joints of tiles, the mortar of bricks and stones, what is under
+plaster, or the other threads of cloth.
+
+```rust
+use thrum::prelude::*;
+let _white_joints = Material::brick(Color::hex(0x3a3634)).and(Color::hex(0xd6d0c4));
+```
+
+### `Material::sized`
+
+```rust
+pub fn sized(self, metres: impl Into<Num>) -> Self
+```
+
+Set the size of a surface's pieces in metres: how wide a stripe, a board, a tile or a picture is, how
+long a brick or a stone, and how far it is until a paper, plaster or a soil comes again.
+
+```rust
+use thrum::prelude::*;
+let _small_tiles = Material::tiles(Color::WHITE).sized(0.05);
+```
+
+### `Material::aged`
+
+```rust
+pub fn aged(self, share: impl Into<Num>) -> Self
+```
+
+Set how old a surface is, from new at 0 to worn out at 1. It gets stained and scratched, its edges
+wear first, its joints open, plaster cracks and metal rusts. A plain material ages too.
+
+```rust
+use thrum::prelude::*;
+let _old_door = Material::matte(Color::hex(0x35503f)).aged(0.7);
+```
+
+### `Material::turned`
+
+```rust
+pub fn turned(self, angle: Angle) -> Self
+```
+
+Turn a surface on its shape, to the left for a positive angle. Boards lie level until then.
+
+```rust
+use thrum::prelude::*;
+let _upright_boards = Material::planks(Color::hex(0x6b4a2f)).turned(Angle::degrees(90));
+```
 
 ### `Material::matte`
 
@@ -29220,6 +29669,177 @@ fn stage(mut entities: Entities) {
 
 Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`.
 
+### `Model::ring`
+
+```rust
+pub fn ring(radius: impl Into<Num>, thickness: impl Into<Num>) -> Self
+```
+
+A ring that lies flat, by its radius to the outside and the thickness of its bar.
+
+```rust
+use thrum::prelude::*;
+let _handle = Model::ring(0.06, 0.01).lying();
+```
+
+### `Model::lathe`
+
+```rust
+pub fn lathe<P: Into<Vec2>>(outline: impl IntoIterator<Item = P>) -> Self
+```
+
+A shape turned on a lathe: points of its outline from the foot to the top, each as how far out from
+the middle it is and how high. A smooth one curves through them.
+
+```rust
+use thrum::prelude::*;
+let _cup = Model::lathe([[0.03, 0.0], [0.04, 0.09]]).hollow(0.004);
+let _vase = Model::lathe([[0.05, 0.0], [0.1, 0.12], [0.03, 0.25], [0.05, 0.3]]).smooth().hollow(0.006);
+```
+
+### `Model::pipe`
+
+```rust
+pub fn pipe<P: Into<Vec3>>(along: impl IntoIterator<Item = P>, radius: impl Into<Num>) -> Self
+```
+
+A round bar through some points, bent at each: a pipe, a rail or a rope. The points are counted from
+the entity.
+
+```rust
+use thrum::prelude::*;
+let _pipe = Model::pipe([[0, 0, 0], [0, 2, 0], [3, 2, 0]], 0.05).material(Material::rust(Color::GREY));
+let _rope = Model::pipe([[-1.0, 2.0, 0.0], [0.0, 1.6, 0.0], [1.0, 2.0, 0.0]], 0.02).smooth();
+```
+
+### `Model::band`
+
+```rust
+pub fn band<P: Into<Vec3>>(along: impl IntoIterator<Item = P>, width: impl Into<Num>, thickness: impl Into<Num>) -> Self
+```
+
+A strip that curves through some points, by its width and thickness: a rag, a banner, a rug or a
+strap. The points are counted from the entity, and its width is level.
+
+```rust
+use thrum::prelude::*;
+let over_a_rail = [[0.0, -0.3, 0.05], [0.0, 0.0, 0.03], [0.0, 0.0, -0.03], [0.0, -0.4, -0.06]];
+let _rag = Model::band(over_a_rail, 0.3, 0.004).material(Material::cloth(Color::hex(0x9c8560)));
+```
+
+### `Model::arch`
+
+```rust
+pub fn arch(width: impl Into<Num>, height: impl Into<Num>, depth: impl Into<Num>, side: impl Into<Num>) -> Self
+```
+
+A block by its width, height and depth with a round-headed way through it, which leaves `side` metres
+of it on either side and overhead.
+
+```rust
+use thrum::prelude::*;
+let _gate = Model::arch(3, 3, 0.5, 0.6).standing().material(Material::stone(Color::GREY));
+```
+
+### `Model::stairs`
+
+```rust
+pub fn stairs(width: impl Into<Num>, height: impl Into<Num>, depth: impl Into<Num>, steps: u32) -> Self
+```
+
+Steps that climb toward ahead, solid down to the ground, by their whole width, height and depth and
+how many there are.
+
+```rust
+use thrum::prelude::*;
+let _stoop = Model::stairs(1.2, 0.6, 0.9, 3).standing().material(Material::stone(Color::GREY));
+```
+
+### `Model::tapered`
+
+```rust
+pub fn tapered(self, top: impl Into<Num>) -> Self
+```
+
+Narrow a shape toward its top, which is this share of its foot: 0.8 for a bucket upside down, 0 for a
+pyramid from a box, and more than 1 for a lampshade upside down. The collider of a ring, a pipe, a
+band, an arch or stairs stays as wide as before.
+
+```rust
+use thrum::prelude::*;
+let _pyramid = Model::cuboid(4, 3, 4).tapered(0);
+let _post = Model::cylinder(0.1, 1).tapered(0.7);
+```
+
+### `Model::rounded`
+
+```rust
+pub fn rounded(self, radius: impl Into<Num>) -> Self
+```
+
+Round the edges of a box, a cylinder, a cone or a turned shape by a radius in metres. An edge that
+is a little round catches the light, as real ones do.
+
+```rust
+use thrum::prelude::*;
+let _soap = Model::cuboid(0.09, 0.03, 0.06).rounded(0.012);
+```
+
+### `Model::hollow`
+
+```rust
+pub fn hollow(self, wall: impl Into<Num>) -> Self
+```
+
+Make a box, a cylinder or a turned shape hollow and open at the top, with walls and a floor this
+thick: a cup, a crate, a bath.
+
+```rust
+use thrum::prelude::*;
+let _bucket = Model::cylinder(0.12, 0.25).tapered(1.3).hollow(0.004);
+```
+
+### `Model::smooth`
+
+```rust
+pub fn smooth(self) -> Self
+```
+
+Curve a turned shape or a pipe through its points, where it had an edge or a bend at each.
+
+```rust
+use thrum::prelude::*;
+let _cable = Model::pipe([[0.0, 1.0, 0.0], [0.5, 0.0, 0.0], [1.0, 0.1, 0.4]], 0.01).smooth();
+```
+
+### `Model::lying`
+
+```rust
+pub fn lying(self) -> Self
+```
+
+Lay the shape down, its top toward ahead. [`turned_y`](Self::turned_y) points it elsewhere, and
+[`standing`](Self::standing) lets it lie on the ground.
+
+```rust
+use thrum::prelude::*;
+let _log = Model::cylinder(0.2, 3).lying().standing().turned_y(Angle::degrees(30));
+```
+
+### `Model::leaning`
+
+```rust
+pub fn leaning(self, angle: Angle) -> Self
+```
+
+Lean the shape from upright, its top toward ahead. [`turned_y`](Self::turned_y) makes it lean another
+way.
+
+```rust
+use thrum::prelude::*;
+let _ladder = Model::cuboid(0.4, 3, 0.05).leaning(Angle::degrees(15)).standing();
+```
+
 ### `Model::new`
 
 ```rust
@@ -29328,7 +29948,8 @@ pub const fn as_box(self) -> Self
 ```
 
 Make it only as solid as the box around it, where a level holds it and in its
-[`collider`](Self::collider). A model from a file is as solid as it looks without this.
+[`collider`](Self::collider). Without this a model from a file and a made shape are as solid as
+they look.
 
 ```rust
 use thrum::prelude::*;
@@ -29453,10 +30074,11 @@ pub fn collider(&self) -> Collider3d
 ```
 
 A collider that fits the model where it is drawn, for a body that moves and for the rays,
-moves and queries that meet it. A ball, a capsule and a box have their own shape. A model of a
-file has the hulls that the tool worked out from it, at most eight, so a barrel rolls and a
-chair stands on its legs. [`as_box`](Self::as_box) gives it the box around it, which is also
-what a cylinder, a cone and a model that has no hull take.
+moves and queries that meet it. A ball, a capsule and a box have their own shape, and a made
+shape has up to eight solids that follow it. A model of a file has the hulls that the tool
+worked out from it, at most eight, so a barrel rolls and a chair stands on its legs.
+[`as_box`](Self::as_box) gives it the box around it, which is also what a cylinder, a cone and
+a model that has no hull take.
 
 What stands still belongs in the level, where a model is solid by its own surface.
 
@@ -39320,7 +39942,7 @@ fn footstep(level: Level3d, walker: Single<&Transform3d, With<Player>>) -> bool 
 }
 ```
 
-Implements `Clone`, `Copy`, `Data`, `Debug`, `Display`, `From<Color>`, `From<Material>`, `PartialEq`.
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Display`, `From<Color>`, `From<Material>`, `From<SoilAsset>`, `PartialEq`.
 
 ### `SoilAsset::GRASS`
 
@@ -46559,7 +47181,7 @@ use thrum::{Num, Vec2, vec2};
 assert_eq!(vec2(1, 2), Vec2 { x: Num::ONE, y: Num::from(2) });
 ```
 
-Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Display`, `Div<T>`, `DivAssign<T>`, `From<Stick>`, `From<Vec2>`, `Mul<T>`, `Mul<Vec2>`, `MulAssign<T>`, `Neg`, `PartialEq`, `PartialEq<Stick>`, `PartialEq<Vec2>`, `Sub`, `SubAssign`, `Sum`.
+Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Display`, `Div<T>`, `DivAssign<T>`, `From<Stick>`, `From<Vec2>`, `From<[T; 2]>`, `Mul<T>`, `Mul<Vec2>`, `MulAssign<T>`, `Neg`, `PartialEq`, `PartialEq<Stick>`, `PartialEq<Vec2>`, `Sub`, `SubAssign`, `Sum`.
 
 ### `Vec2::ZERO`
 
@@ -46737,7 +47359,7 @@ use thrum::prelude::*;
 assert_eq!(vec3(2, 3, 4), Vec3 { x: Num::from(2), y: Num::from(3), z: Num::from(4) });
 ```
 
-Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Display`, `Div<T>`, `DivAssign<T>`, `From<Vec3>`, `Mul<T>`, `Mul<Vec3>`, `MulAssign<T>`, `Neg`, `PartialEq`, `Sub`, `SubAssign`, `Sum`.
+Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Display`, `Div<T>`, `DivAssign<T>`, `From<Vec3>`, `From<[T; 3]>`, `Mul<T>`, `Mul<Vec3>`, `MulAssign<T>`, `Neg`, `PartialEq`, `Sub`, `SubAssign`, `Sum`.
 
 ### `Vec3::ZERO`
 

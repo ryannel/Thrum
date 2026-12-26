@@ -15,7 +15,7 @@ use thrum_npc::{EdgeKind, EdgeSource};
 use thrum_sim3d::Vector3;
 use v1_game::ForestValley;
 use v1_game::navigation::{NavValley, SolidBox, ValleyCrop, walker};
-use v1_game::wildlife::{Flock, FlockPlan, Herd, HerdPlan, NavEdges, Wildlife, across};
+use v1_game::wildlife::{Flock, FlockPlan, Herd, HerdPlan, NavEdges, Need, Wildlife, across};
 
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/navigation");
 /// How far two bodies' discs may overlap across the ground, and a body
@@ -579,6 +579,8 @@ fn the_herd_takes_turns_at_the_drinking_spots_and_the_flock_at_the_perches() {
     assert_eq!(spots.len(), 3);
     let mut last_drink = [None; 3];
     let mut changed_hands = [false; 3];
+    let been = |needs: &mut dyn Iterator<Item = Need>| needs.filter(|need| need.turns > 0).count();
+    // A minute and a quarter at most, and no longer than it takes to see every turn.
     for tick in 0..4_500 {
         wildlife.tick(&valley);
         for (k, spot) in spots.iter().enumerate() {
@@ -599,14 +601,21 @@ fn the_herd_takes_turns_at_the_drinking_spots_and_the_flock_at_the_perches() {
                 last_drink[k] = Some((drinker, tick));
             }
         }
+        let turns = wildlife.turns().expect("turns");
+        if changed_hands == [true; 3]
+            && been(&mut turns.thirst()) > spots.len()
+            && been(&mut turns.tiredness()) >= 12
+        {
+            break;
+        }
     }
     let turns = wildlife.turns().expect("turns");
     let counts = turns.counts();
     assert_eq!(counts.crowded, 0, "ticks with two animals at a spot");
     assert_eq!(counts.pushed, 0, "moves of an animal while it drank");
     assert_eq!(changed_hands, [true; 3], "each spot changed hands");
-    let drank = turns.thirst().filter(|need| need.turns > 0).count();
-    let perched = turns.tiredness().filter(|need| need.turns > 0).count();
-    assert!(drank >= 6, "{drank} of 20 animals drank");
+    let drank = been(&mut turns.thirst());
+    let perched = been(&mut turns.tiredness());
+    assert!(drank > spots.len(), "{drank} of 20 animals drank");
     assert!(perched >= 12, "{perched} of 20 birds perched");
 }

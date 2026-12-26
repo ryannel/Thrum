@@ -43,6 +43,7 @@ pub(crate) use grass::Grown;
 pub use plants::Plants;
 pub(crate) use plants::Wood;
 pub(crate) use shapes::Placed;
+pub(crate) use soil::MadeOf;
 pub use soil::{MapAsset, Noise, Soil, SoilAsset};
 pub use terrain::Terrain;
 pub use water::{GroundPoint, Water, WaterAt};
@@ -1446,7 +1447,7 @@ impl<'t> Level3d<'t> {
         let source = &self.built.sources[piece];
         let seen = match &source.solid {
             Solid::Box(..) => false,
-            Solid::Model(model, ..) => !model.standing.unseen,
+            Solid::Model(model, ..) => !model.stance.unseen,
             _ => true,
         };
         source.entry.is_none() || seen

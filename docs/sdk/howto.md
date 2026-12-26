@@ -40,6 +40,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Build a level from a text map | A `Tilemap` in a content record | [Levels and character moves in 2D](levels.md) |
 | Move a character without passing through walls | `Move2d` and its `Moved2d` result | [Levels and character moves in 2D](levels.md) |
 | Make a small whole 3D game | `thrum new dale --template 3d`, or piece by piece: a level, a walk, a camera, a Sun and a test | [Put a 3D game together](first3d.md) |
+| Make a cup, a pipe, a rag or an arch with no model file | `Model::lathe`, `Model::pipe`, `Model::band`, `Model::arch` | [Make things without an artist](shapes.md) |
+| Paper, tile, brick or board a wall in one word | `.material(Material::brick(color))` | [Make things without an artist](shapes.md#surfaces) |
 | Draw ground, walls and steps that are solid too | `LevelMut3d::add` with a `Model` | [Levels and character moves in 3D](levels3d.md) |
 | Make hills with grass, rock and snow | `Terrain::shaped` and `Soil` in `scene.ground` | [Hills with soils](worlds.md) |
 | Make a meadow: taller or shorter grass, dry grass, flowers, or none | `.grass(0.9)`, `.dry`, `.thick` and `.flowers` on a `Soil` | [Let grass stand on it](worlds.md#let-grass-stand-on-it) |
@@ -233,6 +235,9 @@ shows its section first.
 | instancing, GPU instancing, MultiMesh, batching, draw call batching, static batching, instanced mesh | `Model`: things that show the same one are drawn together by themselves | [Make a 3D scene](scenes3d.md) |
 | physics interpolation, frame interpolation, interpolation between ticks, jitter | `Pose3d`, `Pose2d`: every picture is drawn between two ticks by itself | [Make a 3D scene](scenes3d.md#read-where-a-thing-is-drawn) |
 | mesh, primitive, cube, sphere, shape, box, cylinder, capsule, cone, 3D shape, primitive shape | `Model::cuboid`, `Model::sphere` and the like | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
+| torus, ring, lathe, revolve, turned shape, tapered cylinder, pyramid, ellipsoid, rounded box, bevel, chamfer, sweep, extrude along a path, tube, pipe, hose, banner, arch, staircase | `Model::ring`, `Model::lathe`, `Model::pipe`, `Model::band`, `.rounded`, `.tapered`, `.hollow` | [Make things without an artist](shapes.md#shapes) |
+| wallpaper, brick, bricks, brick wall, floor boards, planks, wood grain, floor tiles, stripes, checkerboard, stone wall, plaster, fabric, rust, dirt, grunge, worn edges, procedural texture, procedural material, triplanar, box mapping, UV mapping, unwrap | `Material::paper`, `Material::brick`, `Material::planks` and the like, with `.aged` | [Make things without an artist](shapes.md#surfaces) |
+| texture on a shape, image texture, poster, painting on a wall, picture on a wall, sign, albedo texture, texture tiling | `Material::picture` | [Make things without an artist](shapes.md#a-picture-of-your-own) |
 | material, emissive, emission, glowing material, metal, color, color of an object, roughness, gold, shiny surface, PBR material, StandardMaterial3D, neon sign | `Material::matte`, `Material::metal`, `Material::glowing` | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
 | playerprefs, persistence, serialize | `#[derive(Save)]` | [Save progress and replays](saves.md#choose-what-a-save-keeps) |
 | particle, particle system, GPUParticles3D, CPUParticles2D, Niagara, VFX, spark, smoke, explosion, fire, emitter, dust, muzzle flash, confetti, embers, visual effect, effects, magic effect, spray | `Draw3d::burst` and `Draw3d::emit`, in 2D `Draw2d::burst` | [Make a 3D game feel good](feel.md#show-a-burst-a-stream-and-a-flash-of-light) |

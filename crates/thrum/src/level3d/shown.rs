@@ -18,9 +18,7 @@ impl Held {
         self.recipe.pieces.iter().filter_map(move |piece| {
             let drawn = match &piece.solid {
                 Solid::Terrain(terrain, _) => Drawn::Terrain(cut.unwrap_or(terrain)),
-                Solid::Model(model, pose, _) if !model.standing.unseen => {
-                    Drawn::Model(model, *pose)
-                }
+                Solid::Model(model, pose, _) if !model.stance.unseen => Drawn::Model(model, *pose),
                 _ => return None,
             };
             Some((piece.id, drawn))

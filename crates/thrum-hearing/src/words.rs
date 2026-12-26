@@ -65,6 +65,22 @@ impl Report {
             }
             writeln!(out)?;
         }
+        if !self.unsounded.is_empty() {
+            let shown = self.unsounded.len().min(if all { usize::MAX } else { 8 });
+            let told: Vec<_> = self.unsounded[..shown]
+                .iter()
+                .map(|(name, sent)| format!("{name}{}", times(*sent)))
+                .collect();
+            write!(
+                out,
+                "\nSent since the game started, and no frame function played a sound for them: {}",
+                told.join(", ")
+            )?;
+            if self.unsounded.len() > shown {
+                write!(out, " and {} more", self.unsounded.len() - shown)?;
+            }
+            writeln!(out)?;
+        }
         if !self.never.is_empty() {
             let shown = self.never.len().min(if all { usize::MAX } else { 8 });
             write!(
@@ -82,6 +98,9 @@ impl Report {
 
     /// The first lines: how long, how loud, limited where and silent when.
     fn whole(&self, out: &mut String) -> fmt::Result {
+        if let Some(alone) = &self.alone {
+            writeln!(out, "{alone} by itself, as loud as it is in the game.")?;
+        }
         if self.from > 0.0 || self.left_out > 0.0 {
             let to = self.from + self.seconds;
             write!(out, "From second {:.1} to {to:.1} of the run", self.from)?;
@@ -179,14 +198,36 @@ impl Sound {
         let takes = |volume: f32| -crate::decibels(f64::from(volume).powi(2) + 1e-9);
         let (own, player) = (takes(play.volume), takes(master * effects));
         let way = file - play.loudness - own - player;
+        // Distance takes what the engine says it does and the rest of the way is the wall's, treble and
+        // all. With no wall it is all the distance's: the air takes treble too.
+        let near = play.at.and_then(|at| {
+            let radius = at.radius?;
+            let near = (1.0 - at.away() / radius).max(0.0);
+            Some(takes(near * near).min(way.max(0.0)))
+        });
+        let [far, walls, rest] = match near {
+            Some(near) if play.muffle > 0.0 => [near, way - near, 0.0],
+            Some(_) => [way, 0.0, 0.0],
+            None if play.muffle > 0.0 => [0.0, way, 0.0],
+            None => [0.0, 0.0, way],
+        };
         let parts: Vec<_> = [
             ("its volume", own),
             ("the player's volume", player),
-            ("the way here", way),
+            ("its distance", far),
+            ("the walls between", walls),
+            ("the way here", rest),
         ]
         .into_iter()
         .filter(|part| part.1 >= 1.5)
-        .map(|(name, taken)| format!("{name} takes {taken:.0} dB"))
+        .map(|(name, taken)| {
+            let take = if name.starts_with("the walls") {
+                "take"
+            } else {
+                "takes"
+            };
+            format!("{name} {take} {taken:.0} dB")
+        })
         .collect();
         Some(if parts.is_empty() {
             format!("its recording is {file:.1} LUFS, and nothing takes any of that")
@@ -267,7 +308,7 @@ impl Sound {
                 .iter()
                 .max_by(|a, b| a.loudness.total_cmp(&b.loudness));
             if let Some(went) = loudest
-                .filter(|_| self.through < 0.7)
+                .filter(|_| self.through < 0.7 || report.alone.is_some())
                 .and_then(|play| self.went(play, report.volumes))
             {
                 writeln!(out, "         {went}")?;

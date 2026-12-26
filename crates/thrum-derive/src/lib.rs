@@ -55,7 +55,7 @@ pub fn data(input: TokenStream) -> TokenStream {
 /// Declare data attached to an entity.
 ///
 /// It brings `Clone`, `Copy`, `PartialEq` and `Debug`, so derive none of them beside it.
-#[proc_macro_derive(Component, attributes(data))]
+#[proc_macro_derive(Component)]
 pub fn component(input: TokenStream) -> TokenStream {
     derive_data(input, Some("Component"))
 }
@@ -775,11 +775,10 @@ fn expand_data_with(
                     .map(|(ty, member)| quote!(reader.field::<#ty>(stringify!(#member))?)),
             );
             let variants = vec![(quote!(Self), fields)];
-            let declared = declared(fields)?;
             (
                 quote!(#(::thrum::Data::write(&self.#members, writer);)*),
                 construct,
-                quote!(#declared),
+                quote!(#fields),
                 variants,
             )
         }
@@ -947,32 +946,6 @@ fn plain_phases(variants: &[(Tokens, &Fields)]) -> Tokens {
             ::std::vec![#(#plain),*]
         }
     }
-}
-
-/// The fields as the identity of a type names them. `#[data(was = bool)]` on a field of the engine
-/// says that its type took the place of another and is written as that one was, so every world that
-/// was kept is still one of the same type.
-fn declared(fields: &Fields) -> syn::Result<Fields> {
-    let mut declared = fields.clone();
-    for field in &mut declared {
-        let mut was = None;
-        for attr in field
-            .attrs
-            .iter()
-            .filter(|attr| attr.path().is_ident("data"))
-        {
-            attr.parse_nested_meta(|meta| {
-                if !meta.path.is_ident("was") {
-                    return Err(meta.error("expected the type that a field was"));
-                }
-                was = Some(meta.value()?.parse::<syn::Type>()?);
-                Ok(())
-            })?;
-        }
-        field.attrs.retain(|attr| !attr.path().is_ident("data"));
-        field.ty = was.unwrap_or_else(|| field.ty.clone());
-    }
-    Ok(declared)
 }
 
 /// The type that writes and reads this data in place of its derived fields.
@@ -1326,7 +1299,8 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
     // The types of the fields decide who can take the struct, and never what they are called: an
     // alias hides a write, and a game may have a `Session` of its own. So it serves a rule where
     // every field does and a frame function where every field does. The lifetime of each bound lets
-    // it name a type that never meets it.
+    // it name a type that never meets it. A bound that isn't met leaves functions that nothing can
+    // call, and a shared library has every function that isn't inline: the compiler fails on them.
     let lent: Vec<_> = field_types
         .iter()
         .map(|ty| lent(quote!(#ty), lifetime))
@@ -1458,4 +1432,35 @@ pub fn settings(input: TokenStream) -> TokenStream {
 pub fn simulation_build(_: TokenStream) -> TokenStream {
     let build = env!("THRUM_SIMULATION_BUILD");
     quote::quote!(#build).into()
+}
+
+#[cfg(test)]
+mod tests {
+    use syn::{ImplItem, Item, parse_quote};
+
+    /// A struct that only a rule can take has the functions of a frame parameter all the same, whose
+    /// bounds are never met. The compiler stops with a fault of its own on such a function in the
+    /// shared library of an engine or a game, unless it is inline.
+    #[test]
+    fn no_function_of_a_parameter_struct_goes_into_a_shared_library() {
+        let input = parse_quote!(
+            struct Doorposts<'t> {
+                level: Level3d<'t>,
+                used: Emit<'t, Used>,
+            }
+        );
+        let written = super::expand_params(&input).expect("a struct of parameters");
+        let file: syn::File = syn::parse2(written).expect("Rust");
+        let mut functions = 0;
+        for item in &file.items {
+            let Item::Impl(item) = item else { continue };
+            for own in &item.items {
+                let ImplItem::Fn(own) = own else { continue };
+                functions += 1;
+                let inline = own.attrs.iter().any(|attr| attr.path().is_ident("inline"));
+                assert!(inline, "{}", own.sig.ident);
+            }
+        }
+        assert_eq!(functions, 12);
+    }
 }
