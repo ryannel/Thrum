@@ -58,23 +58,38 @@ def demo(game, demos, folder):
         kept.rename(folder / "target")
     with tarfile.open(fileobj=io.BytesIO(files)) as archive:
         archive.extractall(folder, filter="data")
-    package = tomllib.loads((folder / "Cargo.toml").read_text())["package"]
-    (folder / "Cargo.toml").write_text(
-        "[package]\n" + "".join(f'{key} = "{package[key]}"\n' for key in ("name", "version", "edition"))
-        + f'\n[workspace]\n\n[dependencies]\nthrum = {{ path = "{ROOT / "crates/sdk"}" }}\n')
+    (folder / "Cargo.toml").write_text(manifest(folder, f'path = "{ROOT / "crates/sdk"}"'))
     (folder / "Cargo.lock").unlink(missing_ok=True)
     port = SITE / "ports" / f"{game['slug']}.patch"
     if port.is_file():
         run("patch", "--silent", "-p1", "-i", port, folder=folder)
 
 
+def manifest(folder, engine):
+    """The game's Cargo.toml with one dependency, the engine at the place that `engine` says."""
+    package = tomllib.loads((folder / "Cargo.toml").read_text())["package"]
+    return ("[package]\n" + "".join(f'{key} = "{package[key]}"\n' for key in ("name", "version", "edition"))
+            + f"\n[workspace]\n\n[dependencies]\nthrum = {{ {engine} }}\n")
+
+
 def source_zip(game, folder, to):
     """The game's Rust and the scripts that draw its art and play its sound, with the same bytes each time."""
+    repository = tomllib.loads((SITE / "facts.toml").read_text())["repository"]
+    files = {path.relative_to(folder).as_posix(): path.read_bytes()
+             for part in ("src", "tests", "tools") for path in (folder / part).rglob("*") if path.is_file()}
+    files["Cargo.toml"] = manifest(folder, f'git = "{repository}"').encode()
     with zipfile.ZipFile(to, "w", zipfile.ZIP_DEFLATED) as archive:
-        for path in sorted(path for part in ("src", "tests", "tools") for path in (folder / part).rglob("*") if path.is_file()):
-            entry = zipfile.ZipInfo(f"{game['slug']}/{path.relative_to(folder).as_posix()}", (2026, 1, 1, 0, 0, 0))
+        for name in sorted(files):
+            entry = zipfile.ZipInfo(f"{game['slug']}/{name}", (2026, 1, 1, 0, 0, 0))
             entry.compress_type, entry.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
-            archive.writestr(entry, path.read_bytes())
+            archive.writestr(entry, files[name])
+
+
+def nameless(folder):
+    """A program carries the paths it was built from. None may tell the world where this Mac's owner lives."""
+    home = str(Path.home()).encode()
+    if telling := [str(path) for path in sorted(folder.rglob("*")) if path.is_file() and home in path.read_bytes()]:
+        sys.exit(f"{', '.join(telling)} names {home.decode()}. Build it again with that path mapped to another name")
 
 
 def export(game, demos):
@@ -98,9 +113,12 @@ def scene(game, _):
     built = WORK / game["slug"]
     built.mkdir(parents=True, exist_ok=True)
     log = built / "build.log"
+    # The last name that fits a path is the one it gets, so the narrower folder comes last.
+    names = f"--remap-path-prefix={Path.home()}=home --remap-path-prefix={ROOT}=thrum"
     with log.open("w") as out:
         command = subprocess.Popen(["./dev", "scene", game["source"], "--web"], cwd=ROOT, stdout=out, stderr=out,
-                                   env={**os.environ, "THRUM_SCENE_OUTPUT": str(built)}, start_new_session=True)
+                                   env={**os.environ, "THRUM_SCENE_OUTPUT": str(built),
+                                        "CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS": names}, start_new_session=True)
         try:
             while "SCENE_URL=" not in log.read_text():
                 if command.poll() is not None:
@@ -144,7 +162,9 @@ def main():
         run("./dev", "cargo", "build", "--quiet", "--locked", "--offline", "-p", "thrum-cli")
         for slug in wanted:
             {"export": export, "scene": scene}[known[slug]["kind"]](known[slug], args.demos)
+            nameless(OUT / slug)
     if args.pack:
+        nameless(OUT)
         pack(known.values(), args.pack)
 
 
