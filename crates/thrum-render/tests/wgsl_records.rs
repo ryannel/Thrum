@@ -229,16 +229,29 @@ fn synthetic_view_record_matches_scene_wgsl_layout_and_offsets() {
     assert_eq!(packed_instance.len(), instance_record.size);
 }
 
+/// The view record is full, so there a moved field also makes the record larger. This one has as many
+/// fields as its host's and is as large.
 #[test]
-#[should_panic(expected = "ViewRecord size")]
-fn a_changed_view_record_field_offset_fails() {
-    let source = thrum_render::composed_source("Scene");
-    let changed = source.replace("jitter_phase: u32,", "@align(8) jitter_phase: u32,");
-    assert_ne!(source, changed, "mutated ViewRecord.jitter_phase offset");
+#[should_panic(expected = "ProbeRecord.moved offset")]
+fn a_moved_field_fails_by_its_offset_in_a_record_of_the_same_size() {
+    #[repr(C)]
+    struct ProbeRecord {
+        kept: u32,
+        moved: u32,
+        tail: [u32; 2],
+    }
+    let layouts = [thrum_test_support::record!(ProbeRecord, kept, moved, tail)];
+    let source = |moved: &str, tail: &str| {
+        format!(
+            "struct ProbeRecord {{ kept: u32, {moved}: u32, tail: {tail}, }}\n\
+             @group(0) @binding(0) var<uniform> probe: ProbeRecord;\n"
+        )
+    };
+    check(&source("moved", "vec2<u32>"), "the probe", &layouts);
     check(
-        &changed,
-        "mutated view offset",
-        &thrum_render::record_layouts(),
+        &source("@align(8) moved", "u32"),
+        "the moved probe",
+        &layouts,
     );
 }
 
