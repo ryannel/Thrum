@@ -830,7 +830,7 @@ pub(super) async fn prepare_scene(
     _: FrameLighting,
     _: f32,
     _: [u32; 2],
-    _: bool,
+    _: Destination,
     _: ContributionPasses,
     _: crate::timing::ContributionOwners,
     _: crate::contribution::EffectGraph,
