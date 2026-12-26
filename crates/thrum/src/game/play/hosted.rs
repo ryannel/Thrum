@@ -1076,27 +1076,20 @@ impl TestGame {
 
     fn presentation_paused(&self) -> bool {
         #[cfg(feature = "dev")]
-        if self.carry_waits() {
+        if self.carry_waits() || self.is_stopped() {
             return true;
         }
-        self.frozen_trace()
-            || self.watched_to_the_end()
-            || self.authority.state.paused()
-            || self.waits()
-    }
-
-    /// Whether the game waits at a failure of its own code.
-    fn waits(&self) -> bool {
-        #[cfg(feature = "dev")]
-        return self.is_stopped();
-        #[cfg(not(feature = "dev"))]
-        false
+        self.frozen_trace() || self.watched_to_the_end() || self.authority.state.paused()
     }
 
     /// Whether the clock stands still. A recording holds the ticks that were committed in a pause
     /// too, such as those a tool stepped, so its pause does not stop it. A failure does.
     fn clock_stands(&self) -> bool {
-        self.waits() || self.playback.is_none() && self.presentation_paused()
+        #[cfg(feature = "dev")]
+        if self.is_stopped() {
+            return true;
+        }
+        self.playback.is_none() && self.presentation_paused()
     }
 }
 
@@ -1711,8 +1704,12 @@ impl FrameWorld for World {
         {
             sync_clock_pause(&mut self.clock, game.clock_stands(), now)?;
         }
+        self.held = opens_now;
         // One that waits for a correction looks again too, whenever its maker made one.
-        self.held = opens_now || game.waits();
+        #[cfg(feature = "dev")]
+        if game.is_stopped() {
+            self.held = true;
+        }
         if game.playback.is_some() || game.replay_finished {
             // The ticks that a tool stepped are heard as they were then.
             let stepped = game.playback.is_some() && game.screen.tool_hold.is_some();
