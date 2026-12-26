@@ -7,7 +7,7 @@
 //! One table serves the program. A model is asked for by its identity from places that hold no
 //! game, such as [`Model::collider`](crate::Model::collider) and a component that is read from an
 //! image, so the table is not a part of any world. Two worlds with the same rules and the same table
-//! run alike: a match compares [`print()`] when a player joins.
+//! run alike: a match compares the table's `print` when a player joins.
 
 use std::{
     collections::HashMap,

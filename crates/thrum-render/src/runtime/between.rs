@@ -72,6 +72,10 @@ pub(super) struct MakingUp {
 
 impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     /// Whether this chip can make up a picture between two of this scene's.
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(clippy::unused_self, reason = "only MetalFX makes a picture up")
+    )]
     #[must_use]
     pub fn can_make_up(&self) -> bool {
         #[cfg(target_os = "macos")]
@@ -97,6 +101,10 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     /// Put the picture that the last frame drew on the surface for the refresh after the one made up.
     /// # Errors
     /// Refuses when no picture waits, or for a surface of another size.
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(clippy::unused_self, reason = "only MetalFX makes a picture up")
+    )]
     pub fn show_drawn(&mut self, surface: &SurfaceOutput<'_>) -> Result<(), FrameError> {
         #[cfg(target_os = "macos")]
         if let Some(between) = &mut self.making_up.by {
