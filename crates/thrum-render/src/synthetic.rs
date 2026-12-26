@@ -68,6 +68,7 @@ pub use forward_observation::{
 };
 pub(crate) mod frame_stats;
 mod history_gpu;
+pub mod laid;
 mod lamp_shadows;
 pub(crate) use lamp_shadows::CASTER_BITS as LAMP_CASTER_BITS;
 mod lighting;
@@ -220,6 +221,9 @@ pub struct SyntheticScene {
     pub reflections: crate::capabilities::ReflectionsRequest,
     /// Camera opaque draw: the direct oracle or GPU frustum compaction.
     pub camera_culling: CullMode,
+    /// Draw surfaces made by rule, whose rows of the table [`laid::Laid::on`] writes, with these pictures
+    /// beside them. Presence is fixed at preparation.
+    pub laid: Option<laid::Pictures>,
     /// Optional immutable unit equatorial directions with incident lux in w.
     pub star_catalogue: Option<&'static [[f32; 4]]>,
     /// The text of a lens, for a scene that some pictures look through one at. A view says what it
@@ -359,6 +363,7 @@ impl SyntheticScene {
             sun_shadows: false,
             camera_culling: CullMode::Direct,
             star_catalogue: None,
+            laid: None,
             lens: None,
             meshes: None,
             aloft_mesh_rows: Vec::new(),
@@ -497,6 +502,7 @@ impl SyntheticScene {
             reflections: crate::capabilities::ReflectionsRequest::Off,
             camera_culling: CullMode::Direct,
             star_catalogue: None,
+            laid: None,
             lens: None,
             meshes: None,
             aloft_mesh_rows: Vec::new(),
@@ -621,6 +627,7 @@ pub struct PreparedSynthetic {
     light: [wgpu::BindGroup; 2],
     map_light_layout: crate::runtime::PipelineInput<wgpu::BindGroupLayout>,
     materials: wgpu::BindGroup,
+    laid: Option<laid::Grains>,
     row_materials: Option<mesh_rows::material::RowMaterials>,
     history: TransformHistory,
     exposure: ExposureResolve,

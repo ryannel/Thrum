@@ -57,6 +57,71 @@ fn a_walk_rests_on_the_ground_climbs_a_stair_and_stays_down_on_it() -> Result {
     Ok(())
 }
 
+/// Who walks ahead, up whatever stands there.
+#[derive(Component)]
+struct Climber;
+
+fn climb(who: Single<'_, (Entity, &mut Transform3d, &Collider3d, &Climber)>, space: Space3d<'_>) {
+    let (me, at, shape, _) = who.into_inner();
+    let step = vec3(0, -2, -4) / 60;
+    let moved = space
+        .move_shape(at.position, shape, step)
+        .except(me)
+        .on(GROUND);
+    at.position = moved.position;
+}
+
+/// A storey is climbed on the collider of its stairs' own model, to the height that is drawn.
+#[test]
+fn stairs_that_are_an_entity_are_climbed_to_their_top() -> Result {
+    let stairs = [
+        (2.7, 4.0, 15),
+        (2.7, 2.7, 15),
+        (1.5, 3.0, 6),
+        (2.4, 3.6, 12),
+        (3.6, 6.0, 20),
+        (2.8, 4.0, 10),
+        (2.2, 1.8, 10),
+    ];
+    for (high, deep, steps) in stairs {
+        let mut game = Game::new("Stairs")
+            .component::<Climber>()
+            .scene(|scene: &mut Scene| {
+                scene.ground(Ground::flat().on(GROUND));
+                scene.rules(climb);
+            })
+            .test()?;
+        let model = Model::stairs(2, high, deep, steps).standing();
+        let landing = Collider3d::cuboid(2, high, 12).standing().on(GROUND);
+        let end = num(deep) / 2;
+        game.spawn((Transform3d::ORIGIN, model, model.collider().on(GROUND)))?;
+        game.spawn((Transform3d::at(0, 0, -end - 6), landing))?;
+        let who = game.spawn((Transform3d::at(0, 0, end + 1), person(), Climber))?;
+        let mut highest = num(0.0);
+        let mut went = Vec::new();
+        for _ in 0..150 {
+            game.step()?;
+            let at = game.get::<Transform3d>(who)?.position;
+            // Its foot is never far from the steps that are drawn.
+            let along = ((num(deep) / 2 - at.z) / deep * steps.cast_signed()).ceil();
+            let drawn = (num(high) / steps.cast_signed() * along).clamp(0, high);
+            assert!(
+                (at.y - drawn).abs() < num(high) / steps.cast_signed() + 0.31,
+                "{at:?}"
+            );
+            highest = highest.max(at.y);
+            went.push(at);
+        }
+        let case = format!("{high} m in {steps} steps over {deep} m");
+        assert!(
+            (highest - high).abs() < 0.01,
+            "{case}: {highest:?}, {went:?}"
+        );
+        assert!(went[149].z < -num(deep) / 2, "{case}: {:?}", went[149]);
+    }
+    Ok(())
+}
+
 #[test]
 fn a_gentle_slope_holds_and_a_steep_one_is_a_wall() -> Result {
     let game = yard(|level| {

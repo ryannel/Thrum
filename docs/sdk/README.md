@@ -17,6 +17,7 @@ chapter with the SDK reference.
 - [Levels and character moves in 2D](levels.md): Tile levels, colliders and moving characters through a level.
 - [Rigid bodies](bodies.md): Bodies that fall, collide, rest and push, the step among a scene's rules, and contacts.
 - [Make a 3D scene](scenes3d.md): Shapes, materials, cameras and the Sun's light in a 3D game.
+- [Make things without an artist](shapes.md): Cups, lanterns, pipes, rags and arches in a line each, and walls of brick, paper, tiles or boards in a word.
 - [Show models from files](models.md): glTF models with their materials and clips, by checked names.
 - [Look at a model before a game has it](view.md): `thrum view`: one file in pictures and words, with what is wrong with it, or in a window that follows its saves.
 - [Get art and sound](art.md): Where models, textures, people, motion, fonts and sound are to be had for nothing, and how to make your own.

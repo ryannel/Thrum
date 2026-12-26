@@ -47,10 +47,13 @@ const FIRE: Color = Color::hex(0xff8a1f);
 
 /// The island's blocks. Each rises out of the sea: the middle of its top in x and z, how wide and
 /// deep it is, how high its top is, and its colour.
-const BLOCKS: [(f32, f32, f32, f32, f32, Color); 12] = [
+const BLOCKS: [(f32, f32, f32, f32, f32, Color); 14] = [
     // The beach, and the terrace over it.
     (0.0, 9.0, 9.0, 7.0, 0.6, SAND),
     (0.0, 0.0, 9.0, 6.0, 2.4, ROSE),
+    // Under the two flights of stairs.
+    (0.0, 4.25, 3.0, 2.5, 0.6, CREAM),
+    (8.5, -4.75, 2.4, 2.5, 3.2, CREAM),
     // Over a gap to the right, then up behind.
     (8.5, -1.0, 5.0, 5.0, 3.2, CORAL),
     (8.5, -8.0, 5.0, 4.0, 5.0, ROSE),
@@ -144,34 +147,19 @@ pub fn island(scene: &mut Scene) {
 
 /// The level. What is added here is solid and drawn.
 fn build(mut level: LevelMut3d) {
-    let mut block = |x: Num, z: Num, width: Num, depth: Num, top: Num, color: Color| {
-        let block = Model::cuboid(width, top + 2, depth)
-            .standing()
-            .material(color);
-        level.add(block, vec3(x, -2, z), GROUND);
-    };
     for (x, z, width, depth, top, color) in BLOCKS {
-        block(num(x), num(z), num(width), num(depth), num(top), color);
+        let block = Model::cuboid(width, num(top) + 2, depth)
+            .rounded(0.06)
+            .standing()
+            .material(Material::plaster(color).aged(0.4));
+        level.add(block, vec3(x, -2, z), GROUND);
     }
     // Two flights of stairs. A walk climbs steps of up to 0.3 m.
-    for step in 1..=5 {
-        let (back, up) = (num(0.5) * step, num(0.3) * step);
-        block(
-            num(0.0),
-            num(5.75) - back,
-            num(3.0),
-            num(0.5),
-            num(0.6) + up,
-            CREAM,
-        );
-        block(
-            num(8.5),
-            num(-3.25) - back,
-            num(2.4),
-            num(0.5),
-            num(3.2) + up,
-            CREAM,
-        );
+    for (x, y, z, width) in [(0.0, 0.6, 4.25, 3.0), (8.5, 3.2, -4.75, 2.4)] {
+        let flight = Model::stairs(width, 1.8, 2.5, 7)
+            .standing()
+            .material(Material::stone(CREAM));
+        level.add(flight, vec3(x, y, z), GROUND);
     }
     for (x, y, z, height) in TREES {
         let tree = Model::cone(num(height) / 5, height)
@@ -179,9 +167,11 @@ fn build(mut level: LevelMut3d) {
             .material(LEAF);
         level.add(tree, vec3(x, y, z), GROUND);
     }
-    let lintel = Model::cuboid(7.4, 1, 1.6).material(CREAM);
+    let lintel = Model::cuboid(7.4, 1, 1.6).material(Material::stone(CREAM));
     level.add(lintel, vec3(-5.6, 11.9, -14.4), GROUND);
-    let bowl = Model::cylinder(0.8, 0.9)
+    let bowl = Model::lathe([[0.4, 0.0], [0.3, 0.2], [0.85, 0.7], [0.8, 0.9]])
+        .smooth()
+        .hollow(0.05)
         .standing()
         .material(Material::metal(Color::GOLD));
     level.add(bowl, BEACON, GROUND);

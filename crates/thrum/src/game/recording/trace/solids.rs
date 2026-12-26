@@ -1,7 +1,7 @@
 //! What a traced picture of a 3D scene shows: its view, each model with where it stands on the
 //! screen, and what `Draw3d` drew.
 use super::{TestGame, Value, json};
-use crate::{Data, Model, frame::camera3d::View, game::models::ShownAs};
+use crate::{Data, frame::camera3d::View, game::models::ShownAs};
 use glam::{Mat3, Vec3};
 
 pub(super) fn camera(view: View) -> Value {
@@ -9,7 +9,8 @@ pub(super) fn camera(view: View) -> Value {
 }
 
 /// The box on the screen around a model, or `None` when a part of it is behind the view.
-fn bounds(view: View, extent: [f32; 2], model: Model, shown: &ShownAs) -> Option<[f32; 4]> {
+fn bounds(view: View, extent: [f32; 2], shown: &ShownAs) -> Option<[f32; 4]> {
+    let model = &shown.model;
     let on_axes =
         |rotation: crate::Rot3| Mat3::from_cols_array_2d(&rotation.axes().map(crate::Vec3::f32));
     let turned = on_axes(shown.pose.rotation);
@@ -62,7 +63,7 @@ impl super::Screen {
                     "name": pose.to.0.clip.label,
                     "seconds": pose.to.1,
                 })),
-                "bounds": bounds(view, extent, shown.model, &shown),
+                "bounds": bounds(view, extent, &shown),
             });
             if shown.held.is_some() {
                 items[format!("model/{id}")]["held"] = true.into();

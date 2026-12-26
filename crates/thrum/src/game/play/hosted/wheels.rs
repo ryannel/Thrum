@@ -18,8 +18,10 @@ use crate::{
 };
 
 use super::{
+    made::{For, Near, Shelf},
     meshes::{self, Mesh},
     solids::{PARTS, parts},
+    surfaces::{Covered, Stands},
 };
 
 /// The most cars whose wheels are drawn as rows.
@@ -98,12 +100,12 @@ impl Wheels {
     }
 
     /// The materials to prepare: the engine's own, then one for each car.
-    pub(super) fn materials(&self) -> Vec<Material> {
+    pub(super) fn materials(&self) -> Vec<Covered> {
         if self.room == 0 {
             return Vec::new();
         }
         let given = std::iter::repeat_n(Material::matte(Color::WHITE), self.room as usize);
-        own().into_iter().chain(given).collect()
+        own().into_iter().chain(given).map(Covered::from).collect()
     }
 
     /// The car that one of these rows is a wheel of.
@@ -130,7 +132,7 @@ impl Wheels {
         &mut self,
         page: &PublicationPage,
         life: impl Fn(thrum_core::Handle) -> u64,
-        materials: &mut [Material],
+        materials: &mut [Covered],
         mut changed: impl FnMut(u32),
     ) {
         if self.room == 0 {
@@ -141,7 +143,7 @@ impl Wheels {
             let Some(car) = page.component::<Stored<Car>>(handle) else {
                 return;
             };
-            if from_asset(car.0.wheel_model()).is_some() {
+            if from_asset(&car.0).is_some() {
                 return;
             }
             let at = u32::try_from(self.cars.len()).unwrap_or(u32::MAX);
@@ -152,9 +154,10 @@ impl Wheels {
             if let Some(model) = car.0.wheel_model() {
                 let place = self.first[1] + OWN + at;
                 if let Some(own) = materials.get_mut(place as usize)
-                    && *own != model.material
+                    && let covered = Covered::new(&model, [1.0; 3], Stands::Free { seed: 0 })
+                    && *own != covered
                 {
-                    *own = model.material;
+                    *own = covered;
                     changed(place);
                 }
             }
@@ -170,6 +173,7 @@ impl Wheels {
         game: &TestGame,
         page: &PublicationPage,
         showing: Showing<'_>,
+        shelf: &Shelf,
         mut place: impl FnMut(RenderRow),
     ) {
         let [first, material] = self.first;
@@ -201,12 +205,13 @@ impl Wheels {
                     }
                     continue;
                 };
-                for (part, drawn) in (0..).zip(parts(model, laid(model, placed.pose), placed.scale))
+                for (part, drawn) in
+                    (0..).zip(parts(&model, laid(&model, placed.pose), placed.scale))
                 {
                     row(
                         part,
                         material + OWN + at,
-                        drawn.mesh(),
+                        drawn.mesh(&model, shelf, Near::LEVEL, For::Tick),
                         drawn.basis,
                         drawn.position,
                     );
@@ -238,10 +243,10 @@ fn rows_of(pose: &Pose3d, size: Vec3) -> [(u32, [[f32; 3]; 3]); OWN as usize] {
 }
 
 /// A plain round shape stands upright, and as a wheel it lies on its side.
-fn laid(model: Model, pose: Pose3d) -> Pose3d {
+fn laid(model: &Model, pose: Pose3d) -> Pose3d {
     let quarter = std::f32::consts::FRAC_PI_2;
     match model.solid {
-        Solid::Cylinder | Solid::Cone | Solid::Capsule => Pose3d {
+        Solid::Cylinder | Solid::Cone | Solid::Capsule | Solid::Made(_) => Pose3d {
             rotation: pose.rotation * Rot3::turned([0.0, 0.0, -quarter]),
             ..pose
         },
@@ -329,8 +334,9 @@ pub(super) fn hubs(
 }
 
 /// What an asset draws for a wheel, which takes no row.
-fn from_asset(wheel: Option<Model>) -> Option<Model> {
-    wheel.filter(|model| matches!(model.solid, Solid::Asset(_)))
+fn from_asset(car: &Car) -> Option<Model> {
+    car.wheel_model()
+        .filter(|model| matches!(model.solid, Solid::Asset(_)))
 }
 
 /// A wheel that an asset draws.
@@ -351,7 +357,7 @@ pub(super) fn from_assets(
     page.visit(|handle, identity| {
         let Some(model) = page
             .component::<Stored<Car>>(handle)
-            .and_then(|car| from_asset(car.0.wheel_model()))
+            .and_then(|car| from_asset(&car.0))
         else {
             return;
         };
@@ -513,6 +519,8 @@ fn add(mesh: &mut SyntheticMesh, other: &SyntheticMesh) {
 
 #[cfg(test)]
 mod tests {
+    use thrum_render::synthetic::mesh_rows::MeshRows;
+
     use super::*;
     use crate::{Body3d, Camera3d, Game, Ground, ModelAsset, Query, Scene, physics3d, vec3};
 
@@ -545,12 +553,13 @@ mod tests {
     fn rows(game: &TestGame, share: f32) -> Vec<RenderRow> {
         let page = game.runtime.latest().unwrap();
         let mut wheels = Wheels::new(Wheels::cars_in(game, 256), 1000, 50);
-        let mut materials = vec![Material::matte(Color::WHITE); 50];
+        let mut materials = vec![Covered::from(Material::matte(Color::WHITE)); 50];
         materials.extend(wheels.materials());
         wheels.follow(&page, |_| 7, &mut materials, |_| ());
         let mut rows = Vec::new();
         let showing = game.standing(&page).showing(share, None);
-        wheels.place(game, &page, showing, |row| rows.push(row));
+        let shelf = Shelf::new(MeshRows::new(vec![Mesh::Cuboid.build()]), 1 << 27, &[]);
+        wheels.place(game, &page, showing, &shelf, |row| rows.push(row));
         rows
     }
 
