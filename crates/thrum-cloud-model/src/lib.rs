@@ -34,7 +34,7 @@ pub use field::{
     HEAPED_FIRM_POWER, HEAPED_PLUME_PROFILES, HEAPED_PLUME_SIDE, HeapedCell, HeapedForm,
     HeapedPlume, HeapedPuff, HeapedShape, HeapedSphere, PLUME_BASE, PLUME_BILLOWS, PLUME_CREASE,
     PLUME_EDGE, PLUME_FINE_STRETCH, PLUME_FOOT, PLUME_FRAY, PLUME_RISE, PUFF_FINE_STRETCH,
-    ProceduralColumn, Profile, Sample, TOWER_RADIUS, Tower, Type, plume_edge_density,
+    ProceduralColumn, Profile, Sample, TOWER_RADIUS, Tower, TowerShade, Type, plume_edge_density,
 };
 pub use forest::{
     DayChange, DayEdit, DayPhase, DayRate, FOREST_DAY_SECONDS, ForestDay, WeatherSelection,

@@ -9,7 +9,7 @@ pub use billow::{
 };
 pub use plume::{HEAPED_PLUME_PROFILES, HEAPED_PLUME_SIDE, HeapedPlume};
 
-pub use tower::{TOWER_RADIUS, Tower};
+pub use tower::{TOWER_RADIUS, Tower, TowerShade};
 
 pub use puff::{
     HEAPED_COARSE_SCALE, HEAPED_FINE_OFFSET, HEAPED_FIRM_POWER, HeapedCell, HeapedPuff,

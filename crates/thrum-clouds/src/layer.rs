@@ -153,11 +153,32 @@ pub(crate) struct Uniform {
     look: [f32; 4],
     /// The high ice's optical depth, and how far the wind has carried it in x and z.
     high: [f32; 4],
+    /// What a thunderhead takes from the light of the deck it stands over, as [`tower_shade`] has it.
+    tower: [f32; 4],
 }
 
 /// The period of the high ice's noise in metres, as `layer/ice.wgsl` has it. Every read of it is a
 /// whole number of times finer.
 const ICE_PERIOD: f64 = 52_000.0;
+
+/// Where a thunderhead stands in the world in x and z, the light that it takes from a deck there as
+/// a share of what it leaves, and one over the square of the metres at which that is half.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a world position narrows as the camera's does"
+)]
+fn tower_shade(state: &State, base: f64, travel: [f64; 2], eye: f64) -> [f32; 4] {
+    let Some(tower) = state.parameters().tower else {
+        return [0.0; 4];
+    };
+    let shade = tower.shade(eye - base);
+    [
+        (tower.centre[0] + travel[0]) as f32,
+        (tower.centre[1] + travel[1]) as f32,
+        shade.lost as f32,
+        shade.reach.powi(-2) as f32,
+    ]
+}
 
 /// The ice stands thinnest in a dry sky, and a closed deck hides it.
 #[expect(
@@ -719,13 +740,9 @@ impl Layer {
             previous_camera: Vec3::from_array(previous_camera)
                 .extend(self.land_arm())
                 .to_array(),
-            look: self.look(
-                kind,
-                parameters.coverage,
-                f64::from(phase[2]),
-                f64::from(sun_direction[1]),
-            ),
+            look: self.look(kind, parameters.coverage, phase[2], sun_direction[1]),
             high: high_ice(self.high_ice, kind, parameters.coverage, travel),
+            tower: tower_shade(state, kind.base, travel, f64::from(frame.camera[1])),
         };
         self.queue
             .write_buffer(&self.params, 0, bytemuck::bytes_of(&uniform));
@@ -1033,11 +1050,11 @@ impl Layer {
         self.light_cache.applies().then_some(self.light_record)
     }
 
-    fn look(&self, kind: Type, coverage: f64, mean_cosine: f64, sun_y: f64) -> [f32; 4] {
+    fn look(&self, kind: Type, coverage: f64, mean_cosine: f32, sun_y: f32) -> [f32; 4] {
         let (ground, banks) = match self.deck_light {
             DeckLight::Own => (1.0, 0.0),
             DeckLight::Shared => (
-                ground_share(kind, coverage, mean_cosine, sun_y),
+                ground_share(kind, coverage, f64::from(mean_cosine), f64::from(sun_y)),
                 far_banks(kind, coverage),
             ),
         };

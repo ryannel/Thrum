@@ -57,7 +57,7 @@ fn cloud_span(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) -> CloudSpan {
     let clip=cloud.inverse_raster*vec4(uv*vec2(2.0,-2.0)+vec2(-1.0,1.0),0.0,1.0);
     let camera=atmosphere.camera_altitude.xyz;let looks=normalize(clip.xyz/clip.w-camera);let ray=cloud_march_ray(looks,camera);
     // A sky pixel below the horizon shows land in clear daylight, which this sky does not give it.
-    let below = cloud_below(select(ray.y, looks.y, cloud_sky_is_open()));
+    let below = cloud_below(select(ray, looks, cloud_sky_is_open()));
     let lifted = below.share > 0.0 && ray.y >= 0.0;
     var behind = cloud_below_seen(below);
     behind = vec4(behind.rgb * environment_storage_scale(), behind.a);
@@ -531,7 +531,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
                         source = mix(source, heaped_source, daylight);
                     }
                     if SHARED_LIGHT && deck_fraction > 0.0 {
-                        source = mix(source, cloud_drawn_deck(sun_top, phase, column.yz, ray.y, transmission), deck_fraction);
+                        source = mix(source, cloud_drawn_deck(world, sun_top, phase, column.yz, ray.y, transmission), deck_fraction);
                     }
                     radiance += detailed_sigma * source;
                 }
@@ -588,7 +588,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     var beyond = CloudStop(total, front_distance, opacity);
     if banks.y > 0.0 {
         cloud_sample_billow = vec3(0.5);
-        let source = cloud_drawn_deck(sun_top, phase, vec2(12.0), ray.y, 1.0);
+        let source = cloud_drawn_deck(camera + ray * banks.x, sun_top, phase, vec2(12.0), ray.y, 1.0);
         let bank = CloudTransport(source * banks.y, 1.0 - banks.y, -log(1.0 - banks.y));
         let amount = total.transmittance * banks.y;
         beyond.front = (weighted + amount * banks.x) / max(opacity + amount, 1e-10);

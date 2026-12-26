@@ -182,7 +182,7 @@ impl Field {
     ) {
         let kind = self.kind(parameters.kind);
         if let Some(tower) = parameters.tower {
-            self.visit_tower(tower, [i, j], kind, share, &mut visit);
+            self.visit_tower(tower, [i, j], parameters.coverage, kind, share, &mut visit);
         }
         // Heaps go into the closed ceiling as the kind of cloud becomes a deck.
         let share = share * (1.0 - smooth((kind.deck - 0.6) / 0.4));

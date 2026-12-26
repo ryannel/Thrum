@@ -26,6 +26,42 @@ impl Tower {
             && crate::unit(self.faded)
             && (self.heading[0].hypot(self.heading[1]) - 1.0).abs() < 1e-6
     }
+
+    /// Its shade on a deck, which comes and goes with it. An eye this far over the base of the deck, in
+    /// metres, comes out of the shade there: from above, the top of a deck has the Sun on it.
+    #[must_use]
+    pub fn shade(self, eye: f64) -> TowerShade {
+        let under = (1.0 - eye / 300.0).clamp(0.0, 1.0);
+        TowerShade {
+            lost: SHADE * under * smooth(self.grown) * (1.0 - smooth(self.faded)),
+            reach: SHADE_REACH,
+        }
+    }
+}
+
+/// The light that a deck under the middle of a grown tower has lost, as a share of what it has left.
+const SHADE: f64 = 2.0;
+/// How far from the middle that is half as much, in metres. The anvil spreads far past the tower.
+const SHADE_REACH: f64 = 6000.0;
+
+/// What a tower takes from the light of a deck that it stands over.
+///
+/// Its anvil hides the sky above the deck, so the deck dims by one share all through: what a view
+/// finds in it, what reaches the ground under it, and what lights the air between.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TowerShade {
+    /// The light lost under its middle, as a share of the light that is left there.
+    pub lost: f64,
+    /// Where that is half as much, in metres from the middle.
+    pub reach: f64,
+}
+
+impl TowerShade {
+    /// The share of a deck's light that is left so many metres from the middle.
+    #[must_use]
+    pub fn leaves(self, away: f64) -> f64 {
+        1.0 / (1.0 + self.lost / (1.0 + (away / self.reach).powi(2)))
+    }
 }
 
 /// Half the width of a tower's base in metres.
@@ -88,12 +124,17 @@ impl Field {
         &self,
         tower: Tower,
         site: [i64; 2],
+        coverage: f64,
         kind: Type,
         share: f64,
         mut visit: impl FnMut(HeapedPlume),
     ) {
         let deepest = self.types[self.types.len() - 1].depth[1];
         let [cos, sin] = tower.heading;
+        // In a deck the deck is its base, and it stands from the upper part of that. A heap's flat base
+        // under the soft one of a deck lit the ground and the air as the deck was not seen to be lit.
+        let closed = smooth((kind.deck - 0.6) / 0.4) * smooth((coverage - 0.45) / 0.55);
+        let sunk = closed * 0.6 * kind.depth[0] / deepest;
         for tier in &TIERS {
             let [x, z] = tier.at.map(|across| across * TOWER_RADIUS);
             let origin = [
@@ -109,24 +150,29 @@ impl Field {
                 continue;
             }
             let grown = (tower.grown - tier.begins) / (1.0 - tier.begins).min(0.45);
-            if grown <= 0.0 {
+            let foot = tier.foot.max(sunk);
+            let height = tier.foot + tier.height - foot;
+            if grown <= 0.0 || height <= 0.0 {
                 continue;
             }
             let (turn_sin, turn_cos) = tier.turn.sin_cos();
             // A heap is at its full height at this age, and thins away after it.
             let age = 0.10 + 0.52 * grown.min(1.0) + 0.19 * tower.faded;
             visit(HeapedPlume {
-                origin: [origin[0], kind.base + tier.foot * deepest, origin[1]],
+                origin: [origin[0], kind.base + foot * deepest, origin[1]],
                 half_width: tier.half_width.map(|across| {
                     (across * TOWER_RADIUS).min(self.profile.pitch * super::plume::HALF_WIDTH)
                 }),
-                height: tier.height * deepest,
+                height: height * deepest,
                 heading: [
                     cos * turn_cos - sin * turn_sin,
                     sin * turn_cos + cos * turn_sin,
                 ],
                 profile: tier.profile,
-                strength: smooth(grown / 0.25) * (1.0 - smooth((tower.faded - 0.2) / 0.8)) * share,
+                strength: smooth(grown / 0.25)
+                    * (1.0 - smooth((tower.faded - 0.2) / 0.8))
+                    * smooth(height / (0.3 * tier.height))
+                    * share,
                 age,
             });
         }
@@ -177,5 +223,63 @@ mod tests {
         assert!(left[4] < 0.1 * full, "{left:?}");
         assert_eq!(cloud_above(called(1.0, 1.0), middle), 0.0);
         assert_eq!(cloud_above(called(1.0, 0.0), [20_000.0, -4_000.0]), 0.0);
+    }
+
+    #[test]
+    fn a_tower_in_a_deck_hangs_nothing_out_below_and_stands_out_above() {
+        let storm = Type {
+            base: 750.0,
+            depth: [2500.0, 3000.0],
+            liquid_water: 0.001_2,
+            droplet_radius: 12e-6,
+            deck: 1.0,
+            profile: [0.65, 0.19],
+        };
+        let heaps = Type {
+            base: 1200.0,
+            depth: [600.0, 4350.0],
+            deck: 0.0,
+            ..storm
+        };
+        let field = Field::new(39, weather().profile, vec![storm, heaps])
+            .unwrap()
+            .with_heaped_form(crate::HeapedForm::Plumes);
+        let with = Parameters {
+            coverage: 1.0,
+            kind: 0.0,
+            ..called(1.0, 0.0)
+        };
+        let without = Parameters {
+            tower: None,
+            ..with
+        };
+        let cloud = |parameters, height| {
+            let state = crate::State::at(0, parameters, [0.0; 2], [0.0; 2], 0.0).unwrap();
+            field.density(
+                [7_300.0, height, -4_100.0],
+                &state,
+                Density::Full,
+                |_| None,
+                1.0,
+            )
+        };
+        for height in [760.0, 900.0, 1400.0, 2200.0] {
+            assert_eq!(cloud(with, height), cloud(without, height), "{height}");
+        }
+        assert_eq!(cloud(without, 4200.0), 0.0);
+        assert!(cloud(with, 4200.0) > 0.0);
+    }
+
+    #[test]
+    fn the_shade_of_a_tower_comes_and_goes_with_it_and_stays_under_a_deck() {
+        let shade = |grown, faded, eye| called(grown, faded).tower.unwrap().shade(eye);
+        let left = |grown, faded| shade(grown, faded, -700.0).leaves(0.0);
+        assert_eq!([left(0.0, 0.0), left(1.0, 1.0)], [1.0; 2]);
+        assert!(left(1.0, 0.0) < left(0.5, 0.0) && left(1.0, 0.0) < left(1.0, 0.5));
+        let grown = shade(1.0, 0.0, -700.0);
+        let away = [0.0, 3_000.0, 9_000.0, 50_000.0].map(|metres| grown.leaves(metres));
+        assert!(away.windows(2).all(|pair| pair[0] < pair[1]), "{away:?}");
+        assert!(away[0] < 0.4 && away[3] > 0.95, "{away:?}");
+        assert_eq!(shade(1.0, 0.0, 400.0).leaves(0.0), 1.0);
     }
 }

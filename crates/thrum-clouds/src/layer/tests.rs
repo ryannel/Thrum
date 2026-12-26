@@ -657,7 +657,8 @@ fn shader_record_matches_rust_offsets() {
             puff_noise,
             previous_camera,
             look,
-            high
+            high,
+            tower
         )],
     );
 }

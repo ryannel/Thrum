@@ -501,7 +501,8 @@ impl Weather {
         self.now().cover
     }
 
-    /// How wet open ground is, from 0 to 1. It rises in minutes of rain and takes longer to dry.
+    /// How wet open ground is, from 0 to 1. It rises in minutes of the weather's rain and takes longer
+    /// to dry. A thunderhead's own rain falls at one place, and is not in it.
     /// ```
     /// use thrum::prelude::*;
     /// fn grip(weather: Res<Weather>) -> Num { Num::ONE - weather.wetness_now() * 0.4 }

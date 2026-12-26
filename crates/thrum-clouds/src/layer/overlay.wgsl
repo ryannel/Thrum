@@ -75,13 +75,14 @@ fn trace_overlay(@builtin(global_invocation_id) id: vec3<u32>) {
                         (cloud.heights.y - cloud.heights.x), 0.0, 1.0));
                     let ground = cloud_layer_ground_path(world);
                     if SHARED_LIGHT {
-                        let deck = column.w / upper_sigma;
+                        let deck = cloud_deck_share(column.w / upper_sigma);
                         if deck < 1.0 {
                             source = cloud_heap_source(point, world, solar, phases, upper_sigma, ray, at);
                         }
                         if deck > 0.0 {
                             source = mix(source, cloud_deck_source(top_sun, phases,
-                                cloud_deck_depths(column.yz, ray.y, transmission), cloud_ground, ray.y), deck);
+                                cloud_deck_depths(column.yz, ray.y, transmission), cloud_ground, ray.y)
+                                * cloud_under_tower(world.xz), deck);
                         }
                     } else {
                         source = cloud_source(solar * ground.x, phases, depths.xy + vec2(ground.y),
@@ -111,7 +112,7 @@ fn trace_overlay(@builtin(global_invocation_id) id: vec3<u32>) {
     scattering += transmission * ice.light;
     transmission *= ice.transmittance;
     // Below the horizon the chart is ground in clear daylight, which this sky does not give it.
-    let below = cloud_below_seen(cloud_below(ray.y));
+    let below = cloud_below_seen(cloud_below(ray));
     scattering += transmission * below.rgb;
     transmission *= below.a;
     textureStore(overlay_output, vec2<i32>(pixel), i32(id.z), vec4(scattering, transmission));

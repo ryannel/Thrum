@@ -103,7 +103,8 @@ impl Called {
 impl Weather {
     /// Call up a thunderhead over a place: a cloud four kilometres high that grows there over a
     /// time, rides away on the clouds' wind, stands ten minutes and thins away in five. It is there
-    /// in any weather, for every player, and under it it is dark and it rains.
+    /// in any weather, for every player, and under it it is dark and it rains. A closed deck hides the
+    /// cloud and goes dark where it stands.
     ///
     /// The clouds' wind is twice the wind at the ground, so one that is to come overhead is called
     /// up against the wind. There is one at a time: while it is in the sky, calling another changes

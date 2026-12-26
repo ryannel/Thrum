@@ -58,6 +58,9 @@ impl OpenSky {
     /// The kind of weather of separate heaps.
     pub const HEAPS: f64 = 1.0;
 
+    /// The height of the lowest base of any kind over land that is not raised, in metres.
+    pub const LOWEST_BASE: f64 = 750.0;
+
     /// The kinds of cloud, from a storm's deck to separate heaps.
     fn kinds(self) -> Vec<Type> {
         // A called-up thunderhead rises as far as the depth of banks and heaps, and they take seven
@@ -65,7 +68,7 @@ impl OpenSky {
         const HEAPED: [f64; 2] = [600.0, 4350.0];
         [
             (
-                750.0,
+                Self::LOWEST_BASE,
                 [2500.0, 3000.0],
                 0.001_2,
                 0.000_012,

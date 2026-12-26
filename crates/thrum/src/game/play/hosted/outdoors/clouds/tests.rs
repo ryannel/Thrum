@@ -7,15 +7,11 @@ use crate::num;
 ///
 /// Every ray starts somewhere else, so a few hundred of them stand for the whole sky.
 fn hidden(field: &Field, weather: &Weather) -> f64 {
-    let shown = weather.shown(false);
-    hidden_by(field, step(shown.coverage), step(shown.kind))
-}
-
-fn hidden_by(field: &Field, coverage: f64, kind: f64) -> f64 {
     const RAYS: u32 = 240;
+    let shown = weather.shown(false);
     let parameters = Parameters {
-        coverage,
-        kind,
+        coverage: step(shown.coverage),
+        kind: step(shown.kind),
         wind: [0.0; 2],
         time_scale: 1.0,
         tower: None,
@@ -114,16 +110,26 @@ fn a_device_that_cannot_keep_the_clouds_light_says_so() {
 }
 
 #[test]
-#[ignore = "prints what the cover tables hold"]
-fn measure() {
-    let field = field();
-    for kind in [0.0, 0.17, 0.333, 0.4, 0.45, 0.5, 0.55, 0.6, 0.667, 0.8, 1.0] {
-        let row: Vec<_> = [
-            0.2, 0.3, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 1.0,
-        ]
-        .iter()
-        .map(|&coverage| format!("{coverage}:{:.2}", hidden_by(&field, coverage, kind)))
-        .collect();
-        println!("{kind} {}", row.join(" "));
+fn a_picture_stays_darker_under_a_thunderhead_that_shades_a_deck() {
+    let stops = |mut weather: Weather, eye: [f32; 3]| {
+        weather.call_thunderhead(crate::vec3(3000, 0, -200), crate::Seconds::ZERO);
+        let game = crate::Game::new("Omen").scene(move |scene: &mut crate::Scene| {
+            scene.weather(weather);
+        });
+        let mut game = game.test().unwrap();
+        game.step_ticks(1).unwrap();
+        darker(&game, eye)
+    };
+    let under = [3000.0, 2.0, -200.0];
+    for deck in [Weather::overcast(), Weather::rainy(), Weather::storm()] {
+        assert!((0.55..0.75).contains(&stops(deck, under)));
+        let [near, far] = [6000.0, 60_000.0].map(|x| stops(deck, [x, 2.0, -200.0]));
+        assert!((0.5..0.6).contains(&near) && far < 0.05, "{near} {far}");
+        // Over the deck the Sun shines.
+        assert_eq!(stops(deck, [3000.0, 4000.0, -200.0]), 0.0);
+    }
+    // Heaps leave the thunderhead to be seen, and its own shade is all there is.
+    for open in [Weather::fair(), Weather::overcast().cover(0)] {
+        assert_eq!(stops(open, under), 0.0);
     }
 }

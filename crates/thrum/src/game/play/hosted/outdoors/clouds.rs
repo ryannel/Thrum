@@ -19,6 +19,36 @@ fn step(share: f64) -> f64 {
     (share * 512.0).round() / 512.0
 }
 
+/// The part of a thunderhead's shade on a deck that the camera does not open for, in stops.
+const KEPT_DARK: f64 = 0.4;
+
+/// How many stops darker than the light at this eye a picture is, for the shade of a thunderhead.
+///
+/// The camera reads the light where it stands. It would open for the shade until the deck further off,
+/// which has more light, was white.
+pub(in super::super) fn darker(game: &TestGame, eye: [f32; 3]) -> f32 {
+    let state = &game.authority.state;
+    let Some(weather) = state.resources.get::<Weather>() else {
+        return 0.0;
+    };
+    let shown = weather.shown(state.rules_wait());
+    let Some(tower) = shown.tower else {
+        return 0.0;
+    };
+    let [x, y, z] = eye.map(f64::from);
+    let [east, south] = [0, 1].map(|axis| tower.centre[axis] + shown.travel[axis]);
+    let left = tower
+        .shade(y - OpenSky::LOWEST_BASE)
+        .leaves((east - x).hypot(south - z));
+    // Separate heaps are no deck to shade, and below this coverage there is none.
+    let deck = (OpenSky::BANKS - shown.kind) / (OpenSky::BANKS - OpenSky::OVERCAST);
+    let closed = (shown.coverage - 0.55) / 0.35;
+    let stops = -left.log2() * deck.clamp(0.0, 1.0) * closed.clamp(0.0, 1.0);
+    #[expect(clippy::cast_possible_truncation, reason = "a stop or two")]
+    let kept = (KEPT_DARK * stops) as f32;
+    kept
+}
+
 /// Where the host posts the weather that a picture shows.
 pub(super) struct Clouds {
     weather: WeatherPublisher,

@@ -60,7 +60,8 @@ takes them from there.
 ## Call up a thunderhead
 
 A rule can put one great cloud in the sky, in any weather. It grows over a place in the time you give, rides away on the
-clouds' wind, stands for ten minutes and thins away in five. Under it it is dark, and it rains.
+clouds' wind, stands for ten minutes and thins away in five. Under it it is dark, and it rains. A closed deck hides the
+cloud itself: there the deck goes dark where it stands, and the dark comes over with it.
 
 ```rust
 use thrum::prelude::*;
@@ -77,7 +78,7 @@ fn omen(quest: Res<Quest>, mut weather: ResMut<Weather>) {
 
 The clouds' wind is twice the wind at the ground, so call it up against the wind if it is to come overhead:
 at `Weather::cloudy()`'s 6 metres a second, a cloud 6,000 metres away is there after 500 seconds. There is one at a time,
-and calling another while it stands changes nothing.
+and calling another while it stands changes nothing. A rule may set or turn the weather and call one up in the same tick.
 
 ## Ask what the weather is doing
 
@@ -109,7 +110,7 @@ fn hud(mut ui: Ui, weather: Res<Weather>) {
 | How hard it rains, in mm an hour | `weather.rain_now()` |
 | How hard it rains here, with a thunderhead's own rain | `weather.rain_at(point)` |
 | Where a thunderhead stands, and how far it has grown, 0 to 1 | `weather.thunderhead()`, a `Thunderhead` with `position` and `grown`, if there is one |
-| How wet open ground is, 0 to 1 | `weather.wetness_now()` |
+| How wet open ground is, 0 to 1, from the weather's own rain and not a thunderhead's | `weather.wetness_now()` |
 
 There is one wind, and it is the wind that moves the clouds. A gust is 0.6 to 1.4 of it and rides with the
 air. Wetness rises in minutes of rain and takes longer to dry, which makes it a good number for how a tyre

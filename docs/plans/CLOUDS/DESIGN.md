@@ -103,7 +103,7 @@ births make the sky pulse (`model/tests/births.rs`). `HeapedForm` chooses what f
 Set the same one on the game's `Field` and on `Shade` (`with_heaped_form`). `Shade::agreeing_with(&field)` refuses a
 shade whose seed, model, types or form is another, so call it wherever the rules ask a field about the same clouds:
 
-- **`Plumes`** fill every sky a player sees: the SDK's, the V1 valley's and the water scene's. They are seven baked 33³
+- **`Plumes`** fill every sky a player sees: the SDK's, the V1 valley's and the water scene's. They are eight baked 33³
   profiles of one connected body each (`model/src/field/plume.rs`, baked by `model/tools/bake_plumes.py`). A profile is
   the depth under a hull, and three sizes of rounded billow raise the threshold that it must beat
   (`model/src/field/billow.rs`), so tops bulge and the core stays solid. All condense at one height, which makes the
@@ -117,6 +117,14 @@ shade whose seed, model, types or form is another, so call it wherever the rules
 `model/src/field/tower.rs`): twelve tiers of plume that grow in turn, under an anvil that the wind draws out. Its height
 is kept to seven tenths of the band that heaps may fill, because the band sets how large the weather volume is, and the
 volume must fit the 128 MiB that a WebGPU device promises one storage binding.
+
+In a closed deck the deck is its base. Its tiers stand from the upper part of the deck, so none hangs out below, and
+what is seen from the ground is its shade (`TowerShade`): its anvil takes light from the top of the deck, which leaves a
+third of it under the middle and half of it 6 km away. One function gives that share to the deck that is drawn, to
+the light on the ground and to the haze between (`cloud_under_tower` in `layer/shared_light.wgsl`), so they stay in step.
+The camera meters the light where it stands and would open for the shade until the deck beyond was white, so the SDK keeps
+the picture darker by two fifths of the stops lost (`darker` in `hosted/outdoors/clouds.rs`). Before, the ground alone
+went dark, and the sky over it turned white with a peach band at the horizon.
 
 **One sky.** `OpenSky` (`clouds/src/open_sky.rs`) is what the SDK, the valley and the water scene build their field and their
 `Shade` from, so an improvement there reaches all three. It holds 184 MB of graphics memory at 960 × 540, 120 of them

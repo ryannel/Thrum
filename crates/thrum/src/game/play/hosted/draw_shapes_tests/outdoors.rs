@@ -234,6 +234,60 @@ fn check_storm_at_dusk(device: &OpenedDevice, output: &Path) -> Outcome {
     Ok(())
 }
 
+/// Under a thunderhead a closed sky is darker than without it, down to the horizon, and no colour comes
+/// into it there. The camera opens for the dark ground, and the deck further off once turned white.
+#[cfg(feature = "outdoors")]
+fn check_thunderhead(device: &OpenedDevice, output: &Path) -> Outcome {
+    let seen = |weather: Weather, name: &str| -> Outcome<[[f32; 3]; 3]> {
+        let game = Game::new("Omen").scene(move |scene: &mut Scene| {
+            scene.sky(Sky::clear().sun(45.0, 200.0));
+            scene.ground(Ground::flat().material(Color::hex(0x005b_6f3c)));
+            scene.camera(Camera3d::looking_at([0.0, 2.0, 0.0], [0.0, 4.5, -10.0]).fov(45.0));
+            scene.weather(weather);
+        });
+        let mut host = hosted(game, device)?;
+        for millis in [20, 40, 60, 80] {
+            picture(&mut host, millis, output, name)?;
+        }
+        let image = picture(&mut host, 100, output, name)?;
+        // Overhead, half way down and at the horizon.
+        Ok(
+            [0..60, 110..170, 250..280].map(|rows: std::ops::Range<u32>| {
+                let mut sum = [0.0; 3];
+                let mut count = 0.0;
+                for (y, x) in rows.flat_map(|y| (0..EXTENT[0]).step_by(5).map(move |x| (y, x))) {
+                    let pixel = image.px(x, y).map(f32::from);
+                    sum = std::array::from_fn(|channel| sum[channel] + pixel[channel]);
+                    count += 1.0;
+                }
+                sum.map(|channel| channel / count)
+            }),
+        )
+    };
+    for (weather, name) in [
+        (Weather::overcast(), "overcast"),
+        (Weather::storm(), "storm"),
+    ] {
+        let mut under = weather;
+        under.call_thunderhead(Vec3::ZERO, Seconds::ZERO);
+        let deck = seen(weather, name)?;
+        let under = seen(under, &format!("{name}_under_a_thunderhead"))?;
+        for (deck, under) in deck.iter().zip(&under) {
+            let green = [deck, under].map(|part| part[1]);
+            let warm = [deck, under].map(|part| part[0] - part[2]);
+            assert!(
+                green[1] < green[0] + 6.0 && warm[1] < warm[0] + 6.0,
+                "{name}: {deck:?} without a thunderhead and {under:?} under it"
+            );
+        }
+        assert!(
+            under[0][1] < 0.8 * deck[0][1],
+            "{name}: it is dark under a thunderhead: {deck:?} became {under:?}"
+        );
+    }
+    Ok(())
+}
+
 /// A storm closes the sky over a scene, and a scene without weather in the same game stays clear.
 #[cfg(feature = "outdoors")]
 pub(super) fn check_weather(device: &OpenedDevice, output: &Path) -> Outcome {
@@ -265,6 +319,7 @@ pub(super) fn check_weather(device: &OpenedDevice, output: &Path) -> Outcome {
         Ok((host, sky))
     };
     check_storm_at_dusk(device, output)?;
+    check_thunderhead(device, output)?;
     let (_, clear) = light(game().test_in(Desert)?, "desert")?;
     let (host, storm) = light(game().test()?, "storm")?;
     assert!(
