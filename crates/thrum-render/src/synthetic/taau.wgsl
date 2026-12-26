@@ -959,7 +959,12 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
             // That is no change of the light, and an edge that dropped its history for it came out in stairs.
             let change = max(vec3(0.0),abs(retained_ycocg-bounded_ycocg)-(high-low)/14.0);
             let deviation = max(change.x,max(change.y,change.z));
-            weight *= 1.0-smoothstep(0.0,max(0.001*luminance_scale,0.15*abs(ycocg(current).x)),deviation);
+            // Where the shadow of a lamp that is carried goes by, history that is held to the current taps is at
+            // most a pixel behind, and without it the shadow has a ragged rim. A lamp that has just jumped
+            // moves no shadow, and what it leaves in the history would stay.
+            let least = select(0.8,0.0,params.previous_extent.z != 0.0);
+            let lost = smoothstep(0.0,max(0.001*luminance_scale,0.15*abs(ycocg(current).x)),deviation);
+            weight *= mix(1.0,least,lost);
         }
         let clipped = select(rgb(bounded_ycocg),rescaled,all(retained_ycocg == bounded_ycocg));
         resolved = blend_shown(current,clipped,weight);
