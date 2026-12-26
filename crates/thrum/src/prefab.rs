@@ -286,6 +286,16 @@ impl<N> Prefab<N> {
         N::SCHEMA
     }
 
+    /// What a spawn of it is, with nothing of its spawner's.
+    pub(crate) fn spec(self) -> SpawnSpec {
+        SpawnSpec {
+            declaration: self.declaration,
+            pending: PlacementEdits::default(),
+            parent: None,
+            disabled: false,
+        }
+    }
+
     pub(crate) const fn kept_name(self) -> &'static str {
         self.declaration.name
     }
@@ -314,12 +324,7 @@ impl<N> Prefab<N> {
     /// ```
     pub fn with<I>(self, components: I) -> PrefabSpawn<N, I> {
         PrefabSpawn {
-            spec: SpawnSpec {
-                declaration: self.declaration,
-                pending: PlacementEdits::default(),
-                parent: None,
-                disabled: false,
-            },
+            spec: self.spec(),
             input: components,
             additions: (),
             need: PhantomData,
@@ -1062,6 +1067,16 @@ impl<T: Component, F: Fn(&mut T) + Send + Sync + 'static> Decorations for Tweak<
         builder.tweak(self)
     }
 }
+/// A change of one component, for a spawn that is put together while the game runs.
+pub(crate) fn tweak<T: WritableComponent>(
+    apply: impl Fn(&mut T) + Send + Sync + 'static,
+) -> impl FieldTweak + Send + Sync + 'static {
+    Tweak {
+        apply,
+        component: PhantomData::<fn() -> T>,
+    }
+}
+
 impl<T: Component, F: Fn(&mut T)> FieldTweak for Tweak<T, F> {
     fn column(&self) -> Column {
         Column::of::<T>()
@@ -1297,7 +1312,8 @@ impl Prepared {
         }
     }
 
-    fn validate_fields(&self) -> Result {
+    /// `shaped` where a level file gives what is spawned from this the shape of its object.
+    fn validate_fields(&self, shaped: bool) -> Result {
         if let Some(field) = self.fields.iter().find(|field| !field.is_finite()) {
             return Err(Error::refused(
                 "T0213",
@@ -1308,9 +1324,21 @@ impl Prepared {
         }
         let columns: Vec<Column> = self.fields.iter().map(|field| field.column()).collect();
         for hooks in crate::physics::bodies(&columns) {
-            hooks.check_prefab(self)?;
+            if !(shaped && hooks.wants_shape(self)) {
+                hooks.check_prefab(self)?;
+            }
         }
         Ok(())
+    }
+
+    /// What keeps the bodies of this from being made once a level file has given it these.
+    pub(crate) fn fault_with(&self, given: &[&dyn Field]) -> Option<String> {
+        let mut whole = self.clone();
+        for field in given {
+            whole.set(field.copy_field().into());
+        }
+        let columns: Vec<Column> = whole.fields.iter().map(|field| field.column()).collect();
+        crate::physics::bodies(&columns).find_map(|hooks| hooks.fault(&whole))
     }
 
     fn check_content(&self, content: &ContentCatalog, owner: &str) -> Result {
@@ -1453,7 +1481,12 @@ impl Catalog {
             .collect()
     }
 
-    pub(crate) fn compile(authored: Vec<Authored>, library_set: usize) -> Result<Self> {
+    /// `shaped` says of a prefab's key whether a level file gives what it spawns a shape.
+    pub(crate) fn compile(
+        authored: Vec<Authored>,
+        library_set: usize,
+        shaped: &dyn Fn(u128) -> bool,
+    ) -> Result<Self> {
         let mut declarations = crate::library::prefabs(library_set);
         declarations.sort_unstable_by_key(|item| (item.name, item.block, item.constant));
         let mut names = BTreeMap::new();
@@ -1499,6 +1532,7 @@ impl Catalog {
             definitions,
             resolved: BTreeMap::new(),
             visiting: BTreeSet::new(),
+            shaped,
         };
         for &key in &resolver.definitions.keys().copied().collect::<Vec<_>>() {
             resolver.resolve(key)?;
@@ -1562,14 +1596,15 @@ impl Catalog {
     }
 }
 
-struct Resolver {
+struct Resolver<'s> {
     names: BTreeMap<u128, &'static Declaration>,
     definitions: BTreeMap<u128, Authored>,
     resolved: BTreeMap<u128, Arc<Prepared>>,
     visiting: BTreeSet<u128>,
+    shaped: &'s dyn Fn(u128) -> bool,
 }
 
-impl Resolver {
+impl Resolver<'_> {
     fn resolve(&mut self, key: u128) -> Result<Arc<Prepared>> {
         if let Some(value) = self.resolved.get(&key) {
             return Ok(Arc::clone(value));
@@ -1619,7 +1654,7 @@ impl Resolver {
             });
         }
 
-        prepared.validate_fields()?;
+        prepared.validate_fields((self.shaped)(key))?;
         self.visiting.remove(&key);
         let prepared = Arc::new(prepared);
         self.resolved.insert(key, Arc::clone(&prepared));
@@ -1641,7 +1676,7 @@ impl Resolver {
         } else {
             child.fields(&mut |field| value.set(field.copy_field().into()));
         }
-        value.validate_fields()?;
+        value.validate_fields(false)?;
         Ok(Arc::new(value))
     }
 }

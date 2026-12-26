@@ -37,6 +37,8 @@ const NO_TEST_FOLDERS: &[&str] = &[
     "scripts/",
     ".config/",
     "tests/fixtures/",
+    // The website, which `scripts/test_site.py` builds. Its games are no members of the workspace.
+    "site/",
     // The two crates of a release, which are in no workspace.
     "crates/sdk/",
     "tools/thrum-start/",
@@ -116,6 +118,11 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         path: "tests/fixtures/people/",
         package: "thrum-cook",
         reader: "the figure recipe's tests cook those people",
+    },
+    Edge {
+        path: "tests/fixtures/places/",
+        package: "thrum-cook",
+        reader: "the level tests read a place that Blender itself exported",
     },
     Edge {
         path: "tests/fixtures/game-ui/font-source/",

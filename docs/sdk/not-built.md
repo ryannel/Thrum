@@ -59,7 +59,6 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 | rope, cable, soft body, jelly, squash physics, spring bones, hair physics | `Tether3d` holds a thing within a length, short links with `Ball3d` make a chain, a cloak swings, and `Model::pipe` with `.smooth()` draws a rope that hangs still | [Doors, chains and cranes](joints.md) |
 | destruction, destructible mesh, fracture, breakable walls, shatter | Joints that break, or a rule that puts pieces in the place of the whole | [Doors, chains and cranes](joints.md) |
 | joint in 2D, HingeJoint2D, hinge 2D, PinJoint2D, spring 2D, rope 2D, vehicle in 2D, car 2D, joints 2D, car in 2D | Joints and cars are 3D. In 2D a rule moves the parts | [Rigid bodies](bodies.md#what-is-not-built) |
-| mesh collider, trimesh, convex hull, convex decomposition, collider from mesh | A file's model is solid as the box around it. Build a closer shape with `Collider3d::compound` | [Rigid bodies](bodies.md#bodies-in-3d) |
 | particle collision, particles that collide | Particles pass through everything. A `Body3d` for each piece that must land | [Make a 3D game feel good](feel.md#show-a-burst-a-stream-and-a-flash-of-light) |
 | collision matrix, collision mask, collision layers between bodies, ignore collision, physics layer, collision layer, collision layers and masks | Every body meets every other. A query, a sensor and a character's move pick their layers | [Rigid bodies](bodies.md#what-is-not-built) |
 | buoyancy, floating body, boat, sailing ship | `level.water(point)` gives a rule the height, depth and current to push a body with | [Weather, lakes and rivers](outdoors.md#wade-swim-and-float) |
@@ -137,11 +136,11 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 
 | Not built | What there is instead | Chapter |
 |---|---|---|
-| visual editor, scene editor, level editor, editor window, inspector window, gizmo, prefab editor, editor, drag and drop editor, GUI editor, particle editor, animation editor, shader editor | Levels are text and Rust, and a saved change shows in the running game. `thrum tools` reads and changes it | [Tune a running game](tools.md) |
+| visual editor, scene editor, level editor, editor window, inspector window, gizmo, prefab editor, editor, drag and drop editor, GUI editor, particle editor, animation editor, shader editor | Blender, for places in 3D: one file is a level, and a save of it shows in the running game. Levels in 2D are text. `thrum tools` reads and changes a running game | [Make a level in Blender](levelfiles.md) |
 | visual scripting, Blueprint, node graph, Lua, GDScript, Python scripting, JavaScript, C#, C++, scripting language, TypeScript, Python, C# script | Rust, whose saved rules are in the running game about a second later | [Write your first rule](rules.md) |
 | undo, redo | A paused game goes back to a marked tick: `time` with `mark` and `rewind`. Git keeps your files | [Look into a running game with an agent](agent.md) |
 | show colliders, collision debug view, physics debugger, debug draw in a rule | `picture` with `show` draws joints, contacts and wheels, and a trace lists what a rule changed | [Find out why it did that](why.md) |
-| FBX, OBJ, USD, Collada, Blender file, Alembic, OpenVDB, import from Maya, 3ds Max file, STL, gaussian splatting, point cloud, asset loader, custom asset loader, custom importer | `.glb` or `.gltf`. Blender and the other tools write it | [Show models from files](models.md) |
+| FBX, OBJ, USD, Collada, Blender file, Alembic, OpenVDB, import from Maya, 3ds Max file, STL, gaussian splatting, point cloud, asset loader, custom asset loader, custom importer | `.glb` or `.gltf`, for a model and for a whole place. Blender and the other tools write it | [Show models from files](models.md) |
 | Tiled, LDtk, TMX, Aseprite file, Texture Packer, SVG, PSD, vector image | Levels as rows of characters, and PNG sheets with a small text file | [Levels and character moves in 2D](levels.md#write-a-level-as-a-content-record) |
 | asset store, asset library, marketplace, package manager for assets | Files you put in `assets/`. A chapter names where to get them | [Get art and sound](art.md) |
 

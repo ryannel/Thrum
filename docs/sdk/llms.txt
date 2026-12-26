@@ -19,6 +19,7 @@
 - [Look at a model before a game has it](view.md): `thrum view`: one file in pictures and words, with what is wrong with it, or in a window that follows its saves.
 - [Get art and sound](art.md): Where models, textures, people, motion, fonts and sound are to be had for nothing, and how to make your own.
 - [Levels and character moves in 3D](levels3d.md): Solid ground, terrain, colliders and characters that walk, climb and jump.
+- [Make a level in Blender](levelfiles.md): One glTF file brings the houses, streets, lamps, cameras and the places where people stand, and a save of it shows in the running game.
 - [Hills with soils](worlds.md): Ground shaped by a function or a painted map, with grass, rock, mud and snow where you say.
 - [Make a person walk](figures.md): A model with legs that walks, runs, turns and stops as a rule moves it.
 - [Have people wave, carry, aim and fall](acting.md): Clips over the walk, stances, things in a hand, looks, blows, falls and steps that are heard.

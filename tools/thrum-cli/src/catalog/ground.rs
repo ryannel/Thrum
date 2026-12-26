@@ -74,14 +74,21 @@ pub(super) fn arguments(record: &Value, map: &str) -> crate::Result<String> {
     ))
 }
 
-/// The catalog as another folder's crate can compile it: with each map where it is.
+/// The catalog as another folder's crate can compile it: with each map where it is, and with what the
+/// rules know of the models.
 pub(crate) fn placed(catalog: &str, game: &Path) -> String {
     let assets = format!("{:?}", game.join("assets/x").to_string_lossy());
     let assets = assets.trim_end_matches("x\"");
-    catalog.replace(
-        "include_bytes!(\"../assets/",
-        &format!("include_bytes!({assets}"),
-    )
+    let world = format!("{:?}", game.join(super::SCENERY).to_string_lossy());
+    catalog
+        .replace(
+            "include_bytes!(\"../assets/",
+            &format!("include_bytes!({assets}"),
+        )
+        .replace(
+            "include_bytes!(\"art.world\")",
+            &format!("include_bytes!({world})"),
+        )
 }
 
 #[cfg(test)]

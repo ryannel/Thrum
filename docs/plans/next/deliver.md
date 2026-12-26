@@ -1,9 +1,8 @@
 # The engine, ready to use
 
 Part 1 is the book page as it will read when this is built. It replaces parts of `docs/sdk/install.md` and
-`docs/sdk/manifest.md`, which already hold what is true today. Part 2 is for the builder. The names `thrum` and
-`thrum-cli`, the licence and the download address are [the owner's to settle](#what-the-owner-decides), and nothing
-leaves this Mac before that.
+`docs/sdk/manifest.md`, which already hold what is true today. Part 2 is for the builder. The names, the licence and the
+home are [settled](#what-the-owner-decided). Nothing leaves this Mac before the owner gives the word for it.
 
 **Slices 1 to 4 are built.** A game names one crate, the engine is compiled once for every game on the Mac, and an editor
 knows it. A release can be made on this Mac and installed from an empty account, and then the engine arrives compiled
@@ -30,8 +29,10 @@ release builds, 195 MB, follows while you play. The next game takes seconds and 
 
 ```toml
 [dependencies]
-thrum = "=0.2.0"
+thrum-engine = "=0.2.0"
 ```
+
+Your code calls it `thrum`, as in `use thrum::prelude::*`.
 
 To move to another version, change the number and run any `thrum` command. The tool fetches that version if need be, and
 says what changed. To go back, change the number back. Two games can use two versions on one Mac: `thrum` starts the
@@ -198,7 +199,8 @@ bring their digests.
 
 ### 1. Two small crates in a registry, and a folder of downloads
 
-`thrum` is what a game names: the re-export, the build script, `release.txt` and the engine's source. `thrum-cli` is
+`thrum-engine` is what a game names, and its library is `thrum`: the re-export, the build script, `release.txt` and the
+engine's source. `thrum-cli` is
 what `cargo install` builds in a second. It fetches the version a game names and starts its tool.
 
 - **Not 25 crates**, which is what a game with matches and the tool need today. Each would be a name, a page and a
@@ -339,7 +341,12 @@ mark, so the tool needs no Apple certificate. A maker's own game still does, to 
    install, every template, a shot, a saved rule, tests, offline, the last release's game moved here and back, Chrome,
    the simulator, another compiler, a damaged download.
 7. **Stop.** `release/0.2.0/` holds the files, a page of what was tried, and what the owner runs: which registry token
-   it takes, then the downloads, `thrum` and `thrum-cli`, so a crate never names a file that is not out.
+   it takes, then the tag `v0.2.0` with the downloads beside it, then `thrum-engine` and `thrum-cli`, so a crate never
+   names a file that is not out.
+
+**A release is a tag in the repository where the work is done.** There is one repository, with every commit in it, so a
+person who reads a version's source sees how it came about, and a fault in it is mended where it was found. A second one
+with a commit for each release was turned down: it would hold issues and changes that belong to the first.
 
 A bad version is yanked, which hides it from new games and leaves old ones working, and the next patch version follows.
 Until 1.0 the middle number is the one that may break a game.
@@ -406,7 +413,7 @@ its own types would be errors, since only this file can name a compiled macro li
    patch version, a source file changed after the freeze.
 
 The four outside games and River Gun move after slice 3, with a path or a Git revision in their one line until the first
-release, which waits for the owner after slice 7.
+release, which waits for the owner after slice 7. A revision of the archive goes on working there.
 
 ## Considered and dropped
 
@@ -415,21 +422,28 @@ sccache, or Cargo's coming cache shared between projects, only helps the second 
 compiled crates saves a third of the download, and every program would need the paths of Rust's own library and ours,
 which a plain `cargo test` cannot give it. `curl ... | sh` adds a server and a script to trust.
 
-## What the owner decides
+<a id="what-the-owner-decides"></a>
 
-1. **The names.** Recommended: `thrum` and `thrum-cli`, if they are free. Outside this repository, `cargo info
-   --registry crates-io thrum` and the same for `thrum-cli` say so with `could not find`. A name is for ever.
-2. **The licence.** Recommended: MIT or Apache-2.0, as the user chooses, which is what Rust, wgpu and most crates use.
-   It adds a patent grant to today's MIT. What is released under it stays so for ever.
-3. **The home.** Recommended: crates.io, and a new public repository `thrum` in a free GitHub organisation, for example
-   `thrum-engine`. It holds one commit for each release, which the release command writes: the engine's source, the tool,
-   the templates and the book, with the downloads and the issues beside them. This repository, 870 MB with its history,
-   takes the name `thrum-dev` and stays the place of work. An organisation, because GitHub does not tell `thrum` from
-   `Thrum`: in the owner's own account the new repository would take the old one's address, GitHub would stop sending
-   old links on, and the three games that name it by Git would stop building.
-4. **The keys.** Recommended: the owner's own accounts with a second factor, and one more person who owns both crates.
-   The first release takes [a token](https://rust-lang.github.io/rfcs/2947-crates-io-token-scopes.html) with
-   `publish-new`, limited to the two names and revoked that day. Later ones take `publish-update`, for a few days.
+## What the owner decided
+
+On 25 December 2026.
+
+1. **The names.** On crates.io `thrum` is somebody else's mail program. A game names the package `thrum-engine`, whose
+   library is `thrum`, and a person installs `thrum-cli`, whose command is `thrum`. The engine's own crate inside, which has
+   the name `thrum-engine` today, becomes `thrum-game`.
+2. **The licence.** MIT or Apache-2.0, as the user chooses, which is what Rust, wgpu and most crates use. It adds a patent
+   grant to today's MIT. What is released under it stays so for ever.
+3. **The home.** crates.io, and a new repository `thrum` in the organisation
+   [thrum-engine](https://github.com/thrum-engine). It begins with one commit of the engine as it stands that day, and all
+   work goes on there, with its releases and its issues. Today's repository, 893 MB with its history, stays where it is as
+   an archive. An organisation, because GitHub does not tell `thrum` from `Thrum`: in the owner's own account the new
+   repository would take the old one's address, GitHub would stop sending old links on, and the games that name the old one
+   by a Git revision would stop building.
+
+Two things are left to say. **When** the new repository and the first release go out. And **who holds the keys**:
+recommended are the owner's own accounts with a second factor, and one more person who owns both crates. The first release
+takes [a token](https://rust-lang.github.io/rfcs/2947-crates-io-token-scopes.html) with `publish-new`, limited to the two
+names and revoked that day. Later ones take `publish-update`, for a few days.
 
 ## Still open
 

@@ -102,6 +102,10 @@ pub(crate) trait SpawnValue: Send + Sync {
     fn prefab(&self) -> Option<&crate::prefab::SpawnSpec> {
         None
     }
+    /// The name that it has under what it is spawned under.
+    fn part(&self) -> Option<Part> {
+        None
+    }
 }
 
 impl Spawn for () {}
@@ -166,6 +170,12 @@ impl Entities<'_> {
     #[cfg_attr(feature = "dev", track_caller)]
     pub fn spawn(&mut self, tuple: impl Spawn) -> Entity {
         self.0.spawn(tuple)
+    }
+
+    /// Whether a prefab gives what is spawned from it this component.
+    pub(crate) fn gives<T: Component>(&self, spec: &crate::prefab::SpawnSpec) -> bool {
+        let prepared = self.0.prefabs.spawn(spec);
+        prepared.is_ok_and(|prefab| prefab.get::<T>().is_some())
     }
 
     /// Rebuild every kept field of a run save, replacing earlier spawns of those prefabs.
@@ -485,24 +495,27 @@ impl Changes {
                 ..Placement::default()
             },
         )?;
-        spawn.children(&mut |child| {
-            let id = self.reserve();
-            if child.prefab().is_some() {
-                self.spawn_prefab(id, child, Some(entity))
-            } else {
-                self.check_birth_room()?;
-                let overridden = self.apply_spawn_patches(id, child, None)?;
-                self.stage_prepared(
-                    id,
-                    None,
-                    Placement {
-                        parent: Some(entity),
-                        overridden,
-                        ..Placement::default()
-                    },
-                )
-            }
-        })
+        spawn.children(&mut |child| self.spawn_child(child, entity))
+    }
+
+    fn spawn_child(&mut self, child: &dyn SpawnValue, parent: Entity) -> Result {
+        let id = self.reserve();
+        if child.prefab().is_some() {
+            return self.spawn_prefab(id, child, Some(parent));
+        }
+        self.check_birth_room()?;
+        let overridden = self.apply_spawn_patches(id, child, None)?;
+        self.stage_prepared(
+            id,
+            None,
+            Placement {
+                parent: Some(parent),
+                part: child.part(),
+                overridden,
+                ..Placement::default()
+            },
+        )?;
+        child.children(&mut |own| self.spawn_child(own, id))
     }
 
     fn apply_spawn_patches(

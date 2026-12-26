@@ -3,7 +3,9 @@ use std::fmt;
 use thrum_core::profile::{Number, StateEncode};
 
 use crate::{
-    Vector3, n,
+    ConvexHull, Vector3,
+    convex::{Solid, core},
+    n,
     predicates::{affine_within, sum},
     tree::Bounds,
 };
@@ -35,6 +37,15 @@ pub enum Shape {
         /// The three half-edges. A zero edge collapses one dimension.
         half_edges: [Vector3; 3],
     },
+    /// A solid with flat faces and no hollow.
+    Hull {
+        /// Its corners and faces, about the middle of its mass.
+        hull: &'static ConvexHull,
+        /// Where that middle is in world coordinates.
+        center: Vector3,
+        /// Where the hull's own axes point, each as long as the hull is sized along it.
+        axes: [Vector3; 3],
+    },
     /// A two-sided triangular surface.
     Triangle {
         /// Corners in world coordinates.
@@ -59,6 +70,8 @@ pub enum QueryError {
     TriangleMover,
     /// The nonzero half-edges of a cuboid are not perpendicular.
     SkewedCuboid,
+    /// The axes of a hull have no volume or mirror it.
+    FlatHull,
     /// The kinematic up direction is not a unit vector.
     MoveUpNotUnit,
     /// The kinematic slope limit is outside zero through one.
@@ -77,6 +90,7 @@ impl fmt::Display for QueryError {
             Self::HalfGapMotionTooLong => "half-gap sweep exceeds 4,096 units",
             Self::TriangleMover => "a triangle cannot be the mover",
             Self::SkewedCuboid => "cuboid half-edges must be perpendicular",
+            Self::FlatHull => "the axes of a hull must have a volume and not mirror it",
             Self::MoveUpNotUnit => "move up must be a unit vector",
             Self::MoveSlopeOutsideRange => "move slope cosine must be between zero and one",
             Self::MoveDistanceNegative => "move step height and snap distance must be nonnegative",
@@ -103,6 +117,11 @@ impl Shape {
                 center: center + displacement,
                 half_edges,
             },
+            Self::Hull { hull, center, axes } => Self::Hull {
+                hull,
+                center: center + displacement,
+                axes,
+            },
             Self::Triangle { corners } => Self::Triangle {
                 corners: corners.map(|corner| corner + displacement),
             },
@@ -115,6 +134,54 @@ impl Shape {
         (bounds.min, bounds.max)
     }
 
+    /// How far a hull or a box holds a ball about its middle, or zero for the other shapes.
+    pub fn inner_radius(self) -> Number {
+        let (Self::Hull { center, .. } | Self::Cuboid { center, .. }) = self else {
+            return Number::ZERO;
+        };
+        let solid = Solid::new(self, center);
+        let heights = solid.faces().filter_map(|face| {
+            let normal = solid.normal(face)?;
+            Some(solid.corner(face[0]).dot(normal))
+        });
+        heights.reduce(Number::min).unwrap_or(Number::ZERO)
+    }
+
+    /// The middle and the half edges of the box round a hull, on the hull's own axes. Another shape
+    /// gives the box round it on the world's.
+    #[must_use]
+    pub fn boxed(self) -> (Vector3, [Vector3; 3]) {
+        let half = Number::ONE / n(2);
+        let (low, high, center, axes) = if let Self::Hull { hull, center, axes } = self {
+            (hull.low, hull.high, center, axes)
+        } else {
+            let (low, high) = self.bounds();
+            (low, high, Vector3::ZERO, Vector3::AXES)
+        };
+        let [middle, extent] = [(low + high) * half, (high - low) * half];
+        let along = |[x, y, z]: [Vector3; 3]| [x * extent.x, y * extent.y, z * extent.z];
+        let middle = axes[0] * middle.x + axes[1] * middle.y + axes[2] * middle.z;
+        (center + middle, along(axes))
+    }
+
+    /// The corner that is farthest along a direction. A round shape gives the middle of its end.
+    #[must_use]
+    pub fn farthest(self, along: Vector3) -> Vector3 {
+        let from = self.reference();
+        let solid = Solid::new(self, from);
+        from + solid.corners()[solid.farthest(along)]
+    }
+
+    /// The point of the shape without its radius that is nearest to another.
+    #[must_use]
+    pub fn nearest(self, at: Vector3) -> Vector3 {
+        let point = Self::Sphere {
+            center: at,
+            radius: Number::ZERO,
+        };
+        core(&Solid::new(point, at), &Solid::new(self, at)).map_or(at, |[_, near]| at + near)
+    }
+
     pub(crate) fn radius(self) -> Number {
         match self {
             Self::Sphere { radius, .. } | Self::Capsule { radius, .. } => radius,
@@ -124,7 +191,9 @@ impl Shape {
 
     pub(crate) fn reference(self) -> Vector3 {
         match self {
-            Self::Sphere { center, .. } | Self::Cuboid { center, .. } => center,
+            Self::Sphere { center, .. }
+            | Self::Cuboid { center, .. }
+            | Self::Hull { center, .. } => center,
             Self::Capsule { ends, .. } => ends[0],
             Self::Triangle { corners } => corners[0],
         }
@@ -141,6 +210,7 @@ impl Shape {
             Self::Cuboid { half_edges, .. } => half_edges
                 .into_iter()
                 .fold(Number::ZERO, |reach, edge| reach + edge.dot(up).abs()),
+            Self::Hull { center, .. } => Solid::new(self, center).reach(-up),
             Self::Triangle { corners } => {
                 corners.into_iter().fold(Number::ZERO, |reach, corner| {
                     reach.max((corners[0] - corner).dot(up))
@@ -159,6 +229,18 @@ impl Shape {
                 let normal = (b - a).cross(c - a).unit();
                 faces[0] = normal;
                 faces[1] = normal.map(|normal| -normal);
+            }
+            Self::Hull { center, .. } => {
+                let solid = Solid::new(self, center);
+                let near = Number::ONE / n(256);
+                let meets = solid.faces().filter_map(|face| {
+                    let normal = solid.normal(face)?;
+                    let height = (point - center - solid.corner(face[0])).dot(normal);
+                    (height >= -near).then_some(normal)
+                });
+                for (slot, normal) in faces.iter_mut().zip(meets) {
+                    *slot = Some(normal);
+                }
             }
             Self::Cuboid { center, half_edges } => {
                 let near = Number::ONE / n(256);
@@ -202,6 +284,15 @@ impl Shape {
                 }
             }
         }
+        if let Self::Hull { axes, .. } = self {
+            for axis in axes {
+                validate_point(axis)?;
+            }
+            let volume = axes[0].cross(axes[1]).dot(axes[2]);
+            if !volume.is_finite() || volume <= Number::ZERO {
+                return Err(QueryError::FlatHull);
+            }
+        }
         self.validate_bounds(Vector3::ZERO)
     }
 
@@ -238,6 +329,18 @@ impl Shape {
                 Ok(())
             }
             Self::Cuboid { center, half_edges } => check(center, half_edges),
+            Self::Hull { center, .. } => {
+                let solid = Solid::new(self, center);
+                let corners = solid.corners().iter();
+                let reach = |along: fn(&Vector3) -> Number| {
+                    corners
+                        .clone()
+                        .map(along)
+                        .fold(Number::ZERO, |a, b| a.max(b.abs()))
+                };
+                let half = Vector3::new(reach(|at| at.x), reach(|at| at.y), reach(|at| at.z));
+                check(center, [half, Vector3::ZERO, Vector3::ZERO])
+            }
         }
     }
 }

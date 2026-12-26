@@ -89,7 +89,7 @@ fn moved_foot(mover: Shape) -> Number {
         Shape::Sphere { center, radius } => center.y - radius,
         Shape::Capsule { ends, radius } => ends[0].y - radius,
         Shape::Cuboid { center, half_edges } => center.y - half_edges[1].y,
-        Shape::Triangle { .. } => panic!("no triangle walks"),
+        Shape::Triangle { .. } | Shape::Hull { .. } => panic!("no such shape walks here"),
     }
 }
 

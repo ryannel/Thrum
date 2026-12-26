@@ -76,7 +76,7 @@ fn host(game: TestGame) {
     let clock = Instant::now();
     while clock.elapsed() < Duration::from_secs(60) {
         if host.advance_match(clock.elapsed()).unwrap().unwrap() != 0 {
-            sample(&host);
+            sample(&host, host.committed_tick(), host.digest());
         }
         std::thread::sleep(Duration::from_millis(4));
     }
@@ -89,7 +89,7 @@ fn join(game: TestGame, refused: bool) {
         .unwrap();
     let link = thrum_transport::native::connect(&ticket, Profile::default()).unwrap();
     let identity = game.match_identity().unwrap();
-    let world = MatchWorld::new(
+    let mut world = MatchWorld::new(
         game,
         identity,
         Settings::default().image_limit as usize,
@@ -97,9 +97,12 @@ fn join(game: TestGame, refused: bool) {
             windowed_host: false,
         },
     );
+    // The guest's world soon plays ahead of the host. What agrees is each tick that the host confirmed.
+    world.guesses.endpoints = Some(VecDeque::new());
     let mut client = prediction::connect(world, link, 0);
     let mut ordered = VecDeque::new();
     let clock = Instant::now();
+    let mut seated = None;
     let mut previous = 0;
     let mut samples = 0;
     while clock.elapsed() < Duration::from_secs(15) {
@@ -126,15 +129,19 @@ fn join(game: TestGame, refused: bool) {
             ClientState::Playing => {
                 assert!(!refused, "an incompatible peer entered play");
                 // The baseline can predate the tick that commits the seat.
-                if world.tick() <= previous || world.game.players().count() != 1 {
-                    std::thread::sleep(Duration::from_millis(4));
-                    continue;
+                if seated.is_none() && world.game.players().count() == 1 {
+                    seated = Some(world.tick());
                 }
-                previous = world.tick();
-                sample(&world.game);
-                samples += 1;
-                if samples == 20 {
-                    return;
+                for &(tick, digest) in world.guesses.endpoints.iter().flatten() {
+                    if tick <= previous || seated.is_none_or(|seated| tick < seated) {
+                        continue;
+                    }
+                    previous = tick;
+                    sample(&world.game, tick, digest);
+                    samples += 1;
+                    if samples == 20 {
+                        return;
+                    }
                 }
             }
             _ => {}
@@ -144,12 +151,12 @@ fn join(game: TestGame, refused: bool) {
     panic!("native match did not finish in {:?}", client.state());
 }
 
-fn sample(game: &TestGame) {
+fn sample(game: &TestGame, tick: u64, digest: u64) {
     println!(
         "sample {} {} {} {:016x}",
-        game.committed_tick(),
+        tick,
         game.players().count(),
         game.resource::<SurfaceRead>().unwrap().0,
-        game.digest()
+        digest
     );
 }

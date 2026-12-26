@@ -297,7 +297,8 @@ and no phone has been timed yet.
 | Entering the scene, on the Mac and in Chrome | 0.05 and 0.13 s | 0.05 and 0.4 s | 0.1 and 0.5 s |
 
 The engine makes the ground near the walkers and the marks before the first picture and the rest of a big level while
-the game runs. Entering a scene again takes a quarter of the time.
+the game runs. Entering a scene again takes a quarter of the time. A place that a
+[level file](levelfiles.md) brings may be a town, so its ground is all made while the game runs, and the pictures go on.
 
 - **Until the ground is made and the ways are found, a tick costs more,** however few walk: about 10 ms on the Mac for
   the first 8 seconds in the town when 200 set off for 200 places. Those who go to one place share its cost.

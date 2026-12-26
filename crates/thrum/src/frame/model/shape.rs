@@ -589,20 +589,28 @@ pub(crate) struct Stance {
     pub(crate) standing: bool,
     /// How far it is tipped toward ahead.
     pub(crate) tip: Angle,
+    /// It is only as solid as the box around it.
+    pub(crate) boxed: bool,
+    /// It is solid and not seen, which only a level file asks for.
+    pub(crate) unseen: bool,
 }
 
-/// The first byte is the one that said, before a model could be tipped, whether it stands.
+/// The first byte is the one that said, before a model could be tipped, whether it stands. A model that
+/// asks for no more is written as it always was.
 impl Data for Stance {
     const SCHEMA: &'static str = "thrum::Stance";
     const MAX_ENCODED_BYTES: usize = 1 + Angle::MAX_ENCODED_BYTES;
 
     fn same_encoding(&self, other: &Self) -> bool {
-        self.standing == other.standing && self.tip.same_encoding(&other.tip)
+        let ways = |stance: &Self| [stance.standing, stance.boxed, stance.unseen];
+        ways(self) == ways(other) && self.tip.same_encoding(&other.tip)
     }
 
     fn write(&self, writer: &mut DataWriter<'_, '_>) {
         let tipped = self.tip != Angle::ZERO;
-        (u8::from(self.standing) | u8::from(tipped) << 1).write(writer);
+        let ways = [self.standing, tipped, self.boxed, self.unseen];
+        let ways = (0..).zip(ways).map(|(bit, way)| u8::from(way) << bit);
+        ways.sum::<u8>().write(writer);
         if tipped {
             self.tip.write(writer);
         }
@@ -610,7 +618,7 @@ impl Data for Stance {
 
     fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
         let ways = u8::read(reader)?;
-        if ways > 3 {
+        if ways > 15 {
             return Err(InvalidData);
         }
         Ok(Self {
@@ -620,6 +628,8 @@ impl Data for Stance {
             } else {
                 Angle::read(reader)?
             },
+            boxed: ways & 4 != 0,
+            unseen: ways & 8 != 0,
         })
     }
 }

@@ -1,0 +1,43 @@
+# Publishes Thrum's website. It lives in thrum-engine/thrum-engine.github.io, as .github/workflows/pages.yml, and runs only
+# when somebody presses the button and the repository's variable PUBLISH says yes. site/README.md says what to click.
+name: Website
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: The engine's branch, tag or commit to build the site from
+        default: main
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  site:
+    if: vars.PUBLISH == 'yes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: thrum-engine/thrum
+          ref: ${{ inputs.revision }}
+      - name: Fetch the exported games
+        run: |
+          mkdir -p target/site-games
+          curl --fail --location --silent --show-error \
+            https://github.com/thrum-engine/thrum/releases/download/site-games/games.tar | tar -x -C target/site-games
+      - name: Build the site
+        run: python3 site/build.py --out site-built
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site-built
+      - id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

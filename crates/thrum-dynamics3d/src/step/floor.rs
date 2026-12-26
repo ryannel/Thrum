@@ -54,7 +54,9 @@ fn is_round(shape: &BodyShape) -> bool {
         BodyShape::Sphere { .. } | BodyShape::Capsule { .. } => true,
         BodyShape::Cuboid { .. } => false,
         BodyShape::Compound(compound) => {
-            let cornered = |part: &PartShape| matches!(part, PartShape::Cuboid { .. });
+            let cornered = |part: &PartShape| {
+                matches!(part, PartShape::Cuboid { .. } | PartShape::Hull { .. })
+            };
             !compound.parts().iter().any(|part| cornered(&part.shape))
         }
     }

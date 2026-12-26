@@ -58,6 +58,7 @@ mod queued_offers;
 mod ragdolls3d;
 mod replay;
 mod rules;
+mod scenery3d;
 mod scenes;
 mod scenes3d;
 mod screen_actions;

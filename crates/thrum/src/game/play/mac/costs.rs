@@ -179,6 +179,10 @@ struct Turns {
 
 /// How many shaders each edit of `--thrum-shader-edits` changed. One that no shader of the scene holds is
 /// refused, because its time and its picture would be those without it.
+#[cfg_attr(
+    not(feature = "dev"),
+    expect(clippy::unnecessary_wraps, reason = "a finished game edits no shader")
+)]
 pub(super) fn edited() -> Result<Option<String>, Failure> {
     #[cfg(feature = "dev")]
     {

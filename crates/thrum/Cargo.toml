@@ -50,6 +50,7 @@ thrum-nav = { version = "=0.1.0", path = "../thrum-nav" }
 thrum-npc = { version = "=0.1.0", path = "../thrum-npc" }
 thrum-sim2d = { version = "=0.1.0", path = "../thrum-sim2d" }
 thrum-land = { version = "=0.1.0", path = "../thrum-land" }
+thrum-scenery = { version = "=0.1.0", path = "../thrum-scenery" }
 thrum-sim3d = { version = "=0.1.0", path = "../thrum-sim3d" }
 thrum-audio = { version = "=0.1.0", path = "../thrum-audio", optional = true }
 thrum-hearing = { version = "=0.1.0", path = "../thrum-hearing", optional = true }

@@ -1,0 +1,28 @@
+<section class="part side" aria-labelledby="agent">
+<div>
+<h2 id="agent">What an agent gets</h2>
+<p>It can’t see your screen or hear your room, so Thrum tells it both in words, with the line of Rust to change.</p>
+<p>This happened on Christmas Day while we put The Long Corridor on this page. Somebody walks the house at night, and the player
+has to hear him coming. An agent played a minute of it without a loudspeaker and read what a player hears.</p>
+</div>
+<dl class="exchange">
+<dt>The agent listens</dt>
+<dd><pre><code>$ thrum listen --for 60 --scene 'Night(number: 0, before: 0)'
+-17.3  music/night: calm all the time, in the middle: clear
+-22.1  sounds/heavy_1 x23 from 3.5 to 60.0 s, in the middle: <strong>mostly hidden
+       by music/night, 23 % comes through</strong>, 14 dB under it
+       [creature_sounds, src/view.rs:254]</code></pre></dd>
+<dt>So nobody hears him. It changes the numbers on those lines</dt>
+<dd><pre><code class="language-rust"><span class="comment">// src/view.rs, his steps: they were at 1.0 and 0.8, and carried 26 metres</span>
+let volume = if tread.running { <span class="number">2.0</span> } else { <span class="number">1.6</span> };
+audio.play_any(&amp;HEAVY).at(tread.at).radius(<span class="number">40.0</span>).volume(volume)
+<span class="comment">// and the music under them, which was at 1.0</span>
+music.layer(art::music::night::CALM, <span class="number">0.3</span>);</code></pre></dd>
+<dt>And listens again</dt>
+<dd><pre><code>-18.6  sounds/heavy_1 x23 from 3.5 to 60.0 s, in the middle: <strong>clear</strong>
+       [creature_sounds, src/view.rs:254]
+-27.8  music/night: calm all the time, in the middle: clear</code></pre>
+<p>The game you play here has the new sound. A picture works the same way: point at a pixel, and the answer names the thing, its file and
+<a href="book/why.html#ask-what-a-pixel-is">the line that made it</a>.</p></dd>
+</dl>
+</section>

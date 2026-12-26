@@ -14,6 +14,7 @@ use crate::{
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
+    fmt::Write as _,
     io,
     path::{Path, PathBuf},
     thread,
@@ -44,6 +45,13 @@ fn write_content(base: &Path, root: &Path) -> Result<()> {
             .ok_or("non-UTF-8 content path")?
             .replace(std::path::MAIN_SEPARATOR, "/");
         entries.insert(key, fs::read_to_string(file)?);
+    }
+    if let Ok(scenery) = fs::read(base.join(catalog::SCENERY)) {
+        let mut digits = String::with_capacity(scenery.len() * 2);
+        for byte in scenery {
+            write!(digits, "{byte:02x}")?;
+        }
+        entries.insert(catalog::SCENERY.into(), digits);
     }
     fs::write(root.join("content.json"), serde_json::to_vec(&entries)?)?;
     Ok(())

@@ -314,8 +314,8 @@ fn stand_on(
                 }
             }
         }
-        // A ball as wide as the wheel is near enough on what is round itself.
-        Shape::Sphere { .. } | Shape::Capsule { .. } => {
+        // A ball as wide as the wheel is near enough on what is round itself, and on another body.
+        Shape::Sphere { .. } | Shape::Capsule { .. } | Shape::Hull { .. } => {
             let ball = Shape::Sphere {
                 center: axes.mount,
                 radius,

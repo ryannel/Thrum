@@ -47,6 +47,7 @@ thrum-animation = { version = "=0.1.0", path = "../thrum-animation" }
 thrum-asset = { version = "=0.1.0", path = "../thrum-asset", features = ["audio-products"] }
 thrum-core = { version = "=0.1.0", path = "../thrum-core" }
 thrum-nav = { version = "=0.1.0", path = "../thrum-nav" }
+thrum-scenery = { version = "=0.1.0", path = "../thrum-scenery" }
 thrum-sim3d = { version = "=0.1.0", path = "../thrum-sim3d" }
 
 [dev-dependencies]

@@ -242,6 +242,13 @@ impl Assets {
                 .into());
             }
             put(&art, expected.as_bytes())?;
+            let mut told = io::stderr().lock();
+            let notes = alike(&inventory).into_iter();
+            // A closed terminal has nobody to tell.
+            notes.for_each(|note| drop(writeln!(told, "{note}")));
+        }
+        if has_models {
+            scenery(directory, &root, check, json_mode)?;
         }
         fs::create_dir_all(&output)?;
         let mut sheets = Vec::new();
@@ -556,9 +563,10 @@ pub fn asset_catalog(root: &Path) -> Result<String, String> {
 }
 
 pub(crate) fn write_initial(game: &Path) -> crate::Result<()> {
-    let catalog = inventory(&game.join("assets"), false)?;
+    let assets = game.join("assets");
+    let catalog = inventory(&assets, false)?;
     fs::write(game.join("src/art.rs"), rust_catalog(&catalog)?)?;
-    Ok(())
+    scenery(game, &assets, false, false)
 }
 
 fn inventory(root: &Path, json_mode: bool) -> crate::Result<Value> {
@@ -617,6 +625,37 @@ fn tell_notes(report: &thrum_cook::CookReport) -> io::Result<()> {
         .notes
         .iter()
         .try_for_each(|(asset, note)| writeln!(told, "{asset}: {note}"))
+}
+
+/// What a game's rules read of its models and levels, from the game's folder.
+pub(crate) const SCENERY: &str = "src/art.world";
+
+/// Bring `src/art.world` up to date: how solid each model is, and what stands in each level. What
+/// did not change since it was last written is taken from it.
+fn scenery(directory: &Path, root: &Path, check: bool, json_mode: bool) -> crate::Result<()> {
+    let file = directory.join(SCENERY);
+    let held = fs::read(&file).unwrap_or_default();
+    let found = thrum_cook::sdk_scenery(root, &held)?;
+    if found.bytes == held {
+        return Ok(());
+    }
+    if check {
+        return Err(diagnostic(
+            &json!({
+                "file": file, "line": 1, "column": 1,
+                "code": "T0612",
+                "message": "what the rules know of the models is stale: src/art.world does not hold what assets/ holds now",
+                "suggested_fix": "thrum check --cook"
+            }),
+            json_mode,
+        )
+        .into());
+    }
+    put(&file, &found.bytes)?;
+    let mut told = io::stderr().lock();
+    let notes = found.notes.iter();
+    notes.for_each(|(asset, note)| drop(writeln!(told, "{asset}: {note}")));
+    Ok(())
 }
 
 /// The catalog's records of the models in an asset folder.
@@ -1036,6 +1075,14 @@ fn rust_catalog(inventory: &Value) -> crate::Result<String> {
             }
             continue;
         }
+        if record["marks"].is_array() {
+            insert_level(&mut root, record)?;
+            continue;
+        }
+        if record["level"].is_string() {
+            // A model of a level is placed by the level, and has no name of its own in Rust.
+            continue;
+        }
         if let Some(model) = record["model"].as_str() {
             insert_model(&mut root, record, model)
                 .map_err(|error| format!("model {model:?}: {error}"))?;
@@ -1097,6 +1144,12 @@ fn rust_catalog(inventory: &Value) -> crate::Result<String> {
     if models.clone().any(|record| record.get("model").is_some()) {
         output.push_str("::thrum::__models!();\n\n");
     }
+    if models
+        .clone()
+        .any(|record| record.get("model").is_some() || record.get("level").is_some())
+    {
+        output.push_str("::thrum::__scenery!(include_bytes!(\"art.world\"));\n\n");
+    }
     if models.clone().any(walks) {
         output.push_str("::thrum::__figures!();\n\n");
     }
@@ -1105,6 +1158,66 @@ fn rust_catalog(inventory: &Value) -> crate::Result<String> {
     }
     render(&root, "", &mut output)?;
     Ok(output)
+}
+
+/// The marks and cameras of levels that have no constant, because Rust writes another's name alike.
+fn alike(inventory: &Value) -> Vec<String> {
+    let mut notes = Vec::new();
+    for record in inventory.as_array().into_iter().flatten() {
+        let Some(level) = record["level"].as_str() else {
+            continue;
+        };
+        let mut taken = BTreeMap::<String, &str>::new();
+        for (list, what, kind) in [
+            ("marks", "mark", "Mark::new("),
+            ("cameras", "camera", "LevelCamera::new(.., "),
+        ] {
+            let names = record[list].as_array().into_iter().flatten();
+            for object in names.filter_map(Value::as_str) {
+                let name = constant(object);
+                if let Some(first) = taken.get(&name) {
+                    notes.push(format!(
+                        "{level}: the {what} {object:?} has no constant, because {first:?} is \
+                         {name} already; rename one of them, or name it with {kind}{object:?})"
+                    ));
+                } else {
+                    taken.insert(name, object);
+                }
+            }
+        }
+    }
+    notes
+}
+
+/// A level's constant, and one for each of its marks and cameras in a module of its name.
+fn insert_level<'a>(root: &mut Module<'a>, record: &'a Value) -> crate::Result<()> {
+    let level = record["level"].as_str().ok_or("a level has no name")?;
+    let (parent, name) = scope(root, level)?;
+    insert(
+        &mut parent.constants,
+        name,
+        "LevelAsset",
+        format!("{level:?}"),
+    )?;
+    for (list, kind) in [("marks", "Mark"), ("cameras", "LevelCamera")] {
+        let names = record[list].as_array().into_iter().flatten();
+        for object in names.filter_map(Value::as_str) {
+            let module = parent.modules.entry(identifier(name)).or_default();
+            module.name = name;
+            // Two objects may have names that Rust writes alike. The first has the constant, and a
+            // rule asks for the other by its name.
+            let taken = module.constants.contains_key(&constant(object));
+            if !taken {
+                // A mark has the same name in any level, and a rule that sets one may use it.
+                let arguments = match kind {
+                    "Mark" => format!("{object:?}"),
+                    _ => format!("{level:?}, {object:?}"),
+                };
+                insert(&mut module.constants, object, kind, arguments)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// A model's constant, and one for each clip in a module of its name.
@@ -1347,6 +1460,8 @@ mod tests {
 
 ::thrum::__models!();
 
+::thrum::__scenery!(include_bytes!("art.world"));
+
 /// crate.
 pub const CRATE: ::thrum::ModelAsset =
     ::thrum::ModelAsset::new("crate", [0.0, 0.0, 0.0], [1.0, 1.0, 1.0]);
@@ -1376,13 +1491,78 @@ pub mod r#props {
     }
 
     #[test]
+    fn a_level_names_its_marks_and_cameras_and_keeps_what_did_not_change() -> crate::Result<()> {
+        let game = Scratch::new("level-catalog");
+        let assets = game.join("assets");
+        fs::create_dir_all(&assets)?;
+        fs::create_dir_all(game.join("src"))?;
+        let save = |at: i32| {
+            let nodes = json!([
+                {"name": "House", "mesh": 0, "translation": [at, 0, 0]},
+                {"name": "Post"},
+                {"name": "Post.001", "translation": [0, 0, 9]},
+                {"name": "The square", "camera": 0},
+            ]);
+            let eye = json!([{"type": "perspective", "perspective": {"yfov": 1, "znear": 0.1}}]);
+            let house = [(
+                "House",
+                vec![thrum_cook::demo::Part::cuboid([0.0; 3], [1.0; 3])],
+            )];
+            let bytes = thrum_cook::demo::level_glb(&house, &nodes, &json!({"cameras": eye}));
+            fs::write(assets.join("village.level.glb"), bytes)
+        };
+        save(1)?;
+        let describe = |check| {
+            let output = game.join("cook-output");
+            Assets::describe(game.path(), assets.clone(), output, check, true)
+        };
+        describe(false)?;
+        let read = |name: &str| fs::read(game.join("src").join(name));
+        let art = String::from_utf8(read("art.rs")?)?;
+        for line in [
+            r#"pub const VILLAGE: ::thrum::LevelAsset = ::thrum::LevelAsset::new("village");"#,
+            r#"pub const POST: ::thrum::Mark = ::thrum::Mark::new("Post");"#,
+            r#"::thrum::LevelCamera::new("village", "The square");"#,
+        ] {
+            assert!(art.contains(line), "{line} in {art}");
+        }
+        assert!(!art.contains("House"), "{art}");
+        let world = read("art.world")?;
+        describe(true)?;
+        save(2)?;
+        let stale = describe(true).err().ok_or("a stale file")?.to_string();
+        assert!(stale.contains("art.world"), "{stale}");
+        describe(false)?;
+        assert_ne!(read("art.world")?, world);
+        assert_eq!(String::from_utf8(read("art.rs")?)?, art);
+        Ok(())
+    }
+
+    #[test]
+    fn a_mark_whose_name_rust_writes_as_another_s_is_told() {
+        let told = alike(&json!([
+            {"level": "yard", "marks": ["Post 1", "Post-1", "Start"], "cameras": ["start"]},
+            {"level": "yard", "model": "yard#House"},
+        ]));
+        let [post, start] = &told[..] else {
+            panic!("two of them: {told:?}");
+        };
+        assert!(
+            post.contains(r#"the mark "Post-1""#) && post.contains(r#""Post 1" is POST_1"#),
+            "{post}"
+        );
+        assert!(start.contains(r#"the camera "start""#), "{start}");
+    }
+
+    #[test]
     fn a_model_that_walks_has_the_pace_of_its_gaits() {
         let inventory = json!([{
             "model": "deer", "low": [-0.5, 0.0, -1.0], "high": [0.5, 1.5, 1.0],
             "clips": [{"name": "Idle", "seconds": 2.0}, {"name": "Trot", "seconds": 0.6, "pace": 3.5}],
         }]);
         let catalog = rust_catalog(&inventory).expect("a validated inventory");
-        assert!(catalog.contains("::thrum::__models!();\n\n::thrum::__figures!();\n"));
+        assert!(catalog.contains("::thrum::__models!();\n\n"));
+        assert!(catalog.contains("\n\n::thrum::__figures!();\n"));
         assert!(catalog.contains(
             r#"    /// The gait "Trot" of deer, at 3.5 metres a second.
     pub const TROT: ::thrum::ModelClip = ::thrum::ModelClip::gait("deer", "Trot", 0.6, 3.5);"#
