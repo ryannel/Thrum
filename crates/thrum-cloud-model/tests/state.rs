@@ -136,6 +136,7 @@ fn a_tick_named_outright_is_the_tick_that_was_stepped_to() {
         kind: 0.6,
         wind: [8.0, -3.0],
         time_scale: 1.0,
+        tower: None,
     };
     let mut stepped = State::new(parameters, 1.0, 0).unwrap();
     for tick in 1..=10_000 {

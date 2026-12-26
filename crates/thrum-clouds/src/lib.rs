@@ -4,6 +4,7 @@ mod ground;
 mod layer;
 pub use field_overlay::FieldOverlay;
 mod noise;
+mod open_sky;
 mod shade;
 mod shapes;
 mod sun_path;
@@ -14,6 +15,7 @@ pub use ground::{GroundConfig, GroundField, GroundProducts};
 pub use layer::front::{FrontReport, front_extinction};
 pub use layer::light_cache::{LightRecord, LocalLight, NoLightCache};
 pub use layer::{SkyProducts, SkyProfile};
+pub use open_sky::OpenSky;
 #[cfg(target_arch = "wasm32")]
 pub use shade::{CloudSubmission, HeapedRecord, VolumeSubmission};
 pub use shade::{Shade, ShadeConfig, WeatherInput, WeatherPublisher, WeatherVolumeReadback};

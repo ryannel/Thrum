@@ -353,10 +353,6 @@ Until 1.0 the middle number is the one that may break a game.
 
 ### 7. What stays out
 
-- **The hand-made cloud volumes.** They are the 50 files in `examples/v1-game/assets/clouds/`. The owner releases them
-  under the engine's own licence, so the repository may hold them. No engine crate does: `plume-profiles.bin` in
-  `thrum-cloud-model` is Thrum's own. Without a library `thrum-clouds` draws its own field, and `PlacedLibrary` waits
-  for shapes a game brings.
 - **Games, examples, tests, evidence and captures.** The allowed list is `crates/` that the SDK and the tool reach,
   `vendor/wgpu-*`, `tools/thrum-cli`, `docs/sdk` and the lock file. `thrum-audio` compiles four sounds out of its own
   `tests/` folder into every game (`src/diagnostics.rs`). Move that behind a test feature.

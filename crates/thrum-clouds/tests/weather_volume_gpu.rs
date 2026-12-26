@@ -141,6 +141,7 @@ fn weather_volume_keeps_each_part_and_apron_at_its_key_ticks() {
             coverage: 1.0,
             wind: [40.0, 0.0],
             time_scale: speed,
+            tower: None,
         };
         let mut state = State::new(weather, 10.0, 0).expect("state");
         let cell = field.cell(0, 0, 0);
@@ -300,6 +301,7 @@ fn weather_volume_reader_uses_the_keepers_apron_before_blending_keys() {
             coverage: 1.0,
             wind: [0.0; 2],
             time_scale: 1.0,
+            tower: None,
         },
         60.0,
         0,
@@ -502,6 +504,7 @@ fn heaped_column_keeps_the_other_parts_new_key_out_of_the_face_filter() {
             coverage: 1.0,
             wind: [0.0; 2],
             time_scale: 1.0,
+            tower: None,
         },
         0.06,
         0,
@@ -629,6 +632,7 @@ fn weather_volume_reseeds_after_a_cut_a_backward_tick_and_a_replaced_device() {
             coverage: 1.0,
             wind: [0.0; 2],
             time_scale: 1.0,
+            tower: None,
         },
         0.048,
         0,

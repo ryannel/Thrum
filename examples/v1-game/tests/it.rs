@@ -12,8 +12,6 @@ mod routes;
 mod simulation;
 
 #[cfg(feature = "proving")]
-mod cloud_library_authoring;
-#[cfg(feature = "proving")]
 mod font_gpu_fixture;
 #[cfg(feature = "proving")]
 mod placed;
@@ -44,8 +42,6 @@ mod clouds_display_phase_gpu;
 mod clouds_frame_contract_gpu;
 #[cfg(feature = "proving")]
 mod clouds_ground_selection_gpu;
-#[cfg(feature = "proving")]
-mod clouds_library;
 #[cfg(feature = "proving")]
 mod clouds_meter_gpu;
 #[cfg(feature = "proving")]

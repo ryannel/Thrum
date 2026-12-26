@@ -339,6 +339,7 @@ impl Passage {
                 coverage: 0.9,
                 kind: 1.0,
                 time_scale: f64::from(self.rate),
+                tower: None,
             },
             ice: None,
             smooth_columns: 0.,

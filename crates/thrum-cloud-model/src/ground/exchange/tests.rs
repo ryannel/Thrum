@@ -48,6 +48,7 @@ pub(super) fn breeze(speed: f64, cover: f64) -> State {
             kind: 0.,
             wind: [speed, 0.],
             time_scale: 1.,
+            tower: None,
         },
         2.,
         0,

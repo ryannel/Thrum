@@ -28,7 +28,7 @@ from capture_result import CaptureUnjudged, reported_incomplete_condition
 from capture_progress import ProgressDeadline, runtime_steps
 
 ROOT = Path(__file__).resolve().parents[1]
-LONG_WEATHER_CASES = ('clouds-cycle', 'clouds-life', 'clouds-light-cycle', 'clouds-growth')
+LONG_WEATHER_CASES = ('clouds-cycle', 'clouds-life', 'clouds-light-cycle')
 
 
 class CapturePackagingError(RuntimeError):
@@ -407,7 +407,7 @@ def run(args):
         "scenario": args.case,
         "observer_only": observer_only,
         "record_limit": 16_384 if args.case in LONG_WEATHER_CASES else
-        4096 if args.case in ('clouds-inspect','clouds-drift','clouds-wind','clouds-life-fast','clouds-placed','clouds-route','exit-route','forest-route','exit-drift','atmosphere-ground-pan','sprites-field','rain-shower') or os.environ.get('THRUM_CAPTURE_NATIVE_RECOVERY') in ('control', 'faults') else 1024,
+        4096 if args.case in ('clouds-inspect','clouds-drift','clouds-wind','clouds-life-fast','clouds-route','exit-route','forest-route','exit-drift','atmosphere-ground-pan','sprites-field','rain-shower') or os.environ.get('THRUM_CAPTURE_NATIVE_RECOVERY') in ('control', 'faults') else 1024,
         "timebase": args.mode,
         "admission_policy": getattr(args, 'admission', 'omit'),
         "scenario_source_sha256": digest(ROOT / "examples/v1-game/src/window/capture.rs"),
@@ -661,7 +661,7 @@ if __name__ == "__main__":
         "pan", "route", "running", "render-stall", "input-stall", "off", "writer-slow",
         "reconstruction-pan", "content-edits", "reconstruction-stars", "reconstruction-scrub",
         "atmosphere-scrub", "atmosphere-ground-pan", "clouds-inspect", "clouds-drift", "clouds-wind", "clouds-life-fast",
-        *LONG_WEATHER_CASES, "clouds-placed", "clouds-dusk", "clouds-still", "checkpoint", "clouds-route",
+        *LONG_WEATHER_CASES, "clouds-dusk", "clouds-still", "checkpoint", "clouds-route",
         "forest-day", "forest-rain", "exit-route", "forest-route", "exit-drift", "exit-stop", "rain-shower", "rain-cost", "sun-settle", "sun-cut", "sun-set", "sun-motion",
         "sprites-field", "sprites-field-cost", "sprites-scroll", "sprites-sheets", "sprites-status", "sprites-menu",
     ], default="pan")

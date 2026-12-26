@@ -60,6 +60,7 @@ fn frame() -> (FrontFrame, State) {
             kind: 1.0,
             wind: [3.0, -1.0],
             time_scale: 32.0,
+            tower: None,
         },
         2.0,
         0,

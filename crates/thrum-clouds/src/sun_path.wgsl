@@ -9,10 +9,18 @@ fn smooth_unit(x:f32)->f32 {let a=clamp(x,0.0,1.0);return a*a*(3.0-2.0*a);}
 @group(0) @binding(13) var<storage, read_write> clear_columns: array<u32>;
 
 fn density(point: vec3<f32>, footprint: f32) -> f32 {
+    if WEATHER_SHARED_KEYS && !weather_may_have_deck(point.y, p.bank_noise.w) {
+        let volume_point = point + vec3(p.volume.x, 0.0, p.volume.y);
+        let heap = weather_heaped_lazy(point, volume_point, shape_noise, noise_sampler, p.puff_noise,
+            p.volume.z, footprint, true, true);
+        if heap.y >= 1.0 || !weather_formation_walk() { return heap.x; }
+        return heap.x + (1.0 - heap.y) * weather_far_heaped_lazy(point, volume_point, shape_noise,
+            noise_sampler, p.puff_noise, p.volume.z, footprint, true, true);
+    }
     let uv = point / 6400.0 + vec3(p.erosion.y, 0.0, p.erosion.z);
     var thresholds = vec2(0.0);
     if WEATHER_SHARED_KEYS {
-        thresholds = plume_thresholds(point, shape_noise, noise_sampler, p.puff_noise, p.volume.z, footprint);
+        thresholds = weather_thresholds(point, shape_noise, noise_sampler, p.puff_noise, p.volume.z, footprint, false, vec2(0.0, 1.0));
     } else {
         thresholds.x = weather_threshold(point, shape_noise, noise_sampler, p.puff_noise, p.volume.z, p.erosion.x, false);
     }
@@ -58,8 +66,8 @@ fn path(@builtin(global_invocation_id) id:vec3<u32>) {
     // features along each ray, then blend neighbouring rays at lookup.
     let footprint = p.erosion.w * 0.60;
     let high_sun = smooth_unit((p.direction.y - 0.35) / 0.20);
-    let sample_width = clamp(footprint * mix(0.60, 1.75, high_sun),
-                             mix(45.0, 160.0, high_sun), mix(180.0, 720.0, high_sun));
+    let sample_width = clamp(footprint * mix(1.20, 1.75, high_sun),
+                             mix(45.0, 160.0, high_sun), mix(360.0, 720.0, high_sun));
     // At high Sun, a fine stored height interval is narrower than the
     // filtered middle and far samples. Reuse an occupied sample across
     // those boundaries, retaining the original integration at low Sun.

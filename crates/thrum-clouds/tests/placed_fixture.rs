@@ -97,6 +97,7 @@ impl Fixture {
                 kind: 1.0,
                 wind: [0.0; 2],
                 time_scale: 1.0,
+                tower: None,
             },
             0.5,
             16,

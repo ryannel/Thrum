@@ -9,6 +9,7 @@ fn row_cadence_bounds_weather_time_through_variable_rates_and_hitches() {
         kind: 0.0,
         wind: [0.0; 2],
         time_scale: 1.0,
+        tower: None,
     };
     for age in [0.5, 8.0 / 120.0, 32.0 / 120.0, 128.0 / 120.0] {
         let mut time = 0.0;
@@ -81,6 +82,7 @@ fn coherent_global_ramp_does_not_leave_half_second_old_rows() {
             kind: 0.0,
             wind: [10.0, 0.0],
             time_scale: 1.0,
+            tower: None,
         },
     };
     let mut rows = vec![previous; 256];
@@ -239,6 +241,7 @@ fn check_plume_columns() {
             kind: 1.0,
             wind: [0.0; 2],
             time_scale: 1.0,
+            tower: None,
         },
         5.0,
         0,
@@ -441,6 +444,7 @@ fn metal_column_retention(check_discard: bool) {
                 kind: if check_discard { 0.0 } else { 1.0 },
                 wind: [0.0; 2],
                 time_scale: 1.0,
+                tower: None,
             },
             5.0,
             0,

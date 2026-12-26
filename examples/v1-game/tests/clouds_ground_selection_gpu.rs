@@ -91,7 +91,10 @@ fn metal_ground_declares_only_its_own_products_and_preserves_upper_cloud_shade()
                     .any(|(name, _)| name == "cloud surface field"),
                 has_ground
             );
-            assert_eq!(host.view_volume_storage().is_some(), has_ground);
+            assert!(
+                host.view_volume_storage().is_some(),
+                "the air is shaded by the clouds"
+            );
             assert!(!passes.iter().any(|name| name.contains("test bank")));
             let (upper, _) = host
                 .cloud_ground_product()

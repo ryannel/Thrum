@@ -15,6 +15,8 @@ pub struct Parameters {
     pub wind: [f64; 2],
     /// Weather seconds per simulation second, in 1..=60.
     pub time_scale: f64,
+    /// A thunderhead that the game called up. Only a sky of plumes draws one.
+    pub tower: Option<crate::Tower>,
 }
 
 impl Parameters {
@@ -26,6 +28,7 @@ impl Parameters {
             && self.wind.iter().all(|x| x.is_finite())
             && self.time_scale.is_finite()
             && (1.0..=60.0).contains(&self.time_scale)
+            && self.tower.is_none_or(crate::Tower::valid)
     }
 }
 
@@ -396,6 +399,7 @@ impl State {
             wind: std::array::from_fn(|i| approach(p.wind[i], t.wind[i], 40.0 * wind_rate)),
             time_scale: exact_scale
                 .unwrap_or_else(|| approach(p.time_scale, t.time_scale, 59.0 * rate)),
+            tower: t.tower,
         }
     }
     /// World horizontal point to the current air frame.

@@ -6,9 +6,9 @@ use thrum_render::{
 
 pub(crate) use thrum_cloud_model::{DETAIL_PERIOD, DETAIL_SIZE, SHAPE_PERIOD, SHAPE_SIZE};
 use thrum_cloud_model::{
-    HEAPED_COARSE_SCALE, HEAPED_FINE_OFFSET, HEAPED_FIRM_POWER, PLUME_COHERENCE_RANGE,
-    PLUME_EDGE_NOISE, PLUME_EDGE_POWER, PLUME_EXPOSED_RANGE, PLUME_EXPOSURE, PLUME_FINE_STRETCH,
-    PLUME_SHELTERED_RANGE, PLUME_THRESHOLD_MEAN, PLUME_WISP_RANGE, PUFF_FINE_STRETCH,
+    HEAPED_COARSE_SCALE, HEAPED_FINE_OFFSET, HEAPED_FIRM_POWER, PLUME_BASE, PLUME_BILLOWS,
+    PLUME_CREASE, PLUME_EDGE, PLUME_FINE_STRETCH, PLUME_FOOT, PLUME_FRAY, PLUME_RISE,
+    PUFF_FINE_STRETCH,
 };
 
 #[expect(
@@ -27,11 +27,10 @@ pub(crate) fn bank_noise(origin: [f64; 2], deck: f64) -> [f32; 4] {
 
 #[expect(clippy::cast_possible_truncation, reason = "wrapped noise phases")]
 pub(crate) fn heaped_noise(origin: [f64; 2], plumes: bool) -> [f32; 4] {
-    let [x, _, z] = PLUME_FINE_STRETCH;
-    let [sx, sz] = if plumes {
-        [x, z]
+    let finer = if plumes {
+        PLUME_FINE_STRETCH
     } else {
-        [PUFF_FINE_STRETCH; 2]
+        PUFF_FINE_STRETCH
     };
     let phase = |axis: f64, stretch: f64| {
         (axis * (HEAPED_COARSE_SCALE * stretch) / SHAPE_PERIOD).rem_euclid(1.0) as f32
@@ -39,39 +38,48 @@ pub(crate) fn heaped_noise(origin: [f64; 2], plumes: bool) -> [f32; 4] {
     [
         phase(origin[0], 1.0),
         phase(origin[1], 1.0),
-        phase(origin[0], sx),
-        phase(origin[1], sz),
+        phase(origin[0], finer),
+        phase(origin[1], finer),
     ]
 }
 
+/// How far the billows have rolled up the plumes at a weather time, in metres. It wraps where both
+/// reads of the noise repeat.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "wrapped at the noise's period"
+)]
+pub(crate) fn plume_lift(time: f64) -> f32 {
+    (PLUME_RISE * time).rem_euclid(SHAPE_PERIOD / HEAPED_COARSE_SCALE) as f32
+}
+
+/// The numbers that the model's skin of a heap shares with `weather_volume/billow.wgsl`.
 pub(crate) fn heaped_constants() -> String {
-    let [sx, sy, sz] = PLUME_FINE_STRETCH;
     let [ox, oy, oz] = HEAPED_FINE_OFFSET;
-    let [c0, c1] = PLUME_COHERENCE_RANGE;
-    let [e0, e1] = PLUME_EXPOSED_RANGE;
-    let [s0, s1] = PLUME_SHELTERED_RANGE;
-    let [base, exposed, sheltered] = PLUME_EXPOSURE;
-    let [wisp, core] = PLUME_EDGE_POWER;
-    let [w0, w1] = PLUME_WISP_RANGE;
-    let [broad, fray, less] = PLUME_EDGE_NOISE;
+    let vector = |name: &str, values: &[f64]| {
+        let list = values.iter().map(f64::to_string).collect::<Vec<_>>();
+        let (count, list) = (values.len(), list.join(", "));
+        format!("const {name}: vec{count}<f32> = vec{count}<f32>({list});\n")
+    };
     let texel = SHAPE_PERIOD / f64::from(SHAPE_SIZE);
-    format!(
-        "const HEAPED_PERIOD: f32 = {SHAPE_PERIOD:.1};
-         const HEAPED_TEXEL: f32 = {texel:.1};
-         const HEAPED_COARSE_SCALE: f32 = {HEAPED_COARSE_SCALE};
-         const PUFF_FINE_STRETCH: f32 = {PUFF_FINE_STRETCH};
-         const PLUME_FINE_STRETCH: vec3<f32> = vec3({sx}, {sy}, {sz});
-         const HEAPED_FINE_OFFSET: vec3<f32> = vec3({ox:.1}, {oy:.1}, {oz:.1});
-         const HEAPED_FIRM_POWER: f32 = {HEAPED_FIRM_POWER};
-         const PLUME_EXPOSED_RANGE: vec2<f32> = vec2({e0}, {e1});
-         const PLUME_SHELTERED_RANGE: vec2<f32> = vec2({s0}, {s1});
-         const PLUME_EXPOSURE: vec3<f32> = vec3({base}, {exposed}, {sheltered});
-         const PLUME_COHERENCE_RANGE: vec2<f32> = vec2({c0}, {c1});
-         const PLUME_THRESHOLD_MEAN: f32 = {PLUME_THRESHOLD_MEAN};
-         const PLUME_EDGE_POWER: vec2<f32> = vec2({wisp}, {core});
-         const PLUME_WISP_RANGE: vec2<f32> = vec2({w0}, {w1});
-         const PLUME_EDGE_NOISE: vec3<f32> = vec3({broad}, {fray}, {less});"
-    )
+    [
+        format!(
+            "const HEAPED_PERIOD: f32 = {SHAPE_PERIOD:.1};
+             const HEAPED_TEXEL: f32 = {texel:.1};
+             const HEAPED_COARSE_SCALE: f32 = {HEAPED_COARSE_SCALE};
+             const PUFF_FINE_STRETCH: f32 = {PUFF_FINE_STRETCH};
+             const PLUME_FINE_STRETCH: f32 = {PLUME_FINE_STRETCH:.1};
+             const HEAPED_FINE_OFFSET: vec3<f32> = vec3({ox:.1}, {oy:.1}, {oz:.1});
+             const HEAPED_FIRM_POWER: f32 = {HEAPED_FIRM_POWER};\n"
+        ),
+        vector("PLUME_BILLOWS", &PLUME_BILLOWS),
+        vector("PLUME_CREASE", &PLUME_CREASE),
+        vector("PLUME_FRAY", &PLUME_FRAY),
+        vector("PLUME_EDGE", &PLUME_EDGE),
+        vector("PLUME_FOOT", &PLUME_FOOT),
+        vector("PLUME_BASE", &PLUME_BASE),
+    ]
+    .concat()
 }
 
 #[derive(Clone)]

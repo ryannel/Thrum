@@ -1,9 +1,6 @@
 use super::cell_shapes::{CellShapes, Lattice};
 use crate::{Error, RowStamp};
-use thrum_cloud_model::{
-    Field, HEAPED_PLUME_SIDE, HeapedForm, HeapedPlume, HeapedPuff, PLUME_DECK_OPENING,
-    PLUME_DECK_RETREAT,
-};
+use thrum_cloud_model::{Field, HEAPED_PLUME_SIDE, HeapedForm, HeapedPlume, HeapedPuff};
 
 pub(crate) type Word = [u32; 4];
 
@@ -13,12 +10,13 @@ pub(crate) fn shader(source: &str, form: HeapedForm) -> String {
     let shared = concat!(
         include_str!("plume.wgsl"),
         "\n",
-        include_str!("plume_life.wgsl")
+        include_str!("plume_life.wgsl"),
+        "\n",
+        include_str!("billow.wgsl")
     );
+    let skin = crate::noise::heaped_constants();
     format!(
-        "{source}\nconst HEAPED_PLUMES: bool = {plume};\nconst PLUME_SIDE: u32 = {side}u;
-        const PLUME_DECK_OPENING: f32 = {PLUME_DECK_OPENING};
-        const PLUME_DECK_RETREAT: f32 = {PLUME_DECK_RETREAT};\n{shared}"
+        "{source}\nconst HEAPED_PLUMES: bool = {plume};\nconst PLUME_SIDE: u32 = {side}u;\n{skin}{shared}"
     )
 }
 

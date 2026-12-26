@@ -81,6 +81,7 @@ pub(crate) fn choice_shader(
     .expect("write to a string");
     source.push_str(&crate::noise::heaped_constants());
     source.push('\n');
+    source.push_str(include_str!("weather_volume/billow.wgsl"));
     source.push_str(include_str!("weather_volume/material.wgsl"));
     source
 }
@@ -603,7 +604,7 @@ impl WeatherVolume {
                 &self.view_data,
                 &self.field,
                 self.model,
-                *keys,
+                keys,
                 state.to_air(camera),
             )?;
         }
@@ -919,10 +920,11 @@ impl WeatherVolume {
             }
         }
         if let Some(far) = &self.far {
+            let newer = f64::from(f32::from_bits(self.view_words[VIEW_HEADER_WORDS][0]));
             self.view_words[VIEW_HEADER_WORDS + 1..VIEW_FIXED_WORDS].copy_from_slice(&far.header(
                 anchor,
                 &self.types,
-                self.model,
+                newer,
             ));
             self.view_words[VIEW_HEADER_WORDS + 1][3] = u32::from(self.walks_formations());
         }

@@ -53,6 +53,7 @@ fn travelled_weather() -> State {
             kind: 0.4,
             wind: [40.0, -13.0],
             time_scale: 1.0,
+            tower: None,
         },
         5.0,
         0,

@@ -238,8 +238,10 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **Characters with a mind** ([design](next/minds.md)): a herd that weighs what it wants, cover and ladders, in 2D
   too. In 3D hundreds already [find their own way](../sdk/minds.md), open [doors](../sdk/doors.md), and guards look,
   listen, remember and search.
-- **The best sky in every game.** The simulated weather of the water scene, with its towers, burning decks and high ice, is
-  far better than the clouds a game gets from `Weather`, than V1's and than those from Broadsides. One line brings it.
+- **The one sky, further.** `Weather` gives every game heaps with flat bases, banks, decks, high ice and a thunderhead that a
+  rule calls up. Still wanted, some of it from the water scene's storm line: relief in an overcast deck, a storm's rain seen
+  falling, crisp edges on the clouds overhead, moonlight on them, and the 2 to 3 ms that a sunset seen while turning costs
+  over the old sky at 960 × 540.
 - **Water and wet ground worth travelling for:** breaking waves, falls, rain that falls. What a look review of River
   Bend and the starter asks for comes first.
 - **More cloth, and soft bodies** ([design](next/cloth.md)): anybody's skirt, hair and straps, many wearers at once, then flags,
@@ -258,7 +260,7 @@ In rough order, by what each does for the vision. Take one when the item before 
 1. May the new repository, [thrum-engine/thrum](https://github.com/thrum-engine), and the website with its showcase go
    public? Both are being made ready on this Mac. The first push does it, and it can't be taken back. Settled on 25 December
    2026: work moves there from a clean snapshot and this repository stays as an archive; the licence is MIT or Apache-2.0,
-   the user's choice, for the cloud volumes from Broadsides too; a game names the package `thrum-engine` and writes
+   the user's choice; a game names the package `thrum-engine` and writes
    `use thrum::prelude::*`, and the command is in `thrum-cli`.
 2. Who holds the keys to those two packages on crates.io, and when does the first release go out? A release there can
    never be taken back.

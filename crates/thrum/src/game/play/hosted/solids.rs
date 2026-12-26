@@ -978,7 +978,8 @@ impl Solids {
                 });
         let lens = game.screen.value::<crate::Lens>().filter(|_| shown);
         let lens = lens.unwrap_or_default();
-        let exposure = game.look.exposure + brighter + lens.stops();
+        let shade = super::outdoors::darker(game, view.eye);
+        let exposure = game.look.exposure + brighter + lens.stops() - shade;
         let mut seen = device_picture::meter_daylight(&seen, exposure, DARKEST_EV)?
             .with_lens(lens.picture(view.bend, game.screen.seconds_f64))?;
         // By day the sky outshines every star, and a view with none does not draw their pass.

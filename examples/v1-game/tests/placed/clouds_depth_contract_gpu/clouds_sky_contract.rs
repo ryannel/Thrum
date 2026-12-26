@@ -98,6 +98,7 @@ fn solar_transmission(gpu: &Opened) {
                     coverage: 0.9,
                     kind: 1.0,
                     time_scale: 1.0,
+                    tower: None,
                 },
                 ..GameSetup::default()
             },
@@ -182,7 +183,7 @@ fn sky_and_ground_allocate_their_declared_stops() {
         extent: EXTENT,
     };
     for (clouds, layers) in [
-        (CloudSelection::Sky, 1),
+        (CloudSelection::Sky, 4),
         (CloudSelection::Ground(GroundWeather::Clear), 4),
     ] {
         let mut host = prepare(
@@ -255,7 +256,7 @@ fn inside_upper_cloud_compose_interpolates_only_sky_stops() {
         // Keep the sky ray in the layer beyond the view-volume handover so
         // the far transport still distinguishes a sky tap from the 3 m stop.
         host.set_scene_camera(
-            SceneCamera::perspective([0.0, 1850.0, 0.0], [0.0, 1850.0, -100.0], 0.35, 0.1, 4000.0)
+            SceneCamera::perspective([0.0, 1500.0, 0.0], [0.0, 1500.0, -100.0], 0.35, 0.1, 4000.0)
                 .expect("inside upper cloud"),
         )
         .expect("camera");
@@ -330,9 +331,9 @@ fn inside_upper_cloud_compose_interpolates_only_sky_stops() {
 const REACTIVE_EXTENT: [u32; 2] = [96, 64];
 #[cfg(target_os = "macos")]
 const REACTIVE_EYE: [f32; 3] = [0.0, 40.0, 0.0];
-// R8Unorm coverage allows one quantisation step and a half-float readback.
+// A block of pixels shares its stops, so one pixel's mask holds a little of its neighbours'.
 #[cfg(target_os = "macos")]
-const MASK_TOLERANCE: f32 = 0.005;
+const MASK_TOLERANCE: f32 = 0.05;
 #[cfg(target_os = "macos")]
 const CHANGE_STEP: f32 = 0.08;
 
@@ -481,10 +482,12 @@ fn reactive_mask_distinguishes_held_reset_and_changing_clouds() {
     };
     let held_parameters = Parameters {
         wind: [0.0; 2],
-        time_scale: 60.0,
+        time_scale: 1.0,
         ..WeatherPreset::Fair.parameters()
     };
     let (mut held, _drawable, view) = reactive_fixture(&gpu, GroundWeather::Clear, held_parameters);
+    held.set_game_quality_knob("cloud refresh exponent", 0)
+        .expect("every pixel fresh in every frame");
     let output = SurfaceOutput {
         view: &view,
         extent: REACTIVE_EXTENT,
@@ -492,9 +495,12 @@ fn reactive_mask_distinguishes_held_reset_and_changing_clouds() {
     let opaque_frames =
         [0, 17, 34, 51, 68].map(|time| reactive_frame(&gpu, &mut held, &output, time));
     let opaque = ReactiveFrame::pixels()
+        .filter(|&(x, y)| {
+            (4..REACTIVE_EXTENT[0] - 4).contains(&x) && (4..REACTIVE_EXTENT[1] - 4).contains(&y)
+        })
         .find(|&p @ (x, y)| {
             opaque_frames.iter().all(|frame| {
-                [p, (x - 2, y), (x + 2, y), (x, y - 2), (x, y + 2)]
+                [p, (x - 4, y), (x + 4, y), (x, y - 4), (x, y + 4)]
                     .into_iter()
                     .all(|q| frame.sky(q) && frame.transmittance(q) <= 0.005)
             })

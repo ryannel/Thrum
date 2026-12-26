@@ -13,6 +13,7 @@ use crate::command_table::CommandTable;
 const SHARED: &[(&str, &str, &str)] = &[
     ("rain", "Weather::rain", RAIN),
     ("rain", "Weather::rain_now", RAIN),
+    ("rain", "Weather::rain_at", RAIN),
     ("rain", "Weather::set_rain", RAIN),
     ("editor", "editor", "the command that a code editor asks"),
     ("snow", "SoilAsset::SNOW", "snow that lies on the ground"),

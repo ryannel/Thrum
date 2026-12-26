@@ -56,16 +56,16 @@ fn observe() {
                 let daylight = smoothstep(0.38, 0.65, mapping.path_border.y);
                 sun_depths = cloud_valley_low_sun(point, world, material_footprint, at, twilight, refine_light);
                 if daylight < 1.0 || !any(solar > vec3(0.0)) {
-                    source = cloud_valley_low_source(
+                    source = cloud_heap_light(
                         point, cloud_valley_low_taps(point, material_footprint, at, transmission, twilight),
-                        solar, phase, sigma, sun_depths.x, column.yz, sun_alignment, twilight, at,
+                        solar, phase, sigma, sun_depths.x, sun_alignment, twilight, at,
                         horizon_light, ray_sky,
                     );
                 }
                 if daylight > 0.0 && any(solar > vec3(0.0)) {
-                    let heaped = cloud_daylight_source(
-                        cloud_daylight_taps(point, world, material_footprint, at, transmission),
-                        solar, phase, sigma, 0.0);
+                    let day = cloud_daylight_taps(point, world, material_footprint, at, transmission);
+                    let heaped = cloud_heap_light(point, CloudLowLight(day.local, day.probes, 0.0), solar,
+                        phase, sigma, day.sun_depth, sun_alignment, twilight, at, vec4(0.0), vec4(0.0));
                     source = mix(source, heaped, daylight);
                 }
             } else {

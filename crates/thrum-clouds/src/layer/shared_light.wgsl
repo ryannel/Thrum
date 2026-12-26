@@ -26,10 +26,18 @@ struct CloudBelow {
 // A scene in an open sky has no land under it. Under its horizon is the air above it, clouds and all,
 // and further down the air that hangs under the clouds: the chart's own where they are few, and under
 // banks and decks the grey of the light that comes through. A floor of cloud has land's daylight.
-fn cloud_below(up: f32) -> CloudBelow {
+fn cloud_below(ray: vec3<f32>) -> CloudBelow {
+    let up = ray.y;
     if up >= 0.0 { return CloudBelow(vec4(0.0, 0.0, 0.0, 1.0), 0.0); }
     let land = vec4(0.0, 0.0, 0.0, cloud_ground_share());
-    if !cloud_sky_is_open() { return CloudBelow(land, 1.0); }
+    if !cloud_sky_is_open() {
+        // From high up the last of the land lies behind haze, which has the light of this sky. Only a
+        // closed deck darkens the haze as well.
+        let away = max(atmosphere.camera_altitude.y, 0.0) / -up;
+        let closed = select(0.0, smoothstep(0.8, 1.0, environment_light.sky_diffuse[4].w),
+            SHARED_LIGHT && environment_light.sky_diffuse[2].w != 0.0);
+        return CloudBelow(land, max(closed, exp(-away / 30000.0)));
+    }
     if any(atmosphere.ground.rgb != vec3(0.0)) { return CloudBelow(land, smoothstep(0.0, FLOOR_HAZE, -up)); }
     var closed = 0.0;
     if environment_light.sky_diffuse[2].w != 0.0 {
@@ -41,12 +49,15 @@ fn cloud_below(up: f32) -> CloudBelow {
     let now = 2.0 * PI * dot(cloud_ambient[0].rgb, REC709)
         + dot(environment_directional.irradiance.rgb, REC709) * max(environment_directional.direction_to_light.y, 0.0);
     let changed = select(1.0, now / was, was > 1e-8);
-    let grey = UNDER_DECK * changed * environment_light.horizontal_irradiance.rgb * mix(1.0, 0.8, smoothstep(0.0, 0.7, -up));
+    let grey = UNDER_DECK * changed * environment_light.horizontal_irradiance.rgb * mix(1.0, 0.8, smoothstep(0.0, 0.7, -up))
+        * cloud_air_under_tower(atmosphere.camera_altitude.xyz + ray * HORIZON_AIR);
     return CloudBelow(vec4(grey * closed, 1.0 - closed), smoothstep(0.0, OPEN_HAZE, -up));
 }
 const REC709: vec3<f32> = vec3(0.2126, 0.7152, 0.0722);
 const FLOOR_HAZE: f32 = 0.09;
 const OPEN_HAZE: f32 = 0.2;
+// How far off the air is that hides a horizon, in metres.
+const HORIZON_AIR: f32 = 20000.0;
 // What the air under a closed deck shows of the light that the deck lets through.
 const UNDER_DECK: f32 = 0.54 / PI;
 
@@ -56,6 +67,27 @@ fn cloud_sky_is_open() -> bool {
 
 fn cloud_below_seen(below: CloudBelow) -> vec4<f32> {
     return mix(vec4(0.0, 0.0, 0.0, 1.0), below.light, below.share);
+}
+
+// The share of its light that a thunderhead leaves the deck where this ray meets it. The view and the
+// light on the ground both take it, so the ground is as dark as the deck above it. A thunderhead's
+// shade is far wider than the way that a ray goes into a deck, so one share does for all of it.
+var<private> cloud_deck_left: f32 = 1.0;
+
+// That share at a place in x and z.
+fn cloud_under_tower(at: vec2<f32>) -> f32 {
+    let away = at - cloud.tower.xy;
+    return 1.0 / (1.0 + cloud.tower.z / (1.0 + dot(away, away) * cloud.tower.w));
+}
+
+// How much brighter than the air at the eye the air on the way to a point is, where a thunderhead
+// darkens the one more than the other. The light under a deck is only known where the eye is.
+fn cloud_air_under_tower(world: vec3<f32>) -> f32 {
+    if cloud.tower.z == 0.0 { return 1.0; }
+    let eye = atmosphere.camera_altitude.xz;
+    let way = world.xz - eye;
+    let along = cloud_under_tower(eye + way / 6.0) + cloud_under_tower(eye + way * 0.5) + cloud_under_tower(eye + way * (5.0 / 6.0));
+    return along / (3.0 * cloud_under_tower(eye));
 }
 
 // The depths above and below a point of a deck that a view from outside it has come this far into.
@@ -108,32 +140,27 @@ fn cloud_deck_source(solar: vec3<f32>, phases: vec3<f32>, depths: vec2<f32>, gro
 // A heap's light where nothing resolves its billows: the visible source with its local light at the
 // mean, from the shared Sun path.
 fn cloud_heap_source(point: vec3<f32>, world: vec3<f32>, solar: vec3<f32>, phases: vec3<f32>,
-                     extinction: f32, column_depths: vec2<f32>, ray: vec3<f32>, distance: f32) -> vec3<f32> {
+                     extinction: f32, ray: vec3<f32>, distance: f32) -> vec3<f32> {
     let path = mapping.path_border.xyz;
     let sun_depth = cloud_sun_depths(world, world.y).x;
     let lit = solar * cloud.look.x;
-    let daylight = smoothstep(0.38, 0.65, path.y);
-    var source = vec3(0.0);
-    if daylight < 1.0 {
-        let twilight = 1.0 - smoothstep(0.045, 0.22, atmosphere.sun_lux.y);
-        let afterglow = smoothstep(-0.11, -0.02, atmosphere.sun_lux.y);
-        let horizon = environment_sky_radiance(normalize(vec3(path.x, 0.06, path.z)));
-        source = cloud_valley_low_source(point, CloudLowLight(0.0, vec3(0.0), 0.0), lit, phases,
-            extinction, sun_depth, column_depths, dot(ray, path), twilight, distance,
-            vec4(horizon, afterglow), vec4(0.0));
+    let twilight = 1.0 - smoothstep(0.045, 0.22, atmosphere.sun_lux.y);
+    let low = (1.0 - smoothstep(0.36, 0.62, atmosphere.sun_lux.y))
+        * smoothstep(-0.11, -0.02, atmosphere.sun_lux.y);
+    var horizon = vec4(0.0);
+    if low > 0.0 {
+        horizon = vec4(environment_sky_radiance(normalize(vec3(path.x, 0.06, path.z))), low);
     }
-    if daylight > 0.0 {
-        source = mix(source, cloud_daylight_source(CloudDaylightLight(sun_depth, 0.0, vec3(0.0)),
-            lit, phases, extinction, 0.0), daylight);
-    }
-    return source;
+    return cloud_heap_light(point, CloudLowLight(0.0, vec3(0.0), 0.0), lit, phases, extinction, sun_depth,
+        dot(ray, path), twilight, distance, horizon, vec4(0.0));
 }
 
-// How far this sky's cloud is a deck. The last heaps of a sky that closes into banks are lit with them.
+// How far this sky's cloud is a deck. The heaps of a sky that closes take the deck's light little by
+// little, so that they go into it and do not stand before it as dark rags.
 // A low Sun shines under a broken deck and in at its gaps, so its banks have a heap's light too.
 fn cloud_deck_share(share: f32) -> f32 {
     if !SHARED_LIGHT { return share; }
-    let deck = mix(share, 1.0, smoothstep(0.7, 0.8, cloud.physical.z));
+    let deck = mix(share, 1.0, smoothstep(0.2, 0.8, cloud.physical.z));
     let low = 1.0 - smoothstep(0.05, 0.25, atmosphere.sun_lux.y);
     let gaps = 1.0 - smoothstep(0.88, 0.95, cloud.physical.z);
     return deck * (1.0 - 0.6 * low * gaps);
@@ -150,7 +177,7 @@ fn cloud_drawn_deck(solar: vec3<f32>, phases: vec3<f32>, column: vec2<f32>, up: 
     let height = smoothstep(0.14, 0.86, lobe) - 0.5;
     let depths = cloud_deck_depths(column * rim * exp(-relief * height), up, transmission);
     // Under a high Sun a thin deck gives the same light at every thickness, and its folds still show.
-    return cloud_deck_source(solar, phases, depths, cloud_ground, up) * (1.0 + 0.3 * height);
+    return cloud_deck_source(solar, phases, depths, cloud_ground, up) * ((1.0 + 0.3 * height) * cloud_deck_left);
 }
 
 // The air before a cloud. Under a closed deck it has no light of its own but the deck's and the
@@ -160,7 +187,8 @@ fn cloud_air(world: vec3<f32>, uv: vec2<f32>) -> EnvironmentAerial {
     if !SHARED_LIGHT || environment_light.sky_diffuse[2].w == 0.0 { return environment_aerial(world, uv); }
     let cover = environment_light.sky_diffuse[4].w;
     var air = environment_aerial_to_cloud(world, uv, cover);
-    let under = UNDER_DECK * environment_light.horizontal_irradiance.rgb * (1.0 - air.transmission);
+    let under = UNDER_DECK * environment_light.horizontal_irradiance.rgb * (1.0 - air.transmission)
+        * cloud_air_under_tower(world);
     air.scatter = mix(air.scatter, under, smoothstep(0.8, 1.0, cover));
     return air;
 }

@@ -7,6 +7,7 @@ fn controls(wind: f64, scale: f64) -> Parameters {
         kind: 0.5,
         wind: [wind, -wind],
         time_scale: scale,
+        tower: None,
     }
 }
 

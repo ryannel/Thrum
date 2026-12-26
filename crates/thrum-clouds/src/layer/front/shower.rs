@@ -88,6 +88,7 @@ mod tests {
             kind: 1.0,
             wind: [6.0, -2.0],
             time_scale: scale,
+            tower: None,
         };
         let mut state = State::new(p, 1.0, 0)
             .unwrap()

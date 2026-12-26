@@ -319,6 +319,7 @@ pub struct Shade {
     sky: Option<crate::SkyProfile>,
     sky_follows_extent: bool,
     deck_light: crate::layer::DeckLight,
+    high_ice: f64,
     surface_rain: bool,
     shapes: Option<ShapesConfig>,
     ground: Option<GroundConfig>,
@@ -357,6 +358,7 @@ impl Shade {
             sky: None,
             sky_follows_extent: false,
             deck_light: crate::layer::DeckLight::Own,
+            high_ice: 0.0,
             surface_rain: false,
             shapes: None,
             ground: None,
@@ -405,6 +407,14 @@ impl Shade {
     pub fn input(&self) -> WeatherInput {
         self.input.clone()
     }
+    /// Draw a sheet of thin ice far above the heaps, with this optical depth where it is thickest.
+    /// It is in the sky wherever there is cloud, and behind a closed deck there is none to see.
+    #[must_use]
+    pub fn with_high_ice(mut self, depth: f64) -> Self {
+        self.high_ice = depth;
+        self
+    }
+
     /// Configure or replace the visible Sky capability. Shadow-only scenes allocate none of it.
     /// # Errors
     /// Refuses unsupported refresh or local-light sample counts.

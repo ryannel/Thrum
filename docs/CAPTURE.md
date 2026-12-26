@@ -90,9 +90,8 @@ seen), `runtime.json` (one row a frame), `preview-1x.mp4`, `contact.png` and the
 Scenes read their conditions from variables. In the proving ground these are `THRUM_CLOUDS`, `THRUM_CLOUD_PRESET`,
 `THRUM_CLOUD_WIND`, `THRUM_CLOUD_TIME_SCALE`, `THRUM_PARAMS` and the interface scene's
 `THRUM_INTERFACE_TEXT=status|menu` (`examples/v1-game/src/content.rs`). The water scene has `THRUM_WATER_CLOUDS`,
-`THRUM_WATER_WALK=lake|sea|river` and `THRUM_WATER_QUALITY` (`examples/water/src/settings.rs`). Three more runners build
-on this one: `scripts/capture_cloud_library.py` for placed clouds, and `scripts/review_interface_status.py` and
-`scripts/review_interface_menu.py` for the interface.
+`THRUM_WATER_WALK=lake|sea|river` and `THRUM_WATER_QUALITY` (`examples/water/src/settings.rs`). Two more runners build
+on this one for the interface: `scripts/review_interface_status.py` and `scripts/review_interface_menu.py`.
 
 ## Chrome WebGPU
 
@@ -182,7 +181,6 @@ the storm alone, with no GPU, run `./dev cargo run --release -p water-scene --ex
 off. Start it with `python3 scripts/device_lock.py quiet --`, so that nothing else draws. `--mode cadence` gives the
 frame rate with no GPU timestamps, and `--mode passes` the cost of each pass. Never add the passes up: Apple's GPU runs
 them side by side, so their times overlap. Give each configuration a folder of its own.
-`python3 scripts/cloud_cost.py cadence --scene wind` measures on the built-in panel, which must be awake.
 
 ## Navigation selection
 

@@ -114,10 +114,6 @@ name = "it"
 path = "tests/it.rs"
 
 [[example]]
-name = "cloud_cost"
-required-features = ["proving"]
-
-[[example]]
 name = "paired_walks"
 required-features = ["proving"]
 
@@ -132,10 +128,6 @@ required-features = ["proving"]
 [[example]]
 name = "exit_sweep"
 required-features = ["proving"]
-
-[[example]]
-name = "cook_cloud_library"
-path = "tests/cook_cloud_library.rs"
 
 # The binary holds no test, so the test runner neither builds nor starts it as one.
 [[bin]]

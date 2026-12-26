@@ -121,6 +121,7 @@ fn provider(amount: f64) -> Shade {
             kind: 0.0,
             wind: [0.0; 2],
             time_scale: 1.0,
+            tower: None,
         },
         5.0,
         0,

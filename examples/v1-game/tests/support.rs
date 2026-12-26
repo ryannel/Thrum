@@ -5,6 +5,27 @@ use std::path::Path;
 pub(crate) mod cooked;
 pub(crate) mod cooked_endpoint;
 
+/// The valley's clouds in finer maps that are made again every few ticks, so a short test sees every
+/// kind of refresh.
+pub(crate) fn quick_maps() -> thrum_clouds::ShadeConfig {
+    let mut config = v1_game::clouds::shade_config();
+    config.volume = thrum_clouds::WeatherVolumeProfile::default();
+    config.weather = thrum_clouds::WeatherProfile {
+        size: 256,
+        texels: vec![20.0, 80.0, 320.0, 1600.0],
+        maximum_age: 0.5,
+    };
+    config.sun.size = 256;
+    config.sun.levels = [(80.0, 96, 8.0), (320.0, 128, 32.0), (1600.0, 128, 128.0)].map(
+        |(texel, slices, ticks)| thrum_clouds::SunLevel {
+            texel,
+            slices,
+            maximum_age: ticks / 120.0,
+        },
+    );
+    config
+}
+
 /// Engine-owned presentation texture for submitted display-frame tests.
 pub(crate) fn presentation(
     device: &wgpu::Device,

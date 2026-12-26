@@ -25,11 +25,8 @@ fn weather_is_committed_published_restored_and_protected_with_the_world() {
         })
         .expect("game entity");
     }
-    sim.seed_weather(Some(super::Weather::new(
-        crate::clouds::initial_state(),
-        None,
-    )))
-    .expect("weather authority");
+    sim.seed_weather(Some(super::Weather::new(crate::clouds::initial_state())))
+        .expect("weather authority");
     let original = sim.published_page().expect("tick zero page");
     let zero = original.weather().expect("weather in page");
     assert_eq!(zero.tick(), 0);
@@ -97,13 +94,16 @@ fn clearing_deck_does_not_reintroduce_cumulus() {
         state.step(u64::from(tick), step).expect("weather tick");
         let weather = state.parameters();
         if weather.coverage > 0.0 {
-            assert!(weather.kind == 0.0, "keep the layered type as it clears");
+            assert!(
+                weather.kind <= parameters.kind,
+                "keep the layered type as it clears"
+            );
         }
         if seconds >= 240.0 {
             assert!(weather.coverage == 0.0, "the sky is clear at four minutes");
         }
     }
-    assert!(state.parameters().kind > 0.0);
+    assert!(state.parameters().kind > parameters.kind);
 }
 
 #[test]
@@ -116,11 +116,8 @@ fn live_target_is_a_tick_edit_that_can_be_replayed() {
         movement_speed: 6.0,
     };
     let mut sim = Simulation::new_clouded(WorldEpoch(99), config).expect("weather schema");
-    sim.seed_weather(Some(super::Weather::new(
-        crate::clouds::initial_state(),
-        None,
-    )))
-    .expect("weather authority");
+    sim.seed_weather(Some(super::Weather::new(crate::clouds::initial_state())))
+        .expect("weather authority");
     let old = sim
         .published_page()
         .expect("valid weather edit test")
@@ -194,7 +191,7 @@ fn cooling_uses_the_committed_held_or_running_sun() {
         let mut state = State::new(parameters, 5.0, 0).expect("dawn mist state");
         state.set_ground(preset.targets().state().expect("ground targets"));
         sim.seed_weather(Some(
-            super::Weather::new(state, None).with_ground(std::sync::Arc::clone(&ground.fog)),
+            super::Weather::new(state).with_ground(std::sync::Arc::clone(&ground.fog)),
         ))
         .expect("weather authority");
         sim.step(&[Command::SetWeatherSolarTime { phase, held }])

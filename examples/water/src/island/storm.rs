@@ -61,6 +61,7 @@ fn weather() -> Result<(Front, State), Box<dyn Error>> {
         kind: 1.0,
         wind: [8.8, -6.6],
         time_scale: 10.0,
+        tower: None,
     };
     let state = State::new(parameters, 2.0, 0)?.with_steady_history(1250.0)?;
     Ok((source, state))
