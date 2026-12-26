@@ -179,6 +179,16 @@ starting value in `populate` to keep it fixed next run. You can also
 edit a position. It is drawn between committed poses, just like a
 move made by a rule.
 
+## Read what the game says
+
+The **Log** tab shows what went wrong and what your rules say with
+[`log!`](rules.md#say-something-from-a-rule). Each line of your source has one row, with how often it spoke
+and what it said last. Search by rule, entity, tick or words: `c` in **Entity** leaves what was said about
+that one thing. What a `println!` or a `dbg!` wrote is listed below.
+
+When a rule fails, the page says so whichever tab is open, and the game waits at the tick before for a
+correction.
+
 ## Point at a thing in the game
 
 Often you see the wrong thing before you know its name. Press **Point in the

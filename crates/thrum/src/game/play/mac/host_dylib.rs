@@ -27,10 +27,11 @@ unsafe extern "C" {
     fn dlerror() -> *const c_char;
 }
 
-static DELIVERED: Mutex<Option<Game>> = Mutex::new(None);
+static DELIVERED: Mutex<Option<Result<Game>>> = Mutex::new(None);
 
-/// Deliver a newly built [`Game`] from a dynamically loaded game library to the Mac host.
-pub(crate) fn deliver_game(game: Game) {
+/// Deliver a newly built [`Game`] from a dynamically loaded game library to the Mac host, or why the
+/// game could not be made.
+pub(crate) fn deliver_game(game: Result<Game>) {
     *DELIVERED.lock().expect("delivered game slot") = Some(game);
 }
 
@@ -137,11 +138,13 @@ fn build(raw: &str, library_set: usize, entry: *mut c_void) -> Result<Game> {
             .expect("delivered game slot")
             .take()
             .ok_or_else(|| Error::invalid(raw, "game library entry did not deliver a Game value"))
+            .flatten()
     })
 }
 
 /// Entry point for the persistent macOS two-part development host binary.
 pub(crate) fn run_mac_host(library: &Path) -> Result {
     let options = super::LaunchOptions::read()?;
+    options.keep();
     super::check_or_launch(load_game_library(library)?.game, options)
 }

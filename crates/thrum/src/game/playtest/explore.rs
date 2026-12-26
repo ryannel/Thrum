@@ -111,6 +111,7 @@ pub(super) fn explore(name: String, rate: u32, make: fn() -> Game, asked: &str) 
         std::process::exit(0);
     });
     player::listen_for_panics();
+    crate::fault::tell_hangs(|error| say(&Said::Hangs(error)));
     let (ask, began) = (Arc::new(ask), Instant::now());
     let table = RwLock::new(Table {
         archive: Archive::new(FEWEST),

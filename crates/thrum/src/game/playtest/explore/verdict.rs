@@ -35,9 +35,10 @@ const RECORDED: usize = 10;
 /// Levels that are looked over.
 const LEVELS: usize = 6;
 
-/// A message without its numbers, by which two of them are one trouble.
+/// A message without its numbers and what an entity's ID is written with, by which two of them are one
+/// trouble.
 pub(super) fn gist(what: &str) -> String {
-    what.chars().filter(|c| !c.is_ascii_digit()).collect()
+    what.chars().filter(|c| !c.is_ascii_hexdigit()).collect()
 }
 
 /// Places that let nobody out.

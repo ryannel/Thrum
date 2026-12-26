@@ -571,7 +571,7 @@ fn a_step_that_is_refused_stops_the_game_in_3d_and_in_2d() -> Result {
     for word in [
         "T0252",
         "physics3d::step",
-        &format!("{lost:?}"),
+        &format!("entity {lost}"),
         "outside the world",
         "32768",
     ] {
@@ -588,7 +588,7 @@ fn a_step_that_is_refused_stops_the_game_in_3d_and_in_2d() -> Result {
     let shrunk = game.spawn(crate_at(0, 0.5, 0))?;
     game.set(shrunk, Transform3d::at(0, 0.5, 0).scaled(0))?;
     let error = game.step().expect_err("refused").to_string();
-    for word in ["T0252", &format!("{shrunk:?}"), "scale of the entity"] {
+    for word in ["T0252", &format!("entity {shrunk}"), "scale of the entity"] {
         assert!(error.contains(word), "{word}: {error}");
     }
     let mut game = started(|scene| {
@@ -611,7 +611,7 @@ fn a_step_that_is_refused_stops_the_game_in_3d_and_in_2d() -> Result {
     for word in [
         "T0252",
         "physics::step",
-        &format!("{lost:?}"),
+        &format!("entity {lost}"),
         "outside the world",
     ] {
         assert!(error.contains(word), "{word}: {error}");

@@ -17,7 +17,7 @@ pub(crate) fn play() -> Result {
         .expect_err("the retired parent cannot take a child");
     let message = error.to_string();
     assert_eq!(error.code(), "T0313");
-    assert!(message.contains(&format!("{parent:?}")));
+    assert!(message.contains(&format!("entity {parent}")));
     assert!(message.contains("live or reserved entity"));
     assert_eq!(game.digest(), before);
     assert!(game.alive(parent));

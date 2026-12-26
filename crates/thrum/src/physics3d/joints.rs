@@ -145,7 +145,7 @@ impl Held {
             let whose = if missing == id(owner) {
                 String::from("its own entity")
             } else {
-                format!("{:?}", Entity(missing.0))
+                format!("entity {}", Entity(missing.0))
             };
             return Err(format!("it holds {whose}, which has no Body3d"));
         }

@@ -3,6 +3,7 @@
 mod broker;
 mod keep;
 mod polls;
+mod voice;
 pub(crate) use broker::MAX_REQUESTS;
 use keep::Keeper;
 
@@ -18,10 +19,11 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use serde_json::{Value, json};
+use thrum_link::pulse::Busy;
 
 use crate::{
     Result,
@@ -36,6 +38,8 @@ const SCRIPT: &str = include_str!("../support/tools.js");
 const TIME: &str = include_str!("../support/time.js");
 const STYLE: &str = include_str!("../support/tools.css");
 const TICK: Duration = Duration::from_millis(12);
+/// The longest wait for a page whose rule hangs. It stops the rule after five seconds.
+const STOPPED: Duration = Duration::from_secs(10);
 const MARKER: &str = "target/.thrum-tools";
 const HEALTH: &str = "Thrum tools ready";
 
@@ -111,6 +115,23 @@ impl Bridge {
         }
     }
 
+    /// Whether somebody watches the game's program, and says with [`Bridge::failed`] what ended it.
+    pub(super) fn watch_program(&self, watched: bool) {
+        self.0.lock().expect("tools broker").watched = watched;
+    }
+
+    /// The game's program closed its link.
+    fn lose(&self) {
+        self.0.lock().expect("tools broker").lose();
+        self.1.notify_all();
+    }
+
+    pub(super) fn give_up(&self) {
+        if self.0.lock().expect("tools broker").give_up() {
+            self.1.notify_all();
+        }
+    }
+
     pub(super) fn reset(&self) {
         self.0.lock().expect("tools broker").disconnect();
         self.1.notify_all();
@@ -133,6 +154,77 @@ impl Bridge {
 
     pub(super) fn ready(&self) -> bool {
         self.0.lock().expect("tools broker").ready()
+    }
+
+    /// Whether a page is there to take a new build. One whose rule hangs comes back when that rule is
+    /// stopped, so this waits for it: a page that is replaced meanwhile would lose its world.
+    pub(super) fn page_ready(&self) -> bool {
+        let start = Instant::now();
+        while self.hanging().is_some() && start.elapsed() < STOPPED {
+            thread::sleep(Duration::from_millis(12));
+        }
+        self.ready()
+    }
+
+    /// Show in the terminal what the game says, besides keeping it for the tools.
+    pub(super) fn show_said(&self) {
+        self.0.lock().expect("tools broker").voice.shows = true;
+    }
+
+    /// Hear a line that the game's program wrote, to its standard output or its standard error.
+    pub(super) fn hear(&self, line: &str, output: bool) {
+        self.0
+            .lock()
+            .expect("tools broker")
+            .voice
+            .line(line, output);
+    }
+
+    /// Tell the maker something, here and for whoever asks later.
+    pub(super) fn notice(&self, notice: String) {
+        self.0.lock().expect("tools broker").voice.notice(notice);
+    }
+
+    /// Once in a while, show what the game said last, although it says nothing more.
+    pub(super) fn show_waiting(&self) {
+        self.0.lock().expect("tools broker").voice.show_waiting();
+    }
+
+    /// The game answers nothing because of this rule since then, or it answers again.
+    pub(super) fn hangs(&self, hang: Option<(Busy, Instant)>) {
+        self.0.lock().expect("tools broker").hangs(hang);
+        self.1.notify_all();
+    }
+
+    /// The rule that hangs now, in the fields of every answer about it.
+    pub(super) fn hanging(&self) -> Option<Value> {
+        self.0.lock().expect("tools broker").hanging()
+    }
+
+    /// The game's program ended because of this fault. Tell it to everybody.
+    pub(super) fn failed(&self, fault: &Value) {
+        let mut broker = self.0.lock().expect("tools broker");
+        broker.fail(fault);
+        broker.fault(&json!({"event": "fault", "result": fault}));
+        self.1.notify_all();
+    }
+
+    /// A page says, while a rule in it runs on, which one it is.
+    pub(super) fn told(&self, line: &[u8]) {
+        let Ok(told) = serde_json::from_slice::<Value>(line) else {
+            return;
+        };
+        if let Some(busy) = Busy::told(&told["result"]["fault"]) {
+            let taking = Duration::from_secs(1);
+            if self.hanging().is_none() {
+                let _shown = writeln!(io::stderr().lock(), "{}", busy.hangs(taking));
+            }
+            self.hangs(
+                Instant::now()
+                    .checked_sub(taking)
+                    .map(|since| (busy, since)),
+            );
+        }
     }
 
     pub(super) fn poll(&self, input: &Value) -> Option<std::collections::VecDeque<Value>> {
@@ -159,12 +251,9 @@ impl Bridge {
         {
             return Ok(reply);
         }
-        let deadline = std::time::Instant::now() + timeout;
-        while std::time::Instant::now() < deadline {
-            self.wait_for_reply(
-                "reload",
-                deadline.saturating_duration_since(std::time::Instant::now()),
-            );
+        let deadline = Instant::now() + timeout;
+        while Instant::now() < deadline {
+            self.wait_for_reply("reload", deadline.saturating_duration_since(Instant::now()));
             if let Some(events) = self.poll(&json!({
                 "client": "reload",
                 "requests": [],
@@ -194,6 +283,8 @@ impl Bridge {
         let mut broker = self.0.lock().expect("tools broker");
         broker.expire_game();
         broker.heard();
+        // A page that exchanges has a rule that came back, or was stopped.
+        broker.hangs(None);
         for message in input.split(|byte| *byte == b'\n') {
             if let Ok(value) = serde_json::from_slice(message) {
                 broker.deliver(value);
@@ -385,7 +476,7 @@ fn native(
         if let Err(error) = native_session(&mut client, bridge, address, stop, browser) {
             let _reported = writeln!(io::stderr().lock(), "tools game link: {error}");
         }
-        bridge.reset();
+        bridge.lose();
     }
     Ok(())
 }
@@ -630,9 +721,27 @@ mod tests {
 
     impl Bridge {
         /// Whether a tool outside this program has asked anything since then.
-        pub(crate) fn asked_since(&self, then: std::time::Instant) -> bool {
+        pub(crate) fn asked_since(&self, then: Instant) -> bool {
             self.0.lock().expect("tools broker").asked_since(then)
         }
+    }
+
+    #[test]
+    fn a_new_build_waits_for_a_page_whose_rule_hangs() {
+        let bridge = Bridge::default();
+        assert!(!bridge.page_ready());
+        let fault = json!({"rule": "marsh::rules::sink", "tick": 7});
+        let line = json!({"event": "hangs", "result": {"fault": fault}});
+        bridge.told(line.to_string().as_bytes());
+        assert_eq!(bridge.hanging().unwrap()["fault"]["tick"], 7);
+        thread::scope(|scope| {
+            let build = scope.spawn(|| bridge.page_ready());
+            thread::sleep(Duration::from_millis(50));
+            assert!(!build.is_finished());
+            // The page stopped the rule, and asks again.
+            assert_eq!(bridge.exchange(&[]), "");
+            assert!(build.join().unwrap());
+        });
     }
 
     #[test]

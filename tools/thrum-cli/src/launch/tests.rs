@@ -23,6 +23,7 @@ fn an_example_of_the_repository_reloads_its_saves() {
         assets: &crate::catalog::Assets::empty(root),
         legacy: Some(root),
         structured_findings: false,
+        agent: false,
         launch_jobs: None,
         web: None,
         compiler: "rustc".into(),

@@ -18,6 +18,7 @@ mod point;
     any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
 )))]
 mod point_nowhere;
+pub(crate) mod stopped;
 mod world;
 
 use super::recording::DevEdit;
@@ -153,9 +154,11 @@ impl TestGame {
     /// ```
     #[doc(hidden)]
     pub fn __dev_pump(&mut self) -> bool {
+        self.say_stopped();
         let Some(link) = &mut self.dev_link else {
             return false;
         };
+        self.screen.left_out.get_or_insert_default();
         for Envelope { id, request } in link.receive() {
             if let Request::Picture {
                 step,
@@ -187,7 +190,7 @@ impl TestGame {
                     "code reload",
                     "in-place code reload requires a running native host with no other reload in flight",
                 );
-                let response = json!({"id": id, "tick": self.runtime.tick(), "error": error.to_string(), "error_code": error.code()});
+                let response = stopped::refusal(id, self.runtime.tick(), &error);
                 self.dev_link
                     .as_mut()
                     .expect("attached tool")
@@ -199,9 +202,7 @@ impl TestGame {
                     json!({"id": id, "tick": self.runtime.tick(), "result": result})
                 }
                 Ok(Reply::Defer) => continue,
-                Err(error) => {
-                    json!({"id": id, "tick": self.runtime.tick(), "error": error.to_string(), "error_code": error.code()})
-                }
+                Err(error) => stopped::refusal(id, self.runtime.tick(), &error),
             };
             self.dev_link
                 .as_mut()
@@ -241,8 +242,7 @@ impl TestGame {
         if let Some(link) = &mut self.dev_link {
             link.send(&match result {
                 Ok(result) => json!({"id": id, "tick": tick, "result": result}),
-                Err(error) => json!({"id": id, "tick": tick,
-                                     "error": error.to_string(), "error_code": error.code()}),
+                Err(error) => stopped::refusal(id, tick, &error),
             });
             link.flush();
         }
@@ -447,7 +447,11 @@ impl TestGame {
         feature = "play",
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
     ))]
-    pub(super) fn publish_dev_picture(&mut self, id: u64, result: Result<Value>) {
+    pub(super) fn publish_dev_picture(&mut self, id: u64, mut result: Result<Value>) {
+        // A game that waits at a failure still draws. Whoever looks at that learns why nothing moves.
+        if let (Ok(result), Some(stopped)) = (&mut result, self.stopped()) {
+            result["stopped"] = stopped.told["error"].clone();
+        }
         if let Some(link) = &mut self.dev_link
             && link.picture == Some(id)
         {
@@ -471,8 +475,7 @@ impl TestGame {
             }
             let response = match result {
                 Ok(result) => json!({"id": id, "tick": result["newer_tick"], "result": result}),
-                Err(error) => json!({"id": id, "tick": self.runtime.tick(),
-                                     "error": error.to_string(), "error_code": error.code()}),
+                Err(error) => stopped::refusal(id, self.runtime.tick(), &error),
             };
             link.send(&response);
             link.flush();
@@ -752,12 +755,7 @@ impl TestGame {
         for (id, outcome) in setting_replies.into_iter().chain(edit_replies) {
             match outcome {
                 Ok(()) => link.send(&json!({"id": id, "tick": tick, "result": Value::Null})),
-                Err(error) => link.send(&json!({
-                    "id": id,
-                    "tick": tick,
-                    "error": error.to_string(),
-                    "error_code": error.code(),
-                })),
+                Err(error) => link.send(&stopped::refusal(id, tick, &error)),
             }
         }
         link.flush();
@@ -787,12 +785,7 @@ impl TestGame {
         {
             let err = Error::invalid("dev match", "left the match before the change committed");
             for id in abandoned {
-                link.send(&json!({
-                    "id": id,
-                    "tick": tick,
-                    "error": err.to_string(),
-                    "error_code": err.code(),
-                }));
+                link.send(&stopped::refusal(id, tick, &err));
             }
             link.flush();
         }
@@ -1087,11 +1080,19 @@ impl TestGame {
                 Ok(self.ask_hands(id, hand)?.map_or(Reply::Defer, Reply::Now))
             }
             Request::Input { action } => self.queue_dev_action(action).map(Reply::Now),
-            Request::Pause => self.dev_pause().map(|()| Reply::Now(Value::Null)),
-            Request::Resume => self.dev_resume().map(|()| Reply::Now(Value::Null)),
+            Request::Pause => self
+                .again(Self::dev_pause)
+                .map(|()| Reply::Now(Value::Null)),
+            Request::Resume => self
+                .again(Self::dev_resume)
+                .map(|()| Reply::Now(Value::Null)),
             Request::Mark => self.dev_mark().map(Reply::Now),
-            Request::Rewind { mark } => self.dev_rewind(mark.as_deref()).map(Reply::Now),
-            Request::Step { ticks } => self.dev_step(ticks).map(|()| Reply::Now(Value::Null)),
+            Request::Rewind { mark } => self
+                .again(|game| game.dev_rewind(mark.as_deref()))
+                .map(Reply::Now),
+            Request::Step { ticks } => self
+                .again(|game| game.dev_step(ticks))
+                .map(|()| Reply::Now(Value::Null)),
             Request::Network => self.dev_network_snapshot().map(Reply::Now),
             Request::SetNetwork {
                 delay_ms,
@@ -1309,7 +1310,7 @@ impl TestGame {
             "version": dev::VERSION,
             "digest": (in_match || self.recording.is_some()).then(|| format!("{:016x}", self.digest())),
             "scene": self.authority.program.dev_place(self.authority.state.scene, self.authority.state.phase),
-            "paused": self.authority.state.paused() || self.carry_waits(),
+            "paused": self.authority.state.paused() || self.carry_waits() || self.is_stopped(),
             "game_tick": self.authority.state.tick_number(self.runtime.tick()),
             "tick_rate": self.authority.program.rate(),
             "profile_work": self.authority.profile.as_ref().map_or(0, dev::Profile::work),
@@ -1327,6 +1328,9 @@ impl TestGame {
             "seat": seat,
             "sound": self.sound_status(),
         });
+        if let Some(stopped) = self.stopped() {
+            status["stopped"] = Value::Object(stopped.told.clone());
+        }
         if let Some(link) = &self.dev_link {
             // What can be drawn over the game, and whether every picture has it.
             let (can, on) = (self.layers(), link.always_shows);

@@ -187,10 +187,14 @@ impl ReadContext<'_> {
                     .ok()
             })
             .ok_or_else(|| {
+                let who = entity.map_or_else(
+                    || "the seat has no character with".to_owned(),
+                    |entity| format!("the character, entity {entity}, lacks"),
+                );
                 Error::refused(
                     "T0234",
                     self.name,
-                    format!("character {entity:?} lacks {}", type_name::<T>()),
+                    format!("{who} {}", type_name::<T>()),
                     "Spawn or possess a character with the control function's components.",
                 )
             })

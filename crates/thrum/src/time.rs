@@ -1,4 +1,7 @@
-use std::ops::{Add, AddAssign, Div, Mul, MulAssign, Sub, SubAssign};
+use std::{
+    fmt,
+    ops::{Add, AddAssign, Div, Mul, MulAssign, Sub, SubAssign},
+};
 
 use crate::{Data, Num};
 
@@ -9,8 +12,24 @@ const NANOS_PER_SECOND: u64 = 1_000_000_000;
 /// use thrum::seconds;
 /// assert_eq!(seconds(0.5) + seconds(0.5), seconds(1));
 /// ```
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+/// It prints as a number of seconds, with as many places as the format asks for.
+/// ```
+/// assert_eq!(format!("{:.2}", thrum::Tick::test(100).seconds()), "1.67");
+/// ```
+#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Seconds(u64);
+
+impl fmt::Display for Seconds {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        (self.0 as f64 / NANOS_PER_SECOND as f64).fmt(output)
+    }
+}
+
+impl fmt::Debug for Seconds {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(output, "Seconds({self})")
+    }
+}
 
 /// Express a duration in seconds.
 /// ```

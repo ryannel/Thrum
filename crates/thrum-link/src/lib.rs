@@ -17,6 +17,8 @@ use serde_json::{Value, json};
 pub mod costs;
 #[cfg(feature = "picture")]
 pub mod picture;
+pub mod pulse;
+pub mod said;
 
 /// The protocol both ends speak. A program reports it in its answer to `status`.
 pub const VERSION: u32 = 1;

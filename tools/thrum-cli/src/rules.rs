@@ -2,6 +2,7 @@ mod check;
 pub(crate) mod layers;
 mod literals;
 pub(crate) mod package;
+pub(crate) mod prints;
 pub(crate) mod probe;
 pub(crate) mod warm;
 
@@ -43,6 +44,8 @@ pub(crate) struct Cargo<'a> {
     pub(crate) assets: &'a Assets,
     pub(crate) legacy: Option<&'a Path>,
     pub(crate) structured_findings: bool,
+    /// An agent's session asks, which reads nothing but the answer and can ask again.
+    pub(crate) agent: bool,
     pub(crate) launch_jobs: Option<usize>,
     pub(crate) web: Option<crate::web_tool::Tool>,
     pub(crate) compiler: std::ffi::OsString,

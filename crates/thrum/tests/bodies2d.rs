@@ -108,9 +108,7 @@ fn near(a: Num, b: Num, within: f32) -> bool {
 /// The velocity and place the fixture printed after a second of a ball prefab's fall.
 fn fallen(case: &str) -> [f32; 4] {
     let output = crate::fixture("body_prefabs", &[case]);
-    let text = String::from_utf8_lossy(&output.stdout)
-        .replace("Num(Number(", "")
-        .replace("))", "");
+    let text = String::from_utf8_lossy(&output.stdout);
     let words: Vec<f32> = text
         .split_whitespace()
         .filter_map(|word| word.parse().ok())
