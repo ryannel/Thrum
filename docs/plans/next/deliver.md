@@ -438,11 +438,11 @@ On 25 December 2026.
 2. **The licence.** MIT or Apache-2.0, as the user chooses, which is what Rust, wgpu and most crates use. It adds a patent
    grant to today's MIT. What is released under it stays so for ever.
 3. **The home.** crates.io, and a new repository `thrum` in the organisation
-   [thrum-engine](https://github.com/thrum-engine). It begins with one commit of the engine as it stands that day, and all work
-   goes on there, with its releases and its issues. Today's repository, 893 MB with its history, stays where it is as an
-   archive. An organisation, because GitHub does not tell `thrum` from `Thrum`: in the owner's own account the new
-   repository would take the old one's address, GitHub would stop sending old links on, and the games that name the old one by
-   a Git revision would stop building.
+   [thrum-engine](https://github.com/thrum-engine). It begins with one commit of the engine as it stands that day, and all
+   work goes on there, with its releases and its issues. Today's repository, 893 MB with its history, stays where it is as
+   an archive. An organisation, because GitHub does not tell `thrum` from `Thrum`: in the owner's own account the new
+   repository would take the old one's address, GitHub would stop sending old links on, and the games that name the old one
+   by a Git revision would stop building.
 
 Two things are left to say. **When** the new repository and the first release go out. And **who holds the keys**:
 recommended are the owner's own accounts with a second factor, and one more person who owns both crates. The first release
