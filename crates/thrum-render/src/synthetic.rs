@@ -651,6 +651,9 @@ pub struct PreparedSynthetic {
     secondary: Vec<secondary::SecondaryPrepared>,
     secondary_handles: Vec<crate::contribution::SecondaryView>,
     secondary_sources: Vec<SyntheticPointLight>,
+    /// The lamps of the last picture, and whether one has jumped since, as it does when it is switched on.
+    last_lamps: Vec<cluster::Shining>,
+    lamps_jumped: bool,
 }
 
 struct SceneFamily;
@@ -1422,6 +1425,7 @@ impl PreparedSynthetic {
             return Err(RenderError::InstanceCountMismatch);
         }
         let (light_data, background, clamps) = pack_frame_lighting(lighting)?;
+        self.lamps_jumped = cluster::jumped(&mut self.last_lamps, &scene.local_lights);
         if self.cluster_compute.is_some() {
             self.clusters.repack_gpu(&scene.local_lights, &view)?;
         } else {

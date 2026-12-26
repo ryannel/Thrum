@@ -1231,6 +1231,8 @@ impl PreparedSynthetic {
             secondary: Vec::new(),
             secondary_handles: Vec::new(),
             secondary_sources: Vec::new(),
+            last_lamps: Vec::new(),
+            lamps_jumped: false,
             exposure: exposure_resolve,
             history_source: None,
             instance_upload,

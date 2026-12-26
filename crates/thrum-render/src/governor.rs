@@ -945,6 +945,13 @@ impl Governor {
     }
 }
 
+/// Whether a picture shown at this share of the display's size is always drawn at the size it is
+/// shown, because there is nothing smaller left to draw it at.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn always_whole(output: RenderScale) -> bool {
+    least_scale(output.percent()) == RenderScale::Native
+}
+
 /// The smallest prepared size of a picture that is shown at `output_percent` of the display's.
 fn least_scale(output_percent: u32) -> RenderScale {
     RenderScale::STEPS

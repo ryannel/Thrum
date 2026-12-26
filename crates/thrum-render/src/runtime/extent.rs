@@ -79,12 +79,12 @@ impl ExtentPrepareInputs {
             let presenter = self
                 .presenter
                 .prepare_format(self.extent, self.extent, self.format)
-                .map_err(|error| FrameError::gpu("scene presenter extent", error))?;
+                .map_err(|error| FrameError::gpu("scene presenter extent", error))?
+                .with_whole(self.output.is_some_and(|output| output.always_whole()));
+            self.targets = self.targets.shown_on((&presenter).into());
             let mut slots = self.targets.prepare_slots(
                 &self.queue,
                 self.extent,
-                true,
-                Some(presenter.profile()),
                 self.source,
                 Some(cancel),
                 None,
@@ -475,12 +475,11 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 &self.prepared,
                 &self.queue,
                 extent,
-                true,
-                Some(profile),
+                (&presenter).into(),
                 self.sprite_capture_source_for_format(profile.format),
             )?
         } else {
-            preparation::prepare_slots(&self.prepared, &self.queue, extent, Some(profile))?
+            preparation::prepare_slots(&self.prepared, &self.queue, extent, (&presenter).into())?
         };
         preparation::bind_presenter(&self.prepared, &mut slots, Some(&presenter))?;
         if !current() {

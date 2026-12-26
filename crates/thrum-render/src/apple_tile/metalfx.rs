@@ -1,7 +1,7 @@
 //! Temporal MetalFX provider. TAAU writes the same output on the twin path.
 use super::{
     NativeBinding, NativeFrameValues, NativeGraph, NativeGraphInputs, NativePolicy,
-    NativePreparation, NativeProvider, NativeState, PreparedProvider,
+    NativePreparation, NativeProvider, NativeState, PreparedProvider, TwinReason,
 };
 use crate::{
     capabilities::DeviceCapabilities,
@@ -52,6 +52,7 @@ pub(crate) struct Factory {
     queue: wgpu::Queue,
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     probe: MetalFxProbe,
+    policy: NativePolicy,
     extents: Mutex<BTreeMap<[u32; 2], Weak<Extent>>>,
 }
 
@@ -115,6 +116,7 @@ impl Factory {
             queue: queue.clone(),
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             probe,
+            policy: NativePolicy::Recipe,
             extents: Mutex::new(BTreeMap::new()),
         })
     }
@@ -128,7 +130,7 @@ impl Factory {
         if let Some(provider) = extents.get(&extent).and_then(Weak::upgrade) {
             return Ok(provider);
         }
-        let preparation = NativePreparation::new(&self.capabilities, NativePolicy::Recipe);
+        let preparation = NativePreparation::new(&self.capabilities, self.policy);
         #[cfg(any(target_os = "macos", target_os = "ios"))]
         let (preparation, scaler) = {
             let site = self.capabilities.site();
@@ -149,6 +151,24 @@ impl Factory {
 }
 
 impl NativeProvider for Factory {
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(
+            clippy::arc_with_non_send_sync,
+            reason = "WebGPU stays on the browser thread"
+        )
+    )]
+    fn for_whole_pictures(&self) -> Option<Arc<dyn NativeProvider>> {
+        Some(Arc::new(Self {
+            capabilities: self.capabilities.clone(),
+            queue: self.queue.clone(),
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            probe: self.probe,
+            policy: NativePolicy::Twin(TwinReason::AlwaysWhole),
+            extents: Mutex::new(BTreeMap::new()),
+        }))
+    }
+
     fn declare(
         &self,
         graph: &mut FrameGraph,

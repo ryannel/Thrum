@@ -343,6 +343,7 @@ thrum-render	synthetic::tests::cloud::metal_cloud_factor_uses_receiver_ray_and_r
 thrum-render	synthetic::tests::cloud::metal_production_surface_shade_dims_only_direct_sun_once_at_each_receiver	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::compute_material::compute_reads_the_forward_material_table	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::even_light_gpu::a_fast_car_leaves_no_trail_of_its_colour_gpu	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::tests::even_light_gpu::a_lamp_that_comes_on_leaves_no_dark_line_round_a_pane_gpu	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::even_light_gpu::a_lawn_darkens_evenly_as_the_sun_sets_gpu	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::even_light_gpu::light_from_a_door_falls_across_a_ceiling_without_patches_gpu	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::even_light_gpu::light_grows_without_patches_as_a_door_opens_gpu	feature:thrum-render:creation-counters, workspace

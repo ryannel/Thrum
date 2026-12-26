@@ -33,6 +33,31 @@ pub struct SyntheticPointLight {
     pub body: [[f32; 3]; 3],
 }
 
+/// Where a lamp shone, and how brightly.
+pub(super) type Shining = ([f32; 3], f32);
+
+/// Whether a lamp came, went or shines half as brightly or twice as since the last picture, whose lamps
+/// `last` holds and then these. A lamp that is carried or dims does neither from one picture to the next.
+/// Among hundreds nobody looks for the one.
+pub(super) fn jumped(last: &mut Vec<Shining>, lamps: &[SyntheticPointLight]) -> bool {
+    const LOOKED_THROUGH: usize = 256;
+    let now = |lamp: &SyntheticPointLight| (lamp.position, lamp.candela.iter().sum::<f32>());
+    let goes_on = |&(place, before): &Shining, (at, light): Shining| {
+        Vec3::from(place).distance_squared(Vec3::from(at)) < 1.0
+            && (light - before).abs() <= 0.5 * light.max(before)
+    };
+    let same = lamps.len() > LOOKED_THROUGH
+        || last.len() == lamps.len()
+            && lamps.iter().enumerate().all(|(at, lamp)| {
+                let lamp = now(lamp);
+                // They mostly come in the order they came in, and are sorted anew as the camera moves.
+                goes_on(&last[at], lamp) || last.iter().any(|last| goes_on(last, lamp))
+            });
+    last.clear();
+    last.extend(lamps.iter().map(now));
+    !same
+}
+
 /// The spread of a light that shines one way.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LightCone {
@@ -679,6 +704,31 @@ fn score(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_lamp_jumps_when_it_is_switched_and_not_as_it_is_carried_or_sorted_anew() {
+        let lamp = |x: f32, light: f32| SyntheticPointLight {
+            position: [x, 2.0, 0.0],
+            radius: 5.0,
+            candela: [light; 3],
+            cone: None,
+            body: [[0.0; 3]; 3],
+        };
+        let mut last = Vec::new();
+        assert!(jumped(&mut last, &[lamp(0.0, 4.0), lamp(9.0, 4.0)]));
+        assert!(!jumped(&mut last, &[lamp(9.0, 4.0), lamp(0.0, 4.0)]));
+        assert!(
+            !jumped(&mut last, &[lamp(9.1, 3.0), lamp(0.0, 4.4)]),
+            "carried, dimmed"
+        );
+        assert!(jumped(&mut last, &[lamp(9.1, 0.0), lamp(0.0, 4.4)]), "off");
+        assert!(
+            !jumped(&mut last, &[lamp(9.1, 0.0), lamp(0.0, 4.4)]),
+            "it stays off"
+        );
+        assert!(jumped(&mut last, &[lamp(9.1, 3.0), lamp(0.0, 4.4)]), "on");
+        assert!(jumped(&mut last, &[lamp(0.0, 4.4)]), "gone");
+    }
 
     /// A narrow cone takes its cells from the sphere round the cone, not from its whole reach.
     #[test]

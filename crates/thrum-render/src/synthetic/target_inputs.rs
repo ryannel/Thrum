@@ -85,6 +85,19 @@ pub(super) struct TargetSun {
     pub(super) maps: shadow::ShadowTarget,
 }
 
+impl SyntheticTargetInputs {
+    /// Rebuild pictures that are always drawn at their output's size.
+    pub(crate) fn always_whole(&mut self) {
+        if let Some(provider) = self
+            .native
+            .as_ref()
+            .and_then(|native| native.for_whole_pictures())
+        {
+            self.native = Some(provider);
+        }
+    }
+}
+
 impl PreparedSynthetic {
     pub(crate) fn target_inputs(&self) -> SyntheticTargetInputs {
         SyntheticTargetInputs {
@@ -186,7 +199,13 @@ impl PreparedSynthetic {
     ) {
         let history_valid = self.history.candidate_identity(view.history_reset())[1] != 0;
         if let Some(taau) = &target.taau {
-            taau.update(queue, view, &self.view_sample, history_valid, drawn, output);
+            taau.update(
+                queue,
+                [view, &self.view_sample],
+                [history_valid, self.lamps_jumped],
+                drawn,
+                output,
+            );
         }
         if let Some((soft, target)) = self.soft_sun.as_mut().zip(target.soft_sun.as_ref()) {
             soft.update(

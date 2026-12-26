@@ -95,12 +95,7 @@ pub(super) fn rebuild_3d_contribution(
         }
         prepared.set_effect_graph(graph);
         prepared.set_contribution_passes(passes);
-        let mut slots = prepare_slots(
-            prepared,
-            queue,
-            extent,
-            presenter.map(SurfacePresenter::profile),
-        )?;
+        let mut slots = prepare_slots(prepared, queue, extent, presenter.into())?;
         bind_presenter(prepared, &mut slots, presenter)?;
         Ok(Some(slots))
     });
@@ -131,6 +126,50 @@ pub(super) enum TargetInputs {
     TwoD(Box<PreparedSprites>),
 }
 
+/// What a ring of slots is shown on.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Destination {
+    /// Slots time a pass to a surface.
+    surface: bool,
+    /// That surface, where it is known.
+    profile: Option<SurfaceProfile>,
+    /// Pictures are always drawn at the size they are shown.
+    whole: bool,
+}
+
+impl Destination {
+    /// A surface that is not known yet, or none.
+    pub(super) fn surface(surface: bool) -> Self {
+        Self {
+            surface,
+            ..Self::default()
+        }
+    }
+}
+
+impl From<&SurfacePresenter> for Destination {
+    fn from(presenter: &SurfacePresenter) -> Self {
+        Self {
+            surface: true,
+            profile: Some(presenter.profile()),
+            whole: presenter.always_whole(),
+        }
+    }
+}
+
+impl From<Option<&SurfacePresenter>> for Destination {
+    fn from(presenter: Option<&SurfacePresenter>) -> Self {
+        presenter.map_or_else(Self::default, Self::from)
+    }
+}
+
+impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V> {
+    /// What this host's pictures are shown on.
+    pub(super) fn destination(&self) -> Destination {
+        self.presenter.as_ref().into()
+    }
+}
+
 pub(super) struct TargetPreparation {
     inputs: TargetInputs,
     capabilities: DeviceCapabilities,
@@ -139,6 +178,7 @@ pub(super) struct TargetPreparation {
     sprite_passes: u32,
     /// Prepare 3D slots that can copy their depth to a capture.
     copy_depth: bool,
+    destination: Destination,
 }
 
 impl TargetPreparation {
@@ -191,7 +231,19 @@ impl TargetPreparation {
             capabilities: prepared.capabilities().clone(),
             sprite_passes: prepared.sprite_pass_count(),
             copy_depth: false,
+            destination: Destination::default(),
         }
+    }
+
+    /// The same slots, for pictures that are shown there.
+    pub(super) fn shown_on(mut self, destination: Destination) -> Self {
+        if destination.whole
+            && let TargetInputs::ThreeD(inputs) = &mut self.inputs
+        {
+            inputs.always_whole();
+        }
+        self.destination = destination;
+        self
     }
 
     /// The same slots, able to copy their depth beside a captured picture.
@@ -397,12 +449,7 @@ impl PreparedScene {
         let mut passes = candidate.passes;
         passes.upload |= self.prepared.secondary_view_count() != 0;
         self.prepared.set_contribution_passes(passes);
-        self.slots = prepare_slots(
-            &self.prepared,
-            queue,
-            extent,
-            presenter.map(SurfacePresenter::profile),
-        )?;
+        self.slots = prepare_slots(&self.prepared, queue, extent, presenter.into())?;
         self.bind_presenter(presenter)?;
         if !candidate.initialization.is_empty() {
             let submission = queue.submit(std::mem::take(&mut candidate.initialization));
@@ -679,7 +726,7 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
                                 inputs.frame.lighting,
                                 inputs.exposure,
                                 inputs.extent,
-                                inputs.presenter.is_some(),
+                                inputs.presenter.into(),
                                 ContributionPasses::default(),
                                 crate::timing::ContributionOwners::default(),
                                 crate::contribution::EffectGraph::default(),
@@ -802,7 +849,7 @@ pub(super) async fn prepare_scene(
     lighting: FrameLighting,
     exposure: f32,
     extent: [u32; 2],
-    surface: bool,
+    destination: Destination,
     contribution_passes: ContributionPasses,
     contribution_owners: crate::timing::ContributionOwners,
     effect_graph: crate::contribution::EffectGraph,
@@ -826,7 +873,7 @@ pub(super) async fn prepare_scene(
     prepared.set_contribution_owners(contribution_owners);
     prepared.set_effect_graph(effect_graph);
     let prepared = PreparedRenderer::ThreeD(Solid::new(prepared));
-    let slots = prepare_capture_slots(&prepared, queue, extent, surface, None, CaptureSource::Sdr)?;
+    let slots = prepare_capture_slots(&prepared, queue, extent, destination, CaptureSource::Sdr)?;
     Ok(PreparedScene { prepared, slots })
 }
 
@@ -845,7 +892,12 @@ pub(super) async fn prepare_sprites(
         .map_err(|error| FrameError::gpu("sprite scene prepare", error))?;
     scene.interface_inputs = interface;
     let prepared = PreparedRenderer::TwoD(Box::new(scene));
-    let slots = prepare_slots(&prepared, queue, extent, profile)?;
+    let destination = Destination {
+        surface: profile.is_some(),
+        profile,
+        whole: false,
+    };
+    let slots = prepare_slots(&prepared, queue, extent, destination)?;
     pipelines.finish().map_err(FrameError::Render)?;
     Ok(PreparedScene { prepared, slots })
 }
@@ -854,16 +906,17 @@ pub(super) fn prepare_slots(
     prepared: &PreparedRenderer,
     queue: &wgpu::Queue,
     extent: [u32; 2],
-    profile: Option<SurfaceProfile>,
+    destination: Destination,
 ) -> Result<Vec<FrameSlot>, FrameError> {
     prepare_capture_slots(
         prepared,
         queue,
         extent,
-        profile.is_some(),
-        profile,
+        destination,
         if matches!(prepared, PreparedRenderer::TwoD(_))
-            && profile.is_some_and(|profile| profile.format == wgpu::TextureFormat::Rgba16Float)
+            && destination
+                .profile
+                .is_some_and(|profile| profile.format == wgpu::TextureFormat::Rgba16Float)
         {
             CaptureSource::Edr
         } else {
@@ -876,12 +929,12 @@ pub(super) fn prepare_capture_slots(
     prepared: &PreparedRenderer,
     queue: &wgpu::Queue,
     extent: [u32; 2],
-    surface: bool,
-    profile: Option<SurfaceProfile>,
+    destination: Destination,
     source: CaptureSource,
 ) -> Result<Vec<FrameSlot>, FrameError> {
     TargetPreparation::new(prepared)
-        .prepare_slots(queue, extent, surface, profile, source, None, None)
+        .shown_on(destination)
+        .prepare_slots(queue, extent, source, None, None)
 }
 
 impl TargetPreparation {
@@ -889,8 +942,6 @@ impl TargetPreparation {
         &self,
         queue: &wgpu::Queue,
         extent: [u32; 2],
-        surface: bool,
-        profile: Option<SurfaceProfile>,
         source: CaptureSource,
         cancel: Option<&AtomicBool>,
         capture_limits: Option<CaptureLimits>,
@@ -947,8 +998,9 @@ impl TargetPreparation {
                     if let Some(limits) = capture_limits {
                         validate_capture_budget(extent, source, limits)?;
                     }
-                    let target = SpriteTarget::prepare(prepared, extent, source, profile)
-                        .map_err(|error| FrameError::gpu("sprite target", error))?;
+                    let target =
+                        SpriteTarget::prepare(prepared, extent, source, self.destination.profile)
+                            .map_err(|error| FrameError::gpu("sprite target", error))?;
                     (
                         FrameTarget::TwoD(Box::new(target)),
                         None,
@@ -956,7 +1008,11 @@ impl TargetPreparation {
                     )
                 }
             };
-            targets.push((target, timing_layout, passes + u32::from(surface)));
+            targets.push((
+                target,
+                timing_layout,
+                passes + u32::from(self.destination.surface),
+            ));
         }
         let timings = GpuTimings::for_slots(
             capabilities,

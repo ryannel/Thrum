@@ -79,8 +79,7 @@ use the jittered matrix, and anything that computes motion the other one.
 
 Targets are allocated at the output extent, and a scale step moves the viewport, the scissor and some uniforms. So the
 governor can step on any frame without a new texture, bind group or pipeline. `dynamic_scale.rs` in `thrum-render/tests/`
-counts the created objects. In views with volumetric air TAAU has a faster pipeline for full scale, prepared beside the
-general one, so crossing 100 % compiles nothing either. The cost is memory: at 50 % the targets are still full size.
+counts the created objects. TAAU has a faster pipeline for full scale, prepared beside the general one, so crossing 100 % compiles nothing either. The cost is memory: at 50 % the targets are still full size.
 
 ### TAAU is the portable reconstructor, and it keeps coverage
 
@@ -95,6 +94,12 @@ nominal history weight of 0.97. These choices exist for reasons that are easy to
   there may hold any share of both surfaces. Only a surface in front of both, which has moved away, is refused. Matching the
   history to this frame's one sample threw it away on every other frame. History weighs 0.88 there once the picture moves,
   because each frame of movement resamples it.
+- **A lamp that comes on is seen at an edge too.** What an edge held in the dark is a possible mixture of the lit wall and
+  the dark pane before it, so nothing refused it, and a dark line stood round the pane for half a second. Now the pass
+  compares the brightest and the darkest of the history round an edge with those of the new picture, and lets go of what
+  is much too dark or too bright (`silhouette_change`). Something thinner than the jitter finds in each picture would be
+  lost with that, so it is asked only where one side has most of the samples, or in the picture in which a lamp jumps
+  (`jumped` in `cluster.rs`).
 - **Below full scale an edge keeps two layers.** A history texel holds either colour and a depth, or two depths and how much
   the nearer covers. The sign of its alpha says which, so never filter it as plain colour. A thin post at half scale is
   missed by most jitters, and the pair lets it survive those frames.

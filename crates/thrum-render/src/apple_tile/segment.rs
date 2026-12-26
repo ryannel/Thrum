@@ -22,6 +22,9 @@ pub enum TwinReason {
     PreparationRefused,
     /// The provider was rejected at a free frame boundary.
     Rejected,
+    /// The picture is always drawn at the size it is rebuilt at. Nothing has to be enlarged, and the
+    /// twin rebuilds that for less.
+    AlwaysWhole,
 }
 
 /// Identity and admission reason of the selected portable twin.
@@ -120,6 +123,11 @@ pub(crate) struct NativeGraphInputs<'a> {
 
 /// Provider configuration and graph declaration, shared by the view's slots.
 pub(crate) trait NativeProvider: wgpu::WasmNotSendSync {
+    /// The provider for pictures that are always drawn at their output's size, where it is another.
+    fn for_whole_pictures(&self) -> Option<Arc<dyn NativeProvider>> {
+        None
+    }
+
     fn declare(
         &self,
         graph: &mut FrameGraph,

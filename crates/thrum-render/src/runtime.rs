@@ -561,6 +561,12 @@ impl FrameOutput {
             output_scale_forced: false,
         }
     }
+
+    /// Whether the picture is always drawn at the output's own size.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn always_whole(&self) -> bool {
+        crate::governor::always_whole(self.output_scale)
+    }
 }
 
 /// One completed simulation-to-GPU frame. GPU pass values are absent when the
@@ -1381,7 +1387,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                         initial_frame.lighting,
                         exposure,
                         config.render_extent,
-                        config.surface.is_some(),
+                        preparation::Destination::surface(config.surface.is_some()),
                         ContributionPasses::default(),
                         crate::timing::ContributionOwners::default(),
                         crate::contribution::EffectGraph::default(),
@@ -1681,7 +1687,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             capabilities: self.prepared.capabilities().clone(),
             scene: self.scene.clone(),
             retained_ray_meshes: prepared.and_then(PreparedSynthetic::retained_ray_meshes),
-            surface: self.presenter.is_some(),
+            destination: self.destination(),
             contribution_passes: prepared.map_or_else(
                 ContributionPasses::default,
                 PreparedSynthetic::contribution_passes,
