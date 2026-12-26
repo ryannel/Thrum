@@ -25,7 +25,7 @@ fn scene(scene: &mut Scene) {
     let [eye, target] = set.seen;
     scene.sky(Sky::night());
     scene.camera(Camera3d::looking_at(eye, target).fov(70.0));
-    scene.rules(crate::walkers3d::step);
+    scene.rules(walkers3d::step);
     scene.on_enter(|mut level: LevelMut3d<'_>, mut entities: Entities<'_>| {
         let set = SET.get().expect("a set");
         enclose(&mut level);
