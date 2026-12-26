@@ -27,8 +27,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   open sky or over a sea of cloud, with ice, rubber and decks that carry what rolls on them. Bursts, streams,
   flashes of light, tracers, trails and decals are calls a 2D maker knows, and effect files need no art. It is drawn
   with the standard look and a sky that can be hazy, dusk or night ([light a 3D scene](../sdk/light3d.md)). On every
-  device, Chrome too, lamps stop at walls and light bounces: a wall lights who stands before it, and a closed room is
-  dark. It holds an even rate by itself, and says which part of the picture gave way.
+  device, Chrome too, lamps stop at walls and light bounces: a wall lights who stands before it, a closed room is dark,
+  and one lamp in the player's hand lights a dark house. It holds an even rate by itself, and says which part of the
+  picture gave way.
 - **A 3D game can have a lake and a river.** Two calls pour them. The river cuts its own bed in the scene's hills, and a rule asks
   how high and deep the water is and where it runs ([weather, lakes and rivers](../sdk/outdoors.md)).
 - **Somebody new can make a 3D game in an hour or two.** Two agents that had never seen Thrum, with only the installed tool
@@ -192,9 +193,8 @@ faults that the first two wrote down.
 ### 7. Good to look at with nothing set
 
 *Ambition 7.* `Look::standard()` gives reconstruction, contact shading, bounced light, reflections, gentle bloom and one tone
-curve. What is left is faults a player would notice in motion, a dark house lit by one lamp in the player's hand (dark
-fringes along every frame, a burnt hand and a white disc on the nearest wall), and templates that look like prototypes: flat
-blocks, and cones for trees, though a line of hills and grass makes a far better picture.
+curve. What is left is faults a player would notice in motion, and templates that look like prototypes: flat blocks, and
+cones for trees, though a line of hills and grass makes a far better picture.
 
 Known by: every template, built only on defaults, passes a look review at noon, low Sun and night on the Mac and in Chrome,
 and nobody who is shown its first picture calls it a prototype.
