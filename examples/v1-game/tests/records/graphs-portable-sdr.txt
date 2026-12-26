@@ -136,47 +136,50 @@ V1 surface present
 + contribution upload
 +   buffer 4 bytes, imported, to synthetic forward opaque
 + effect 0: cloud weather map
-+   texture 256x256 4 layers Rgba32Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 4: cloud Sun path far
-+   texture 256x256 12 layers Rgba32Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 4: cloud Sun path far
-+   texture 256x256 4 layers Rgba32Uint, persistent undefined on entry (transient descriptor requires one layer and mip), here only
++   texture 128x128 4 layers Rgba32Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 4: cloud Sun path far
++   texture 128x128 12 layers Rgba32Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 4: cloud Sun path far
++   texture 128x128 4 layers Rgba32Uint, persistent undefined on entry (transient descriptor requires one layer and mip), here only
 +   buffer 128 bytes, imported, here only
 +   buffer 128 bytes, imported, here only
 +   buffer 128 bytes, imported, here only
 +   buffer 128 bytes, imported, here only
-+   buffer 4096 bytes, imported, here only
-+   buffer 4096 bytes, imported, here only
-+   buffer 4096 bytes, imported, here only
-+   buffer 4096 bytes, imported, here only
-+   buffer 8388608 bytes, imported, here only
-+   buffer 8388608 bytes, imported, here only
-+   buffer 8388608 bytes, imported, here only
-+   buffer 8388608 bytes, imported, here only
-+   buffer 5242880 bytes, persistent, here only
-+   buffer 5242880 bytes, persistent, here only
-+   buffer 5242880 bytes, persistent, here only
-+   buffer 5242880 bytes, persistent, here only
++   buffer 2048 bytes, imported, here only
++   buffer 2048 bytes, imported, here only
++   buffer 2048 bytes, imported, here only
++   buffer 2048 bytes, imported, here only
++   buffer 2097152 bytes, imported, here only
++   buffer 2097152 bytes, imported, here only
++   buffer 2097152 bytes, imported, here only
++   buffer 2097152 bytes, imported, here only
++   buffer 1310720 bytes, persistent, here only
++   buffer 1310720 bytes, persistent, here only
++   buffer 1310720 bytes, persistent, here only
++   buffer 1310720 bytes, persistent, here only
 + effect 1: cloud weather volume
-+   buffer 63458496 bytes, persistent undefined on entry, here only
-+   volume 522x524x58 Rgba8Unorm, persistent undefined on entry (retained/imported/history), to effect 4: cloud Sun path far
-+   buffer 6720 bytes, imported, here only
++   buffer 132030432 bytes, persistent undefined on entry, here only
++   volume 202x204x801 Rgba8Unorm, persistent undefined on entry (retained/imported/history), to effect 4: cloud Sun path far
++   buffer 10080 bytes, imported, here only
 +   buffer 33554432 bytes, imported, here only
-+   buffer 6720 bytes, imported, here only
++   buffer 10080 bytes, imported, here only
 +   buffer 33554432 bytes, imported, here only
++   buffer 589840 bytes, imported, here only
++   buffer 480 bytes, imported, here only
++   buffer 23926592 bytes, imported, here only
 + effect 2: cloud Sun path near
-+   texture 256x256 24 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 5: cloud ground field
++   texture 96x96 24 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 5: cloud ground field
 +   buffer 192 bytes, imported, here only
 +   volume 128x128x128 8 mips Rgba8Unorm, imported (transient descriptor requires one layer and mip), to effect 4: cloud Sun path far
-+   buffer 262144 bytes, persistent, here only
-+   volume 33x33x448 R8Unorm, imported (retained/imported/history), to effect 4: cloud Sun path far
-+   buffer 960 bytes, imported, to effect 4: cloud Sun path far
++   buffer 36864 bytes, persistent, here only
++   volume 33x33x512 R8Unorm, imported (retained/imported/history), to effect 4: cloud Sun path far
++   buffer 4826672 bytes, imported, to effect 4: cloud Sun path far
 + effect 3: cloud Sun path middle
-+   texture 256x256 32 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 5: cloud ground field
++   texture 96x96 28 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 5: cloud ground field
 +   buffer 192 bytes, imported, here only
-+   buffer 262144 bytes, persistent, here only
++   buffer 36864 bytes, persistent, here only
 + effect 4: cloud Sun path far
-+   texture 256x256 32 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 6: cloud far transmittance
++   texture 96x96 28 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 6: cloud far transmittance
 +   buffer 192 bytes, imported, here only
-+   buffer 262144 bytes, persistent, here only
++   buffer 36864 bytes, persistent, here only
 + effect 5: cloud ground field
 +   texture 1024x1024 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
 +   buffer 192 bytes, imported, here only
@@ -213,30 +216,30 @@ V1 surface present
 -   texture 64x64 6 layers 7 mips Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to synthetic forward opaque
 +   texture 64x64 6 layers 7 mips Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect before tone 4: cloud internal field
 @ effect 0: cloud weather map
--   texture 256x256 4 layers Rgba32Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 4: cloud Sun path far
--   texture 256x256 12 layers Rgba32Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 4: cloud Sun path far
-+   texture 256x256 4 layers Rgba32Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect before tone 4: cloud internal field
-+   texture 256x256 12 layers Rgba32Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect before tone 4: cloud internal field
+-   texture 128x128 4 layers Rgba32Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 4: cloud Sun path far
+-   texture 128x128 12 layers Rgba32Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 4: cloud Sun path far
++   texture 128x128 4 layers Rgba32Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect before tone 4: cloud internal field
++   texture 128x128 12 layers Rgba32Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect before tone 4: cloud internal field
 @ effect 1: cloud weather volume
--   volume 522x524x58 Rgba8Unorm, persistent undefined on entry (retained/imported/history), to effect 4: cloud Sun path far
-+   volume 522x524x58 Rgba8Unorm, persistent undefined on entry (retained/imported/history), to effect after 1: cloud trace
+-   volume 202x204x801 Rgba8Unorm, persistent undefined on entry (retained/imported/history), to effect 4: cloud Sun path far
++   volume 202x204x801 Rgba8Unorm, persistent undefined on entry (retained/imported/history), to effect after 1: cloud trace
 @ effect 2: cloud Sun path near
--   texture 256x256 24 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 5: cloud ground field
-+   texture 256x256 24 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect after 1: cloud trace
+-   texture 96x96 24 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 5: cloud ground field
++   texture 96x96 24 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect after 1: cloud trace
 @ effect 2: cloud Sun path near
 -   volume 128x128x128 8 mips Rgba8Unorm, imported (transient descriptor requires one layer and mip), to effect 4: cloud Sun path far
 +   volume 128x128x128 8 mips Rgba8Unorm, imported (transient descriptor requires one layer and mip), to effect after 1: cloud trace
 @ effect 2: cloud Sun path near
--   volume 33x33x448 R8Unorm, imported (retained/imported/history), to effect 4: cloud Sun path far
--   buffer 960 bytes, imported, to effect 4: cloud Sun path far
-+   volume 33x33x448 R8Unorm, imported (retained/imported/history), to effect after 1: cloud trace
-+   buffer 960 bytes, imported, to effect after 1: cloud trace
+-   volume 33x33x512 R8Unorm, imported (retained/imported/history), to effect 4: cloud Sun path far
+-   buffer 4826672 bytes, imported, to effect 4: cloud Sun path far
++   volume 33x33x512 R8Unorm, imported (retained/imported/history), to effect after 1: cloud trace
++   buffer 4826672 bytes, imported, to effect after 1: cloud trace
 @ effect 3: cloud Sun path middle
--   texture 256x256 32 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 5: cloud ground field
-+   texture 256x256 32 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect after 1: cloud trace
+-   texture 96x96 28 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 5: cloud ground field
++   texture 96x96 28 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect after 1: cloud trace
 @ effect 4: cloud Sun path far
--   texture 256x256 32 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 6: cloud far transmittance
-+   texture 256x256 32 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect after 1: cloud trace
+-   texture 96x96 28 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect 6: cloud far transmittance
++   texture 96x96 28 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect after 1: cloud trace
 @ effect 5: cloud ground field
 -   texture 1024x1024 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
 +   texture 1024x1024 Rgba16Float, persistent undefined on entry (retained/imported/history), to effect before tone 4: cloud internal field
@@ -267,17 +270,17 @@ V1 surface present
 + effect after 0: cloud hemisphere light
 +   buffer 32 bytes, persistent undefined on entry, to effect after 1: cloud trace
 + effect after 1: cloud trace
-+   texture 32x24 Rgba16Float, persistent undefined on entry (retained/imported/history), to effect after 3: cloud compose
-+   texture 32x24 Rgba16Float, persistent undefined on entry (retained/imported/history), to effect before tone 4: cloud internal field
++   texture 32x24 4 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect after 3: cloud compose
++   texture 32x24 4 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to effect before tone 4: cloud internal field
 +   volume 64x64x64 7 mips Rgba8Unorm, imported (transient descriptor requires one layer and mip), here only
-+   buffer 12300 bytes, imported, here only
-+   buffer 432 bytes, imported, to effect before tone 4: cloud internal field
++   buffer 16400 bytes, imported, here only
++   buffer 448 bytes, imported, to effect before tone 4: cloud internal field
++   texture 32x24 4 layers Rgba16Float, history (transient descriptor requires one layer and mip), to effect after 2: cloud resolve
++   texture 32x24 4 layers Rgba16Float, history (transient descriptor requires one layer and mip), to effect after 2: cloud resolve
++   buffer 4 bytes, history, to effect after 2: cloud resolve
 + effect after 2: cloud resolve
-+   texture 32x24 Rgba16Float, history (retained/imported/history), here only
-+   texture 32x24 Rgba16Float, history (retained/imported/history), to effect after 3: cloud compose
-+   texture 32x24 Rgba16Float, history (retained/imported/history), here only
-+   texture 32x24 Rgba16Float, history (retained/imported/history), to effect before tone 4: cloud internal field
-+   buffer 4 bytes, history, here only
++   texture 32x24 4 layers Rgba16Float, history (transient descriptor requires one layer and mip), to effect after 3: cloud compose
++   texture 32x24 4 layers Rgba16Float, history (transient descriptor requires one layer and mip), to effect before tone 4: cloud internal field
 +   buffer 4 bytes, history, here only
 + effect after 3: cloud compose
 @ temporal exposure texture
