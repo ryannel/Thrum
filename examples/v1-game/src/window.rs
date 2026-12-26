@@ -961,13 +961,7 @@ impl RuntimeSetup for WindowGame {
             surface: Some(gpu.surface),
         };
         let mut host = setup
-            .prepare_startup(
-                gpu.device,
-                gpu.queue,
-                gpu.capabilities,
-                config,
-                crate::content::placed_sky()?,
-            )
+            .prepare_startup(gpu.device, gpu.queue, gpu.capabilities, config, None)
             .await?;
         #[cfg(feature = "proving")]
         crate::apply_cloud_quality(&mut host).map_err(|e| e.to_string())?;

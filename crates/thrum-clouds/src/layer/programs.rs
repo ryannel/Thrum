@@ -26,6 +26,7 @@ const TRACE_SHADER: &str = concat!(
     "@group(1) @binding(0) var scene_depth:texture_depth_2d;\n",
     include_str!("trace_library.wgsl"),
     include_str!("shared_light.wgsl"),
+    include_str!("ice.wgsl"),
     include_str!("stop_pixels.wgsl"),
     include_str!("trace_stops.wgsl"),
     include_str!("trace.wgsl"),

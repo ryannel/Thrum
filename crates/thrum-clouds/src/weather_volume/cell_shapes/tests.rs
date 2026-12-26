@@ -38,6 +38,7 @@ fn stamp(tick: u64) -> RowStamp {
             kind: 0.84,
             wind: [10.0, 0.0],
             time_scale: 1.0,
+            tower: None,
         },
         procedural_share: 1.0,
     }

@@ -15,7 +15,6 @@ use thrum_core::{
 #[derive(Clone, PartialEq)]
 pub struct Weather {
     model: WeatherModel,
-    demo: Option<crate::clouds::PlacementDemo>,
     fauna: Option<Arc<crate::fauna::FaunaState>>,
     #[cfg(feature = "proving")]
     sequence: Option<(WeatherSequence, thrum_cloud_model::Parameters)>,
@@ -32,13 +31,9 @@ enum WeatherModel {
 }
 
 impl Weather {
-    pub(crate) fn new(
-        state: thrum_cloud_model::State,
-        demo: Option<crate::clouds::PlacementDemo>,
-    ) -> Self {
+    pub(crate) fn new(state: thrum_cloud_model::State) -> Self {
         Self {
             model: WeatherModel::Legacy(Arc::new(state), None),
-            demo,
             fauna: None,
             #[cfg(feature = "proving")]
             sequence: None,
@@ -68,7 +63,6 @@ impl Weather {
     ) -> Result<Self, thrum_cloud_model::Error> {
         Ok(Self {
             model: WeatherModel::Forest(ForestDay::new(state, phase)?, fog, rain.map(Arc::new)),
-            demo: None,
             fauna: None,
             #[cfg(feature = "proving")]
             sequence: None,
@@ -102,6 +96,7 @@ impl Weather {
             kind: 0.66,
             wind: [2.0, 0.0],
             time_scale: 1.0,
+            tower: None,
         };
         let mut state = thrum_cloud_model::State::new(initial, 0.7, 0)?;
         state.set_ground(thrum_cloud_model::GroundState::new(
@@ -390,9 +385,6 @@ impl Permits {
             state
                 .set_target(sequence.target(initial, seconds))
                 .map_err(|_| SimError::InvalidConfig)?;
-        }
-        if let Some(demo) = value.demo {
-            demo.step(state).map_err(|_| SimError::InvalidConfig)?;
         }
         state.step(tick, dt).map_err(|_| SimError::NonFinite)?;
         if let Some(ground) = ground_day {

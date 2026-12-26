@@ -39,10 +39,6 @@ pub(crate) fn cloud_ground(shell: &Shell) -> Option<&thrum_clouds::GroundConfig>
     shell.host().source().cloud_ground.as_ref()
 }
 
-pub(crate) fn cloud_shapes(shell: &Shell) -> Option<&crate::PlacedSky> {
-    shell.host().source().cloud_shapes.as_ref()
-}
-
 #[cfg(feature = "proving")]
 pub(crate) fn set_sprite_sweep_step(shell: &mut Shell, step: u32) -> Result<(), String> {
     shell.continuous_source_mut().set_sprite_sweep_step(step)
@@ -94,7 +90,6 @@ impl thrum_app::InlineWorld for GameWorld {
 pub(crate) struct PageGame {
     pub(crate) demo: GameControls,
     pub(crate) setup: GameSetup,
-    pub(crate) shapes: Option<crate::PlacedSky>,
     #[cfg(feature = "proving")]
     pub(crate) sprite_store: Option<thrum_asset_gpu::RemoteFeed>,
     #[cfg(feature = "proving")]
@@ -171,16 +166,10 @@ impl RuntimeSetup for PageGame {
             }
             return Ok(thrum_app::Prepared::inline(host));
         }
-        let host = if let Some(shapes) = self.shapes.take() {
-            self.setup
-                .prepare_placed(gpu.device, gpu.queue, gpu.capabilities, config, shapes)
-                .await
-                .map_err(|error| error.to_string())?
-        } else {
-            self.setup
-                .prepare(gpu.device, gpu.queue, gpu.capabilities, config)
-                .await?
-        };
+        let host = self
+            .setup
+            .prepare(gpu.device, gpu.queue, gpu.capabilities, config)
+            .await?;
         self.demo.observe_camera(host.camera_orientation());
         if let Some(phase) = host.source().forest_phase.get() {
             self.demo.observe_forest(phase, 0);

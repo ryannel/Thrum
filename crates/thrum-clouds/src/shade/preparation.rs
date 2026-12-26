@@ -220,7 +220,7 @@ impl Shade {
     ) -> Result<Option<Layer>, FrameError> {
         self.sky
             .map(|profile| {
-                let (sky, command) = Layer::new(
+                let (mut sky, command) = Layer::new(
                     surface,
                     weather,
                     sun,
@@ -235,6 +235,7 @@ impl Shade {
                 )
                 .map_err(|error| frame_prepare_error(&error))?;
                 initialization.extend(command);
+                sky.high_ice = self.high_ice;
                 Ok(sky)
             })
             .transpose()

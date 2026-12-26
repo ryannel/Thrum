@@ -103,6 +103,7 @@ impl CloudControls {
                 kind,
                 wind: [speed * x, speed * z],
                 time_scale,
+                tower: None,
             }
         });
         let overlay = self

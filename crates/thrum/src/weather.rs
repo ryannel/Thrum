@@ -10,6 +10,9 @@
 use crate::{Angle, Data, Num, Seconds, Vec3, num, vec3};
 
 mod cover;
+mod thunderhead;
+
+pub use thunderhead::Thunderhead;
 
 /// Parts of a metre in which the air's travel is counted.
 const PARTS: i64 = 65_536;
@@ -32,6 +35,8 @@ pub(crate) struct Air {
     age: u64,
     wetness: Num,
     rate: u32,
+    /// The thunderhead that a rule called up.
+    tower: Option<thunderhead::Called>,
 }
 
 impl Air {
@@ -42,7 +47,14 @@ impl Air {
             age: 0,
             wetness: Num::ZERO,
             rate,
+            tower: None,
         }
+    }
+
+    /// How far the clouds have been carried, in `PARTS` of a metre. They are high, where the wind is
+    /// about twice what it is at the ground.
+    fn carried(&self) -> [i64; 2] {
+        self.travel.map(|axis| axis.wrapping_mul(2))
     }
 
     fn step(&mut self, wind: Vec3, rain: Num) {
@@ -58,11 +70,13 @@ impl Air {
         } else {
             (self.wetness - num(0.1) * minutes).max(Num::ZERO)
         };
+        self.tower = self.tower.filter(|called| !called.is_gone(self));
     }
 
     /// The same air in a world that ticks at another rate.
     fn at(mut self, rate: u32) -> Self {
         self.age = in_rate(self.age, self.rate, rate);
+        self.tower = self.tower.map(|called| called.at_rate(self.rate, rate));
         self.rate = rate;
         self
     }
@@ -218,14 +232,14 @@ fn blend(from: Num, to: Num, share: Num) -> Num {
     from + (to - from) * share
 }
 
-/// How closed the sky looks under each kind of cloud, from heaps through broken banks to a storm's
-/// deck. Nearly all of the closing happens between the kinds 0.48 and 0.38.
+/// How closed the sky looks under each kind of cloud, from heaps through banks to a storm's deck.
+/// Nearly all of the closing happens between the kinds 0.55 and 0.42.
 const CLOSED: [(f32, f32); 6] = [
     (0.0, 1.0),
-    (0.1, 0.6),
-    (0.3, 0.5),
-    (0.4, 0.46),
-    (0.75, 0.38),
+    (0.3, 0.667),
+    (0.4, 0.55),
+    (0.6, 0.47),
+    (0.75, 0.42),
     (1.0, 0.0),
 ];
 /// How closed the sky looks where heaps have become banks.
@@ -328,7 +342,7 @@ impl Weather {
     /// assert!(Weather::cloudy().cover_now() > Weather::fair().cover_now());
     /// ```
     pub fn cloudy() -> Self {
-        Self::of(0.6, 0.455, 6.0, 0.0)
+        Self::of(0.6, 0.667, 6.0, 0.0)
     }
 
     /// A closed grey deck, and a wind of 5 metres a second.
@@ -487,7 +501,8 @@ impl Weather {
         self.now().cover
     }
 
-    /// How wet open ground is, from 0 to 1. It rises in minutes of rain and takes longer to dry.
+    /// How wet open ground is, from 0 to 1. It rises in minutes of the weather's rain and takes longer
+    /// to dry. A thunderhead's own rain falls at one place, and is not in it.
     /// ```
     /// use thrum::prelude::*;
     /// fn grip(weather: Res<Weather>) -> Num { Num::ONE - weather.wetness_now() * 0.4 }
@@ -552,7 +567,6 @@ impl Weather {
     pub(crate) fn shown(&self, paused: bool) -> Shown {
         let now = self.now();
         let number = |value: Num| f64::from(value.float());
-        // Clouds are high, where the wind is about twice what it is at the ground.
         let metres = |parts: [i64; 2]| {
             #[expect(
                 clippy::cast_precision_loss,
@@ -569,6 +583,7 @@ impl Weather {
             before: metres(if paused { air.travel } else { air.before }),
             #[expect(clippy::cast_precision_loss, reason = "a tick count fits")]
             age: air.age as f64 / f64::from(air.rate),
+            tower: air.tower.map(|called| called.drawn(air)),
         }
     }
 
@@ -580,7 +595,18 @@ impl Weather {
     pub(crate) fn join(&mut self, world: Air) {
         self.gone = in_rate(self.gone, self.air.rate, world.rate);
         let own = self.air.at(world.rate);
-        self.air = if own.age > world.age { own } else { world };
+        self.air = if own.age > world.age {
+            own
+        } else {
+            let called = || {
+                own.tower
+                    .and_then(|called| called.just_called(&own, &world))
+            };
+            Air {
+                tower: world.tower.or_else(called),
+                ..world
+            }
+        };
     }
 
     pub(crate) fn air(&self) -> Air {
@@ -600,6 +626,7 @@ pub(crate) struct Shown {
     pub(crate) travel: [f64; 2],
     pub(crate) before: [f64; 2],
     pub(crate) age: f64,
+    pub(crate) tower: Option<thrum_cloud_model::Tower>,
 }
 
 #[cfg(all(

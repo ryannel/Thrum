@@ -31,8 +31,8 @@ fn weather_brick(slot: u32, local: vec3<f32>, first: u32, columns: u32) -> vec4<
 }
 
 // The far atlas stacks each mip level's profiles along its depth. Each
-// level keeps a zero border, so trilinear reads stay inside the profile.
-fn far_cloud_mip(cell: FarCloud, uv: vec3<f32>, mip: u32, delay: f32) -> f32 {
+// level keeps a zero border but at the base, so trilinear reads stay inside the profile.
+fn far_cloud_mip(cell: FarCloud, uv: vec3<f32>, mip: u32) -> f32 {
     let atlas = vec3<f32>(textureDimensions(far_profiles_tex));
     let side = f32(1u + (FAR_INTERVALS >> mip));
     let bases = array(0u, PLUME_SIDE, PLUME_SIDE + FAR_SIDE1, PLUME_SIDE + FAR_SIDE1 + FAR_SIDE2);
@@ -43,5 +43,5 @@ fn far_cloud_mip(cell: FarCloud, uv: vec3<f32>, mip: u32, delay: f32) -> f32 {
     if raw <= 0.0 {
         return 0.0;
     }
-    return plume_life(raw, uv.y, cell.age, delay);
+    return plume_life(raw, uv.y, cell.age, cell.strength);
 }

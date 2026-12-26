@@ -7,28 +7,11 @@
 use std::{cell::Cell, sync::Arc};
 
 use thrum_app::GameError;
-use thrum_cloud_model::{HeapedForm, Parameters, Profile, State, Type};
-use thrum_clouds::{
-    CoarseLevel, LightRecord, NoLightCache, Shade, ShadeConfig, SkyProfile, SunLevel, SunProfile,
-    WeatherInput, WeatherProfile, WeatherPublisher, WeatherVolumeProfile,
-};
+use thrum_cloud_model::{Parameters, State};
+use thrum_clouds::{LightRecord, NoLightCache, OpenSky, Shade, WeatherInput, WeatherPublisher};
 use thrum_render::{runtime::FrameError, synthetic::SyntheticScene};
 
 use crate::{TestGame, Weather};
-
-/// The light cache refreshes this many of its columns and bricks a frame, and all of them within
-/// this many seconds. The clouds' own light changes over minutes, and a view that sees them turn
-/// asks for its own part sooner.
-const LIGHT_FILL: u32 = 64;
-const LIGHT_SECONDS: u32 = 16;
-
-/// A ray's step has doubled after this many samples. The few rays that pass many distant clouds
-/// set the time of all of them.
-const STEPS_TO_DOUBLE: u32 = 12;
-
-/// The percentage of the usual sunlight that lit clouds return, so that a heap with the Sun behind
-/// the viewer is white beside sunlit ground.
-const SUNLIGHT: u32 = 250;
 
 /// A turning sky moves in steps of 1/512, which nobody sees. Each step makes every row of the
 /// clouds' maps again, which a change on every picture would too.
@@ -36,98 +19,34 @@ fn step(share: f64) -> f64 {
     (share * 512.0).round() / 512.0
 }
 
-/// The kinds of cloud from a storm's deck to separate heaps, as `Weather`'s kind selects them.
-fn kinds() -> Vec<Type> {
-    let kind = |base, depth, liquid_water, droplet_radius, deck, profile| Type {
-        base,
-        depth,
-        liquid_water,
-        droplet_radius,
-        deck,
-        profile,
-    };
-    vec![
-        kind(
-            900.0,
-            [2500.0, 3000.0],
-            0.001_2,
-            0.000_012,
-            1.0,
-            [0.65, 0.19],
-        ),
-        kind(
-            1600.0,
-            [465.0, 680.0],
-            0.000_35,
-            0.000_010,
-            1.0,
-            [0.65, 0.19],
-        ),
-        kind(
-            1600.0,
-            [1550.0, 2900.0],
-            0.000_335,
-            0.000_011,
-            0.5,
-            [0.45, 0.33],
-        ),
-        kind(
-            1600.0,
-            [700.0, 1900.0],
-            0.000_32,
-            0.000_012,
-            0.0,
-            [0.25, 0.47],
-        ),
-    ]
-}
+/// The part of a thunderhead's shade on a deck that the camera does not open for, in stops.
+const KEPT_DARK: f64 = 0.4;
 
-/// The proving game's cloud settings, with a deck low enough to be a storm's.
-fn config() -> ShadeConfig {
-    ShadeConfig {
-        seed: 39,
-        model: Profile {
-            pitch: 3200.0,
-            puff_fade: 300.0,
-            puff_erosion: 0.85,
-            period: 1800.0,
-            detail_mean: 0.5,
-            erosion: 0.61,
-        },
-        types: kinds(),
-        weather: WeatherProfile {
-            size: 128,
-            texels: vec![160.0, 480.0, 1200.0, 3200.0],
-            maximum_age: 4.0,
-        },
-        volume: WeatherVolumeProfile {
-            size: 192,
-            coarse: [
-                ([100.0, 50.0], 60),
-                ([200.0, 100.0], 60),
-                ([400.0, 200.0], 60),
-                ([800.0, 400.0], 60),
-                ([1600.0, 800.0], 38),
-            ]
-            .map(|(voxel, side)| CoarseLevel { voxel, side })
-            .to_vec(),
-            coarse_slots: 36_864,
-            ..WeatherVolumeProfile::default()
-        },
-        sun: SunProfile {
-            size: 96,
-            levels: [(100.0, 96, 1.5), (300.0, 112, 3.0), (1200.0, 112, 6.0)].map(
-                |(texel, slices, maximum_age)| SunLevel {
-                    texel,
-                    slices,
-                    maximum_age,
-                },
-            ),
-            ground_size: 1024,
-            lowest_elevation: 2.0_f64.to_radians(),
-            border_fraction: 0.1,
-        },
-    }
+/// How many stops darker than the light at this eye a picture is, for the shade of a thunderhead.
+///
+/// The camera reads the light where it stands. It would open for the shade until the deck further off,
+/// which has more light, was white.
+pub(in super::super) fn darker(game: &TestGame, eye: [f32; 3]) -> f32 {
+    let state = &game.authority.state;
+    let Some(weather) = state.resources.get::<Weather>() else {
+        return 0.0;
+    };
+    let shown = weather.shown(state.rules_wait());
+    let Some(tower) = shown.tower else {
+        return 0.0;
+    };
+    let [x, y, z] = eye.map(f64::from);
+    let [east, south] = [0, 1].map(|axis| tower.centre[axis] + shown.travel[axis]);
+    let left = tower
+        .shade(y - OpenSky::LOWEST_BASE)
+        .leaves((east - x).hypot(south - z));
+    // Separate heaps are no deck to shade, and below this coverage there is none.
+    let deck = (OpenSky::BANKS - shown.kind) / (OpenSky::BANKS - OpenSky::OVERCAST);
+    let closed = (shown.coverage - 0.55) / 0.35;
+    let stops = -left.log2() * deck.clamp(0.0, 1.0) * closed.clamp(0.0, 1.0);
+    #[expect(clippy::cast_possible_truncation, reason = "a stop or two")]
+    let kept = (KEPT_DARK * stops) as f32;
+    kept
 }
 
 /// Where the host posts the weather that a picture shows.
@@ -147,24 +66,7 @@ pub(super) fn prepare(
         return Ok(None);
     }
     let refuse = |error: thrum_clouds::Error| FrameError::Scene(error.to_string());
-    let shade = Shade::new(config())
-        .and_then(|shade| {
-            shade
-                .with_heaped_form(HeapedForm::Plumes)
-                .with_sky_following_extent(SkyProfile {
-                    // The layer takes the size of the picture it is prepared for.
-                    extent: [2, 2],
-                    step: 42.0,
-                    light_samples: 0,
-                    refresh_stride: 2,
-                })
-        })
-        .and_then(|shade| shade.with_local_light_refresh(LIGHT_FILL, LIGHT_SECONDS))
-        .and_then(|shade| shade.with_lengthening_steps(STEPS_TO_DOUBLE))
-        .and_then(|shade| shade.with_sunlight(SUNLIGHT))
-        .and_then(Shade::with_governed_refresh)
-        .map(Shade::with_shared_light)
-        .map_err(refuse)?;
+    let shade = OpenSky::default().shade().map_err(refuse)?;
     scene.sky_overlay = true;
     scene.sun_optical_depth = Some(shade.provider().map_err(FrameError::Render)?);
     let clouds = Clouds {
@@ -189,6 +91,7 @@ impl Clouds {
                 kind: step(shown.kind),
                 wind: shown.wind,
                 time_scale: 1.0,
+                tower: shown.tower,
             },
             shown.travel,
             shown.before,

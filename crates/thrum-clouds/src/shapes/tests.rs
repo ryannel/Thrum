@@ -42,6 +42,7 @@ fn march_heights_enclose_scaled_hash_selected_columns() {
             kind: 1.0,
             wind: [0.0; 2],
             time_scale: 1.0,
+            tower: None,
         },
         5.0,
         16,

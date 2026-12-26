@@ -1,4 +1,5 @@
 import { timeStrip } from "/time.js";
+import { changesStrip } from "/changes.js";
 
 const $ = id => document.getElementById(id);
 const el = (tag, text) => {
@@ -19,6 +20,7 @@ let catalog, rows = [], fields = [], ordered = [], sort, selection, entityWatch,
 const historyLimit = 120;
 let history = [], review, entityDirty = false;
 let entityShape, generation = 0, reading = false, refreshDue = 0, settingsNodes = new Map();
+const sceneNodes = new Map();
 let gameStatus = null, statusPending = false, layersPending = false, networkHistory = [], networkSynced = false;
 
 function error(message) {
@@ -58,8 +60,17 @@ function receive(message) {
     callback?.(message);
 }
 const time = timeStrip({ send, error });
+const changes = changesStrip({ send, done: () => { if (view === "settings") readSettings(); } });
+/** Set a value of the game. What is changed shows in the list at once. */
+function set(request, args, receive) {
+    return send(request, args, message => {
+        receive(message);
+        changes.read();
+    });
+}
 function reset() {
     time.gone();
+    changes.gone();
     connected = false;
     catalog = undefined;
     gameStatus = null;
@@ -75,7 +86,9 @@ function reset() {
     networkReplies.clear();
     outbox = [];
     settingsNodes.clear();
+    sceneNodes.clear();
     $("controls").replaceChildren();
+    $("scene-controls").replaceChildren();
     $("nav-network").hidden = $("nav-minds").hidden = true;
     if (view === "network" || view === "minds") switchView("entities");
     clearDetail();
@@ -98,6 +111,7 @@ async function pump() {
             connected = true;
             error(null);
             readStatus();
+            changes.here();
             activate();
         }
         $("connection").classList.toggle("live", connected);
@@ -105,6 +119,7 @@ async function pump() {
         if (connected && performance.now() >= refreshDue) {
             refreshDue = performance.now() + (["network", "minds", "log"].includes(view) ? 250 : 850);
             readStatus();
+            changes.read();
             if (view === "entities") readTable();
             if (view === "settings") readSettings();
             if (view === "minds") readMinds();
@@ -568,7 +583,7 @@ function detail(message) {
                     let value;
                     try { value = JSON.parse(draft); }
                     catch { error("Enter a JSON value, with quotes around text."); return; }
-                    send("set_component", { entity, name, field: path, value }, message => {
+                    set("set_component", { entity, name, field: path, value }, message => {
                         if (!message.error && entity === selection) {
                             $("entity-status").textContent = `Edit committed · ${tick(message.tick)}`;
                         }
@@ -637,22 +652,35 @@ function row(...values) {
     return tr;
 }
 
+/** Show some controls in a place of their own, and keep the ones that are there under the hand. */
+function showControls(place, nodes, controls) {
+    const name = control => `${control.scene ?? ""} ${control.key}`;
+    if (JSON.stringify(controls.map(name)) !== JSON.stringify([...nodes.keys()])) {
+        nodes.clear();
+        for (const control of controls) nodes.set(name(control), setting(control));
+        place.replaceChildren(...[...nodes.values()].map(({ row }) => row));
+    }
+    for (const control of controls) nodes.get(name(control)).update(control);
+}
 function readSettings() {
     send("settings", {}, message => {
         if (!message.result || view !== "settings") return;
         $("settings-tick").textContent = tick(message.tick);
-        const { controls } = message.result;
-        if (JSON.stringify(controls.map(control => control.key)) !== JSON.stringify([...settingsNodes.keys()])) {
-            settingsNodes = new Map(controls.map(control => [control.key, setting(control)]));
-            $("controls").replaceChildren(...[...settingsNodes.values()].map(({ row }) => row));
-        }
-        for (const control of controls) {
-            const entry = settingsNodes.get(control.key);
-            entry.update(control);
-        }
+        showControls($("controls"), settingsNodes, message.result.controls);
+    });
+    send("scene_values", {}, message => {
+        if (!message.result || view !== "settings") return;
+        const { scene, controls } = message.result;
+        for (const control of controls) control.scene = scene;
+        $("scene-values").hidden = controls.length === 0;
+        showControls($("scene-controls"), sceneNodes, controls);
     });
 }
 function ownerText(control) {
+    if (control.owner === "scene") {
+        const by = control.set_by?.map(short).join(", ");
+        return { badge: "Scene · This screen", cls: "owner-local", hint: by ? `${by} may set it for each picture` : "" };
+    }
     if (control.owner === "local") {
         return { badge: "Local · This screen", cls: "owner-local", hint: "Persists on this machine · steps no tick" };
     }
@@ -685,7 +713,8 @@ function setting(control) {
         if (next.kind === "toggle") widget.checked = next.value;
         else if (widget.value !== String(next.value)) widget.value = next.value;
     };
-    const write = (value, done) => send("set_setting", { key: control.key, value }, message => {
+    const request = control.owner === "scene" ? "set_scene_value" : "set_setting";
+    const write = (value, done) => set(request, { key: control.key, value, scene: control.scene }, message => {
         if (message?.error) update(current);
         if (view === "settings") readSettings();
         done?.();
@@ -695,7 +724,9 @@ function setting(control) {
         widget.type = "range";
         widget.min = control.min;
         widget.max = control.max;
-        widget.step = control.step > 0 ? control.step : "any";
+        // A hand on a slider means 10.5 and not 10.4997, which is what the source would get.
+        const fine = 10 ** Math.floor(Math.log10((control.max - control.min) / 100));
+        widget.step = control.step > 0 ? control.step : Number.isFinite(fine) && fine > 0 ? fine : "any";
         label.append(el("small", `${control.min}–${control.max} ${control.display?.unit || ""}`));
         // Keep the latest thumb position while a write is outstanding. Each admitted
         // edit can step the world, so don't queue every pointer sample.

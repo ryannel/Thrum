@@ -8,4 +8,9 @@ struct CloudParams {
     inverse_raster:mat4x4<f32>, previous_raster:mat4x4<f32>,
     volume:vec4<f32>, puff_noise:vec4<f32>,
     previous_camera:vec4<f32>, look:vec4<f32>,
+    // The high ice's optical depth, and how far the wind has carried it in x and z.
+    high:vec4<f32>,
+    // Where a thunderhead stands in the world in x and z, the deck's light it takes there as a share
+    // of what it leaves, and one over the square of the metres at which that is half.
+    tower:vec4<f32>,
 }

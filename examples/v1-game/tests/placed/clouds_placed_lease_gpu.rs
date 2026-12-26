@@ -222,8 +222,8 @@ fn placement_upload() {
     assert_ne!(map().1.map(f64::to_bits), previous_origin.map(f64::to_bits));
     assert_eq!(
         report().placement_upload_bytes,
-        64 + 80 + 2 * 16,
-        "anchor changes the header, one instance and two relative windows"
+        64 + 80 + 3 * 16,
+        "anchor changes the header, one instance and three relative windows"
     );
     assert!(report().placed_map_updated);
     host.world_mut().pause().expect("pause the inline weather");

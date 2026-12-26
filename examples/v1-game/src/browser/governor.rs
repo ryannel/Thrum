@@ -38,7 +38,6 @@ pub async fn create_governor_game(
             route_overlay: crate::RouteOverlay::Proof,
             ..Default::default()
         },
-        shapes: None,
         sprite_store: None,
         status_cost: false,
         menu: None,

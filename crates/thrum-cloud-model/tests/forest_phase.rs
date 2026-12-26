@@ -20,6 +20,7 @@ fn initial(wind: f64) -> ForestDay {
             kind: 0.0,
             wind: [wind, 0.0],
             time_scale: 1.0,
+            tower: None,
         },
         5.0,
         0,

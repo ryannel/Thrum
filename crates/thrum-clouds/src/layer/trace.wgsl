@@ -57,7 +57,7 @@ fn cloud_span(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) -> CloudSpan {
     let clip=cloud.inverse_raster*vec4(uv*vec2(2.0,-2.0)+vec2(-1.0,1.0),0.0,1.0);
     let camera=atmosphere.camera_altitude.xyz;let looks=normalize(clip.xyz/clip.w-camera);let ray=cloud_march_ray(looks,camera);
     // A sky pixel below the horizon shows land in clear daylight, which this sky does not give it.
-    let below = cloud_below(select(ray.y, looks.y, cloud_sky_is_open()));
+    let below = cloud_below(select(ray, looks, cloud_sky_is_open()));
     let lifted = below.share > 0.0 && ray.y >= 0.0;
     var behind = cloud_below_seen(below);
     behind = vec4(behind.rgb * environment_storage_scale(), behind.a);
@@ -190,6 +190,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     var stored = array<bool, 4>(false, false, false, false);
     var stops: array<CloudStop, 4>;
     cloud_ground = cloud_ground_share();
+    cloud_deck_left = cloud_under_tower((camera + ray * cloud_interval.x).xz);
     let phase=cloud_phases(ray,atmosphere.sun_lux.xyz);
     let ground_sky = ground_sky_limit(ray, atmosphere.sun_lux.xyz);
     let light_angles=cloud_light_angles(-ray);
@@ -256,7 +257,9 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     var fine_width = 0.0;
     var previous_density = 0.0;
     let refine = WEATHER_SHARED_KEYS && sparse && cloud.density_profile.y == 0.0;
-    let jitter = cloud_ray_phase(texel, cloud.temporal.y);
+    // Where in its step a ray samples. The whole step hides every contour, and in a view that travels
+    // it shows billows thinner than a step as a stipple. A third of it hides the contours too.
+    let jitter = 0.5 + 0.35 * (cloud_ray_phase(texel, cloud.temporal.y) - 0.5);
     // A ray's step has doubled after this many samples.
     let lengthen = select(0.0, 1.0 / cloud.look.y, cloud.look.y > 0.0);
     for (var coarse = 0u; (coarse < cloud.sample_cap || remaining > 0u) &&
@@ -290,7 +293,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
             // lengthen with the samples a ray has spent, which are its far ones.
             let lengthened = 1.0 + f32(coarse) * lengthen;
             step = min(occupied_until - distance, min(step * lengthened,
-                max(42.0, distance * 0.0018) * lengthened));
+                max(30.0, distance * 0.004) * lengthened));
         }
         if GROUND_STOPS && in_cloud {
             step = min(end - distance, step * cloud_step_share(
@@ -491,11 +494,8 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
                         } else {
                             low_light = cloud_valley_low_taps(point, material_footprint, at, transmission, twilight);
                         }
-                        source = cloud_valley_low_source(
-                            point, low_light, solar * sunlight, phase,
-                            upper_sigma, sun_depths.x, column.yz, sun_alignment, twilight, at,
-                            horizon_light, ray_sky,
-                        );
+                        source = cloud_heap_light(point, low_light, solar * sunlight, phase, upper_sigma,
+                            sun_depths.x, sun_alignment, twilight, at, horizon_light, ray_sky);
                     } else if heaped && (daylight < 1.0 || !sunlit) {
                         source = cloud_source_with_diffuse(low_solar,phase,sun_depths.x,diffuse.xy,
                             diffuse.z,vertical,light_angles,at,transmission);
@@ -525,7 +525,10 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
                         } else {
                             day_light = cloud_daylight_taps(point, world, material_footprint, at, transmission);
                         }
-                        let heaped_source = cloud_daylight_source(day_light, solar * sunlight, phase, upper_sigma, fog_depth);
+                        let heaped_source = cloud_heap_light(point,
+                            CloudLowLight(day_light.local, day_light.probes, 0.0), solar * sunlight, phase,
+                            upper_sigma, day_light.sun_depth + fog_depth, sun_alignment, twilight, at,
+                            vec4(0.0), vec4(0.0));
                         source = mix(source, heaped_source, daylight);
                     }
                     if SHARED_LIGHT && deck_fraction > 0.0 {
@@ -586,12 +589,19 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     var beyond = CloudStop(total, front_distance, opacity);
     if banks.y > 0.0 {
         cloud_sample_billow = vec3(0.5);
+        cloud_deck_left = cloud_under_tower((camera + ray * banks.x).xz);
         let source = cloud_drawn_deck(sun_top, phase, vec2(12.0), ray.y, 1.0);
         let bank = CloudTransport(source * banks.y, 1.0 - banks.y, -log(1.0 - banks.y));
         let amount = total.transmittance * banks.y;
         beyond.front = (weighted + amount * banks.x) / max(opacity + amount, 1e-10);
         beyond.opacity += amount;
         beyond.transport = cloud_then(total, cloud_air_part(bank, banks.x, 1.0, camera, ray, uv));
+    }
+    let ice = cloud_high_ice(camera, ray, pixel_angle);
+    if ice.distance > 0.0 {
+        let sheet = CloudTransport(ice.light, ice.transmittance, -log(ice.transmittance));
+        beyond.transport = cloud_then(beyond.transport, cloud_air_part(sheet, ice.distance * (1.0 - ice.transmittance),
+            1.0 - ice.transmittance, camera, ray, uv));
     }
     let below = span.below;
     if span.lifted {

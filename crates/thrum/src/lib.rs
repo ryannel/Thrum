@@ -191,7 +191,7 @@ pub use transform::{Angle, Rot3, Transform2d, Transform3d, Vec3, vec3};
 pub use walkers3d::{
     Goal3d, Going, Noises3d, Noticed3d, Senses3d, Walkable3d, Walker3d, Walkers3d,
 };
-pub use weather::Weather;
+pub use weather::{Thunderhead, Weather};
 
 /// Declare data attached to an entity.
 /// ```

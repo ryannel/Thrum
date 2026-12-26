@@ -58,7 +58,7 @@ fn valid_sky_and_shapes_profiles_can_be_replaced_before_preparation() {
         .with_shapes(replacement_shapes)
         .expect("valid shapes");
     let descriptors = reconfigured.quality_knobs();
-    assert_eq!(descriptors.len(), 12);
+    assert_eq!(descriptors.len(), 18);
     assert_eq!(descriptors, fresh.quality_knobs());
 }
 

@@ -178,7 +178,7 @@ pub(crate) fn selected_simulation(
     weather_simulation(
         content,
         route_overlay,
-        clouds.then(|| crate::simulation::Weather::new(crate::clouds::initial_state(), None)),
+        clouds.then(|| crate::simulation::Weather::new(crate::clouds::initial_state())),
     )
 }
 

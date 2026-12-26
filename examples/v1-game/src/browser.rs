@@ -513,7 +513,6 @@ pub async fn create_interface_text_game(
             interface_text: Some(mode),
             ..crate::GameSetup::default()
         },
-        None,
         Some(store.feed.clone()),
     )
     .await
@@ -537,44 +536,9 @@ pub async fn create_cooked_sprite_game(
             sprite_rows: Some(rows),
             ..crate::GameSetup::default()
         },
-        None,
         Some(store.feed.clone()),
     )
     .await
-}
-
-/// Open the example's directed sky with its two volume products served by the cooker.
-///
-/// # Errors
-/// Reports a failed fetch, invalid content, or any browser preparation failure.
-#[cfg(feature = "proving")]
-#[wasm_bindgen]
-pub async fn create_placed_browser_game(
-    canvas: HtmlCanvasElement,
-    origin: String,
-) -> Result<BrowserGame, JsValue> {
-    let placed = load_placed_clouds(&origin, true).await?;
-    let setup = crate::GameSetup {
-        clouds: crate::CloudSelection::Sky,
-        ..crate::GameSetup::default()
-    };
-    create_game_with_shapes(canvas, setup, Some(placed)).await
-}
-
-#[cfg(feature = "proving")]
-async fn load_placed_clouds(origin: &str, directed: bool) -> Result<crate::PlacedSky, JsValue> {
-    let mut client = DevClient::new(BrowserFetch, origin).map_err(js_error)?;
-    client.prefer(
-        thrum_asset::ProductKind::Volume,
-        &[thrum_asset::Profile::Portable],
-    );
-    let generation = client
-        .poll()
-        .await
-        .map_err(js_error)?
-        .ok_or_else(|| js_error("no cloud publication"))?;
-    let feed = RemoteFeed::new(generation);
-    crate::PlacedSky::new(CookedSource::Remote(feed), directed).map_err(js_error)
 }
 
 /// Prepare an authored sprite sampling scene on a WebGPU canvas.
@@ -603,18 +567,9 @@ async fn create_game(
     canvas: HtmlCanvasElement,
     setup: crate::GameSetup,
 ) -> Result<BrowserGame, JsValue> {
-    create_game_with_shapes(canvas, setup, None).await
-}
-
-async fn create_game_with_shapes(
-    canvas: HtmlCanvasElement,
-    setup: crate::GameSetup,
-    shapes: Option<crate::PlacedSky>,
-) -> Result<BrowserGame, JsValue> {
     create_game_with_content(
         canvas,
         setup,
-        shapes,
         #[cfg(feature = "proving")]
         None,
     )
@@ -624,7 +579,6 @@ async fn create_game_with_shapes(
 async fn create_game_with_content(
     canvas: HtmlCanvasElement,
     setup: crate::GameSetup,
-    shapes: Option<crate::PlacedSky>,
     #[cfg(feature = "proving")] sprite_store: Option<RemoteFeed>,
 ) -> Result<BrowserGame, JsValue> {
     std::panic::set_hook(Box::new(|info| {
@@ -634,7 +588,6 @@ async fn create_game_with_content(
     let hosted = HostedGame(game::PageGame {
         demo: setup.game_controls().map_err(js_error)?,
         setup,
-        shapes,
         #[cfg(feature = "proving")]
         sprite_store,
         #[cfg(feature = "proving")]
@@ -839,30 +792,12 @@ pub async fn create_route_game(
     let selection = cloud_selection(clouds.as_deref(), diagnostic_clouds.unwrap_or(false))?;
     #[cfg(feature = "proving")]
     let cloud_weather = weather.parameters(selection)?;
-    #[cfg(feature = "proving")]
-    let shapes = if let Some(origin) = &weather.placed_origin {
-        let sky = load_placed_clouds(origin, false).await?;
-        Some(if let Some(placement) = &weather.placement {
-            sky.with_capture_placement(placement).map_err(js_error)?
-        } else {
-            sky
-        })
-    } else {
-        if weather.placement.is_some() {
-            return Err(js_error(
-                "a capture placement requires a cooked cloud store",
-            ));
-        }
-        None
-    };
-    #[cfg(not(feature = "proving"))]
-    let shapes = None;
     let content = if exit {
         crate::GameContent::Exit
     } else {
         crate::GameContent::Grid
     };
-    create_game_with_shapes(
+    create_game(
         canvas,
         crate::GameSetup {
             content,
@@ -931,7 +866,6 @@ pub async fn create_route_game(
             cooked_mesh_rows: (exit || meshes.unwrap_or(false)).into(),
             ..crate::GameSetup::default()
         },
-        shapes,
     )
     .await
 }
@@ -950,8 +884,6 @@ struct CaptureWeather {
     rate: Option<f64>,
     wind: Option<f64>,
     initial_time: Option<f64>,
-    placed_origin: Option<String>,
-    placement: Option<String>,
 }
 
 #[cfg(feature = "proving")]
@@ -1337,13 +1269,6 @@ impl BrowserGame {
         report.to_string()
     }
 
-    /// Latest submitted Shapes report as JSON for the browser proof.
-    #[cfg(feature = "proving")]
-    pub fn placed_cloud_report(&self) -> Option<String> {
-        crate::clouds::qualification::placed_capture_report(game::cloud_input(&self.page.shell)?)
-            .map(|report| report.to_string())
-    }
-
     /// Draw the authored valley from fetched cooked products, with its authored camera.
     /// The products survive device replacement: a new device stages the newest fetched
     /// generation again. Publications fetched later by [`CookedValley::next_publication`] swap
@@ -1518,7 +1443,7 @@ impl BrowserGame {
             contribution,
             game::cloud_input(&self.page.shell),
             self.cloud_sky,
-            game::cloud_shapes(&self.page.shell),
+            None,
             game::cloud_ground(&self.page.shell),
             game::cloud_selection(&self.page.shell),
         )

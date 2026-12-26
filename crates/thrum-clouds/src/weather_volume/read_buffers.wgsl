@@ -42,7 +42,7 @@ fn far_cloud_byte(profile: u32, offset: u32) -> f32 {
     return f32((word >> (8u * (address % 4u))) & 255u) * (1.0 / 255.0);
 }
 
-fn far_cloud_mip(cell: FarCloud, uv: vec3<f32>, mip: u32, delay: f32) -> f32 {
+fn far_cloud_mip(cell: FarCloud, uv: vec3<f32>, mip: u32) -> f32 {
     let profile = cell.profile;
     let brick = min(vec3<u32>(4.0 * uv), vec3(3u));
     let bit = brick.x + 4u * brick.z + 16u * brick.y;
@@ -65,6 +65,6 @@ fn far_cloud_mip(cell: FarCloud, uv: vec3<f32>, mip: u32, delay: f32) -> f32 {
         mix(far_cloud_byte(profile, offset + slab), far_cloud_byte(profile, offset + slab + 1u), f.x),
         mix(far_cloud_byte(profile, offset + slab + side), far_cloud_byte(profile, offset + slab + side + 1u), f.x), f.z);
     let step = 1.0 / f32(side - 1u);
-    return mix(plume_life(low, f32(lo.y) * step, cell.age, delay),
-        plume_life(high, f32(lo.y + 1u) * step, cell.age, delay), f.y);
+    return mix(plume_life(low, f32(lo.y) * step, cell.age, cell.strength),
+        plume_life(high, f32(lo.y + 1u) * step, cell.age, cell.strength), f.y);
 }

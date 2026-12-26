@@ -26,6 +26,16 @@ nav button[aria-current] { color: var(--accent); border-color: var(--accent) }
 #time:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .6rem clamp(14px, 3vw, 30px); border-bottom: 1px solid var(--line) }
 #time-at { flex: 1 1 14rem; min-width: 8rem; accent-color: var(--accent) }
 #time-tick { font: 12px ui-monospace, monospace; min-width: 13rem }
+#changes:not([hidden]) { padding: .6rem clamp(14px, 3vw, 30px); border-bottom: 1px solid var(--line) }
+#changes ul { list-style: none; margin: 0; padding: 0; max-height: 11rem; overflow: auto; border: 1px solid var(--line); border-top: 0; background: var(--panel) }
+#changes li { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(7rem, auto) minmax(5rem, auto) minmax(10rem, 1.6fr) auto auto; align-items: center; gap: .3rem .7rem; padding: .35rem .6rem; border-bottom: 1px solid var(--line) }
+#changes li strong { font-weight: 500; overflow-wrap: anywhere }
+#changes .values { font: 12px ui-monospace, monospace; color: var(--accent) }
+#changes .by, #changes .at, #changes .why, #changes small { color: var(--quiet); font-size: 12px; overflow-wrap: anywhere }
+#changes .at { font: 12px ui-monospace, monospace }
+#changes small { grid-column: 1 / -1; color: #e8c58a }
+#changes .kept { opacity: .7; grid-template-columns: minmax(9rem, 1fr) minmax(7rem, auto) minmax(10rem, 2fr) }
+#scene-values { margin-top: 1rem }
 #time-kept { flex-basis: 100%; color: var(--quiet); font-size: 12px }
 #time-kept:empty { display: none }
 #time-marker { flex: 1 1 20rem; font: 12px ui-monospace, monospace !important }

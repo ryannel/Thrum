@@ -47,6 +47,8 @@ impl AgentGame {
             },
         )?
         .of(&live.base);
+        // Its world is a play that has been, and goes with it.
+        tools.bridge.writes_source(false);
         let (server, child, program) = if let Some(current) = &self.web {
             let served = current.replay(&tools, live.assets.has_sheets(), file, size)?;
             let child = chrome(&session, &served.address)?;

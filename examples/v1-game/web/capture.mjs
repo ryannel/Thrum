@@ -131,7 +131,6 @@ async function runCapture() {
   const forestFauna = Boolean(query.get('fauna-store'));
   const cloudWeather = forestRain ? {forest_rain: true} : forestDay ? {forest_day: true} : forestFauna ? {forest_fauna: true} : view && !(scene === 'day' && clouds === 'off') ? {
     preset: view.preset, rate: view.weather_rate, wind: view.wind, initial_time: view.initial_time,
-    placed_origin: query.get('cloud-store') ?? undefined, placement: view.placement,
   } : undefined;
   game = await create_route_game(document.querySelector('canvas'), text, query.get('diagnostic-clouds') === 'on', query.get('culling') ?? undefined, query.get('meshes') === 'on', query.get('reconstruction') === 'taau', query.get('scene') === 'exit', clouds, query.get('haze') ?? undefined, cloudWeather === undefined ? undefined : JSON.stringify(cloudWeather), forest || scene === 'vegetation', mode === 'fixed');
   if (detailedRecord || view?.pass_timings === true) {
@@ -755,31 +754,10 @@ async function captureCloudView(view, extent) {
     }
     game.cloud_capture_front_quality(view.front_quality);
   }
-  if (query.has('cloud-store')) {
-    await ready(() => {
-      const placed = JSON.parse(game.placed_cloud_report() ?? 'null');
-      if (placed?.resources?.some(([name]) => name.startsWith('cloud-growth '))) return true;
-      if (game.route_slot_ready()) game.frame(0);
-      return false;
-    }, 'cloud volumes did not become resident');
-    if (mode === 'fixed') {
-      game.set_paused(false, 0);
-      let time = 0;
-      await ready(() => {
-        if (game.committed_tick() >= 300) return true;
-        if (game.route_slot_ready()) {
-          time = game.route_step_ms(0.5);
-          game.frame(time);
-        }
-        return false;
-      }, 'placed cloud weather did not settle at tick 300', 75000);
-      game.set_paused(true, time);
-    }
-  }
   if (view.settle_ground) {
     const settleTicks = mode === 'fixed' && view.weather_rate === 60 ? 16
       : view.motion?.kind === 'sweep' && view.weather_rate === 1 ? 72 : 0;
-    if (!settleTicks || query.has('cloud-store')) fail('invalid Ground control warmup');
+    if (!settleTicks) fail('invalid Ground control warmup');
     game.set_paused(false, 0);
     let time = 0;
     await ready(() => {
@@ -816,7 +794,6 @@ async function captureCloudView(view, extent) {
     if (game.route_slot_ready()) game.frame(heldTime);
     await wait(2);
   }
-  if (query.has('cloud-store')) record.placed_clouds = JSON.parse(game.placed_cloud_report());
   if (view.refresh_stride !== undefined) {
     game.cloud_capture_refresh_stride(view.refresh_stride);
   }

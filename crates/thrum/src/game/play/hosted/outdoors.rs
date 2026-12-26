@@ -17,10 +17,12 @@ mod water;
 #[cfg(feature = "outdoors")]
 mod wood;
 #[cfg(feature = "outdoors")]
+pub(super) use clouds::darker;
+#[cfg(feature = "outdoors")]
 pub(super) use drawn::{Outdoors, Parts, prepare};
 
 #[cfg(not(feature = "outdoors"))]
-pub(super) use missing::{Outdoors, Parts, prepare};
+pub(super) use missing::{Outdoors, Parts, darker, prepare};
 
 /// Attach what is drawn beside the rows of a scene: the game's model files, the hills it stands on, its
 /// woods, its water, the clouds over that, and what is drawn `late`: a sea of cloud below it all, then
@@ -148,6 +150,11 @@ mod missing {
 
     use super::super::super::hosted_assets::AssetReader;
     use crate::TestGame;
+
+    /// No thunderhead is drawn, so none darkens a picture.
+    pub(in super::super) fn darker(_: &TestGame, _: [f32; 3]) -> f32 {
+        0.0
+    }
 
     pub(in super::super) enum Outdoors {}
     pub(in super::super) enum Parts {}

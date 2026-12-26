@@ -14,6 +14,7 @@ fn hidden(field: &Field, weather: &Weather) -> f64 {
         kind: step(shown.kind),
         wind: [0.0; 2],
         time_scale: 1.0,
+        tower: None,
     };
     let lowest = 3.0_f64.to_radians().sin();
     let hides = |ray: u32| {
@@ -24,8 +25,8 @@ fn hidden(field: &Field, weather: &Weather) -> f64 {
         let along = (1.0 - up * up).sqrt();
         let (turn, rise) = (ray * 2.399_963, (up * 110.0).clamp(20.0, 90.0));
         let mut depth = 0.0;
-        let mut height = 900.0;
-        while height < 4600.0 && depth < 0.7 {
+        let mut height = 750.0;
+        while height < 4400.0 && depth < 0.7 {
             let far = height / up * along;
             let point = [
                 from[0] + far * turn.cos(),
@@ -41,7 +42,7 @@ fn hidden(field: &Field, weather: &Weather) -> f64 {
 }
 
 fn field() -> Field {
-    let config = config();
+    let config = OpenSky::default().config();
     Field::new(config.seed, config.model, config.types)
         .unwrap()
         .with_heaped_form(HeapedForm::Plumes)
@@ -74,13 +75,13 @@ fn heaps_show_at_a_low_cover_and_leave_the_sky_open_at_every_cover() {
 
 #[test]
 fn a_shade_of_other_clouds_than_the_field_is_refused() {
-    let shade = || Shade::new(config()).unwrap();
+    let shade = || Shade::new(OpenSky::default().config()).unwrap();
     let plumes = || shade().with_heaped_form(HeapedForm::Plumes);
     assert!(plumes().agreeing_with(&field()).is_ok());
     let refused = |shade: Shade| shade.agreeing_with(&field()).err().unwrap().to_string();
     let form = refused(shade());
     assert!(form.contains("different heaped form"), "{form}");
-    let mut other = config();
+    let mut other = OpenSky::default().config();
     other.seed += 1;
     let seed = refused(
         Shade::new(other)
@@ -106,4 +107,29 @@ fn a_device_that_cannot_keep_the_clouds_light_says_so() {
     light.without = Some(NoLightCache::TooLarge { bytes: 40 << 20 });
     let line = slow_light(&light).unwrap();
     assert!(line.contains("40 MiB where it offers 32"), "{line}");
+}
+
+#[test]
+fn a_picture_stays_darker_under_a_thunderhead_that_shades_a_deck() {
+    let stops = |mut weather: Weather, eye: [f32; 3]| {
+        weather.call_thunderhead(crate::vec3(3000, 0, -200), crate::Seconds::ZERO);
+        let game = crate::Game::new("Omen").scene(move |scene: &mut crate::Scene| {
+            scene.weather(weather);
+        });
+        let mut game = game.test().unwrap();
+        game.step_ticks(1).unwrap();
+        darker(&game, eye)
+    };
+    let under = [3000.0, 2.0, -200.0];
+    for deck in [Weather::overcast(), Weather::rainy(), Weather::storm()] {
+        assert!((0.55..0.75).contains(&stops(deck, under)));
+        let [near, far] = [6000.0, 60_000.0].map(|x| stops(deck, [x, 2.0, -200.0]));
+        assert!((0.5..0.6).contains(&near) && far < 0.05, "{near} {far}");
+        // Over the deck the Sun shines.
+        assert_eq!(stops(deck, [3000.0, 4000.0, -200.0]), 0.0);
+    }
+    // Heaps leave the thunderhead to be seen, and its own shade is all there is.
+    for open in [Weather::fair(), Weather::overcast().cover(0)] {
+        assert_eq!(stops(open, under), 0.0);
+    }
 }
