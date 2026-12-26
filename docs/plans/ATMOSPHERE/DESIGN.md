@@ -327,9 +327,10 @@ A scene asks for occlusion as a radius in metres and a preferred method; the def
 at preparation, to one method (`capabilities.rs`). Rays that cannot run fall back to screen space at the same radius,
 with the reason reported. A radius never resolves to nothing, and the two methods never multiply.
 
-The screen-space pass (`synthetic/screen_occlusion.wgsl`) runs at half extent. It marks covered directions in a bitmask,
-with a thickness of at most 0.2 m, so a thin post does not darken everything behind it. On exact depths it comes within
-a few hundredths of a path tracer's open sky by a standing figure, a box and a wall. Three things make that so:
+The screen-space pass (`synthetic/screen_occlusion.wgsl`) runs at half extent, and every second place of it looks round in
+one picture and the others in the next, like the squares of a board. It marks covered directions in a bitmask, with a
+thickness of at most 0.2 m, so a thin post does not darken everything behind it. On exact depths it comes within a few
+hundredths of a path tracer's open sky by a standing figure, a box and a wall. Three things make that so:
 
 - **The samples take every distance in turn**, from one frame to the next. At fixed distances the ground a few
   centimetres from a round foot was as light as a hand's breadth away, and people in the shade seemed to hover.
@@ -338,6 +339,10 @@ a few hundredths of a path tracer's open sky by a standing figure, a box and a w
 
 What else it keeps to:
 
+- **A sample costs one read.** What the gather needs of a place, its depth and the way its surface faces, is packed in
+  eight bytes for each half pixel and each level above, with the pixel that the values belong to. Most of the pass is
+  waiting for memory, so this was worth more than fewer samples.
+- **One pass settles the occlusion and the bounce,** because they lie on the same surfaces and move with them.
 - **It is one frame late.** The forward pass reads the last result at the surface's previous position, checked by depth.
   A depth prepass would draw every mesh twice.
 - **Convert between extents.** The history record holds the extent it was written at. When the render scale steps,

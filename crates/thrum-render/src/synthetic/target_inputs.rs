@@ -282,9 +282,9 @@ impl PreparedSynthetic {
 
     /// Have a detached capture read the light that the probes hold, and leave it for the picture after
     /// it. `cut` says that they may hold another place's.
-    pub(crate) fn hold_probes(&mut self, queue: &wgpu::Queue, cut: bool) {
+    pub(crate) fn hold_probes(&mut self, cut: bool) {
         if let Some(probes) = &mut self.probe_volume {
-            probes.hold(queue, cut);
+            probes.hold(cut);
         }
     }
 

@@ -24,12 +24,16 @@ use crate::{
 
 const TILE: u32 = 8;
 const FRAME_BYTES: u64 = size_of::<AmbientFrame>() as u64;
-const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Float;
+/// A place's depth, the way its surface faces and the pixel it stands for, packed.
+const SURFACE: wgpu::TextureFormat = wgpu::TextureFormat::Rg32Uint;
+/// What one gather found: the bounce, and the occlusion beside it.
+const GATHERED: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const VISIBILITY: wgpu::TextureFormat = wgpu::TextureFormat::Rg32Float;
-const GEOMETRY: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Float;
-const BOUNCE: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Float;
+/// The settled bounce, and the depth it belongs to.
+const BOUNCE: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const COMPUTE: wgpu::ShaderStages = wgpu::ShaderStages::COMPUTE;
 const FLOAT: wgpu::TextureSampleType = wgpu::TextureSampleType::Float { filterable: false };
+const WHOLE: wgpu::TextureSampleType = wgpu::TextureSampleType::Uint;
 
 pub(super) const QUALITY: &str = "Screen-space occlusion gather quality";
 pub(crate) const SETTLE: u32 = 12;
@@ -40,7 +44,7 @@ pub(crate) enum Stage {
     Mip(u32),
     Gather,
     Resolve,
-    /// LIGHTING's bounce filter, after the gather that wrote it.
+    /// LIGHTING's filter, which settles the bounce and the occlusion in one pass.
     BounceResolve,
 }
 
@@ -121,15 +125,11 @@ struct History {
 }
 
 pub(super) struct Resources {
-    depth: ResourceId,
-    geometry: ResourceId,
-    mips: u32,
-    bounce: Option<BounceResources>,
-}
-
-struct BounceResources {
+    surfaces: ResourceId,
     gathered: ResourceId,
-    history: [ResourceId; 2],
+    mips: u32,
+    /// The bounce's history, when the scene selects it.
+    bounce: Option<[ResourceId; 2]>,
 }
 
 type LightGroups = [[wgpu::BindGroup; 2]; 2];
@@ -141,7 +141,8 @@ pub(super) struct Target {
     mips: Vec<wgpu::BindGroup>,
     /// One gather group, or one for each exposure side with the bounce.
     gather: Vec<wgpu::BindGroup>,
-    geometry: wgpu::TextureView,
+    /// What the filter reads of this frame: the surfaces, and what was gathered on them.
+    found: [wgpu::TextureView; 2],
     resolve: [wgpu::BindGroup; 2],
     bounce: Option<BounceTarget>,
     contact: bool,
@@ -149,7 +150,6 @@ pub(super) struct Target {
 }
 
 struct BounceTarget {
-    gathered: wgpu::TextureView,
     history: History,
     resolve: [wgpu::BindGroup; 2],
 }
@@ -181,17 +181,18 @@ impl ScreenOcclusion {
             vec![
                 uniform,
                 sampled(1, COMPUTE, wgpu::TextureSampleType::Depth),
-                write(3, DEPTH),
+                write(3, SURFACE),
             ],
-            vec![sampled(2, COMPUTE, FLOAT), write(3, DEPTH)],
+            vec![sampled(2, COMPUTE, WHOLE), write(3, SURFACE)],
             vec![
                 uniform,
                 sampled(1, COMPUTE, wgpu::TextureSampleType::Depth),
-                sampled(2, COMPUTE, FLOAT),
-                write(5, GEOMETRY),
+                sampled(2, COMPUTE, WHOLE),
+                write(5, GATHERED),
             ],
             vec![
                 uniform,
+                sampled(2, COMPUTE, WHOLE),
                 sampled(4, COMPUTE, FLOAT),
                 sampled(6, COMPUTE, FLOAT),
                 sampled(7, COMPUTE, FLOAT),
@@ -202,7 +203,6 @@ impl ScreenOcclusion {
             entries[2].extend([
                 sampled(9, COMPUTE, FLOAT),
                 binding::uniform(10, COMPUTE, size_of::<[f32; 4]>() as u64),
-                write(11, BOUNCE),
             ]);
         }
         // The occlusion's own stages keep their module. Only the gather, which
@@ -244,11 +244,13 @@ impl ScreenOcclusion {
                 label: Some(stage.name()),
                 entries: &[
                     uniform,
+                    sampled(2, COMPUTE, WHOLE),
                     sampled(4, COMPUTE, FLOAT),
                     sampled(6, COMPUTE, FLOAT),
+                    sampled(7, COMPUTE, FLOAT),
+                    write(8, VISIBILITY),
                     sampled(12, COMPUTE, FLOAT),
                     write(13, BOUNCE),
-                    sampled(14, COMPUTE, FLOAT),
                 ],
             });
             let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -342,12 +344,12 @@ impl Resources {
     ) -> Result<(Self, Access, [ResourceId; 2]), RenderError> {
         let extent = extent.map(|axis| axis.div_ceil(2));
         let mips = extent[0].min(extent[1]).ilog2().min(2) + 1;
-        let mut depth_descriptor = descriptor(extent, DEPTH);
-        if let ResourceDescriptor::Texture { mips: count, .. } = &mut depth_descriptor {
+        let mut surfaces = descriptor(extent, SURFACE);
+        if let ResourceDescriptor::Texture { mips: count, .. } = &mut surfaces {
             *count = mips;
         }
-        let depth = graph.resource(depth_descriptor, ResourceScope::Transient)?;
-        let geometry = graph.resource(descriptor(extent, GEOMETRY), ResourceScope::Transient)?;
+        let surfaces = graph.resource(surfaces, ResourceScope::Transient)?;
+        let gathered = graph.resource(descriptor(extent, GATHERED), ResourceScope::Transient)?;
         let uniform = graph.resource(
             ResourceDescriptor::Buffer {
                 bytes: FRAME_BYTES,
@@ -372,7 +374,6 @@ impl Resources {
             Access::new(history[0].clone(), 0..1, AccessKind::SampledRead),
         ]);
         let bounce = if outputs.bounce {
-            let gathered = graph.resource(descriptor(extent, BOUNCE), ResourceScope::Transient)?;
             let light = |graph: &mut FrameGraph| {
                 graph.resource(
                     descriptor(extent, BOUNCE),
@@ -389,14 +390,14 @@ impl Resources {
                 0..1,
                 AccessKind::SampledRead,
             ));
-            Some(BounceResources { gathered, history })
+            Some(history)
         } else {
             None
         };
         Ok((
             Self {
-                depth,
-                geometry,
+                surfaces,
+                gathered,
                 mips,
                 bounce,
             },
@@ -405,6 +406,7 @@ impl Resources {
         ))
     }
 
+    /// Declare the passes, and give the first, the gather and the last.
     pub(super) fn append(
         &self,
         graph: &mut FrameGraph,
@@ -412,7 +414,7 @@ impl Resources {
         base: PipelineKey,
         inputs: (usize, &ResourceId, &ResourceId, Access, [ResourceId; 2]),
         scene: &ResourceId,
-    ) -> Result<usize, RenderError> {
+    ) -> Result<[usize; 3], RenderError> {
         let (forward, depth, motion, params, history) = inputs;
         let read = |id: &ResourceId, range| Access::new(id.clone(), range, AccessKind::SampledRead);
         let write =
@@ -432,61 +434,54 @@ impl Resources {
         };
         let reduce = declare(
             Stage::Depth,
-            vec![params.clone(), read(depth, 0..1), write(&self.depth, 0..1)],
+            vec![
+                params.clone(),
+                read(depth, 0..1),
+                write(&self.surfaces, 0..1),
+            ],
         );
         for mip in 1..self.mips {
             let level = u64::from(mip);
             declare(
                 Stage::Mip(mip),
                 vec![
-                    read(&self.depth, level - 1..level),
-                    write(&self.depth, level..level + 1),
+                    read(&self.surfaces, level - 1..level),
+                    write(&self.surfaces, level..level + 1),
                 ],
             );
         }
         let mut gather_accesses = vec![
             params.clone(),
             read(depth, 0..1),
-            read(&self.depth, 0..u64::from(self.mips)),
-            write(&self.geometry, 0..1),
+            read(&self.surfaces, 0..u64::from(self.mips)),
+            write(&self.gathered, 0..1),
         ];
-        if let Some(bounce) = &self.bounce {
-            gather_accesses.extend([read(scene, 0..1), write(&bounce.gathered, 0..1)]);
+        if self.bounce.is_some() {
+            gather_accesses.push(read(scene, 0..1));
         }
         let gather = declare(Stage::Gather, gather_accesses);
-        let resolve = declare(
-            Stage::Resolve,
-            vec![
-                params.clone(),
-                read(&self.geometry, 0..1),
-                read(motion, 0..1),
-                read(&history[0], 0..1),
-                write(&history[1], 0..1),
-            ],
-        );
-        let bounce_resolve = self.bounce.as_ref().map(|bounce| {
-            declare(
-                Stage::BounceResolve,
-                vec![
-                    params,
-                    read(&self.geometry, 0..1),
-                    read(motion, 0..1),
-                    read(&bounce.gathered, 0..1),
-                    read(&bounce.history[0], 0..1),
-                    write(&bounce.history[1], 0..1),
-                ],
-            )
-        });
+        let mut resolve_accesses = vec![
+            params,
+            read(&self.surfaces, 0..1),
+            read(&self.gathered, 0..1),
+            read(motion, 0..1),
+            read(&history[0], 0..1),
+            write(&history[1], 0..1),
+        ];
+        let stage = if let Some([before, after]) = &self.bounce {
+            resolve_accesses.extend([read(before, 0..1), write(after, 0..1)]);
+            Stage::BounceResolve
+        } else {
+            Stage::Resolve
+        };
+        let resolve = declare(stage, resolve_accesses);
         graph.select_producer(forward, reduce, depth)?;
         graph.select_producer(forward, gather, depth)?;
         graph.select_producer(forward, resolve, motion)?;
-        let Some(bounce_resolve) = bounce_resolve else {
-            return Ok(resolve);
-        };
-        graph.select_producer(forward, gather, scene)?;
-        graph.select_producer(forward, bounce_resolve, motion)?;
-        graph.dependency(resolve, bounce_resolve)?;
-        Ok(bounce_resolve)
+        if self.bounce.is_some() {
+            graph.select_producer(forward, gather, scene)?;
+        }
+        Ok([reduce, gather, resolve])
     }
 }
 
@@ -496,9 +491,9 @@ impl Target {
         pipelines: &Pipelines,
         extent: [u32; 2],
         source: [&wgpu::TextureView; 2],
-        depth: &wgpu::Texture,
-        geometry: wgpu::TextureView,
-        bounce: Option<BounceSource<'_>>,
+        surfaces: &wgpu::Texture,
+        gathered: &wgpu::TextureView,
+        bounce: Option<&BounceSource<'_>>,
     ) -> Self {
         let frame = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("screen-space occlusion frame"),
@@ -506,11 +501,11 @@ impl Target {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let all_depth = depth.create_view(&wgpu::TextureViewDescriptor::default());
-        let mip_count = depth.mip_level_count();
+        let all_surfaces = surfaces.create_view(&wgpu::TextureViewDescriptor::default());
+        let mip_count = surfaces.mip_level_count();
         let views: Vec<_> = (0..mip_count)
             .map(|level| {
-                depth.create_view(&wgpu::TextureViewDescriptor {
+                surfaces.create_view(&wgpu::TextureViewDescriptor {
                     base_mip_level: level,
                     mip_level_count: Some(1),
                     ..Default::default()
@@ -536,6 +531,7 @@ impl Target {
                 view_entry(3, &views[0]),
             ],
         );
+        let found = [views[0].clone(), gathered.clone()];
         let mips = views
             .windows(2)
             .enumerate()
@@ -550,22 +546,17 @@ impl Target {
         let gather_entries = [
             uniform,
             view_entry(1, source[0]),
-            view_entry(2, &all_depth),
-            view_entry(5, &geometry),
+            view_entry(2, &all_surfaces),
+            view_entry(5, gathered),
         ];
         let half = extent.map(|axis| axis.div_ceil(2));
         let history = History {
             identity: Arc::new(()),
             values: history_views(device, "screen-space occlusion history", half, VISIBILITY),
         };
-        let resolve =
-            Self::resolve_groups(device, pipelines, &frame, &geometry, source[1], &history);
+        let resolve = Self::resolve_groups(device, pipelines, &frame, &found, source[1], &history);
         let (gather, bounce) = match bounce {
-            Some(BounceSource {
-                scene,
-                exposure,
-                gathered,
-            }) => {
+            Some(BounceSource { scene, exposure }) => {
                 let gather = exposure
                     .iter()
                     .map(|exposure| {
@@ -576,23 +567,26 @@ impl Target {
                                 binding: 10,
                                 resource: exposure.as_entire_binding(),
                             },
-                            view_entry(11, &gathered),
                         ]);
                         bind(Stage::Gather, &entries)
                     })
                     .collect();
-                let history = History {
+                let light = History {
                     identity: Arc::new(()),
                     values: history_views(device, "screen-space bounce history", half, BOUNCE),
                 };
                 let resolve = BounceTarget::resolve_groups(
-                    device, pipelines, &frame, &geometry, source[1], &gathered, &history,
+                    device,
+                    pipelines,
+                    &frame,
+                    &found,
+                    source[1],
+                    [&history, &light],
                 );
                 (
                     gather,
                     Some(BounceTarget {
-                        gathered,
-                        history,
+                        history: light,
                         resolve,
                     }),
                 )
@@ -605,7 +599,7 @@ impl Target {
             depth,
             mips,
             gather,
-            geometry,
+            found,
             resolve,
             bounce,
             contact: pipelines.contact,
@@ -633,7 +627,7 @@ impl Target {
         device: &wgpu::Device,
         pipelines: &Pipelines,
         frame: &wgpu::Buffer,
-        geometry: &wgpu::TextureView,
+        [surfaces, gathered]: &[wgpu::TextureView; 2],
         motion: &wgpu::TextureView,
         history: &History,
     ) -> [wgpu::BindGroup; 2] {
@@ -646,7 +640,8 @@ impl Target {
                         binding: 0,
                         resource: frame.as_entire_binding(),
                     },
-                    view_entry(4, geometry),
+                    view_entry(2, surfaces),
+                    view_entry(4, gathered),
                     view_entry(6, motion),
                     view_entry(7, &history.values[read]),
                     view_entry(8, &history.values[1 - read]),
@@ -697,7 +692,6 @@ pub(super) type BounceInputs<'a> = (Option<&'a wgpu::Buffer>, &'a wgpu::TextureV
 pub(super) struct BounceSource<'a> {
     scene: &'a wgpu::TextureView,
     exposure: &'a [wgpu::Buffer; 2],
-    gathered: wgpu::TextureView,
 }
 
 impl BounceTarget {
@@ -705,10 +699,9 @@ impl BounceTarget {
         device: &wgpu::Device,
         pipelines: &Pipelines,
         frame: &wgpu::Buffer,
-        geometry: &wgpu::TextureView,
+        [surfaces, gathered]: &[wgpu::TextureView; 2],
         motion: &wgpu::TextureView,
-        gathered: &wgpu::TextureView,
-        history: &History,
+        [contact, light]: [&History; 2],
     ) -> [wgpu::BindGroup; 2] {
         let layout = &pipelines.bounce.as_ref().expect("bounce pipelines").1;
         std::array::from_fn(|read| {
@@ -720,11 +713,13 @@ impl BounceTarget {
                         binding: 0,
                         resource: frame.as_entire_binding(),
                     },
-                    view_entry(4, geometry),
+                    view_entry(2, surfaces),
+                    view_entry(4, gathered),
                     view_entry(6, motion),
-                    view_entry(12, &history.values[read]),
-                    view_entry(13, &history.values[1 - read]),
-                    view_entry(14, gathered),
+                    view_entry(7, &contact.values[read]),
+                    view_entry(8, &contact.values[1 - read]),
+                    view_entry(12, &light.values[read]),
+                    view_entry(13, &light.values[1 - read]),
                 ],
             })
         })
@@ -775,35 +770,24 @@ impl SyntheticTargetInputs {
             .as_ref()
             .zip(resources)
             .map(|(pipelines, ids)| {
-                let depth = textures
-                    .texture(&ids.depth)
+                let surfaces = textures
+                    .texture(&ids.surfaces)
                     .ok_or(RenderError::GraphPassMismatch)?;
-                let geometry = textures
-                    .texture(&ids.geometry)
+                let gathered = textures
+                    .texture(&ids.gathered)
                     .ok_or(RenderError::GraphPassMismatch)?;
-                let bounce = ids
-                    .bounce
-                    .as_ref()
-                    .map(|bounce| {
-                        textures
-                            .texture(&bounce.gathered)
-                            .ok_or(RenderError::GraphPassMismatch)
-                            .map(|gathered| BounceSource {
-                                scene,
-                                exposure: &self.exposure_samples,
-                                gathered: gathered
-                                    .create_view(&wgpu::TextureViewDescriptor::default()),
-                            })
-                    })
-                    .transpose()?;
+                let bounce = ids.bounce.is_some().then_some(BounceSource {
+                    scene,
+                    exposure: &self.exposure_samples,
+                });
                 Ok(Target::new(
                     device,
                     pipelines,
                     extent,
                     source,
-                    depth,
-                    geometry.create_view(&wgpu::TextureViewDescriptor::default()),
-                    bounce,
+                    surfaces,
+                    &gathered.create_view(&wgpu::TextureViewDescriptor::default()),
+                    bounce.as_ref(),
                 ))
             })
             .transpose()
@@ -827,7 +811,7 @@ impl OffscreenTarget {
                 &self.device,
                 pipelines,
                 &target.frame,
-                &target.geometry,
+                &target.found,
                 &self.motion_view,
                 &target.history,
             );
@@ -837,10 +821,9 @@ impl OffscreenTarget {
                     &self.device,
                     pipelines,
                     &target.frame,
-                    &target.geometry,
+                    &target.found,
                     &self.motion_view,
-                    &bounce.gathered,
-                    &bounce.history,
+                    [&target.history, &bounce.history],
                 );
             }
             // Light groups bind the history views; rebuild them for the shared pair.
@@ -886,10 +869,14 @@ impl SceneContext<'_> {
                     &target.mips[level as usize - 1],
                 )
             }
-            Stage::Gather => (
-                &prepared.pipelines.stages[2],
-                &target.gather[self.exposure_side.min(target.gather.len() - 1)],
-            ),
+            Stage::Gather => {
+                // Every second place of a row looks around.
+                extent[0] = extent[0].div_ceil(2);
+                (
+                    &prepared.pipelines.stages[2],
+                    &target.gather[self.exposure_side.min(target.gather.len() - 1)],
+                )
+            }
             Stage::Resolve => (&prepared.pipelines.stages[3], &target.resolve[read]),
             Stage::BounceResolve => (
                 &prepared

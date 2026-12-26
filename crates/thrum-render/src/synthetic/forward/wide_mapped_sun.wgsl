@@ -64,7 +64,8 @@ fn distant_visibility(layer: u32, receiver: CascadeReceiver, size: f32, support:
 fn remote_visibility(index: u32, receiver: ShadowReceiver, local: CascadeReceiver, size: f32,
     lower: f32, upper: f32, remote_gap: f32, fine: BlockerSearch) -> f32 {
     let fine_hit = fine.centre_gap > lower && fine.centre_gap <= upper;
-    let nearest = min(remote_gap, select(NO_BLOCKER, fine.centre_gap, fine_hit));
+    var nearest = min(remote_gap, select(NO_BLOCKER, fine.centre_gap, fine_hit));
+    if sun_shares { nearest = nearest_in_quad(nearest); }
     if nearest == NO_BLOCKER { return 1.0; }
     let world_radius = nearest * SUN_TAN_RADIUS;
     let filter_layer = penumbra_layer(index, world_radius);
@@ -72,6 +73,7 @@ fn remote_visibility(index: u32, receiver: ShadowReceiver, local: CascadeReceive
     let radius = clamp(world_radius / filtered.texel_metres, SUN_MIN_FILTER_RADIUS, SUN_SEARCH_TEXELS);
     let visibility = filtered_shadow(filter_layer, filtered, size, radius,
         far_filter_start(lower, nearest, fine), upper);
+    sun_shares = false;
     if remote_gap == NO_BLOCKER && fine_hit && visibility >= 1.0 {
         // A small caster omitted from the broader search keeps its soft core
         // where the fine map saw it in the receiver's own texel.
@@ -82,6 +84,8 @@ fn remote_visibility(index: u32, receiver: ShadowReceiver, local: CascadeReceive
 
 // thrum-wide-mapped-sun: cascade tail
     if search_layer + 1u == u32(shadows.profile.x) {
+        // Each pixel has a support of its own here.
+        sun_shares = false;
         let search_radius = min(far_penumbra_support(remote, size), gap_bound * SUN_TAN_RADIUS / remote.texel_metres);
         if search_radius > SUN_SEARCH_TEXELS {
             // A short hit can determine a contact penumbra without deciding

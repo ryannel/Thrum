@@ -712,15 +712,18 @@ impl super::SyntheticTargetInputs {
                 )
             })
             .transpose()?;
-        if self.probe_volume {
-            super::probe_volume::ProbeVolume::append_graph(
-                &mut graph,
-                &mut prepared_keys,
-                self.key,
-                &rays,
-                &mut accesses,
-            )?;
-        }
+        let probes = self
+            .probe_volume
+            .then(|| {
+                super::probe_volume::ProbeVolume::append_fill(
+                    &mut graph,
+                    &mut prepared_keys,
+                    self.key,
+                    &rays,
+                    &mut accesses,
+                )
+            })
+            .transpose()?;
         let identity_reads = if observation.has_identity() {
             accesses
                 .iter()
@@ -758,14 +761,14 @@ impl super::SyntheticTargetInputs {
             observation,
         )?;
         let screen_occlusion = if let Some((resources, params, history)) = screen_occlusion {
-            let resolve = resources.append(
+            let ends = resources.append(
                 &mut graph,
                 &mut prepared_keys,
                 self.key,
                 (last_opaque, &depth, &motion, params, history),
                 &scene,
             )?;
-            Some((resources, resolve))
+            Some((resources, ends))
         } else {
             None
         };
@@ -829,7 +832,7 @@ impl super::SyntheticTargetInputs {
                 graph.dependency(passes[3], first)?;
             }
         }
-        if let Some((_, resolve)) = &screen_occlusion
+        if let Some((_, [.., resolve])) = &screen_occlusion
             && let Some(first) = late.first
         {
             graph.dependency(*resolve, first)?;
@@ -897,6 +900,15 @@ impl super::SyntheticTargetInputs {
                     .map(|taau| taau.pass),
             ],
         )?;
+        if let Some(filled) = &probes {
+            super::probe_volume::ProbeVolume::append_step(
+                &mut graph,
+                &mut prepared_keys,
+                self.key,
+                filled,
+                &[last_opaque, late.last],
+            )?;
+        }
         let pre_tone = self.pre_tone_input(
             (&scene, &motion, &exposure_sample),
             &temporal,
@@ -1042,7 +1054,7 @@ impl super::SyntheticTargetInputs {
         if let Some(ambient) = ambient {
             graph.dependency(ambient.filter, display_pass)?;
         }
-        if let Some((_, resolve)) = &screen_occlusion {
+        if let Some((_, [.., resolve])) = &screen_occlusion {
             graph.dependency(*resolve, display_pass)?;
         }
         if let Some(copy) = screen_reflection_copy {
@@ -1125,6 +1137,11 @@ impl super::SyntheticTargetInputs {
                 (&depth, &scene, &motion, &reactive, &exposure_sample),
             )?
         };
+        if let Some(stars) = stars {
+            for pass in &for_the_next {
+                graph.dependency(stars, *pass)?;
+            }
+        }
         finalize_observation_night_producers(
             &mut graph,
             observation,

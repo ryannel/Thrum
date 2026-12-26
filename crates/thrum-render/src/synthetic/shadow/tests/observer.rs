@@ -98,17 +98,21 @@ pub(super) fn mapped_sun_pipeline(
         MappedSunFilter::LocalGather
     };
     let source = select_mapped_sun(source, filter);
-    visibility_pipeline(device, source)
+    visibility_pipeline(device, &source)
 }
 
 pub(super) fn secondary_pipeline(device: &wgpu::Device, observer: &str) -> wgpu::ComputePipeline {
     use crate::synthetic::scene_source::{SunShadows, secondary};
     let mut source = secondary(false, false, false, SunShadows::Enabled);
     source.push_str(observer);
-    visibility_pipeline(device, source)
+    visibility_pipeline(device, &source)
 }
 
-fn visibility_pipeline(device: &wgpu::Device, source: String) -> wgpu::ComputePipeline {
+fn visibility_pipeline(device: &wgpu::Device, source: &str) -> wgpu::ComputePipeline {
+    // A compute shader has no neighbours, so every place it asks about does its own work.
+    let source = source
+        .replace("dpdxFine(", "0.0 * (")
+        .replace("dpdyFine(", "0.0 * (");
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("shipping finite Sun shadow observer"),
         source: wgpu::ShaderSource::Wgsl(source.into()),

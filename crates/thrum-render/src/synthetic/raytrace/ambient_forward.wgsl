@@ -24,6 +24,7 @@ fn ambient_contact(input: VertexOutput) -> f32 {
             let weight = spatial.x * spatial.y * ambient_depth_weight(sample.y, z);
             sum += weight * sample.x;
             weight_sum += weight;
+            contact_tap(at, weight);
         }
     }
     if weight_sum > 1e-4 { return clamp(sum / weight_sum, 0.0, 1.0); }

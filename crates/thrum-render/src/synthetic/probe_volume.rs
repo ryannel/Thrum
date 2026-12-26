@@ -2,9 +2,10 @@
 //!
 //! Nested grids of probes follow the camera ([`math`]). A picture takes one step, which updates one
 //! in eight of them, and some out of their turn where the light changes: it asks for their rays, blends the
-//! light those find into what the probes hold and moves probes out of solids. Where no light from before can be right it takes the rest of a
-//! fill as well, so that the first picture of a room is lit. What traces the rays, the device's
-//! hardware or a shader, is the affair of `raytrace::RayBatch`.
+//! light those find into what the probes hold and moves probes out of solids. The next picture is lit by it,
+//! so the step runs beside the last passes of this one and nothing waits for it. Where no light from before
+//! can be right a fill comes before the picture instead, so that the first one of a room is lit. What
+//! traces the rays, the device's hardware or a shader, is the affair of `raytrace::RayBatch`.
 
 use std::collections::BTreeSet;
 use std::fmt::Write;
@@ -65,7 +66,7 @@ pub(crate) enum Stage {
     Trace,
     Blend,
     Write,
-    /// The rest of a fill, and nothing in most pictures.
+    /// The steps of a fill, before the picture's surfaces are lit. In most pictures there are none.
     Fill,
 }
 
@@ -91,11 +92,12 @@ impl Stage {
     }
 }
 
-/// Graph resource handles for the probe volume passes.
-#[derive(Clone)]
+/// What the fill leaves in the frame graph for the picture's own step.
 pub(super) struct GraphResources {
-    #[expect(dead_code, reason = "kept for future graph-level inspection")]
-    pub volume: ResourceId,
+    scene: Access,
+    /// The atlas as the picture's surfaces read it.
+    atlas: ResourceId,
+    fill: usize,
 }
 
 /// The sizes of the volume for its shaders, with the records and the places that go by them.
@@ -136,15 +138,32 @@ pub(crate) fn step_wgsl(parts: &[&str]) -> String {
     source
 }
 
+/// How the invocations that read the volume divide the eight probes round a place.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Readers {
+    /// Each reads all of them.
+    Alone,
+    /// The four pixels of a quad read two each. The shader holds `forward/quad.wgsl`.
+    Quad,
+}
+
 /// WGSL that binds the probe volume in `group` and reads its light. The places are those of the
 /// volume, its atlas and its sampler.
 #[must_use]
-pub(crate) fn read_wgsl(group: u32, [volume, atlas, sampler]: [u32; 3]) -> String {
+pub(crate) fn read_wgsl(
+    group: u32,
+    [volume, atlas, sampler]: [u32; 3],
+    readers: Readers,
+) -> String {
+    let readers = match readers {
+        Readers::Alone => wgsl!("synthetic/probe_volume/alone.wgsl"),
+        Readers::Quad => wgsl!("synthetic/probe_volume/in_quad.wgsl"),
+    };
     format!(
         "{}\n\
          @group({group}) @binding({volume}) var<storage, read> probe_volume: ProbeVolume;\n\
          @group({group}) @binding({atlas}) var probe_atlas: texture_2d_array<f32>;\n\
-         @group({group}) @binding({sampler}) var probe_sampler: sampler;\n{}\n{}",
+         @group({group}) @binding({sampler}) var probe_sampler: sampler;\n{}\n{readers}\n{}",
         records_wgsl(),
         wgsl!("synthetic/probe_volume/atlas.wgsl"),
         wgsl!("synthetic/probe_volume/read.wgsl")
@@ -162,7 +181,7 @@ pub(crate) fn hit_indirect_wgsl(group: u32) -> String {
          fn ray_hit_indirect_irradiance(world_point: vec3<f32>, world_normal: vec3<f32>, seen_from: vec3<f32>) -> vec3<f32> {{\n\
              return probe_irradiance(world_point, world_normal, seen_from, vec3<f32>(0.0));\n\
          }}\n",
-        read_wgsl(group, [0, 1, 2]),
+        read_wgsl(group, [0, 1, 2], Readers::Alone),
     )
 }
 
@@ -237,6 +256,8 @@ pub(in crate::synthetic) struct ProbeVolume {
     /// The probes that each step of the pending picture updates, how many of them are out of their turn,
     /// and the rays for each.
     steps: Vec<[u32; 3]>,
+    /// Whether those steps fill the volume for this very picture.
+    fills: bool,
     config_buffer: wgpu::Buffer,
     /// A [`ProbeVolumeRecord`].
     volume_buffer: wgpu::Buffer,
@@ -443,7 +464,10 @@ impl ProbeVolume {
                         held(false, size_of::<ProbeState>()),
                         states.as_entire_binding(),
                     ),
-                    (held(false, 4), places()),
+                    (
+                        held(false, size_of::<ProbeVolumeRecord>()),
+                        volume_buffer.as_entire_binding(),
+                    ),
                     (
                         held(false, size_of::<RayBatchRequest>()),
                         requests.as_entire_binding(),
@@ -503,6 +527,7 @@ impl ProbeVolume {
             settings,
             schedule: VolumeSchedule::new(),
             steps: Vec::new(),
+            fills: false,
             config_buffer,
             volume_buffer,
             atlas,
@@ -544,19 +569,12 @@ impl ProbeVolume {
             slot[..size_of::<ProbeVolumeConfig>()].copy_from_slice(bytemuck::bytes_of(config));
         }
         queue.write_buffer(&self.config_buffer, 0, slots.as_flattened());
-        // The grids are where they are for all of the picture's steps, and for its readers.
-        if let Some(config) = configs.first() {
-            queue.write_buffer(
-                &self.volume_buffer,
-                0,
-                bytemuck::cast_slice(&config.cascades),
-            );
-            queue.write_buffer(
-                &self.volume_buffer,
-                offset_of!(ProbeVolumeRecord, eye) as u64,
-                bytemuck::bytes_of(&camera.extend(0.0).to_array()),
-            );
-        }
+        queue.write_buffer(
+            &self.volume_buffer,
+            offset_of!(ProbeVolumeRecord, eye) as u64,
+            bytemuck::bytes_of(&camera.extend(0.0).to_array()),
+        );
+        self.fills = configs[0].filling == 1;
         self.steps.clear();
         self.steps.extend(
             configs
@@ -568,13 +586,11 @@ impl ProbeVolume {
     /// Take none of the steps that `update` prepared, for a capture that is never committed: it reads
     /// the light as the last picture left it. Where the probes hold none, or another place's, the
     /// capture fills them for itself and the next picture fills them again.
-    pub(in crate::synthetic) fn hold(&mut self, queue: &wgpu::Queue, cut: bool) {
-        match self.schedule.held().filter(|_| !cut) {
-            Some(cascades) => {
-                self.steps.clear();
-                queue.write_buffer(&self.volume_buffer, 0, bytemuck::cast_slice(&cascades));
-            }
-            None => self.schedule.invalidate(),
+    pub(in crate::synthetic) fn hold(&mut self, cut: bool) {
+        if self.schedule.held() && !cut {
+            self.steps.clear();
+        } else {
+            self.schedule.invalidate();
         }
     }
 
@@ -588,8 +604,8 @@ impl ProbeVolume {
         self.schedule.invalidate();
     }
 
-    /// Declare the probe volume's resources and its ordered compute passes in the frame graph.
-    pub(in crate::synthetic) fn append_graph(
+    /// Declare the volume and what fills it before the picture's surfaces read it.
+    pub(super) fn append_fill(
         graph: &mut FrameGraph,
         keys: &mut BTreeSet<PipelineKey>,
         base: PipelineKey,
@@ -601,26 +617,135 @@ impl ProbeVolume {
             (None, Some(structure)) => Access::new(structure.clone(), 0..1, AccessKind::RayQuery),
             (None, None) => return Err(RenderError::GraphPassMismatch),
         };
-        let persistent = |owner| ResourceScope::History {
-            owner,
+        let volume = Self::volume_resource(graph, base, 0x5056_0001)?;
+        let before = Self::atlas_resource(graph, base, 0x5056_0002)?;
+        let atlas = Self::atlas_resource(graph, base, 0x5056_0003)?;
+        // All four stages for each step.
+        let fill = Self::declare(
+            graph,
+            keys,
+            base,
+            Stage::Fill,
+            vec![
+                scene.clone(),
+                Access::new(volume.clone(), 0..1, AccessKind::StorageWrite),
+                Access::new(before, 0..1, AccessKind::SampledRead),
+                Access::new(atlas.clone(), 0..1, AccessKind::StorageWrite),
+            ],
+        );
+        forward_accesses.push(Access::new(volume.clone(), 0..1, AccessKind::StorageRead));
+        forward_accesses.push(Access::new(atlas.clone(), 0..1, AccessKind::SampledRead));
+        Ok(GraphResources { scene, atlas, fill })
+    }
+
+    /// Declare the picture's own step, which `readers` of the volume come before. A fill takes its place.
+    pub(super) fn append_step(
+        graph: &mut FrameGraph,
+        keys: &mut BTreeSet<PipelineKey>,
+        base: PipelineKey,
+        filled: &GraphResources,
+        readers: &[usize],
+    ) -> Result<(), RenderError> {
+        let mut buffer = |bytes| {
+            let usage = wgpu::BufferUsages::STORAGE;
+            graph.resource(
+                ResourceDescriptor::Buffer { bytes, usage },
+                ResourceScope::Transient,
+            )
+        };
+        let requests = buffer(REQUEST_BYTES)?;
+        let results = buffer(RESULT_BYTES)?;
+        let staged_light = buffer(STAGED_LIGHT_BYTES)?;
+        let staged_distance = buffer(STAGED_DISTANCE_BYTES)?;
+        let stepped = Self::atlas_resource(graph, base, 0x5056_0004)?;
+        let volume = Self::volume_resource(graph, base, 0x5056_0005)?;
+        let access = |resource: &ResourceId, kind| Access::new(resource.clone(), 0..1, kind);
+        let (reads, writes) = (AccessKind::StorageRead, AccessKind::StorageWrite);
+        let generate = Self::declare(
+            graph,
+            keys,
+            base,
+            Stage::Generate,
+            vec![access(&requests, writes)],
+        );
+        // A ray's hit is lit by what the probes held before.
+        let trace = Self::declare(
+            graph,
+            keys,
+            base,
+            Stage::Trace,
+            vec![
+                filled.scene.clone(),
+                access(&requests, reads),
+                access(&filled.atlas, AccessKind::SampledRead),
+                access(&results, writes),
+            ],
+        );
+        let blend = Self::declare(
+            graph,
+            keys,
+            base,
+            Stage::Blend,
+            vec![
+                access(&requests, reads),
+                access(&results, reads),
+                access(&filled.atlas, AccessKind::SampledRead),
+                access(&volume, writes),
+                access(&staged_light, writes),
+                access(&staged_distance, writes),
+            ],
+        );
+        Self::declare(
+            graph,
+            keys,
+            base,
+            Stage::Write,
+            vec![
+                access(&staged_light, reads),
+                access(&staged_distance, reads),
+                access(&stepped, writes),
+            ],
+        );
+        for reader in readers {
+            graph.dependency(*reader, generate)?;
+        }
+        for pass in [trace, blend] {
+            graph.select_producer(filled.fill, pass, &filled.atlas)?;
+        }
+        Ok(())
+    }
+
+    fn persistent(base: PipelineKey, owner: u32) -> ResourceScope {
+        ResourceScope::History {
+            owner: owner.into(),
             epoch: base.device_generation,
             initialized: true,
-        };
-        let mut buffer = |bytes, scope| {
-            let usage = wgpu::BufferUsages::STORAGE;
-            graph.resource(ResourceDescriptor::Buffer { bytes, usage }, scope)
-        };
-        let volume = buffer(
-            size_of::<ProbeVolumeRecord>() as u64,
-            persistent(0x5056_0001),
-        )?;
-        let requests = buffer(REQUEST_BYTES, ResourceScope::Transient)?;
-        let results = buffer(RESULT_BYTES, ResourceScope::Transient)?;
-        let staged_light = buffer(STAGED_LIGHT_BYTES, ResourceScope::Transient)?;
-        let staged_distance = buffer(STAGED_DISTANCE_BYTES, ResourceScope::Transient)?;
-        // The atlas as the last picture left it, after this one's step and after the rest of a fill.
-        let mut atlas = |owner| {
-            let descriptor = ResourceDescriptor::Texture {
+        }
+    }
+
+    /// Where the grids and the probes are, after a fill or after the picture's own step.
+    fn volume_resource(
+        graph: &mut FrameGraph,
+        base: PipelineKey,
+        owner: u32,
+    ) -> Result<ResourceId, RenderError> {
+        Ok(graph.resource(
+            ResourceDescriptor::Buffer {
+                bytes: size_of::<ProbeVolumeRecord>() as u64,
+                usage: wgpu::BufferUsages::STORAGE,
+            },
+            Self::persistent(base, owner),
+        )?)
+    }
+
+    /// The atlas as the last picture left it, after a fill, or after the picture's own step.
+    fn atlas_resource(
+        graph: &mut FrameGraph,
+        base: PipelineKey,
+        owner: u32,
+    ) -> Result<ResourceId, RenderError> {
+        Ok(graph.resource(
+            ResourceDescriptor::Texture {
                 dimension: crate::graph::TextureKind::D2,
                 width: ATLAS_WIDTH,
                 height: ATLAS_HEIGHT,
@@ -629,73 +754,29 @@ impl ProbeVolume {
                 samples: 1,
                 format: ATLAS_FORMAT,
                 usage: ATLAS_USAGE,
-            };
-            graph.resource(descriptor, persistent(owner))
-        };
-        let before = atlas(0x5056_0002)?;
-        let stepped = atlas(0x5056_0003)?;
-        let filled = atlas(0x5056_0004)?;
+            },
+            Self::persistent(base, owner),
+        )?)
+    }
 
-        let mut declare = |stage: Stage, accesses| {
-            let key = PipelineRole::ProbeVolume(stage.slot()).key(base);
-            keys.insert(key);
-            graph.declare(
-                PassKey::ProbeVolume(stage),
-                PassBody {
-                    scope: PassScope::View(1),
-                    pipeline: Some(key),
-                    accesses,
-                    external_side_effect: true,
-                },
-            );
-        };
-
-        let access = |resource: &ResourceId, kind| Access::new(resource.clone(), 0..1, kind);
-        let (reads, writes) = (AccessKind::StorageRead, AccessKind::StorageWrite);
-        declare(Stage::Generate, vec![access(&requests, writes)]);
-        // A ray's hit is lit by what the probes held before.
-        declare(
-            Stage::Trace,
-            vec![
-                scene.clone(),
-                access(&requests, reads),
-                access(&before, AccessKind::SampledRead),
-                access(&results, writes),
-            ],
-        );
-        declare(
-            Stage::Blend,
-            vec![
-                access(&requests, reads),
-                access(&results, reads),
-                access(&before, AccessKind::SampledRead),
-                access(&volume, writes),
-                access(&staged_light, writes),
-                access(&staged_distance, writes),
-            ],
-        );
-        declare(
-            Stage::Write,
-            vec![
-                access(&staged_light, reads),
-                access(&staged_distance, reads),
-                access(&stepped, writes),
-            ],
-        );
-        // All four again for each further step of a fill.
-        declare(
-            Stage::Fill,
-            vec![
-                scene,
-                access(&volume, reads),
-                access(&stepped, AccessKind::SampledRead),
-                access(&filled, writes),
-            ],
-        );
-        forward_accesses.push(access(&volume, reads));
-        forward_accesses.push(access(&filled, AccessKind::SampledRead));
-
-        Ok(GraphResources { volume })
+    fn declare(
+        graph: &mut FrameGraph,
+        keys: &mut BTreeSet<PipelineKey>,
+        base: PipelineKey,
+        stage: Stage,
+        accesses: Vec<Access>,
+    ) -> usize {
+        let key = PipelineRole::ProbeVolume(stage.slot()).key(base);
+        keys.insert(key);
+        graph.declare(
+            PassKey::ProbeVolume(stage),
+            PassBody {
+                scope: PassScope::View(1),
+                pipeline: Some(key),
+                accesses,
+                external_side_effect: true,
+            },
+        )
     }
 
     pub(in crate::synthetic) fn encode(
@@ -705,13 +786,14 @@ impl ProbeVolume {
         compiled: &CompiledPass,
     ) -> Result<(), RenderError> {
         let fill = [Stage::Generate, Stage::Trace, Stage::Blend, Stage::Write];
-        let (stages, steps) = match stage {
-            Stage::Fill => (&fill[..], self.steps.get(1..).unwrap_or_default()),
-            _ => (&[stage][..], self.steps.get(..1).unwrap_or_default()),
-        };
-        if stage == Stage::Fill && steps.is_empty() {
+        if stage == Stage::Fill && (!self.fills || self.steps.is_empty()) {
             return Ok(());
         }
+        let (stages, steps) = match stage {
+            Stage::Fill => (&fill[..], &self.steps[..]),
+            _ if self.fills => (&[stage][..], &[][..]),
+            _ => (&[stage][..], &self.steps[..]),
+        };
         let scene = if stages.contains(&Stage::Trace) {
             Some(self.ray_batch.scene_groups(frame)?)
         } else {
@@ -724,14 +806,15 @@ impl ProbeVolume {
                 frame.timings.as_deref_mut(),
             )?
             .ok_or(RenderError::GraphPassMismatch)?;
-        let offsets = (0_u32..)
-            .step_by(CONFIG_STRIDE)
-            .skip(usize::from(stage == Stage::Fill));
-        for (offset, &[probes, hurried, rays]) in offsets.zip(steps) {
+        let offsets = (0_u32..).step_by(CONFIG_STRIDE);
+        for (step, (offset, &[probes, hurried, rays])) in offsets.zip(steps).enumerate() {
             for stage in stages {
                 match (stage, &scene) {
                     (Stage::Generate, _) => {
-                        (self.enter).dispatch(&mut pass, offset, TOTAL_PROBES.div_ceil(64));
+                        // Cells enter once. All steps of a fill and its readers know the volume is new.
+                        if step == 0 {
+                            (self.enter).dispatch(&mut pass, offset, TOTAL_PROBES.div_ceil(64));
+                        }
                         if hurried > 0 {
                             self.choose.dispatch(&mut pass, offset, hurried);
                         }
@@ -803,7 +886,13 @@ mod tests {
             Shader::ProbeVolumeGenerate.source(),
             Shader::ProbeVolumeBlend.source(),
             Shader::ProbeVolumeWrite.source(),
-            read_wgsl(1, FORWARD_SLOTS).into(),
+            read_wgsl(1, FORWARD_SLOTS, Readers::Alone).into(),
+            [
+                wgsl!("synthetic/forward/quad.wgsl"),
+                &read_wgsl(1, FORWARD_SLOTS, Readers::Quad),
+            ]
+            .concat()
+            .into(),
         ] {
             let module = wgpu::naga::front::wgsl::parse_str(&source)
                 .unwrap_or_else(|error| panic!("{}", error.emit_to_string(&source)));

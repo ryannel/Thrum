@@ -40,11 +40,13 @@ pub const MOVED_RANGE: [f32; 2] = [0.01, 0.03];
 /// at the surface, which clears the depth image's own error at a grazing angle.
 const MIN_LIFT_METRES: f32 = 0.03;
 const LIFT_PIXELS: f32 = 1.5;
-/// Side of the tiles the copy keeps the nearest and farthest depth of, and its workgroup.
+/// Side of the tiles the copy keeps the nearest and farthest depth of.
 const TILE: u32 = 8;
+/// Side of the blocks of tiles that it keeps them of too, one to a workgroup.
+const BLOCK: u32 = 64;
 const FRAME_BYTES: u64 = size_of::<ScreenReflectionFrame>() as u64;
 const EXPOSURE_BYTES: u64 = 16;
-const IMAGE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Float;
+const IMAGE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg32Uint;
 const COMPUTE: wgpu::ShaderStages = wgpu::ShaderStages::COMPUTE;
 const FRAGMENT: wgpu::ShaderStages = wgpu::ShaderStages::FRAGMENT;
 
@@ -130,7 +132,8 @@ pub struct MarchSurface {
 #[derive(Debug)]
 pub struct DepthImage {
     depth: Vec<f32>,
-    tiles: Vec<[f32; 2]>,
+    /// The nearest and farthest depth of each tile, and of each block.
+    tiles: [Vec<[f32; 2]>; 2],
     extent: [u32; 2],
     view_proj: Mat4,
     inverse: Mat4,
@@ -144,16 +147,19 @@ impl DepthImage {
         if extent.contains(&0) || depth.len() != extent[0] as usize * extent[1] as usize {
             return None;
         }
-        let across = extent[0].div_ceil(TILE);
-        let mut tiles = vec![[0.0_f32, 2.0]; (across * extent[1].div_ceil(TILE)) as usize];
-        for (index, &z) in (0_u32..).zip(&depth) {
-            let (x, y) = (index % extent[0], index / extent[0]);
-            let tile = &mut tiles[(y / TILE * across + x / TILE) as usize];
-            tile[0] = tile[0].max(z);
-            if z > 0.0 {
-                tile[1] = tile[1].min(z);
+        let tiles = [TILE, BLOCK].map(|side| {
+            let across = extent[0].div_ceil(side);
+            let mut tiles = vec![[0.0_f32, 2.0]; (across * extent[1].div_ceil(side)) as usize];
+            for (index, &z) in (0_u32..).zip(&depth) {
+                let (x, y) = (index % extent[0], index / extent[0]);
+                let tile = &mut tiles[(y / side * across + x / side) as usize];
+                tile[0] = tile[0].max(z);
+                if z > 0.0 {
+                    tile[1] = tile[1].min(z);
+                }
             }
-        }
+            tiles
+        });
         Some(Self {
             depth,
             tiles,
@@ -235,66 +241,84 @@ impl DepthImage {
             return None;
         }
 
-        let tile_size = TILE as f32;
         let ahead = Vec2::new(f32::from(dpx.x >= 0.0), f32::from(dpx.y >= 0.0));
-        let across = self.extent[0].div_ceil(TILE);
+        let place = |t: f32| px0 + dpx * t;
+        // What to ask for after a step: a new block, or else a tile.
+        let next = |from: f32, to: f32| {
+            let block = |t| (place(t) / BLOCK as f32).floor();
+            if block(from) == block(to) {
+                TILE
+            } else {
+                BLOCK
+            }
+        };
         let mut t = t_begin + 0.5 * dt;
         let (mut t_before, mut z_before) = (t_begin, z0 + dz * t_begin);
-        let mut used = 0;
-        while t < t_end && used < budget {
-            let tile = ((px0 + dpx * t) / tile_size).floor();
-            let leave = ((tile + ahead) * tile_size - px0) / dpx;
-            let t_leave = (leave.min_element().max(t) + 0.02 * dt).min(t_end);
-            let z_leave = z0 + dz * t_leave;
-            let [x, y] = self.pixel(tile * tile_size);
-            let [nearest, farthest] = self.tiles[(y / TILE * across + x / TILE) as usize];
-            used += 1;
-            let in_front = z_before.min(z_leave) > nearest;
-            let behind = self.view_depth(z_before.max(z_leave))
-                > self.view_depth(farthest) + THICKNESS_METRES;
-            if nearest <= 0.0 || in_front || behind {
-                t = t_leave;
-                t_before = (t_leave - dt).max(t_begin);
-                z_before = z0 + dz * t_before;
+        let (mut side, mut t_walked) = (TILE, 0.0);
+        for used in 0..budget {
+            if t >= t_end {
+                break;
+            }
+            let from = t;
+            if side > 1 {
+                let size = side as f32;
+                let cell = (place(t) / size).floor();
+                let leave = ((cell + ahead) * size - px0) / dpx;
+                let t_leave = (leave.min_element().max(t) + 0.02 * dt).min(t_end);
+                let z_leave = z0 + dz * t_leave;
+                let [x, y] = self.pixel(cell * size);
+                let across = self.extent[0].div_ceil(side);
+                let [nearest, farthest] =
+                    self.tiles[usize::from(side == BLOCK)][(y / side * across + x / side) as usize];
+                let in_front = z_before.min(z_leave) > nearest;
+                let behind = self.view_depth(z_before.max(z_leave))
+                    > self.view_depth(farthest) + THICKNESS_METRES;
+                if nearest <= 0.0 || in_front || behind {
+                    t = t_leave;
+                    t_before = (t_leave - dt).max(t_begin);
+                    z_before = z0 + dz * t_before;
+                    side = next(from, t);
+                } else {
+                    side = if side == BLOCK { TILE } else { 1 };
+                    t_walked = t_leave;
+                }
                 continue;
             }
-            while t < t_leave && used < budget {
-                let z = z0 + dz * t;
-                let place = px0 + dpx * t;
-                let pixel = self.pixel(place);
-                let scene = self.depth[(pixel[1] * self.extent[0] + pixel[0]) as usize];
-                used += 1;
-                if scene > 0.0
-                    && z <= scene
-                    && self.view_depth(z_before.max(z)) <= self.view_depth(scene) + THICKNESS_METRES
-                {
-                    let to_ndc = |at: Vec2, z: f32| {
-                        Vec3::new(at.x / extent.x * 2.0 - 1.0, 1.0 - at.y / extent.y * 2.0, z)
+            let z = z0 + dz * t;
+            let pixel = self.pixel(place(t));
+            let scene = self.depth[(pixel[1] * self.extent[0] + pixel[0]) as usize];
+            if scene > 0.0
+                && z <= scene
+                && self.view_depth(z_before.max(z)) <= self.view_depth(scene) + THICKNESS_METRES
+            {
+                let to_ndc = |at: Vec2, z: f32| {
+                    Vec3::new(at.x / extent.x * 2.0 - 1.0, 1.0 - at.y / extent.y * 2.0, z)
+                };
+                let centre = Vec2::new(pixel[0] as f32 + 0.5, pixel[1] as f32 + 0.5);
+                let world = self.world(to_ndc(centre, scene));
+                let ray_world = self.world(to_ndc(place(t), z));
+                if (world - origin).dot(normal) > 0.25 * (ray_world - origin).dot(normal) {
+                    let t_hit = if z_before > scene {
+                        let part = ((z_before - scene) / (z_before - z).max(1e-20)).clamp(0.0, 1.0);
+                        t_before + (t - t_before) * part
+                    } else {
+                        t
                     };
-                    let centre = Vec2::new(pixel[0] as f32 + 0.5, pixel[1] as f32 + 0.5);
-                    let world = self.world(to_ndc(centre, scene));
-                    let ray_world = self.world(to_ndc(place, z));
-                    if (world - origin).dot(normal) > 0.25 * (ray_world - origin).dot(normal) {
-                        let t_hit = if z_before > scene {
-                            let part =
-                                ((z_before - scene) / (z_before - z).max(1e-20)).clamp(0.0, 1.0);
-                            t_before + (t - t_before) * part
-                        } else {
-                            t
-                        };
-                        let uv = (px0 + dpx * t_hit) / extent;
-                        return Some(MarchHit {
-                            uv: [uv.x, uv.y],
-                            pixel: self.pixel(uv * extent),
-                            reach: p0.distance(world) / MAX_DISTANCE,
-                            depth: scene,
-                            spent: used as f32 / budget as f32,
-                        });
-                    }
+                    let uv = place(t_hit) / extent;
+                    return Some(MarchHit {
+                        uv: [uv.x, uv.y],
+                        pixel: self.pixel(uv * extent),
+                        reach: p0.distance(world) / MAX_DISTANCE,
+                        depth: scene,
+                        spent: (used + 1) as f32 / budget as f32,
+                    });
                 }
-                t_before = t;
-                z_before = z;
-                t += dt;
+            }
+            t_before = t;
+            z_before = z;
+            t += dt;
+            if t >= t_walked {
+                side = next(from, t);
             }
         }
         None
@@ -318,7 +342,7 @@ pub(super) fn light_layout_entries() -> [wgpu::BindGroupLayoutEntry; 3] {
             binding: slots::REFLECTION_IMAGE,
             visibility: FRAGMENT,
             ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                sample_type: wgpu::TextureSampleType::Uint,
                 view_dimension: wgpu::TextureViewDimension::D2,
                 multisampled: false,
             },
@@ -340,7 +364,8 @@ pub(super) fn light_layout_entries() -> [wgpu::BindGroupLayoutEntry; 3] {
 /// The march, with the kept frame's exposure read from where the light group has it.
 fn march_source(charts: ChartBindings) -> String {
     format!(
-        "{}\n@group(1) @binding({binding}) var<{space}> reflection_exposure: vec4<f32>;\n",
+        "{}{}\n@group(1) @binding({binding}) var<{space}> reflection_exposure: vec4<f32>;\n",
+        crate::shaders::wgsl!("synthetic/screen_reflection/kept.wgsl"),
         crate::shaders::wgsl!("synthetic/screen_reflection/march.wgsl"),
         binding = slots::REFLECTION_EXPOSURE,
         space = charts.space(slots::REFLECTION_EXPOSURE),
@@ -557,7 +582,11 @@ impl Pipelines {
             layout: Some(&pipeline_layout),
             module: &module,
             entry_point: Some("copy_frame"),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            // Each pixel writes its depth before anybody reads one.
+            compilation_options: wgpu::PipelineCompilationOptions {
+                zero_initialize_workgroup_memory: false,
+                ..Default::default()
+            },
             cache: None,
         });
         Self { copy, layout }
@@ -643,7 +672,12 @@ impl ScreenReflection {
                 turn,
                 u32::from(old.is_some() && loads > 0),
             ],
-            drawn_tile_row: [drawn[0], drawn[1], target.extent[1], 0],
+            drawn_tile_row: [
+                drawn[0],
+                drawn[1],
+                target.extent[1],
+                target.extent[0].div_ceil(TILE),
+            ],
             params: [
                 ROUGHNESS_LIMIT * share.sqrt(),
                 loads as f32,
@@ -665,9 +699,10 @@ impl ScreenReflection {
     }
 }
 
-/// Rows of the kept image: the frame, then its tiles.
-fn kept_rows(extent: [u32; 2]) -> u32 {
-    extent[1] + extent[1].div_ceil(TILE)
+/// Size of the kept image: the frame, below it its tiles, and beside those their blocks.
+fn kept_extent(extent: [u32; 2]) -> [u32; 2] {
+    let beside = extent[0].div_ceil(TILE) + extent[0].div_ceil(BLOCK);
+    [extent[0].max(beside), extent[1] + extent[1].div_ceil(TILE)]
 }
 
 /// Graph resource IDs for the view's kept frame image (colour + depth) and exposure.
@@ -683,11 +718,12 @@ impl Resources {
         extent: [u32; 2],
         forward: &mut Vec<Access>,
     ) -> Result<Self, RenderError> {
+        let [width, height] = kept_extent(extent);
         let image = graph.resource(
             ResourceDescriptor::Texture {
                 dimension: TextureKind::D2,
-                width: extent[0],
-                height: kept_rows(extent),
+                width,
+                height,
                 layers: 1,
                 mips: 1,
                 samples: 1,
@@ -791,9 +827,10 @@ impl Target {
         sources: [&wgpu::TextureView; 3],
         exposure_buffers: &[wgpu::Buffer; 2],
     ) -> Self {
+        let [width, height] = kept_extent(extent);
         let size = wgpu::Extent3d {
-            width: extent[0],
-            height: kept_rows(extent),
+            width,
+            height,
             depth_or_array_layers: 1,
         };
         let image_texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -996,8 +1033,8 @@ impl super::SceneContext<'_> {
         pass.set_pipeline(&reflections.pipelines.copy);
         pass.set_bind_group(0, &target.copy_groups[self.exposure_side], &[]);
         pass.dispatch_workgroups(
-            target.extent[0].div_ceil(TILE),
-            target.extent[1].div_ceil(TILE),
+            self.target.drawn[0].div_ceil(BLOCK),
+            self.target.drawn[1].div_ceil(BLOCK),
             1,
         );
         Ok(())
@@ -1444,7 +1481,12 @@ mod tests {
         .expect("copy wgsl validate");
 
         // 2. Validate ScreenReflectionFrame struct size & field offsets in WGSL.
-        let march_src = march_source(ChartBindings::Uniform);
+        let march_src = [
+            "struct Eye { camera_xyz_time: vec4<f32> }\nvar<private> view: Eye;\n",
+            crate::shaders::wgsl!("synthetic/forward/quad.wgsl"),
+            &march_source(ChartBindings::Uniform),
+        ]
+        .concat();
         let march_mod = naga::front::wgsl::parse_str(&march_src)
             .unwrap_or_else(|e| panic!("march wgsl parse: {}", e.emit_to_string(&march_src)));
         let (_, frame_ty) = march_mod

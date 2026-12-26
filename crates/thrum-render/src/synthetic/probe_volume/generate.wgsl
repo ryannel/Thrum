@@ -13,7 +13,7 @@ const TAU: f32 = 6.28318530718;
 
 @group(0) @binding(0) var<uniform> probe_config: ProbeVolumeConfig;
 @group(0) @binding(1) var<storage, read_write> probe_states: array<ProbeState>;
-@group(0) @binding(2) var<storage, read_write> probe_places: array<u32>;
+@group(0) @binding(2) var<storage, read_write> volume: ProbeVolume;
 @group(0) @binding(3) var<storage, read_write> ray_requests: array<RayBatchRequest>;
 
 fn fibonacci_direction(ray_index: u32, ray_count: u32) -> vec3<f32> {
@@ -32,11 +32,13 @@ fn enter(@builtin(global_invocation_id) gid: vec3<u32>) {
         return;
     }
     let c = probe_config.cascades[idx / PROBES_IN_CASCADE];
+    // From here on readers find the grids where this picture has them.
+    if idx % PROBES_IN_CASCADE == 0u { volume.cascades[idx / PROBES_IN_CASCADE] = c; }
     let before = probe_cell(idx) - c.prev_origin_cell;
     if probe_config.schedule.w != 0u || c.reset != 0u
         || any(before < vec3<i32>(0)) || any(before >= vec3<i32>(PROBE_GRID)) {
         probe_states[idx] = ProbeState(vec3<f32>(0.0), PROBE_STATE_NEW, vec4<f32>(0.0), 0.0, 0.0, 0u, 0u, vec4<f32>(0.0));
-        probe_places[idx] = PROBE_STATE_NEW;
+        volume.places[idx] = PROBE_STATE_NEW;
     }
 }
 

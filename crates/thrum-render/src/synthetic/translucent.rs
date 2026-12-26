@@ -298,12 +298,10 @@ pub fn compose_translucent(mut source: String) -> String {
     // 4. Update the diffuse term in every environment evaluation (clear, overlay, probes, plain)
     //    so near-side diffuse scales by (1 - t) and far-side reads `ambient_irradiance(-n, ...)`.
     let env_plain = "return ao*(1.0-metalness)*base*ambient_irradiance(n,world_position,pixel_position)/3.14159265359;";
-    let env_plain_rep = "let translucent_t=clamp(transmission.w,0.0,1.0);\n    var diffuse=(1.0-translucent_t)*ao*(1.0-metalness)*base*ambient_irradiance(n,world_position,pixel_position)/3.14159265359;\n    if translucent_t>0.0 {\n        diffuse+=translucent_t*transmission.rgb*ao*(1.0-metalness)*base*ambient_irradiance(-n,world_position,pixel_position)/3.14159265359;\n    }\n    return diffuse;";
-    let env_std = "    let diffuse=ao*(1.0-metalness)*base*(vec3(1.0)-ess)*ambient_irradiance(n,world_position,pixel_position)/3.14159265359;";
-    let env_std_rep = "    let translucent_t=clamp(transmission.w,0.0,1.0);\n    var diffuse=(1.0-translucent_t)*ao*(1.0-metalness)*base*(vec3(1.0)-ess)*ambient_irradiance(n,world_position,pixel_position)/3.14159265359;\n    if translucent_t>0.0 {\n        diffuse+=translucent_t*transmission.rgb*ao*(1.0-metalness)*base*(vec3(1.0)-ess)*ambient_irradiance(-n,world_position,pixel_position)/3.14159265359;\n    }";
-    let env_probes =
-        "    let diffuse=ao*(1.0-metalness)*base*(vec3(1.0)-ess)*far_field_probe/3.14159265359;";
-    let env_probes_rep = "    let translucent_t=clamp(transmission.w,0.0,1.0);\n    var diffuse=(1.0-translucent_t)*ao*(1.0-metalness)*base*(vec3(1.0)-ess)*far_field_probe/3.14159265359;\n    if translucent_t>0.0 {\n        diffuse+=translucent_t*transmission.rgb*ao*(1.0-metalness)*base*(vec3(1.0)-ess)*ambient_irradiance(-n,world_position,pixel_position)/3.14159265359;\n    }";
+    let env_plain_rep = "let translucent_t=clamp(transmission.w,0.0,1.0);\n    var diffuse=(1.0-translucent_t)*ao*(1.0-metalness)*base*ambient_irradiance(n,world_position,pixel_position)/3.14159265359;\n    quad_enter(pixel_position);\n    if quad_any(translucent_t>0.0) {\n        diffuse+=translucent_t*transmission.rgb*ao*(1.0-metalness)*base*ambient_irradiance(-n,world_position,pixel_position)/3.14159265359;\n    }\n    return diffuse;";
+    let env_std =
+        "    let diffuse=ao*(1.0-metalness)*base*(vec3(1.0)-ess)*far_field/3.14159265359;";
+    let env_std_rep = "    let translucent_t=clamp(transmission.w,0.0,1.0);\n    var diffuse=(1.0-translucent_t)*ao*(1.0-metalness)*base*(vec3(1.0)-ess)*far_field/3.14159265359;\n    quad_enter(pixel_position);\n    if quad_any(translucent_t>0.0) {\n        diffuse+=translucent_t*transmission.rgb*ao*(1.0-metalness)*base*(vec3(1.0)-ess)*ambient_irradiance(-n,world_position,pixel_position)/3.14159265359;\n    }";
     let mut env_replaced = 0usize;
     if source.contains(env_plain) {
         env_replaced += source.matches(env_plain).count();
@@ -312,10 +310,6 @@ pub fn compose_translucent(mut source: String) -> String {
     if source.contains(env_std) {
         env_replaced += source.matches(env_std).count();
         source = splice_all(&source, env_std, env_std_rep);
-    }
-    if source.contains(env_probes) {
-        env_replaced += source.matches(env_probes).count();
-        source = splice_all(&source, env_probes, env_probes_rep);
     }
     assert!(
         env_replaced > 0,

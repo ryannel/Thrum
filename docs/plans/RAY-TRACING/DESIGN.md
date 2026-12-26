@@ -37,12 +37,12 @@ of its own instead, for the light at a hit alone.
 
 1. The `RayStructureBuild` pass writes one instance for each entity at the pose this frame draws, asks every
    contribution for its placements through `ray_instances`, and rebuilds the scene structure whole.
-2. The probe volume traces its batch, if the scene has one.
+2. Where the scene's light probes hold no light yet, their batches are traced to fill them.
 3. Compute traces the maps round the lamps that are due one.
 4. The light step shades. Hard Sun traces here, lamps read their maps, and soft Sun and occlusion read what the last frame
    published.
 5. After the opaque pass, compute traces and filters this frame's Sun and occlusion for the next frame to read. When
-   both run they share one trace pass, `combined_visibility.wgsl`.
+   both run they share one trace pass, `combined_visibility.wgsl`. The probe volume traces the batch of its next step.
 
 ### Who owns each kind of state
 
@@ -163,7 +163,7 @@ it was traced, so a lamp that waits its turn keeps the shadow it had. A lamp pas
 that is due are drawn on the six faces of a cube, all in one depth image, and compute folds the faces into the map.
 
 - **The maps are in a storage buffer** with the lamps they belong to. The forward pass of a portable device already fills
-  its 16 images and 12 uniform buffers when it is wet and cloudy.
+  the 16 images and 12 uniform buffers that WebGPU promises when it is wet and cloudy.
 - **A map whose surroundings stand still is not drawn again.** The CPU keeps a hash of the casters round each lamp. After
   a change it draws four more pictures' worth, because one of them may never be submitted.
 - **A contribution that casts is drawn for every lamp that is due** through `draw_lamp_shadow`, since nothing says when what

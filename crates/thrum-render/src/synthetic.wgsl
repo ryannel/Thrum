@@ -411,14 +411,44 @@ fn filter_outline(layer: u32, receiver: CascadeReceiver, size: f32, radius: f32,
 // shifted outline in that same coordinate system before averaging coverage.
 fn filtered_shadow(index: u32, receiver: CascadeReceiver, size: f32, radius: f32,
     lower: f32, upper: f32) -> f32 {
-    var visible = filter_outline(index, receiver, size, radius, lower, upper, vec2(0.0));
-    if shadows.cascade_metrics[index].x > SUN_OUTLINE_RADIUS { return visible; }
+    if sun_shares && radius <= SUN_MIN_FILTER_RADIUS {
+        // No ray met a blocker. The footprint is small then, and where the four pixels each find a quarter
+        // of it lit, all of it is.
+        let corner = floor(receiver.uv * size - SUN_MIN_FILTER_RADIUS) + 2.0 * quad_place;
+        if !quad_any(any(filter_cell(index, receiver, corner, size, lower, upper, vec2(0.0)) < vec4(1.0))) {
+            return 1.0;
+        }
+    }
+    if shadows.cascade_metrics[index].x > SUN_OUTLINE_RADIUS {
+        return filter_outline(index, receiver, size, radius, lower, upper, vec2(0.0));
+    }
     let first = u32(shadows.profile.w) + 3u * index;
-    for (var sample = 0u; sample < 3u; sample++) {
-        visible += filter_outline(first + sample, receiver, size, radius, lower, upper,
-            SUN_OUTLINE_PHASES[sample]);
+    // The pixels of a quad each begin with another outline. Where all four stand in the light, or in the
+    // dark, so does everything near them, and the other outlines have nothing to add.
+    let own = select(0u, quad_number(), sun_shares);
+    var visible = 0.0;
+    for (var turn = 0u; turn < 4u; turn++) {
+        let outline = (own + turn) & 3u;
+        visible += filter_outline(select(first + outline - 1u, index, outline == 0u), receiver, size, radius,
+            lower, upper, select(SUN_OUTLINE_PHASES[max(outline, 1u) - 1u], vec2(0.0), outline == 0u));
+        if sun_shares && turn == 0u {
+            let says = quad_sum(vec4(select(0.0, 1.0, visible > 0.0), select(0.0, 1.0, visible < 0.9999), 0.0, 0.0));
+            if says.x < 0.5 { return 0.0; }
+            if says.y < 0.5 { return 1.0; }
+        }
     }
     return visible * 0.25;
+}
+
+// Whether the footprint of a quad whose rays were all blocked holds no light: each of its pixels reads
+// eight texels, spread over it. That is what the filter would find in the middle of a shadow.
+fn all_dark(index: u32, receiver: CascadeReceiver, size: f32, radius: f32, upper: f32) -> bool {
+    let turn = quad_number();
+    let first = floor(receiver.uv * size + SHADOW_DISK[(8u * turn + 3u) % 32u] * radius - 0.5);
+    let second = floor(receiver.uv * size + SHADOW_DISK[(8u * turn + 7u) % 32u] * radius - 0.5);
+    let lit = filter_cell(index, receiver, first, size, 0.0, upper, vec2(0.0))
+        + filter_cell(index, receiver, second, size, 0.0, upper, vec2(0.0));
+    return !quad_any(any(lit > vec4(0.0)));
 }
 
 struct BlockerSearch {
@@ -427,14 +457,21 @@ struct BlockerSearch {
     covered: bool,
 };
 
+// Whether the four pixels of a quad search the Sun's maps together. Only while all four go the same way:
+// `sun_met` begins it, and whatever goes on for a single pixel ends it.
+var<private> sun_shares: bool = false;
+
 // The scalar and gather filters share one search. The fine map can
 // join the two adjacent depth ranges only if all nine rays are blocked.
+// The pixels of a quad each send the middle ray and two of the eight round it.
 fn nearest_blocker(index: u32, receiver: CascadeReceiver, size: f32, radius: f32, lower: f32,
     upper: f32) -> BlockerSearch {
     var nearest = NO_BLOCKER;
     var centre_gap = 0.0;
     var covered = true;
-    for (var tap = 0u; tap < 9u; tap++) {
+    let rays = select(9u, 3u, sun_shares);
+    for (var ray = 0u; ray < rays; ray++) {
+        let tap = select(ray, 4u * ray - 3u + quad_number(), sun_shares && ray > 0u);
         let offset = select(SHADOW_DISK[(tap * 4u + 1u) % 32u], vec2(0.0), tap == 0u);
         let pixel = receiver.uv * size + offset * radius;
         if any(pixel < vec2(0.0)) || any(pixel >= vec2(size)) {
@@ -446,15 +483,29 @@ fn nearest_blocker(index: u32, receiver: CascadeReceiver, size: f32, radius: f32
         covered = covered && gap > 0.0 && gap <= 2.0 * upper;
         if gap > lower && gap <= upper { nearest = min(nearest, gap); }
     }
+    if sun_shares {
+        nearest = nearest_in_quad(nearest);
+        covered = !quad_any(!covered);
+    }
     return BlockerSearch(nearest, centre_gap, covered);
+}
+
+// The nearest of what the four pixels found, or `NO_BLOCKER` for all.
+fn nearest_in_quad(gap: f32) -> f32 {
+    // As the slope of a distance of 1e30 is nothing but that, compare how close they are.
+    var close = select(1.0 / max(gap, 1e-6), 0.0, gap >= NO_BLOCKER);
+    close = max(close, close + (1.0 - 2.0 * quad_place.x) * dpdxFine(close));
+    close = max(close, close + (1.0 - 2.0 * quad_place.y) * dpdyFine(close));
+    return select(1.0 / max(close, 1e-20), NO_BLOCKER, close <= 0.0);
 }
 
 fn penumbra_layer(first: u32, world_radius: f32) -> u32 {
     let last = u32(shadows.profile.x) - 1u;
     var layer = first;
-    while layer < last && shadows.cascade_metrics[layer].y * SUN_SEARCH_TEXELS < world_radius {
-        layer += 1u;
+    for (; layer < last; layer++) {
+        if shadows.cascade_metrics[layer].y * SUN_SEARCH_TEXELS >= world_radius { break; }
     }
+    if sun_shares { layer = u32(quad_first(vec3(f32(layer))).x); }
     return layer;
 }
 
@@ -470,9 +521,9 @@ fn far_filter_start(split: f32, nearest: f32, fine: BlockerSearch) -> f32 {
 fn cascade_visibility(index: u32, receiver: ShadowReceiver) -> f32 {
     let size = f32(textureDimensions(shadow_maps).x);
     let local = cascade_receiver(index, receiver, size);
-    if any(local.uv < vec2(0.0)) || any(local.uv > vec2(1.0)) || local.depth < 0.0 || local.depth > 1.0 {
-        return 1.0;
-    }
+    let outside = any(local.uv < vec2(0.0)) || any(local.uv > vec2(1.0)) || local.depth < 0.0 || local.depth > 1.0;
+    if sun_shares { sun_shares = !quad_any(outside); }
+    if outside { return 1.0; }
     // A map holds a caster above its range at the range's end, so ask how far the casters
     // really go. The search layer that follows from it is coarse enough to measure that gap.
     let maximum_gap = max(0.0, shadows.height_support.z
@@ -494,13 +545,17 @@ fn cascade_visibility(index: u32, receiver: ShadowReceiver) -> f32 {
     // At an open edge the broad filter would spread contact onto bare ground.
     let covered = near.covered && near.nearest < NO_BLOCKER;
     let near_end = select(split, 2.0 * split, covered);
+    if sun_shares && covered && all_dark(index, local, size, near_radius, near_end) { return 0.0; }
     let near_filtered = filtered_shadow(index, local, size,
         select(near_radius, SUN_MIN_FILTER_RADIUS, near.nearest == NO_BLOCKER), 0.0, near_end);
-    if near_filtered <= 0.0 || search_layer == index { return near_filtered; }
+    var dark = near_filtered <= 0.0;
+    if sun_shares { dark = !quad_any(!dark); }
+    if dark || search_layer == index { return near_filtered; }
     let remote = cascade_receiver(search_layer, receiver, size);
     let far = nearest_blocker(search_layer, remote, size,
         min(SUN_SEARCH_TEXELS, gap_bound * SUN_TAN_RADIUS / remote.texel_metres), split, NO_BLOCKER);
-    let nearest = min(far.nearest, select(NO_BLOCKER, near.centre_gap, near.centre_gap > split));
+    var nearest = min(far.nearest, select(NO_BLOCKER, near.centre_gap, near.centre_gap > split));
+    if sun_shares { nearest = nearest_in_quad(nearest); }
     if nearest == NO_BLOCKER { return near_filtered; }
     let world_radius = nearest * SUN_TAN_RADIUS;
     let filter_layer = penumbra_layer(index, world_radius);
@@ -508,6 +563,7 @@ fn cascade_visibility(index: u32, receiver: ShadowReceiver) -> f32 {
     let radius = clamp(world_radius / filtered.texel_metres, SUN_MIN_FILTER_RADIUS, SUN_SEARCH_TEXELS);
     let far_filtered = filtered_shadow(filter_layer, filtered, size, radius,
         far_filter_start(split, nearest, near), NO_BLOCKER);
+    sun_shares = false;
     if far.nearest == NO_BLOCKER && near.centre_gap > split && far_filtered >= 1.0 {
         // A small caster omitted from the broader search keeps its soft core
         // where the fine map saw it in the receiver's own texel.
@@ -573,10 +629,14 @@ fn horizon_visibility(receiver: ShadowReceiver) -> f32 {
 }
 
 fn mapped_sun_visibility(eye: vec3<f32>, receiver: ShadowReceiver) -> f32 {
-    let choice = sun_cascade_choice(shadows.profile, shadows.cascade_metrics[0].x, distance(receiver.position, eye));
+    let shares = sun_shares;
+    var away = distance(receiver.position, eye);
+    if shares { away = quad_first(round(quad_sum(vec4(away)).xyz * 256.0)).x / 1024.0; }
+    let choice = sun_cascade_choice(shadows.profile, shadows.cascade_metrics[0].x, away);
     if choice.fade >= 1.0 { return horizon_visibility(receiver); }
     var visibility = cascade_visibility(choice.layer, receiver);
     if choice.blend > 0.0 {
+        sun_shares = shares;
         visibility = mix(visibility, cascade_visibility(choice.layer + 1u, receiver), choice.blend);
     }
     if choice.fade > 0.0 {
@@ -611,7 +671,24 @@ fn low_sun_terrain(visibility: f32, receiver: ShadowReceiver) -> f32 {
 // takes no part, and the pixels at the edge of a shape are then shaded at random.
 fn faces_sun(n: vec3<f32>, receiver: ShadowReceiver) -> bool {
     let slopes = dot(receiver.dx, receiver.dx) + dot(receiver.dy, receiver.dy);
-    return SUN_SEARCH_HAS_SLOPES || (slopes < 1e30 && dot(n, light.direction_to_light.xyz) > 0.0);
+    return SUN_SEARCH_HAS_SLOPES || (slopes < 1e30 && dot(n, light.direction_to_light.xyz) > 0.0
+        && sun_counts(receiver.position));
+}
+
+// Sunlight, at the picture's exposure, that not even a mirror shows. By night there is none at all, and
+// yet a Sun below the horizon would ask for the longest searches.
+const SUN_UNSEEN: f32 = 1e-7;
+fn sun_counts(position: vec3<f32>) -> bool {
+    return any(sun_irradiance(position) * scene_storage_scale() > vec3(SUN_UNSEEN));
+}
+
+// Whether the Sun's shadow is worth the search for any pixel of this one's quad. All four then search
+// together, if they lie close together.
+fn sun_met(wanted: bool, receiver: ShadowReceiver, pixel: vec4<f32>) -> bool {
+    quad_enter(pixel);
+    let from_eye = receiver.position - view.camera_xyz_time.xyz;
+    sun_shares = !SUN_SEARCH_HAS_SLOPES && quad_is_close(from_eye, 0.25 * quad_sum(vec4(from_eye, 0.0)).xyz);
+    return quad_any(wanted);
 }
 
 fn ambient_source(n: vec3<f32>) -> vec3<f32> {

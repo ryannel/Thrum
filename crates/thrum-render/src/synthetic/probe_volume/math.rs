@@ -361,10 +361,9 @@ impl VolumeSchedule {
         }
     }
 
-    /// Where the grids are that the probes' light was found for, if they hold any.
-    pub(crate) fn held(&self) -> Option<[CascadeGpu; CASCADE_COUNT]> {
+    /// Whether the probes hold any light.
+    pub(crate) fn held(&self) -> bool {
         self.initialized
-            .then(|| self.cascades.map(CascadeState::to_gpu))
     }
 
     /// Fill the volume again for the next picture.

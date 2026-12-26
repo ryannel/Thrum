@@ -484,18 +484,20 @@ fn compose_probes(mut source: String, has_environment: bool) -> String {
     source.push_str(&super::probe_volume::read_wgsl(
         1,
         super::probe_volume::FORWARD_SLOTS,
+        super::probe_volume::Readers::Quad,
     ));
     let old_irradiance = "fn ambient_irradiance(n: vec3<f32>, world_position: vec3<f32>, pixel_position: vec4<f32>) -> vec3<f32> {\n    return ambient_source(n);\n}";
-    let new_irradiance = "fn ambient_irradiance(n: vec3<f32>, world_position: vec3<f32>, pixel_position: vec4<f32>) -> vec3<f32> {\n    return probe_irradiance(world_position, n, probe_volume.eye.xyz, ambient_source(n));\n}";
+    let new_irradiance = "fn ambient_irradiance(n: vec3<f32>, world_position: vec3<f32>, pixel_position: vec4<f32>) -> vec3<f32> {\n    let middle = quad_surface(world_position, n, probe_volume.eye.xyz, pixel_position);\n    return probe_irradiance(middle.position, middle.normal, probe_volume.eye.xyz, ambient_source(n));\n}";
     let (head, tail) = source
         .split_once(old_irradiance)
         .expect("probe composition requires ambient_irradiance");
     source = format!("{head}{new_irradiance}{tail}");
     if has_environment {
-        // Evaluate probe_irradiance once in every environment evaluation (indirect_radiance
-        // and ambient_indirect, whether clear sky or overlay) and scale environment by open_sky.
-        let surf_marker = "    let diffuse=ao*(1.0-metalness)*base*(vec3(1.0)-ess)*ambient_irradiance(n,world_position,pixel_position)/3.14159265359;";
-        let surf_replacement = "    let far_field_probe=ambient_irradiance(n,world_position,pixel_position);\n    let environment_open_sky=probe_open_sky(far_field_probe,ambient_source(n));\n    let diffuse=ao*(1.0-metalness)*base*(vec3(1.0)-ess)*far_field_probe/3.14159265359;";
+        // Every environment evaluation (indirect_radiance and ambient_indirect, whether clear sky or
+        // overlay) reads the probes once, and scales the environment by the open sky they see.
+        let surf_marker =
+            "    let diffuse=ao*(1.0-metalness)*base*(vec3(1.0)-ess)*far_field/3.14159265359;";
+        let surf_replacement = "    let environment_open_sky=probe_open_sky(far_field,ambient_source(n));\n    let diffuse=ao*(1.0-metalness)*base*(vec3(1.0)-ess)*far_field/3.14159265359;";
         let surf_parts: Vec<&str> = source.split(surf_marker).collect();
         let surf_count = surf_parts.len();
         assert!(
@@ -503,7 +505,6 @@ fn compose_probes(mut source: String, has_environment: bool) -> String {
             "probe composition found no environment_surface diffuse line"
         );
         source = surf_parts.join(surf_replacement);
-
         // Both the whole of the reflection and what contact leaves of it, or a room has no
         // contact shade.
         let reflections: Vec<&str> = source.split("*environment*ess").collect();
@@ -530,11 +531,10 @@ fn compose_bounce(
     }
     source.push('\n');
     if occlusion == Some(AmbientOcclusionMethod::ScreenSpace) {
-        source.push_str("fn contact_frame() -> AmbientFrame { return ambient_frame; }\n");
+        source.push_str(wgsl!("synthetic/forward/screen_bounce_beside_contact.wgsl"));
     } else {
-        source.push_str("@group(1) @binding(33) var<uniform> bounce_frame: AmbientFrame;\nfn contact_frame() -> AmbientFrame { return bounce_frame; }\n");
+        source.push_str(wgsl!("synthetic/forward/screen_bounce.wgsl"));
     }
-    source.push_str(wgsl!("synthetic/forward/screen_bounce.wgsl"));
     source
 }
 
@@ -601,10 +601,15 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
             )
         };
         format!(
-            "{source}\nconst AMBIENT_SHADOWED_AIR: bool = {air_shadow};\n{transmission}\n{closure}{}{}{}{}",
+            "{source}\nconst AMBIENT_SHADOWED_AIR: bool = {air_shadow};\n{transmission}\n{closure}{}{}{}{}{}",
             wgsl!("synthetic/forward/ambient_output.wgsl"),
             wgsl!("synthetic/raytrace/ambient_common.wgsl"),
             wgsl!("synthetic/raytrace/ambient_forward.wgsl"),
+            if variant.bounce && variant.occlusion == Some(AmbientOcclusionMethod::ScreenSpace) {
+                ""
+            } else {
+                "fn contact_tap(at: vec2<i32>, weight: f32) {}\n"
+            },
             if variant.occlusion == Some(AmbientOcclusionMethod::Traced) {
                 wgsl!("synthetic/raytrace/ambient_receiver.wgsl")
             } else {
@@ -1030,10 +1035,11 @@ mod ambient_occlusion_selection {
             ("overlay", Lighting::Overlay),
             ("overlay_and_haze", Lighting::OverlayAndHaze),
         ] {
-            for occlusion in [
-                None,
-                Some(AmbientOcclusionMethod::ScreenSpace),
-                Some(AmbientOcclusionMethod::Traced),
+            for (occlusion, reflections) in [
+                (None, false),
+                (Some(AmbientOcclusionMethod::ScreenSpace), false),
+                (Some(AmbientOcclusionMethod::ScreenSpace), true),
+                (Some(AmbientOcclusionMethod::Traced), false),
             ] {
                 let source = main_source(SceneVariant {
                     lighting,
@@ -1051,10 +1057,15 @@ mod ambient_occlusion_selection {
                     bounce: occlusion.is_some(),
                     probes: true,
                     translucent: false,
-                    reflections: false,
+                    reflections,
                 });
-                // With occlusion, the light contact leaves is dimmed as the whole of it is.
-                let expected_sites = if occlusion.is_some() { 3 } else { 1 };
+                // With occlusion, the light contact leaves is dimmed as the whole of it is. A surface
+                // that asks what the frame shows there asks the sky once.
+                let expected_sites = match (occlusion, reflections) {
+                    (None, _) => 1,
+                    (Some(_), true) => 2,
+                    (Some(_), false) => 3,
+                };
                 assert_eq!(
                     source.matches("environment_open_sky*environment").count(),
                     expected_sites,
@@ -1067,6 +1078,10 @@ mod ambient_occlusion_selection {
                 );
                 let module = wgpu::naga::front::wgsl::parse_str(&source)
                     .unwrap_or_else(|err| panic!("parse failed: {}", err.emit_to_string(&source)));
+                assert!(
+                    crate::shaders::counted_loops::all_end(&module),
+                    "a loop of the light step has to be counted: occlusion={occlusion:?}"
+                );
                 wgpu::naga::valid::Validator::new(
                     wgpu::naga::valid::ValidationFlags::all(),
                     wgpu::naga::valid::Capabilities::all(),
