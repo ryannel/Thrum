@@ -13,7 +13,7 @@ use std::{
 
 use glam::Vec3;
 use thrum_app::device_picture;
-use thrum_asset_gpu::{CookedAssets, CookedSource, ProductLease};
+use thrum_asset_gpu::{CookedAssets, CookedSource};
 use thrum_core::sim::PublicationPage;
 use thrum_render::{
     abi::{InstanceRecord, MaterialRecord},
@@ -379,7 +379,7 @@ impl Solids {
         &self,
         game: &TestGame,
         cooked: Option<CookedSource>,
-        lease: Option<ProductLease>,
+        lease: Option<thrum_asset_gpu::ProductLease>,
     ) {
         let mut retained = self.retained.borrow_mut();
         retained.pictures.read(cooked.clone(), lease);

@@ -375,6 +375,7 @@ impl Shelf {
 }
 
 /// The mesh of a shape that is drawn many times over, such as a tree of a wood.
+#[cfg(feature = "outdoors")]
 pub(super) fn planted(made: Made) -> SyntheticMesh {
     surface(made.0, Near(4))
 }

@@ -342,7 +342,15 @@ impl Shown {
         }
         let list = PicturesOnShapes(list);
         if self.given.as_ref() != Some(&list) && !list.0.is_empty() {
-            self.pictures.show(Arc::new(list.clone()));
+            #[cfg_attr(
+                target_arch = "wasm32",
+                expect(
+                    clippy::arc_with_non_send_sync,
+                    reason = "the browser device is not Send; the browser host is single-threaded"
+                )
+            )]
+            let shown = Arc::new(list.clone());
+            self.pictures.show(shown);
             self.given = Some(list);
         }
         changed
