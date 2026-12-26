@@ -3,9 +3,9 @@
 //   python3 scripts/device_lock.py gpu chrome -- node site/look.mjs pages OUT [--only play/] [--widths 390,1440]
 //   python3 scripts/device_lock.py gpu chrome -- node site/look.mjs play OUT SLUG... [--seconds 8] [--film] [--at 5] [--stills 9]
 //
-// `pages` takes every page of ours at each width, light and dark, and `play` presses Play on a game's page, waits for the
-// game, presses its keys and says how long a picture took. Both fail on an error in the page and on any request to
-// another host. `--film` keeps what the game draws as OUT/SLUG.film.mp4, for site/pictures.py, from `--at` seconds on, and
+// `pages` takes every page of ours at each width, light and dark, and `play` presses Play on a game's page as often as it
+// can, waits for the one game, presses its keys and says how long a picture took. Both fail on an error in the page and on
+// any request to another host. `--film` keeps what the game draws as OUT/SLUG.film.mp4, for site/pictures.py, from `--at` seconds on, and
 // `--stills` takes so many pictures of the window, one a second.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -133,6 +133,9 @@ async function play(slug) {
   try {
     await go(tab, slug === 'first' ? 'index.html' : `play/${slug}/`);
     const before = tab.bytes, began = Date.now();
+    // An impatient visitor presses again as soon as the button lets him.
+    await tab.evaluate(`(() => { const b = document.querySelector('.stage .play');
+      new MutationObserver(() => { if (!b.disabled) b.click(); }).observe(b, { attributes: true, attributeFilter: ['disabled'] }); })()`);
     await tab.click('.stage .play');
     // A game is there when its own cover is gone. A release page says that it runs.
     await until(async () => {
@@ -172,6 +175,8 @@ async function play(slug) {
     const { data } = await tab.call('Page.captureScreenshot', { format: 'png', ...(flags.whole ? {} : { clip: { x: box[0], y: box[1], width: box[2], height: box[3], scale: 1 } }) });
     await fs.writeFile(path.join(out, `${slug}.png`), Buffer.from(data, 'base64'));
     if (film) await film(box, path.join(out, `${slug}.film.mp4`));
+    const frames = () => tab.evaluate('document.querySelectorAll(".stage iframe").length');
+    if (await frames() !== 1) wrong.push(`${slug}: ${await frames()} games run after some presses on Play`);
     console.log(`${slug}: ${((tab.bytes - before) / 1e6).toFixed(1)} MB over the line, playing after ${(ready / 1000).toFixed(1)} s, a picture every ${part(0.5)} ms in the middle, ${part(0.95)} at the 95th of a hundred, ${times.length} pictures, load ${os.loadavg()[0].toFixed(0)}`);
     wrong.push(...tab.problems.map(each => `${slug}: ${each}`));
   } finally { await tab.close(); }

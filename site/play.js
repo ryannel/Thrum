@@ -21,10 +21,14 @@ function showFilm(stage) {
   if (!film.controls) film.play().catch(() => {});
 }
 
+// The button rests while a game starts and while it plays, so that several presses give one game.
 async function play(stage, button) {
   button.disabled = true;
+  try { await start(stage, button); } finally { button.disabled = stage.dataset.state === 'playing'; }
+}
+
+async function start(stage, button) {
   const no = await refusal();
-  button.disabled = false;
   if (no) {
     told(stage, `${no}${stage.dataset.film ? ' Here is a film of it instead.' : ''}`);
     button.hidden = true;
@@ -61,7 +65,9 @@ function follow(frame) {
 function stop(stage) {
   stage.querySelector('iframe')?.remove();
   delete stage.dataset.state;
-  stage.querySelector('.play').focus();
+  const button = stage.querySelector('.play');
+  button.disabled = false;
+  button.focus();
 }
 
 for (const stage of document.querySelectorAll('.stage')) {
