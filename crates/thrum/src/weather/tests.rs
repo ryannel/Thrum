@@ -511,3 +511,53 @@ fn a_thunderhead_is_the_worlds_and_a_rewind_brings_it_back() -> Result {
     assert_eq!(seen(&game)?, later);
     Ok(())
 }
+
+/// Another weather at once and its thunderhead, in one rule.
+fn break_out(mut weather: ResMut<'_, Weather>, tick: Tick) {
+    if tick.seconds() == seconds(2) {
+        *weather = Weather::storm();
+        weather.call_thunderhead(vec3(-3000, 0, 700), seconds(20));
+    }
+}
+
+#[test]
+fn a_rule_sets_a_weather_and_calls_its_thunderhead_at_once() -> Result {
+    let mut game = Game::new("Break")
+        .scene(|scene: &mut Scene| {
+            scene.weather(Weather::fair());
+            scene.rules(break_out);
+        })
+        .test()?;
+    game.step_ticks(240)?;
+    let cloud = game.resource::<Weather>()?.thunderhead().unwrap();
+    // Two seconds on a storm's wind, which is 32 metres a second where the clouds are.
+    assert!((cloud.position - vec3(-2936, 0, 700)).length() < num(0.1));
+    assert!((cloud.grown - num(0.1)).abs() < num(0.001));
+    Ok(())
+}
+
+#[test]
+fn a_weather_brings_the_thunderhead_that_was_called_in_it_to_an_older_world() {
+    let mut world = Weather::fair();
+    run(&mut world, 60 * 100);
+    let mut stormy = Weather::storm();
+    stormy.call_thunderhead(vec3(-3000, 0, 700), seconds(20));
+    let called = stormy.thunderhead();
+
+    // At the place it was called for, and only now beginning to grow, at any rate of the world.
+    for air in [world.air, world.air.at(30)] {
+        let mut set = stormy;
+        set.join(air);
+        assert_eq!(set.thunderhead(), called);
+    }
+    // The one that is in the world's sky stays, and one that a rule kept from earlier is not called again.
+    let mut held = world;
+    held.call_thunderhead(vec3(500, 0, 0), seconds(20));
+    let mut set = stormy;
+    set.join(held.air);
+    assert_eq!(set.thunderhead(), held.thunderhead());
+    let mut kept = stormy;
+    run(&mut kept, 1);
+    kept.join(world.air);
+    assert_eq!(kept.thunderhead(), None);
+}

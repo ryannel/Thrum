@@ -594,12 +594,17 @@ impl Weather {
     pub(crate) fn join(&mut self, world: Air) {
         self.gone = in_rate(self.gone, self.air.rate, world.rate);
         let own = self.air.at(world.rate);
-        // A thunderhead that a rule has just called up is not in the world's air yet.
-        let tower = own.tower.filter(|_| own.age == world.age).or(world.tower);
         self.air = if own.age > world.age {
             own
         } else {
-            Air { tower, ..world }
+            let called = || {
+                own.tower
+                    .and_then(|called| called.just_called(&own, &world))
+            };
+            Air {
+                tower: world.tower.or_else(called),
+                ..world
+            }
         };
     }
 

@@ -37,6 +37,18 @@ impl Called {
         self
     }
 
+    /// The same thunderhead in the world's air, over the same place, if a rule has only now called it
+    /// up. One that has aged in the air of a weather that a rule kept is not the world's any more.
+    pub(super) fn just_called(mut self, own: &Air, world: &Air) -> Option<Self> {
+        if self.since != own.age {
+            return None;
+        }
+        let place = self.place(own);
+        self.at = [0, 1].map(|axis| place[axis].wrapping_sub(world.carried()[axis]));
+        self.since = world.age;
+        Some(self)
+    }
+
     /// How far it has grown and how far it has thinned.
     fn life(&self, air: &Air) -> (Num, Num) {
         let past = |start: Seconds, over: Seconds| {
