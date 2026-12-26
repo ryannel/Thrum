@@ -909,6 +909,11 @@ impl Solids {
         for entity in elsewhere(&looks, showing, &retained.swinging) {
             place(rows, entity);
         }
+        for entity in &looks.lamps.carried {
+            if let Some(handle) = game.runtime.handle(entity.stable()) {
+                (0..POOLS).for_each(|pool| rows.of_carrier(self.slot(pool, handle.slot)));
+            }
+        }
         let shelf = retained.level.shelf();
         retained.wheels.place(game, &page, showing, shelf, |row| {
             rows.place(row);

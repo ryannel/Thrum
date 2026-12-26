@@ -56,6 +56,7 @@ fn copy(at: [f32; 3], look: InstanceLook, pose: Option<InstancePose>) -> ModelIn
         pose,
         normals: None,
         casts_shadows: true,
+        of_carrier: false,
     }
 }
 
@@ -362,31 +363,55 @@ fn a_moving_copy_stops_a_lamps_light() {
             key: 2,
             ..copy([0.0; 3], OWN, None)
         };
-        let mut lit = |lamp: SyntheticPointLight, person: Option<[f32; 3]>| {
+        let mut lit = |lamp: SyntheticPointLight, stands: &[ModelInstance]| {
             models.light_with(lamp);
+            list.show(std::iter::once(&wall).chain(stands).copied().collect());
+            models.picture([0.0; 3], 14.0).at([0.0; 3])[0]
+        };
+        // The gate's right half stands where the lamp looks at the middle of the wall.
+        let person = |[x, y, z]: [f32; 3], of_carrier| {
             let pose = InstancePose::Clips(InstanceClips {
                 to: at(0, 0.0),
                 from: None,
                 blend: 1.0,
             });
-            // The gate's right half stands where the lamp looks at the middle of the wall.
-            let person = person.map(|[x, y, z]| copy([x - SHUT[0], y, z], OWN, Some(pose)));
-            list.show(std::iter::once(wall).chain(person).collect());
-            models.picture([0.0; 3], 14.0).at([0.0; 3])[0]
+            ModelInstance {
+                of_carrier,
+                ..copy([x - SHUT[0], y, z], OWN, Some(pose))
+            }
         };
-        for (from, person) in [(near, [3.0, 0.0, 3.0]), (behind, [0.0, 0.0, 20.0])] {
-            let clear = lit(lamp(from, None), None);
-            let shaded = lit(lamp(from, None), Some(person));
+        for (from, at) in [(near, [3.0, 0.0, 3.0]), (behind, [0.0, 0.0, 20.0])] {
+            let clear = lit(lamp(from, None), &[]);
+            let shaded = lit(lamp(from, None), &[person(at, true)]);
             let carrier = Carrier {
-                foot: [person[0] - SHUT[0], person[1] - 1.0, person[2]],
+                foot: [at[0] - SHUT[0], at[1] - 1.0, at[2]],
                 radius: 0.5,
                 height: 2.0,
             };
-            let own = lit(lamp(from, Some(carrier)), Some(person));
-            println!("{hardware:?} from {from:?}: clear {clear}, shaded {shaded}, own {own}");
+            let own = lit(lamp(from, Some(carrier)), &[person(at, true)]);
+            // Another person, and a wall that no clip moves, with their origins at the carrier's feet.
+            let other = lit(lamp(from, Some(carrier)), &[person(at, false)]);
+            let still = |of_carrier| ModelInstance {
+                key: 3,
+                of_carrier,
+                transform: (Mat4::from_translation(carrier.foot.into())
+                    * Mat4::from_scale(Vec3::new(1.0 / 6.0, 1.0 / 6.0, 1.0)))
+                .to_cols_array_2d(),
+                ..wall
+            };
+            let house = lit(lamp(from, Some(carrier)), &[still(false)]);
+            let worn = lit(lamp(from, Some(carrier)), &[still(true)]);
+            println!(
+                "{hardware:?} from {from:?}: clear {clear}, shaded {shaded}, own {own}, other {other}, \
+                 house {house}, worn {worn}"
+            );
             assert!(clear > 15.0, "{clear}");
-            assert!(shaded < 0.2 * clear, "{shaded} of {clear}");
-            assert!((own - clear).abs() < 3.0, "{own} of {clear}");
+            for dark in [shaded, other, house] {
+                assert!(dark < 0.2 * clear, "{dark} of {clear}");
+            }
+            for through in [own, worn] {
+                assert!((through - clear).abs() < 3.0, "{through} of {clear}");
+            }
         }
     }
 }

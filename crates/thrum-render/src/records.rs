@@ -272,6 +272,9 @@ records! {
     // with the map's layer beside it, the second with the near plane of the faces round it, and the
     // foot and radius of whoever carries it, whose height is beside the third axis.
     LampMapRefresh { count: [u32; 4], maps: [[[f32; 4]; 5]; 32] }
+    // For each map the things of the ray scene that its lamp shines through, by their number there. The
+    // rest of a row, or all of it, is `u32::MAX`.
+    LampCarriers { things: [[[u32; 4]; 16]; 32] }
     RayHitRecord { color: [f32; 3], normal_offset: u32, emission: [f32; 3], flags: u32 }
     // `flags.y` counts the lamps, each the three lanes of a `LocalSource` and the three axes of its
     // body.

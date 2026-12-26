@@ -11,9 +11,9 @@ use glam::{Mat4, Vec3, Vec4};
 use thrum_asset::animation::SkinVertex;
 use thrum_render::binding;
 use thrum_render::contribution::{
-    CasterChanges, CasterTargets, ContributionFrame, RAY_MASK_REFLECTED, RayInstances,
-    SceneShadowSurface, SceneSurface, SecondaryShadowCascade, SecondaryViewFrame, ShadowBounds,
-    SunLayerKey,
+    CasterChanges, CasterTargets, ContributionFrame, RAY_MASK_REFLECTED, RAY_OF_CARRIER,
+    RayInstances, SceneShadowSurface, SceneSurface, SecondaryShadowCascade, SecondaryViewFrame,
+    ShadowBounds, SunLayerKey,
 };
 use thrum_render::pick::{PickPass, Thing};
 use thrum_render::runtime::{DeviceSite, PipelineInput, RenderPipeline};
@@ -371,7 +371,7 @@ struct Wear {
 /// One copy that something in the frame can see.
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "who sees a copy is four separate answers"
+    reason = "who sees a copy and whose it is are separate answers"
 )]
 struct Copied {
     key: u64,
@@ -384,6 +384,8 @@ struct Copied {
     by_lamp: bool,
     /// Other surfaces' rays meet it.
     traced: bool,
+    /// See [`ModelInstance::of_carrier`](super::ModelInstance::of_carrier).
+    of_carrier: bool,
 }
 
 impl Shape {
@@ -769,6 +771,7 @@ impl State {
                     casts,
                     by_lamp,
                     traced: copy.casts_shadows,
+                    of_carrier: copy.of_carrier,
                 });
                 self.data.extend(was.transform);
                 self.data
@@ -1070,7 +1073,7 @@ impl Bound {
                 .filter(|(_, copy)| {
                     let row = copy.row as usize;
                     let foot = [0, 1, 2].map(|axis| state.data[row + axis][3]);
-                    face.overlaps(copy.bounds) && !face.carried_by(foot)
+                    face.overlaps(copy.bounds) && !(copy.of_carrier && face.carried_by(foot))
                 })
                 .map(|(place, _)| place)
                 .collect();
@@ -1256,7 +1259,8 @@ impl BoundInstances for Bound {
                     0b11
                 } else {
                     0b10
-                } | RAY_MASK_REFLECTED;
+                } | RAY_MASK_REFLECTED
+                    | if copy.of_carrier { RAY_OF_CARRIER } else { 0 };
                 ray.offer(instances, transforms, mask, colour);
             }
         }

@@ -10,6 +10,12 @@ struct LampMapRefresh {
     maps: array<array<vec4<f32>,5>,32>,
 }
 
+// For each map the things of the ray scene that its lamp shines through: whoever carries it, and what they
+// wear and hold. The rest of a row is the last `u32`.
+struct LampCarriers {
+    things: array<array<vec4<u32>,16>,32>,
+}
+
 // The maps of a device that draws them, in one buffer with the lamps they belong to: a portable
 // device has no uniform or image left for them.
 struct DrawnLampMaps {

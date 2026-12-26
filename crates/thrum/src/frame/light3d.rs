@@ -172,6 +172,7 @@ pub(crate) struct CarriedLamp {
 /// The upright cylinder that whoever carries a lamp stands in.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Carrier {
+    pub(crate) who: Entity,
     pub(crate) foot: [f32; 3],
     pub(crate) radius: f32,
     pub(crate) height: f32,
@@ -179,13 +180,14 @@ pub(crate) struct Carrier {
 
 impl Carrier {
     /// The one round a model that is shown there. A person's arms may reach further to the sides.
-    pub(crate) fn round(model: &Model, stood: &Stood<Transform3d>) -> Self {
+    pub(crate) fn round(who: Entity, model: &Model, stood: &Stood<Transform3d>) -> Self {
         let (size, middle) = (model.size.f32(), model.centre().f32());
         let [across, height, through] =
             std::array::from_fn(|axis| size[axis] * stood.scale[axis].abs());
         let mut foot = stood.pose.position;
         foot[1] += middle[1] * stood.scale[1] - height / 2.0;
         Self {
+            who,
             foot,
             radius: (across.max(through) / 2.0).min(height * 0.3) + 0.05,
             height,
@@ -349,6 +351,8 @@ pub(crate) struct ScreenLights3d {
     pub(crate) lights: Vec<LightLook3d>,
     /// How many of them give light. The rest are out, and stand after these.
     pub(crate) lit: usize,
+    /// Whoever carries one of them, and all that is attached to those, in order.
+    pub(crate) carried: Vec<Entity>,
     /// Lights the last picture left out for the limit.
     pub(crate) dropped: usize,
     index: LightIndex<Light3d>,
@@ -367,6 +371,8 @@ pub(crate) struct LightScene3d<'a> {
     pub(crate) place: &'a dyn Fn(Handle, Entity) -> Option<Stood<Transform3d>>,
     /// The person or walker that an entity is attached to.
     pub(crate) carrier: &'a dyn Fn(Entity) -> Option<Carrier>,
+    /// All that is attached to these entities, and to that.
+    pub(crate) attached: &'a dyn Fn(&[Entity]) -> Vec<Entity>,
     /// The time that a flame wavers in.
     pub(crate) seconds: f64,
 }
@@ -375,6 +381,11 @@ impl ScreenLights3d {
     /// The entities whose lamp a frame function dressed in this picture.
     pub(crate) fn dressed(&self) -> impl Iterator<Item = Entity> + '_ {
         self.dressing.keys().copied()
+    }
+
+    /// Whether an entity is somebody who carries a lamp in this picture, or is worn or held by them.
+    pub(crate) fn carries(&self, entity: Entity) -> bool {
+        self.carried.binary_search(&entity).is_ok()
     }
 
     pub(crate) fn begin(&mut self) {
@@ -390,6 +401,15 @@ impl ScreenLights3d {
         drawn: &[LightLook3d],
     ) -> Option<String> {
         let diagnostic = self.gather_lamps(scene);
+        let carriers = self.lights[..self.lit].iter();
+        self.carried.clear();
+        self.carried
+            .extend(carriers.filter_map(|look| Some(look.carried?.carrier?.who)));
+        if !self.carried.is_empty() {
+            self.carried.extend((scene.attached)(&self.carried));
+            self.carried.sort_unstable();
+            self.carried.dedup();
+        }
         self.lights
             .splice(self.lit..self.lit, drawn.iter().copied());
         self.lit += drawn.len();
@@ -729,11 +749,11 @@ mod tests {
         let person = Model::capsule(0.3, 1.8).standing();
         let at = Transform3d::at(4, 1, 2);
         let stood = Transform3d::stand(None, Transform3d::sample(at, at, 1.0));
-        let carrier = Carrier::round(&person, &stood);
+        let carrier = Carrier::round(Entity(7), &person, &stood);
         assert!((carrier.foot[1] - 1.0).abs() < 1e-4, "{carrier:?}");
         assert!((carrier.height - 1.8).abs() < 1e-4 && (carrier.radius - 0.35).abs() < 1e-4);
         // A person whose arms are stretched out is no wider for it.
-        let carrier = Carrier::round(&Model::new(WIDE), &stood);
+        let carrier = Carrier::round(Entity(7), &Model::new(WIDE), &stood);
         assert!((carrier.radius - 0.59).abs() < 1e-3, "{carrier:?}");
     }
 

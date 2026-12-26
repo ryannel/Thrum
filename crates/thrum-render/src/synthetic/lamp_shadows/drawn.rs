@@ -46,6 +46,8 @@ pub(in crate::synthetic) struct Caster<'a> {
     pub(in crate::synthetic) instance: &'a InstanceRecord,
     pub(in crate::synthetic) mesh: [u32; 3],
     pub(in crate::synthetic) bounds: CasterBox,
+    /// It is somebody who carries a lamp, or is worn or held by them.
+    pub(in crate::synthetic) carried: bool,
 }
 
 impl Caster<'_> {
@@ -138,7 +140,9 @@ impl Recorded {
                 let centre = Vec3::new(x, y, z);
                 // Most casters are out of most lamps' reach.
                 if away_squared(filled, centre) > reach * reach
-                    || faces::carrier(lamp).is_some_and(|(lamp, carrier)| carrier.holds(lamp, foot))
+                    || caster.carried
+                        && faces::carrier(lamp)
+                            .is_some_and(|(lamp, carrier)| carrier.holds(lamp, foot))
                 {
                     continue;
                 }
@@ -505,6 +509,7 @@ mod tests {
             instance,
             mesh: [0, 36, 0],
             bounds: CasterBox::UNIT,
+            carried: false,
         }
     }
 
@@ -569,6 +574,25 @@ mod tests {
             2,
             "nobody knows what an effect casts"
         );
+    }
+
+    #[test]
+    fn a_wall_at_the_feet_of_a_lamps_carrier_is_drawn_and_the_carrier_is_not() {
+        let mut due = lamps(&[0.0]);
+        due.maps[0][3][3] = 1.8;
+        due.maps[0][4] = [1.0, 0.0, 0.0, 0.4];
+        let here = cube([1.0, 0.0, 0.0], [1.0, 0.0, 0.0]);
+        let drawn = |carried: bool| {
+            let mut recorded = Recorded::default();
+            let caster = Caster {
+                carried,
+                ..caster(0, &here)
+            };
+            recorded.place(&due, std::iter::once(caster), false);
+            !recorded.casters.is_empty()
+        };
+        assert!(drawn(false), "a wall");
+        assert!(!drawn(true), "the carrier");
     }
 
     #[test]

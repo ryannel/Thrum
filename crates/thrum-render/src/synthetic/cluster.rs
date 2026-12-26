@@ -45,19 +45,24 @@ pub struct CarriedLight {
     /// Where the lamp is drawn in the hand of the player whose eye this is. What is drawn that close
     /// ([`SyntheticView::with_hand`]) takes its light from there, and no shadow.
     pub hand: Option<[f32; 3]>,
-    /// Whoever carries it, and does not shade it.
+    /// Where whoever carries it stands. They do not shade it, nor what they wear and hold.
     pub carrier: Option<Carrier>,
 }
 
 impl CarriedLight {
-    fn valid(self) -> bool {
+    pub(super) fn valid(self) -> bool {
         (0.0..=MAX_LIGHT_RADIUS).contains(&self.soft)
             && self.hand.is_none_or(|at| Vec3::from_array(at).is_finite())
             && self.carrier.is_none_or(|carrier| carrier.valid())
     }
 }
 
-/// The upright cylinder that somebody who carries a lamp stands in.
+/// The upright cylinder that somebody who carries a lamp stands in. It tells one carrier from another: what is
+/// left out of a lamp's shadows is what the picture says is carried ([`PictureRows::of_carrier`],
+/// [`RAY_OF_CARRIER`]) and stands here. A wall that has its origin here shades like any other.
+///
+/// [`PictureRows::of_carrier`]: super::PictureRows::of_carrier
+/// [`RAY_OF_CARRIER`]: crate::contribution::RAY_OF_CARRIER
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Carrier {
     /// The middle of its lower end, in world space.
@@ -69,8 +74,8 @@ pub struct Carrier {
 }
 
 impl Carrier {
-    /// Whether what stands at a place is the carrier of a lamp, something they wear, or what the lamp is
-    /// held by.
+    /// Whether somebody who carries a lamp, or what they wear or hold, is the carrier of this one when it
+    /// stands at a place.
     pub(crate) fn holds(&self, lamp: [f32; 3], at: [f32; 3]) -> bool {
         let [x, y, z] = std::array::from_fn(|axis| at[axis] - self.foot[axis]);
         x.hypot(z) <= self.radius && (-SOLE..=self.height).contains(&y)
@@ -81,7 +86,7 @@ impl Carrier {
         Vec3::from_array(self.foot).is_finite()
             && [self.radius, self.height]
                 .iter()
-                .all(|size| (0.0..=MAX_LIGHT_RADIUS).contains(size))
+                .all(|size| size.is_finite() && *size >= 0.0)
     }
 }
 

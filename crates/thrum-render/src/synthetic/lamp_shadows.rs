@@ -22,7 +22,7 @@ use crate::graph::{
 };
 use crate::light_group as slots;
 use crate::pass_key::{PassKey, PipelineRole};
-use crate::records::{LampMapRefresh, LampMaps};
+use crate::records::{LampCarriers, LampMapRefresh, LampMaps};
 use crate::runtime::{DeviceSite, PipelineInput};
 
 mod drawn;
@@ -162,6 +162,8 @@ pub(super) struct LampShadows {
     /// The maps to fill for this picture.
     due: LampMapRefresh,
     refresh: wgpu::Buffer,
+    /// The slots of the scene that are somebody who carries a lamp, or are worn or held by them, in order.
+    carried: Vec<u32>,
     source: Source,
 }
 
@@ -175,6 +177,7 @@ struct Traced {
     faces: Faces,
     queue: wgpu::Queue,
     lamps: wgpu::Buffer,
+    carriers: wgpu::Buffer,
     distances: wgpu::TextureView,
     sampler: wgpu::Sampler,
     layout: PipelineInput<wgpu::BindGroupLayout>,
@@ -212,6 +215,7 @@ impl Traced {
                     wgpu::TextureSampleType::Depth,
                     wgpu::TextureViewDimension::D2,
                 ),
+                binding::uniform(4, stage, size_of::<LampCarriers>() as u64),
             ],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -250,6 +254,7 @@ impl Traced {
             faces: Faces::new(device),
             queue: queue.clone(),
             lamps: uniform::<LampMaps>(device, "lamp map places"),
+            carriers: uniform::<LampCarriers>(device, "lamp carriers"),
             distances,
             sampler: device.create_sampler(&wgpu::SamplerDescriptor {
                 label: Some("lamp maps"),
@@ -290,17 +295,21 @@ impl LampShadows {
             plan: Plan::default(),
             due: LampMapRefresh::zeroed(),
             refresh,
+            carried: Vec::new(),
             source,
         }
     }
 
-    /// Choose this picture's maps.
+    /// Choose this picture's maps. `carried` are the scene's slots that a lamp may be carried by.
     pub(super) fn update(
         &mut self,
         queue: &wgpu::Queue,
-        lights: &[SyntheticPointLight],
+        (lights, carried): (&[SyntheticPointLight], &[u32]),
         eye: Vec3,
     ) {
+        self.carried.clear();
+        self.carried.extend_from_slice(carried);
+        self.carried.sort_unstable();
         let most = self.settings.knobs()[0].value as usize;
         let maps;
         (maps, self.due) = self.plan.update(lights, eye, most);
@@ -322,6 +331,22 @@ impl LampShadows {
         match &self.source {
             Source::Traced(traced) => &traced.faces,
             Source::Drawn(drawn) => &drawn.faces,
+        }
+    }
+
+    /// Whether a slot of the scene is somebody who carries a lamp, or is worn or held by them.
+    pub(super) fn carries(&self, slot: u32) -> bool {
+        self.carried.binary_search(&slot).is_ok()
+    }
+
+    /// Say which of the things that rays meet are `carried`, by their numbers there and their places.
+    /// Each lamp shines through those of its own carrier.
+    pub(super) fn shine_through(&self, carried: &[(u32, [f32; 3])]) {
+        if let Source::Traced(traced) = &self.source {
+            let carriers = shone_through(&self.due, carried);
+            traced
+                .queue
+                .write_buffer(&traced.carriers, 0, bytemuck::bytes_of(&carriers));
         }
     }
 
@@ -362,6 +387,10 @@ impl LampShadows {
                 wgpu::BindGroupEntry {
                     binding: 3,
                     resource: wgpu::BindingResource::TextureView(&traced.faces.image),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: traced.carriers.as_entire_binding(),
                 },
             ],
         }))
@@ -415,6 +444,30 @@ impl LampShadows {
             }],
         }
     }
+}
+
+/// The things that each lamp shines through, in the row of its map.
+fn shone_through(due: &LampMapRefresh, carried: &[(u32, [f32; 3])]) -> LampCarriers {
+    let mut carriers = LampCarriers {
+        things: [[[u32::MAX; 4]; 16]; MAPS],
+    };
+    for lamp in &due.maps[..due.count[0] as usize] {
+        let Some((at, carrier)) = faces::carrier(lamp) else {
+            continue;
+        };
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "the lane holds the number of a map"
+        )]
+        let row = carriers.things[lamp[1][3] as usize].as_flattened_mut();
+        let own = carried.iter().filter(|(_, foot)| carrier.holds(at, *foot));
+        // Somebody who wears more than a row has places for is shaded by the rest.
+        for (place, (thing, _)) in row.iter_mut().zip(own) {
+            *place = *thing;
+        }
+    }
+    carriers
 }
 
 /// What the passes that fill the maps read.
@@ -508,8 +561,11 @@ impl super::SceneContext<'_> {
                 (Some(refresh), faced)
             }
             Source::Drawn(drawn) => {
-                let refresh =
-                    drawn.take_up(&lamps.due, prepared.lamp_casters(), contribution.is_some());
+                let refresh = drawn.take_up(
+                    &lamps.due,
+                    prepared.lamp_casters(lamps),
+                    contribution.is_some(),
+                );
                 (refresh, refresh.map_or(0, |refresh| refresh.count[0]))
             }
         };
@@ -626,6 +682,43 @@ mod tests {
             "{turns:?}"
         );
         assert!(turns[2] >= 2 * turns[9] && turns[9] >= 1, "{turns:?}");
+    }
+
+    #[test]
+    fn a_lamp_shines_through_its_own_carrier_and_through_nobody_elses() {
+        let carried_by = |x: f32| {
+            let mut lamp = lamp(x);
+            lamp.position[1] = 1.4;
+            lamp.carried = Some(crate::synthetic::CarriedLight {
+                carrier: Some(crate::synthetic::Carrier {
+                    foot: [x, 0.0, 0.0],
+                    radius: 0.4,
+                    // As large as somebody makes them.
+                    height: 1.0e4,
+                }),
+                ..Default::default()
+            });
+            lamp
+        };
+        assert!(
+            carried_by(0.0)
+                .carried
+                .is_some_and(|carried| carried.valid())
+        );
+        let lights = [carried_by(0.0), lamp(4.0), carried_by(8.0)];
+        let (_, due) = Plan::default().update(&lights, Vec3::ZERO, 4);
+        let people = [(7, [0.0; 3]), (9, [8.0, 1.0, 0.1]), (11, [4.0, 0.0, 0.0])];
+        let carriers = shone_through(&due, &people);
+        for (light, own) in lights.iter().zip([Some(7), None, Some(9)]) {
+            let row = due
+                .maps
+                .iter()
+                .find(|row| row[0][0].to_bits() == light.position[0].to_bits())
+                .expect("a map");
+            let things = carriers.things[row[1][3] as usize].as_flattened();
+            let shone: Vec<_> = things.iter().filter(|thing| **thing != u32::MAX).collect();
+            assert_eq!(shone, own.iter().collect::<Vec<_>>());
+        }
     }
 
     #[test]

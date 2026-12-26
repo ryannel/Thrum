@@ -252,12 +252,14 @@ impl SyntheticScene {
         }
         let before = pictured.len();
         pictured.clear();
+        self.carried.clear();
         let mut rows = PictureRows {
             admission,
             instances: &mut self.instances,
             origin: frame.origin(),
             changed_slots,
             pictured: &mut pictured,
+            carried: &mut self.carried,
             dropped: 0,
         };
         gather(&mut rows);
@@ -286,6 +288,7 @@ pub struct PictureRows<'a> {
     origin: [f64; 3],
     changed_slots: &'a mut Vec<u32>,
     pictured: &'a mut Vec<u32>,
+    carried: &'a mut Vec<u32>,
     dropped: usize,
 }
 
@@ -329,6 +332,13 @@ impl PictureRows<'_> {
             self.dropped += 1;
         }
         placed
+    }
+
+    /// Say that what one slot draws in this picture is somebody who carries a lamp, or is worn or held by
+    /// them, whether the tick or the picture placed it. The lamp they stand round
+    /// ([`Carrier`](super::Carrier)) shines through it.
+    pub fn of_carrier(&mut self, slot: u32) {
+        self.carried.push(slot);
     }
 
     /// Draw nothing for one slot in this picture, whatever the tick put there.

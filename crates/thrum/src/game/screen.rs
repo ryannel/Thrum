@@ -2265,7 +2265,9 @@ impl TestGame {
                     .component::<Stored<crate::Model>>(handle)
                     .filter(|_| walks)?;
                 let stood = showing.shown::<crate::Transform3d>(handle, person)?;
-                Some(crate::frame::light3d::Carrier::round(&model.0, &stood))
+                Some(crate::frame::light3d::Carrier::round(
+                    person, &model.0, &stood,
+                ))
             })
         };
         let drawn = looks.drawn3d.as_ref();
@@ -2278,6 +2280,7 @@ impl TestGame {
                 models: &looks.models,
                 place: &place,
                 carrier: &carrier,
+                attached: &|carriers| standing.carried_by(carriers.iter().copied()),
                 seconds: screen.seconds_f64,
             },
             drawn.map_or(&[], |drawn| &drawn.shown_lights),

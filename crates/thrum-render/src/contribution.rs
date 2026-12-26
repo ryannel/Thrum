@@ -294,6 +294,10 @@ pub const RAY_MASK_REFLECTED: u8 = 0b100;
 /// All three ray instance mask bits set for ordinary opaque geometry.
 pub const RAY_MASK_OPAQUE: u8 =
     RAY_MASK_CAST_SHADOW | RAY_MASK_OCCLUDE_AMBIENT | RAY_MASK_REFLECTED;
+/// Offered beside the mask bits and no bit of a ray's mask: the placement is somebody who carries a lamp, or
+/// is worn or held by them. The lamp they stand round ([`Carrier`](crate::synthetic::Carrier)) shines
+/// through it.
+pub const RAY_OF_CARRIER: u8 = 0b1000;
 /// Default linear reflection colour (mid-grey) for a ray instance that supplies none.
 pub const DEFAULT_REFLECTION_COLOUR: [f32; 3] = [0.5, 0.5, 0.5];
 
@@ -792,8 +796,8 @@ impl SecondaryShadowCascade {
         self.lamp.is_some_and(|lamp| lamp.beyond_rays)
     }
 
-    /// Whether what stands at `foot` is whoever carries this lamp, or is worn or held by them, and does
-    /// not shade it.
+    /// Whether a part of somebody who carries a lamp, standing at `foot`, belongs to this lamp's carrier, whom
+    /// the lamp shines through. Ask it only of what is carried, for a house may have its origin anywhere.
     #[must_use]
     pub fn carried_by(&self, foot: [f32; 3]) -> bool {
         self.lamp
@@ -1487,6 +1491,8 @@ pub(crate) struct StructureInstances<'a> {
     pub(crate) entries: &'a mut Vec<Option<wgpu::TlasInstance>>,
     pub(crate) hit_entries: Option<&'a mut Vec<ContributedHit>>,
     pub(crate) next_identity: u32,
+    /// What lamps are carried by, by identity, with its place.
+    pub(crate) carried: Vec<(u32, [f32; 3])>,
     pub(crate) limit: usize,
     pub(crate) overflowed: bool,
 }
@@ -1507,7 +1513,7 @@ impl RayInstances<'_> {
         self.offer_reflected(mesh, [transform; 2], reflected_mask, None, None);
     }
 
-    /// Offer one placement with explicit reflection mask (bit 2), linear reflection
+    /// Offer one placement with explicit reflection mask (bit 2), [`RAY_OF_CARRIER`], linear reflection
     /// colour (mid-grey when `None`) and object-space triangle normals for radiance at a hit.
     /// The second transform is where it stood in the last picture. What passes by too fast then leaves
     /// no light behind, and where a door goes the light follows it sooner.
@@ -1545,6 +1551,10 @@ impl RayInstances<'_> {
             structure.next_identity,
             effective_mask,
         )));
+        if mask & RAY_OF_CARRIER != 0 {
+            let foot = [3, 7, 11].map(|row| transform[row]);
+            structure.carried.push((structure.next_identity, foot));
+        }
         structure.next_identity += 1;
     }
 
