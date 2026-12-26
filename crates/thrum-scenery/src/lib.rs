@@ -203,6 +203,45 @@ pub enum Value {
     Group(Vec<(String, Value)>),
 }
 
+impl Level {
+    /// How far an object reaches from the level's origin along any axis, in metres.
+    #[must_use]
+    pub fn reach(&self, thing: &Thing) -> f32 {
+        let Place { at, turn, size } = thing.place;
+        let model = match thing.kind {
+            Kind::Model { model, .. } => self.models.get(model as usize),
+            _ => None,
+        };
+        let [low, high] = model.map_or([[0.0; 3]; 2], |model| [model.low, model.high]);
+        let farthest =
+            |place: [f32; 3]| place.iter().fold(0.0_f32, |far, axis| far.max(axis.abs()));
+        (0..8).fold(0.0, |far, corner| {
+            let own = std::array::from_fn(|axis| {
+                let end = if corner >> axis & 1 == 0 { low } else { high };
+                end[axis] * size[axis]
+            });
+            let turned = turned(own, turn);
+            far.max(farthest(std::array::from_fn(|axis| {
+                at[axis] + turned[axis]
+            })))
+        })
+    }
+}
+
+/// A place turned by a unit quaternion.
+fn turned(at: [f32; 3], [x, y, z, w]: [f32; 4]) -> [f32; 3] {
+    let cross = |a: [f32; 3], b: [f32; 3]| {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    };
+    let once = cross([x, y, z], at).map(|axis| axis * 2.0);
+    let twice = cross([x, y, z], once);
+    std::array::from_fn(|axis| at[axis] + w * once[axis] + twice[axis])
+}
+
 const MAGIC: [u8; 4] = *b"THRW";
 /// Raised when what a file says, or how it is made, changes.
 pub const VERSION: u32 = 1;

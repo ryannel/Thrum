@@ -1,10 +1,12 @@
 //! A whole place from one glTF file: `village.level.glb` is the level `village`.
 //!
 //! Every object of the file becomes a thing with its name, its place and the properties its maker
-//! gave it: a copy of a model, a lamp, a camera, or a mark where it is none of these. Objects that
-//! share a mesh share one model, which is cooked once under `village#<mesh>`, so a street of two
-//! hundred houses is a few models and two hundred places. An object that is mirrored or slanted
-//! cannot be a turned and sized copy, so its mesh is cooked once more as it stands.
+//! gave it: a copy of a model, a lamp, a camera, or a mark where it is none of these. Objects whose
+//! meshes look alike and are solid alike share one model, which is cooked once under
+//! `village#<mesh>`, so a street of two hundred houses is a few models and two hundred places. That
+//! goes by what is in the meshes, because an exporter that applies modifiers writes one for each
+//! copy. An object that is mirrored or slanted cannot be a turned and sized copy, so its mesh is
+//! cooked once more as it stands.
 //!
 //! The rules read the outline of a level from [`thrum_scenery`]. The pictures of its models are
 //! cooked like any other model's.
@@ -30,6 +32,10 @@ const LAMPS: &str = "KHR_lights_punctual";
 const COPIES: &str = "EXT_mesh_gpu_instancing";
 /// How far from a right angle or from its true size an exporter's rounding leaves an axis.
 const ROUNDING: f32 = 1e-4;
+/// The candela of the brightest searchlight that anybody built.
+const BRIGHTEST: f32 = 1e10;
+/// Raised when the same file is read as another level.
+pub(crate) const VERSION: u32 = 2;
 
 /// Whether a file is a level, and not one model.
 pub(crate) fn is_level(path: &Path) -> bool {
@@ -48,6 +54,25 @@ pub(crate) fn stem(path: &Path) -> PathBuf {
     } else {
         stem
     }
+}
+
+/// Why there is no picture of a file that has no triangle. A level without one is a level all the same.
+pub(crate) fn no_mesh(model: &Model) -> String {
+    const FEW: usize = 8;
+    let Some(outline) = &model.level else {
+        return "no triangle primitives".to_owned();
+    };
+    let things = &outline.level.things;
+    let named = things.iter().map(|thing| format!("'{}'", thing.name));
+    let mut named: Vec<_> = named.take(FEW).collect();
+    if things.len() > FEW {
+        named.push(format!("{} more", things.len() - FEW));
+    }
+    format!(
+        "there is no mesh in it to show, only {}. A game takes them as they are; add a floor to see \
+         where they stand",
+        named.join(", ")
+    )
 }
 
 /// One model of a level: a mesh of the file, as it is or as an object that cannot be a copy has it.
@@ -98,8 +123,8 @@ struct Reader<'a> {
     document: &'a gltf::Gltf,
     buffers: &'a [gltf::buffer::Data],
     out: Outline,
-    /// The place of each piece in the list, by its mesh and what was baked into it.
-    known: HashMap<(usize, Option<[u32; 9]>), u32>,
+    /// The place of each piece in the list, by its mesh, what was baked into it and how solid it is.
+    known: HashMap<(usize, Option<[u32; 9]>, Role), u32>,
     /// Where each model stands, and the mesh's frame there, by the place of its thing.
     stands: BTreeMap<usize, Mat4>,
     unseen: Vec<Unseen>,
@@ -153,7 +178,8 @@ pub(crate) fn read(
             remedy: "Export the objects of the scene, and not only what is selected",
         });
     }
-    for (index, piece) in out.pieces.iter_mut().enumerate() {
+    let mut ends = Vec::with_capacity(out.pieces.len());
+    for piece in &mut out.pieces {
         let primitives = piece.primitives(document, buffers, model)?;
         let corners = primitives.iter().flat_map(|part| {
             let corner = |&index: &u32| Vec3::from(part.vertices[index as usize].position);
@@ -172,14 +198,9 @@ pub(crate) fn read(
             });
         }
         piece.print = print(&primitives, model);
-        out.level.models.push(LevelModel {
-            name: format!("{name}#{}", piece.name),
-            low: low.to_array(),
-            high: high.to_array(),
-            drawn: piece.drawn,
-        });
-        debug_assert_eq!(index + 1, out.level.models.len(), "a model for each piece");
+        ends.push([low, high]);
     }
+    out.join(&ends, document, buffers, model)?;
     Ok(out)
 }
 
@@ -197,6 +218,20 @@ fn print(primitives: &[Primitive], model: &Model) -> ContentHash {
     ContentHash::from_bytes(*hasher.finalize().as_bytes())
 }
 
+impl Shape {
+    /// One number for its mesh.
+    fn print(
+        &self,
+        document: &gltf::Gltf,
+        buffers: &[gltf::buffer::Data],
+        model: &Model,
+    ) -> Result<ContentHash, CookError> {
+        let mesh = document.meshes().nth(self.mesh).expect("a mesh it named");
+        let primitives = mesh::of_mesh(&mesh, Mat4::IDENTITY, buffers, model, self.role)?;
+        Ok(print(&primitives, model))
+    }
+}
+
 impl Piece {
     fn primitives(
         &self,
@@ -205,8 +240,11 @@ impl Piece {
         model: &Model,
     ) -> Result<Vec<Primitive>, CookError> {
         let mesh = document.meshes().nth(self.mesh).expect("a mesh it named");
-        let as_it_stands = self.baked.unwrap_or(Mat4::IDENTITY);
-        mesh::of_mesh(&mesh, as_it_stands, buffers, model, Role::Looks)
+        mesh::of_mesh(&mesh, self.as_it_stands(), buffers, model, Role::Looks)
+    }
+
+    fn as_it_stands(&self) -> Mat4 {
+        self.baked.unwrap_or(Mat4::IDENTITY)
     }
 
     /// Its picture, as any model's mesh product, which names only the materials it wears.
@@ -228,6 +266,66 @@ impl Piece {
 }
 
 impl Outline {
+    /// Name each model, once for all pieces that look alike and are solid alike. `ends` has the
+    /// corners of the box around each.
+    fn join(
+        &mut self,
+        ends: &[[Vec3; 2]],
+        document: &gltf::Gltf,
+        buffers: &[gltf::buffer::Data],
+        model: &Model,
+    ) -> Result<(), CookError> {
+        let mut alike = HashMap::new();
+        let mut named = std::collections::HashSet::new();
+        // The model that each piece becomes a copy of.
+        let mut becomes = Vec::with_capacity(self.pieces.len());
+        let (mut pieces, mut solids) = (Vec::new(), Vec::new());
+        let found = std::mem::take(&mut self.pieces).into_iter();
+        let found = found.zip(std::mem::take(&mut self.solids)).zip(ends);
+        for ((mut piece, shapes), [low, high]) in found {
+            let own = shapes.iter().map(|shape| {
+                let itself = shape.mesh == piece.mesh && shape.at == piece.as_it_stands();
+                if itself {
+                    return Ok((piece.print, [0; 16], shape.role));
+                }
+                #[expect(clippy::cast_possible_truncation, reason = "places of a level")]
+                let near = |value: f32| (value / ROUNDING).round() as i64;
+                let at = shape.at.to_cols_array().map(near);
+                Ok((shape.print(document, buffers, model)?, at, shape.role))
+            });
+            let own = own.collect::<Result<Vec<_>, CookError>>()?;
+            let next = u32::try_from(pieces.len()).expect("fewer meshes than numbers");
+            let one = *alike.entry((piece.print, own)).or_insert(next);
+            becomes.push(one);
+            if one != next {
+                let first: &mut Piece = &mut pieces[one as usize];
+                first.drawn |= piece.drawn;
+                self.level.models[one as usize].drawn |= piece.drawn;
+                continue;
+            }
+            let own = std::mem::take(&mut piece.name);
+            let more = (2..).map(|copy| format!("{own}~{copy}"));
+            let mut names = std::iter::once(own.clone()).chain(more);
+            let name = names.find(|name| named.insert(name.clone()));
+            piece.name = name.expect("one of endless names is free");
+            self.level.models.push(LevelModel {
+                name: format!("{}#{}", self.level.name, piece.name),
+                low: low.to_array(),
+                high: high.to_array(),
+                drawn: piece.drawn,
+            });
+            pieces.push(piece);
+            solids.push(shapes);
+        }
+        (self.pieces, self.solids) = (pieces, solids);
+        for thing in &mut self.level.things {
+            if let Kind::Model { model, .. } = &mut thing.kind {
+                *model = becomes[*model as usize];
+            }
+        }
+        Ok(())
+    }
+
     /// How solid each model of the level is, with what its maker may want to know. `known` finds
     /// what was worked out before, by what it was made from.
     pub(crate) fn studies<'k>(
@@ -486,36 +584,31 @@ impl Reader<'_> {
                 },
             ),
         };
-        // Rounding in the exporter is not another shape.
-        let key = baked.map(|baked| {
-            let axes = Mat3::from_mat4(baked).to_cols_array();
-            axes.map(|value| ((value / ROUNDING).round() * ROUNDING).to_bits())
-        });
-        if let Some(&known) = self.known.get(&(mesh.index(), key)) {
-            self.out.pieces[known as usize].drawn |= drawn;
-            return Some((known, place));
-        }
-        let index = u32::try_from(self.out.pieces.len()).expect("fewer meshes than numbers");
-        let own = mesh.name().unwrap_or(object);
-        let mut name = own.to_owned();
-        let mut copy = 1;
-        while self.out.pieces.iter().any(|piece| piece.name == name) {
-            copy += 1;
-            name = format!("{own}~{copy}");
-        }
-        self.known.insert((mesh.index(), key), index);
-        self.out.pieces.push(Piece {
-            name,
-            mesh: mesh.index(),
-            baked,
-            drawn,
-            print: ContentHash::of(b""),
-        });
         // One marked as a box is as solid as it looks to any other copy of its mesh.
         let role = match role {
             Role::Marked(Form::Hull) | Role::Unseen(_) => role,
             _ => Role::Looks,
         };
+        // Rounding in the exporter is not another shape.
+        let axes = baked.map(|baked| {
+            let axes = Mat3::from_mat4(baked).to_cols_array();
+            axes.map(|value| ((value / ROUNDING).round() * ROUNDING).to_bits())
+        });
+        let key = (mesh.index(), axes, role);
+        if let Some(&known) = self.known.get(&key) {
+            self.out.pieces[known as usize].drawn |= drawn;
+            return Some((known, place));
+        }
+        let index = u32::try_from(self.out.pieces.len()).expect("fewer meshes than numbers");
+        self.known.insert(key, index);
+        self.out.pieces.push(Piece {
+            // The mesh's, until all are named at the end.
+            name: mesh.name().unwrap_or(object).to_owned(),
+            mesh: mesh.index(),
+            baked,
+            drawn,
+            print: ContentHash::of(b""),
+        });
         self.out.solids.push(vec![Shape {
             mesh: mesh.index(),
             at: baked.unwrap_or(Mat4::IDENTITY),
@@ -551,6 +644,14 @@ impl Reader<'_> {
                 .or_else(|| named(part?))
                 .or(shape.parent);
             let Some(owner) = owner else {
+                if solid::names_another(&shape.name) {
+                    self.note(format!(
+                        "'{}' is the shape of '{}', which is no object with a mesh here, so it \
+                         stands by itself, solid and unseen; give it the name of an object, or end \
+                         its name in -colonly if you mean that",
+                        shape.name, shape.whose
+                    ));
+                }
                 let mesh = self.document.meshes().nth(shape.mesh).expect("its mesh");
                 let role = Role::Unseen(shape.form);
                 if let Some((model, place)) =
@@ -672,11 +773,19 @@ impl Reader<'_> {
         let cone = match lamp.get("type").and_then(Json::as_str) {
             Some("point") => None,
             Some("spot") => {
+                use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
                 let spot = lamp.get("spot").cloned().unwrap_or_default();
-                Some([
-                    number(&spot, "innerConeAngle").unwrap_or(0.0),
-                    number(&spot, "outerConeAngle").unwrap_or(std::f32::consts::FRAC_PI_4),
-                ])
+                let ends = number(&spot, "outerConeAngle").unwrap_or(FRAC_PI_4);
+                if !(0.0..=FRAC_PI_2 + ROUNDING).contains(&ends) {
+                    self.note(format!(
+                        "'{name}' is a spot of {:.0} degrees, and one has at most 180; make it a \
+                         point lamp, or give it an angle",
+                        ends.to_degrees() * 2.0
+                    ));
+                }
+                let ends = ends.clamp(0.0, FRAC_PI_2);
+                let fades = number(&spot, "innerConeAngle").unwrap_or(0.0);
+                Some([fades.clamp(0.0, ends), ends])
             }
             _ => {
                 self.note(format!(
@@ -692,9 +801,16 @@ impl Reader<'_> {
             #[expect(clippy::cast_possible_truncation, reason = "a colour's channel")]
             own.map_or(1.0, |own| own.clamp(0.0, 1.0) as f32)
         });
+        let candela = number(&lamp, "intensity").unwrap_or(1.0).max(0.0);
+        if candela > BRIGHTEST {
+            self.note(format!(
+                "'{name}' shines with {candela:.0e} candela, more than any searchlight; give it \
+                 the power of a real lamp, and export with Lighting: Standard"
+            ));
+        }
         Some(Lamp {
             color,
-            candela: number(&lamp, "intensity").unwrap_or(1.0).max(0.0),
+            candela,
             reach: number(&lamp, "range").filter(|reach| *reach > 0.0),
             cone,
         })

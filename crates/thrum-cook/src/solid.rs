@@ -20,7 +20,7 @@ mod tests;
 pub(crate) const VERSION: u32 = 1;
 
 /// The shape that a part gives what is solid.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Form {
     Triangles,
     Hull,
@@ -28,7 +28,7 @@ pub(crate) enum Form {
 }
 
 /// The part an object has in what is drawn and what is solid.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Role {
     /// Drawn, and solid unless something else in the file is marked solid in its place.
     Looks,
@@ -75,6 +75,15 @@ const SUFFIXES: [(&str, Role); 5] = [
     ("-col", Role::Marked(Form::Triangles)),
     ("-noimp", Role::Out),
 ];
+
+/// Whether an object's name begins with a mark, after which it names the object whose shape it is.
+pub(crate) fn names_another(name: &str) -> bool {
+    let begins = |(mark, _): &(&str, Form)| {
+        let start = name.get(..mark.len());
+        start.is_some_and(|start| start.eq_ignore_ascii_case(mark))
+    };
+    PREFIXES.iter().any(begins)
+}
 
 /// What an object's name says, and the name that is left of it: of the object that a shape is for,
 /// where it names one.

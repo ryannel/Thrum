@@ -264,11 +264,53 @@ fn copies_that_an_exporter_wrote_as_one_object_each_have_a_place() {
         "wood.level.glb",
         &json!([{"name": "Tree", "mesh": 0, "extensions": {"EXT_mesh_gpu_instancing":
             {"attributes": {"TRANSLATION": 0}}}}]),
-        &json!({"extensionsUsed": ["EXT_mesh_gpu_instancing"]}),
+        &json!({
+            "extensionsUsed": ["EXT_mesh_gpu_instancing"],
+            "extensionsRequired": ["EXT_mesh_gpu_instancing"],
+        }),
     );
     let (scenery, _) = folder.read(&[]);
     let level = &scenery.levels[0];
     assert_eq!((level.models.len(), level.things.len()), (1, 24));
+}
+
+#[test]
+fn what_a_maker_may_not_have_meant_is_told_by_name() {
+    let folder = Folder::new("level-told");
+    folder.save(
+        "yard.level.glb",
+        &json!([
+            {"name": "Alone", "mesh": 0},
+            {"name": "UCX_Alnoe", "mesh": 0},
+            {"name": "Edge-colonly", "mesh": 0, "translation": [9, 0, 0]},
+            {"name": "Wide", "extensions": {"KHR_lights_punctual": {"light": 0}}},
+            {"name": "Star", "extensions": {"KHR_lights_punctual": {"light": 1}}},
+        ]),
+        &json!({
+            "extensionsUsed": ["KHR_lights_punctual"],
+            "extensions": {"KHR_lights_punctual": {"lights": [
+                {"type": "spot", "intensity": 9, "spot": {"outerConeAngle": 9}},
+                {"type": "point", "intensity": 1e30},
+            ]}},
+        }),
+    );
+    let bytes = std::fs::read(folder.path("yard.level.glb")).expect("the file");
+    let model =
+        crate::material::Model::read(folder.0.as_ref(), Path::new("yard.level.glb"), &bytes);
+    let notes = model.expect("a level").notes;
+    for start in [
+        "'UCX_Alnoe' is the shape of 'Alnoe'",
+        "'Wide' is a spot of 1031 degrees",
+        "'Star' shines with",
+    ] {
+        let told = notes.iter().any(|note| note.starts_with(start));
+        assert!(told, "{start} in {notes:?}");
+    }
+    assert_eq!(notes.len(), 3, "{notes:?}");
+    let (scenery, _) = folder.read(&[]);
+    let mut things = scenery.levels[0].things.iter();
+    let wide = things.find(|thing| thing.name == "Wide").expect("a lamp");
+    assert!(matches!(&wide.kind, Kind::Lamp(lamp) if lamp.cone.is_some_and(|[_, end]| end < 1.6)));
 }
 
 #[test]
@@ -300,4 +342,103 @@ fn a_file_that_cannot_be_read_names_the_object_as_its_maker_does() {
             .any(|note| note.starts_with("the camera 'Eye'")),
         "{notes:?}"
     );
+}
+
+/// The file is Blender's own, made by `yard.py` beside it, which exports as the SDK's chapter says.
+#[test]
+fn a_place_that_blender_exported_comes_in_whole() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/places");
+    let bytes = std::fs::read(root.join("yard.level.glb")).expect("the file");
+    let required = br#""extensionsRequired":["KHR_lights_punctual"]"#;
+    assert!(bytes.windows(required.len()).any(|own| own == required));
+    let found = crate::sdk_scenery(&root, &[]).expect("a readable folder");
+    let scenery = Scenery::from_bytes(&found.bytes).expect("a file");
+    let level = &scenery.levels[0];
+    // Blender applied the modifiers of each barrel and each house, and wrote a mesh for each.
+    let models: Vec<_> = level.models.iter().map(|model| &*model.name).collect();
+    assert_eq!(
+        models,
+        [
+            "yard#Barrel",
+            "yard#Chest",
+            "yard#Lid",
+            "yard#Gate",
+            "yard#Ground",
+            "yard#Walls"
+        ]
+    );
+    let copies = |model: u32| {
+        let own = |kind: &&Kind| matches!(kind, Kind::Model { model: own, .. } if *own == model);
+        level
+            .things
+            .iter()
+            .map(|thing| &thing.kind)
+            .filter(own)
+            .count()
+    };
+    assert_eq!([0, 1, 2, 3, 4, 5].map(copies), [4, 1, 1, 1, 1, 2]);
+    let thing = |name: &str| {
+        let found = level.things.iter().find(|thing| thing.name == name);
+        found.unwrap_or_else(|| panic!("{name} in {level:?}"))
+    };
+    let Kind::Lamp(lamp) = &thing("Lantern").kind else {
+        panic!("a lamp");
+    };
+    // 7.3 watts of light are 5,000 lumens.
+    assert!((lamp.candela * 4.0 * std::f32::consts::PI - 5_000.0).abs() < 20.0);
+    assert!(matches!(&thing("Spot").kind, Kind::Lamp(spot) if spot.cone.is_some()));
+    assert!(matches!(thing("Overview").kind, Kind::Camera { .. }));
+    assert_eq!(thing("Start").place.at, [0.0, 0.0, -8.0]);
+    assert_eq!(thing("Lid").under, ["Chest"]);
+    assert_eq!(
+        thing("Chest").values,
+        [
+            ("gold".to_owned(), Value::Whole(12)),
+            ("locked".to_owned(), Value::Bool(true)),
+        ]
+    );
+    // The box that only cuts the gateway is hidden, and the way is open.
+    assert!(level.things.iter().all(|thing| thing.name != "Cutter"));
+    let solids = |name: &str| {
+        let mut models = scenery.models.iter();
+        models.find(|model| model.model == name).expect("a model")
+    };
+    assert_eq!(solids("yard#Gate").by, By::Triangles);
+    assert!(solids("yard#Gate").hulls.len() >= 3);
+}
+
+#[test]
+fn objects_that_look_alike_and_are_solid_alike_are_copies_of_one_model() {
+    let folder = Folder::new("level-alike");
+    let house = |name| (name, vec![Part::cuboid([0.0, 1.0, 0.0], [1.0; 3])]);
+    let shape = |name| (name, vec![Part::cuboid([0.0, 2.0, 0.0], [1.0, 2.0, 1.0])]);
+    let meshes = [
+        house("House"),
+        house("House"),
+        house("Shed"),
+        shape("Shape"),
+        shape("Shape"),
+    ];
+    let nodes = json!([
+        {"name": "House", "mesh": 0},
+        {"name": "House.001", "mesh": 1, "translation": [5, 0, 0]},
+        {"name": "House.002", "mesh": 1, "translation": [10, 0, 0], "scale": [-1, 1, 1]},
+        {"name": "Shed", "mesh": 2, "translation": [15, 0, 0]},
+        {"name": "UCX_House", "mesh": 3},
+        {"name": "UCX_House.001", "mesh": 4, "translation": [5, 0, 0]},
+    ]);
+    let file = folder.path("row.level.glb");
+    std::fs::write(file, level_glb(&meshes, &nodes, &json!({}))).expect("a level");
+    let (scenery, _) = folder.read(&[]);
+    let level = &scenery.levels[0];
+    let models: Vec<_> = level.models.iter().map(|model| &*model.name).collect();
+    // The mirrored one is another shape, and the shed has none that its maker made for it.
+    assert_eq!(models, ["row#House", "row#House~2", "row#Shed"]);
+    let of = level.things.iter().map(|thing| match thing.kind {
+        Kind::Model { model, .. } => model,
+        _ => panic!("a model"),
+    });
+    assert_eq!(of.collect::<Vec<_>>(), [0, 0, 1, 2]);
+    let by: Vec<_> = scenery.models.iter().map(|model| model.by).collect();
+    assert_eq!(by, [By::Maker, By::Triangles, By::Triangles]);
 }

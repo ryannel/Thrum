@@ -173,7 +173,7 @@ pub fn appraise(root: &Path, path: &Path) -> Result<Appraisal, CookError> {
         let (document, buffers) = crate::mesh::open(path)?;
         let parts = crate::mesh::primitives(&document, &buffers, &model)?;
         if parts.is_empty() {
-            return Err(CookError::Source("no triangle primitives".into()));
+            return Err(CookError::Source(crate::level::no_mesh(&model)));
         }
         let posed = crate::rig::posed(path, &model)?;
         let surface = Surface::read(&parts);

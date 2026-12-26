@@ -168,6 +168,70 @@ fn a_level_says_what_it_brings_in_and_what_it_leaves_out() {
     assert!(stands.is_some() && moves.is_none());
 }
 
+/// A level is shown whole, closely and as it is solid, and through its cameras if it has some.
+#[test]
+fn a_level_without_a_camera_leaves_no_room_for_one() {
+    let mut own = somebody(0);
+    own.shapes = [Some(Vec::new()), None];
+    let mut level = thrum_cook::Brought::default();
+    own.level = Some(level.clone());
+    let without = panels::sheet("one", &own, sheet::TOP).expect("a sheet");
+    level.cameras = vec![thrum_cook::BroughtCamera {
+        name: "Overview".into(),
+        fov: 50.0,
+        target: [0.0, 0.0, -1.0],
+        ..thrum_cook::BroughtCamera::default()
+    }];
+    own.level = Some(level);
+    let with = panels::sheet("one", &own, sheet::TOP).expect("a sheet");
+    assert_eq!((without.panels.len(), with.panels.len()), (7, 8));
+    assert_eq!(
+        with.high - without.high,
+        panels::WIDE * 9 / 16 + panels::GAP
+    );
+    let bottom = |panel: &Panel| panel.place[1] + panel.place[3] + panels::UNDER;
+    let rows = without.panels.windows(2);
+    for pair in rows
+        .into_iter()
+        .filter(|pair| pair[0].place[1] < pair[1].place[1])
+    {
+        assert!(
+            pair[1].place[1] <= bottom(&pair[0]) + panels::GAP,
+            "{pair:?}"
+        );
+    }
+}
+
+#[test]
+fn a_level_says_which_object_is_too_far_and_what_it_holds_without_a_mesh() {
+    use thrum_cook::demo::{Part, level_glb};
+    let folder = thrum_test_support::Scratch::new("view-far");
+    let path = folder.join("yard.level.glb");
+    let house = [("House", vec![Part::cuboid([0.0, 1.0, 0.0], [1.0; 3])])];
+    let nodes = serde_json::json!([
+        {"name": "House", "mesh": 0},
+        {"name": "House.007", "mesh": 0, "translation": [1e5, 0, 0]},
+        {"name": "Sky", "mesh": 0, "scale": [1e5, 1e5, 1e5], "extras": {"solid": false}},
+    ]);
+    crate::fs::write(&path, level_glb(&house, &nodes, &serde_json::json!({}))).expect("a file");
+    let own = super::appraise(&path).expect("a level");
+    let far = own.findings.iter().find(|finding| finding.about == "far");
+    let far = far.expect("it is told");
+    assert!(
+        far.fault && far.what.starts_with("'House.007' reaches 100001 m"),
+        "{far:?}"
+    );
+    let nodes = serde_json::json!([{"name": "Start"}, {"name": "Post"}]);
+    crate::fs::write(&path, level_glb(&[], &nodes, &serde_json::json!({}))).expect("a file");
+    let none = super::appraise(&path)
+        .expect_err("nothing to show")
+        .to_string();
+    assert!(
+        none.contains("no mesh in it to show, only 'Start', 'Post'"),
+        "{none}"
+    );
+}
+
 #[test]
 fn what_was_found_is_marked_where_it_is() {
     let own = somebody(0);

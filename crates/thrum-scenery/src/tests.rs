@@ -97,3 +97,19 @@ fn a_file_that_is_cut_or_changed_is_refused_and_never_stops_the_reader() {
     old[4] = 9;
     assert_eq!(Scenery::from_bytes(&old), Err(Broken::Version(9)));
 }
+
+#[test]
+fn an_object_reaches_as_far_as_its_farthest_corner() {
+    let level = scenery().levels.remove(0);
+    let mut house = level.things[1].clone();
+    // Its two metres become twenty along x, which a quarter turn about y lays along z.
+    house.place = Place {
+        at: [3.0, 0.0, -100.0],
+        turn: [0.0, 0.5_f32.sqrt(), 0.0, 0.5_f32.sqrt()],
+        size: [10.0, 1.0, 1.0],
+    };
+    assert!((level.reach(&house) - 110.0).abs() < 1e-3);
+    let mut start = level.things[0].clone();
+    start.place.at = [0.0, -7.0, 2.0];
+    assert!((level.reach(&start) - 7.0).abs() < 1e-6);
+}

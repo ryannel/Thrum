@@ -452,7 +452,7 @@ pub(crate) fn inspect(path: &Path) -> Result<MeshInspection, InspectError> {
         primitives(&document, &buffers, &model).map_err(|error| invalid(error.to_string()))?;
 
     if primitives.is_empty() {
-        return Err(invalid("no triangle primitives".into()));
+        return Err(invalid(crate::level::no_mesh(&model)));
     }
 
     let primitive_count = primitives.len();

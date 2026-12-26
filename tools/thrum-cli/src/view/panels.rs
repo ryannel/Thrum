@@ -303,10 +303,12 @@ pub(super) fn sheet(name: &str, model: &Appraisal, top: u32) -> Result<Sheet, fm
     if let Some(level) = &model.level {
         // Nobody holds a place or sees it from its four sides. Its own cameras see it as a player will.
         let cameras = &level.cameras[..level.cameras.len().min(3)];
-        let wide = part(cameras.len());
-        layout.row(wide * 9 / 16, &vec![wide; cameras.len()], |index, place| {
-            seen(&stand, &cameras[index], place)
-        });
+        if !cameras.is_empty() {
+            let wide = part(cameras.len());
+            layout.row(wide * 9 / 16, &vec![wide; cameras.len()], |index, place| {
+                seen(&stand, &cameras[index], place)
+            });
+        }
         let half = (WIDE - GAP) / 2;
         marked = layout.panels.len() + 1;
         layout.row(500, &[half, half], |index, place| match index {
@@ -396,13 +398,13 @@ fn panel(title: impl Into<String>, camera: (Point, Point), fov: f32, cut: [u32; 
     }
 }
 
-/// The model from its front and a little to its side.
 /// How wide one of a few panels in a row is.
 fn part(many: usize) -> u32 {
     let many = u32::try_from(many.max(1)).expect("a few panels");
     (WIDE - GAP * (many - 1)) / many
 }
 
+/// The model from its front and a little to its side.
 fn whole(stand: &Stand<'_>, title: &str, light: Light, place: [u32; 2]) -> Panel {
     let cut = cut(place);
     let copy = stand.copy([0.0; 3], 0.0);

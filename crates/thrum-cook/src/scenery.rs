@@ -122,6 +122,7 @@ pub(crate) fn one<'k>(
     if let Some(outline) = &model.level {
         let studies = outline.studies(&document, &buffers, &model, known)?;
         let mut hasher = solid::printer();
+        hasher.update(&level::VERSION.to_le_bytes());
         hasher.update(&bytes);
         for buffer in &buffers {
             hasher.update(&buffer.0);

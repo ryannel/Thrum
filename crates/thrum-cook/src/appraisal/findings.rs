@@ -1,6 +1,7 @@
 //! What will look wrong in a game, and what mends it.
 
 use glam::Vec3;
+use thrum_scenery::{Kind, Thing, Wish};
 
 use super::{
     Appraisal, Finding, Seen, Wears,
@@ -48,6 +49,7 @@ impl Seen<'_> {
         }
         self.clips_and_bones(own, &mut found);
         found.extend(Self::solid(own));
+        found.extend(self.far());
         let notes = &self.model.notes;
         found.extend(notes.iter().map(|note| {
             let (what, mend) = note.split_once("; ").unwrap_or((note, ""));
@@ -80,6 +82,38 @@ impl Seen<'_> {
             ),
             mend: "Where that matters, as for leaves, give the object a property `solid` that is \
                    false, or a shape of its own named after it, such as UCX_Tree."
+                .into(),
+            at: None,
+        })
+    }
+
+    /// An object of a level that the rules of a game cannot meet, which the scene is refused for.
+    fn far(&self) -> Option<Finding> {
+        #[expect(clippy::cast_precision_loss, reason = "a power of two")]
+        const FARTHEST: f32 = thrum_sim3d::DOMAIN_BOUND as f32;
+        let level = &self.model.level.as_ref()?.level;
+        let met = |thing: &&Thing| matches!(&thing.kind, Kind::Model { solid, .. } if *solid != Wish::Nothing);
+        let far = level.things.iter().filter(met);
+        let far: Vec<_> = far
+            .map(|thing| (thing, level.reach(thing)))
+            .filter(|(_, reach)| *reach > FARTHEST)
+            .collect();
+        let (first, reach) = far.first()?;
+        let others = match far.len() - 1 {
+            0 => String::new(),
+            more => format!(", and so do {more} more"),
+        };
+        Some(Finding {
+            about: "far",
+            fault: true,
+            what: format!(
+                "'{}' reaches {:.0} m from the origin{others}, and the rules of a game reach \
+                 {FARTHEST} m.",
+                first.name,
+                reach.ceil()
+            ),
+            mend: "Move it nearer or make it smaller. If it is only scenery, say .look_only(..) of it \
+                   in the scene, or leave it out."
                 .into(),
             at: None,
         })
