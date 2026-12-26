@@ -357,9 +357,8 @@ mod tests {
         carry_scenery(&FILE);
         table(|_| carry_scenery(&FILE));
         let carried = CARRIED.read().unwrap_or_else(PoisonError::into_inner);
-        let same = carried
-            .iter()
-            .filter(|held| std::ptr::eq(**held, &FILE[..]));
+        let file: &[u8] = &FILE;
+        let same = carried.iter().filter(|held| std::ptr::eq(**held, file));
         assert_eq!(same.count(), 1);
     }
 }
