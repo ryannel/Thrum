@@ -26,7 +26,7 @@ nav button[aria-current] { color: var(--accent); border-color: var(--accent) }
 #time:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .6rem clamp(14px, 3vw, 30px); border-bottom: 1px solid var(--line) }
 #time-at { flex: 1 1 14rem; min-width: 8rem; accent-color: var(--accent) }
 #time-tick { font: 12px ui-monospace, monospace; min-width: 13rem }
-#changes:not([hidden]) { position: sticky; top: 0; z-index: 1; padding: .6rem clamp(14px, 3vw, 30px); border-bottom: 1px solid var(--line); background: #101417 }
+#changes:not([hidden]) { padding: .6rem clamp(14px, 3vw, 30px); border-bottom: 1px solid var(--line) }
 #changes ul { list-style: none; margin: 0; padding: 0; max-height: 11rem; overflow: auto; border: 1px solid var(--line); border-top: 0; background: var(--panel) }
 #changes li { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(7rem, auto) minmax(5rem, auto) minmax(10rem, 1.6fr) auto auto; align-items: center; gap: .3rem .7rem; padding: .35rem .6rem; border-bottom: 1px solid var(--line) }
 #changes li strong { font-weight: 500; overflow-wrap: anywhere }
