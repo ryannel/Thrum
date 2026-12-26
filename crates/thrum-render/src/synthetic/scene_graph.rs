@@ -521,31 +521,32 @@ impl super::SyntheticTargetInputs {
         }
         let lamp_reads = match self.lamp_maps {
             None => None,
-            Some(LampShadowMethod::Traced) => Some(lamp_shadows::Reads::Structure(
-                ray_structure
-                    .as_ref()
-                    .ok_or(RenderError::GraphPassMismatch)?,
-            )),
-            Some(LampShadowMethod::Drawn) => {
-                Some(lamp_shadows::Reads::Casters(lamp_shadows::DrawnReads {
-                    casters: self.lamp_caster_reads(
-                        &instance,
-                        &mesh,
-                        &mut graph,
-                        &contribution_reads,
-                    )?,
-                    after: &effect_resources.simulate_draws,
-                }))
-            }
+            Some(method) => Some(lamp_shadows::Reads {
+                structure: match method {
+                    LampShadowMethod::Drawn => None,
+                    LampShadowMethod::Traced => Some(
+                        ray_structure
+                            .as_ref()
+                            .ok_or(RenderError::GraphPassMismatch)?,
+                    ),
+                },
+                casters: self.lamp_caster_reads(
+                    &instance,
+                    &mesh,
+                    &mut graph,
+                    &contribution_reads,
+                )?,
+                after: &effect_resources.simulate_draws,
+            }),
         };
         let lamp_faces = match lamp_reads {
-            Some(reads) => lamp_shadows::append_graph(
+            Some(reads) => Some(lamp_shadows::append_graph(
                 &mut graph,
                 &mut prepared_keys,
                 self.key,
                 reads,
                 &mut accesses,
-            )?,
+            )?),
             None => None,
         };
         let [depth, scene, motion, reactive] = self.forward_attachments(

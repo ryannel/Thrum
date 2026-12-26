@@ -164,6 +164,16 @@ fn a_shape_keeps_a_fitting_collider_of_a_few_parts() {
 }
 
 #[test]
+fn a_shape_is_the_box_around_it_when_a_game_asks() {
+    let arch = Model::arch(3, 2, 0.5, 0.6).standing();
+    assert_eq!(
+        arch.as_box().collider(),
+        Model::cuboid(3, 2, 0.5).standing().collider()
+    );
+    assert_ne!(arch.collider(), arch.as_box().collider());
+}
+
+#[test]
 fn a_shape_lies_and_leans_on_the_ground_that_it_stands_on() {
     let low = |model: Model| {
         let model = model.standing();
@@ -206,9 +216,11 @@ fn a_shape_and_its_surface_come_back_from_a_save_and_old_ones_still_read() {
         .turned(Angle::degrees(30));
     for model in all() {
         let model = model.material(brick).leaning(Angle::degrees(20));
-        let bytes = bytes(&model);
-        let mut reader = StateReader::new(&bytes, 4_096).unwrap();
-        assert_eq!(Stored::<Model>::decode(&mut reader).unwrap().0, model);
+        for model in [model, model.as_box()] {
+            let bytes = bytes(&model);
+            let mut reader = StateReader::new(&bytes, 4_096).unwrap();
+            assert_eq!(Stored::<Model>::decode(&mut reader).unwrap().0, model);
+        }
     }
     // A model that uses nothing new is written as it was before there was any of it.
     let old = Model::cuboid(1, 2, 3);

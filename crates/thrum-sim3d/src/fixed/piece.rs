@@ -1,9 +1,11 @@
 use std::sync::Arc;
 
+use thrum_core::profile::{Number, StateEncode};
+
 use crate::{
     QueryError, Shape, Vector3,
     shape::validate_affine_coordinate,
-    tree::{Bounds, Tree},
+    tree::{Bounds, Reach, Tree},
 };
 
 use super::{FixedPrimitive, Heightfield, MeshSource, SourceError};
@@ -24,9 +26,27 @@ impl MeshPlacement {
         axes: Vector3::AXES,
     };
 
-    fn place(self, corner: Vector3) -> Result<Vector3, QueryError> {
+    /// Where a corner comes to, by the operations of [`Self::place`].
+    fn at(self, corner: Vector3) -> Vector3 {
         let [x, y, z] = self.axes;
-        let placed = self.origin + ((x * corner.x + y * corner.y) + z * corner.z);
+        self.origin + ((x * corner.x + y * corner.y) + z * corner.z)
+    }
+
+    /// The rows that take a world displacement back to the source's axes, or none for a placement
+    /// that is flat on an axis.
+    fn back(self) -> Option<[Vector3; 3]> {
+        let [x, y, z] = self.axes;
+        let volume = x.dot(y.cross(z));
+        if !volume.is_finite() || volume == Number::ZERO {
+            return None;
+        }
+        let rows = [y.cross(z), z.cross(x), x.cross(y)].map(|row| row / volume);
+        rows.iter().all(|row| row.is_finite()).then_some(rows)
+    }
+
+    fn place(self, corner: Vector3) -> Result<Vector3, QueryError> {
+        let placed = self.at(corner);
+        let [x, y, z] = self.axes;
         for (origin, result, axes) in [
             (self.origin.x, placed.x, [x.x, y.x, z.x]),
             (self.origin.y, placed.y, [x.y, y.y, z.y]),
@@ -43,6 +63,137 @@ impl MeshPlacement {
     }
 }
 
+/// A triangle mesh in its own frame with the tree that searches it, which any number of placed
+/// copies share.
+pub struct MeshShape {
+    source: MeshSource,
+    tree: Tree,
+    bounds: Bounds,
+}
+
+impl MeshShape {
+    /// Build the tree over a source's triangles.
+    #[must_use]
+    pub fn new(source: MeshSource) -> Self {
+        let bounds_of = |indices: &[u32; 3]| {
+            Bounds::shape(Shape::Triangle {
+                corners: indices.map(|index| source.corners[index as usize]),
+            })
+        };
+        let mut tree = Tree::default();
+        tree.build(source.triangles.iter().map(bounds_of));
+        let bounds = source
+            .triangles
+            .iter()
+            .map(bounds_of)
+            .reduce(Bounds::union)
+            .unwrap_or_else(|| unreachable!("validated nonempty mesh"));
+        Self {
+            source,
+            tree,
+            bounds,
+        }
+    }
+
+    /// The triangles, each by the places of its corners in [`Self::corners`].
+    #[must_use]
+    pub fn triangles(&self) -> &[[u32; 3]] {
+        &self.source.triangles
+    }
+
+    /// Every corner in the mesh's own frame.
+    #[must_use]
+    pub fn corners(&self) -> &[Vector3] {
+        &self.source.corners
+    }
+
+    /// Least and greatest corners of the box around it.
+    #[must_use]
+    pub fn bounds(&self) -> (Vector3, Vector3) {
+        (self.bounds.min, self.bounds.max)
+    }
+
+    /// Whether a point of the mesh's own frame is inside something solid: closed in on every side
+    /// by surfaces that face outwards. A room with walls that have a thickness holds nothing.
+    #[must_use]
+    pub fn holds(&self, point: Vector3) -> bool {
+        self.bounds.reaches(Bounds::point(point))
+            && (0..3).all(|axis| {
+                let turned = |v: Vector3| match axis {
+                    0 => [v.y, v.z, v.x],
+                    1 => [v.z, v.x, v.y],
+                    _ => [v.x, v.y, v.z],
+                };
+                let [low, high] = [self.bounds.min, self.bounds.max].map(turned);
+                let at = turned(point);
+                // The line through the point that runs along the axis.
+                let line = |along: Number| match axis {
+                    0 => Vector3::new(along, point.y, point.z),
+                    1 => Vector3::new(point.x, along, point.z),
+                    _ => Vector3::new(point.x, point.y, along),
+                };
+                let query = Bounds::point(line(low[2])).union(Bounds::point(line(high[2])));
+                let mut walls = [0_i32; 2];
+                self.tree.visit(query, |triangle| {
+                    let corners = self.source.triangles[triangle]
+                        .map(|index| turned(self.source.corners[index as usize]));
+                    if let Some((side, facing)) = crossed(corners, at) {
+                        walls[usize::from(side)] += facing;
+                    }
+                });
+                // Out of each end of the line goes one surface more than comes in.
+                walls[0] < 0 && walls[1] > 0
+            })
+    }
+
+    fn placed(&self, triangle: usize, placement: MeshPlacement) -> [Vector3; 3] {
+        self.source.triangles[triangle]
+            .map(|index| placement.at(self.source.corners[index as usize]))
+    }
+}
+
+/// Where a line along the third coordinate through a point crosses a triangle: whether on the far
+/// side of the point, and one if the triangle faces along the line and less one if against it.
+///
+/// A line through an edge or a corner that several triangles share crosses one of them, because the
+/// ends of an edge that lie on the line's own height count to its upper side.
+fn crossed(corners: [[Number; 3]; 3], at: [Number; 3]) -> Option<(bool, i32)> {
+    let mut around = 0;
+    for corner in 0..3 {
+        let [a, b] = [corners[corner], corners[(corner + 1) % 3]];
+        let [below, above] = [a[1] < at[1], b[1] < at[1]];
+        if below == above {
+            continue;
+        }
+        // The edge is always taken from its lower end, so that both of its triangles agree.
+        let (low, high, way) = if below { (a, b, 1) } else { (b, a, -1) };
+        let right = (high[0] - low[0]) * (at[1] - low[1]) - (at[0] - low[0]) * (high[1] - low[1]);
+        if right > Number::ZERO {
+            around += way;
+        }
+    }
+    if around == 0 {
+        return None;
+    }
+    let [a, b, c] = corners;
+    let less = |p: [Number; 3], q: [Number; 3]| [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+    let (u, v) = (less(b, a), less(c, a));
+    let normal = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    if normal[2] == Number::ZERO {
+        return None;
+    }
+    let out = (at[0] - a[0]) * normal[0] + (at[1] - a[1]) * normal[1];
+    let height = a[2] - out / normal[2];
+    Some((
+        height > at[2],
+        if normal[2] > Number::ZERO { 1 } else { -1 },
+    ))
+}
+
 /// Shared handle to one immutable piece, on one layer.
 #[derive(Clone)]
 pub struct Piece(Arc<PlacedPiece>);
@@ -54,7 +205,16 @@ struct PlacedPiece {
 }
 
 enum Geometry {
-    Mesh { triangles: Vec<Shape>, tree: Tree },
+    Mesh {
+        triangles: Vec<Shape>,
+        tree: Tree,
+    },
+    /// One copy of a shared mesh, whose triangles are placed as they are asked for.
+    Placed {
+        mesh: Arc<MeshShape>,
+        placement: MeshPlacement,
+        back: [Vector3; 3],
+    },
     Heightfield(Heightfield),
     Box(Shape),
 }
@@ -106,6 +266,46 @@ impl PieceBuilder {
             .reduce(Bounds::union)
             .unwrap_or_else(|| unreachable!("validated nonempty mesh"));
         Ok(self.finish(layer, bounds, Geometry::Mesh { triangles, tree }))
+    }
+
+    /// Place one copy of a shared mesh. It holds no triangles of its own, so a thousand copies cost
+    /// no more memory than a thousand boxes.
+    ///
+    /// # Errors
+    /// Reports an invalid layer, a placement that is not finite or is flat on an axis, or a copy
+    /// that reaches out of the domain.
+    pub fn placed(
+        &mut self,
+        layer: u8,
+        mesh: &Arc<MeshShape>,
+        placement: MeshPlacement,
+    ) -> Result<Piece, SourceError> {
+        let layer = layer_bit(layer)?;
+        if !placement.origin.is_finite() || placement.axes.iter().any(|axis| !axis.is_finite()) {
+            return Err(QueryError::NonFinite.into());
+        }
+        let back = placement.back().ok_or(SourceError::Layout)?;
+        // Where the corners of the box around it fit, so does all that is in it.
+        let ends = [mesh.bounds.min, mesh.bounds.max];
+        for corner in 0..8_usize {
+            let end = |axis: usize| ends[corner >> axis & 1];
+            placement.place(Vector3::new(end(0).x, end(1).y, end(2).z))?;
+        }
+        let bounds = mesh
+            .corners()
+            .iter()
+            .map(|&corner| Bounds::point(placement.at(corner)))
+            .reduce(Bounds::union)
+            .unwrap_or_else(|| unreachable!("validated nonempty mesh"));
+        Ok(self.finish(
+            layer,
+            bounds,
+            Geometry::Placed {
+                mesh: Arc::clone(mesh),
+                placement,
+                back,
+            },
+        ))
     }
 
     /// Build fixed collision from a validated heightfield.
@@ -187,6 +387,21 @@ impl Piece {
                     }
                 });
             }
+            Geometry::Placed {
+                mesh,
+                placement,
+                back,
+            } => {
+                let near = Reach::still(query)
+                    .padded()
+                    .seen_from(placement.origin, *back);
+                mesh.tree.visit_reach(&near, |id| {
+                    let corners = mesh.placed(id, *placement);
+                    if Bounds::shape(Shape::Triangle { corners }).reaches(query) {
+                        primitive(Some(id), FixedPrimitive::Triangle(corners));
+                    }
+                });
+            }
             Geometry::Heightfield(field) => {
                 field.visit_cells(query, |id, corners| {
                     primitive(Some(id), FixedPrimitive::TerrainCell(corners));
@@ -208,15 +423,26 @@ impl Piece {
 
     pub(super) fn visit(
         &self,
-        bounds: Bounds,
+        reach: &Reach,
         mut primitive: impl FnMut(Option<usize>, Shape),
     ) -> usize {
         match &self.0.geometry {
             Geometry::Mesh { triangles, tree } => {
-                tree.visit(bounds, |id| primitive(Some(id), triangles[id]))
+                tree.visit_reach(reach, |id| primitive(Some(id), triangles[id]))
+            }
+            Geometry::Placed {
+                mesh,
+                placement,
+                back,
+            } => {
+                let near = reach.padded().seen_from(placement.origin, *back);
+                mesh.tree.visit_reach(&near, |id| {
+                    let corners = mesh.placed(id, *placement);
+                    primitive(Some(id), Shape::Triangle { corners });
+                })
             }
             Geometry::Heightfield(field) => {
-                field.visit(bounds, |id, shape| primitive(Some(id), shape));
+                field.visit(reach.bounds, |id, shape| primitive(Some(id), shape));
                 0
             }
             Geometry::Box(shape) => {

@@ -47,6 +47,9 @@ pub(super) fn put_together(sheet: &Sheet, title: &str, film: &Path) -> crate::Re
         if index == sheet.marked {
             mark(&mut shown, panel, &sheet.marks);
         }
+        if index + 1 == sheet.panels.len() {
+            name(&mut shown, panel, &sheet.names);
+        }
         label(&mut shown, &panel.title, [0, 0]);
         let mut free = left;
         for (share, words) in &panel.under {
@@ -135,6 +138,41 @@ fn mark(shown: &mut RgbImage, panel: &Panel, marks: &[(usize, [f32; 2])]) {
             );
         }
         write(shown, &words, [corner[0], corner[1] + 1], wide, RED);
+    }
+}
+
+/// What things are called, each above and to the right of where it stands, on a line of its own.
+fn name(shown: &mut RgbImage, panel: &Panel, names: &[(String, [f32; 2])]) {
+    let [wide, high] = [shown.width(), shown.height()];
+    let share = wide as f32 / panel.cut[0] as f32;
+    let mut taken = Vec::<[u32; 3]>::new();
+    for (words, at) in names {
+        let at = [
+            wide as f32 / 2.0 + at[0] * share,
+            high as f32 / 2.0 + at[1] * share,
+        ];
+        let inside = at[0] >= 0.0 && at[1] >= 0.0 && at[0] < wide as f32 && at[1] < high as f32;
+        if !inside {
+            continue;
+        }
+        let [x, y] = at.map(pixel);
+        let left = (x + 8).min(wide.saturating_sub(length(words) + 8));
+        let free = |top: &u32| {
+            let over = |[from, to, other]: &[u32; 3]| {
+                left < *to && left + length(words) + 8 > *from && top.abs_diff(*other) < CELL[1]
+            };
+            !taken.iter().any(over)
+        };
+        // As high over it as is free, and a crowd of one sort of thing is named as far as it can be.
+        let mut tops = (0..8).filter_map(|nth| y.checked_sub(34 + nth * CELL[1]));
+        let Some(top) = tops.find(free) else {
+            continue;
+        };
+        for down in top..y.min(high) {
+            shown.put_pixel(x.min(wide - 1), down, INK);
+        }
+        taken.push([left, left + length(words) + 8, top]);
+        label(shown, words, [left, top]);
     }
 }
 

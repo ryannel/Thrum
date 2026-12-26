@@ -386,6 +386,7 @@ impl SpriteTarget {
             environment: None,
             view_uniform_offset: 0,
             sun_casters: None,
+            lamps: crate::contribution::LampsReached::default(),
             sun_layers: crate::contribution::SunLayers::default(),
             history_reset: false,
         })

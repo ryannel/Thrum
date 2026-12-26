@@ -78,6 +78,7 @@ impl Frame {
                 box_at(self.point(center), half_edges.map(|edge| self.vector(edge)))
             }
             Shape::Triangle { corners } => triangle(corners.map(|point| self.point(point))),
+            Shape::Hull { .. } => unreachable!("hulls have cases of their own"),
         }
     }
 }

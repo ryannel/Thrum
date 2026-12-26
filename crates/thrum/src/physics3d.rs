@@ -446,8 +446,10 @@ fn body_shape(collider: &Collider3d, scale: Num) -> Result<BodyShape, String> {
         Solid::Cuboid(half) => PartShape::Cuboid {
             half_extents: point(half * size),
         },
+        Solid::Hull(hull) => hull.scaled(size),
     };
     if let [part] = collider.parts()
+        && !matches!(part.solid, Solid::Hull(_))
         && part.offset == Vec3::ZERO
         && part.turn == Rot3::IDENTITY
     {
@@ -461,6 +463,7 @@ fn body_shape(collider: &Collider3d, scale: Num) -> Result<BodyShape, String> {
                 radius,
             },
             PartShape::Cuboid { half_extents } => BodyShape::Cuboid { half_extents },
+            PartShape::Hull { .. } => unreachable!("a hull is a part of a compound"),
         });
     }
     let parts: Vec<_> = (0..)
@@ -489,7 +492,7 @@ fn shape_id(collider: &Collider3d, scale: Num) -> u64 {
     digest.finish().max(1)
 }
 
-fn turn_of(rotation: Rot3) -> Turn {
+pub(crate) fn turn_of(rotation: Rot3) -> Turn {
     let (vector, real) = rotation.to_quaternion();
     let turn = Turn {
         w: real.0,
@@ -813,6 +816,8 @@ impl Data for PhysicsContacts3d {
     }
 
     fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
+        // A body at rest is kept with its shape.
+        reader.0.give(crate::scenery::hulls());
         let contacts = Contacts::decode(reader.0).map_err(|_| InvalidData)?;
         Ok(Self {
             contacts,

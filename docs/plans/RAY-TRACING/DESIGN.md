@@ -148,16 +148,35 @@ edge. A Sun direction more than 30° under the triangle (the dive limit) gathers
 
 ### Lamps: a small map each
 
-The 32 lamps that matter most from the camera each have a map: 256 texels square, every direction from the lamp folded on
-to it, each texel the distance to the first caster in reach (`synthetic/lamp_shadows.rs`). Compute traces it. The light
-step reads it over three texels and compares each with the plane of the surface it lights, in that texel's own direction,
-so an edge is soft and no surface shades itself. The edge softens on its lit side only: past the middle of the filter a
-texel sees round the foot of a wall into the next room. A texel to the side has to be nearer than a wall at 45 degrees
-would be, or every corner of a room is drawn with a dark line. Rays start where they leave the box that the lamp's own body fills (`SyntheticPointLight::body`), so that body casts no shadow
-of its own light and a wall beside a long lamp still does.
+The 32 lamps that matter most from the camera each have a map: 512 texels square, every direction from the lamp folded on
+to it, each texel the distance to the first caster in reach (`synthetic/lamp_shadows.rs`). The light step reads it over
+three texels and compares each with the plane of the surface it lights, in that texel's own direction, so an edge is soft
+and no surface shades itself (`lamp_shadows/seen.wgsl`):
 
-A new lamp's map is traced before its first picture. After that the `lamp maps` setting, eight by default, says how many
-are traced again for each picture: the two nearest lamps, then lamps that moved, then the oldest. A map is read from where
+- **A texel that sees something nearer than what shades the point is no sign of light.** Past the edge of a wall it looks
+  into the next room, and beside a book it looks at the front of the same book.
+- **A texel to the side has to be nearer than a wall that light grazes would be.** Otherwise every door set back in its
+  frame, and every corner, is drawn with a dark line.
+- **The edge runs a third of the filter into the lit side.** At half of it, whatever lay beside a frame, a book or a strip
+  of wallpaper was dark for a texel or two, and a room by one lamp looked drawn round in ink.
+
+Compute traces the maps. Rays start where they leave the box that the lamp's own body fills (`SyntheticPointLight::body`),
+so that body casts no shadow of its own light and a wall beside a long lamp still does. Rays meet no person, cloth or tree
+in the wind, because their shapes change with every picture. Those are drawn as below, only round the lamps that are due
+and that they are in reach of, and the nearer of the ray and the drawing is kept (`lamp_shadows/faces.rs`). A street
+without people draws nothing. The other way is to skin each of them in compute and build a ray structure of it for every
+picture, near a lamp or not: worth it once reflections or bounced light want people too.
+
+**Whoever carries a lamp does not shade it.** The picture says which rows and copies are somebody who carries a lamp, or are
+attached to them (`PictureRows::of_carrier`, `ModelInstance::of_carrier`), and `SyntheticPointLight::carried` names the
+upright cylinder that a lamp's own carrier stands in. What is said to be carried and has its origin there, or within 30 cm
+of the flame, is left out of the lamp's drawing. The trace gets those things by their numbers in the ray scene, and a ray
+goes on through them, up to eight times. A wall is never said to be carried, wherever its origin is. A carried lamp is also softened: its light falls as 1/(d² + 0.7²) and the glint it makes is as wide as such a
+lamp would be. What is drawn in the hand takes its light from where the flame is drawn, and reads no map.
+
+A new lamp's map is traced before its first picture. After that the `lamp maps` setting, four by default, says how many
+are traced again for each picture: the two that matter most, then lamps that moved, then those that have
+waited longest for how near they are, because a shadow that waits moves in steps. A map is read from where
 it was traced, so a lamp that waits its turn keeps the shadow it had. A lamp past the 32 lights the surface unshadowed.
 
 **Without rays the same maps are drawn** (`lamp_shadows/drawn.rs`), so both devices draw one edge. The casters round a lamp

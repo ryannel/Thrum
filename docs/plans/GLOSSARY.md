@@ -127,6 +127,13 @@ a match ticket, carrying no gameplay traffic.
 ### Fixed collision
 Immovable level geometry (solid mesh triangles, terrain heights, boxes) queried by rays, sweeps, and character moves.
 
+### Level file
+One glTF file, `<name>.level.glb`, that holds a whole place: its models, lamps, cameras and marks, and the objects that
+rules spawn as prefabs. Not a model, which is one thing.
+
+### Mark
+A named place in a level, put there by a rule or by an empty of a level file, which rules ask for by its name.
+
 ### Kinematic move
 A single slide-and-step character movement call (`move_shape`) through fixed collision that reports contacts without
 applying dynamic impulses.

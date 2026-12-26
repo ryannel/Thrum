@@ -3673,8 +3673,9 @@ fn the_stack_comes_to_rest() -> Result {
 
 What differs in 3D:
 
-- **Shapes.** A body takes its collider as it is: a sphere, a capsule, a box or a compound of up to eight of them,
-  each with its offset and its turn, at the scale of the entity's `Transform3d`. A crate can stand on its entity's
+- **Shapes.** A body takes its collider as it is: a sphere, a capsule, a box, the hulls of a
+  [model](models.md#say-how-solid-it-is) or a compound of up to eight of them, each with its offset and its turn, at the
+  scale of the entity's `Transform3d`. A crate can stand on its entity's
   origin with `.standing()`, and a hammer is a compound with a heavy head: its centre of mass and how it turns
   come from where its parts are. `Collider3d` has no polygon.
 - **Parts.** A child's body is stepped in the world and its `Transform3d` stays relative to its parent, as
@@ -4253,7 +4254,7 @@ A shape has as many triangles as its size in the picture needs, and nobody has t
 the shape with up to eight boxes or bars: somebody can walk through an arch and up the stairs, and drop a
 ball in a hollow box. Make a stair's steps lower than 0.3 m, which is as high as a walk climbs by itself. Stairs
 steeper than 45 degrees with more than eight steps are climbed only in a [level](levels3d.md), which is solid as
-it is drawn.
+it is drawn. With `.as_box()` a shape is as solid as [the box around it](models.md#say-how-solid-it-is) and no more.
 
 A scene draws up to 384 different shapes at once. Other numbers make another shape, so a box with rounded edges
 in two sizes is two, while `.size(..)` and an entity's scale stretch one. Beyond that, or with many that are large
@@ -4411,8 +4412,7 @@ Everything a [shape](scenes3d.md) can do, a model can do:
 | `.material(Material::own(color))` | Keeps the file's materials and multiplies their colours. |
 | `.collider()` | Gives a `Collider3d` that fits the model where it is drawn. |
 
-`art::props::CRATE.size()` is the size the model has in its file. In a [level](levels3d.md), a model from
-a file is drawn as it is anywhere, and is as solid as the box around it.
+`art::props::CRATE.size()` is the size the model has in its file.
 
 ```rust
 use thrum::prelude::*;
@@ -4429,6 +4429,36 @@ fn oak(at: Vec3, autumn: bool) -> impl Spawn {
 The collider is what a ray from the pointer meets, so a model with one can be picked:
 `space.ray(..)` with [`camera.ray(point)`](scenes3d.md#cameras) finds it as it finds a shape
 ([3D levels](levels3d.md)).
+
+### Say how solid it is
+
+A model is as solid as it looks. What looks open is open, for those who walk, for the camera, for rays and shots, for
+bodies and for the light that bounces.
+
+- **In a level,** where it stands still, a model is solid by its own triangles, or by fewer where fewer lie as
+  close. `level.add(Model::new(art::GATE), place, WALLS)` is a gate that people walk through, and any number of copies share one
+  surface.
+- **As an entity,** `.collider()` is made of up to eight hulls, worked out from the model: solids with flat faces and
+  no hollows, which can be [a body](bodies.md#bodies-in-3d) that rolls, stands on its legs and stacks. A barrel rolls, a table has
+  room under it and a ring can be thrown over a post.
+- **As a box** either is solid when you ask: `Model::new(art::OAK).as_box()`.
+
+The file can say it too, by the names that other engines have taught:
+
+| Name of an object in the file | What it is |
+| --- | --- |
+| `UCX_House`, `UCX_House_01`, `UBX_House`, `USP_House`, `UCP_House` | A hull that `House` is solid by. It is not drawn. Several make one shape |
+| `House-colonly`, `House-convcolonly` | Solid and not drawn: by its triangles, or as a hull |
+| `House-col`, `House-convcol` | Drawn, and what the model is solid by: by its triangles, or as a hull |
+| `House-noimp` | Not in the game |
+
+Where a file marks something solid, that alone is solid, and what is drawn is not. A custom property `solid` says
+it without a name: `false` lets everything through an object, as for leaves, and `"box"`, `"hull"` and `true` make it
+solid as a box, as a hull and by its triangles.
+
+`thrum view gate.glb` draws [what is solid](view.md#see-what-is-solid) beside the model, with how far it lies from what is seen.
+
+### Draw many
 
 A thousand copies of one model take one draw for each of its materials, so a forest of one tree costs
 little more to draw than its triangles.
@@ -4569,7 +4599,7 @@ props/fox: vertex colours are ignored; bake them into the base colour texture
 | Morph targets (shape keys) | Leaves them out, in clips too. Use joints. |
 | Vertex colours | Leaves them out. Bake them into a texture. |
 | Mesh compression (Draco, meshopt), or numbers cut short by a packer (`KHR_mesh_quantization`) | Refuses the file with T0619. Export it without, or open it in Blender and write a new `.glb`. |
-| Lights and cameras | Leaves them out. Place them in the scene. |
+| Lights, cameras, empties and copies of one mesh | Leaves them out of a model. A [level file](levelfiles.md) has them all. |
 | Animated materials and other properties | Leaves them out. Animate a node instead. |
 | Extensions Thrum does not know | Leaves them out, and names each. |
 | Images other than PNG and JPEG | Refuses a file whose textures are WebP, AVIF, Basis or DDS alone, with T0619. |
@@ -4643,6 +4673,7 @@ From the top, a sheet has:
   What does not read there, nobody will see;
 - the model in plain clay, where a dent or a line in the light is not hidden by its colours, with a ring and a
   number at each thing that was found;
+- [what is solid](#see-what-is-solid): the surface that people and rays meet where it stands, and the hulls it is made of as a body;
 - each clip as a row of eight poses, with its length and whether its end leads back to its start. A sheet has
   twelve clips at most, and the words list them all.
 
@@ -4659,6 +4690,8 @@ person.glb: 1.80 m high, 74 cm wide and 52 cm deep. It faces +z, by the way its 
 After these lines come the materials, each with the mean colour that it shows, how rough and how metal it is, and
 its pictures with how many texels lie along a metre of the model. Then come the bones and what they are taken for, and
 the clips with what a [`Figure`](figures.md) uses each for.
+
+Then it says how solid the model is and, for a level, what comes in with it.
 
 What was found comes last. `wrong` will look wrong in any game. `look` may be meant. Each says what mends it, and
 where a place can be named the clay has its number.
@@ -4679,6 +4712,7 @@ where a place can be named the clay has its number.
 | `no-uv`, `metal` | One colour where a picture should be, or a mirror where cloth should be |
 | `does-not-loop` | A walk or an idle that jumps each time round |
 | `cannot-walk`, `left-out` | What a `Figure` lacks, and what the file has that Thrum does not draw |
+| `cut-out-solid` | A leaf that stops a shot where the picture shows a hole |
 
 An opening is left alone where nobody can see into it: under a model that stands on it, or inside another part, as a
 wrist is in its sleeve. The inner wall of a bowl is not inside out.
@@ -4693,6 +4727,38 @@ model or a file that it is read from.
 `--message-format json` gives all of it as one document, with the path of the picture as `picture`.
 `thrum inspect fox.glb` gives the words alone, at once, and reports on pictures and sounds as well. In
 `thrum mcp` the tool `inspect` does the same, and with `picture` set it shows the sheet too.
+
+## See what is solid
+
+```text
+Solid
+  one that stands: 1204 triangles for the 18,220 that it has, at most 4 mm from them
+  a body that moves: 5 hulls, which fill hollows of up to 3 cm
+```
+
+The first line is what everybody meets of a copy that [stands in a level](models.md#say-how-solid-it-is): the model's own triangles,
+fewer that lie as close as it says, or the shapes that the file marks. The second is what `.collider()` makes a body
+of. The sheet draws both, with a colour for each hull. A hollow that the hulls fill is one that a ball would not
+fall into.
+
+## Look at a level
+
+`thrum view assets/village.level.glb` takes a [level file](levelfiles.md) whole. The pictures show the place, and one more
+shows what is solid in it from above, with its marks in green, its lamps in yellow and its cameras in violet. The words list
+what the file brings in and give the line that brings it:
+
+```text
+A level: scene.level(art::VILLAGE, WALLS) brings in
+  House  420 triangles  stands 14 times  solid by its own 420 triangles
+  lamp "Lantern": 180 cd
+  camera "Overview"
+  marks "Post" (3), "Start"
+  properties of "Chest.001": gold = 40, locked = true
+```
+
+What the file has and a game will not get is among what was found, as `left-out`, with the name of the object and what
+to do about it. So is what a scene would be refused for, as `far`: a solid object further from the origin than a game's
+rules reach.
 
 ## Read a pose in numbers
 
@@ -4920,8 +4986,8 @@ gives the rules.
 
 A box is solid exactly. A sphere, a capsule and a cylinder are solid by a mesh of flat sides whose
 corners lie on the round, from 12 sides for a small one to 64 for a large one. A ramp is a box that
-faces up its slope: `Transform3d::at(0, 1, -6).facing(vec3(0, 1, -2))`. A [model from a file](models.md) is
-drawn as it is, and is solid as the box around it.
+faces up its slope: `Transform3d::at(0, 1, -6).facing(vec3(0, 1, -2))`. A [model from a file](models.md#say-how-solid-it-is) is
+as solid as it looks, so what is open in it is open. A whole place can be [made in Blender](levelfiles.md) and brought in as one file.
 
 Turn a piece about any axis with `Rot3::about(Vec3::X, Angle::degrees(90))`, which turns as a right hand
 curls when its thumb points along the axis, and give it to a place with `rotated`:
@@ -4938,7 +5004,7 @@ scene's `on_enter` rules make, so a level that a later rule has loaded in its pl
 
 Each call returns a `LevelPiece` for `remove`. A level is part of the world, so an edit is saved,
 rewound and sent to a late joiner like any other change. The scene's `level_shapes` limit counts 3D
-pieces too.
+pieces too, and a [level file](levelfiles.md) has room of its own beside it.
 
 Rolling ground is a `Terrain`: rows of heights in metres, a fixed distance apart, centred on the
 origin. It is drawn in its `material` as well as solid. `load` replaces the level with it, so load it first and
@@ -5127,7 +5193,7 @@ deck, a tick behind it, and is left behind by one that slides. Riders in each ot
 each other's shoulders, rise together, and only the level holds one down.
 
 `Collider3d` has `sphere`, `capsule`, `cuboid` and `compound`, which joins up to eight of them into one
-answer. `offset` and `turned` place a shape about its entity and act in the order they are written.
+answer. `Model::collider()` gives the hulls of a [model from a file](models.md#say-how-solid-it-is). `offset` and `turned` place a shape about its entity and act in the order they are written.
 `sensor` makes a collider that is found and never stops a move. Only a single sphere, capsule or cuboid
 can be moved.
 
@@ -5206,6 +5272,197 @@ A character with a rigged model walks with its feet on this level when it has a
 A move or a question that makes no sense refuses the tick and names the argument at fault, such as
 `Space3d::move_shape, step`: [T0310](errors.md). A level with too many pieces is T0607, a mark that is
 missing or repeated is T0608, and a shape with no size or outside the world is T0609.
+
+# Make a level in Blender
+
+A place that is made in Blender, or in any program that writes glTF, comes into a game as one file. Its houses,
+streets, lamps, cameras and the empties that say where people stand are in the game where the file has them, and
+Rust says what they are and never where. Save the file while the game runs and what you moved moves.
+
+Export the whole scene to `assets/village.level.glb`. The `.level` in the name is what makes it a level: the same
+file as `village.glb` is [one model](models.md).
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+const WALLS: Layer = Layer::new("walls");
+const GROUND: Layer = Layer::new("ground");
+
+fn village(scene: &mut Scene) {
+    scene.camera(art::village::OVERVIEW);
+    scene
+        .level(art::VILLAGE, WALLS)
+        .layer("Street*", GROUND)
+        .look_only("Ivy*")
+        .leave_out("Reference*");
+}
+```
+
+Everything in the file is drawn and is solid on `WALLS`, but for what the lines after it say. Each line takes
+the name of an object, and holds for everything that hangs under it. `*` stands for any letters. The number that
+Blender puts after the name of a copy, as in `House.003`, need not be written. Where two lines fit one object the
+later one holds. `thrum check` notes each name that fits no object, with the nearest that there is, and each property
+that nothing takes.
+
+`thrum view assets/village.level.glb` shows [what the file brings in](view.md#look-at-a-level) and what it leaves out,
+before a game names it.
+
+## What comes in
+
+| In Blender | In the game |
+| --- | --- |
+| A mesh object | A piece of the level, drawn and [as solid as it looks](models.md#say-how-solid-it-is) |
+| Objects whose meshes are alike and wear the same materials: copies by Alt+D or Shift+D, instances of a collection | Copies of one model, which are drawn together and cost the memory of one |
+| An empty | A [mark](levels3d.md) with its name: `level.mark(art::village::START)` |
+| A point or a spot lamp | A lamp of the level with its colour, strength and reach |
+| A camera | A constant to give the scene: `scene.camera(art::village::OVERVIEW)` |
+| A custom property | A value for [the prefab that the object is spawned as](#people-and-chests) |
+
+A sun is left out, because the scene [has one](light3d.md). So are meshes with bones and clips, because a level
+stands still: give what moves [a file of its own](figures.md) and spawn it at an empty. `thrum view` and `thrum
+check` name each object that is left out. Nothing solid may reach further than 32,768 m from the origin. A scene with such
+an object is refused by its name, and `thrum view` finds it before.
+
+A mark that has a name of its own is a constant of the level's module, as a camera is. Several with one name,
+such as `Post`, `Post.001` and `Post.002`, are one constant that `level.marks(art::village::POST)` gives one by one
+and `level.mark_poses(..)` gives with the way each looks. An empty looks along its green arrow, which is Blender's `+Y`
+and the game's `-Z`. Two names that Rust writes alike, such as `Post 1` and `Post-1`, have one constant between them,
+and `thrum` says which has it.
+
+## Export it
+
+In Blender's glTF exporter tick **Include: Custom Properties, Cameras** and **Punctual Lights**, leave **+Y Up** on, and
+tick **Limit to: Visible Objects**, or a hidden box that cuts a gateway stands in the gateway. Then
+tick **Apply Modifiers** if the meshes have some. Turn animation off. Everything is in metres.
+
+With **Lighting: Standard** a lamp comes out in candela and is as bright here as it says. Blender's watts are watts of
+light and not of a bulb: a household bulb of 800 lumens is a point lamp of 1.2 W, and a street lamp of 5,000 lumens
+is one of 7.3 W. **Custom Distance** sets how far a lamp reaches. Without it the game works a reach out from the
+strength.
+
+From the command line, so that a script or an agent can do it:
+
+```sh
+blender village.blend --background --python-expr "import bpy; bpy.ops.export_scene.gltf(filepath='assets/village.level.glb', use_visible=True, export_extras=True, export_cameras=True, export_lights=True, export_apply=True, export_animations=False)"
+```
+
+A program can write the file as well. Any `.glb` whose name ends in `.level.glb` will do.
+
+## People and chests
+
+An object can be more than a wall. `spawns` makes a [prefab](prefabs.md) of each object whose name fits, where the object
+stands and turned as it is. `property` hands a custom property of the object to a component:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+const WALLS: Layer = Layer::new("walls");
+
+#[derive(Component)]
+struct Guard {
+    courage: Num,
+}
+
+#[derive(Component)]
+struct Chest {
+    gold: u32,
+    locked: bool,
+}
+
+prefabs! {
+    const GUARD: Prefab = "guard";
+    const CHEST: Prefab = "chest";
+}
+
+fn things(game: Game) -> Game {
+    let body = Collider3d::capsule(0.32, 1.7).standing();
+    let guard = (Model::new(art::PERSON), Figure::new(), body, Guard { courage: num(0.5) });
+    game.prefab(GUARD, PrefabDef::new(guard))
+        .prefab(CHEST, PrefabDef::new((Chest { gold: 1, locked: false },)))
+}
+
+fn village(scene: &mut Scene) {
+    scene
+        .level(art::VILLAGE, WALLS)
+        .spawns("Guard*", GUARD)
+        .spawns("Chest*", CHEST)
+        .property("courage", |guard: &mut Guard, courage: Num| guard.courage = courage)
+        .property("gold", |chest: &mut Chest, gold: u32| chest.gold = gold)
+        .property("locked", |chest: &mut Chest, locked: bool| chest.locked = locked);
+}
+```
+
+`Guard` in the file is an empty, and its prefab has a model. `Chest` is a mesh, and its prefab has none: the
+entity gets the mesh that the object has, and [a collider](models.md#say-how-solid-it-is) of its shape. Add a `Body3d` to the prefab and the
+chest falls, tumbles and stacks: its shape is the object's, so it needs no `Collider3d` of its own. An object without a
+property keeps what the prefab says.
+
+What hangs under the chest in Blender comes with it: its lid, a lamp in it, an empty at its hinge. Each is a
+[part](prefabs.md) of the entity by its name, goes where the chest goes, ends with it and is no piece of the level. The
+chest is as solid as all of them together, up to eight shapes. A rule finds the lid with `family.part(chest,
+Part::new("Lid"))` and turns it, which turns what is drawn and leaves the shape of the chest as it was. An object under the
+chest that is spawned by a line of its own, or by its property `prefab`, is an entity of its own.
+
+An object can also name its prefab itself, with a custom property `prefab` whose value is the prefab's name, such as
+`chest`. That comes before what the scene says of its name, so whoever makes the place can put a chest anywhere and
+call it what they like.
+
+A property can be any type that a [content record](prefabs.md) can hold: a number, a word, a tick, a list, an enum by the
+name of its variant. When the type cannot read it the scene is refused with [T0636](errors.md), which names the object as
+Blender does and says what it has:
+
+```text
+T0636: object "Chest.002" of level "village": its property "gold" is "lots", which Chest cannot take
+```
+
+## Save it while the game runs
+
+Under `thrum run` or `thrum mcp`, export the file again and the running game changes where the file did. A house that was
+moved stands in its new place, drawn and solid, and those who walk find their way round it. A lamp that was dimmed
+is dim. The players stand where they stood and play goes on.
+
+- What play changed stays changed. A chest that somebody opened and emptied is not filled again by a save that moved
+  a house, and a guard who has walked off is not called back. An object that itself changed is put where the file says.
+- A new object is brought in and one that was deleted goes. What has a new name is a new object.
+- Nothing of it needs the compiler, and it shows in the time it takes to read the file. A mark or a camera with a new name
+  is there at once for a rule that has its name, and its constant is in `src/art.rs` for the next edit in Rust.
+- A file that the game cannot take, such as one with a house too far away, is refused by the name of the object. Play goes
+  on with the file it had.
+
+The level is part of the world. A replay, a rewind and a guest who joins a match have it as it stands, and
+two players whose files differ are told so before they play, as they are of any other difference in the rules.
+
+A scene has one level file. `on_enter` rules run after it is in, so they may ask for its marks and add
+[pieces of their own](levels3d.md).
+
+## A large place
+
+Reading a file costs once, when it changes: each mesh is made ready for drawing and worked out as a solid, and what is
+known of a mesh that did not change is kept. A copy costs almost nothing, so make a street of a few houses many times
+over and not of many houses once. Blender writes the mesh of every copy with an applied modifier again. That makes the
+file larger, and the game finds that they are alike and keeps one.
+
+A level's file is made ready while the scene before it is played, so a scene of two hundred houses is entered without a
+wait for its file, though its first pictures take longer than those after them. The [ground that people find their way
+over](minds.md) is made while the game runs, the nearest first.
+
+What that street cost on an M3 Max that built other programs meanwhile, with 20 designs of house in a file of 6.7 MB:
+
+| | |
+| --- | --- |
+| Read when all of it is new; when nothing is | 5 s; 2 s |
+| Bring its 313 pieces into the world, once | 3 ms |
+| A tick with one person and one guard; the same with walls that are not solid | 0.13 ms; 0.13 ms |
+| A tick while the ground is still made, for the first minute | 2 to 4 ms |
+| A ray of 40 m along the street; with walls that are not solid | 7 to 12 µs; 4 to 6 µs |
+| One step of a walker along it | 16 to 47 µs |
+
+Meshes that are far finer than their shape needs are the usual reason for a slow file, and `thrum view` lists how many
+triangles each has.
 
 # Hills with soils
 
@@ -5395,10 +5652,9 @@ model](models.md) of your own, foot at its origin, or shapes put together with `
   off by it. There is no simpler model to make, and none is ever left out: a wooded hill is wooded from the next one.
   So what costs is the leaves close to you, not how far the wood goes on. The pictures of one sort take 25 MB of
   graphics memory, so ten sorts take a quarter of a gigabyte.
-- **The Sun throws their shadows, and a lamp may not.** Where the hardware traces rays, as on a Mac, the light of a
-  lamp or a campfire goes through a planted tree. Elsewhere it is stopped, but not by a model of more than 24,000
-  triangles. [Light that bounces](light3d.md#light-that-bounces) goes through one everywhere. Where a tree's shadow by
-  firelight matters, spawn those round the fire as entities, as below.
+- **They throw shadows** of the Sun and, on every device, of a lamp or a campfire. The light of a lamp goes through a
+  planted model of more than 24,000 triangles, so give those round a fire fewer, or spawn them as entities, as below.
+  [Light that bounces](light3d.md#light-that-bounces) goes through every planted tree.
 - **At most 20,000** stand in one planting. `plant` returns one `LevelPiece`, and `level.remove` takes the whole wood away.
 
 A planted tree is scenery: no rule can name it. For trees that can be felled, ask where they would stand and spawn them:
@@ -5870,7 +6126,8 @@ fn throw(mut entities: Entities, mut figures: Query<&mut Figure>, hero: Entity, 
   `keep_local` another transform to change the grip.
 - **`right_arm` and `left_arm` hold an arm in a clip's first pose** while the rest of the body walks, waves or crouches.
   Leave them at `None` for a thing that swings with the arm.
-- **Everything on the thing goes with the hand,** in every picture: its lamp, its sound, its own parts. On its way into
+- **Everything on the thing goes with the hand,** in every picture: its lamp, its sound, its own parts. Whoever
+  [carries a lamp](light3d.md#carry-a-lamp) throws no shadow of its light. On its way into
   the hand and out of it, it does not jump.
 - **To your rules the hand is where it is while the figure stands,** whatever the arm does. So a thing that is let go
   falls from the height of a hand. Give it a [`Body3d`](bodies.md) in the same tick to throw it. Measure a sword's
@@ -7136,7 +7393,8 @@ and no phone has been timed yet.
 | Entering the scene, on the Mac and in Chrome | 0.05 and 0.13 s | 0.05 and 0.4 s | 0.1 and 0.5 s |
 
 The engine makes the ground near the walkers and the marks before the first picture and the rest of a big level while
-the game runs. Entering a scene again takes a quarter of the time.
+the game runs. Entering a scene again takes a quarter of the time. A place that a
+[level file](levelfiles.md) brings may be a town, so its ground is all made while the game runs, and the pictures go on.
 
 - **Until the ground is made and the ways are found, a tick costs more,** however few walk: about 10 ms on the Mac for
   the first 8 seconds in the town when 200 set off for 200 places. Those who go to one place share its cost.
@@ -10563,7 +10821,8 @@ fn daylight(mut sky: Screen<Sky>, light: Res<Light>) {
 Every picture is exposed for its light, as an eye adapts. Noon and dusk both read well, and dusk still
 reads as dusk. Walk under a roof by day and the room opens up over about a second while the window
 goes bright; step out and the glare settles. A lamp at night does the opposite. A camera cut takes the
-new light at once. `Look::exposure` makes every picture brighter or darker than that, in stops, by at most 8.
+new light at once. A room lit by one lamp at night stays dark and can be read: more lumens carry the lamp's light
+further, and do not make the picture brighter. `Look::exposure` makes every picture brighter or darker than that, in stops, by at most 8.
 
 ## Lamps
 
@@ -10617,15 +10876,16 @@ use thrum::prelude::*;
 #[derive(Component)]
 struct Torch;
 
-fn flicker(torches: Query<Entity, With<Torch>>, mut shown: Shown<Light3d>, frame: Frame) {
+fn flicker(torches: Query<Entity, With<Torch>>, mut shown: Shown<Light3d>) {
     for torch in &torches {
-        shown.of(torch).strength(1.0 + 0.15 * (frame.seconds() * 11.0).sin());
+        shown.of(torch).flicker(0.2);
     }
 }
 ```
 
-`of` returns a `ShownLight3d`: `strength` multiplies the light, `reach` replaces the reach and `hide` puts
-the lamp out. In a test, `game.screen().lights3d()` returns the lamps the last picture showed, each a
+`of` returns a `ShownLight3d`. `flicker` wavers as a flame does, each lamp in its own time: 0.1 is a lantern
+behind glass and 0.4 a torch in the wind. `strength` multiplies the light, `reach` replaces the reach and
+`hide` puts the lamp out. In a test, `game.screen().lights3d()` returns the lamps the last picture showed, each a
 `LightLook3d` with its place `at`, its `lumens`, its `reach` and its `entity`, which is `None` for a flash
 from [`Draw3d::light`](feel.md#show-a-burst-a-stream-and-a-flash-of-light).
 
@@ -10634,9 +10894,79 @@ ones that matter least from the camera are left out, and the screen's diagnostic
 output name the scene. `Look::lamps` raises the limit to at most 256.
 
 The 32 that matter most cast shadows, on every device: a wall stops their light and a person who walks by
-throws a shadow. A lamp past those 32 shines through walls, so in a large building keep each lamp's reach
-inside its room. All of them may shine on one spot, but each pixel pays for every lamp that reaches it, so
-where many stand together give each a short reach.
+throws a shadow. [What shades and what is mirrored](#what-shades-and-what-is-mirrored) lists what throws one. A
+lamp past those 32 shines through walls, so in a large building keep each lamp's reach inside its room. All of
+them may shine on one spot, but each pixel pays for every lamp that reaches it, so where many stand together give
+each a short reach.
+
+## Carry a lamp
+
+Put one `Light3d::glow` on the flame, show the lantern in the hand and let the flame waver. There is no second
+light to place and nothing to take out of the shadows:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Lantern {
+    owner: Player,
+}
+
+#[derive(Component)]
+struct Flame;
+
+prefabs! {
+    const LANTERN: Prefab<Lantern> = "lantern";
+}
+
+fn prefabs(game: Game) -> Game {
+    let iron = Material::metal(Color::hex(0x6b5f50)).roughness(0.4);
+    let flame = Model::sphere(0.02).material(Material::glowing(Color::hex(0xffa050)));
+    let lantern = PrefabDef::new((Model::cone(0.06, 0.05).material(iron),))
+        .child((Transform3d::at(0, -0.16, 0), Model::cylinder(0.05, 0.02).material(iron)))
+        .child((Transform3d::at(0, -0.1, 0), flame, Light3d::glow(12).lumens(900), Flame));
+    game.prefab(LANTERN, lantern)
+}
+
+/// A rule puts it in somebody's hand, where everyone else sees it.
+fn take(entities: &mut Entities, owner: Player, character: Entity) {
+    let lantern = entities.spawn(LANTERN.with(Lantern { owner }).at_point(Vec3::ZERO));
+    entities.attach(lantern).to(character).keep_local(Transform3d::at(0.3, 1.2, -0.4));
+}
+
+/// Its owner sees it before the eye.
+fn hold(
+    me: Me,
+    lanterns: Query<(Entity, &Lantern)>,
+    flames: Query<Entity, With<Flame>>,
+    mut shown: Shown<Model>,
+    mut lights: Shown<Light3d>,
+) {
+    for (lantern, held) in &lanterns {
+        if held.owner == me.player() {
+            shown.of(lantern).hold_at([0.24, -0.12, -0.5]);
+        }
+    }
+    for flame in &flames {
+        lights.of(flame).flicker(0.12);
+    }
+}
+```
+
+A lamp counts as carried when it, or what it is attached to, is [held before the eye](feel.md#hold-something-in-first-person)
+or is attached, however deep, to a character that has a `Model` and a [`Figure`](figures.md) or a
+[`Walker3d`](minds.md). For one that is seen from outside, [put the torch in the hand](acting.md#hold-a-torch). Then:
+
+- **It does not shade itself.** Whoever carries it, what they wear and what holds the flame throw no shadow of its
+  light. They still throw one of every other lamp and of the Sun, and everything else throws one of this lamp: a
+  house around them, a door they lean on, the person beside them.
+- **A wall it is held up to does not burn white.** Within about a metre its light grows more slowly, and its glint on
+  varnish is wide and faint.
+- **The hand and the lantern are lit by the flame as they are seen**, gently, and the picture is exposed for the room.
+- **It lights the room a little to the side of the eye**, so what stands in the room throws shadows you can see.
+
+Give a candle about 200 lumens where it is all the light there is, a lantern 900 and a torch 1,500: a true candle is
+12, and lights only the hand.
 
 ## Light that bounces
 
@@ -10654,9 +10984,25 @@ that comes in at its door and is dark once the door is shut. There is nothing to
   what it shines on.
 - **It reaches 80 m from the camera to each side, and 40 m up and down.** Past that the sky lights the shade.
 
-It is the same on every device. Where the hardware traces rays it finds what each lights, and elsewhere, as in
+Bounced light is the same on every device. Where the hardware traces rays it finds what each lights, and elsewhere, as in
 Chrome, a shader does. A device that can trace rays and fails to make them ready draws as one that cannot, and
 the game's output then says that it goes on without rays and why.
+
+## What shades and what is mirrored
+
+| | Solids, levels and models that stand still | People, cloth and [planted trees](worlds.md#plant-a-wood) |
+| --- | --- | --- |
+| Shadows of the Sun and the Moon | yes | yes |
+| Shadows of lamps | yes | yes, but for a planted model of more than 24,000 triangles |
+| Shade in corners, `Contact::Screen` | yes | yes |
+| Shade in corners, `Contact::Traced` | yes | no, so somebody's feet have only their shadow |
+| Bounced light | yes | no |
+| Reflections | what the picture shows of it | what the picture shows of it |
+
+Grass shades nothing but itself, from the Sun as from a lamp, and light that bounces goes through it.
+
+It is the same on every device but for two things. `Contact::Traced` is `Contact::Screen` where the hardware traces no
+rays, and there a lamp also shines through the hills of a [`Terrain`](worlds.md).
 
 ## The look
 
@@ -10682,13 +11028,13 @@ four. A part's row is what the picture saves without it.
 
 | Part | Yard | Street | Room | Without it |
 | --- | --- | --- | --- | --- |
-| Everything | 6.5 | 8.5 | 9.4 | |
-| `bounce` | 1.8 | 2.2 | 2.4 | A room is lit only by its lamps and the sky. |
-| `reflections` | 0.8 | 1.9 | 1.9 | A smooth floor shows only the sky. |
+| Everything | 6.4 | 9.5 | 10.4 | |
+| `bounce` | 1.7 | 2.1 | 2.2 | A room is lit only by its lamps and the sky. |
+| `reflections` | 0.5 | 1.9 | 1.6 | A smooth floor shows only the sky. |
 | `edges` | 1.9 | 1.8 | 2.2 | `Edges::Rough` is jagged. |
-| `lamp_shadows` | 0.1 | 0.7 | 1.1 | A lamp shines through walls. |
-| `bloom` | 1.2 | 1.1 | 1.6 | A lamp has no glow round it. |
-| `contact` | 0.1 | 0.3 | 0.4 | Things seem to float a little. |
+| `lamp_shadows` | 0.1 | 1.3 | 1.8 | A lamp shines through walls. |
+| `bloom` | 0.9 | 1.4 | 1.1 | A lamp has no glow round it. |
+| `contact` | 0.1 | 0.1 | 0.1 | Things seem to float a little. |
 | `Look::plain()` | 1.5 | 1.5 | 1.9 | What is left with every part off. |
 
 Chrome on the same Mac takes 5.5, 6.6 and 7.6 ms for everything. It rebuilds the picture with TAAU, where a
@@ -10742,10 +11088,10 @@ pictures a second leave 8.3 milliseconds for each.
 
 | Scene | Only size given up, ms | Everything given up, ms | Pictures a second |
 | --- | --- | --- | --- |
-| Yard | 7.8 | 7.0 | 120, with little to spare: not while the Mac compiles something beside it. |
-| 5,000 solids | 8.8 | 7.7 | 60. At 120 one refresh in 16 would get no picture of its own. |
-| Street | 11.0 | 8.3 | 60. At 120 it would be one in 16. |
-| Room | 12.3 | 9.9 | 60. At 120 it would be one in 6. |
+| Yard | 7.7 | 7.0 | 120, with little to spare: not while the Mac compiles something beside it. |
+| 5,000 solids | 8.9 | 8.0 | 60. At 120 one refresh in 8 would get no picture of its own. |
+| Street | 12.0 | 9.1 | 60. At 120 it would be one in 8. |
+| Room | 13.5 | 11.0 | 60. At 120 it would be one in 4. |
 
 `bounce` is about a quarter of each of these, and the most that a game or its player can save by leaving one part out.
 
@@ -11399,7 +11745,8 @@ fn hold(me: Me, guns: Query<(Entity, &Gun)>, mut shown: Shown<Model>) {
 back, so ahead is negative. Say it in every picture. The model's own ahead, `-z`, points ahead, whichever
 way the entity is turned in the world. Any model will do: a shape, a glTF gun, a pair of hands. What is
 attached to it comes along, and so do its `Light3d` and its `Sound`: a held torch lights what the player
-looks at. Give its flame [`Light3d::glow`](light3d.md), or the flame looks black beside its own light.
+looks at. Give its flame `Light3d::glow`, or the flame looks black beside its own light:
+[Carry a lamp](light3d.md#carry-a-lamp) has the whole recipe.
 
 The entity itself stays where your rules put it, which is where other players see it. A clip a rule plays
 on it, such as a reload, shows in the hand too.
@@ -15642,6 +15989,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Kick the camera for a shot or a landing in 3D | `camera.kick(Kick::up(1.5))` on `Screen<Camera3d>` | [Make a 3D game feel good](feel.md) |
 | Make a person or an animal walk | A `Figure` beside its `Model` | [Make a person walk](figures.md) |
 | Have somebody wave, reload or roll | `figure.play`, `figure.perform` and `figure.stance` | [Have people act](acting.md#wave-crouch-and-roll) |
+| Carry a lantern, a torch or a candle | `Light3d::glow` on its flame, `hold_at` and `ShownLight3d::flicker` | [Light a 3D scene](light3d.md#carry-a-lamp) |
 | Put a torch or a sword in a hand | A prefab's part with the model's own `Socket`: `PrefabDef::new(hero).part(HAND, RIGHT_HAND)`, and `figure.right_arm` | [Have people act](acting.md#hold-a-torch) |
 | Look at who passes, or aim | `figure.look_at`, `figure.aim_at` | [Have people act](acting.md#look-at-who-passes-and-aim) |
 | Hear and mark each footstep | `Footsteps` in a frame function | [Have people act](acting.md#hear-every-step) |
@@ -15762,7 +16110,8 @@ shows its section first.
 | screen reader, voice over accessibility, VoiceOver, alt text, blind players | Words you already wrote, and `.called(..)` for a picture | [Make menus and pages](menus.md#know-what-a-player-who-cant-see-it-hears) |
 | icon, icon in the HUD, image in the interface, image in the UI, picture in the UI, UI image, UI sprite, logo | `ui.image`, and `.icon(picture)` on a button | [Show a game's interface](interface.md#show-pictures-beside-words) |
 | directional light, skybox, ambient, sun, sunlight, sky, sky light, ambient light, sky dome | `Sky`, whose Sun lights the scene | [Light a 3D scene](light3d.md#the-sky) |
-| point light, spot light, spotlight, light, lights, lamp, lighting, torch, flashlight, lantern, candle, flickering light, OmniLight3D, light source, headlight, taillight, street light | `Light3d` | [Light a 3D scene](light3d.md#lamps) |
+| point light, spot light, spotlight, light, lights, lamp, lighting, flashlight, flickering light, OmniLight3D, light source, headlight, taillight, street light | `Light3d` | [Light a 3D scene](light3d.md#lamps) |
+| held light, carry a light, torch, lantern, candle, hand lamp, first person torch, light in the hand | `Light3d::glow` and `hold_at` | [Light a 3D scene](light3d.md#carry-a-lamp) |
 | frustum culling, culling, view culling, GPU culling | `Model`: one out of the picture is skipped by itself, on the graphics processor | [Make a 3D scene](scenes3d.md) |
 | instancing, GPU instancing, MultiMesh, batching, draw call batching, static batching, instanced mesh | `Model`: things that show the same one are drawn together by themselves | [Make a 3D scene](scenes3d.md) |
 | physics interpolation, frame interpolation, interpolation between ticks, jitter | `Pose3d`, `Pose2d`: every picture is drawn between two ticks by itself | [Make a 3D scene](scenes3d.md#read-where-a-thing-is-drawn) |
@@ -15797,6 +16146,8 @@ shows its section first.
 | noise, perlin noise, simplex noise, procedural generation, procedural level, procedural, procedural world, random level, random dungeon, dungeon generator, roguelike, maze | `Noise` for a ground, `Random` in a rule that builds with `LevelMut3d` | [Hills with soils](worlds.md#shape-the-ground) |
 | random number, RNG, random seed, seeded random, dice, random, randomness, chance, probability, shuffle | `Random` | [Write your first rule](rules.md#draw-random-numbers) |
 | PBR, normal map, roughness map, metallic, glTF, GLB, textured model, model texture, texture, model, 3D model, import a model, load a model, model from Blender | `Model::new` with a `ModelAsset`, drawn with the file's own materials | [Show models from files](models.md#what-a-model-may-have) |
+| mesh collider, trimesh, convex hull, convex decomposition, collider from mesh, collision shape, UCX, collision mesh | A model is as solid as it looks: `LevelMut3d::add`, `Model::collider` | [Show models from files](models.md#say-how-solid-it-is) |
+| import a scene, scene from Blender, level from Blender, whole level, map from Blender, glTF scene, custom properties, extras, empty, spawn point, level design, greybox, blockout | `Scene::level` with a `LevelAsset` | [Make a level in Blender](levelfiles.md) |
 | skeletal animation, skinned mesh, animation clip, animation blending, crossfade, animation, animate, animate a model, 3D animation, character animation, play an animation, attack animation, rig, rigged model, skeleton, AnimationClip | `Model::play` with a `ModelClip` | [Show models from files](models.md#play-a-clip) |
 | ladder, climbing, climb a wall, climbing animation | `Figure`, whose `climbing` your rule sets | [Make a person walk](figures.md#jump-ride-and-climb) |
 | HDR display, extended dynamic range, EDR | `Look::standard()`: highlights go above white on a Mac screen that can, and nowhere else | [Light a 3D scene](light3d.md#the-look) |
@@ -15946,7 +16297,6 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 | rope, cable, soft body, jelly, squash physics, spring bones, hair physics | `Tether3d` holds a thing within a length, short links with `Ball3d` make a chain, a cloak swings, and `Model::pipe` with `.smooth()` draws a rope that hangs still | [Doors, chains and cranes](joints.md) |
 | destruction, destructible mesh, fracture, breakable walls, shatter | Joints that break, or a rule that puts pieces in the place of the whole | [Doors, chains and cranes](joints.md) |
 | joint in 2D, HingeJoint2D, hinge 2D, PinJoint2D, spring 2D, rope 2D, vehicle in 2D, car 2D, joints 2D, car in 2D | Joints and cars are 3D. In 2D a rule moves the parts | [Rigid bodies](bodies.md#what-is-not-built) |
-| mesh collider, trimesh, convex hull, convex decomposition, collider from mesh | A file's model is solid as the box around it. Build a closer shape with `Collider3d::compound` | [Rigid bodies](bodies.md#bodies-in-3d) |
 | particle collision, particles that collide | Particles pass through everything. A `Body3d` for each piece that must land | [Make a 3D game feel good](feel.md#show-a-burst-a-stream-and-a-flash-of-light) |
 | collision matrix, collision mask, collision layers between bodies, ignore collision, physics layer, collision layer, collision layers and masks | Every body meets every other. A query, a sensor and a character's move pick their layers | [Rigid bodies](bodies.md#what-is-not-built) |
 | buoyancy, floating body, boat, sailing ship | `level.water(point)` gives a rule the height, depth and current to push a body with | [Weather, lakes and rivers](outdoors.md#wade-swim-and-float) |
@@ -16024,11 +16374,11 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 
 | Not built | What there is instead | Chapter |
 |---|---|---|
-| visual editor, scene editor, level editor, editor window, inspector window, gizmo, prefab editor, editor, drag and drop editor, GUI editor, particle editor, animation editor, shader editor | Levels are text and Rust, and a saved change shows in the running game. `thrum tools` reads and changes it | [Tune a running game](tools.md) |
+| visual editor, scene editor, level editor, editor window, inspector window, gizmo, prefab editor, editor, drag and drop editor, GUI editor, particle editor, animation editor, shader editor | Blender, for places in 3D: one file is a level, and a save of it shows in the running game. Levels in 2D are text. `thrum tools` reads and changes a running game | [Make a level in Blender](levelfiles.md) |
 | visual scripting, Blueprint, node graph, Lua, GDScript, Python scripting, JavaScript, C#, C++, scripting language, TypeScript, Python, C# script | Rust, whose saved rules are in the running game about a second later | [Write your first rule](rules.md) |
 | undo, redo | A paused game goes back to a marked tick: `time` with `mark` and `rewind`. Git keeps your files | [Look into a running game with an agent](agent.md) |
 | show colliders, collision debug view, physics debugger, debug draw in a rule | `picture` with `show` draws joints, contacts and wheels, and a trace lists what a rule changed | [Find out why it did that](why.md) |
-| FBX, OBJ, USD, Collada, Blender file, Alembic, OpenVDB, import from Maya, 3ds Max file, STL, gaussian splatting, point cloud, asset loader, custom asset loader, custom importer | `.glb` or `.gltf`. Blender and the other tools write it | [Show models from files](models.md) |
+| FBX, OBJ, USD, Collada, Blender file, Alembic, OpenVDB, import from Maya, 3ds Max file, STL, gaussian splatting, point cloud, asset loader, custom asset loader, custom importer | `.glb` or `.gltf`, for a model and for a whole place. Blender and the other tools write it | [Show models from files](models.md) |
 | Tiled, LDtk, TMX, Aseprite file, Texture Packer, SVG, PSD, vector image | Levels as rows of characters, and PNG sheets with a small text file | [Levels and character moves in 2D](levels.md#write-a-level-as-a-content-record) |
 | asset store, asset library, marketplace, package manager for assets | Files you put in `assets/`. A chapter names where to get them | [Get art and sound](art.md) |
 
@@ -16191,7 +16541,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0316 | Settings or controls can't be written, or the browser keeps nothing for the page. | Free some disk space, or allow the page to store data. |
 | T0317 | A level shows more tiles than the scene can draw. | Show fewer tiles at once or raise `Game::max_entities`. |
 | T0318 | A rule, a frame function or `game()` does not come back. | Find the loop in it whose end never comes, and [save the correction](#when-a-rule-fails-hangs-or-crashes). |
-| T0401 | A rule returned `Error::invalid` for one of its values. | Correct the value the message names. |
+| T0401 | A rule returned `Error::invalid` for one of its values, or a recording is played in a world that begins otherwise than the recorded one did. | Correct the value the message names. For a recording, bring back the level file, the models and the settings that it was made with, or record it again. |
 
 ### In a test: T05
 
@@ -16243,6 +16593,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0632 | The height function of a `Terrain` gave two heights at one point. | Use its arguments and constants alone: no counter, clock or other value that changes ([worlds](worlds.md)). |
 | T0633 | A scene has a `Door3d` and its rules do not name the doors' step. | Add `doors3d::step` after the rules that open doors and before `walkers3d::step` ([a door](doors.md)). |
 | T0634 | A `Door3d` has no collider, which says how large the leaf is. | Give it a box as large as its model: `Collider3d::cuboid(0.9, 2.1, 0.05).standing()`. |
+| T0636 | A scene's level file is not in `src/art.world`, or an object in it cannot be spawned: it names a prefab there is none of, or has a property that the component cannot take or the prefab has no component for, or its prefab has a `Body3d` and neither has a shape. Or a solid object reaches further than 32,768 m from the origin. | The message names the object as Blender does. Correct the object or its custom property and export again, or change what the scene says of it ([level files](levelfiles.md#people-and-chests)). |
 
 ### Matches: T08
 
@@ -26694,6 +27045,23 @@ const FLAG: Mark = Mark::new("flag");
 fn flags(level: Level3d) -> usize { level.marks(FLAG).count() }
 ```
 
+### `Level3d::mark_poses`
+
+```rust
+pub fn mark_poses(&self, mark: Mark) -> impl Iterator<Item = Transform3d> + 't
+```
+
+Visit occurrences of a mark with how each is turned, as an empty of a level file is. A mark
+that a rule set is not turned.
+
+```rust
+use thrum::prelude::*;
+const POST: Mark = Mark::new("Post");
+fn posts(level: Level3d, mut entities: Entities) {
+    for pose in level.mark_poses(POST) { entities.spawn((pose, Model::cylinder(0.4, 2))); }
+}
+```
+
 ### `Level3d::bounds`
 
 ```rust
@@ -26718,6 +27086,186 @@ Number of pieces in the level, drawn or solid.
 ```rust
 use thrum::prelude::*;
 fn empty(level: Level3d) -> bool { level.piece_count() == 0 }
+```
+
+## `thrum::LevelAsset`
+
+```rust
+pub struct LevelAsset {
+    /* private fields */
+}
+```
+
+A level of the asset catalog, such as `art::VILLAGE` for `assets/village.level.glb`.
+
+```rust
+use thrum::prelude::*;
+const VILLAGE: LevelAsset = LevelAsset::new("village");
+const WALLS: Layer = Layer::new("walls");
+fn village(scene: &mut Scene) { scene.level(VILLAGE, WALLS); }
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `PartialEq`.
+
+### `LevelAsset::new`
+
+```rust
+pub const fn new(name: &'static str) -> Self
+```
+
+Name a level of the asset catalog. The catalog writes this.
+
+```rust
+const VILLAGE: thrum::LevelAsset = thrum::LevelAsset::new("village");
+```
+
+## `thrum::LevelCamera`
+
+```rust
+pub struct LevelCamera {
+    /* private fields */
+}
+```
+
+A camera that a level file holds, such as `art::village::OVERVIEW`.
+
+```rust
+use thrum::prelude::*;
+const OVERVIEW: LevelCamera = LevelCamera::new("village", "Overview");
+fn village(scene: &mut Scene) { scene.camera(OVERVIEW); }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `From<LevelCamera>`, `TrivialClone`.
+
+### `LevelCamera::new`
+
+```rust
+pub const fn new(level: &'static str, name: &'static str) -> Self
+```
+
+Name a camera of a level file. The catalog writes this.
+
+```rust
+const OVERVIEW: thrum::LevelCamera = thrum::LevelCamera::new("village", "Overview");
+```
+
+### `LevelCamera::camera`
+
+```rust
+pub fn camera(self) -> Camera3d
+```
+
+The camera where the file has it, looking where it looks there.
+
+```rust
+use thrum::prelude::*;
+const OVERVIEW: LevelCamera = LevelCamera::new("village", "Overview");
+fn wide(scene: &mut Scene) { scene.camera(OVERVIEW.camera().fov(70.0)); }
+```
+
+## `thrum::LevelFile`
+
+```rust
+pub struct LevelFile<'s> {
+    /* private fields */
+}
+```
+
+What a scene says of the objects of its level file, each said once for every object whose name
+fits. `*` stands for any letters, and the number that Blender puts after a copy's name, as in
+`House.003`, need not be written.
+
+```rust
+use thrum::prelude::*;
+const VILLAGE: LevelAsset = LevelAsset::new("village");
+const WALLS: Layer = Layer::new("walls");
+const GROUND: Layer = Layer::new("ground");
+#[derive(Component)] struct Chest { gold: u32 }
+fn village(scene: &mut Scene, chest: Prefab) {
+    scene
+        .level(VILLAGE, WALLS)
+        .layer("Street*", GROUND)
+        .look_only("Ivy*")
+        .leave_out("Reference*")
+        .spawns("Chest*", chest)
+        .property("gold", |chest: &mut Chest, gold: u32| chest.gold = gold);
+}
+```
+
+### `LevelFile::layer`
+
+```rust
+pub fn layer(self, names: &str, layer: impl Into<SolidLayer>) -> Self
+```
+
+Put the objects whose names fit, and what hangs under them, on another layer.
+
+```rust
+use thrum::prelude::*;
+const ICE: Layer = Layer::new("ice");
+fn pond(file: LevelFile) { file.layer("Pond*", ICE.friction(0.02)); }
+```
+
+### `LevelFile::look_only`
+
+```rust
+pub fn look_only(self, names: &str) -> Self
+```
+
+Draw the objects whose names fit, and what hangs under them, and let everything through them.
+
+```rust
+use thrum::prelude::*;
+fn overgrown(file: LevelFile) { file.look_only("Ivy*"); }
+```
+
+### `LevelFile::leave_out`
+
+```rust
+pub fn leave_out(self, names: &str) -> Self
+```
+
+Leave out the objects whose names fit, and what hangs under them.
+
+```rust
+use thrum::prelude::*;
+fn clean(file: LevelFile) { file.leave_out("Reference*"); }
+```
+
+### `LevelFile::spawns`
+
+```rust
+pub fn spawns(self, names: &str, prefab: Prefab) -> Self
+```
+
+Spawn this prefab for each object whose name fits, where the object stands and turned as it
+is. An object that is a model becomes the entity's [`Model`], if the prefab has none, and a lamp
+its [`Light3d`]. What hangs under the object is spawned with it as parts of the entity, each a
+[`Part`](crate::Part) by its name. The entity is as solid as all of them look, if the prefab has no
+[`Collider3d`]. With a [`Body3d`](crate::Body3d) in the prefab it falls, rolls and stacks.
+
+An object with a property `prefab` in Blender is spawned as the prefab of that name.
+
+```rust
+use thrum::prelude::*;
+fn guarded(file: LevelFile, guard: Prefab) { file.spawns("Guard*", guard); }
+```
+
+### `LevelFile::property`
+
+```rust
+pub fn property<T: WritableComponent, V: ContentField>(self, name: &str, give: impl Fn(&mut T, V) + Send + Sync + 'static) -> Self
+```
+
+Give a property that objects have in Blender to the entities spawned for them. One without the
+property keeps what its prefab says.
+
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Guard { courage: Num }
+fn brave(file: LevelFile) {
+    file.property("courage", |guard: &mut Guard, courage: Num| guard.courage = courage);
+}
 ```
 
 ## `thrum::LevelMut2d`
@@ -26995,7 +27543,8 @@ fn open(mut level: LevelMut3d, gate: LevelPiece) -> bool { level.remove(gate) }
 pub fn clear(&mut self)
 ```
 
-Clear the terrain, pieces and marks from the level. The scene's own ground stays.
+Clear the terrain, pieces and marks from the level. The scene's own ground stays, and what
+its level file brought.
 
 ```rust
 use thrum::prelude::*;
@@ -29524,6 +30073,24 @@ use thrum::prelude::*;
 let _tree = (Transform3d::ORIGIN, Model::cone(1, 3).standing());
 ```
 
+### `Model::as_box`
+
+```rust
+pub const fn as_box(self) -> Self
+```
+
+Make it only as solid as the box around it, where a level holds it and in its
+[`collider`](Self::collider). Without this a model from a file and a made shape are as solid as
+they look.
+
+```rust
+use thrum::prelude::*;
+const SHELF: ModelAsset = ModelAsset::new("shelf", [-1.0, 0.0, -0.2], [1.0, 2.0, 0.2]);
+// Nothing is to fall between its boards.
+let shelf = Model::new(SHELF).as_box();
+assert_eq!(shelf.collider(), Collider3d::cuboid(2, 2, 0.4).standing());
+```
+
 ### `Model::turned_y`
 
 ```rust
@@ -29638,9 +30205,14 @@ fn after_the_bite(fox: &mut Model, tick: Tick) {
 pub fn collider(&self) -> Collider3d
 ```
 
-A collider that fits the model where it is drawn, so that rays, moves and queries meet
-it: a ball or capsule for those shapes, up to eight solids that follow a made one, and a box
-around anything else.
+A collider that fits the model where it is drawn, for a body that moves and for the rays,
+moves and queries that meet it. A ball, a capsule and a box have their own shape, and a made
+shape has up to eight solids that follow it. A model of a file has the hulls that the tool
+worked out from it, at most eight, so a barrel rolls and a chair stands on its legs.
+[`as_box`](Self::as_box) gives it the box around it, which is also what a cylinder, a cone and
+a model that has no hull take.
+
+What stands still belongs in the level, where a model is solid by its own surface.
 
 ```rust
 use thrum::prelude::*;
@@ -36661,6 +37233,26 @@ let mut scene = Scene::<()>::default();
 scene.tiles(Tileset::new("dungeon").solid('#', Layer::new("stone")));
 ```
 
+### `Scene::level`
+
+```rust
+pub fn level(&mut self, level: LevelAsset, layer: impl Into<SolidLayer>) -> LevelFile<'_>
+```
+
+Bring in a level that a modelling program saved: its models, solid on this layer, its lamps
+and its empties as marks. It is there before the scene's first rule runs. Say of the objects
+that are something else what they are, by their names in the program.
+
+```rust
+use thrum::prelude::*;
+const VILLAGE: LevelAsset = LevelAsset::new("village");
+const WALLS: Layer = Layer::new("walls");
+const GROUND: Layer = Layer::new("ground");
+fn village(scene: &mut Scene) {
+    scene.level(VILLAGE, WALLS).layer("Street*", GROUND).look_only("Ivy*");
+}
+```
+
 ### `Scene::level_shapes`
 
 ```rust
@@ -36802,7 +37394,7 @@ fn table(scene: &mut Scene) { stage(scene, Camera2d::fit_height(14.0)); }
 fn valley(scene: &mut Scene) { stage(scene, Camera3d::orbiting_my_character()); }
 ```
 
-Implements `Clone`, `Copy`, `From<Camera2d>`, `From<Camera3d>`, `TrivialClone`.
+Implements `Clone`, `Copy`, `From<Camera2d>`, `From<Camera3d>`, `From<LevelCamera>`, `TrivialClone`.
 
 ## `thrum::SceneRequest`
 
@@ -37927,6 +38519,20 @@ Multiply the lamp's lumens in this picture.
 
 ```rust
 fn dim(lamp: &mut thrum::ShownLight3d) { lamp.strength(0.5); }
+```
+
+### `ShownLight3d::flicker`
+
+```rust
+pub fn flicker(&mut self, amount: f32)
+```
+
+Let the lamp waver as a flame does, by up to this share of its light: 0.15 for a candle or a
+lantern, 0.3 for a torch in a draught. In somebody's hand the flame moves about a little too,
+and the shadows with it. Each flame wavers by itself.
+
+```rust
+fn burn(lamp: &mut thrum::ShownLight3d) { lamp.flicker(0.15); }
 ```
 
 ### `ShownLight3d::reach`

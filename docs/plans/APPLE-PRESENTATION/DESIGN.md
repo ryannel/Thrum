@@ -246,13 +246,13 @@ nothing else drawing). A 120 Hz panel leaves 8.33, and the governor aims at 7.08
 
 | Scene | Before quads shared their work | Now | Everything given up |
 |---|---|---|---|
-| Yard | 12.6 | 7.8 | 7.0 |
-| Town of 5,000 solids | 14.1 | 8.8 | 7.7 |
-| Street of 12 lamps | 18.2 | 11.0 | 8.3 |
-| Room of four lamps | 21.4 | 12.3 | 9.9 |
+| Yard | 12.6 | 7.7 | 7.0 |
+| Town of 5,000 solids | 14.1 | 8.9 | 8.0 |
+| Street of 12 lamps | 18.2 | 12.0 | 9.1 |
+| Room of four lamps | 21.4 | 13.5 | 11.0 |
 
-Played at 120 a second for 20 s with everything given up and nothing else running, the yard got a picture for each of
-2,400 refreshes. The town missed 149, the street 154 and the room 433, so those three settle at 60. The yard has a
+Played at 120 a second for 20 s with everything given up and nothing else running, the yard got a picture for all
+but 4 of 2,400 refreshes. The town missed 297, the street 287 and the room 625, so those three settle at 60. The yard has a
 millisecond to spare: beside a Mac's other builds it missed 87 to 285. The output stays down until the
 full screen or the display is left, because new targets take a moment to build and going back would bring the load back. The
 owner's floor for the output scale is 67 %. v1-game's `THRUM_MAC_OUTPUT_SCALE` and `THRUM_MAC_FRAME_RATE` force either. A 2D

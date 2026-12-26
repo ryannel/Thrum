@@ -24,9 +24,9 @@ use thrum_render::{
     look::Look,
     runtime::{FrameError, SceneFrame},
     synthetic::{
-        CullMode, FrameLighting, LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS, PictureRows,
-        Reconstruction, SyntheticMeshChoice, SyntheticMeshes, SyntheticPointLight, SyntheticScene,
-        SyntheticView,
+        CarriedLight, Carrier, CullMode, FrameLighting, LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS,
+        PictureRows, Reconstruction, SyntheticMeshChoice, SyntheticMeshes, SyntheticPointLight,
+        SyntheticScene, SyntheticView,
     },
 };
 #[cfg(feature = "dev")]
@@ -909,6 +909,11 @@ impl Solids {
         for entity in elsewhere(&looks, showing, &retained.swinging) {
             place(rows, entity);
         }
+        for entity in &looks.lamps.carried {
+            if let Some(handle) = game.runtime.handle(entity.stable()) {
+                (0..POOLS).for_each(|pool| rows.of_carrier(self.slot(pool, handle.slot)));
+            }
+        }
         let shelf = retained.level.shelf();
         retained.wheels.place(game, &page, showing, shelf, |row| {
             rows.place(row);
@@ -1102,6 +1107,15 @@ fn lamp(look: &LightLook3d) -> SyntheticPointLight {
                 outer,
             }),
         body: look.body,
+        carried: look.carried.map(|carried| CarriedLight {
+            soft: carried.soft,
+            hand: carried.hand,
+            carrier: carried.carrier.map(|carrier| Carrier {
+                foot: carrier.foot,
+                radius: carrier.radius,
+                height: carrier.height,
+            }),
+        }),
     }
 }
 
@@ -1651,6 +1665,7 @@ mod tests {
             angle: std::f32::consts::TAU,
             body: [[0.1, 0.0, 0.0], [0.0, 0.1, 0.0], [0.0, 0.0, 0.1]],
             surface: std::f32::consts::PI * 0.04,
+            carried: None,
             glow: true,
             made: crate::made::Made::default(),
         };

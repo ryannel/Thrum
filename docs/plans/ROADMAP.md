@@ -69,6 +69,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 - **An agent hears a game as a player does.** `thrum listen` plays a stretch and answers with a sound file, its loudness, what
   clips, what played when and what drowned what. An agent that knew nothing of it found four planted faults in a mix within
   five minutes, and two more that nobody had planted ([listen to the game](../sdk/sound.md#listen-to-the-game)).
+- **A place made in Blender is a place in the game.** One file brings the houses, the streets, the lamps, the cameras and where
+  people stand. What looks open is open to walkers, rays, shots, the camera and bodies, and a save in Blender shows in the
+  running game while play goes on ([a level in Blender](../sdk/levelfiles.md)).
 - **A game has the interface that games have.** Pictures, bars, grids, a hotbar, lists that scroll, names and health over heads,
   a name typed in, and menus that a pad alone can walk through. A screen reader reads them on the Mac and in Chrome
   ([the interface](../sdk/interface.md)).
@@ -103,7 +106,6 @@ designer, and as a player's machine. Their findings set this order.
 
 | Slice | What a game maker gets | Known by |
 |---|---|---|
-| Village | A model as solid as it looks, and a whole place from one Blender file | A guard walks through a modelled gate; a house moved in the file moves in the running game |
 | Outdoors | Rain that falls and wets, boats and crates that float ([design](next/world.md)), beside the [woods](../sdk/worlds.md#plant-a-wood) that are there | A shed in a storm: dry floor, wet yard; a boat on a lake that climbs two metres |
 | Surfaces | A maker's own surface and picture shaders in 3D, and glass | A dissolve, an outline and a window at dusk, each in under thirty lines |
 
@@ -114,7 +116,7 @@ slices land, and then the design goes.
 
 ### 3. The full rate, for a game somebody makes
 
-*Ambition 4. With everything on, a yard takes this Mac's own full screen 7.8 ms, a town 8.8, a street 11.0 and a room 12.3,
+*Ambition 4. With everything on, a yard takes this Mac's own full screen 7.7 ms, a town 8.9, a street 12.0 and a room 13.5,
 drawn at two thirds of its size, where 120 pictures a second leave 8.3. The yard holds them, timed off-screen on a quiet
 Mac. The other three settle at an even 60, for all that gives way ([where the time goes](APPLE-PRESENTATION/DESIGN.md#full-screen-runs-at-the-panels-own-rate)).*
 

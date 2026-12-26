@@ -213,6 +213,7 @@ fn assert_routing(list: &SceneContributions, routed: bool) {
         render_extent: [1, 1],
         generation: 1,
         sun_casters: None,
+        lamps: crate::contribution::LampsReached::default(),
         sun_layers: crate::contribution::SunLayers::default(),
         history_reset: false,
     };

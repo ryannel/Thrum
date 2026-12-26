@@ -22,7 +22,7 @@ mod reader;
 type Starting<'a> = Pin<Box<dyn Future<Output = std::result::Result<Box<Hosted>, JsValue>> + 'a>>;
 
 #[cfg(feature = "dev")]
-pub(in crate::game) fn dev_string(key: &str) -> Option<String> {
+pub(crate) fn dev_string(key: &str) -> Option<String> {
     Reflect::get(web_sys::window()?.as_ref(), &key.into())
         .ok()?
         .as_string()

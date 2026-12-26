@@ -1,6 +1,6 @@
 use std::{
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::Command,
     sync::atomic::{AtomicUsize, Ordering},
 };
@@ -90,9 +90,18 @@ fn each_template_writes_a_game_that_names_the_engine_in_one_line() {
             .is_ok_and(|mut files| files.next().is_some())
         {
             // The repository builds the template with a catalog of its own; a game gets this one.
-            let kept = format!("{}/templates/{name}/src/art.rs", env!("CARGO_MANIFEST_DIR"));
-            let kept = fs::read_to_string(kept).expect("the template's catalog");
-            assert_eq!(text("src/art.rs"), kept, "copy it into the template");
+            let own = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("templates")
+                .join(name);
+            let read = |of: &Path, file: &str| fs::read(of.join("src").join(file)).ok();
+            for file in ["art.rs", "art.world"] {
+                assert!(
+                    read(&game, file) == read(&own, file),
+                    "copy {file} into {name}"
+                );
+            }
+            let world = text("src/art.rs").contains("art.world");
+            assert_eq!(world, read(&game, "art.world").is_some(), "{name}");
         }
         let mut sources = text("src/lib.rs");
         if game.join("src/screen.rs").exists() {

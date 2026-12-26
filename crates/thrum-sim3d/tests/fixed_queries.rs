@@ -233,7 +233,9 @@ fn check_sweeps(
 
 fn centroid(shape: Shape) -> Vector3 {
     match shape {
-        Shape::Sphere { center, .. } | Shape::Cuboid { center, .. } => center,
+        Shape::Sphere { center, .. }
+        | Shape::Cuboid { center, .. }
+        | Shape::Hull { center, .. } => center,
         Shape::Capsule { ends, .. } => (ends[0] + ends[1]) / n(2),
         Shape::Triangle { corners } => (corners[0] + corners[1] + corners[2]) / n(3),
     }

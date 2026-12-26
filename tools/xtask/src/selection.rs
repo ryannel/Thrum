@@ -120,6 +120,11 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         reader: "the figure recipe's tests cook those people",
     },
     Edge {
+        path: "tests/fixtures/places/",
+        package: "thrum-cook",
+        reader: "the level tests read a place that Blender itself exported",
+    },
+    Edge {
         path: "tests/fixtures/game-ui/font-source/",
         package: "thrum-cook",
         reader: "the font test support reads the original V1 font sources",

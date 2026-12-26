@@ -171,6 +171,15 @@ impl Error {
     }
 }
 
+impl Error {
+    /// What is wrong, without where and what to do about it.
+    pub(crate) fn cause(&self) -> &str {
+        match self {
+            Self::Invalid { cause, .. } | Self::Refused(Diagnostic { cause, .. }) => cause,
+        }
+    }
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

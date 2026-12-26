@@ -864,7 +864,8 @@ impl SyntheticView {
             unjittered_view_proj: self.view_proj.to_cols_array_2d(),
             mip_bias: -1.0,
             jitter_phase: phase,
-            padding: [0; 2],
+            hand: self.hand,
+            padding: 0,
         }
     }
 
@@ -1135,7 +1136,7 @@ mod temporal_tests {
             (
                 "ViewRecord",
                 240,
-                &[0, 64, 128, 144, 160, 224, 228, 232][..],
+                &[0, 64, 128, 144, 160, 224, 228, 232, 236][..],
             ),
             ("ViewAuxRecord", 144, &[0, 64, 80, 96, 112, 128][..]),
         ] {

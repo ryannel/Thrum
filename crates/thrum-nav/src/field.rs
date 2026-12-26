@@ -45,6 +45,9 @@ pub(crate) struct Field {
     pub(crate) cells: Vec<[u32; 2]>,
     pub(crate) spans: Vec<Span>,
     solids: Vec<RawSpan>,
+    /// The raw spans, column by column, and where each column ends.
+    ordered: Vec<RawSpan>,
+    ends: Vec<u32>,
     dist: Vec<u16>,
 }
 
@@ -61,13 +64,13 @@ impl Field {
         &mut self,
         grid: &Grid,
         origin: [i32; 2],
-        raw: &mut [RawSpan],
+        raw: &[RawSpan],
         removals: &[Removal],
     ) {
         let w = grid.width;
         self.width = w;
-        raw.sort_unstable();
-        self.merge(raw, grid.climb);
+        self.order(raw);
+        self.merge(grid.climb);
         self.cells.clear();
         self.cells.resize(index(w * w), [0, 0]);
         self.spans.clear();
@@ -108,9 +111,38 @@ impl Field {
         self.connect(grid);
     }
 
+    /// Put the raw spans in order. A finely modelled wall has a great many and a
+    /// column has few, so each is put with its column and only those are compared.
+    fn order(&mut self, raw: &[RawSpan]) {
+        self.ends.clear();
+        self.ends.resize(index(self.width * self.width) + 1, 0);
+        for span in raw {
+            self.ends[span.column as usize + 1] += 1;
+        }
+        let mut end = 0;
+        for many in &mut self.ends {
+            end += *many;
+            *many = end;
+        }
+        self.ordered.clear();
+        self.ordered.extend_from_slice(raw);
+        for span in raw {
+            // Where the column before ends is where this one has filled up to.
+            let next = &mut self.ends[span.column as usize];
+            self.ordered[*next as usize] = *span;
+            *next += 1;
+        }
+        let mut start = 0;
+        for &end in &self.ends[..self.ends.len() - 1] {
+            self.ordered[start..end as usize].sort_unstable();
+            start = end as usize;
+        }
+    }
+
     /// Overlapping or touching spans of a column become one. It is walkable
     /// when a walkable member's top is within a step of the merged top.
-    fn merge(&mut self, raw: &[RawSpan], climb: i32) {
+    fn merge(&mut self, climb: i32) {
+        let raw = &self.ordered;
         self.solids.clear();
         let mut start = 0;
         while start < raw.len() {

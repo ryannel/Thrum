@@ -506,6 +506,7 @@ fn after_a_lamp_came_on(
         candela: [candela; 3],
         cone: None,
         body: [[0.0; 3]; 3],
+        carried: None,
     };
     scene.local_lights = vec![lamp(0.3)];
     let mut room = Draw::new(gpu, scene, sky_light(sun_at(-40.0, 20.0), 0.0));

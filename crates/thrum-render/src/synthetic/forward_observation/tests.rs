@@ -863,6 +863,7 @@ fn dummy_contribution_frame() -> ContributionFrame {
         view_proj: glam::Mat4::IDENTITY.to_cols_array_2d(),
         unjittered_view_proj: glam::Mat4::IDENTITY.to_cols_array_2d(),
         sun_casters: None,
+        lamps: crate::contribution::LampsReached::default(),
         sun_layers: crate::contribution::SunLayers::default(),
         render_extent: [64, 32],
         view_uniform_offset: 0,

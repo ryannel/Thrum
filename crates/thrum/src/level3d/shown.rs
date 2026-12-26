@@ -18,8 +18,8 @@ impl Held {
         self.recipe.pieces.iter().filter_map(move |piece| {
             let drawn = match &piece.solid {
                 Solid::Terrain(terrain, _) => Drawn::Terrain(cut.unwrap_or(terrain)),
-                Solid::Model(model, pose, _) => Drawn::Model(model, *pose),
-                Solid::Box(..) | Solid::Water(_) | Solid::Plants(_) => return None,
+                Solid::Model(model, pose, _) if !model.stance.unseen => Drawn::Model(model, *pose),
+                _ => return None,
             };
             Some((piece.id, drawn))
         })
@@ -76,6 +76,12 @@ impl Held {
                     }),
                     Solid::Water(_) => waters.next().unwrap_or_default(),
                     Solid::Plants(_) => woods.next().unwrap_or_default(),
+                    Solid::Lamp(light, pose) => json!({
+                        "lamp": light.dev_read(), "pose": pose.dev_read(),
+                    }),
+                    Solid::File(known) => json!({
+                        "file": known.level.dev_read(), "objects": known.objects.len(),
+                    }),
                 };
                 if piece.solid.layer().is_some() {
                     value["friction"] = piece.feel.friction.dev_read();
@@ -83,8 +89,8 @@ impl Held {
                 }
                 (piece.id.0.to_string(), value)
             })
-            .chain(recipe.marks.iter().enumerate().map(|(index, (mark, at))| {
-                let value = json!({"mark": mark.dev_read(), "at": at.dev_read()});
+            .chain(recipe.every_mark().enumerate().map(|(index, (mark, pose))| {
+                let value = json!({"mark": mark.dev_read(), "at": pose.position.dev_read()});
                 (format!("mark {index}"), value)
             }))
             .collect()

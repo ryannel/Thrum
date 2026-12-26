@@ -6,7 +6,9 @@ use crate::{Shape, SweepMode, Vector3, n, tree::compare};
 
 pub(crate) fn center(shape: Shape) -> Vector3 {
     match shape {
-        Shape::Sphere { center, .. } | Shape::Cuboid { center, .. } => center,
+        Shape::Sphere { center, .. }
+        | Shape::Cuboid { center, .. }
+        | Shape::Hull { center, .. } => center,
         Shape::Capsule { ends: [a, b], .. } => (a + b) / n(2),
         Shape::Triangle { corners: [a, b, c] } => (a + b + c) / n(3),
     }

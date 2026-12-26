@@ -51,8 +51,11 @@ fn a_held_thing_is_drawn_near_the_eye_where_its_own_field_of_view_shows_it() {
                 );
                 assert!(on_screen(out, world).distance(want) < 1e-3);
                 let lamp = seen(view, shrink.lamp(at));
+                let (aside, held) = (lamp.truncate(), out.truncate());
+                assert!(lamp.length() <= 0.3001, "in reach of the eye: {lamp}");
                 assert!(
-                    lamp.length() <= 0.3001 && lamp.normalize().distance(out.normalize()) < 1e-3
+                    aside.distance(held.clamp_length_max(0.225)) < 1e-3,
+                    "as far to the side as it can: {lamp} for {out}"
                 );
             }
             assert!(shrink.near() <= 0.005, "2 cm ahead still shows");

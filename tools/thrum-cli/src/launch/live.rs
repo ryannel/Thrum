@@ -140,7 +140,15 @@ impl Live {
         // A late reply can leave the host on a different program even
         // when a revert exactly matches the last confirmed source.
         plan.code |= host.code_unconfirmed;
+        let scenery = self.base.join(catalog::SCENERY);
+        let held = plan.world.then(|| crate::fs::read(&scenery).ok()).flatten();
         let assets = if plan.code {
+            let _gate = watch.admission();
+            let assets = self.assets.refresh(&self.base, true)?;
+            next = self.changes.read(keep_records)?;
+            Some(assets)
+        } else if plan.world {
+            // The running game reads what stands where. Its names in Rust wait for the next build.
             let _gate = watch.admission();
             let assets = self.assets.refresh(&self.base, true)?;
             next = self.changes.read(keep_records)?;
@@ -171,13 +179,18 @@ impl Live {
             self.native_effects = None;
             promotion
         } else {
-            promote_data(
+            let promoted = promote_data(
                 host,
                 &self.base,
                 &plan,
                 &mut self.native_shaders,
                 &mut self.native_effects,
-            )?
+            );
+            if let (Err(_), Some(held)) = (&promoted, &held) {
+                // The game goes on with what it had, and so does a replay beside it.
+                crate::fs::write(&scenery, held)?;
+            }
+            promoted?
         };
         let status = if promotion.reply["waiting_for_tab"] == true {
             Value::Null

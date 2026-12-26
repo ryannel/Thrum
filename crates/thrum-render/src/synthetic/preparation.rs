@@ -609,7 +609,11 @@ impl PreparedSynthetic {
         );
         let lamp_shadows = shadow_selection.lamps.map(|method| {
             let mut lamps = LampShadows::new(device, queue, method, &instance_layout);
-            lamps.update(queue, &scene.local_lights, scene.view.eye());
+            lamps.update(
+                queue,
+                (&scene.local_lights, &scene.carried),
+                scene.view.eye(),
+            );
             lamps
         });
         let shadow = if shadow_enabled {

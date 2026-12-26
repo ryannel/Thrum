@@ -107,6 +107,7 @@ fn frame(x: f32, y: f32) -> ContributionFrame {
         camera,
         generation: 1,
         sun_casters: None,
+        lamps: thrum_render::contribution::LampsReached::default(),
         sun_layers: thrum_render::contribution::SunLayers::default(),
         history_reset: false,
     }

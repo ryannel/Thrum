@@ -34,8 +34,13 @@ fn hold(
     lighters: Query<(Entity, &Lighter)>,
     heard: Events<Heard>,
     mut shown: Shown<Model>,
+    mut lights: Shown<Light3d>,
     mut camera: Screen<Camera3d>,
 ) {
+    // Its ember wavers, in everybody's hand.
+    for (entity, _) in &lighters {
+        lights.of(entity).flicker(0.15);
+    }
     for (entity, _) in lighters
         .iter()
         .filter(|(_, lighter)| lighter.owner == me.player())

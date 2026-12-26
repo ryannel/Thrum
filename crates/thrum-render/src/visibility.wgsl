@@ -140,6 +140,7 @@ fn hidden_by_depth(slot: u32, mesh: MeshRecord) -> bool {
         let sign = vec3(select(-1.0, 1.0, (index & 1u) != 0u), select(-1.0, 1.0, (index & 2u) != 0u),
             select(-1.0, 1.0, (index & 4u) != 0u));
         corners[index] = view.view_proj * vec4(bounds.center + sign * bounds.extent, 1.0);
+        corners[index].z *= presented_nearer(slot);
     }
     return occluded_by_pyramid(corners, magnitude);
 }
