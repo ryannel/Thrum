@@ -100,6 +100,8 @@ nominal history weight of 0.97. These choices exist for reasons that are easy to
   is much too dark or too bright (`silhouette_change`). Something thinner than the jitter finds in each picture would be
   lost with that, so it is asked only where one side has most of the samples, or in the picture in which a lamp jumps
   (`jumped` in `cluster.rs`).
+- **The shadow of a lamp that is carried keeps four fifths of its history.** Held to the new picture's neighbourhood, that
+  history is at most a pixel behind. Without it the shadow had a ragged rim. A lamp that jumps still drops all of it.
 - **Below full scale an edge keeps two layers.** A history texel holds either colour and a depth, or two depths and how much
   the nearer covers. The sign of its alpha says which, so never filter it as plain colour. A thin post at half scale is
   missed by most jitters, and the pair lets it survive those frames.
@@ -233,13 +235,23 @@ panel cannot be kept up with, it asks for half, because an uneven 80 frames a se
 fixed-rate view also refuses a target that has passed or an interval already served, so it never shows two frames in one
 interval and none in the next.
 
-The output scale is the size the picture is rebuilt for before the layer stretches it over the panel. MetalFX, bloom and the
-display pass all work at that size, whatever the picture is drawn at, so no render scale lowers what they cost. A full
+The output scale is the size the picture is rebuilt for before the layer stretches it over the panel. The rebuilder, bloom
+and the display pass all work at that size, whatever the picture is drawn at, so no render scale lowers what they cost. A full
 screen on a panel faster than 60 Hz starts with the whole panel. When the governor has drawn the picture at two thirds and
 the graphics chip is still too slow for half a second, the output comes down to two thirds as well
 (`FittedOutput` in `app/app/output_scale.rs`). The picture keeps every drawn pixel and loses only the scaler's sharpening.
-On an M3 Max with its 3456×2234 panel, drawn at 2304×1490 both times (24 December 2026), that took a yard from 19.0 to
-14.9 ms, a town of 5,000 solids from 20.2 to 15.9 ms and a street of 12 lamps from 22.7 to 19.4 ms. It stays down until the
+There an M3 Max takes these milliseconds for a picture with the standard look, at 2304×1490 (26 December 2026, in turns,
+nothing else drawing). A 120 Hz panel leaves 8.33, and the governor aims at 7.08.
+
+| Scene | Before quads shared their work | Now | Everything given up |
+|---|---|---|---|
+| Yard | 12.6 | 7.8 | 7.0 |
+| Town of 5,000 solids | 14.1 | 8.8 | 7.7 |
+| Street of 12 lamps | 18.2 | 11.0 | 8.3 |
+| Room of four lamps | 21.4 | 12.3 | 9.9 |
+
+Played at 120 a second for 20 s with everything given up, the yard got a picture for each of 2,400 refreshes. The town
+missed 149, the street 154 and the room 433, so those three settle at 60. The output stays down until the
 full screen or the display is left, because new targets take a moment to build and going back would bring the load back. The
 owner's floor for the output scale is 67 %. v1-game's `THRUM_MAC_OUTPUT_SCALE` and `THRUM_MAC_FRAME_RATE` force either. A 2D
 view always uses 100 %. Below 100 % the interface is drawn at the output size too, and pointer positions, which are in
@@ -330,4 +342,5 @@ rail at half scale and a slow pan over foliage. `node scripts/check_v1_browser.m
   shimmer at 50 %.
 - Nothing here has run on a real iPhone. Its shell now sends the governor the screen's refresh and the phone's heat.
 - Only v1-game passes a store of cooked pipelines (`Config::metal_preparation`). Games made with the SDK compile from WGSL.
-- Full screen at 120 Hz has not been reached. [The roadmap](../ROADMAP.md) says when it matters.
+- Full screen at 120 Hz is reached by the yard alone, and only timed off-screen. Nobody has yet watched a panel for a
+  minute with `--thrum-full-screen 60`. [The roadmap](../ROADMAP.md) says when it matters.
