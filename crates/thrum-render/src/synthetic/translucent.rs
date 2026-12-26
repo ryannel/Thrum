@@ -301,7 +301,11 @@ pub fn compose_translucent(mut source: String) -> String {
     let env_plain_rep = "let translucent_t=clamp(transmission.w,0.0,1.0);\n    var diffuse=(1.0-translucent_t)*ao*(1.0-metalness)*base*ambient_irradiance(n,world_position,pixel_position)/3.14159265359;\n    quad_enter(pixel_position);\n    if quad_any(translucent_t>0.0) {\n        diffuse+=translucent_t*transmission.rgb*ao*(1.0-metalness)*base*ambient_irradiance(-n,world_position,pixel_position)/3.14159265359;\n    }\n    return diffuse;";
     let env_std =
         "    let diffuse=ao*(1.0-metalness)*base*(vec3(1.0)-ess)*far_field/3.14159265359;";
-    let env_std_rep = "    let translucent_t=clamp(transmission.w,0.0,1.0);\n    var diffuse=(1.0-translucent_t)*ao*(1.0-metalness)*base*(vec3(1.0)-ess)*far_field/3.14159265359;\n    quad_enter(pixel_position);\n    if quad_any(translucent_t>0.0) {\n        diffuse+=translucent_t*transmission.rgb*ao*(1.0-metalness)*base*(vec3(1.0)-ess)*ambient_irradiance(-n,world_position,pixel_position)/3.14159265359;\n    }";
+    let env_std_rep = "    var diffuse=(1.0-translucent_t)*ao*(1.0-metalness)*base*(vec3(1.0)-ess)*far_field/3.14159265359;\n    diffuse+=translucent_t*transmission.rgb*ao*(1.0-metalness)*base*(vec3(1.0)-ess)*behind/3.14159265359;";
+    // The pixels of a quad read this together too, so it stands beside the near side's light, before what a
+    // single pixel decides.
+    let env_far = "    let far_field=ambient_irradiance(n,world_position,pixel_position);";
+    let env_far_rep = "    let far_field=ambient_irradiance(n,world_position,pixel_position);\n    let translucent_t=clamp(transmission.w,0.0,1.0);\n    var behind=vec3(0.0);\n    quad_enter(pixel_position);\n    if quad_any(translucent_t>0.0) { behind=ambient_irradiance(-n,world_position,pixel_position); }";
     let mut env_replaced = 0usize;
     if source.contains(env_plain) {
         env_replaced += source.matches(env_plain).count();
@@ -310,6 +314,7 @@ pub fn compose_translucent(mut source: String) -> String {
     if source.contains(env_std) {
         env_replaced += source.matches(env_std).count();
         source = splice_all(&source, env_std, env_std_rep);
+        source = splice_all(&source, env_far, env_far_rep);
     }
     assert!(
         env_replaced > 0,
