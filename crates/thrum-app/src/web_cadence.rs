@@ -181,7 +181,8 @@ mod tests {
         let millis = Duration::from_millis;
         let mut work = PageWork::default();
         let held = |work: &mut PageWork, at: f64, refreshes| {
-            work.holds_back(millis(at as u64), Some(millis(8)), refreshes)
+            let at = Duration::from_secs_f64(at / 1e3);
+            work.holds_back(at, Some(millis(8)), refreshes)
         };
         for start in [1_000.0, 1_016.0] {
             assert!(!held(&mut work, start, 2));
@@ -202,7 +203,7 @@ mod tests {
     #[test]
     fn a_picture_stays_for_two_refreshes_however_long_the_page_works() {
         let refresh = Duration::from_micros(8_333);
-        for (drawing, updating) in [(3.0, 1.0), (10.0, 1.0), (12.0, 7.0), (15.0, 15.0)] {
+        for (drawing, updating) in [(3, 1), (10, 1), (12, 7), (15, 15)] {
             let mut work = PageWork::default();
             let (mut tick, mut drew) = (0_u32, Vec::new());
             for _ in 0..40 {
@@ -211,10 +212,13 @@ mod tests {
                 if !held {
                     drew.push(tick);
                 }
-                let took = Duration::from_secs_f64(if held { updating } else { drawing } / 1e3);
+                let mut left = Duration::from_millis(if held { updating } else { drawing });
                 // A callback asks for the next one, which comes at a refresh after it is over.
-                let over = (took.as_secs_f64() / refresh.as_secs_f64()).ceil() as u32;
-                tick += over.max(1);
+                tick += 1;
+                while left > refresh {
+                    left -= refresh;
+                    tick += 1;
+                }
             }
             assert!(
                 drew.windows(2).all(|pair| pair[1] - pair[0] == 2),
