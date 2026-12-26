@@ -288,7 +288,7 @@ fn table(text: &mut String, rows: Vec<Vec<String>>) -> fmt::Result {
     Ok(())
 }
 
-fn count(many: usize, one: &str) -> String {
+pub(crate) fn count(many: usize, one: &str) -> String {
     format!("{many} {one}{}", if many == 1 { "" } else { "s" })
 }
 

@@ -243,36 +243,35 @@ struct CascadeReceiver {
     highest: f32,
 };
 
-// Bending explains neighbours that rise, never all four texels round the receiver at once: one of them is on
-// its own side of a crease. Where all four rise, the caster is a solid of its own that stands clear of the
-// receiver, such as the roof over a wall that the Sun grazes. Then nothing near the receiver is excused as
-// bending, and its surface ends short of that caster: the plane of a wall goes on through a thin roof, and
-// would come out in the sunlight above it.
-const ROOFED_BEND: f32 = 0.3;
+// A surface that bends explains casters that rise beside the receiver, never one that stands clear over the
+// receiver itself. The four texels round it say which it is. The receiver's own surface, however steep, goes
+// up to one side and down to the other, so not all four are above the receiver, or in a crease all are by a
+// part of a texel's rise. The top of a roof is well above it in all four. Under one nothing is excused as
+// bending, and the receiver's surface ends short of the roof: the plane of a wall goes on through a thin roof,
+// and came out in the sunlight above it.
+//
+// The rises are measured from the receiver and not from its plane. Where the Sun grazes a wall its plane climbs
+// by metres in a texel, past any roof, and then daylight stood along a joint in teeth, one to a texel.
+const ROOFED_LEAST: vec2<f32> = vec2(0.2, 0.4);
+const ROOFED_CREASE: f32 = 0.5;
+const ROOFED_STEEPEST: f32 = 3.0;
+const ROOFED_KEEPS: f32 = 0.1;
 fn under_a_roof(index: u32, receiver: CascadeReceiver, size: f32) -> CascadeReceiver {
     let pixel = receiver.uv * size - 0.5;
     let first = floor(pixel);
     if any(first < vec2(0.0)) || any(first > vec2(size - 2.0)) { return receiver; }
     let depths = textureGather(shadow_maps, shadow_filter_sampler, (first + 1.0) / size, i32(index)).wzxy;
-    // Most places have nothing over them.
-    if all(depths <= vec4(receiver.depth + receiver.epsilon)) { return receiver; }
+    let rises = depths - receiver.depth;
+    let least = min(min(rises.x, rises.y), min(rises.z, rises.w));
+    if least <= receiver.epsilon { return receiver; }
     let part = pixel - first;
-    var under = 0.0;
-    var clear = 0.0;
-    for (var corner = 0u; corner < 4u; corner++) {
-        let at = vec2(f32(corner & 1u), f32(corner >> 1u));
-        let delta = (first + at - pixel) / size;
-        let rise = depths[corner] - receiver.depth - dot(receiver.gradient, delta);
-        let bends = max(receiver.bias, receiver.epsilon + ROOFED_BEND * receiver.tolerance_per_uv * length(delta));
-        let share = mix(1.0 - part, part, at);
-        let weight = select(0.0, share.x * share.y, rise > bends);
-        under += weight;
-        clear += weight * rise;
-    }
-    let roofed = smoothstep(0.75, 1.0, under);
+    let above = mix(mix(rises.x, rises.y, part.x), mix(rises.z, rises.w, part.x), part.y);
+    let texel = receiver.texel_metres * receiver.metres_to_depth;
+    let crease = 0.25 * texel + ROOFED_CREASE * min(length(receiver.gradient) / size, ROOFED_STEEPEST * texel);
+    let roofed = smoothstep(ROOFED_LEAST.x, ROOFED_LEAST.y, least / above) * smoothstep(1.0, 1.5, above / crease);
     var found = receiver;
     found.tolerance_per_uv *= 1.0 - roofed;
-    if roofed > 0.0 { found.highest = 0.5 * clear / (under * roofed); }
+    if roofed > 0.0 { found.highest = ROOFED_KEEPS * above / roofed; }
     return found;
 }
 

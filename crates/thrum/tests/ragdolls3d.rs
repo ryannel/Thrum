@@ -143,6 +143,65 @@ fn somebody_falls_knocks_a_crate_over_the_floor_and_gets_up() -> Result {
     Ok(())
 }
 
+/// He falls from the origin with a body of his own and gets up metres away, with a crate asleep half
+/// way and another a step from where he lies.
+fn gets_up_among_crates(own: &Body3d) -> Result {
+    let mut game = game().test()?;
+    let shape = Collider3d::capsule(0.3, 1.7).standing().on(PEOPLE);
+    let who = game.spawn((Transform3d::ORIGIN, shape, Ragdoll::new(LIMBS), *own, Heard))?;
+    game.step_ticks(10)?;
+    tell(&mut game, who, |doll| {
+        doll.fall(vec3(0, 0, -5));
+        doll.push(vec3(0, 1.3, 0), vec3(0, 0, -200));
+    })?;
+    game.step_until(seconds(10), |game| lies(game, who))?;
+    let lay = stood(&game, who)?.position;
+    assert!(lay.z < -3, "{lay:?}");
+    let mut boxes = Vec::new();
+    for at in [lay * num(0.3), lay + vec3(1, 0, 0)] {
+        let shape = Collider3d::cuboid(0.6, 0.6, 0.6);
+        let body = Body3d::dynamic().mass(10);
+        boxes.push(game.spawn((Transform3d::at(at.x, 0.3, at.z), shape, body))?);
+    }
+    game.step_ticks(60)?;
+    let places = |game: &TestGame| -> Result<Vec<Vec3>> {
+        let places = boxes.iter().map(|&own| Ok(stood(game, own)?.position));
+        places.collect()
+    };
+    let were = places(&game)?;
+    tell(&mut game, who, Ragdoll::rise)?;
+    while !game.get::<Ragdoll>(who)?.is_up() {
+        game.step()?;
+        assert_eq!(places(&game)?, were, "nobody touched them");
+    }
+    // He is back in the world where he stands, and has not gone there.
+    let up = stood(&game, who)?.position;
+    game.step_ticks(30)?;
+    assert_eq!(places(&game)?, were, "nobody touched them");
+    let body = game.get::<Body3d>(who)?;
+    assert!(body.velocity().length() < num(0.01), "{body:?}");
+    let stands = stood(&game, who)?.position;
+    assert!((stands - up).length() < num(0.03), "{up:?} {stands:?}");
+    let ball = Body3d::dynamic().moving(vec3(5, 0, 0));
+    let from = Transform3d::at(up.x - 1, 1, up.z);
+    let ball = game.spawn((from, Collider3d::sphere(0.1), ball))?;
+    game.step_ticks(30)?;
+    assert!(stood(&game, ball)?.position.x < up.x, "it met him");
+    let touched = game.resource::<Touched>()?;
+    assert!(touched.0.iter().any(|known| *known == ball));
+    Ok(())
+}
+
+#[test]
+fn a_kinematic_body_comes_back_where_he_stands_and_sweeps_nothing_on_the_way() -> Result {
+    gets_up_among_crates(&Body3d::kinematic())
+}
+
+#[test]
+fn a_dynamic_body_comes_back_where_he_stands_and_sweeps_nothing_on_the_way() -> Result {
+    gets_up_among_crates(&Body3d::dynamic().upright().mass(70))
+}
+
 #[test]
 fn a_fall_replays_from_a_rewind_and_in_a_new_game() -> Result {
     let mut own = game().test()?;

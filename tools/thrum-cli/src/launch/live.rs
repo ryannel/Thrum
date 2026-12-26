@@ -2,7 +2,7 @@
 //! and the automatic watcher in thrum run.
 mod replay;
 
-use super::{AgentGame, GameCommand, Mode, Result, Running, changes, mac_reload, native_two_part};
+use super::{AgentGame, GameCommand, Mode, Program, Result, changes, mac_reload, native_two_part};
 use crate::{
     catalog::{self, Assets},
     metadata,
@@ -37,6 +37,8 @@ pub(super) struct Live {
     // WGSL-only promotion is installed separately on a replay device.
     native_shaders: Option<Value>,
     native_effects: Option<Value>,
+    /// How often the program had started again when it was last given those.
+    started: usize,
 }
 
 fn elapsed(started: Instant) -> f64 {
@@ -69,6 +71,7 @@ impl Live {
             generation: 1,
             native_shaders: None,
             native_effects: None,
+            started: 0,
         })
     }
 
@@ -76,8 +79,40 @@ impl Live {
         self.changes.verify(&self.accepted, changes::Check::Startup)
     }
 
+    /// A program that was started again has the shaders of its build. Give it those saved since.
+    fn give_again(&mut self, host: &mut AgentGame) -> Result<()> {
+        // Whatever was saved, a rule that hangs would keep it out.
+        if let Some(program) = &host.program {
+            program.free()?;
+        }
+        let started = host.program.as_ref().map_or(0, Program::started_again);
+        if started == self.started {
+            return Ok(());
+        }
+        self.started = started;
+        // It waits for a correction, which may be the code that it has.
+        host.code_unconfirmed = true;
+        if let Some(program) = &host.program {
+            program.connected()?;
+        }
+        if let Some(shaders) = &self.native_shaders {
+            request(
+                &host.tools.bridge,
+                json!({"request":"reload_shader","shaders":shaders}),
+            )?;
+        }
+        if let Some(effects) = &self.native_effects {
+            request(
+                &host.tools.bridge,
+                json!({"request":"reload_effects","effects":effects}),
+            )?;
+        }
+        Ok(())
+    }
+
     fn promote(&mut self, host: &mut AgentGame) -> Result<Value> {
         let started = Instant::now();
+        self.give_again(host)?;
         let watch = &host.watch;
         let legacy = self.legacy.clone();
         let graph = {
@@ -91,6 +126,7 @@ impl Live {
             assets: &self.assets,
             legacy: legacy.as_deref(),
             structured_findings: true,
+            agent: self.command.mcp,
             launch_jobs: None,
             web: self.web.clone(),
             compiler: self.compiler.clone(),
@@ -216,6 +252,7 @@ fn promote_code(
         // is served, a lost reply can leave the tab running this generation.
         host.code_unconfirmed |= server.serving(number);
         let reply = outcome?;
+        super::web::tell_prints(cargo, &host.tools.bridge)?;
         built.accepted(cargo)?;
         return Ok(Promotion::compiled(
             &built,
@@ -237,10 +274,24 @@ fn promote_code(
     let reply = if let Some(library) = library {
         // dyld can take seconds on a busy Mac. Keep the same request
         // pending, leaving time in the watcher wait for the build.
-        let answer = host.tools.bridge.reload_request(
-            json!({"request":"code_reload","library":library,"pass":built.pass}),
-            Duration::from_secs(90),
-        );
+        let ask = || {
+            host.tools.bridge.reload_request(
+                json!({"request":"code_reload","library":library,"pass":built.pass}),
+                Duration::from_secs(90),
+            )
+        };
+        let program = host.program.as_ref().expect("a Mac game has a program");
+        // A program whose rule hangs hears nothing, and one may have begun to hang just now.
+        program.free()?;
+        let mut answer = ask();
+        // Nothing but the saved code calls `game`, so asking again would hang again.
+        let makes = |hang: Value| hang["fault"]["function"].is_string();
+        let makes = host.tools.bridge.hanging().is_some_and(makes);
+        if program.free()? && !makes {
+            answer = ask();
+            // The saved code itself hangs as it starts, so the game stays with what it had.
+            program.free()?;
+        }
         if let Ok(refused) = &answer
             && refused.get("error").is_some()
         {
@@ -248,28 +299,34 @@ fn promote_code(
             return Err(refused.to_string().into());
         }
         host.code_unconfirmed = true;
-        answer?["result"].clone()
+        let reply = answer?["result"].clone();
+        program.runs(library);
+        reply
     } else {
         // A changed engine cannot be installed into this process. Validate
         // its entry before closing the current window or offscreen host.
-        mac_reload::preflight(cargo, &built.built, &built.pass)?;
+        mac_reload::preflight(cargo, &host.session, &built.built, &built.pass)?;
         built.accepted(cargo)?;
         host.code_unconfirmed = true;
         host.native = None;
-        drop(host.child.take());
+        drop(host.program.take());
         let entry = host.session.0.join("entry");
         let resume = host.session.0.join("resume");
         let whole = mac_reload::is_whole(cargo);
         let resumes = whole && crate::fs::copy(&entry, &resume).is_ok();
-        host.child = Some(Running(native_two_part(
+        let launch = native_two_part(
             cargo.directory,
             cargo.assets,
             command,
             &built.built,
             (&entry, resumes.then_some(resume.as_path())),
             host.tools.link.as_ref(),
-        )?));
-        connected(&host.tools.bridge)?;
+        )?;
+        let keep = host.session.0.join("kept");
+        // The run of the program before is not this one's.
+        let _gone = crate::fs::remove_dir_all(&keep);
+        let program = Program::start(launch, &keep, true, &host.tools.bridge)?;
+        host.program.insert(program).connected()?;
         let why = if whole {
             "an example of the repository compiles the engine with itself"
         } else {
@@ -312,7 +369,7 @@ fn promote_data(
     let check_ms = elapsed(check);
     let handoff = Instant::now();
     let bridge = &host.tools.bridge;
-    let waiting = host.web.is_some() && !bridge.ready();
+    let waiting = host.web.is_some() && !bridge.page_ready();
     let mut reply = Value::Null;
     if plan.content {
         if let Some(server) = &host.web {
@@ -443,17 +500,6 @@ impl Promotion {
     }
 }
 
-fn connected(bridge: &Bridge) -> Result<()> {
-    let start = Instant::now();
-    while !bridge.ready() {
-        if start.elapsed() > Duration::from_secs(30) {
-            return Err("no dev link after the host restarted".into());
-        }
-        thread::sleep(Duration::from_millis(12));
-    }
-    Ok(())
-}
-
 pub(super) fn request(bridge: &Bridge, query: Value) -> Result<Value> {
     let reply = bridge.reload_request(query, Duration::from_secs(20))?;
     if reply.get("error").is_some() {
@@ -554,11 +600,11 @@ impl AgentGame {
         let mut revision = 0_u64;
         let mut latest = Value::Null;
         loop {
-            if let Some(status) = self.exited()? {
-                return if status.success() {
+            if let Some(ended) = self.exited()? {
+                return if ended.status.success() {
                     Ok(())
                 } else {
-                    Err(format!("the game stopped with {status}").into())
+                    Err(format!("the game stopped: {ended}").into())
                 };
             }
             if self.web.as_ref().is_some_and(super::web::Server::stopped) {
@@ -573,7 +619,9 @@ impl AgentGame {
                 live.attempted = self.watch.published();
                 latest = self.reload();
                 revision += 1;
-                let _reported = writeln!(std::io::stderr().lock(), "THRUM_RELOAD={latest}");
+                // In one piece, because what the game prints is written beside it.
+                let line = format!("THRUM_RELOAD={latest}\n");
+                let _reported = std::io::stderr().lock().write_all(line.as_bytes());
                 // A second save might have arrived during the build.
                 continue;
             }

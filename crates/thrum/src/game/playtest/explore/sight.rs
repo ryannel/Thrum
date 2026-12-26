@@ -63,13 +63,52 @@ fn number(parts: &[&[u8]]) -> u64 {
     digest.finish()
 }
 
+/// The least and the greatest corner of a level.
+pub(super) type Bounds = [[f32; 3]; 2];
+
 /// Everything the game says of itself at one tick.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Reading(Vec<Arc<[Word]>>);
+#[derive(Clone, Debug, Default)]
+pub(super) struct Reading {
+    parts: Vec<Arc<[Word]>>,
+    /// Where the level it is in lies, which is no word of the game.
+    pub(super) bounds: Option<Bounds>,
+}
+
+/// An end the caller named: a word, and its value where one was given.
+#[derive(Clone, Debug)]
+pub(super) struct Aim {
+    /// As it was written.
+    pub(super) asked: String,
+    pub(super) word: String,
+    value: Option<String>,
+}
+
+impl Aim {
+    pub(super) fn read(asked: &str) -> Self {
+        let (word, value) = match asked.split_once('=') {
+            Some((word, value)) => (word, Some(value.trim().to_owned())),
+            None => (asked, None),
+        };
+        Self {
+            asked: asked.to_owned(),
+            word: word.trim().to_owned(),
+            value,
+        }
+    }
+
+    /// Whether a word with this value is the end. A word alone is once it holds anything.
+    pub(super) fn is(&self, word: &str, value: &str) -> bool {
+        self.word == word
+            && match &self.value {
+                Some(wanted) => wanted == value,
+                None => !matches!(value, NONE | "false" | "0"),
+            }
+    }
+}
 
 impl Reading {
     pub(super) fn words(&self) -> impl Iterator<Item = &Word> {
-        self.0.iter().flat_map(|part| part.iter())
+        self.parts.iter().flat_map(|part| part.iter())
     }
 
     /// The state of the game as a number, without the words that say nothing of it.
@@ -80,12 +119,22 @@ impl Reading {
         })
     }
 
-    /// Add what the game's own scenarios call a goal, once it is reached.
-    pub(super) fn add_goals<'a>(&mut self, goals: impl Iterator<Item = (&'a str, bool)>) {
-        let met = goals.map(|(name, met)| Word::new(format!("goal {name}"), met.to_string()));
-        let met: Vec<_> = met.collect();
+    /// Add what the game's own scenarios and the caller call a goal, and whether it is reached.
+    pub(super) fn add_goals<'a>(
+        &mut self,
+        goals: impl Iterator<Item = (&'a str, bool)>,
+        asked: Option<&'a Aim>,
+    ) {
+        let asked = asked.map(|aim| {
+            let met = self.words().any(|word| aim.is(&word.path, &word.value));
+            (aim.asked.as_str(), met)
+        });
+        let met = asked.into_iter().chain(goals);
+        let met: Vec<_> = met
+            .map(|(name, met)| Word::new(format!("{GOAL}{name}"), met.to_string()))
+            .collect();
         if !met.is_empty() {
-            self.0.push(met.into());
+            self.parts.push(met.into());
         }
     }
 
@@ -103,9 +152,8 @@ impl Reading {
 
     /// Words that are otherwise than in `before`, with what they were.
     pub(super) fn changed<'a>(&'a self, before: &'a Self) -> Vec<(&'a Word, Option<&'a Word>)> {
-        if self.0.len() == before.0.len()
-            && self.0.iter().zip(&before.0).all(|(a, b)| Arc::ptr_eq(a, b))
-        {
+        let mut parts = self.parts.iter().zip(&before.parts);
+        if self.parts.len() == before.parts.len() && parts.all(|(a, b)| Arc::ptr_eq(a, b)) {
             return Vec::new();
         }
         let known: HashMap<u64, &Word> = before.words().map(|word| (word.name, word)).collect();
@@ -168,11 +216,20 @@ impl Eyes {
             }
             words
         }));
-        if let Some(level) = game.level_word() {
+        let bounds = game.level_lies();
+        if let Some([low, high]) = bounds {
+            // A game has no name for its levels that every game would have, so its size is one.
+            let up = if high[2] > low[2] { 2 } else { 1 };
+            let [across, up] = [0, up].map(|axis| (high[axis] - low[axis]).round());
+            let level = format!("{across} by {up}");
             let key = (u64::MAX, number(&[level.as_bytes()]));
             parts.push(self.keep(key, || vec![Word::new(LEVEL.into(), level)]));
         }
         for (index, (value, _)) in state.dev_resources().enumerate() {
+            // What the engine keeps for itself is no word of the game.
+            if value.name().starts_with(ENGINE) {
+                continue;
+            }
             let mut digest = Digest::default();
             value.encode_value(&mut digest);
             let key = (
@@ -186,7 +243,7 @@ impl Eyes {
             }));
         }
         self.things(game, known, &mut parts);
-        Reading(parts)
+        Reading { parts, bounds }
     }
 
     fn keep(&mut self, key: (u64, u64), read: impl FnOnce() -> Vec<Word>) -> Arc<[Word]> {
@@ -205,7 +262,7 @@ impl Eyes {
             let columns = columns.iter().enumerate();
             columns
                 .filter_map(|(column, held)| {
-                    let engine = held.name.starts_with("thrum::");
+                    let engine = held.name.starts_with(ENGINE);
                     (!engine).then(|| Own {
                         column,
                         name: Some(short(held.name)),
@@ -300,6 +357,12 @@ impl Eyes {
     }
 }
 
+/// Opens the full name of everything that is the engine's own.
+const ENGINE: &str = "thrum::";
+
+/// Opens the word that says whether an end was reached, by the end's name.
+pub(super) const GOAL: &str = "goal ";
+
 /// The word that tells one level from another.
 pub(super) const LEVEL: &str = "level";
 
@@ -316,9 +379,14 @@ pub(super) fn is_many(value: &str) -> bool {
     value.ends_with(LESS) || value.ends_with(MORE)
 }
 
-/// Whether a word says where in the game a play is, and so is never left out.
+/// Whether a word says where in the game a play is.
 pub(super) fn is_place(path: &str) -> bool {
     matches!(path, LEVEL | "scene" | "phase")
+}
+
+/// Whether a word is never left out, however often it changes.
+pub(super) fn is_kept(path: &str) -> bool {
+    is_place(path) || path.starts_with(GOAL)
 }
 
 /// What a value that holds something is told as, and one that holds nothing.
@@ -426,25 +494,17 @@ fn kind_of(
 }
 
 impl TestGame {
-    /// How large the level is. A game has no name for its levels that every game would have.
-    fn level_word(&self) -> Option<String> {
+    /// Where the level lies, if there is one.
+    fn level_lies(&self) -> Option<Bounds> {
         let state = &self.authority.state;
-        let round = |from: crate::Num, to: crate::Num| (to - from).float().round();
         if self.level2d().piece_count() > 0 {
             let bounds = self.level2d().bounds();
-            let (across, up) = (
-                round(bounds.min.x, bounds.max.x),
-                round(bounds.min.y, bounds.max.y),
-            );
-            return Some(format!("{across} by {up}"));
+            return Some([bounds.min, bounds.max].map(|at| [at.x.float(), at.y.float(), 0.0]));
         }
         if state.space3d && state.level3d.recipe.piece_count() > 0 {
             let bounds = self.level3d().bounds();
-            let (across, deep) = (
-                round(bounds.min.x, bounds.max.x),
-                round(bounds.min.z, bounds.max.z),
-            );
-            return Some(format!("{across} by {deep}"));
+            let corners = [bounds.min, bounds.max];
+            return Some(corners.map(|at| [at.x, at.y, at.z].map(crate::Num::float)));
         }
         None
     }

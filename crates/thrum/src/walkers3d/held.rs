@@ -72,10 +72,10 @@ fn line(who: Entity, since: u64, goal: Vec3, by: Option<Entity>) -> String {
     let [x, y, z] = goal.f32().map(|axis| (axis * 100.0).round() / 100.0);
     let by = by.map_or_else(
         || "by nothing that has a collider".to_owned(),
-        |by| format!("by {by:?}, which stands in its way"),
+        |by| format!("by entity {by}, which stands in its way"),
     );
     format!(
-        "{who:?} has been held up on its way to ({x}, {y}, {z}) since tick {since} {by}. Ask thrum mcp's `minds` for the rest."
+        "Entity {who} has been held up on its way to ({x}, {y}, {z}) since tick {since} {by}. Ask thrum mcp's `minds` for the rest."
     )
 }
 
@@ -105,12 +105,9 @@ mod tests {
             panic!("{said:?}");
         };
         let since = |line: &str, tick: u64| line.contains(&format!("since tick {tick} "));
+        assert!(since(first, 1_110) && first.contains("entity 7"), "{first}");
         assert!(
-            since(first, 1_110) && first.contains("Entity(7)"),
-            "{first}"
-        );
-        assert!(
-            since(second, 3_010) && second.contains("Entity(9)"),
+            since(second, 3_010) && second.contains("entity 9"),
             "{second}"
         );
     }

@@ -305,7 +305,8 @@ fn purse(mut ui: Ui<'_>, purse: Res<'_, Purse>) {
 ```
 
 Every box takes `.offset([across, down])` in points, `.alpha(a)` and `.grown(times)`. They change only the drawing: a box
-that slides or grows keeps its room, so nothing beside it moves. A finger presses it where it is seen.
+that slides or grows keeps its room, so nothing beside it moves. A finger presses it where it is seen, and nothing presses
+or chooses what has faded to 0.
 
 ## Choose how it all looks
 

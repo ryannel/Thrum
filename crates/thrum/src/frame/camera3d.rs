@@ -13,6 +13,7 @@ use self::chase::Chase;
 use super::{
     aim::LiveLook,
     camera::{DRAW_IN, Target, WELL_INSIDE, WIDEN, tremor},
+    input::FirstLook,
     kick::{Kick, Kicks},
 };
 
@@ -66,6 +67,8 @@ pub struct Camera3d {
     rig: Rig,
     pub(crate) target: Target,
     pub(crate) look: Option<LiveLook>,
+    /// Where the look starts: how far to the left and up, in degrees.
+    first_look: Option<[f32; 2]>,
     /// The time the camera takes to close most of the gap to the point it follows, or for a
     /// chasing one to turn behind it. The player's look is never damped.
     ///
@@ -122,8 +125,9 @@ pub struct Camera3d {
     /// ```
     pub pitch: f32,
     /// How far an orbiting camera or a view from the eyes turns to the left, in degrees, on top of
-    /// the player's look or the character's own heading: a starting direction, or a recoil that
-    /// moves the aim. Rules that read the player's look add the same angle to it.
+    /// the player's look or the character's own heading, as a recoil that moves the aim does. Rules
+    /// that read the player's look add the same angle to it. For where a look starts, say
+    /// [`first_look`](Self::first_look), and to show a place for a moment, [`look_at`](Self::look_at).
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -154,6 +158,7 @@ pub struct Camera3d {
     kicks: Kicks,
     cut: bool,
     ease: Option<Ease>,
+    lent: Option<Lent>,
     shown: View,
     /// How far it has lately moved and turned in a picture, as [`View::way_to`] gives it.
     pace: [f32; 2],
@@ -196,6 +201,20 @@ struct Ease {
     from: View,
     duration: f32,
     elapsed: f32,
+}
+
+/// Where a frame function has the camera look for as long as it says so.
+#[derive(Clone, Copy, PartialEq)]
+struct Lent {
+    /// Where the camera stands meanwhile, or nothing to turn where it is.
+    eye: Option<[f32; 3]>,
+    place: [f32; 3],
+    /// How long the view takes to go there, and to come back.
+    over: f32,
+    /// How far it is on the way, from 0 at the player's own view to 1.
+    share: f32,
+    /// Whether the picture that is being made says so.
+    asked: bool,
 }
 
 /// Where a picture is seen from.
@@ -397,6 +416,7 @@ impl Camera3d {
             rig,
             target,
             look: None,
+            first_look: None,
             damping: Seconds::ZERO,
             fov: 50.0,
             near: 0.1,
@@ -413,6 +433,7 @@ impl Camera3d {
             kicks: Kicks::NONE,
             cut: false,
             ease: None,
+            lent: None,
             shown: View {
                 eye: [0.0, 3.0, 8.0],
                 rotation: Quat::IDENTITY,
@@ -574,6 +595,37 @@ impl Camera3d {
     ) -> Self {
         self.look = Some(LiveLook::of(action));
         self
+    }
+
+    /// Have the player look this way whenever the scene begins: so far to the left and up, in
+    /// degrees, as [`Aim`](crate::Aim) counts them. From there the player's own hand turns the look.
+    ///
+    /// It is the look itself that starts there, which the rules read too, so nothing else has to know
+    /// of it. Without it a look goes on from the scene before. A camera with no [`look`](Self::look) to
+    /// start is refused.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Actions)]
+    /// pub struct Walk { #[bind(Mouse::look(), Pad::RIGHT_STICK)] pub look: Aim }
+    /// // The bed is behind you, and the door is to the right.
+    /// let _camera = Camera3d::eyes_of_my_character().look(Walk::LOOK).first_look(-72.0, 0.0);
+    /// ```
+    #[must_use]
+    pub fn first_look(mut self, left: f32, up: f32) -> Self {
+        self.first_look = Some([finite(left, 0.0), finite(up, 0.0)]);
+        self
+    }
+
+    /// Whether it says where a look starts and names none.
+    pub(crate) const fn starts_no_look(self) -> bool {
+        self.first_look.is_some() && self.look.is_none()
+    }
+
+    /// The look that a scene of this camera begins with, if it says one.
+    pub(crate) fn begins(self) -> Option<FirstLook> {
+        let (look, degrees) = self.look.zip(self.first_look)?;
+        Some(FirstLook { look, degrees })
     }
 
     /// Stay this far behind the point the camera follows, in metres.
@@ -782,8 +834,88 @@ impl Camera3d {
             cut: ease.is_none(),
             track: None,
             ease,
+            lent: self.lent,
             ..other
         };
+    }
+
+    /// Take the view from the player and turn it to a place, for as long as a frame function says so
+    /// in every picture. It turns there in the given time, and back to the player's own view in the
+    /// same time once nothing asks for it.
+    ///
+    /// Meanwhile the player's hand turns no look, so the view comes back to where they left it, and
+    /// the place may move. For a monster that has caught you, a door that opens, a last page.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Phase)] enum Hours { Walking, Caught }
+    /// #[derive(Component)] struct Face;
+    /// fn caught(hours: Phase<Hours>, face: Single<&Pose3d, With<Face>>, mut camera: Screen<Camera3d>) {
+    ///     if hours.is(Hours::Caught) {
+    ///         camera.look_at(face.position, seconds(0.3));
+    ///     }
+    /// }
+    /// ```
+    pub fn look_at(&mut self, place: impl Into<[f32; 3]>, over: Seconds) {
+        self.lend(None, place.into(), over);
+    }
+
+    /// As [`look_at`](Self::look_at), from another place than the player's: the camera goes there,
+    /// and comes back when nothing asks for it any more.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Phase)] enum Stage { Play, TheGateOpens }
+    /// fn gate(stage: Phase<Stage>, mut camera: Screen<Camera3d>) {
+    ///     if stage.is(Stage::TheGateOpens) {
+    ///         camera.look_from([4.0, 3.0, 8.0], [0.0, 1.0, 0.0], seconds(1.5));
+    ///     }
+    /// }
+    /// ```
+    pub fn look_from(
+        &mut self,
+        eye: impl Into<[f32; 3]>,
+        place: impl Into<[f32; 3]>,
+        over: Seconds,
+    ) {
+        self.lend(Some(eye.into()), place.into(), over);
+    }
+
+    fn lend(&mut self, eye: Option<[f32; 3]>, place: [f32; 3], over: Seconds) {
+        let over = over.num().float().max(0.0);
+        let share = self.lent.map_or(0.0, |lent| lent.share);
+        let at_once = over <= 0.0 && share < 1.0;
+        self.cut |= at_once;
+        self.lent = Some(Lent {
+            eye,
+            place,
+            over,
+            share: if at_once { 1.0 } else { share },
+            asked: true,
+        });
+    }
+
+    /// Whether a frame function has the view, which no hand turns until it is on its way back.
+    pub(crate) fn is_lent(&self) -> bool {
+        self.lent.is_some_and(|lent| lent.asked)
+    }
+
+    /// The player's own view, or what stands between it and the place a frame function shows.
+    fn lent_view(&self, own: View) -> View {
+        let Some(lent) = self.lent.filter(|lent| lent.share > 0.0) else {
+            return own;
+        };
+        let eye = lent.eye.unwrap_or(own.eye);
+        let away = Point::from_array(lent.place) - Point::from_array(eye);
+        if !(Point::from_array(eye).is_finite() && away.is_finite()) {
+            return own;
+        }
+        let shown = View {
+            eye,
+            rotation: facing(away),
+            ..own
+        };
+        own.between(shown, eased(lent.share))
     }
 
     /// Where the last picture was seen from, in metres. Inside a frame function it is this
@@ -902,6 +1034,7 @@ impl Camera3d {
     pub(crate) fn carry_view(&mut self, from: &Self) {
         self.turn = from.turn;
         self.shown = from.shown;
+        self.lent = self.lent.or(from.lent);
         self.bend = from.bend;
         self.pace = from.pace;
         self.shake = self.shake.or(from.shake);
@@ -975,9 +1108,10 @@ impl Camera3d {
             view.eye = (point + arm.normalize_or(Point::Z) * back).to_array();
             self.track = Some(track);
         }
-        self.shown = self
+        let own = self
             .ease
             .map_or(view, |ease| ease.from.between(view, ease.progress()));
+        self.shown = self.lent_view(own);
         let way = before.way_to(view);
         let leapt = (0..2).any(|of| way[of] > JUMP[of].max(self.pace[of] * JUMP_PACE));
         self.pace = std::array::from_fn(|of| self.pace[of].max(way[of]));
@@ -1232,6 +1366,26 @@ impl Camera3d {
                 self.ease = None;
             }
         }
+        if let Some(lent) = &mut self.lent {
+            let step = dt.max(0.0) / lent.over.max(1e-6);
+            let asked = std::mem::take(&mut lent.asked);
+            lent.share = if asked {
+                (lent.share + step).min(1.0)
+            } else {
+                (lent.share - step).max(0.0)
+            };
+            if lent.share <= 0.0 && !asked {
+                // Without a way back, the next picture is another shot.
+                self.cut |= lent.over <= 0.0;
+                self.lent = None;
+            }
+        }
+    }
+
+    /// Whether what a frame function shows has changed since the first settle of this picture.
+    pub(crate) fn shows_as(&self, other: &Self) -> bool {
+        let shown = |view: &Self| view.lent.map(|lent| (lent.eye, lent.place, lent.share));
+        shown(self) == shown(other)
     }
 }
 
@@ -1241,9 +1395,14 @@ pub(super) fn finite(value: f32, otherwise: f32) -> f32 {
 
 impl Ease {
     fn progress(self) -> f32 {
-        let t = (self.elapsed / self.duration).clamp(0.0, 1.0);
-        t * t * (3.0 - 2.0 * t)
+        eased(self.elapsed / self.duration)
     }
+}
+
+/// A way of 0 to 1 that starts and stops gently.
+fn eased(share: f32) -> f32 {
+    let t = share.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 /// Follow a value that ran straight from `from` to `to` during `dt`, trailing by `damping`.

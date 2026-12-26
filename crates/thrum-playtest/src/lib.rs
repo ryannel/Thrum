@@ -15,7 +15,7 @@ mod runner;
 mod stats;
 
 pub use report::{Failed, LookAt, Measured, Report, Variant, Verdict, Versus};
-pub use runner::{Plays, Runner, RunnerError};
+pub use runner::{Plays, Printed, Runner, RunnerError};
 pub use stats::{Change, Comparison, LEAST_PAIRS, Proportion, Spread, compare};
 
 /// A number as a report shows it: whole when it is whole, three figures of a fraction, and an

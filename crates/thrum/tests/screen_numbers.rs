@@ -205,15 +205,8 @@ fn linear_to_srgb_code(linear: f32) -> i32 {
 fn linear_channels(color: Color) -> [f32; 4] {
     let debug = format!("{color:?}");
     let values: Vec<f32> = debug
-        .split("Number(")
-        .skip(1)
-        .map(|part| {
-            part.split(')')
-                .next()
-                .expect("closing paren")
-                .parse::<f32>()
-                .expect("linear channel")
-        })
+        .split(|part: char| !(part.is_ascii_digit() || part == '.'))
+        .filter_map(|part| part.parse().ok())
         .collect();
     values.try_into().expect("four RGBA channels")
 }

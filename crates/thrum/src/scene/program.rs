@@ -1,6 +1,5 @@
 use std::{
     any::TypeId,
-    panic::{AssertUnwindSafe, catch_unwind},
     sync::{Arc, Mutex},
 };
 
@@ -13,6 +12,7 @@ use thrum_core::sim::{
 use crate::{
     Error, Result, Tick, TickNumber, Transform2d, Transform3d,
     entity::{Changes, contains_entities},
+    fault::{self, At},
     prefab::{Catalog, Origin},
     rule::{
         Invocation, ReadContextParts, Rule, RuleNames, RuleOrigin,
@@ -944,6 +944,7 @@ impl Program {
         call: &mut Call<'_, '_, '_>,
     ) -> Result<O> {
         let world = call.world.read();
+        let at = At::rule(invocation.name, call.tick);
         if invocation.signature.needs_entities() {
             call.candidate.list_entities(&world);
             call.candidate
@@ -967,7 +968,7 @@ impl Program {
                         .validate_entity(invocation.name, entity, tree.is_disabled(entity), |key| {
                             world.has_component(handle, key)
                         })
-                        .map_err(|error| rule_failure(invocation.name, call.tick, &error))?;
+                        .map_err(|error| error.failed(at))?;
                 }
             }
         }
@@ -988,7 +989,7 @@ impl Program {
                         );
                     }
                 });
-            validation.map_err(|error| rule_failure(invocation.name, call.tick, &error))?;
+            validation.map_err(|error| error.failed(at))?;
         }
         let tick = Tick {
             number: TickNumber(call.candidate.state.tick_number(call.tick)),
@@ -1032,10 +1033,10 @@ impl Program {
             changes: &mut scratch,
             name: invocation.name,
         };
-        let result = catch_unwind(AssertUnwindSafe(|| invocation.call(&mut context, &parts)));
+        let result = fault::run(at, || invocation.call(&mut context, &parts)).flatten();
         scratch.release_directory();
         let result = (|| match result {
-            Ok(Ok(output)) => {
+            Ok(output) => {
                 if !call.candidate.player_edits.is_empty() {
                     let edited =
                         self.apply_player_edits(call, &entities, &mut scratch, invocation.name);
@@ -1055,7 +1056,7 @@ impl Program {
                     // directory, or the next tick cannot take it back.
                     let placed = self.place_glyphs(call, &entities, &mut scratch, &parts);
                     scratch.release_directory();
-                    placed.map_err(|error| rule_failure(invocation.name, call.tick, &error))?;
+                    placed.map_err(|error| error.failed(at))?;
                 }
                 if let Some(error) = call
                     .candidate
@@ -1065,7 +1066,7 @@ impl Program {
                     .error
                     .take()
                 {
-                    return Err(rule_failure(invocation.name, call.tick, &error));
+                    return Err(error.failed(at));
                 }
                 if let Some(permit) = &call.slot.permit {
                     scratch.submit(
@@ -1079,20 +1080,7 @@ impl Program {
                 self.check_family_changes(call)?;
                 Ok(output)
             }
-            Ok(Err(error)) => Err(rule_failure(invocation.name, call.tick, &error)),
-            Err(payload) => {
-                let message = payload
-                    .downcast_ref::<&str>()
-                    .copied()
-                    .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
-                    .unwrap_or("non-text panic");
-                Err(Error::refused(
-                    "T0307",
-                    format!("rule {} at tick {}", invocation.name, call.tick),
-                    format!("panicked: {message}"),
-                    "Correct the rule and retry the tick.",
-                ))
-            }
+            Err(error) => Err(error.failed(at)),
         })();
         scratch.return_prefab_buffers();
         result
@@ -1105,6 +1093,7 @@ impl Program {
         changes: &mut Changes,
         parts: &ReadContextParts<'_>,
     ) -> Result {
+        let tick = call.tick;
         let candidate = &mut *call.candidate;
         let glyphs = std::mem::take(&mut candidate.glyphs);
         let tiles = Arc::clone(&candidate.tiles);
@@ -1152,25 +1141,17 @@ impl Program {
                 },
                 ..*parts
             };
-            let result = catch_unwind(AssertUnwindSafe(|| function.call(&mut context, &parts)));
+            let at = At::rule(function.name, tick);
+            let result = fault::run(at, || function.call(&mut context, &parts)).flatten();
             context.candidate.placed = None;
-            match result {
-                Ok(result) => result?,
-                Err(payload) => {
-                    let message = payload
-                        .downcast_ref::<&str>()
-                        .copied()
-                        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
-                        .unwrap_or("non-text panic");
-                    return Err(Error::invalid(
-                        function.name,
-                        format!(
-                            "glyph {:?} at {:?} panicked: {message}",
-                            placed.glyph, placed.cell
-                        ),
-                    ));
+            result.map_err(|error| {
+                let mut error = error.failed(at);
+                if let Error::Refused(told) = &mut error {
+                    let (glyph, cell) = (placed.glyph, placed.cell);
+                    told.object = format!("glyph {glyph:?} at {cell:?}");
                 }
-            }
+                error
+            })?;
         }
         context.changes.skip_glyphs.clear();
         context.changes.release_directory();
@@ -1255,7 +1236,7 @@ impl Program {
                                     state.tree.is_disabled(entity),
                                     |key| world.has_component(handle, key),
                                 )
-                                .map_err(|error| rule_failure(function, call.tick, &error))?;
+                                .map_err(|error| error.failed(At::rule(function, call.tick)))?;
                         }
                     }
                     if let Some(old) = occupant.character.replace(entity) {
@@ -2066,6 +2047,8 @@ impl Program {
                                 crate::Players(&call.candidate.state.roster).character(player)
                             {
                                 call.player = Some((player, Some(character)));
+                                let system = call.world.system_id().0 as usize;
+                                call.candidate.made_by(system, Some(player));
                                 #[cfg(feature = "multiplayer")]
                                 let before =
                                     call.candidate.control_emissions.as_ref().map(|_| {
@@ -2325,7 +2308,7 @@ impl Program {
                         .validate_entity(name, entity, tree.is_disabled(entity), |key| {
                             world.has_component(handle, key)
                         })
-                        .map_err(|error| rule_failure(name, tick, &error))?;
+                        .map_err(|error| error.failed(At::rule(name, tick)))?;
                 }
                 if let Some(occupant) = state
                     .roster
@@ -2380,7 +2363,7 @@ impl Program {
             if phase.is_none() || *phase == state.phase.or(scene.first_phase) {
                 signature
                     .validate_character(name, player, entity, disabled, &present)
-                    .map_err(|error| rule_failure(name, tick, &error))?;
+                    .map_err(|error| error.failed(At::rule(name, tick)))?;
             }
         }
         Ok(())
@@ -2423,6 +2406,7 @@ fn dispatch(
 ) -> Result {
     let slot = &authority.program.slots[world.system_id().0 as usize];
     let mut step = slot.step.lock().expect("rule slot");
+    candidate.made_by(world.system_id().0 as usize, None);
     #[cfg(feature = "dev")]
     if world.system_id().0 == 0
         && let Some(profile) = authority.profile.as_ref().filter(|profile| profile.active)
@@ -2467,13 +2451,4 @@ fn dispatch(
 fn set_phase(candidate: &mut Candidate, phase: Option<usize>) {
     candidate.state.phase = phase;
     candidate.state.phase_clock = PhaseTicks::default();
-}
-
-fn rule_failure(name: &str, tick: u64, error: &Error) -> Error {
-    Error::refused(
-        error.code(),
-        format!("rule {name} at tick {tick}"),
-        error.to_string(),
-        "Correct the rule or its inputs, then retry.",
-    )
 }

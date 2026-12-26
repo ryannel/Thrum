@@ -13,6 +13,7 @@ mod disabled_ancestor_overlap;
 mod family_directory;
 mod level_file;
 mod missing_part;
+mod newborn;
 mod ownership_game;
 mod placed_glyphs;
 mod player_arrivals;
@@ -73,6 +74,7 @@ fn main() -> Result {
             "family_directory" => family_directory::play()?,
             "level_file" => level_file::play()?,
             "missing_part" => missing_part::play()?,
+            "newborn" => newborn::play()?,
             "ownership_game" => ownership_game::play()?,
             "placed_glyphs" => placed_glyphs::play()?,
             "player_arrivals" => player_arrivals::play()?,

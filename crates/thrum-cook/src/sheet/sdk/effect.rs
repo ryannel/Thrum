@@ -40,6 +40,38 @@ pub(super) fn is_effect(path: &Path) -> bool {
         .is_some_and(|name| name.ends_with(".effect.ron"))
 }
 
+/// An effect whose file's name does not say so, which would be drawn as nothing with nobody told.
+/// A game's own content may call a type `Effect` as well, so that one counts among the effects alone.
+pub(super) fn misnamed(root: &Path, path: &Path) -> std::io::Result<Option<Diagnostic>> {
+    if path.extension().is_none_or(|ending| ending != "ron") {
+        return Ok(None);
+    }
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        // It is no effect, and whoever loads it says what is wrong with it.
+        Err(error) if error.kind() == std::io::ErrorKind::InvalidData => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let word = deep::first_word(&text);
+    let among_effects = || {
+        let folder = path.strip_prefix(root).ok().and_then(Path::parent);
+        folder.is_some_and(|folder| folder.starts_with("effects"))
+    };
+    if word != "Effect3d" && !(word == "Effect" && among_effects()) {
+        return Ok(None);
+    }
+    let name = path.file_stem().unwrap_or_default().to_string_lossy();
+    let name = name.split('.').next().unwrap_or_default();
+    Ok(Some(at_offset(
+        path,
+        &text,
+        0,
+        "this file holds an effect, and an effect is found by a name that ends in .effect.ron"
+            .to_owned(),
+        Some(format!("Name it {name}.effect.ron.")),
+    )))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 struct Range {
     min: f32,

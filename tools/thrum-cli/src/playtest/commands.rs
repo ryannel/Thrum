@@ -63,7 +63,7 @@ const FLAGS: &[Flag] = &[
     Flag::taking(
         "--ticks",
         "<count>",
-        "With --explore, how many ticks to play in all (default 3000000)",
+        "With --explore, how many ticks to search for (default 3000000). Looking again at what seems wrong is extra",
     ),
     Flag::taking(
         "--goal",
@@ -77,22 +77,22 @@ fn schema() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "scenario": text("Default: the only one, or a list."),
+            "scenario": text("Default: the only one, or a list. With explore, where it starts."),
             "seeds": whole("How many. Default 1000.", 1, Some(1_000_000)),
             "first_seed": whole("The first, or the search's.", 0, None),
             "settings": {"type": "object", "additionalProperties": true,
                 "description": "Values by their keys in `catalog`."},
             "compare": {"type": "object", "additionalProperties": true,
-                "description": "Values to compare, such as {\"feel.jump\": [14, 18]}."},
+                "description": "Such as {\"feel.jump\": [14, 18]}."},
             "explore": {"type": "boolean",
-                "description": "Search with no scenario for faults, dead ends and places out of reach."},
-            "ticks": whole("With explore, how many to play.", 10_000, None),
+                "description": "Search for faults, dead ends and places out of reach."},
+            "ticks": whole("With explore, how many to search.", 10_000, None),
             "goal": text("With explore, an end like `phase=Cleared`."),
             "jobs": whole("Plays at once. Default: every core.", 1, Some(512)),
-            "watch": whole("A seed to keep a take of under each variant.", 0, None),
+            "watch": whole("A seed to keep a take of per variant.", 0, None),
             "watch_from": whole("With watch, the first tick.", 1, None),
             "stuck_after": {"type": "number", "minimum": SHORTEST_WAIT.as_secs_f64(), "maximum": 3600,
-                "description": "Seconds a tick may take."},
+                "description": "Seconds until a tick counts as stuck."},
         },
         "additionalProperties": false
     })
@@ -445,6 +445,8 @@ mod tests {
                 "`seeds` is for the plays of a scenario",
             ),
             ("--goal phase=Cleared", "Ask for it with `explore`"),
+            ("--explore --goal=", "names a word of the game"),
+            ("--explore --goal =Cleared", "names a word of the game"),
         ] {
             let refused = explore::Search::read(&given(line).unwrap());
             assert!(refused.err().unwrap().to_string().contains(why), "{line}");

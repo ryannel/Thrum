@@ -1,5 +1,7 @@
 # Light a 3D scene
 
+This chapter is about a 3D scene, by day and by night. For a 2D one, read [Light a 2D scene at night](lights.md).
+
 A 3D scene looks finished with nothing set: the Sun casts shadows, the sky fills the shade, edges are
 smooth and the picture is exposed as an eye sees it. This page changes that light: the sky, the lamps
 you put in the world, and which parts of the look are drawn.

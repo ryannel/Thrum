@@ -24,47 +24,68 @@ pub(super) fn unscroll(stands: &mut [Stand], bands: &[Band]) {
 /// The nearest control each way from each. One right across from it comes before one that is nearer
 /// but aside.
 pub(super) fn between(stands: &[Stand]) -> impl Iterator<Item = (u64, [Option<u64>; 4])> {
-    stands.iter().map(|(id, from)| {
-        let to = |axis: usize, forwards: bool| {
-            let far = stands
-                .iter()
-                .filter(|(other, _)| other != id)
-                .filter_map(|(other, to)| Some((*other, distance(*from, *to, axis, forwards)?)));
-            far.min_by(|(_, a), (_, b)| {
-                a[0].total_cmp(&b[0])
-                    .then(a[1].total_cmp(&b[1]))
-                    .then(a[2].total_cmp(&b[2]))
-            })
-            .map(|(other, _)| other)
-        };
-        (*id, [to(0, false), to(0, true), to(1, false), to(1, true)])
+    // The nearest along the way comes first, so that in a list of a thousand each asks only those
+    // beside it.
+    let ways = [(0, false), (0, true), (1, false), (1, true)].map(|(axis, forwards)| {
+        let mut along: Vec<&Stand> = stands.iter().collect();
+        along.sort_by(|(_, a), (_, b)| {
+            if forwards {
+                a[axis].total_cmp(&b[axis])
+            } else {
+                end(*b, axis).total_cmp(&end(*a, axis))
+            }
+        });
+        (axis, forwards, along)
+    });
+    stands.iter().map(move |(id, from)| {
+        let to = ways.each_ref().map(|(axis, forwards, along)| {
+            let apart = |to: [f64; 4]| gap(*from, to, *axis, *forwards);
+            // Boxes that touch or round over each other by a pixel are still one after the other.
+            let first = along.partition_point(|(_, to)| apart(*to) < -2.0);
+            let mut nearest: Option<([f64; 3], u64)> = None;
+            for (other, to) in along[first..].iter().filter(|(other, _)| other != id) {
+                let gap = apart(*to).max(0.0);
+                if nearest.is_some_and(|([aside, least, _], _)| aside < 1.0 && gap > least) {
+                    break;
+                }
+                let far = distance(*from, *to, *axis, gap);
+                if nearest.is_none_or(|(least, _)| far < least) {
+                    nearest = Some((far, *other));
+                }
+            }
+            nearest.map(|(_, other)| other)
+        });
+        (*id, to)
     })
 }
 
-/// How far one box is from another along an axis, or none if it is not that way: whether it is
-/// aside, how far on, and how far its middle is off the line.
-fn distance(from: [f64; 4], to: [f64; 4], axis: usize, forwards: bool) -> Option<[f64; 3]> {
-    let cross = 1 - axis;
-    let end = |rect: [f64; 4], axis: usize| rect[axis] + rect[axis + 2];
-    let gap = if forwards {
+fn end(rect: [f64; 4], axis: usize) -> f64 {
+    rect[axis] + rect[axis + 2]
+}
+
+/// How far on along an axis one box begins after another. It is below nothing where it is not that
+/// way.
+fn gap(from: [f64; 4], to: [f64; 4], axis: usize, forwards: bool) -> f64 {
+    if forwards {
         to[axis] - end(from, axis)
     } else {
         from[axis] - end(to, axis)
-    };
-    // Boxes that touch or round over each other by a pixel are still one after the other.
-    if gap < -2.0 {
-        return None;
     }
-    let gap = gap.max(0.0);
+}
+
+/// How far one box is from another along an axis, with this much between them: whether it is aside,
+/// how far on, and how far its middle is off the line.
+fn distance(from: [f64; 4], to: [f64; 4], axis: usize, gap: f64) -> [f64; 3] {
+    let cross = 1 - axis;
     let shared = end(from, cross).min(end(to, cross)) - from[cross].max(to[cross]);
     let middle = |rect: [f64; 4]| rect[cross] + rect[cross + 2] / 2.0;
     let off = (middle(to) - middle(from)).abs();
-    Some(if shared > 1.0 {
+    if shared > 1.0 {
         [0.0, gap, off]
     } else {
         // How far it is past the side counts for more than how far on it is.
         [1.0, 2.0_f64.mul_add(-shared, gap), off]
-    })
+    }
 }
 
 #[cfg(test)]
@@ -90,6 +111,34 @@ mod tests {
         assert_eq!(ways(&stands, 8)[3], Some(20));
         assert_eq!(ways(&stands, 11)[3], Some(21));
         assert_eq!(ways(&stands, 21), [Some(20), None, Some(10), None]);
+    }
+
+    #[test]
+    fn the_nearest_is_the_one_that_asking_all_of_them_finds() {
+        let mut seed = 7_u32;
+        let mut next = |most: u32| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            f64::from((seed >> 16) % most)
+        };
+        let stands: Vec<Stand> = (0..60)
+            .map(|id| (id, [next(900), next(600), 20.0 + next(90), 20.0 + next(40)]))
+            .collect();
+        for (id, from) in &stands {
+            let found = ways(&stands, *id);
+            for (way, found) in found.into_iter().enumerate() {
+                let (axis, forwards) = (way / 2, way % 2 == 1);
+                let far = |to: [f64; 4]| {
+                    let gap = gap(*from, to, axis, forwards);
+                    (gap >= -2.0).then(|| distance(*from, to, axis, gap.max(0.0)))
+                };
+                let others = stands.iter().filter(|(other, _)| other != id);
+                let least = others
+                    .filter_map(|(_, to)| far(*to))
+                    .reduce(|a, b| if b < a { b } else { a });
+                let place = |id| stands.iter().find(|(other, _)| *other == id).expect("it").1;
+                assert_eq!(found.and_then(|id| far(place(id))), least, "{id} {way}");
+            }
+        }
     }
 
     #[test]

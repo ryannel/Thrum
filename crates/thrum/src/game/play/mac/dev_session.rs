@@ -33,6 +33,11 @@ pub(super) fn run(
     while output.host().world().dev_attached() {
         #[cfg(feature = "multiplayer")]
         let begun = Instant::now();
+        let wished = output.host().world().wished_extent();
+        if let Some(extent) = wished.filter(|wished| *wished != output.extent()) {
+            output.resize(extent)?;
+            super::at_density(&mut output, extent, density)?;
+        }
         output.step_at(elapsed)?;
         if output.host().world().builds_up() {
             output.wait_for_slot()?;

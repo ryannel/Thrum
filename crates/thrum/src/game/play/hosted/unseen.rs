@@ -100,8 +100,8 @@ impl Unseen {
         game.screen().__picture_submitted();
         #[cfg(feature = "ui")]
         if let Some(interface) = &self.world.interface {
-            let focus = game.screen.interface.borrow().focus;
-            interface.borrow_mut().submitted(focus, now);
+            let mut shown = game.screen.interface.borrow_mut();
+            interface.borrow_mut().submitted(&mut shown, now);
         }
         Ok(())
     }

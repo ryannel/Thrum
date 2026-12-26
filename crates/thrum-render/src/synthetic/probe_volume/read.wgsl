@@ -32,9 +32,17 @@ const PROBE_SEEN_SPREAD: f32 = 0.004;
 // place lights it.
 const PROBE_UNSEEN_SHARE: f32 = 0.001;
 const PROBE_HARDLY_SEEN: f32 = 0.004;
-// How many metres towards the eye a place is looked for. The eye is on the lit side of whatever it
-// sees, and so is a place a little nearer to it, however thin the wall behind.
+// How many metres towards the eye a place is looked for. The eye is on the lit side of whatever it sees, and
+// so is every place on the way to it, however thin the wall behind.
 const PROBE_TOWARDS_EYE: f32 = 0.5;
+// A probe outside the corner of a hall sees past the edge of the building by a quarter of its distance, which
+// is metres in a grid as coarse as this one and those after it. There a place is also looked for this far
+// towards the eye, to the spacing. That finds the probes in the hall, but what stands beside the way to the eye
+// draws an edge on the wall. So it counts only where the light of the first is far brighter, as daylight is in
+// a room: from the first of these ratios on, and alone from the second, both of square roots.
+const PROBE_COARSE: u32 = 1u;
+const PROBE_FURTHER: f32 = 0.75;
+const PROBE_LEAKS: vec2<f32> = vec2<f32>(1.5, 2.5);
 
 // A probe's number in its cascade.
 fn probe_number(storage: vec3<u32>) -> u32 {
@@ -66,26 +74,46 @@ fn probes_around(cascade_idx: u32, place: vec3<f32>) -> ProbesAround {
     return ProbesAround(cell, rel - base, first, select(first + 1u, vec3<u32>(0u), first + 1u == dims));
 }
 
+// How much a probe counts for a place by how well it sees it. Majercik 2019 crush threshold: what is mostly
+// out of sight counts for next to nothing, and at least for `unseen`.
+fn probe_seen(cascade_idx: u32, number: u32, from_probe: vec3<f32>, unseen: f32) -> f32 {
+    let spacing = probe_volume.cascades[cascade_idx].spacing;
+    let spread = spacing * spacing * PROBE_SEEN_SPREAD;
+    let distance = max(length(from_probe), 1e-4);
+    let past = max(distance - probe_sees(cascade_idx, number, from_probe / distance), 0.0);
+    let chance = spread / (spread + past * past);
+    let seen = chance * chance * chance;
+    return select(max(seen * 25.0, unseen) * seen * seen, seen, seen >= 0.2);
+}
+
+// The light of the probes round a place: of those that see it, and of those that see the one further towards
+// the eye. Both are in the atlas's encoding and times the sum of the weights, which is in `w`.
+struct ProbeLight {
+    at: vec4<f32>,
+    further: vec4<f32>,
+}
+
 // The light at a point on a surface from the eight probes round `place`, which is out along the
 // surface's normal. Each probe counts by how near it is, by how well it sees `seen_at`, and by how much
-// open space it has on the side it speaks for: one close to a thing holds the light of that thing. The
-// light is in the atlas's encoding and times the sum of the weights, which is in `w`. That is below 0
-// where a probe of a new volume has no light yet. `unseen` is what a probe out of sight or behind the
-// surface keeps of its weight. At 0 it costs little, and most places have some that are.
+// open space it has on the side it speaks for: one close to a thing holds the light of that thing. The sum
+// of the weights is below 0 where a probe of a new volume has no light yet. `unseen` is what a probe out of
+// sight or behind the surface keeps of its weight. At 0 it costs little, and most places have some that
+// are. A coarse grid also asks who sees `further`.
 fn probe_gather(
     cascade_idx: u32,
     world_position: vec3<f32>,
     normal: vec3<f32>,
     place: vec3<f32>,
     seen_at: vec3<f32>,
+    further: vec3<f32>,
     unseen: f32,
-) -> vec4<f32> {
+) -> ProbeLight {
     let around = probes_around(cascade_idx, place);
     let spacing = probe_volume.cascades[cascade_idx].spacing;
     let new_volume = probe_volume.cascades[3].reset != 0u;
-    let spread = spacing * spacing * PROBE_SEEN_SPREAD;
+    let both = cascade_idx >= PROBE_COARSE && unseen == 0.0;
     let facing = probe_oct_encode(normal);
-    var sum = vec4<f32>(0.0);
+    var sum = ProbeLight(vec4<f32>(0.0), vec4<f32>(0.0));
     for (var i = 0u; i < 8u; i = i + 1u) {
         let off = vec3<i32>(i32(i & 1u), i32((i >> 1u) & 1u), i32((i >> 2u) & 1u));
         let storage = select(around.first, around.next, off == vec3<i32>(1));
@@ -95,7 +123,7 @@ fn probe_gather(
         if kind != PROBE_STATE_ACTIVE {
             // The first of a new volume's probes to fill may stand in the daylight round a closed room.
             if new_volume && kind == PROBE_STATE_NEW {
-                return vec4<f32>(0.0, 0.0, 0.0, -1.0);
+                return ProbeLight(vec4<f32>(0.0, 0.0, 0.0, -1.0), vec4<f32>(0.0));
             }
             continue;
         }
@@ -106,20 +134,19 @@ fn probe_gather(
             continue;
         }
 
-        let from_probe = seen_at - probe;
-        let distance = max(length(from_probe), 1e-4);
-        let past = max(distance - probe_sees(cascade_idx, number, from_probe / distance), 0.0);
-        let chance = spread / (spread + past * past);
-        let seen = chance * chance * chance;
-        // Majercik 2019 crush threshold: what is mostly out of sight counts for next to nothing.
-        let counts = select(max(seen * 25.0, unseen) * seen * seen, seen, seen >= 0.2);
-        let weight = near.x * near.y * near.z * ahead * counts;
-        if unseen == 0.0 && weight < 1e-6 {
+        var weights = vec2<f32>(probe_seen(cascade_idx, number, seen_at - probe, unseen), 0.0);
+        if both {
+            weights.y = probe_seen(cascade_idx, number, further - probe, unseen);
+        }
+        weights *= near.x * near.y * near.z * ahead;
+        if unseen == 0.0 && max(weights.x, weights.y) < 1e-6 {
             continue;
         }
 
         let held = probe_held(cascade_idx, probe_light_tile(number), PROBE_LIGHT_SIDE, facing);
-        sum += vec4<f32>(max(held.rgb, vec3<f32>(0.0)), 1.0) * (weight * max(held.a, 0.0));
+        let light = vec4<f32>(max(held.rgb, vec3<f32>(0.0)), 1.0) * max(held.a, 0.0);
+        sum.at += light * weights.x;
+        sum.further += light * weights.y;
     }
     return sum;
 }
@@ -142,21 +169,35 @@ fn probe_sample_cascade(
     }
     let to_eye = seen_from - world_position;
     let away = length(to_eye);
-    let seen_at = biased + to_eye * (min(PROBE_TOWARDS_EYE, 0.5 * away) / max(away, 1e-6));
+    let on_the_way = min(vec3<f32>(PROBE_TOWARDS_EYE, PROBE_FURTHER * c.spacing, c.spacing), vec3<f32>(0.5 * away));
+    let steps = on_the_way / max(away, 1e-6);
 
-    var sum = probe_gather(cascade_idx, world_position, normal, biased, seen_at, 0.0);
+    let coarse = cascade_idx >= PROBE_COARSE;
+    let found = probe_gather(
+        cascade_idx, world_position, normal, biased, biased + to_eye * steps.x, biased + to_eye * steps.y, 0.0);
+    if found.at.w < 0.0 {
+        return ProbeCascadeSample(vec3<f32>(0.0), true, clamp(1.0 - min_margin, 0.0, 1.0));
+    }
+    var sum = select(found.at, found.further, coarse);
     let hardly = PROBE_HARDLY_SEEN * c.spacing;
-    if sum.w >= 0.0 && sum.w < hardly {
+    if sum.w < hardly {
         // Nothing stands between a place and the eye, so the probes a step nearer to it are on the lit side.
-        let nearer = biased + to_eye * (min(c.spacing, 0.5 * away) / max(away, 1e-6));
-        let found = probe_gather(cascade_idx, world_position, normal, nearer, nearer, PROBE_UNSEEN_SHARE);
-        sum += max(found, vec4<f32>(0.0)) * (1.0 - sum.w / hardly);
+        let nearer = biased + to_eye * steps.z;
+        let around = probe_gather(cascade_idx, world_position, normal, nearer, nearer, nearer, PROBE_UNSEEN_SHARE);
+        sum += max(around.at, vec4<f32>(0.0)) * (1.0 - sum.w / hardly);
+    }
+    if coarse && found.at.w >= hardly {
+        let luminance = vec3<f32>(0.2126, 0.7152, 0.0722);
+        let lit = found.at / found.at.w;
+        let sure = sum / max(sum.w, 1e-30);
+        let ratio = dot(lit.rgb, luminance) / max(dot(sure.rgb, luminance), 1e-6);
+        sum = mix(lit, sure, smoothstep(PROBE_LEAKS.x, PROBE_LEAKS.y, ratio));
     }
     let outer_blend = clamp(1.0 - min_margin, 0.0, 1.0);
     if sum.w < 1e-30 {
         // The next grid has the light where every probe is inside a thing. In a volume that is new as a
         // whole that grid is as empty, and a point is dark until its own probes have light.
-        return ProbeCascadeSample(vec3<f32>(0.0), sum.w < 0.0, outer_blend);
+        return ProbeCascadeSample(vec3<f32>(0.0), false, outer_blend);
     }
     let encoded = sum.rgb / sum.w;
     return ProbeCascadeSample(encoded * encoded, true, outer_blend);

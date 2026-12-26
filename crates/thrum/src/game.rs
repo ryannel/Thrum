@@ -18,7 +18,9 @@ use crate::{
     prefab::{Authored, Catalog, Fields},
     rule::{
         Invocation, ReadContextParts, RuleFunction, RuleNames, RuleOrigin, RuleShape,
-        access::Column, params::Context, query::matching,
+        access::{self, Column},
+        params::Context,
+        query::matching,
     },
     runtime::{
         Authority, Candidate, EventBuffers, Operation, State, Transition, ValueRef,
@@ -40,12 +42,17 @@ mod camera3d;
 mod checked;
 #[cfg(feature = "dev")]
 mod dev;
+#[cfg(all(feature = "dev", feature = "play"))]
+pub(crate) use dev::stopped::refusal;
 #[cfg(test)]
 mod event_tests;
 #[cfg(test)]
 mod wheel_tests;
 #[cfg(feature = "dev")]
-pub(crate) use dev::hands::{Hand, Hands};
+pub(crate) use dev::{
+    hands::{Hand, Hands},
+    stopped::Stopped,
+};
 mod idle;
 mod input;
 mod labels;
@@ -1805,6 +1812,8 @@ impl TestGame {
         }
         stepped.map_err(history_error)?;
         #[cfg(feature = "dev")]
+        self.worked();
+        #[cfg(feature = "dev")]
         if samples_dev_actions {
             self.count_dev_action_tick();
             #[cfg(feature = "play")]
@@ -1837,12 +1846,7 @@ impl TestGame {
             self.follow_carried();
             self.publish_dev_tick();
         }
-        self.save_committed_requests(saves);
-        self.storage.confirmed(
-            &self.authority.state,
-            self.runtime.tick(),
-            self.history.oldest_tick(),
-        );
+        self.settle_saves(saves);
         self.report_notices();
         if let Some(input) = recorded {
             self.record_commit(input);
@@ -2210,9 +2214,8 @@ impl TestGame {
                 "cannot rewind a live recording",
             ));
         }
-        self.history
-            .rewind(&mut self.runtime, &mut self.authority, ticks)
-            .map_err(history_error)?;
+        let back = || (self.history).rewind(&mut self.runtime, &mut self.authority, ticks);
+        crate::fault::quietly(back).map_err(history_error)?;
         let tick = self.runtime.tick();
         if let Some(recording) = &mut self.recording {
             if recording.first_tick() > tick {
@@ -2352,11 +2355,15 @@ impl TestGame {
                     handle,
                     |stored| stored.0,
                 )
-                .map_err(|error| Error::invalid(format!("{entity:?}"), error.to_string()));
+                .map_err(|error| Error::invalid(format!("entity {entity}"), error.to_string()));
+        }
+        if self.is_unread(column) {
+            let subject = format!("{entity:?} and {}", crate::scene::check::short(column.name));
+            return Err(access::never_kept("T0502", subject, column));
         }
         Err(Error::refused(
             "T0502",
-            format!("{entity:?} and {}", type_name::<T>()),
+            format!("entity {entity} and {}", type_name::<T>()),
             "entity is gone or lacks the component",
             "Use a live entity that holds the requested component.",
         ))
@@ -2410,6 +2417,12 @@ impl TestGame {
         u32::try_from(self.find::<F>().len()).unwrap_or(u32::MAX)
     }
 
+    /// Whether nothing in the game reads a component, so that the world leaves it out.
+    fn is_unread(&self, column: Column) -> bool {
+        let known = &self.authority.program.columns;
+        !known.iter().any(|known| known.key == column.key)
+    }
+
     #[doc = harness_example!("Find the sole entity that matches a filter.", "let entity = game.spawn((Health(3),)).unwrap();", "assert_eq!(game.single::<With<Health>>().unwrap(), entity);")]
     /// # Errors
     /// The filter matches zero entities or more than one.
@@ -2417,6 +2430,15 @@ impl TestGame {
         let entities = self.find::<F>();
         if let [entity] = entities.as_slice() {
             return Ok(*entity);
+        }
+        let mut asked = access::Projection::default();
+        F::describe(&mut asked);
+        if let Some(column) = asked.present.iter().find(|column| self.is_unread(**column)) {
+            return Err(access::never_kept(
+                "T0304",
+                type_name::<F>().to_owned(),
+                *column,
+            ));
         }
         Err(Error::refused(
             "T0304",

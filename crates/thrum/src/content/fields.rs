@@ -158,7 +158,7 @@ impl<'a> FieldCheck<'a> {
         };
         value.validate(catalog).map_err(|error| {
             let (object, cause) = match error {
-                Error::Invalid { object, cause } => {
+                Error::Invalid { object, cause, .. } => {
                     let field = if self.path.is_empty() {
                         object
                     } else {

@@ -109,8 +109,13 @@ impl From<Effect3d> for Effect {
     }
 }
 
-/// Whether an effect file is an `Effect3d`: its first word that is no comment.
+/// Whether an effect file is an `Effect3d`.
 pub(super) fn is_deep(text: &str) -> bool {
+    first_word(text) == "Effect3d"
+}
+
+/// The first word of a file that is no comment.
+pub(super) fn first_word(text: &str) -> &str {
     let mut rest = text.trim_start();
     loop {
         rest = if let Some(line) = rest.strip_prefix("//") {
@@ -118,7 +123,8 @@ pub(super) fn is_deep(text: &str) -> bool {
         } else if let Some(block) = rest.strip_prefix("/*") {
             block.split_once("*/").map_or("", |(_, rest)| rest)
         } else {
-            return rest.starts_with("Effect3d");
+            let end = rest.find(|letter: char| !letter.is_alphanumeric());
+            return &rest[..end.unwrap_or(rest.len())];
         }
         .trim_start();
     }

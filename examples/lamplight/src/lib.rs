@@ -16,7 +16,7 @@
 
 pub mod rules;
 
-use rules::{Door, Doorway, Flame, Room, Street, Worn, Yard};
+use rules::{Doorway, Flame, Room, Street, Worn, Yard};
 use thrum::prelude::*;
 
 /// Describe the game with its four places.
@@ -27,9 +27,6 @@ pub fn game() -> Game {
     };
     Game::new("Lamplight")
         .add(rules_module!(crate::rules))
-        .component::<Door>()
-        .component::<Flame>()
-        .component::<Worn>()
         .look(look)
         .scene(yard)
         .scene(street)

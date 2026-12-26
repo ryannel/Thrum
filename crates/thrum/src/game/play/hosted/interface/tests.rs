@@ -646,6 +646,7 @@ fn a_running_clock_in_a_cut_text_is_said_once() {
     assert!(said.1.chars().count() < 60, "{said:?}");
 }
 
+mod arriving;
 mod boxes;
 mod crowd;
 mod reach;
@@ -701,7 +702,7 @@ mod touch {
             let paint = |display: &mut Display, game: &TestGame| {
                 let overlay = game.screen.input.touch.overlay();
                 display.paint(extent, &[], overlay.as_ref(), |_| {});
-                display.submitted(None, Duration::ZERO);
+                display.submitted(&mut game.screen.interface.borrow_mut(), Duration::ZERO);
             };
             paint(&mut display, &game);
             let middle = |display: &Display, item: usize| {

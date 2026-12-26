@@ -127,7 +127,7 @@ fn turn_page(
                 let wide = stripe * num(0.3);
                 for nth in 0..stripes {
                     let color = if nth % 2 == 0 { 0xd8412f } else { 0xf2efe8 };
-                    let up = stripe * (Num::from(nth) + num(0.5));
+                    let up = stripe * (Num::from(nth) + 0.5);
                     let model = Model::cuboid(wide, stripe, wide)
                         .material(Material::matte(Color::hex(color)));
                     entities.spawn((stood(row.at + vec3(0, up, 0)), Shown, model));
@@ -145,7 +145,7 @@ fn stood(at: Vec3) -> Transform3d {
 fn put_up(sheet: Res<Sheet>, mut entities: Entities) {
     entities.spawn((Transform3d::ORIGIN, Whole, Model::new(sheet.model)));
     let size = sheet.model.size();
-    let aside = size.x.max(size.z) / 2 + num(0.6);
+    let aside = size.x.max(size.z) / 2 + 0.6;
     for (place, model) in body() {
         entities.spawn((stood(place + vec3(-aside, 0, 0)), Beside, model));
     }

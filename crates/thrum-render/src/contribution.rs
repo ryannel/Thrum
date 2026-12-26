@@ -279,6 +279,7 @@ pub fn material_hook_point(source: &str) -> Result<std::ops::Range<usize>, HookP
     }
 }
 
+use crate::synthetic::RayMotion;
 pub use crate::synthetic::{
     ForwardIdentityDemand, ForwardIdentityGrant, ForwardIdentityPrimitiveKey,
     ForwardIdentitySurface, ForwardObservationRefusal, HitRadianceProducts, RayNormals, RayShape,
@@ -1373,6 +1374,7 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
 pub(crate) struct ContributedHit {
     pub(crate) color: [f32; 3],
     pub(crate) normals: Option<RayNormals>,
+    pub(crate) motion: RayMotion,
 }
 
 pub(crate) struct ContributedShape {
@@ -1380,6 +1382,7 @@ pub(crate) struct ContributedShape {
     pub(crate) transform: [f32; 12],
     pub(crate) mask: u8,
     pub(crate) color: [f32; 3],
+    pub(crate) motion: RayMotion,
 }
 
 /// Receives opaque placements for the rays of the current scene.
@@ -1414,18 +1417,20 @@ impl RayInstances<'_> {
             }
             _ => mask & 0b11,
         };
-        self.offer_reflected(mesh, transform, reflected_mask, None, None);
+        self.offer_reflected(mesh, [transform; 2], reflected_mask, None, None);
     }
 
     /// Offer one placement with explicit reflection mask (bit 2), linear reflection
     /// colour (mid-grey when `None`) and object-space triangle normals for radiance at a hit.
+    /// The second transform is where it stood in the last picture. What passes by too fast then leaves
+    /// no light behind, and where a door goes the light follows it sooner.
     ///
-    /// In a scene without radiance at a hit, bit 2, `reflection_colour` and `normals`
+    /// In a scene without radiance at a hit, bit 2, `reflection_colour`, `normals` and where it stood
     /// are ignored so non-reflection scenes remain unchanged.
     pub fn offer_reflected(
         &mut self,
         mesh: &wgpu::Blas,
-        transform: [f32; 12],
+        [transform, before]: [[f32; 12]; 2],
         mask: u8,
         reflection_colour: Option<[f32; 3]>,
         normals: Option<&RayNormals>,
@@ -1441,6 +1446,7 @@ impl RayInstances<'_> {
             hits.push(ContributedHit {
                 color: reflection_colour.unwrap_or(DEFAULT_REFLECTION_COLOUR),
                 normals: normals.cloned(),
+                motion: RayMotion::between(&before, &transform),
             });
             mask & RAY_MASK_OPAQUE
         } else {
@@ -1456,11 +1462,11 @@ impl RayInstances<'_> {
     }
 
     /// Offer one placement of a mesh for a shader to trace, by its row-major affine world
-    /// transform, with the masks and the reflection colour of [`Self::offer_reflected`].
+    /// transforms, with the masks and the reflection colour of [`Self::offer_reflected`].
     pub fn offer_shape(
         &mut self,
         shape: &RayShape,
-        transform: [f32; 12],
+        [transform, before]: [[f32; 12]; 2],
         mask: u8,
         reflection_colour: Option<[f32; 3]>,
     ) {
@@ -1470,6 +1476,7 @@ impl RayInstances<'_> {
                 transform,
                 mask: mask & RAY_MASK_OPAQUE,
                 color: reflection_colour.unwrap_or(DEFAULT_REFLECTION_COLOUR),
+                motion: RayMotion::between(&before, &transform),
             });
         }
     }

@@ -121,9 +121,10 @@ impl Server {
         compact: bool,
         edition: &changes::Edition,
     ) -> Result<Bundle> {
-        let (wasm, units) = game_binary(cargo, "", Mode::Web, true, compact, Some(edition))?;
+        let (wasm, units) =
+            game_binary(cargo, "", Mode::Web, true, compact, Some(edition), session)?;
         let root = session.0.join(number.to_string());
-        bind(cargo, &wasm, &root, compact)?;
+        bind(cargo, &wasm, &root, compact, true)?;
         Ok(Bundle {
             units,
             number,
@@ -165,7 +166,7 @@ impl Server {
         let sound = crate::launch::sound_module(cargo, crate::engine::Stage::Making)?
             .map(std::sync::Arc::new);
         write_inputs(cargo.directory, &root, pass)?;
-        let active = bridge.ready();
+        let active = bridge.page_ready();
         let handoff = if active {
             self.edition.lock().expect("game server edition").pending = Some(Pending {
                 number,

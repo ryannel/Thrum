@@ -8,15 +8,18 @@ use std::{
 };
 
 use thrum_playtest::{
-    explore::{Back, Dice, Explored, Fault, Finding, Level, Milestone, Temper, clusters, regions},
+    explore::{
+        Back, Cell, Dice, Explored, Fault, Finding, Goal, Level, Milestone, Temper, clusters,
+        regions,
+    },
     protocol::FailureKind,
 };
 
 use super::{
     Case, Search,
-    crew::{Done, Task},
+    crew::{Done, NO_ATTEMPT, Task},
     player::{Trouble, Walked, Way},
-    sight::{self, NONE, WHICH, is_place},
+    sight::{self, GOAL, WHICH, is_place},
 };
 use crate::Result;
 
@@ -32,9 +35,10 @@ const RECORDED: usize = 10;
 /// Levels that are looked over.
 const LEVELS: usize = 6;
 
-/// A message without its numbers, by which two of them are one trouble.
+/// A message without its numbers and what an entity's ID is written with, by which two of them are one
+/// trouble.
 pub(super) fn gist(what: &str) -> String {
-    what.chars().filter(|c| !c.is_ascii_digit()).collect()
+    what.chars().filter(|c| !c.is_ascii_hexdigit()).collect()
 }
 
 /// Places that let nobody out.
@@ -53,7 +57,10 @@ struct Shut {
 impl Search<'_> {
     /// Look again at what seems wrong, and put everything into a report.
     pub(super) fn tell(mut self, game: String) -> Result<Explored> {
-        let before = self.earlier();
+        let (before, uncompared) = match self.earlier() {
+            Ok(before) => (before, None),
+            Err(why) => (None, Some(why)),
+        };
         if let Some(before) = &before {
             self.try_old_ways(before)?;
         }
@@ -62,7 +69,6 @@ impl Search<'_> {
         self.differs()?;
         let slow = self.slow()?;
         let milestones = self.milestones();
-        self.check_goal()?;
         let mut findings = self.findings()?;
         findings.extend(shut);
         findings.extend(slow);
@@ -75,6 +81,7 @@ impl Search<'_> {
             ))
         });
         let milestones = self.record_milestones(milestones)?;
+        let goals = self.goals(&milestones);
         let levels = self.levels()?;
         let since = before
             .map(|before| self.since(&before, &milestones, &mut findings))
@@ -106,48 +113,81 @@ impl Search<'_> {
                 .collect(),
             player: known.player.clone(),
             words,
+            goals,
             milestones,
             cell: known.cell,
             states: table.archive.states().len(),
             levels,
             findings,
             since,
+            uncompared,
         })
     }
 
     /// Whether this word and value are what the caller or the game calls an end.
     fn is_goal(&self, word: &str, value: &str) -> bool {
-        if word.starts_with("goal ") {
+        if word.starts_with(GOAL) {
             return value == "true";
         }
-        let Some(goal) = &self.ask.goal else {
-            return false;
-        };
-        match goal.split_once('=') {
-            Some((path, wanted)) => path.trim() == word && wanted.trim() == value,
-            None => goal == word && !matches!(value, NONE | "false" | "0"),
-        }
+        self.aim.as_ref().is_some_and(|aim| aim.is(word, value))
     }
 
-    /// Refuse a goal that names nothing the game says.
-    fn check_goal(&self) -> Result {
-        let Some(goal) = &self.ask.goal else {
-            return Ok(());
-        };
-        let path = goal.split('=').next().unwrap_or(goal).trim();
-        let mut known: Vec<_> = self
-            .values
-            .values()
-            .map(|(path, _)| path.as_str())
+    /// Say of every end that was named whether a play of the search got there.
+    fn goals(&self, milestones: &[Milestone]) -> Vec<Goal> {
+        let asked = self.aim.as_ref().map(|aim| aim.asked.as_str());
+        let words = self.values.values();
+        let mut goals: Vec<Goal> = words
+            .filter_map(|(path, values)| {
+                let goal = path.strip_prefix(GOAL)?;
+                let mut met = milestones.iter().filter(|met| met.word == *path);
+                let reached = met.find(|met| met.goal).cloned();
+                // What holds from the start never came to be, and is no milestone.
+                let reached = reached.or_else(|| {
+                    let held = values.contains("true");
+                    held.then(|| Milestone {
+                        word: path.clone(),
+                        value: "true".into(),
+                        goal: true,
+                        tick: self.crew.look().archive.node(0).tick,
+                        attempts: Some(0),
+                        careful: true,
+                        recording: None,
+                    })
+                });
+                let instead = (reached.is_none() && Some(goal) == asked).then(|| self.instead());
+                Some(Goal {
+                    name: goal.to_owned(),
+                    reached,
+                    instead,
+                })
+            })
             .collect();
-        if known.contains(&path) {
-            return Ok(());
+        goals.sort_by(|a, b| {
+            (Some(a.name.as_str()) != asked, &a.name)
+                .cmp(&(Some(b.name.as_str()) != asked, &b.name))
+        });
+        goals
+    }
+
+    /// What the word of the caller's goal came to instead, or which words there are.
+    fn instead(&self) -> String {
+        let word = self.aim.as_ref().map_or("", |aim| aim.word.as_str());
+        let words = self.values.values();
+        let mut words: Vec<_> = words.filter(|(path, _)| !path.starts_with(GOAL)).collect();
+        words.sort();
+        let list = |of: &mut dyn Iterator<Item = &str>| of.collect::<Vec<_>>().join(", ");
+        if let Some((_, values)) = words.iter().find(|(path, _)| path == word) {
+            return format!(
+                "{word} was {}",
+                list(&mut values.iter().map(String::as_str))
+            );
         }
-        known.sort_unstable();
-        Err(crate::Error::invalid(
-            "goal",
-            format!("the game never said `{path}`. It says {}", known.join(", ")),
-        ))
+        let told = |path: &&str| !path.starts_with(WHICH) && !path.starts_with("count of ");
+        let mut paths = words.iter().map(|(path, _)| path.as_str()).filter(told);
+        format!(
+            "As far as the search got, the game has no word `{word}`. It has {}",
+            list(&mut paths)
+        )
     }
 
     /// The first time each word took each value it did not have at the start.
@@ -188,7 +228,7 @@ impl Search<'_> {
                         value: word.value.clone(),
                         goal: self.is_goal(&word.path, &word.value),
                         tick: u64::MAX,
-                        attempts: u64::MAX,
+                        attempts: None,
                         careful: false,
                         recording: None,
                     };
@@ -197,7 +237,12 @@ impl Search<'_> {
                 if tick < entry.0.tick {
                     (entry.0.tick, entry.1) = (tick, node);
                 }
-                entry.0.attempts = entry.0.attempts.min(found + 1);
+                // An old way that is played again is no attempt of this search.
+                let took = (found != NO_ATTEMPT).then(|| found + 1);
+                entry.0.attempts = match (entry.0.attempts, took) {
+                    (Some(least), Some(took)) => Some(least.min(took)),
+                    (least, took) => least.or(took),
+                };
                 entry.0.careful |= careful;
             }
         }
@@ -246,6 +291,7 @@ impl Search<'_> {
             way: self.way_to(node),
             record: Some((self.file(&format!("milestone-{}", number + 1)), WHOLE)),
             looks: false,
+            draws: false,
         });
         let walked = self.crew.all(tasks.collect())?;
         let went = |number: usize| matches!(&walked[number], Done::Walked(walked) if walked.trouble.is_none());
@@ -266,7 +312,18 @@ impl Search<'_> {
 
     /// Play every trouble again from the start of its world in a new game, and keep the play.
     fn findings(&mut self) -> Result<Vec<Finding>> {
+        // A case is where its shortest way led, so two that began apart may have come to one place.
         let mut cases = std::mem::take(&mut self.troubles);
+        loop {
+            let count = cases.len();
+            for case in cases {
+                self.add(case);
+            }
+            cases = std::mem::take(&mut self.troubles);
+            if cases.len() == count {
+                break;
+            }
+        }
         // Over the edge of the level and down is one thing, wherever along the edge.
         cases
             .retain(|case| case.trouble.fault != Fault::LeftLevel || !case.trouble.what.is_empty());
@@ -285,17 +342,52 @@ impl Search<'_> {
         Ok(found)
     }
 
+    /// The last tick on the way to a picture that breaks whose own picture does not, so that a
+    /// recording up to there opens. Gives back how the picture broke this time.
+    fn last_whole_picture(&self, case: &mut Case, hangs: bool) -> Result<(u64, Option<Trouble>)> {
+        // The screen may have been wrong for long before a search drew it.
+        let walked = self.walk(case.way.clone(), None, true, !hangs)?;
+        if walked.trouble.is_some() {
+            let at = walked.looks.last().and_then(|look| look.at);
+            case.trouble.at = at.or(case.trouble.at);
+            return Ok((walked.ticks.saturating_sub(1), walked.trouble));
+        }
+        // Nobody comes back from drawing it. It was whole while the game stood elsewhere.
+        let idle = &self.crew.look().known.idle;
+        let mut states = walked.looks.iter().rev();
+        let mut states = states
+            .by_ref()
+            .map(|look| (look.reading.state(idle), look.tick));
+        let now = states.next().map(|(state, _)| state);
+        let whole = states.find(|(state, _)| Some(*state) != now);
+        let whole = whole.map_or(walked.ticks.saturating_sub(1), |(_, tick)| tick);
+        Ok((whole, None))
+    }
+
     fn finding(&self, name: &str, mut case: Case) -> Result<Finding> {
         let ends = [FailureKind::Stuck, FailureKind::Stopped].map(Fault::Broke);
         let hangs = ends.contains(&case.trouble.fault);
-        if hangs {
+        let drawing = case.trouble.drawing;
+        // Making the world is no tick, and it would hang again.
+        let unmade = hangs && !drawing && case.way.ticks() == 0;
+        let mut trouble = None;
+        if drawing {
+            let whole;
+            (whole, trouble) = self.last_whole_picture(&mut case, hangs)?;
+            case.way.hands = super::hands::cut(&case.way.hands, whole);
+        } else if hangs {
             // Nobody comes back from the last of these ticks.
             let ticks = case.way.ticks();
             case.way.hands = super::hands::cut(&case.way.hands, ticks.saturating_sub(1));
         }
         let last = case.way.ticks();
         let file = self.file(name);
-        let walked = self.walk(case.way.clone(), Some(file.clone()), false)?;
+        let mut walked = if unmade {
+            Walked::default()
+        } else {
+            self.walk(case.way.clone(), Some(file.clone()), false, false)?
+        };
+        walked.trouble = walked.trouble.or(trouble);
         let broke = matches!(case.trouble.fault, Fault::Broke(_));
         let again = walked.trouble.as_ref().map(|trouble| gist(&trouble.what));
         let problem = match (&again, broke && !hangs) {
@@ -331,9 +423,21 @@ impl Search<'_> {
         })
     }
 
-    pub(super) fn walk(&self, way: Way, record: Option<PathBuf>, looks: bool) -> Result<Walked> {
+    pub(super) fn walk(
+        &self,
+        way: Way,
+        record: Option<PathBuf>,
+        looks: bool,
+        draws: bool,
+    ) -> Result<Walked> {
         let record = record.map(|file| (file, WHOLE));
-        match self.crew.one(Task::Walk { way, record, looks })? {
+        let walk = Task::Walk {
+            way,
+            record,
+            looks,
+            draws,
+        };
+        match self.crew.one(walk)? {
             Done::Walked(walked) => Ok(*walked),
             _ => unreachable!("a task's own answer"),
         }
@@ -358,6 +462,7 @@ impl Search<'_> {
                     way: self.way_to(node),
                     record: None,
                     looks: false,
+                    draws: false,
                 });
             }
             tasks.push(Task::Digest(node));
@@ -382,6 +487,7 @@ impl Search<'_> {
                 line: None,
                 at: None,
                 after: way.ticks(),
+                drawing: false,
             };
             self.add(Case {
                 tick: None,
@@ -406,7 +512,7 @@ impl Search<'_> {
                 if best < most {
                     break;
                 }
-                let walked = self.walk(way.clone(), None, false)?;
+                let walked = self.walk(way.clone(), None, false, false)?;
                 let index = usize::try_from(tick).unwrap_or(0).saturating_sub(1);
                 best = best.min(walked.took.get(index).copied().unwrap_or(0));
             }
@@ -418,7 +524,7 @@ impl Search<'_> {
         for (index, (took, way, tick)) in found.into_iter().enumerate() {
             let file = self.file(&format!("slow-{}", index + 1));
             let seed = way.seed;
-            let _walked = self.walk(way, Some(file.clone()), false)?;
+            let _walked = self.walk(way, Some(file.clone()), false, false)?;
             #[expect(clippy::cast_precision_loss, reason = "a time in words")]
             let (took, most) = (took as f64 / 1e6, most as f64 / 1e6);
             findings.push(Finding {
@@ -448,7 +554,7 @@ impl Search<'_> {
             let table = self.crew.look();
             let cells = table.archive.cells();
             let tries = |shut: &Shut| {
-                let tries = shut.cells.iter().map(|&cell| cells[cell as usize].tries);
+                let tries = shut.cells.iter().map(|&cell| cells[cell as usize].whole());
                 tries.sum::<u32>()
             };
             let doubtful: Vec<Vec<u32>> = shut
@@ -540,7 +646,7 @@ impl Search<'_> {
             seen.extend(&group);
             let tries = group
                 .iter()
-                .map(|&cell| cells[cell as usize].tries)
+                .map(|&cell| cells[cell as usize].whole())
                 .sum::<u32>();
             if group.contains(&0) {
                 continue;
@@ -629,7 +735,7 @@ impl Search<'_> {
                 .map(|&cell| &table.archive.cells()[cell as usize]);
             let first = &table.archive.cells()[start];
             let careful = cells.clone().any(|cell| cell.careful.is_some());
-            let tries: u32 = cells.clone().map(|cell| cell.tries).sum();
+            let tries: u32 = cells.clone().map(Cell::whole).sum();
             // Where the game ended is told by what it says there last.
             let mut states: Vec<_> = cells.map(|cell| (cell.found, cell.spot.state)).collect();
             states.sort_unstable();
@@ -663,7 +769,7 @@ impl Search<'_> {
         let way = self.way_to(first.node);
         let (tick, seed) = (way.ticks(), way.seed);
         let file = self.file(&format!("shut-{index}"));
-        let _walked = self.walk(way, Some(file.clone()), false)?;
+        let _walked = self.walk(way, Some(file.clone()), false, false)?;
         let goals = self.no_goal_from(&shut.cells);
         let mut what = match (&ends, shut.held.len()) {
             (Some(ends), _) => format!("the game stops here, where {ends}"),

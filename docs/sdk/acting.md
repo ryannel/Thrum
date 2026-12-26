@@ -222,11 +222,17 @@ fn yard(scene: &mut Scene) {
 - **While it is not up, leave its walking be.** The step puts the entity on the ground under its hips. A `Walker3d`
   waits by itself, sees nothing and hears nothing, and goes on with its order once it is up.
 - **It falls on what is there:** the level, crates, doors and other people, whom it pushes. A contact names the entity
-  and not the limb.
-- **What it held, it still holds.** Detach it in the tick of the fall and give it a `Body3d`, and it drops.
+  and not the limb. A `Body3d` of its own is out of the world until it is up, and comes back where it stands.
+- **Its `Collider3d` stays upright over it.** So a shot that passes above it hits, and a guard sees it as if it stood.
+  Put it on another layer meanwhile: `*shape = shape.on(if body.is_up() { PEOPLE } else { FALLEN })`.
+- **What it held, it still holds.** Detach it in the tick of the fall and give it a `Body3d`, and it drops. A shield that
+  has a `Body3d` on the arm stays at the height of the arm, and its owner falls over it: detach it, or take its `Body3d`
+  off until its owner is up.
+- **Somebody less than half a metre tall may twitch on and on.** Ask for `body.is_still() || body.seconds() > 5` where
+  you wait for one of those.
 - It is saved, rewound and replayed with everything else.
 - **Forty can fall at once.** They cost the step 3 to 4 milliseconds of an M3 Max while they move, 7 in the worst tick
-  when they fall in one tight heap, and nothing once they lie still.
+  when they fall in one tight heap, and nothing once they lie still. In a browser this has not been measured.
 
 ## Hear every step
 

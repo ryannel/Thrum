@@ -12,17 +12,24 @@ struct ProbeState {
     offset: vec3<f32>,
     // Its kind, the samples in its mean and its moves, a byte each, and whether it is in the open air.
     state: u32,
-    // [mean, variance, evidence of a change, updates left to follow it] of the light its rays see.
+    // [mean, variance, evidence of a change, pictures left to follow it] of the light its rays see.
     seen: vec4<f32>,
     // What the sky gave level ground when the probe was last updated, and how much of the probe's own
     // light comes from lamps and glowing things instead.
     sky: f32,
     lamplit: f32,
-    padding: vec2<f32>,
+    // The step that updated it last.
+    last: u32,
+    // The step until which it is hurried, because something moves in its sight.
+    hurry: u32,
+    // A small bright place that its rays found, and the luminance there: 0 for none.
+    bright: vec4<f32>,
 }
 
 // No surface near a probe in the open air is close enough to read it.
 const PROBE_OPEN_AIR: u32 = 1u << 24u;
+// Something that passes by has the probe inside it, and the probe keeps its light for when that has gone.
+const PROBE_COVERED: u32 = 1u << 25u;
 
 // One step that updates probes.
 struct ProbeVolumeConfig {
@@ -40,7 +47,25 @@ struct ProbeVolumeConfig {
     ray_rot_x: vec4<f32>,
     ray_rot_y: vec4<f32>,
     ray_rot_z: vec4<f32>,
+    // The turn of the rays of probes that are hurried, as a quaternion.
+    hurried_turn: vec4<f32>,
 }
+
+// How many probes a picture's own step may update out of their turn, because they follow a change or see
+// something move. A slower device takes fewer, as it does of the others.
+fn probes_hurried(config: ProbeVolumeConfig) -> u32 {
+    return select(0u, PROBES_HURRIED * PROBE_TURN / config.schedule.y, config.filling == 0u);
+}
+
+// A probe that follows a change or sees something move aims so many rays at a small bright place, in a cone round
+// the first of them whose edge has this cosine. It aims at two at most: the place that it found itself, and one
+// that a probe beside it found.
+const AIMED_RAYS: u32 = 12u;
+const AIMED_COS: f32 = 0.975;
+const AIMED_MOST: u32 = 2u;
+
+// A change goes on to the probe beside one that follows it, which follows it for so many pictures less.
+const PROBE_CHANGE_SPREADS: f32 = 8.0;
 
 // What a reader of the volume binds: the grids where this picture finds them, and where every probe
 // stands.

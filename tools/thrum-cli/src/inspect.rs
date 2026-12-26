@@ -12,6 +12,8 @@ use thrum_cook::inspect::{
 
 use crate::{Result, refusal::Refusal};
 
+pub(crate) mod pose;
+
 /// Run `thrum inspect` from the CLI.
 pub(crate) fn run_cli(
     directory: &Path,
@@ -36,6 +38,32 @@ pub(crate) fn run_cli(
         write_report_text(&inspect_path(&resolve(directory, path))?, out)?;
     } else {
         write_capabilities_text(&capabilities(), out)?;
+    }
+    Ok(())
+}
+
+/// Run `thrum inspect` with a moment to write as numbers.
+pub(crate) fn run_pose(
+    directory: &Path,
+    path: &Path,
+    ask: &pose::Ask,
+    json: bool,
+    out: &mut dyn Write,
+) -> Result<()> {
+    let written = pose::write(directory, path, ask).map_err(|error| {
+        match error.downcast::<Refusal>() {
+            // A moment outside the clip came from the command line.
+            Ok(refusal) if refusal.is("invalid-arguments") => refusal.misread().into(),
+            Ok(refusal) => (*refusal).into(),
+            Err(error) => error,
+        }
+    })?;
+    if json {
+        let mut document = written.document;
+        document["success"] = true.into();
+        writeln!(out, "{}", serde_json::to_string_pretty(&document)?)?;
+    } else {
+        writeln!(out, "{}", written.text)?;
     }
     Ok(())
 }
@@ -71,6 +99,14 @@ pub(crate) fn run_mcp(directory: &Path, input: &Value) -> Value {
             "error_code": "invalid-argument",
         }),
     }
+}
+
+/// Run it with a moment to write as numbers.
+pub(crate) fn mcp_pose(directory: &Path, input: &Value, ask: &pose::Ask) -> Result<Value> {
+    let file = input["path"].as_str().ok_or_else(|| {
+        Refusal::new("invalid-arguments", "a pose needs the path of a model").with("field", "path")
+    })?;
+    Ok(pose::write(directory, Path::new(file), ask)?.document)
 }
 
 fn resolve(directory: &Path, path: &Path) -> PathBuf {

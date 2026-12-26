@@ -445,6 +445,8 @@ fn real_loopback_match_for_mcp_network_tool() {
         std::thread::sleep(Duration::from_millis(5));
     }
 
+    // It has played ahead of what the host confirmed.
+    replica.settle();
     let guest_tick = replica.world().tick();
     assert!(guest_tick > 0, "guest never stepped");
     assert_eq!(

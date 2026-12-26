@@ -26,6 +26,7 @@ mod dev;
 pub mod doors3d;
 mod entity;
 mod error;
+mod fault;
 mod frame;
 mod game;
 mod input;
@@ -321,6 +322,44 @@ pub use thrum_derive::Settings;
 /// ```
 pub use thrum_derive::Save;
 
+/// Say something from a rule or a frame function while the game is made.
+///
+/// It takes what `println!` takes, after the entity it is about if there is one. What it says is kept
+/// with the tick, the rule and the line, for the terminal, for an agent's `log` and for the tools page.
+/// It is no part of the world. A finished game leaves it out, and does not work out its values.
+///
+/// ```
+/// use thrum::prelude::*;
+/// #[derive(Component)] struct Fuel(u32);
+/// fn burn(mut tanks: Query<(Entity, &mut Fuel)>) {
+///     for (tank, fuel) in &mut tanks {
+///         fuel.0 = fuel.0.saturating_sub(1);
+///         if fuel.0 == 3 {
+///             log!(tank, "nearly empty, {} left", fuel.0);
+///         }
+///     }
+/// }
+/// ```
+#[macro_export]
+macro_rules! log {
+    ($text:literal $($values:tt)*) => {
+        if $crate::__derive::SAYS {
+            $crate::__derive::said(
+                ::core::option::Option::None,
+                ::core::format_args!($text $($values)*),
+            );
+        }
+    };
+    ($of:expr, $($text:tt)+) => {
+        if $crate::__derive::SAYS {
+            $crate::__derive::said(
+                ::core::option::Option::Some($of),
+                ::core::format_args!($($text)+),
+            );
+        }
+    };
+}
+
 /// Game data derives and their marker traits.
 /// ```
 /// use thrum::prelude::*;
@@ -329,6 +368,7 @@ pub use thrum_derive::Save;
 /// assert_eq!(Score(3).0, 3);
 /// ```
 pub mod prelude {
+    pub use crate::log;
     pub use crate::rule::Scheduling as _;
     pub use crate::{
         Accessibility, Acoustics, Action, Actions, Aim, Align, Angle, Answer, Asked, Audio, Away,
@@ -381,6 +421,20 @@ pub mod prelude {
 /// ```
 #[doc(hidden)]
 pub mod __derive {
+    #[cfg(feature = "dev")]
+    pub use crate::fault::{made, said::said};
+    /// Whether [`log!`](crate::log) says anything in this build.
+    /// ```
+    /// assert!(thrum::__derive::SAYS || !thrum::__derive::SAYS);
+    /// ```
+    pub const SAYS: bool = cfg!(feature = "dev");
+    /// A finished game says nothing.
+    /// ```
+    /// thrum::__derive::said(None, format_args!("hello"));
+    /// ```
+    #[cfg(not(feature = "dev"))]
+    pub fn said(_: Option<crate::Entity>, _: std::fmt::Arguments<'_>) {}
+
     // The development launcher is generated inside the game crate. Do not
     // require a separate binding-generator dependency in every game.
     pub use crate::__thrum_dev_fields as dev_fields;

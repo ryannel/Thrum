@@ -7,6 +7,7 @@ pub(super) mod holds;
 mod minds;
 mod moments;
 mod people;
+mod pictures;
 #[cfg(all(
     feature = "play",
     any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
@@ -17,6 +18,7 @@ mod point;
     any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
 )))]
 mod point_nowhere;
+pub(crate) mod stopped;
 mod world;
 
 use super::recording::DevEdit;
@@ -152,50 +154,28 @@ impl TestGame {
     /// ```
     #[doc(hidden)]
     pub fn __dev_pump(&mut self) -> bool {
+        self.say_stopped();
         let Some(link) = &mut self.dev_link else {
             return false;
         };
+        self.screen.left_out.get_or_insert_default();
         for Envelope { id, request } in link.receive() {
             if let Request::Picture {
                 step,
                 show,
                 fresh,
                 starts,
+                size,
             } = &request
-                && self.hosted
-                && self
-                    .dev_link
-                    .as_ref()
-                    .is_some_and(|link| link.picture.is_none())
+                && self.ask_picture(dev::PictureAsk {
+                    id,
+                    step: *step,
+                    show: dev::Layers::of(show),
+                    fresh: *fresh,
+                    starts: *starts,
+                    size: *size,
+                })
             {
-                let (step, show, fresh) = (*step, dev::Layers::of(show), *fresh);
-                let starts = *starts;
-                let ready = self.check_picture_steps(step);
-                if let Err(error) = ready.and_then(|()| self.check_layers(show)) {
-                    let response = json!({"id": id, "tick": self.runtime.tick(), "error": error.to_string(), "error_code": error.code()});
-                    self.dev_link
-                        .as_mut()
-                        .expect("attached tool")
-                        .send(&response);
-                    continue;
-                }
-                if starts {
-                    self.start_bodies();
-                }
-                let link = self.dev_link.as_mut().expect("attached tool");
-                link.picture = Some(id);
-                link.picture_steps = step;
-                link.picture_shows = show;
-                #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
-                {
-                    link.walking = false;
-                    link.fresh = fresh;
-                }
-                #[cfg(not(all(
-                    feature = "play",
-                    any(target_os = "macos", target_arch = "wasm32")
-                )))]
-                let _ = fresh;
                 continue;
             }
             if let Request::CodeReload { library, pass } = request {
@@ -210,7 +190,7 @@ impl TestGame {
                     "code reload",
                     "in-place code reload requires a running native host with no other reload in flight",
                 );
-                let response = json!({"id": id, "tick": self.runtime.tick(), "error": error.to_string(), "error_code": error.code()});
+                let response = stopped::refusal(id, self.runtime.tick(), &error);
                 self.dev_link
                     .as_mut()
                     .expect("attached tool")
@@ -222,9 +202,7 @@ impl TestGame {
                     json!({"id": id, "tick": self.runtime.tick(), "result": result})
                 }
                 Ok(Reply::Defer) => continue,
-                Err(error) => {
-                    json!({"id": id, "tick": self.runtime.tick(), "error": error.to_string(), "error_code": error.code()})
-                }
+                Err(error) => stopped::refusal(id, self.runtime.tick(), &error),
             };
             self.dev_link
                 .as_mut()
@@ -264,8 +242,7 @@ impl TestGame {
         if let Some(link) = &mut self.dev_link {
             link.send(&match result {
                 Ok(result) => json!({"id": id, "tick": tick, "result": result}),
-                Err(error) => json!({"id": id, "tick": tick,
-                                     "error": error.to_string(), "error_code": error.code()}),
+                Err(error) => stopped::refusal(id, tick, &error),
             });
             link.flush();
         }
@@ -281,11 +258,33 @@ impl TestGame {
         }
     }
 
+    /// Take the size that the pictures have from now on. The host makes the target anew for it.
+    fn size_pictures(&mut self, size: Option<[u32; 2]>) -> Result {
+        const LONGEST: u32 = 4096;
+        let Some(size) = size else {
+            return Ok(());
+        };
+        if !size.iter().all(|pixels| (16..=LONGEST).contains(pixels)) {
+            return Err(Error::invalid(
+                "picture",
+                format!("size is [width, height], each from 16 to {LONGEST} pixels"),
+            ));
+        }
+        let link = self.dev_link.as_mut();
+        if link.is_some_and(|link| link.take_size(size)) {
+            return Ok(());
+        }
+        Err(Error::invalid(
+            "picture",
+            "this game has a window or a page, whose size its pictures have. Start it offscreen to choose one",
+        ))
+    }
+
     #[cfg_attr(
         not(feature = "multiplayer"),
         expect(clippy::unused_self, reason = "a match alone has somebody else to ask")
     )]
-    fn check_picture_steps(&self, step: u32) -> Result {
+    pub(super) fn check_picture_steps(&self, step: u32) -> Result {
         if step == 0 {
             return Ok(());
         }
@@ -354,7 +353,7 @@ impl TestGame {
     }
 
     /// Refuse to draw what the game has nothing of.
-    fn check_layers(&self, wanted: dev::Layers) -> Result {
+    pub(super) fn check_layers(&self, wanted: dev::Layers) -> Result {
         let has = self.layers();
         if wanted.minds && !has.minds {
             let why = "minds draws what a 3D game's Walker3d and Senses3d have in mind, and no rule of this game has either";
@@ -448,7 +447,11 @@ impl TestGame {
         feature = "play",
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
     ))]
-    pub(super) fn publish_dev_picture(&mut self, id: u64, result: Result<Value>) {
+    pub(super) fn publish_dev_picture(&mut self, id: u64, mut result: Result<Value>) {
+        // A game that waits at a failure still draws. Whoever looks at that learns why nothing moves.
+        if let (Ok(result), Some(stopped)) = (&mut result, self.stopped()) {
+            result["stopped"] = stopped.told["error"].clone();
+        }
         if let Some(link) = &mut self.dev_link
             && link.picture == Some(id)
         {
@@ -472,11 +475,11 @@ impl TestGame {
             }
             let response = match result {
                 Ok(result) => json!({"id": id, "tick": result["newer_tick"], "result": result}),
-                Err(error) => json!({"id": id, "tick": self.runtime.tick(),
-                                     "error": error.to_string(), "error_code": error.code()}),
+                Err(error) => stopped::refusal(id, self.runtime.tick(), &error),
             };
             link.send(&response);
             link.flush();
+            self.begin_pictures();
         }
     }
 
@@ -569,11 +572,11 @@ impl TestGame {
             true
         });
         if poll {
-            if screen.physical {
+            if screen.speaks() {
                 self.sampler.poll_devices(first, screen);
             }
             for friend in &screen.friends {
-                if friend.input.physical {
+                if friend.input.speaks() {
                     self.sampler.poll_devices(friend.player, &friend.input);
                 }
             }
@@ -583,7 +586,7 @@ impl TestGame {
         }
         let sampled = |player| {
             let hands = screen.hands_of(first, player);
-            hands.filter(|hands| poll && hands.physical)
+            hands.filter(|hands| poll && hands.speaks())
         };
         for index in (0..link.actions.len()).rev() {
             if link.actions[index].action.ticks == Some(0) {
@@ -752,12 +755,7 @@ impl TestGame {
         for (id, outcome) in setting_replies.into_iter().chain(edit_replies) {
             match outcome {
                 Ok(()) => link.send(&json!({"id": id, "tick": tick, "result": Value::Null})),
-                Err(error) => link.send(&json!({
-                    "id": id,
-                    "tick": tick,
-                    "error": error.to_string(),
-                    "error_code": error.code(),
-                })),
+                Err(error) => link.send(&stopped::refusal(id, tick, &error)),
             }
         }
         link.flush();
@@ -787,12 +785,7 @@ impl TestGame {
         {
             let err = Error::invalid("dev match", "left the match before the change committed");
             for id in abandoned {
-                link.send(&json!({
-                    "id": id,
-                    "tick": tick,
-                    "error": err.to_string(),
-                    "error_code": err.code(),
-                }));
+                link.send(&stopped::refusal(id, tick, &err));
             }
             link.flush();
         }
@@ -925,7 +918,7 @@ impl TestGame {
             Request::ReloadEngineShaders => self.dev_reload_engine_shaders(id),
             Request::Picture { .. } => Err(Error::invalid(
                 "dev picture",
-                "a picture needs a running renderer and no other outstanding picture",
+                "a picture needs a running renderer, and at most 64 of them wait",
             )),
             Request::Pixel(pointed) => self.ask_pixel(id, &pointed),
             Request::WatchPointing => self.watch_pointing(id),
@@ -1081,11 +1074,19 @@ impl TestGame {
                 Ok(self.ask_hands(id, hand)?.map_or(Reply::Defer, Reply::Now))
             }
             Request::Input { action } => self.queue_dev_action(action).map(Reply::Now),
-            Request::Pause => self.dev_pause().map(|()| Reply::Now(Value::Null)),
-            Request::Resume => self.dev_resume().map(|()| Reply::Now(Value::Null)),
+            Request::Pause => self
+                .again(Self::dev_pause)
+                .map(|()| Reply::Now(Value::Null)),
+            Request::Resume => self
+                .again(Self::dev_resume)
+                .map(|()| Reply::Now(Value::Null)),
             Request::Mark => self.dev_mark().map(Reply::Now),
-            Request::Rewind { mark } => self.dev_rewind(mark.as_deref()).map(Reply::Now),
-            Request::Step { ticks } => self.dev_step(ticks).map(|()| Reply::Now(Value::Null)),
+            Request::Rewind { mark } => self
+                .again(|game| game.dev_rewind(mark.as_deref()))
+                .map(Reply::Now),
+            Request::Step { ticks } => self
+                .again(|game| game.dev_step(ticks))
+                .map(|()| Reply::Now(Value::Null)),
             Request::Network => self.dev_network_snapshot().map(Reply::Now),
             Request::SetNetwork {
                 delay_ms,
@@ -1303,7 +1304,7 @@ impl TestGame {
             "version": dev::VERSION,
             "digest": (in_match || self.recording.is_some()).then(|| format!("{:016x}", self.digest())),
             "scene": self.authority.program.dev_place(self.authority.state.scene, self.authority.state.phase),
-            "paused": self.authority.state.paused() || self.carry_waits(),
+            "paused": self.authority.state.paused() || self.carry_waits() || self.is_stopped(),
             "game_tick": self.authority.state.tick_number(self.runtime.tick()),
             "tick_rate": self.authority.program.rate(),
             "profile_work": self.authority.profile.as_ref().map_or(0, dev::Profile::work),
@@ -1321,6 +1322,9 @@ impl TestGame {
             "seat": seat,
             "sound": self.sound_status(),
         });
+        if let Some(stopped) = self.stopped() {
+            status["stopped"] = Value::Object(stopped.told.clone());
+        }
         if let Some(link) = &self.dev_link {
             // What can be drawn over the game, and whether every picture has it.
             let (can, on) = (self.layers(), link.always_shows);

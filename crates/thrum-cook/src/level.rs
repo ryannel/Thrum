@@ -223,7 +223,7 @@ impl Piece {
             let place = worn.range(..part.material).count();
             part.material = u32::try_from(place).expect("fewer materials than numbers");
         }
-        mesh::build(primitives, &model.wearing(&worn))
+        Ok(mesh::build(primitives, &model.wearing(&worn))?.0)
     }
 }
 

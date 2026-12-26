@@ -106,6 +106,13 @@ fn write_shape(out: &mut String, shape: Shape) {
                 write_vec(out, edge);
             }
         }
+        Shape::Hull { center, axes, .. } => {
+            out.push_str(" h");
+            write_vec(out, center);
+            for axis in axes {
+                write_vec(out, axis);
+            }
+        }
         Shape::Triangle { corners } => {
             out.push_str(" t");
             for corner in corners {

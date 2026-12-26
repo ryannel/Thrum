@@ -94,9 +94,12 @@ impl KeptFile {
         match &self.place {
             Place::Nowhere => String::new(),
             #[cfg(not(target_arch = "wasm32"))]
-            Place::Native(path, disk) => disk.keep_aside(path).display().to_string(),
+            Place::Native(path, disk) => disk
+                .keep_aside(path, super::Aside::Unreadable)
+                .display()
+                .to_string(),
             #[cfg(all(feature = "play", target_arch = "wasm32"))]
-            Place::Browser(slot, browser) => browser.keep_aside(*slot),
+            Place::Browser(slot, browser) => browser.keep_aside(*slot, super::Aside::Unreadable),
         }
     }
 

@@ -449,7 +449,7 @@ pub(crate) fn query_error(call: &str, argument: &str, error: QueryError) -> Erro
 fn collider_error(entity: Entity, reason: String) -> Error {
     Error::refused(
         "T0310",
-        format!("Collider3d of {entity:?}"),
+        format!("Collider3d of entity {entity}"),
         reason,
         "Use one to eight parts of finite size, within 32,768 m of the origin.",
     )

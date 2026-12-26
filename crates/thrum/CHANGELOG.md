@@ -16,6 +16,10 @@
   `Model::new(art::OAK).as_box()` gives it back. The names `UCX_`, `UBX_`, `-col` and the like say it in the file, and `thrum view`
   shows it. `thrum check --cook` writes a second file, `src/art.world`, beside `src/art.rs`: keep both in Git. See
   [say how solid it is](../../docs/sdk/models.md#say-how-solid-it-is).
+- `thrum inspect person.glb --clip Walk --time 0.4 --out pose/` writes where a model's joints and vertices are at a moment, as
+  JSON and `f32` in the order of its file, to compare with Blender or Three.js. It says between which two samples of the
+  clip the moment lies and how far that is from the file's own keys. `inspect` in `thrum mcp` does it with `clip`, `time`
+  and `out`. See [read a pose in numbers](../../docs/sdk/view.md#read-a-pose-in-numbers).
 - `thrum listen` says where the level of a sound went that comes through badly: what its recording has, and what its
   volume, the player's and the way here take. It names a loop or a track that clicks or falls still each time it goes round,
   and of a recording by itself it says too when nothing is wrong.

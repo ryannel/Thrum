@@ -111,6 +111,58 @@ A level: scene.level(art::VILLAGE, WALLS) brings in
 What the file has and a game will not get is among what was found, as `left-out`, with the name of the object and what
 to do about it.
 
+## Read a pose in numbers
+
+To compare a model with Blender or Three.js, ask where each joint and each vertex is at a moment. It takes a tenth of a
+second, and draws nothing:
+
+```sh
+thrum inspect person.glb --clip Walk --time 0.4 --out pose/
+thrum inspect person.glb --out rest/
+```
+
+The second has the model as its file rests. `--time` is in seconds from the start of the clip. Without `--out` the folder is
+called `person.pose`, where you are or in `target/view` inside a game. It gets three files:
+
+| File | What it holds |
+| --- | --- |
+| `vertices.f32` | Three little-endian `f32` for each vertex: x, y and z in metres, +Y up and right-handed as in glTF |
+| `normals.f32` | The same for the way each vertex faces |
+| `pose.json` | Whose the vertices are, the joints, the moment, the box, and what the cook had to say |
+
+The vertices are those of the file, in its order. A game has fewer, because equal ones become one, and each vertex of the
+file is looked up in what it became. In Python:
+
+```python
+import json, numpy
+pose = json.load(open("pose/pose.json"))
+vertices = numpy.fromfile("pose/vertices.f32", "<f4").reshape(-1, 3)
+for mesh in pose["meshes"]:
+    own = vertices[mesh["first_vertex"]:][:mesh["vertex_count"]]
+```
+
+- **`meshes`** has an entry for each primitive of each node that draws it: `node`, `mesh`, `primitive` and `material` as the
+  file counts them, with their names. `unused` counts the vertices of no triangle, which no game has.
+- **`joints`** has each node that moves or bends something, by its name in the file. `parent` is a place in the same list.
+  `translation`, `rotation` and `scale` are below the parent, and `matrix` goes from the joint to the model, column after
+  column.
+- **`moment`** says where the moment lies. A clip is cooked into samples, some 30 a second, and a game goes straight from one
+  to the next. `between` names the two samples, and `along` how far the moment is from the first to the second.
+  `joints_off` and `vertices_off` say how many metres that alone moves the farthest joint and vertex from the file's own
+  keys. What differs by more has another cause.
+- **`cook`** has `failed`, `refused` and `notes`: what a game goes without, what of the file has no vertices here, and what is
+  drawn another way.
+
+**Shapes (morph targets) are not in the numbers yet**, because Thrum leaves them out. Where a mesh rests with one applied, or
+a clip moves one, `notes` says so.
+
+Three things differ from other programs by themselves. A clip begins at its first key, so where that lies at 0.5 seconds,
+`--time 0.4` is at 0.9 in Three.js: `time_in_file` has that number. A key that jumps, as a step does, becomes a quick
+slide over one sample. And a clip that turns a scale from positive to negative shrinks the part to nothing instead.
+
+A model with a [`Figure`](figures.md) is moved further by the game, which plants its feet and lets its cloth swing. The
+numbers are the clip alone. In `thrum mcp` the tool `inspect` takes `clip`, `time` and `out`, without `picture`.
+
 ## Turn it in a window
 
 ```sh

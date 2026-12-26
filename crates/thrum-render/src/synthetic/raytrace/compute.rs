@@ -15,6 +15,7 @@ use std::sync::{Mutex, PoisonError};
 use glam::{Affine3A, Mat4, Vec3};
 
 use super::hit_radiance::{HitRadianceState, write_config};
+use super::{RayMotion, transform};
 use crate::contribution::{
     ContributedShape, RAY_MASK_OPAQUE, RayInstances, RayReceiver, SceneContribution,
 };
@@ -144,6 +145,7 @@ impl SceneTree {
                     emission,
                     lamp,
                     mask: RAY_MASK_OPAQUE,
+                    motion: RayMotion::between(&transform(row, 0.0), &transform(row, 1.0)),
                 },
             );
         }
@@ -159,6 +161,7 @@ impl SceneTree {
                         emission: [0.0; 3],
                         lamp: false,
                         mask: offered.mask,
+                        motion: offered.motion,
                     },
                 );
             }

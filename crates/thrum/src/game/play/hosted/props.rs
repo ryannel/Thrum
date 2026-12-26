@@ -258,9 +258,10 @@ impl Props {
         let walked = walked.map(|walked| {
             let first = joints.len();
             joints.extend_from_slice(walked.joints);
-            match walked.reach {
-                Some(reach) => InstancePose::Worn { first, reach },
-                None => InstancePose::Joints(first),
+            InstancePose::Joints {
+                first,
+                reach: walked.reach,
+                worn: walked.worn,
             }
         });
         let pose = walked.or(pose);
