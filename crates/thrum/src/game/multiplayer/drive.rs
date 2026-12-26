@@ -277,7 +277,7 @@ fn local_controls(world: &mut MatchWorld, seat: Option<usize>) -> Controls<Sampl
     };
     #[cfg(feature = "dev")]
     drop(game.sample_dev_actions(false));
-    if game.screen.input.physical
+    if game.screen.input.speaks()
         && let Ok(player) = game.my_player()
     {
         if !game.authority.state.paused() {

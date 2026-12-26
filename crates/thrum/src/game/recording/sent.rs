@@ -34,20 +34,26 @@ pub(super) fn unpacked(bytes: &[u8]) -> Result<std::borrow::Cow<'_, [u8]>> {
     if !bytes.starts_with(&PACKED) {
         return Ok(bytes.into());
     }
-    let damaged = || Error::invalid("recording", "the file is damaged. Have it sent again");
-    let length = bytes.last_chunk().copied().map(u32::from_le_bytes);
-    let length = length.ok_or_else(damaged)? as usize;
+    let damaged = || {
+        let why = "the file is damaged or only a part of it arrived";
+        Error::refused("T0401", "sent play", why, "Have it sent again.")
+    };
+    let number = |bytes: &[u8]| bytes.last_chunk().copied().map(u32::from_le_bytes);
+    let length = number(bytes).ok_or_else(damaged)? as usize;
     let body = bytes.len().checked_sub(TRAILER);
     let body = body.and_then(|end| bytes.get(HEADER..end));
     let body = body.ok_or_else(damaged)?;
+    // Nothing longer is ever sent, so the end of this file is not its own.
     if length as u64 > FILE_LIMIT {
-        let why = "file exceeds the recording limit";
-        return Err(Error::invalid("recording", why));
+        return Err(damaged());
     }
     #[cfg(feature = "packed")]
     {
         let whole = miniz_oxide::inflate::decompress_to_vec_with_limit(body, length);
-        let whole = whole.ok().filter(|whole| whole.len() == length);
+        let sum = number(&bytes[..bytes.len() - 4]);
+        let whole = whole
+            .ok()
+            .filter(|whole| whole.len() == length && Some(checksum(whole)) == sum);
         whole.map(Into::into).ok_or_else(damaged)
     }
     #[cfg(not(feature = "packed"))]
@@ -56,6 +62,16 @@ pub(super) fn unpacked(bytes: &[u8]) -> Result<std::borrow::Cow<'_, [u8]>> {
         let why = "it is packed, and this build of the engine can't unpack it";
         Err(Error::invalid("recording", why))
     }
+}
+
+/// The checksum that `gzip` writes of what it packed.
+#[cfg(feature = "packed")]
+fn checksum(bytes: &[u8]) -> u32 {
+    !bytes.iter().fold(u32::MAX, |sum, &byte| {
+        (0..8).fold(sum ^ u32::from(byte), |sum, _| {
+            (sum >> 1) ^ (0xedb8_8320 & (sum & 1).wrapping_neg())
+        })
+    })
 }
 
 impl Recording {

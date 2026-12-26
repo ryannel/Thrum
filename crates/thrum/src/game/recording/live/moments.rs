@@ -74,6 +74,7 @@ impl TestGame {
             return Err(Error::invalid(format!("tick {tick}"), why));
         }
         self.hand_history_on(next, tick)?;
+        next.storage.go_over(&next.authority.state, tick);
         next.screen.tool_hold = tool_hold;
         Ok(next.where_it_stands())
     }
@@ -83,6 +84,7 @@ impl TestGame {
         self.check_can_go()?;
         self.leave_turn();
         self.forget_ahead();
+        self.storage.play_on();
         Ok(self.where_it_stands())
     }
 

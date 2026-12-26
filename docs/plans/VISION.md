@@ -117,6 +117,6 @@ lowest-common-denominator codebases they can afford to maintain. Thrum starts fr
 
 ---
 
-*Only the owner changes this vision. Active plans, decisions, milestones, verification methods, and progress live in
-[the north star](NORTH-STAR.md), [the module list](ARCHITECTURE.md), [ORCHESTRATE.md](../../ORCHESTRATE.md),
-[CONTRACTS](../design/CONTRACTS.md), [the maturity ledger](../design/maturity.json), and [the status page](STATUS.md).*
+*Only the owner changes this vision. Priorities, progress and how each piece is proved live in [the roadmap](ROADMAP.md),
+and the rest in [where things live](ARCHITECTURE.md), [CONTRACTS](../design/CONTRACTS.md) and
+[the maturity ledger](../design/maturity.json).*

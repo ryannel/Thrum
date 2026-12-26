@@ -5,6 +5,7 @@ A rule did nothing, a key was ignored, a picture came late or a corner is too da
 
 | What is odd | Ask |
 |---|---|
+| A rule failed, or does not come back | [`log`](agent.md#read-what-the-game-says) |
 | A rule did nothing, or a value is wrong | [`trace_input`](#trace-a-key-press-or-touch) for the tick |
 | A key, a click or a touch did nothing | `trace_input` with that `input` |
 | What was held in a turn somebody played | [`trace_input` with `ticks`](#read-the-controls-for-a-turn) |

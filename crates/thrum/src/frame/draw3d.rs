@@ -525,6 +525,17 @@ impl Drawings {
         self.lights.clear();
     }
 
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn renumber(
+        &mut self,
+        renumbered: &crate::game::multiplayer::prediction::births::Renumbered,
+    ) {
+        self.lines.renumber(renumbered);
+        self.decals.renumber(renumbered);
+        self.lights
+            .retain_mut(|light| light.spot.renumber(renumbered));
+    }
+
     /// The lines for the maker of the game, each once.
     pub(crate) fn take_notices(&mut self) -> Vec<String> {
         std::mem::take(&mut self.notices)
@@ -601,6 +612,7 @@ impl Drawings {
                 direction: None,
                 rate: emit.rate,
                 deep: Some(Aim {
+                    of: emit.spot.of(picture.showing),
                     spot: emit.spot,
                     place,
                     toward: emit.toward,
@@ -625,6 +637,7 @@ impl Drawings {
                 return false;
             };
             let toward = Aim {
+                of: None,
                 spot: light.spot,
                 place,
                 toward: light.toward,

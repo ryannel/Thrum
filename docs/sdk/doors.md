@@ -104,7 +104,7 @@ when he is calm.
 
 `going()` is `AtDoor(door)` while he stands there. When a door stays shut he goes round it for twelve seconds, or until
 it is unlocked. If there is no other way, or he has found every one shut, `going()` is `NoWay` and the terminal says which
-door it is: *Entity(3) finds no way to (0, 0, -4): the door Entity(1) on the way there stays shut.*
+door it is: *Entity 3 finds no way to (0, 0, -4): door entity 1 on the way there stays shut.*
 
 ## Hear what happens at a door
 

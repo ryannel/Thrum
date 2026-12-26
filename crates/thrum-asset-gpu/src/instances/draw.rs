@@ -661,27 +661,20 @@ impl State {
                 continue;
             };
             let transform = Mat4::from_cols_array_2d(&copy.transform);
-            let (posed, reach) = copy.pose.map_or((None, 0.0), |pose| {
-                let joints = |shape: usize, first| {
-                    let shape = shapes[shape].as_ref()?;
-                    shape
-                        .geometry
-                        .joints(&list.joints, first)
-                        .map(Posed::Joints)
-                };
-                match pose {
-                    InstancePose::Clips(clips) => {
-                        (shapes[1].is_some().then_some(Posed::Clips(clips)), 0.0)
-                    }
-                    InstancePose::Joints(first) => (joints(1, first), 0.0),
-                    InstancePose::Worn { first, reach } => (joints(2, first), reach),
+            let (kind, posed, reach) = match copy.pose {
+                None => (0, None, 0.0),
+                Some(InstancePose::Clips(clips)) => {
+                    let posed = shapes[1].is_some().then_some(Posed::Clips(clips));
+                    (1, posed, 0.0)
                 }
-            });
-            let kind = match copy.pose.filter(|_| posed.is_some()) {
-                None => 0,
-                Some(InstancePose::Worn { .. }) => 2,
-                Some(_) => 1,
+                Some(InstancePose::Joints { first, reach, worn }) => {
+                    let kind = if worn { 2 } else { 1 };
+                    let shape = shapes[kind].as_ref();
+                    let joints = shape.and_then(|shape| shape.geometry.joints(&list.joints, first));
+                    (kind, joints.map(Posed::Joints), reach)
+                }
             };
+            let kind = if posed.is_some() { kind } else { 0 };
             let Some(shape) = &mut shapes[kind] else {
                 continue;
             };
@@ -969,8 +962,7 @@ impl Geometry {
         }
     }
 
-    /// The box a copy fills, whatever its pose, whose cloths' furthest point is at `reach` from the
-    /// model's origin.
+    /// The box a copy fills, whatever its clips do and as far as `reach` from the model's origin.
     fn bounds(&self, transform: Mat4, reach: f32) -> Option<(Vec3, Vec3)> {
         match self {
             Self::Still(mesh) => {

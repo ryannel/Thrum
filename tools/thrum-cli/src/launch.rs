@@ -2,6 +2,7 @@ mod changes;
 pub(crate) mod ios;
 mod live;
 mod mac_reload;
+mod program;
 pub(crate) mod web;
 
 use crate::fs::{self, Run as _};
@@ -14,12 +15,16 @@ use std::{
     time::Duration,
 };
 
+pub(crate) use program::Ended;
+use program::Program;
+
 use crate::{
     Result,
     args::{GameCommand, Mode, Page},
     catalog,
     engine::{PAGE, Stage},
     metadata,
+    own::{self, Session, Turn},
     rules::{Cargo, has_kind, package, probe::messages, text},
     source, stages, tools_page,
 };
@@ -47,7 +52,7 @@ pub(crate) fn compile(cargo: &Cargo<'_>, command: &GameCommand, output: &Path) -
         let session = Session::new(output)?;
         return ios::build_app(cargo, digest, &session.0.join("ios-0"), dev).map(drop);
     }
-    build(cargo, digest, command.mode, dev).map(drop)
+    build(cargo, digest, command.mode, dev, &Session::new(output)?).map(drop)
 }
 
 pub(crate) fn run(
@@ -62,8 +67,9 @@ pub(crate) fn run(
         return launch_game(cargo, command, output, browser, true)?.run_edits();
     }
     let digest = &crate::rules::check(cargo, output)?;
+    let session = Session::new(output)?;
     if command.mode == Mode::Serve {
-        let executable = build(cargo, digest, Mode::Serve, false)?;
+        let executable = build(cargo, digest, Mode::Serve, false, &session)?;
         let mut launch = Command::new(executable);
         launch
             .current_dir(cargo.directory)
@@ -81,7 +87,7 @@ pub(crate) fn run(
         };
     }
     if command.mode == Mode::Web {
-        let wasm = build(cargo, digest, Mode::Web, dev)?;
+        let wasm = build(cargo, digest, Mode::Web, dev, &session)?;
         let watch = cargo.assets.watch(cargo.directory, cargo.legacy, true)?;
         return web::serve(
             cargo,
@@ -107,7 +113,7 @@ pub(crate) fn run(
             .iter()
             .any(|arg| matches!(arg.as_str(), "--thrum-fixed" | "--thrum-realtime"))
         || listens;
-    let executable = build(cargo, digest, command.mode, dev)?;
+    let mut executable = build(cargo, digest, command.mode, dev, &session)?;
     if single_run {
         let _watch = if command.mode == Mode::Shot
             || listens
@@ -122,7 +128,7 @@ pub(crate) fn run(
             .then(|| tools_page::Server::start(cargo.directory, false, browser))
             .transpose()?;
         let link = tools.as_ref().and_then(|server| server.link.as_ref());
-        let result = native(cargo, command, &executable, None, link)?.wait()?;
+        let result = native(cargo, command, &executable, None, link)?.run()?;
         return if result.success() {
             Ok(())
         } else {
@@ -134,16 +140,17 @@ pub(crate) fn run(
         .then(|| tools_page::Server::start(cargo.directory, false, browser))
         .transpose()?;
     let link = tools.as_ref().and_then(|server| server.link.as_ref());
-    let session = Session::new(output)?;
     let mut edits = Edits::new(cargo)?;
-    let mut generation = 0;
-    let mut child = Running(native(
-        cargo,
-        command,
-        &copy_executable(&executable, &session, generation)?,
-        Some((&session.0.join("entry"), None)),
-        link,
-    )?);
+    let mut child = Running(
+        native(
+            cargo,
+            command,
+            &executable,
+            Some((&session.0.join("entry"), None)),
+            link,
+        )?
+        .start()?,
+    );
     loop {
         if let Some(status) = child.0.try_wait()? {
             drop(watch);
@@ -153,12 +160,9 @@ pub(crate) fn run(
                 Err(format!("game exited with {status}").into())
             };
         }
-        if let Some(edition) = edits.ready(cargo, output, command, &watch)? {
-            let edition = edition.and_then(|(path, assets)| {
-                Ok((copy_executable(&path, &session, generation + 1)?, assets))
-            });
+        if let Some(edition) = edits.ready(cargo, output, command, &watch, &session)? {
             match edition {
-                Ok((executable, assets)) => {
+                Ok((rebuilt_executable, assets)) => {
                     let entry = session.0.join("entry");
                     let resume = session.0.join("resume");
                     let resume = if fs::copy(&entry, &resume).is_ok() {
@@ -172,19 +176,18 @@ pub(crate) fn run(
                         assets: &assets,
                         ..cargo.clone()
                     };
-                    child = Running(native(
-                        &rebuilt,
-                        command,
-                        &executable,
-                        Some((&entry, resume)),
-                        link,
-                    )?);
-                    generation += 1;
-                    let _removed = fs::remove_file(session.0.join(format!(
-                        "game-{}{}",
-                        generation - 1,
-                        std::env::consts::EXE_SUFFIX
-                    )));
+                    child = Running(
+                        native(
+                            &rebuilt,
+                            command,
+                            &rebuilt_executable,
+                            Some((&entry, resume)),
+                            link,
+                        )?
+                        .start()?,
+                    );
+                    let _removed = fs::remove_file(&executable);
+                    executable = rebuilt_executable;
                 }
                 Err(error) => {
                     let _reported = writeln!(io::stderr().lock(), "{error}");
@@ -196,6 +199,9 @@ pub(crate) fn run(
 }
 
 pub(super) struct AgentGame {
+    /// The game's own program on this Mac.
+    program: Option<Program>,
+    /// The browser that shows its page.
     child: Option<Running>,
     web: Option<web::Server>,
     pub(super) tools: tools_page::Server,
@@ -209,10 +215,18 @@ pub(super) struct AgentGame {
 }
 
 impl AgentGame {
-    pub(super) fn exited(&mut self) -> io::Result<Option<std::process::ExitStatus>> {
-        self.child
-            .as_mut()
-            .map_or(Ok(None), |child| child.0.try_wait())
+    /// How its program ended, if it did for good, and why, if that is known.
+    pub(super) fn exited(&mut self) -> io::Result<Option<Ended>> {
+        if let Some(over) = self.program.as_ref().and_then(Program::over) {
+            return Ok(Some(over));
+        }
+        let Some(child) = &mut self.child else {
+            return Ok(None);
+        };
+        Ok(child
+            .0
+            .try_wait()?
+            .map(|status| Ended { status, why: None }))
     }
 
     /// The folder this game keeps its saves in, and one for another version of it to start with a
@@ -298,6 +312,7 @@ fn launch_game(
         .then(|| live::Live::new(cargo, command, output))
         .transpose()?;
     let edition = live.as_ref().map(|live| &live.accepted);
+    let session = Session::new(output)?;
     let executable = || {
         if is_web
             && let Some(edition) = edition
@@ -311,6 +326,7 @@ fn launch_game(
                     true,
                     !command.web_debug_names,
                     Some(edition),
+                    &session,
                 )
                 .map(|(path, _)| path)
             });
@@ -337,13 +353,13 @@ fn launch_game(
             true,
             !command.web_debug_names,
             edition,
+            &session,
         )
         .map(|(path, _)| path)
     };
-    let session = Session::new(output)?;
     let watch = cargo.assets.watch(cargo.directory, cargo.legacy, is_web)?;
     let mut native_parts = None;
-    let (tools, web, child) = if is_web {
+    let (tools, web, child, program) = if is_web {
         let executable = executable()?;
         if let Some(live) = &live {
             live.verify_start()?;
@@ -353,7 +369,7 @@ fn launch_game(
         let child = (command.mcp && command.page == Page::Launcher)
             .then(|| chrome(&session, &server.address))
             .transpose()?;
-        (tools, Some(server), child)
+        (tools, Some(server), child, None)
     } else {
         let marker = if command.trace_size.is_some() || command.apart.is_some() {
             &session.0
@@ -363,7 +379,7 @@ fn launch_game(
         let tools = tools_page::Server::start(marker, false, browser)?.of(cargo.directory);
         let link = tools.link.as_ref();
         let entry = session.0.join("entry");
-        let child = if let Some(live) = &live {
+        let command = if let Some(live) = &live {
             // Validate the actual library before opening a device, as on
             // an engine restart. This avoids compiling and linking a second
             // copy of the game just to run its startup checks.
@@ -375,7 +391,7 @@ fn launch_game(
                     |parts, pass| {
                         live.verify_start()?;
                         stages::time("check_start_ms", || {
-                            mac_reload::preflight(cargo, parts, pass)
+                            mac_reload::preflight(cargo, &session, parts, pass)
                         })
                     },
                 )
@@ -385,28 +401,27 @@ fn launch_game(
                 result => result?,
             };
             let entry = (entry.as_path(), None);
-            let child =
+            let command =
                 native_two_part(cargo.directory, cargo.assets, command, &parts, entry, link)?;
             native_parts = Some(parts);
-            child
+            command
         } else {
-            let executable = executable()?;
-            native(
-                cargo,
-                command,
-                &copy_executable(&executable, &session, 0)?,
-                Some((&entry, None)),
-                link,
-            )?
+            native(cargo, command, &executable()?, Some((&entry, None)), link)?
         };
-        (tools, None, Some(child))
+        // A recording begins with its own world, so its game cannot go on in another program.
+        let goes_on = live.is_some();
+        let program = Program::start(command, &session.0.join("kept"), goes_on, &tools.bridge)?;
+        (tools, None, None, Some(program))
     };
     if !command.mcp && command.mode == Mode::Offscreen {
         writeln!(io::stderr().lock(), "THRUM_TOOLS_URL={}", tools.address)?;
     }
-    let child = child.map(Running);
+    if !command.mcp {
+        tools.bridge.show_said();
+    }
     Ok(AgentGame {
-        child,
+        program,
+        child: child.map(Running),
         web,
         tools,
         watch: std::sync::Arc::new(watch),
@@ -489,7 +504,7 @@ fn native_two_part(
     parts: &mac_reload::MacParts,
     (entry_out, resume): (&Path, Option<&Path>),
     link: Option<&crate::dev_link::Listener>,
-) -> Result<Child> {
+) -> Result<Command> {
     let mut launch = Command::new(&parts.host);
     launch.args(&command.game_args).current_dir(directory);
     if let Some(library) = &parts.game_dylib {
@@ -508,10 +523,9 @@ fn native_two_part(
     if command.mcp {
         launch
             .env("THRUM_BACKGROUND", "1")
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null());
+            .stdin(std::process::Stdio::null());
     }
-    Ok(launch.start()?)
+    Ok(launch)
 }
 
 impl Drop for Running {
@@ -521,45 +535,13 @@ impl Drop for Running {
     }
 }
 
-pub(super) struct Session(PathBuf);
-
-impl Session {
-    pub(super) fn new(output: &Path) -> Result<Self> {
-        // A game with no art has cooked nothing here yet.
-        fs::create_dir_all(output)?;
-        // An agent's session can have several games open, and one that was killed left its folder.
-        for game in 0_u32.. {
-            let folder = output.join(format!("play-{}-{game}", std::process::id()));
-            match fs::create_dir(&folder) {
-                Err(taken) if taken.kind() == io::ErrorKind::AlreadyExists => {}
-                made => return Ok(made.map(|()| Self(folder))?),
-            }
-        }
-        Err("every folder for this process's games is taken".into())
-    }
-}
-
-impl Drop for Session {
-    fn drop(&mut self) {
-        let _removed = fs::remove_dir_all(&self.0);
-    }
-}
-
-fn copy_executable(path: &Path, session: &Session, generation: u64) -> Result<PathBuf> {
-    let copy = session
-        .0
-        .join(format!("game-{generation}{}", std::env::consts::EXE_SUFFIX));
-    fs::copy(path, &copy)?;
-    Ok(copy)
-}
-
 fn native(
     cargo: &Cargo<'_>,
     command: &GameCommand,
     path: &Path,
     entry: Option<(&Path, Option<&Path>)>,
     link: Option<&crate::dev_link::Listener>,
-) -> Result<Child> {
+) -> Result<Command> {
     let mut launch = Command::new(path);
     launch.args(&command.game_args).current_dir(cargo.directory);
     cargo.assets.apply(&mut launch);
@@ -584,11 +566,14 @@ fn native(
         launch.env("THRUM_BACKGROUND", "1");
     }
     if command.mode == Mode::Offscreen || command.mcp {
-        launch
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null());
+        launch.stdin(std::process::Stdio::null());
     }
-    Ok(launch.start()?)
+    Ok(launch)
+}
+
+/// The state of the files that the game is built from.
+pub(crate) fn saved_files(cargo: &Cargo<'_>) -> Result<u64> {
+    changes::Changes::new(cargo).map(|changes| changes.digest())
 }
 
 struct Edits {
@@ -610,6 +595,7 @@ impl Edits {
         output: &Path,
         command: &GameCommand,
         watch: &catalog::AssetWatch,
+        session: &Session,
     ) -> Result<Option<Result<(PathBuf, catalog::Assets)>>> {
         if self.changes.ready()? {
             self.pending = match self.prepare(cargo, command, watch) {
@@ -632,7 +618,7 @@ impl Edits {
             Ok(true) => Ok(self
                 .pending
                 .take()
-                .map(|(assets, _)| reload(cargo, output, command, assets, watch))),
+                .map(|(assets, _)| reload(cargo, output, command, assets, watch, session))),
             Err(error) => {
                 self.pending = None;
                 Ok(Some(Err(error)))
@@ -666,6 +652,7 @@ fn reload(
     command: &GameCommand,
     assets: catalog::Assets,
     watch: &catalog::AssetWatch,
+    session: &Session,
 ) -> Result<(PathBuf, catalog::Assets)> {
     // Publication of newly added sheets can delay this step. Resolve again
     // so the rule check and build don't reuse the graph from before that wait.
@@ -708,6 +695,7 @@ fn reload(
             &digest,
             command.mode,
             development(&rebuilt, command),
+            session,
         )?
     };
     Ok((executable, assets))
@@ -743,13 +731,21 @@ pub(crate) fn sound_module(cargo: &Cargo<'_>, stage: Stage) -> Result<Option<Sou
 }
 
 /// A game's program as `thrum shot` runs it, built if it has to be.
-pub(crate) fn program(cargo: &Cargo<'_>, output: &Path) -> Result<PathBuf> {
+pub(crate) fn program(cargo: &Cargo<'_>, output: &Path) -> Result<own::Program> {
     let digest = crate::rules::check(cargo, output)?;
-    build(cargo, &digest, Mode::Shot, false)
+    let session = Session::new(output)?;
+    let program = build(cargo, &digest, Mode::Shot, false, &session)?;
+    Ok(own::Program::new(program, session))
 }
 
-fn build(cargo: &Cargo<'_>, digest: &str, mode: Mode, dev: bool) -> Result<PathBuf> {
-    Ok(game_binary(cargo, digest, mode, dev, false, None)?.0)
+fn build(
+    cargo: &Cargo<'_>,
+    digest: &str,
+    mode: Mode,
+    dev: bool,
+    session: &Session,
+) -> Result<PathBuf> {
+    Ok(game_binary(cargo, digest, mode, dev, false, None, session)?.0)
 }
 
 /// The stack of a game's page. Preparing a 3D scene nests more than a page's usual megabyte holds
@@ -762,6 +758,7 @@ pub(crate) const WEB_STACK: &str = "link-arg=-zstack-size=4194304";
 /// compiling. With 64 it takes 0.15 s, and the compiling no more (M3 Max, 24 December 2026).
 const PARTS: &str = "-Ccodegen-units=64";
 
+/// Build the game's program into this session, and name what was compiled for it.
 fn game_binary(
     cargo: &Cargo<'_>,
     digest: &str,
@@ -769,6 +766,7 @@ fn game_binary(
     dev: bool,
     compact_web: bool,
     edition: Option<&changes::Edition>,
+    session: &Session,
 ) -> Result<(PathBuf, Vec<String>)> {
     let targets: Vec<_> = cargo.game["targets"]
         .as_array()
@@ -799,6 +797,8 @@ fn game_binary(
         "--message-format=json",
     ]);
     build.env_remove("THRUM_DEV_WEB_LIBRARY");
+    let folder = if mode == Mode::Web { PAGE } else { "debug" };
+    let _turn = Turn::wait(&Path::new(text(cargo.metadata, "target_directory")?).join(folder))?;
     let _package = if live_web {
         let output = if library.is_some() {
             package::Output::WebLibrary
@@ -845,6 +845,12 @@ fn game_binary(
     if mode == Mode::Web {
         build.args(["--target", PAGE]);
         build.args(["--", "-C", WEB_STACK, crate::engine::PAGE_FLAG]);
+        if dev {
+            // A page puts its stack back after a rule that failed, and counts the rounds of the game's
+            // loops (`web/loops.rs`).
+            build.args(["-C", "link-arg=--export=__stack_pointer"]);
+            build.args(["-C", &format!("link-arg=--export-if-defined={}", web::LOOK)]);
+        }
         if library.is_some() && compact_web {
             // This development bundle drops DWARF during binding. Skip
             // generating it in the edited game and discard dependency
@@ -899,8 +905,9 @@ fn game_binary(
     } else {
         artifact["executable"].as_str()
     };
-    path.map(|file| (PathBuf::from(file), crate::rules::warm::units(&artifacts)))
-        .ok_or_else(|| "Cargo did not report the game executable's path".into())
+    let made = path.ok_or("Cargo did not report the game executable's path")?;
+    let own = session.keep(Path::new(made))?;
+    Ok((own, crate::rules::warm::units(&artifacts)))
 }
 
 #[cfg(test)]

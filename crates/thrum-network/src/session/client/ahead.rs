@@ -24,7 +24,8 @@ const STARTS_BELOW: f64 = 0.25;
 const STOPS_ABOVE: f64 = 0.5;
 /// How long the world must have cost too much before the client stops, in microseconds.
 const TOO_DEAR_FOR: u64 = 500_000;
-/// How long the client then waits before it plays ahead again. Each further stop doubles it, up to the second.
+/// How long the client then waits before it plays ahead again. Each further stop doubles it, up to the second, and as
+/// long again without trouble halves it.
 const FIRST_WAIT: u64 = 10_000_000;
 const LONGEST_WAIT: u64 = 160_000_000;
 /// The picture follows the player's input line this much faster or slower for each tick between them, up to the most.
@@ -52,6 +53,8 @@ pub(super) struct Ahead<A> {
     dear_since: Option<u64>,
     waits_until: u64,
     wait: u64,
+    /// Since when the world has been played ahead with no trouble, or when that last shortened the wait.
+    well_since: u64,
 }
 
 impl<A> Default for Ahead<A> {
@@ -69,6 +72,7 @@ impl<A> Default for Ahead<A> {
             dear_since: None,
             waits_until: 0,
             wait: FIRST_WAIT,
+            well_since: 0,
         }
     }
 }
@@ -148,12 +152,18 @@ impl<A> Ahead<A> {
         };
         let share = bill(cost, ticks) / f64::from(settings.tick_us);
         if !self.on {
+            self.well_since = now;
             return now >= self.waits_until && share <= STARTS_BELOW;
         }
         if share <= STOPS_ABOVE {
             self.dear_since = None;
+            if now - self.well_since >= self.wait {
+                self.wait = (self.wait / 2).max(FIRST_WAIT);
+                self.well_since = now;
+            }
             return true;
         }
+        self.well_since = now;
         let since = *self.dear_since.get_or_insert(now);
         if now - since < TOO_DEAR_FOR {
             return true;

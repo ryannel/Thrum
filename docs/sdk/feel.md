@@ -374,8 +374,9 @@ Particles and a `Light3d::cone` go ahead from a spot on an entity and up from a 
 of a stream changes, the smoke in the air turns with it from where it is. A stream on an entity's spot
 needs no `.key(..)`, because each entity has its own.
 
-An effect is a file under `assets/effects/`, and saving it changes the running game, the particles that
-already fly included. A 3D one says `Effect3d`:
+An effect is a file such as `assets/effects/smoke.effect.ron`, which `src/art.rs` names as
+`art::effects::SMOKE`. Saving it changes the running game, the particles that already fly included. A 3D
+one says `Effect3d`:
 
 ```ron
 Effect3d(

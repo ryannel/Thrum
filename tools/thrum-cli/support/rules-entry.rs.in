@@ -1,5 +1,15 @@
 fn main() {
-    let game = checked_game::game();
+    // `thrum` reads in this file that `game` has not come back yet.
+    let at = std::env::var_os("THRUM_PULSE").map(std::path::PathBuf::from);
+    if let Some(at) = &at {
+        let _ = std::fs::rename(at.with_extension("game"), at);
+        #[cfg(unix)]
+        end_with_tool();
+    }
+    let mut game = checked_game::game();
+    if let Some(at) = &at {
+        game = game.__watched_in(at);
+    }
     let asked = std::env::args_os().nth(1);
     if asked.as_deref() == Some("face".as_ref()) {
         println!("{}", game.__face());
@@ -13,4 +23,17 @@ fn main() {
         let digest = game.__rules_pass_digest().unwrap_or("");
         println!("{}\n{digest}", path.split_whitespace().collect::<String>());
     }
+}
+
+/// Nobody else ends a check whose tool has gone.
+#[cfg(unix)]
+fn end_with_tool() {
+    use std::{os::unix::process::parent_id, process::exit, thread, time::Duration};
+    let tool = parent_id();
+    thread::spawn(move || {
+        while parent_id() == tool {
+            thread::sleep(Duration::from_secs(1));
+        }
+        exit(1)
+    });
 }

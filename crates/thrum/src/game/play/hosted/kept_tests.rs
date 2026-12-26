@@ -240,6 +240,151 @@ fn somebody_who_plays_on_alone_is_the_same_player_after_a_saved_change() {
     assert_eq!(moved(&mut game), [(Player::FIRST, num(1.0))]);
 }
 
+/// The game that can go back, with its records and a save of its own on the disk of `folder`.
+#[cfg(feature = "dev")]
+fn remembers(folder: &std::path::Path) -> Game {
+    use crate::RulesModule;
+
+    #[expect(clippy::needless_pass_by_value, reason = "a rule takes its inputs")]
+    fn climb(push: Inputs<'_, Push>, mut records: ResMut<'_, Records>, mut saving: Saving<'_>) {
+        records.0 += if push.of(Player::FIRST).up.held { 3 } else { 1 };
+        if records.0.is_multiple_of(10) {
+            saving.request::<Checkpoint>(CAMP);
+        }
+    }
+    let mut game = Game::new("Progress")
+        .add(RulesModule::declared(
+            module_path!(),
+            "crate::game::play::hosted::kept_tests",
+            Some("climbs"),
+            None,
+            (None, None, "thrum", None),
+        ))
+        .saved::<Records>(RECORDS)
+        .save(camp)
+        .scene(|scene: &mut Scene| scene.rules(climb));
+    game.description.save_setup.backend = Backend::native(folder.to_owned());
+    game
+}
+
+#[cfg(feature = "dev")]
+#[derive(Actions)]
+struct Push {
+    #[bind(Key::Space)]
+    up: Button,
+}
+
+#[cfg(feature = "dev")]
+const CAMP: Slot = Slot::new("camp");
+
+#[cfg(feature = "dev")]
+#[derive(Save)]
+struct Checkpoint(u32);
+
+#[cfg(feature = "dev")]
+#[expect(clippy::needless_pass_by_value, reason = "a capture reads by value")]
+fn camp(records: Res<'_, Records>) -> Checkpoint {
+    Checkpoint(records.0)
+}
+
+/// What the slots of a folder hold, by name, once every write has ended.
+#[cfg(feature = "dev")]
+fn slots(game: &mut RunningGame, folder: &std::path::Path) -> Vec<(String, Vec<u8>)> {
+    let Backend::Native(_, disk) = &game.storage.hand_on().backend else {
+        panic!("a disk")
+    };
+    disk.wait();
+    let files = std::fs::read_dir(folder).expect("the slots").flatten();
+    let mut files: Vec<_> = files
+        .map(|file| {
+            let name = file.file_name().into_string().expect("a name");
+            (name, std::fs::read(file.path()).expect("a slot"))
+        })
+        .collect();
+    files.sort();
+    files
+}
+
+/// Send the running game to another tick, as `moments::apply` does.
+#[cfg(feature = "dev")]
+fn go(game: &mut RunningGame, folder: &std::path::Path, tick: u64) {
+    let handoff = game.world_at(remembers(folder), tick).expect("that tick");
+    let (mut next, outcome) =
+        content::start(game, remembers(folder), handoff).expect("the game there");
+    assert!(outcome.kept_world);
+    next.retain_inputs().expect("a new recording");
+    game.stand_at(&mut next, tick).expect("the same world");
+    content::replace(game, next, &Assets::default());
+}
+
+#[cfg(feature = "dev")]
+#[test]
+fn going_back_leaves_the_slots_and_playing_on_keeps_what_came_later() {
+    let folder = Scratch::new("gone-back");
+    let folder = folder.path();
+    let mut first = remembers(folder).test().expect("a game");
+    first.retain_inputs().expect("a recording");
+    let mut game = running(first);
+    game.step_ticks(45).expect("a play");
+    let played = slots(&mut game, folder);
+    let names = |slots: &[(String, Vec<u8>)]| {
+        let names = slots.iter().map(|(name, _)| name.clone());
+        names.collect::<Vec<_>>()
+    };
+    assert_eq!(names(&played), ["camp.save", "records.save"]);
+
+    // To an earlier tick, about there, on to the last one and back again: nothing is written.
+    for tick in [12, 30, 45, 5] {
+        go(&mut game, folder, tick);
+        assert_eq!(u64::from(game.saved::<Records>().unwrap().0), tick);
+        game.screen().picture(true).expect("a picture");
+        if tick < 45 {
+            game.dev_step(10).expect("the same ticks again");
+        }
+        assert_eq!(slots(&mut game, folder), played, "from tick {tick}");
+    }
+    // Code that is saved there goes on from there, and has not played on yet.
+    go(&mut game, folder, 5);
+    change(&mut game, remembers(folder), true);
+    assert_eq!(slots(&mut game, folder), played);
+    game.retain_inputs().expect("a new recording");
+
+    // Played on, the game saves again. What the slots held is beside them.
+    game.hosted = false;
+    game.step().expect("a tick of its own");
+    let now = slots(&mut game, folder);
+    assert_eq!(
+        names(&now),
+        ["camp.save", "records.later.save", "records.save"]
+    );
+    assert_eq!((&now[0], &now[1].1), (&played[0], &played[1].1));
+    assert_eq!(game.slot::<Records>(RECORDS), Loaded::Ready(Records(6)));
+    let said = game.screen().diagnostics().join("\n");
+    assert!(said.contains("records.later.save"), "{said}");
+    // Once for each time it went back.
+    game.step_ticks(20).expect("a play");
+    let names_now = names(&slots(&mut game, folder));
+    assert_eq!(
+        names_now,
+        [
+            "camp.later.save",
+            "camp.save",
+            "records.later.save",
+            "records.save"
+        ]
+    );
+
+    // Taken over at an earlier tick and played another way.
+    go(&mut game, folder, 15);
+    game.take_over().expect("from its own hands");
+    game.dev_resume().expect("time");
+    game.hold(Push::UP);
+    game.step().expect("a tick of its own");
+    assert_eq!(game.slot::<Records>(RECORDS), Loaded::Ready(Records(18)));
+    let names_now = names(&slots(&mut game, folder));
+    assert!(names_now.contains(&"records.later-2.save".to_owned()));
+}
+
 #[test]
 #[cfg(all(feature = "sound", feature = "dev", target_os = "macos"))]
 fn the_ticks_go_on_after_a_saved_change_however_long_the_game_ran() {

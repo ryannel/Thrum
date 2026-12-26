@@ -240,7 +240,6 @@ fn defeat(enemies: Query<'_, (Entity, &Enemy)>, mut entities: Entities<'_>, mut 
 fn a_spent_enemy_scores() -> Result {
     let mut game = Game::new("Arena")
         .resource(Score::default())
-        .component::<Enemy>()
         .scene(|scene: &mut Scene| scene.rules(defeat))
         .test()?;
     let bat = game.spawn((Enemy { health: 2 },))?;
@@ -643,7 +642,8 @@ page's **Review** tab plays the two side by side.
 
 The next playtest of a scenario clears away the recordings of the last one. Copy a file you want to keep.
 
-A rule that panics ends its own play and no other. The report gives its words, its line, the tick and
+A rule that panics ends its own play and no other. `log!` is quiet in a playtest, because a thousand plays
+would say it a thousand times: the trace above lists what its tick said. The report gives its words, its line, the tick and
 every seed it happened on. A tick that takes ten seconds is taken to hang, and its play is stopped and
 named; `--stuck-after` changes the ten, down to one. Plays that broke are counted apart and never as a
 missed goal, so a bug doesn't look like a hard game.
@@ -692,16 +692,17 @@ have one.
 Run the line under a finding to open the play that shows it, at the tick. The map is a picture of the level: blue is
 where the player was at once and yellow what took longest, orange is where its body would stand and never did, white is a thing
 it never touched, the red numbers are the findings, and a pink ring is where the game puts the player back, or, larger,
-what an edit put out of reach.
+what an edit put out of reach. The colours are named under the picture.
 
 An agent asks MCP `playtest` with `{"explore": true}` and gets the same as JSON, with the maps as files. The full report is in
-`target/explore/report.json`.
+`target/explore/report.json`. That folder holds the last search alone. The next one clears it, and is refused while
+another is still running in the same game.
 
 ### What it looks for
 
 | Finding | When it is told |
 | --- | --- |
-| panicked, refused, stuck, stopped | A rule broke, with its words and its line. A tick that never ends and one that ends the whole program are found as well, and the search goes on without them. |
+| panicked, refused, stuck, stopped | A rule broke, or a frame function as it drew the screen, with its words and its line. The recording ends at the last tick that was whole, and whose picture was. A tick that never ends and one that ends the whole program are found as well, and the search goes on without them. |
 | does not repeat | The same input came to another world. A rule reads the clock, a file, or something kept outside the world. |
 | is nowhere | Something stands at a place that is no number, or a million units away. |
 | falls out of the world | The player fell under the level and went on falling. |
@@ -720,11 +721,13 @@ and where the game keeps putting it back.
 
 Nothing has to be said, and three things may be:
 
-- `--goal Climb.lit` or `--goal phase=Cleared` names the end of the game. A place from which it is out of reach says so.
+- `--goal Climb.lit` or `--goal phase=Cleared` names the end of the game. The report then begins with whether anybody got
+  there: `goal phase=Cleared: never reached. phase was Playing`. A place from which it is out of reach says so.
 - Naming a scenario starts from its `scene` and takes each `goal` it has as an end: `thrum playtest --explore rooftops`. Its
   bot does not play.
-- `--ticks 5000000` looks for longer. Without it a search plays 3,000,000 ticks, stops early when nothing new comes of
-  trying more, and stops after two minutes in any case and says so. `--seed 7` is another world and another player.
+- `--ticks 5000000` looks for longer. Without it a search looks for up to 3,000,000 ticks, stops early when nothing new
+  comes of trying more, and stops after two minutes in any case and says so. Looking again at what seems wrong is extra: a
+  few hundred thousand ticks, which is more than a very short search itself. `--seed 7` is another world and another player.
 
 The same seed gives the same report, however many `--jobs` there are, unless the clock stopped it.
 
@@ -742,9 +745,14 @@ Since the version 0470d7dfa0c8
      never: 6 places near (24, 4.7), where coin is. The nearest it stood is (22, 1.7), 0.0 across and 3.0 up from there
 ```
 
-Whatever the player got to before and not now is tried again, by the old way and from beside it, before it is called lost. Its
-recording plays the old input in the new version, and the report names the tick at which the old way goes otherwise. Findings
-that were not there before are marked `new`. Searching twice without an edit keeps the comparison.
+Whatever the player got to before and not now is tried again, by the old way and from beside it. Its recording plays the old
+input in the new version. It is `lost` when the old way goes otherwise now, and the report names the tick. It is `not found
+again` when the old way still goes where it went, so that only chance may have kept this search away. Findings that were not
+there before are marked `new`. Searching twice without an edit keeps the comparison.
+
+A level may grow: a row or a column more moves nothing out of reach, wherever you add it. Two searches are compared when
+they began at the same scenario with the same settings. With another `--seed`, or when a rule that breaks every play sent
+one of them to another world, only the findings are compared. The report says so, with the reason.
 
 ### What it cannot do
 
@@ -762,6 +770,10 @@ that were not there before are marked `new`. Searching twice without an edit kee
   tells fewer of them apart, and leaves out those that go to and fro or never end.
 
 ## Read a refusal
+
+A rule that fails in a step is that step's error, and says [which rule, where and with what in
+hand](rules.md#when-a-rule-fails). One that never comes back is named after a second and a half, and ends the
+test's program after a minute, because nothing else in it can.
 
 Every refusal is an `Error`. `Error::Invalid` names a value a rule refused with `Error::invalid`;
 `Error::Refused` carries a `Diagnostic`, the SDK's own refusal with a stable code and what to do about

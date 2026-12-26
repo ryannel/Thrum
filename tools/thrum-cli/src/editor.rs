@@ -433,6 +433,7 @@ pub(crate) fn with_game<T>(
         assets: &Assets::empty(directory),
         legacy: None,
         structured_findings: false,
+        agent: false,
         launch_jobs: None,
         web: None,
         compiler,

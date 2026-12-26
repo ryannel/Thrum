@@ -42,6 +42,7 @@ pub(super) fn export(
         build
             .args(["-p", package, "--bin", &binary])
             .env("THRUM_SDK_CONTENT_JSON", plan.content()?);
+        let _turn = plan.turn(ExportTarget::Server)?;
         let executable = plan.built(&mut build, "bin", None)?;
         fs::copy(executable, &program)?;
         let mut rustc = Command::new(&plan.cargo.compiler);

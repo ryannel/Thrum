@@ -304,6 +304,8 @@ pub(crate) struct Model {
     pub(crate) notes: Vec<String>,
     /// What it can play, in file order.
     pub(crate) clips: Vec<crate::rig::ClipName>,
+    /// Those of `notes` that say why something of its clips is left out.
+    pub(crate) clip_notes: Vec<crate::rig::ClipNote>,
     /// What its `.figure.ron` says, when it has one.
     pub(crate) figure: Option<crate::figure::file::FigureFile>,
     /// The files that it borrows clips from.
@@ -322,7 +324,12 @@ impl Model {
     pub(crate) fn read(root: &Path, path: &Path, bytes: &[u8]) -> Result<Self, CookError> {
         let (document, notes) = crate::document::parse(bytes)?;
         let directory = path.parent().unwrap_or(Path::new(""));
+        let unknown = notes.iter().map(|why| crate::rig::ClipNote {
+            clip: None,
+            why: why.clone(),
+        });
         let mut model = Self {
+            clip_notes: unknown.collect(),
             notes,
             ..Self::default()
         };
@@ -348,7 +355,13 @@ impl Model {
         reader.scene();
         reader.extensions();
         if !crate::face::is_source(path) {
-            model.clips = crate::rig::clips(&document, &mut model.notes);
+            model.notes.extend(crate::rig::resting_shapes(&document));
+            let mut left_out = Vec::new();
+            model.clips = crate::rig::clips(&document, &mut left_out);
+            model
+                .notes
+                .extend(left_out.iter().map(|note| note.why.clone()));
+            model.clip_notes.extend(left_out);
             crate::rig::borrowed::borrow(root, path, &document, &mut model)?;
             model.cloths = crate::rig::cloths(&document, &model.clips);
         }

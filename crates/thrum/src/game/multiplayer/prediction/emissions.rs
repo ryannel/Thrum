@@ -6,8 +6,8 @@ use std::{
 
 use super::told::Told;
 use crate::{
-    Player,
-    frame::events::{Answer, moment_of, moments},
+    Entity, Player,
+    frame::events::{Answer, at_the_end, moment_of, moments},
     runtime::EventBuffers,
 };
 
@@ -64,6 +64,26 @@ impl Range {
     }
 }
 
+/// What one tick of a world played ahead has for the screen to hear of.
+pub(crate) struct Happened {
+    pub(crate) tick: u64,
+    /// The match itself says so.
+    pub(crate) confirmed: bool,
+    pub(crate) events: EventBuffers,
+    /// The events that answer a press, which the screen reads at once.
+    pub(crate) answered: Vec<Answer>,
+    /// How many of each type, at the head of its buffer, are not for this scene's screen.
+    pub(crate) skip: Vec<(TypeId, usize)>,
+    /// What went to another place at once.
+    pub(crate) cuts: Vec<Entity>,
+}
+
+impl Happened {
+    pub(crate) fn is_for(&self, kind: TypeId, index: usize) -> bool {
+        !(self.skip.iter()).any(|&(skipped, count)| skipped == kind && index < count)
+    }
+}
+
 pub(super) struct Batch {
     pub(super) tick: u64,
     pub(super) events: EventBuffers,
@@ -86,6 +106,10 @@ pub(crate) struct ScreenEmissions {
     pub(crate) early: bool,
     /// What this screen heard of ticks that a world played ahead may still take back.
     pub(crate) told: Told,
+    /// The ticks played again so far, which are told once the world is back where it was.
+    pub(crate) again: Vec<Happened>,
+    /// How far the picture has come in a world played ahead.
+    reached: u64,
     /// What the match has borne out, for the functions that wait for its word.
     certain: VecDeque<(u64, EventBuffers)>,
     certain_serial: u64,
@@ -117,6 +141,19 @@ impl ScreenEmissions {
         }
     }
 
+    /// The world is played ahead from the end of this tick on.
+    pub(crate) const fn play_ahead(&mut self, tick: u64) {
+        self.early = true;
+        self.reached = at_the_end(tick);
+    }
+
+    /// Every tick after this one is about to be played again, and what no picture has reached of them is told anew.
+    pub(crate) fn play_again(&mut self, after: u64) {
+        self.told.play_again(after, self.reached);
+        self.ahead
+            .retain(|(moment, _)| *moment <= at_the_end(after));
+    }
+
     /// The match has borne out all of these.
     pub(crate) fn certain(&mut self, events: &EventBuffers, skip: impl Fn(TypeId) -> usize) {
         if events.lengths().any(|(kind, count)| count > skip(kind)) {
@@ -138,6 +175,7 @@ impl ScreenEmissions {
     /// this answers whether that is anything new.
     pub(crate) fn reach(&mut self, moment: u64) -> bool {
         let before = self.serial;
+        self.reached = self.reached.max(moment);
         let mut index = 0;
         while let Some((at, _)) = self.ahead.get(index) {
             if *at > moment {
@@ -188,6 +226,7 @@ impl ScreenEmissions {
         self.ahead.clear();
         self.queue.clear();
         self.told.forget();
+        self.again.clear();
         self.certain.clear();
         // Keep the presentation cursor monotone across baseline repair.
     }

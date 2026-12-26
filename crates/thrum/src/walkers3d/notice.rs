@@ -354,7 +354,7 @@ fn placed(who: Entity, senses: &Senses3d, at: &Transform3d) -> Result<Senses3d> 
     if senses.crowded {
         return Err(Error::refused(
             "T0628",
-            format!("walkers3d::step, {who:?}"),
+            format!("walkers3d::step, entity {who}"),
             "a Senses3d names more than four layers in of or in walls",
             "Name up to four layers in each. Several kinds of people can share one.",
         ));

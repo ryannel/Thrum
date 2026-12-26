@@ -2,7 +2,6 @@
 #![expect(
     missing_docs,
     unreachable_pub,
-    dead_code,
     reason = "a new game starts without these lints"
 )]
 

@@ -264,6 +264,62 @@ impl Loans {
     }
 }
 
+/// Leave out the components that a rule gives something and nothing in the game reads, and tell the
+/// maker once of each. In the middle of making a game a thing is often on its bearer before the rule
+/// that asks for it is written. One of the SDK's own is refused, because a camera or a step is missing.
+pub(crate) fn leave_out(rule: &str, mut names: Vec<&'static str>) -> Result {
+    use std::{
+        collections::BTreeSet,
+        sync::{Mutex, PoisonError},
+    };
+    static TOLD: Mutex<BTreeSet<&str>> = Mutex::new(BTreeSet::new());
+
+    if let Some(own) = names.iter().find(|name| name.starts_with("thrum::")) {
+        return Err(unregistered(rule, own));
+    }
+    let mut told = TOLD.lock().unwrap_or_else(PoisonError::into_inner);
+    names.retain(|name| told.insert(name));
+    drop(told);
+    if !names.is_empty() {
+        crate::notice::say(&unread(rule, &names));
+    }
+    Ok(())
+}
+
+fn unread(rule: &str, names: &[&str]) -> String {
+    let short: Vec<_> = names
+        .iter()
+        .map(|name| crate::scene::check::short(name))
+        .collect();
+    let (all, them) = match short.as_slice() {
+        [one] => ((*one).to_owned(), "it"),
+        [first @ .., last] => (format!("{} or {last}", first.join(", ")), "them"),
+        [] => return String::new(),
+    };
+    let first = short[0];
+    let such = if short.len() > 1 {
+        "lines such as "
+    } else {
+        ""
+    };
+    format!(
+        "note: {rule} gives something {all}, and nothing in the game reads {them} yet, so the world leaves {them} out. Read {them} in a rule or a frame function, or keep {them} with {such}Game::component::<{first}>()."
+    )
+}
+
+/// Refuse a question of a test about a component that nothing in the game reads.
+pub(crate) fn never_kept(code: &'static str, subject: String, component: Column) -> Error {
+    let name = crate::scene::check::short(component.name);
+    Error::refused(
+        code,
+        subject,
+        format!("nothing in the game reads {name}, so no entity has one"),
+        format!(
+            "Read it in a rule or a frame function, or keep it with Game::component::<{name}>()."
+        ),
+    )
+}
+
 /// Refuse a component that nothing in the game reads. One of the SDK's own is read by a camera or a
 /// step, so registering it would only hide that nothing comes of it.
 pub(crate) fn unregistered(rule: &str, component: &'static str) -> Error {
@@ -335,6 +391,8 @@ pub(crate) struct Exclusive {
     pub(crate) id: TypeId,
     pub(crate) name: &'static str,
     pub(crate) write: bool,
+    /// Whether a scene without it is refused. An optional parameter goes without.
+    pub(crate) needed: bool,
     pub(crate) column: Option<Column>,
     /// The value a rule of the SDK's own brings for this resource, if any.
     pub(crate) provided: fn() -> Option<crate::runtime::ValueRef>,
@@ -522,6 +580,7 @@ impl Signature {
                 }
                 Parameter::Exclusive(name, access) => {
                     if access.kind == Kind::Resource
+                        && access.needed
                         && !(resources.contains(&access.id)
                             || !access.write && scene_value == Some(access.id))
                     {
@@ -748,7 +807,7 @@ impl Signature {
             if !present(column.key) {
                 return Err(Error::refused(
                     "T0234",
-                    format!("{rule}, {name}, {player:?}, {entity:?}"),
+                    format!("{rule}, {name}, {player:?}, entity {entity}"),
                     format!("the character lacks {}", column.name),
                     "Spawn or possess a character with the control function's components.",
                 ));
@@ -765,7 +824,7 @@ impl Signature {
                 {
                     return Err(Error::refused(
                         "T0237",
-                        format!("{rule}, {query}, {player:?}, {entity:?}"),
+                        format!("{rule}, {query}, {player:?}, entity {entity}"),
                         format!(
                             "the query reaches its own character's {} and one access writes",
                             column.name
@@ -785,7 +844,7 @@ impl Signature {
         disabled: bool,
         present: impl Fn(ComponentKey) -> bool,
     ) -> Result {
-        self.validate_projection(rule, || format!("{entity:?}"), disabled, present)
+        self.validate_projection(rule, || format!("entity {entity}"), disabled, present)
     }
 
     pub(crate) fn validate_projection(

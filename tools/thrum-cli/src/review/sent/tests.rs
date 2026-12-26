@@ -166,6 +166,18 @@ fn a_play_reaches_another_copy_with_its_moment_and_says_when_the_rules_differ() 
             .contains("other rules")
     );
 
+    // One that was made wrong names a moment it does not hold.
+    let run = TakeStore::read_recording(Path::new(file)).expect("the play");
+    let (game, moment) = run.__sent().expect("a sent play");
+    let (game, moment) = (
+        game.to_owned(),
+        moment.replace("\"newer_tick\":60", "\"newer_tick\":99"),
+    );
+    let wrong = scratch.join("wrong");
+    fs::write(&wrong, run.__send(60, &game, &moment).expect("bytes")).expect("a file");
+    let why = unpack(&theirs, wrong.to_str().expect("a path")).expect_err("no such tick");
+    assert!(why.to_string().contains("sent for tick 99"), "{why}");
+
     let other = copy(scratch, "other", rules);
     let manifest = fs::read_to_string(other.join("Cargo.toml")).expect("a manifest");
     fs::write(other.join("Cargo.toml"), manifest.replace("climb", "dig")).expect("a manifest");

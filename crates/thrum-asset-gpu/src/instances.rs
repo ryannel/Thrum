@@ -90,17 +90,18 @@ pub struct InstanceClip {
 pub enum InstancePose {
     /// The model's own clips play.
     Clips(InstanceClips),
-    /// Whoever wrote the list posed it: the place of its first joint among the joints given with
-    /// the list. They are in the skeleton's order, in the model's space.
-    Joints(usize),
-    /// The same of a body whose cloths swing. After its joints come its cloths' points, those of
-    /// each full net in order, as what takes the skin round a point from where it was bound to its
-    /// place in the model's space.
-    Worn {
-        /// The place of its first joint.
+    /// Whoever wrote the list posed it.
+    Joints {
+        /// The place of its first joint among the joints given with the list. They are in the
+        /// skeleton's order, in the model's space.
         first: usize,
-        /// How far the furthest point is from the model's origin.
+        /// How far it goes from the model's origin, where that is further than its clips take it:
+        /// somebody who lies, or a cloak that flies.
         reach: f32,
+        /// Whether its cloths swing. After its joints come its cloths' points then, those of each
+        /// full net in order, as what takes the skin round a point from where it was bound to its
+        /// place in the model's space. Otherwise they hang on its joints.
+        worn: bool,
     },
 }
 

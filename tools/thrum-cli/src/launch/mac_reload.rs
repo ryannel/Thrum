@@ -23,6 +23,7 @@ use std::{
 use crate::{
     Result, direct,
     engine::{self, Set, Stage},
+    own::Turn,
     rules::{
         Cargo, compiler_findings, has_kind,
         probe::{messages, messages_or},
@@ -94,16 +95,18 @@ pub(super) fn is_whole(cargo: &Cargo<'_>) -> bool {
 }
 
 /// One of the repository's own examples as one program, under a name of its own for each save.
-fn whole(
-    cargo: &Cargo<'_>,
-    session: &Session,
-    generation: u64,
-    edition: &Edition,
-) -> Result<MacParts> {
-    let (program, units) =
-        super::game_binary(cargo, "", super::Mode::Mac, true, false, Some(edition))?;
+fn whole(cargo: &Cargo<'_>, session: &Session, edition: &Edition) -> Result<MacParts> {
+    let (program, units) = super::game_binary(
+        cargo,
+        "",
+        super::Mode::Mac,
+        true,
+        false,
+        Some(edition),
+        session,
+    )?;
     Ok(MacParts {
-        host: super::copy_executable(&program, session, generation)?,
+        host: program,
         game_dylib: None,
         units,
         direct: None,
@@ -133,7 +136,7 @@ pub(super) fn build_parts(
     edition: &Edition,
 ) -> Result<MacParts> {
     let Some(set) = cargo.engine_set(None, Stage::Making)? else {
-        return whole(cargo, session, generation, edition);
+        return whole(cargo, session, edition);
     };
     let inputs = direct::Inputs::read(
         cargo,
@@ -171,11 +174,13 @@ struct LibraryBuild {
     // Keep a separate rules package locked from invalidation through
     // Cargo's build, including when a prebuild returns before linking.
     package: Option<fs::File>,
+    /// Until the game is linked from what this build made.
+    turn: Turn,
 }
 
 fn library_build(cargo: &Cargo<'_>, edition: &Edition) -> Result<LibraryBuild> {
     let target_dir = Path::new(text(cargo.metadata, "target_directory")?).join(WORK);
-    fs::create_dir_all(&target_dir)?;
+    let turn = Turn::wait(&target_dir)?;
 
     let lib_target = cargo.game["targets"]
         .as_array()
@@ -199,6 +204,7 @@ fn library_build(cargo: &Cargo<'_>, edition: &Edition) -> Result<LibraryBuild> {
         target_dir,
         lib_name,
         package,
+        turn,
     })
 }
 
@@ -214,6 +220,7 @@ fn compile(
         target_dir,
         lib_name,
         package: _package,
+        turn: _turn,
     } = library_build(cargo, edition)?;
     // The toolchain query is independent of game compilation. Refresh it on
     // every save, outside the serial path to a loaded library.
@@ -408,7 +415,7 @@ impl Engine {
 /// The function the host calls. `engine` is the crate that reaches the engine, or its shared library.
 fn entry_source(library: &str, engine: &str) -> String {
     format!(
-        "extern crate {engine};\n#[unsafe(no_mangle)]\npub extern \"C\" fn __thrum_dev_build_game() {{\n    {engine}::__dev_deliver_game({library}::game());\n}}\n"
+        "extern crate {engine};\n#[unsafe(no_mangle)]\npub extern \"C\" fn __thrum_dev_build_game() {{\n    {engine}::__dev_deliver_game({library}::game);\n}}\n"
     )
 }
 
@@ -590,17 +597,24 @@ impl Linker {
 
 // A changed engine needs its own host. Validate the candidate there with
 // no device before retiring the running process.
-pub(super) fn preflight(cargo: &Cargo<'_>, parts: &MacParts, pass: &Value) -> Result<()> {
+pub(super) fn preflight(
+    cargo: &Cargo<'_>,
+    session: &Session,
+    parts: &MacParts,
+    pass: &Value,
+) -> Result<()> {
     let mut check = Command::new(&parts.host);
     cargo.assets.apply(&mut check);
     if let Some(library) = &parts.game_dylib {
         check.env("THRUM_DEV_GAME_DYLIB", library);
     }
-    let output = check
+    check
         .current_dir(cargo.directory)
         .arg("--thrum-check-candidate")
         .arg(pass.to_string())
-        .run_and_read()?;
+        .arg("--thrum-keep")
+        .arg(&session.0);
+    let output = crate::starts::run(&mut check, cargo, &session.0)?;
     if output.status.success() {
         let mut notes = crate::rules::probe::notes(&output.stderr);
         notes.extend(crate::rules::layers::notes(cargo)?);

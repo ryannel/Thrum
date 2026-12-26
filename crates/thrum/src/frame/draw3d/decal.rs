@@ -37,6 +37,20 @@ struct Lies {
 #[derive(Default)]
 pub(super) struct Decals(VecDeque<Decal>);
 
+#[cfg(feature = "multiplayer")]
+impl Decals {
+    pub(super) fn renumber(
+        &mut self,
+        renumbered: &crate::game::multiplayer::prediction::births::Renumbered,
+    ) {
+        self.0.retain_mut(|decal| {
+            let on = decal.on.map(|on| renumbered.of(on));
+            decal.on = on.flatten();
+            decal.spot.renumber(renumbered) && on != Some(None)
+        });
+    }
+}
+
 /// A decal of this picture, as its host draws it.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Shown {

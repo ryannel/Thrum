@@ -463,6 +463,19 @@ impl<'a> Standing<'a> {
         std::iter::empty()
     }
 
+    /// What this screen calls the entity, for keeping something of it from picture to picture: its number, or a name
+    /// that stays when the number of a thing that a guess made does not.
+    #[cfg_attr(
+        not(feature = "multiplayer"),
+        expect(clippy::unused_self, reason = "only a match guesses")
+    )]
+    pub(crate) fn called(self, entity: Entity) -> u128 {
+        #[cfg(feature = "multiplayer")]
+        return self.prediction.whole.births.names.of(entity);
+        #[cfg(not(feature = "multiplayer"))]
+        entity.0
+    }
+
     /// Whether this screen, and not the match, says when the entity moves.
     #[cfg_attr(
         not(feature = "multiplayer"),

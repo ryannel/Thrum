@@ -91,6 +91,22 @@ impl Lately {
         }
     }
 
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn renumber(
+        &mut self,
+        renumbered: &crate::game::multiplayer::prediction::births::Renumbered,
+    ) {
+        let mut known = |step: &mut Step| {
+            let now = renumbered.of(step.who);
+            step.who = now.unwrap_or(step.who);
+            now.is_some()
+        };
+        self.over.retain_mut(&mut known);
+        let down = std::mem::take(&mut self.down).into_values();
+        let down = down.filter_map(|mut step| known(&mut step).then_some(step));
+        self.down = down.map(|step| ((step.who, step.foot), step)).collect();
+    }
+
     /// Leave out who is gone.
     pub(super) fn keep(&mut self, lives: impl Fn(Entity) -> bool) {
         self.down.retain(|(who, _), _| lives(*who));

@@ -334,6 +334,30 @@ impl<G: Game> Offscreen<G> {
         self.extent
     }
 
+    /// Give the scene and the output another size, from the next frame on. A capture is enabled
+    /// after it, because one keeps the size it began with.
+    /// # Errors
+    /// An empty size, or work of the frames before that did not end.
+    pub fn resize(&mut self, extent: [u32; 2]) -> Result<(), OffscreenError> {
+        if extent.contains(&0) {
+            return Err(OffscreenError::EmptyExtent);
+        }
+        self.finish_frames()?;
+        let _transition = self.device.transition("offscreen resize");
+        let resized = self.host.resize_scene_surface(extent);
+        if !resized.map_err(OffscreenError::Frame)? {
+            return Err(OffscreenError::Frame(FrameError::InvalidState(
+                "a frame is still under way at the size before",
+            )));
+        }
+        self.output = presenter_output(&self.device, extent, self.format);
+        self.view = self
+            .output
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        self.extent = extent;
+        Ok(())
+    }
+
     /// The files the game reads again when they are saved.
     #[must_use]
     pub fn reload_files(&self) -> Vec<std::path::PathBuf> {

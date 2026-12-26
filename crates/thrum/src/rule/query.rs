@@ -7,6 +7,8 @@ use thrum_core::{
     sim::{ColumnRead, Executor, PublicationPage, RuleColumn, WorldRead},
 };
 
+#[cfg(feature = "dev")]
+use crate::fault;
 use crate::{
     Component, Entity, Error, Pose2d, Pose3d, Result, Transform2d, Transform3d,
     data::{FrameComponent, Stored, WritableComponent},
@@ -79,9 +81,7 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
     /// fn total(health: Query<&Health>) -> u32 { health.iter().map(|health| health.0).sum() }
     /// ```
     pub fn iter(&self) -> impl ExactSizeIterator<Item = D::Read<'_>> {
-        self.rows
-            .iter()
-            .map(|row| D::read(&self.columns, row.entity, row.physical, &row.data))
+        self.into_iter()
     }
 
     /// Iterate through the matching rows with the access declared by this query.
@@ -93,7 +93,12 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
     /// }
     /// ```
     pub fn iter_mut(&mut self) -> IterMut<'_, D> {
-        IterMut(self.rows.iter_mut(), &self.columns, PhantomData)
+        IterMut {
+            rows: self.rows.iter_mut(),
+            columns: &self.columns,
+            #[cfg(feature = "dev")]
+            hand: fault::hand(),
+        }
     }
 
     /// Access matching direct children in the order they were attached.
@@ -113,8 +118,12 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
         let rows = self.rows.as_mut_ptr();
         let child_rows = self.child_rows;
         let columns = &self.columns;
+        #[cfg(feature = "dev")]
+        let mut hand = fault::hand();
         self.tree.children(parent).iter().filter_map(move |&child| {
             let row = rows.wrapping_add(*child_rows.get(&child)?);
+            #[cfg(feature = "dev")]
+            hand.hold(Some(child));
             // SAFETY: The index was built from these rows. The parent's child
             // list is unique, so earlier items cannot borrow this row.
             let row = unsafe { &mut *row };
@@ -130,6 +139,7 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
     ///     query.get(entity).is_some_and(|health| health.0 > 0)
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn get(&self, entity: impl Into<Option<Entity>>) -> Option<D::Read<'_>> {
         let index = self.index(entity.into()?)?;
         let row = &self.rows[index];
@@ -155,6 +165,7 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
     ///     if let Some(health) = query.get_mut(entity) { health.0 += 1; }
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn get_mut(&mut self, entity: impl Into<Option<Entity>>) -> Option<D::Item<'_>> {
         let index = self.index(entity.into()?)?;
         let row = &mut self.rows[index];
@@ -174,6 +185,7 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
     ///     if let Some((from, to)) = query.pair_mut(from, to) { to.0 = from.0; }
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn pair_mut(&mut self, a: Entity, b: Entity) -> Option<(D::Item<'_>, D::Item<'_>)> {
         let [a, b] = [self.index(a)?, self.index(b)?];
         let [a, b] = self.rows.get_disjoint_mut([a, b]).ok()?;
@@ -207,23 +219,36 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
     /// ```
     pub fn par_each(&mut self, run: impl Fn(D::Item<'_>) + Send + Sync) {
         let columns = &self.columns;
+        #[cfg(feature = "dev")]
+        let run = {
+            let lent = fault::lend();
+            move |entity, item: D::Item<'_>| lent.on(entity, || run(item))
+        };
+        #[cfg(not(feature = "dev"))]
+        let run = |_: Entity, item: D::Item<'_>| run(item);
         if let Some(writes) = crate::space::path::writes() {
             self.executor.for_each_query_row(self.rows, |row| {
                 crate::space::path::scope(writes.clone(), || {
-                    run(D::item(columns, row.entity, row.physical, &mut row.data));
+                    let item = D::item(columns, row.entity, row.physical, &mut row.data);
+                    run(row.entity, item);
                 });
             });
         } else {
             self.executor.for_each_query_row(self.rows, |row| {
-                run(D::item(columns, row.entity, row.physical, &mut row.data));
+                let item = D::item(columns, row.entity, row.physical, &mut row.data);
+                run(row.entity, item);
             });
         }
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn index(&self, entity: Entity) -> Option<usize> {
-        self.rows
-            .binary_search_by_key(&entity, |row| row.entity)
-            .ok()
+        let found = self.rows.binary_search_by_key(&entity, |row| row.entity);
+        #[cfg(feature = "dev")]
+        if found.is_err() {
+            fault::missing(entity);
+        }
+        found.ok()
     }
 }
 
@@ -233,23 +258,25 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
 ///     for entity in &mut query { let _ = entity; }
 /// }
 /// ```
-pub struct IterMut<'a, D: QueryData>(
-    slice::IterMut<'a, Row<D::Owned>>,
-    &'a D::Columns,
-    PhantomData<D>,
-);
+pub struct IterMut<'a, D: QueryData> {
+    rows: slice::IterMut<'a, Row<D::Owned>>,
+    columns: &'a D::Columns,
+    #[cfg(feature = "dev")]
+    hand: fault::Hand,
+}
 
 impl<'a, D: QueryData> Iterator for IterMut<'a, D> {
     type Item = D::Item<'a>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.0
-            .next()
-            .map(|row| D::item(self.1, row.entity, row.physical, &mut row.data))
+        let row = self.rows.next();
+        #[cfg(feature = "dev")]
+        self.hand.hold(row.as_ref().map(|row| row.entity));
+        row.map(|row| D::item(self.columns, row.entity, row.physical, &mut row.data))
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        self.0.size_hint()
+        self.rows.size_hint()
     }
 }
 
@@ -270,28 +297,41 @@ impl<'b, D: QueryData, F: Filter> IntoIterator for &'b mut Query<'_, D, F> {
 ///     for entity in &query { let _ = entity; }
 /// }
 /// ```
-pub struct Iter<'a, D: QueryData>(
-    slice::Iter<'a, Row<D::Owned>>,
-    &'a D::Columns,
-    PhantomData<D>,
-);
+pub struct Iter<'a, D: QueryData> {
+    rows: slice::Iter<'a, Row<D::Owned>>,
+    columns: &'a D::Columns,
+    #[cfg(feature = "dev")]
+    hand: fault::Hand,
+}
 
 impl<'a, D: QueryData> Iterator for Iter<'a, D> {
     type Item = D::Read<'a>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.0
-            .next()
-            .map(|row| D::read(self.1, row.entity, row.physical, &row.data))
+        let row = self.rows.next();
+        #[cfg(feature = "dev")]
+        self.hand.hold(row.map(|row| row.entity));
+        row.map(|row| D::read(self.columns, row.entity, row.physical, &row.data))
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        self.rows.size_hint()
     }
 }
+
+impl<D: QueryData> ExactSizeIterator for Iter<'_, D> {}
 
 impl<'b, D: QueryData, F: Filter> IntoIterator for &'b Query<'_, D, F> {
     type Item = D::Read<'b>;
     type IntoIter = Iter<'b, D>;
 
     fn into_iter(self) -> Self::IntoIter {
-        Iter(self.rows.iter(), &self.columns, PhantomData)
+        Iter {
+            rows: self.rows.iter(),
+            columns: &self.columns,
+            #[cfg(feature = "dev")]
+            hand: fault::hand(),
+        }
     }
 }
 
@@ -328,6 +368,21 @@ impl<F: Filter> std::ops::Deref for Single<'_, Entity, F> {
 impl<T: Component, F: Filter> std::ops::Deref for Single<'_, &T, F> {
     type Target = T;
     fn deref(&self) -> &T {
+        self.item
+    }
+}
+
+/// Where a frame function sees something drawn, which is no component of the world.
+impl<F: Filter> std::ops::Deref for Single<'_, &Pose2d, F> {
+    type Target = Pose2d;
+    fn deref(&self) -> &Pose2d {
+        self.item
+    }
+}
+
+impl<F: Filter> std::ops::Deref for Single<'_, &Pose3d, F> {
+    type Target = Pose3d;
+    fn deref(&self) -> &Pose3d {
         self.item
     }
 }
@@ -1107,6 +1162,40 @@ unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Query<'_, D, F> {
     }
 }
 
+/// A [`Single`] that matches none or several, with those that it does.
+#[cold]
+fn not_single<D, F, R>(object: &str, rows: &[Row<R>]) -> Error {
+    let mut wanted = crate::names::type_name::<D>().to_owned();
+    let filter = crate::names::type_name::<F>();
+    if filter != "()" {
+        wanted += ", ";
+        wanted += filter;
+    }
+    let mut some: Vec<_> = rows
+        .iter()
+        .take(4)
+        .map(|row| row.entity.to_string())
+        .collect();
+    if rows.len() > some.len() {
+        some.push("others".to_owned());
+    }
+    let (cause, remedy) = match some.split_last() {
+        Some((last, first)) => (
+            format!(
+                "Single<{wanted}> matches {} entities, {} and {last}",
+                rows.len(),
+                first.join(", ")
+            ),
+            "Narrow it with a filter such as With<..> until one is left, or use Query for all of them.",
+        ),
+        None => (
+            format!("Single<{wanted}> matches no entity"),
+            "Take Option<Single<..>> when there may be none, or spawn one before this runs.",
+        ),
+    };
+    Error::refused("T0304", object, cause, remedy)
+}
+
 // SAFETY: This adapter prepares, lends and journals exactly its declared rows.
 #[expect(unsafe_code, reason = "trusted scoped query projection")]
 unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Single<'_, D, F> {
@@ -1118,12 +1207,7 @@ unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Single<'_, D, F> {
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
         read_rows::<D, F>(state, context, false);
         if state.list.len() != 1 {
-            return Err(Error::refused(
-                "T0304",
-                context.name,
-                format!("Single matched {} entities", state.list.len()),
-                "Ensure that exactly one entity matches, or use Query.",
-            ));
+            return Err(not_single::<D, F, _>(context.name, &state.list));
         }
         Ok(())
     }
@@ -1161,12 +1245,7 @@ unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Option<Single<'_, 
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
         read_rows::<D, F>(state, context, false);
         if state.list.len() > 1 {
-            return Err(Error::refused(
-                "T0304",
-                context.name,
-                format!("optional Single matched {} entities", state.list.len()),
-                "Ensure that at most one entity matches, or use Query.",
-            ));
+            return Err(not_single::<D, F, _>(context.name, &state.list));
         }
         Ok(())
     }
@@ -1388,12 +1467,7 @@ where
 {
     frame_rows::<D, F>(rows, context);
     if rows.list.len() > 1 || (!optional && rows.list.is_empty()) {
-        return Err(Error::refused(
-            "T0304",
-            "frame function",
-            format!("Single matched {} entities", rows.list.len()),
-            "Ensure that the number of matches fits Single, or use Query.",
-        ));
+        return Err(not_single::<D, F, _>("", &rows.list));
     }
     let columns = <D::For<'a> as ReadProjection>::bind_frame(context.page);
     Ok(rows.list.first_mut().map(|row| Single {
